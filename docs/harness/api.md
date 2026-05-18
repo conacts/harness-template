@@ -1,0 +1,56 @@
+# API Standard
+
+`packages/api` owns the shared Hono application and API domain modules.
+`apps/api` is only the process shell that validates runtime env and starts the
+server.
+
+## Package Boundary
+
+- `apps/api`: server startup, process-level env validation, and deployment
+  entrypoints.
+- `packages/api`: Hono app creation, routes, request and response schemas,
+  use-case services, domain repositories, and API tests.
+- `packages/db`: Drizzle schema, migrations, database client, and DB-specific
+  test factories.
+
+Do not put application CRUD directly in `apps/api` route files. Route files
+should parse transport concerns and delegate to domain services.
+
+Do not put application-specific CRUD in `packages/db` by default. Promote a
+query into `packages/db` only when it is genuinely reusable database
+infrastructure rather than API behavior.
+
+Use `@hono/zod-openapi` for API route definitions. This keeps validation,
+runtime route behavior, and generated OpenAPI documentation tied to the same
+schemas. The generated OpenAPI document is served from `/openapi.json`.
+
+All API errors must return JSON. Use the shared error handler in
+`packages/api/src/middleware/error-handler.ts` rather than returning redirects
+or framework-generated HTML errors.
+
+## Domain Modules
+
+Group modules around product concepts, not individual tables. For example,
+users, organizations, and memberships belong to the `identity` module because
+their use cases cross table boundaries.
+
+The expected module shape is:
+
+- `routes.ts`: Hono OpenAPI routes and response mapping.
+- `schemas.ts`: Zod OpenAPI request and response contracts.
+- `service.ts`: use cases, authorization checks, and transactions.
+- `repository.ts`: Drizzle persistence functions for this domain.
+- `*.test.ts`: tests beside the behavior they cover.
+
+## CLI Contract
+
+`apps/cli` should call the running API by default. This keeps CLI behavior on
+the same path as browser and HTTP clients, which prevents bypassing validation,
+authorization, and API-level business rules.
+
+Direct imports from `packages/api` are acceptable for in-process tests and
+future harness tooling that intentionally exercises the Hono app without a
+network hop. The CLI should not import domain repositories directly.
+
+Endpoint documentation lives in `docs/api/endpoints.md`. Client and future CLI
+expectations live in `docs/api/client.md`.

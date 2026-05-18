@@ -33,8 +33,8 @@ pnpm --filter <workspace> test:watch
 - `packages/db/src/testing`: typed database factories and DB-specific test
   helpers. Import from `@repo/db/testing` instead of re-declaring identity
   objects in tests.
-- `apps/api/src/**/*.test.ts`: API route and module tests should live beside
-  the Hono app code they exercise.
+- `packages/api/src/**/*.test.ts`: API route and module tests should live
+  beside the Hono app or domain module code they exercise.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once
   they are needed.
 - Package-local helpers should stay close to the package. Promote to a shared

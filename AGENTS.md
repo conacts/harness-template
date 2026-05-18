@@ -9,9 +9,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 2. `docs/harness/vision.md` for the product direction.
 3. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-4. `docs/harness/testing.md` before adding or changing tests.
-5. `docs/harness/environment.md` before adding environment variables.
-6. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+4. `docs/harness/api.md` before changing API route, service, repository, or CLI
+   integration boundaries.
+5. `docs/harness/testing.md` before adding or changing tests.
+6. `docs/harness/environment.md` before adding environment variables.
+7. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 
@@ -36,6 +38,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   should keep sharing the root `.prettierignore`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another
   unit test runner without first documenting the reason.
+- Keep API domain behavior in `packages/api`. `apps/api` should stay a thin
+  process shell for environment validation and server startup.
 - Keep Drizzle schema, migrations, and database client code inside
   `packages/db`.
 - Treat `../coldets-v2` as a reference implementation, not as the template

@@ -11,6 +11,7 @@ debug in parallel without sharing mutable application state.
 - `apps/api`: Hono API surface.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
+- `packages/api`: shared Hono app and API domain modules.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
 - `packages/ui`: shared shadcn/ui component package.
@@ -59,4 +60,6 @@ These commands form the initial contract and will deepen as the harness grows.
 
 Start with [AGENTS.md](AGENTS.md), then read
 [docs/harness/vision.md](docs/harness/vision.md) and
-[docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md).
+[docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
+[docs/harness/api.md](docs/harness/api.md) before changing API or CLI
+boundaries.

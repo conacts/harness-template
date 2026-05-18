@@ -16,9 +16,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.0.3",
-    "@repo/db": "workspace:*",
+    "@repo/api": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "hono": "^4.10.7",
     "zod": "^3.25.76"
   },
   "devDependencies": {
