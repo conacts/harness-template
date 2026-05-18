@@ -50,6 +50,13 @@ describe("buildStablePort", () => {
 describe("buildHarnessResources", () => {
   it("derives postgres, app, and browser resources from the workspace slug", () => {
     const resources = buildHarnessResources({
+      api: {
+        basePort: 4000,
+        hostnameSuffix: "localhost",
+        name: "api",
+        portRange: 1000,
+        protocol: "http",
+      },
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
@@ -70,6 +77,10 @@ describe("buildHarnessResources", () => {
     expect(resources.appServiceName).toBe("codex-harness-web")
     expect(resources.appUrl).toMatch(
       /^http:\/\/codex-harness-web\.localhost:3\d{3}$/
+    )
+    expect(resources.apiServiceName).toBe("codex-harness-api")
+    expect(resources.apiUrl).toMatch(
+      /^http:\/\/codex-harness-api\.localhost:4\d{3}$/
     )
     expect(resources.browserProfilePath).toBe(
       "/repo/.harness/browser/codex-harness"

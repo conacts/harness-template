@@ -30,7 +30,7 @@ describe("readHarnessRuntimeEnv", () => {
     fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
 
     expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(
-      /Missing: HARNESS_APP_PORT/
+      /Missing: HARNESS_API_PORT/
     )
   })
 
@@ -42,6 +42,9 @@ describe("readHarnessRuntimeEnv", () => {
       filePath,
       [
         "DATABASE_URL=postgres://localhost/example",
+        "HARNESS_API_PORT=4100",
+        "HARNESS_API_SERVICE_NAME=agent-one-api",
+        "HARNESS_API_URL=http://agent-one-api.localhost:4100",
         "HARNESS_APP_PORT=3100",
         "HARNESS_APP_SERVICE_NAME=agent-one-web",
         "HARNESS_APP_URL=http://agent-one-web.localhost:3100",
@@ -55,6 +58,9 @@ describe("readHarnessRuntimeEnv", () => {
 
     expect(readHarnessRuntimeEnv(contextFor(filePath))).toEqual({
       DATABASE_URL: "postgres://localhost/example",
+      HARNESS_API_PORT: "4100",
+      HARNESS_API_SERVICE_NAME: "agent-one-api",
+      HARNESS_API_URL: "http://agent-one-api.localhost:4100",
       HARNESS_APP_PORT: "3100",
       HARNESS_APP_SERVICE_NAME: "agent-one-web",
       HARNESS_APP_URL: "http://agent-one-web.localhost:3100",
@@ -74,6 +80,9 @@ describe("readHarnessRuntimeEnv", () => {
       filePath,
       [
         "DATABASE_URL=https://example.com",
+        "HARNESS_API_PORT=4100",
+        "HARNESS_API_SERVICE_NAME=agent-one-api",
+        "HARNESS_API_URL=http://agent-one-api.localhost:4100",
         "HARNESS_APP_PORT=3100",
         "HARNESS_APP_SERVICE_NAME=agent-one-web",
         "HARNESS_APP_URL=http://agent-one-web.localhost:3100",

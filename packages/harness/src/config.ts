@@ -11,6 +11,13 @@ export type HarnessConfig = {
     portRange?: number
     protocol?: "http" | "https"
   }
+  api?: {
+    basePort?: number
+    hostnameSuffix?: string
+    name?: string
+    portRange?: number
+    protocol?: "http" | "https"
+  }
   paths?: {
     stateDir?: string
   }
@@ -28,6 +35,13 @@ export type HarnessConfig = {
 export type ResolvedHarnessConfig = {
   projectName: string
   app: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
+  api: {
     basePort: number
     hostnameSuffix: string
     name: string
@@ -57,6 +71,13 @@ export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
     portRange: 1000,
     protocol: "http",
   },
+  api: {
+    basePort: 4000,
+    hostnameSuffix: "localhost",
+    name: "api",
+    portRange: 1000,
+    protocol: "http",
+  },
   paths: {
     stateDir: ".harness",
   },
@@ -82,6 +103,10 @@ export function resolveHarnessConfig(
     app: {
       ...DEFAULT_HARNESS_CONFIG.app,
       ...config?.app,
+    },
+    api: {
+      ...DEFAULT_HARNESS_CONFIG.api,
+      ...config?.api,
     },
     paths: {
       ...DEFAULT_HARNESS_CONFIG.paths,

@@ -12,6 +12,7 @@ export type HarnessSetupResult = {
     workspaceJson: string
   }
   workspace: {
+    apiUrl: string
     appUrl: string
     databaseName: string
     databaseUrl: string
@@ -33,6 +34,9 @@ export function writeHarnessRuntimeFiles(
   fs.writeFileSync(
     context.paths.workspaceEnv,
     stringifyEnvFile({
+      HARNESS_API_PORT: String(context.resources.apiPort),
+      HARNESS_API_SERVICE_NAME: context.resources.apiServiceName,
+      HARNESS_API_URL: context.resources.apiUrl,
       HARNESS_APP_PORT: String(context.resources.appPort),
       HARNESS_APP_SERVICE_NAME: context.resources.appServiceName,
       HARNESS_APP_URL: context.resources.appUrl,
@@ -52,6 +56,9 @@ export function writeHarnessRuntimeFiles(
           gitBranch: context.workspace.gitBranch ?? null,
         },
         resources: {
+          apiPort: context.resources.apiPort,
+          apiServiceName: context.resources.apiServiceName,
+          apiUrl: context.resources.apiUrl,
           appPort: context.resources.appPort,
           appServiceName: context.resources.appServiceName,
           appUrl: context.resources.appUrl,
@@ -74,6 +81,7 @@ export function writeHarnessRuntimeFiles(
       workspaceJson: context.paths.workspaceJson,
     },
     workspace: {
+      apiUrl: context.resources.apiUrl,
       appUrl: context.resources.appUrl,
       databaseName: context.resources.databaseName,
       databaseUrl: redactUrl(context.resources.databaseUrl),

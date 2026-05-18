@@ -55,6 +55,7 @@ export async function resolveHarnessContext(options: {
     localEnv[config.postgres.baseUrlEnvVar] ??
     config.postgres.defaultBaseUrl
   const resources = buildHarnessResources({
+    api: config.api,
     app: config.app,
     baseDatabaseUrl,
     databasePrefix: config.postgres.databasePrefix,
@@ -63,6 +64,9 @@ export async function resolveHarnessContext(options: {
   })
   const derivedEnv: EnvRecord = {
     DATABASE_URL: resources.databaseUrl,
+    HARNESS_API_PORT: String(resources.apiPort),
+    HARNESS_API_SERVICE_NAME: resources.apiServiceName,
+    HARNESS_API_URL: resources.apiUrl,
     HARNESS_APP_PORT: String(resources.appPort),
     HARNESS_APP_SERVICE_NAME: resources.appServiceName,
     HARNESS_APP_URL: resources.appUrl,

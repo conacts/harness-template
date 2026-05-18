@@ -22,6 +22,7 @@ Use T3 Env for typed environment variable contracts.
   files before `harness exec` runs a command.
 - `packages/db/src/env.ts` validates `DATABASE_URL` for Drizzle and database
   clients.
+- `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
 

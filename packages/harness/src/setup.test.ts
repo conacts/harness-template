@@ -31,6 +31,9 @@ describe("writeHarnessRuntimeFiles", () => {
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
       "DATABASE_URL=postgres://postgres:postgres@localhost:5432/example_agent_one"
     )
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "HARNESS_API_SERVICE_NAME=agent-one-api"
+    )
     expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain(
       "postgres://postgres:redacted@localhost:5432/example_agent_one"
     )

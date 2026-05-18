@@ -36,6 +36,9 @@ export type HarnessDoctorReport = {
   }
   repoRoot: string
   resources: {
+    apiPort: number
+    apiServiceName: string
+    apiUrl: string
     appPort: number
     appServiceName: string
     appUrl: string
@@ -94,6 +97,9 @@ export async function createDoctorReport(
     },
     repoRoot: context.repoRoot,
     resources: {
+      apiPort: context.resources.apiPort,
+      apiServiceName: context.resources.apiServiceName,
+      apiUrl: context.resources.apiUrl,
       appPort: context.resources.appPort,
       appServiceName: context.resources.appServiceName,
       appUrl: context.resources.appUrl,

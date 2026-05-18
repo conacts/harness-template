@@ -1,0 +1,31 @@
+{
+  "name": "api",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --dir ../.. harness exec pnpm --filter api dev:server",
+    "dev:server": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "tsx src/server.ts",
+    "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.0.3",
+    "@repo/db": "workspace:*",
+    "@t3-oss/env-core": "^0.13.11",
+    "hono": "^4.10.7",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^25.1.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

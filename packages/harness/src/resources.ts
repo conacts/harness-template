@@ -3,6 +3,9 @@ import path from "node:path"
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
 export type HarnessResources = {
+  apiPort: number
+  apiServiceName: string
+  apiUrl: string
   appPort: number
   appServiceName: string
   appUrl: string
@@ -61,6 +64,13 @@ export function buildStablePort(options: {
 }
 
 export function buildHarnessResources(options: {
+  api: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
   app: {
     basePort: number
     hostnameSuffix: string
@@ -73,12 +83,19 @@ export function buildHarnessResources(options: {
   stateDir: string
   workspaceSlug: string
 }): HarnessResources {
+  const apiName = slugify(options.api.name)
   const appName = slugify(options.app.name)
   const databaseName = buildPostgresDatabaseName({
     prefix: options.databasePrefix,
     workspaceSlug: options.workspaceSlug,
   })
+  const apiServiceName = slugify(`${options.workspaceSlug}-${apiName}`)
   const appServiceName = slugify(`${options.workspaceSlug}-${appName}`)
+  const apiPort = buildStablePort({
+    basePort: options.api.basePort,
+    portRange: options.api.portRange,
+    seed: apiServiceName,
+  })
   const appPort = buildStablePort({
     basePort: options.app.basePort,
     portRange: options.app.portRange,
@@ -86,6 +103,9 @@ export function buildHarnessResources(options: {
   })
 
   return {
+    apiPort,
+    apiServiceName,
+    apiUrl: `${options.api.protocol}://${apiServiceName}.${options.api.hostnameSuffix}:${apiPort}`,
     appPort,
     appServiceName,
     appUrl: `${options.app.protocol}://${appServiceName}.${options.app.hostnameSuffix}:${appPort}`,

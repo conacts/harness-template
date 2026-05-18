@@ -8,6 +8,7 @@ debug in parallel without sharing mutable application state.
 
 ## Current Shape
 
+- `apps/api`: Hono API surface.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/db`: Drizzle schema, migrations, and database client.
@@ -47,8 +48,8 @@ The target local lifecycle is:
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 2. `pnpm runtime:setup`: derive worktree-specific resources and write local
    runtime files.
-3. `pnpm dev`: start the web app and Drizzle Studio using the existing harness
-   runtime files.
+3. `pnpm dev`: start the API, web app, and Drizzle Studio using the existing
+   harness runtime files.
 4. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
    Postgres, app, and browser-readiness checks.
 5. `pnpm ready`: compose setup plus verification into a one-command confidence

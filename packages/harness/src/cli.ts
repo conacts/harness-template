@@ -17,6 +17,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       [
         `Prepared harness workspace: ${result.workspace.slug}`,
+        `API URL: ${result.workspace.apiUrl}`,
         `App URL: ${result.workspace.appUrl}`,
         `Database: ${result.workspace.databaseName}`,
         `Resolved env: ${result.paths.resolvedEnv}`,

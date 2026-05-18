@@ -5,6 +5,11 @@ export default {
     basePort: 3000,
     portRange: 1000,
   },
+  api: {
+    name: "api",
+    basePort: 4000,
+    portRange: 1000,
+  },
   postgres: {
     databasePrefix: "harness",
   },

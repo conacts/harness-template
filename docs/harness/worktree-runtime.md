@@ -65,6 +65,8 @@ The first implementation should support an existing Postgres host and derive:
 - workspace slug
 - database name
 - `DATABASE_URL`
+- API service name
+- API URL
 - app service name
 - app URL
 - webhook callback URL

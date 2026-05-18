@@ -8,6 +8,9 @@ import { type EnvRecord, parseEnvFile } from "./env.js"
 
 export const REQUIRED_RUNTIME_ENV_KEYS = [
   "DATABASE_URL",
+  "HARNESS_API_PORT",
+  "HARNESS_API_SERVICE_NAME",
+  "HARNESS_API_URL",
   "HARNESS_APP_PORT",
   "HARNESS_APP_SERVICE_NAME",
   "HARNESS_APP_URL",
@@ -44,6 +47,9 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
   return createEnv({
     server: {
       DATABASE_URL: postgresUrlSchema,
+      HARNESS_API_PORT: portSchema,
+      HARNESS_API_SERVICE_NAME: z.string().min(1),
+      HARNESS_API_URL: z.string().url(),
       HARNESS_APP_PORT: portSchema,
       HARNESS_APP_SERVICE_NAME: z.string().min(1),
       HARNESS_APP_URL: z.string().url(),
@@ -55,6 +61,9 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
     },
     runtimeEnvStrict: {
       DATABASE_URL: runtimeEnv.DATABASE_URL,
+      HARNESS_API_PORT: runtimeEnv.HARNESS_API_PORT,
+      HARNESS_API_SERVICE_NAME: runtimeEnv.HARNESS_API_SERVICE_NAME,
+      HARNESS_API_URL: runtimeEnv.HARNESS_API_URL,
       HARNESS_APP_PORT: runtimeEnv.HARNESS_APP_PORT,
       HARNESS_APP_SERVICE_NAME: runtimeEnv.HARNESS_APP_SERVICE_NAME,
       HARNESS_APP_URL: runtimeEnv.HARNESS_APP_URL,
