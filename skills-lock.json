@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "skills": {
+    "agent-auth-cli": {
+      "source": "better-auth/agent-auth",
+      "sourceType": "github",
+      "skillPath": "skills/agent-auth-cli/SKILL.md",
+      "computedHash": "c682126478e472adbb4adc129c14bb28ddee1a561422380f44219993cf30435f"
+    },
+    "agent-auth-mcp": {
+      "source": "better-auth/agent-auth",
+      "sourceType": "github",
+      "skillPath": "skills/agent-auth-mcp/SKILL.md",
+      "computedHash": "b3c03dd1a57be9a3199e73157aa15c9b5d7210f253daaf4d42757f6611fb9bc6"
+    },
+    "analyze-bundle": {
+      "source": "vercel-labs/dev3000",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/analyze-bundle/SKILL.md",
+      "computedHash": "b20e8c1612e261be29467de6514ecb96a2c830c6d8068c4b254dde1a5fdd15fe"
+    },
+    "apple": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/apple/SKILL.md",
+      "computedHash": "060a2c575f15d97df2d64eb2006ba40f9e5c40c9c041667bf2f6e228bbc1e370"
+    },
+    "aws": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/aws/SKILL.md",
+      "computedHash": "c3c9a12e4f2ca5c5c354f1825210e548a9abe4bd84ec6d912f9b63f478c6edf2"
+    },
+    "babysit-pr": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/babysit-pr/SKILL.md",
+      "computedHash": "90027320041892d6792c5fafe3f1ff3daea07892d3ce012d1d98302ffd5b7c8e"
+    },
+    "better-auth-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/best-practices/SKILL.md",
+      "computedHash": "a4c830509e85557b59339d8d93a4e243e9e59c686e7678854d39230e12c2a6dc"
+    },
+    "better-auth-security-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "security/SKILL.md",
+      "computedHash": "5717187bba9c22030c7174c74012f01c359f21e2ce87e0eb80e24244d8b8c915"
+    },
+    "code-breaking-changes": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/code-review-breaking-changes/SKILL.md",
+      "computedHash": "28dbaea41d4ded98fa5ade84bf1a68308c7957ad4d94080b53bdb97ce5a23728"
+    },
+    "code-review": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/code-review/SKILL.md",
+      "computedHash": "be8831712ae34d422c95bc02171e6ad4d82a1587fae0c0946a4e6ce4e7024ef3"
+    },
+    "code-review-change-size": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/code-review-change-size/SKILL.md",
+      "computedHash": "9e6fa46d69cc60b94d677cf7d7c9d4c37c414090b0be8bae429890dddac804c1"
+    },
+    "code-review-context": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/code-review-context/SKILL.md",
+      "computedHash": "5c16d8f5ee9cdbedc851662bb9415a652d23bc1527cea7c4baa0379690b71339"
+    },
+    "code-review-testing": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/code-review-testing/SKILL.md",
+      "computedHash": "1631e37fed8fb6923da02914e425e57a1b4eb64bdd496f5642ab54280a860657"
+    },
+    "codex-bug": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/codex-bug/SKILL.md",
+      "computedHash": "af18d7ac1a0b89f7438ec036b6ad4ef35ab27935b178ae9b18b580e1dbf70a82"
+    },
+    "codex-issue-digest": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/codex-issue-digest/SKILL.md",
+      "computedHash": "85ca31b8d3ce7c8aa91c4b825eaccb5f1808df81c17998796c214f7488e1be97"
+    },
+    "codex-pr-body": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/codex-pr-body/SKILL.md",
+      "computedHash": "9613c3e14f6b81c407db04a3389bd12046a7468a0b907d1cd22b57154073077c"
+    },
+    "commit": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/commit/SKILL.md",
+      "computedHash": "9384add5572ef41749c7b24dbff7131db267506aff3bce7ff7c2effe4ec0e7f8"
+    },
+    "create-auth-skill": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/create-auth/SKILL.md",
+      "computedHash": "31c027d02dbf1faa37f58191f574b9443143042fb2b684fe32df53ab0270487c"
+    },
+    "d3k": {
+      "source": "vercel-labs/dev3000",
+      "sourceType": "github",
+      "skillPath": "skills/d3k/SKILL.md",
+      "computedHash": "5974a99ab87da5714b91db222e0c14b5b7616cd14bc378ede5ef1debae182a2a"
+    },
+    "debug": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/debug/SKILL.md",
+      "computedHash": "9ba57239460065b1acf67d80293b1332e26077cab5dc0047867ad53949fff97d"
+    },
+    "deepsec": {
+      "source": "vercel-labs/deepsec",
+      "sourceType": "github",
+      "skillPath": "packages/deepsec/SKILL.md",
+      "computedHash": "c31b51d2f2056e0d315e15f0cab01e5fd9eedc58619e194717493e4defe42d9b"
+    },
+    "deploy-to-vercel": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/deploy-to-vercel/SKILL.md",
+      "computedHash": "03e0eaaa9bf13ba1e7ffa387f5893de6f324c0868c627001f179395a8feaa7c9"
+    },
+    "email-and-password-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/emailAndPassword/SKILL.md",
+      "computedHash": "747d7f73bd9e2ec5317b8ef88dc70f97df716d00e3d02de4051feebaa48b062d"
+    },
+    "emulate": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/emulate/SKILL.md",
+      "computedHash": "1f3f3059ec5e35e0482773615ec0f5056ba50d0c0baf8e7495c442e3902e48ee"
+    },
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "computedHash": "9e1c8b3103f92fa8092568a44fe64858de7c5c9dc65ce4bea8f168080e889cfd"
+    },
+    "frontend-design": {
+      "source": "vercel-labs/agent-eval",
+      "sourceType": "github",
+      "skillPath": "packages/playground/.agents/skills/frontend-design/SKILL.md",
+      "computedHash": "537c1df9d0c694ecf9139a911f9ad0bd111a7ebc173a55457568459e543fe75b"
+    },
+    "github": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/github/SKILL.md",
+      "computedHash": "9f35addc8b40f7e75804f07ec140044ab32cf00f9b4ef536d2d9c2e1a5b24a3c"
+    },
+    "google": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/google/SKILL.md",
+      "computedHash": "ae6509fa842e45ed027a29d78e2d03f7dd6ae9a821e4a36dd50abe16b8a0c2ee"
+    },
+    "grill-with-docs": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
+      "computedHash": "1adf321072f53cce3dcaf5357d91b8230d4aa647bb8a51756745337a6ee567b8"
+    },
+    "improve-codebase-architecture": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "computedHash": "c77b86b4332919499608f9af1880074e1fec65a59b95c70c27a9f39cd137865e"
+    },
+    "land": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/land/SKILL.md",
+      "computedHash": "7d9db90c047b2f672d4dfcbc45aab3ec37040850842e55cfb507ff7097789660"
+    },
+    "linear": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/linear/SKILL.md",
+      "computedHash": "6fe681580ef9bb727954becc74798e0216d568f845ad6905851f4a3940c0744e"
+    },
+    "microsoft": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/microsoft/SKILL.md",
+      "computedHash": "de6afbc07c323e526d8f98c373da2aafbbb17f824b201e82e420946621305cd1"
+    },
+    "next": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/next/SKILL.md",
+      "computedHash": "060cc99182e7c26c285f557e758c5078745ea07105811c8e0917d811a21375e2"
+    },
+    "next-best-practices": {
+      "source": "vercel-labs/next-skills",
+      "sourceType": "github",
+      "skillPath": "skills/next-best-practices/SKILL.md",
+      "computedHash": "f4678aef4ffc10a5ea64a91e57abe5a5081af813b06d58d565caf3e8ef56e26c"
+    },
+    "next-cache-components": {
+      "source": "vercel-labs/next-skills",
+      "sourceType": "github",
+      "skillPath": "skills/next-cache-components/SKILL.md",
+      "computedHash": "f835d8226c28abf012cc013928e2627c8a7a046de61127ef229be1711bd1f255"
+    },
+    "next-upgrade": {
+      "source": "vercel-labs/next-skills",
+      "sourceType": "github",
+      "skillPath": "skills/next-upgrade/SKILL.md",
+      "computedHash": "e3aeb1f9e8a68d24df0c1c2e3c8ab97ede09a7251a2c76988318d02254346979"
+    },
+    "oauth": {
+      "source": "vercel-labs/portless",
+      "sourceType": "github",
+      "skillPath": "skills/oauth/SKILL.md",
+      "computedHash": "9dbf0a5cc15d805924816a4df6654b105a163618ff986c79f6974211164b34a7"
+    },
+    "organization-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/organization/SKILL.md",
+      "computedHash": "79a5a85b43d10e9fe37582b3506b051a33a991817b938f349099baa5ddba21aa"
+    },
+    "portless": {
+      "source": "vercel-labs/portless",
+      "sourceType": "github",
+      "skillPath": "skills/portless/SKILL.md",
+      "computedHash": "1499785783105a3f3f020bae6fedf7b8ba9e3ee8c32dcab1d7dfc2d663ea72c2"
+    },
+    "pull": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/pull/SKILL.md",
+      "computedHash": "f32735dab559a59353bcb5855065c6dce991f4f31b3dbe2925493842e9aa324f"
+    },
+    "push": {
+      "source": "openai/symphony",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/push/SKILL.md",
+      "computedHash": "b9ace137b2f25f73887e6cee47b91b548f300ea771a41a81999b02a7ce6c12a9"
+    },
+    "remote-tests": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/remote-tests/SKILL.md",
+      "computedHash": "a98bd3062f3b7ac67baa126778f61f0667b738fe47e3aaddc166ab072adc093e"
+    },
+    "resend": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/resend/SKILL.md",
+      "computedHash": "befe9541ba124f54974f2af5ef7bbbb35b1e2009d4870ab3cb5f7ba80a0ae8e6"
+    },
+    "shadcn": {
+      "source": "shadcn/ui",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "computedHash": "80a6226e78f6d1fe464214ae0ef449d49d8ffaa3e7704f011e9b418c678ad4d1"
+    },
+    "slack": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/slack/SKILL.md",
+      "computedHash": "b731bfcc2b50a7083b8258908bf320a42f07b16d5afa09b88b28b5581cbc085b"
+    },
+    "stripe": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/stripe/SKILL.md",
+      "computedHash": "406885aaa09f57d0a326d6af005e8cd432ea69d9fbbf07de5bda251cb92d8cd1"
+    },
+    "test-tui": {
+      "source": "openai/codex",
+      "sourceType": "github",
+      "skillPath": ".codex/skills/test-tui/SKILL.md",
+      "computedHash": "063c882ea7d16b0d1a5611b89769ec7f8d2904f6668538d0a63613fc908c6a80"
+    },
+    "two-factor-authentication-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/twoFactor/SKILL.md",
+      "computedHash": "7e297aaf887e11fdc03e52bdbf44974e161e8f7c393170ced7dc66cace4f6d46"
+    },
+    "vercel": {
+      "source": "vercel-labs/emulate",
+      "sourceType": "github",
+      "skillPath": "skills/vercel/SKILL.md",
+      "computedHash": "ff03a8b371d56964f37475ecf2918d55534345747e2fc3cd874fb29d3a68e6e8"
+    },
+    "vercel-cli-with-tokens": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/vercel-cli-with-tokens/SKILL.md",
+      "computedHash": "eb16b20dcbe6ce51e0372083d624e0847af1b09487ec99249227d5a8eddebfc0"
+    },
+    "vercel-composition-patterns": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "computedHash": "575757e3e25761c8c562d6e395d29f0b76c98b1273c0bd72d88e6ab1bc9c7d42"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-eval",
+      "sourceType": "github",
+      "skillPath": "packages/playground/.agents/skills/vercel-react-best-practices/SKILL.md",
+      "computedHash": "31d84ababbd7028d134adcd1332aa26c665ebf5d1c87f8e60000bdefdd321acd"
+    },
+    "vercel-react-native-skills": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-skills/SKILL.md",
+      "computedHash": "41d24eafa7c3d82e270439808f7cfbc4d51aeb2d14f2809a2267c16275784d06"
+    },
+    "vercel-react-view-transitions": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-view-transitions/SKILL.md",
+      "computedHash": "c8952fc9127fa0564d0cb71dccb4215a5608ac933b5831104f09173a97a46f85"
+    },
+    "web-design-guidelines": {
+      "source": "vercel-labs/agent-eval",
+      "sourceType": "github",
+      "skillPath": "packages/playground/.agents/skills/web-design-guidelines/SKILL.md",
+      "computedHash": "f3bc47f890f42a44db1007ab390709ec368e4b8c089baee6b0007182236ac474"
+    }
+  }
+}
