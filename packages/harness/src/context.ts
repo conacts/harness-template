@@ -1,0 +1,133 @@
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+
+import { type ResolvedHarnessConfig, loadHarnessConfig } from "./config.js"
+import { type EnvRecord, mergeEnvRecords, parseEnvFile } from "./env.js"
+import { type HarnessResources, buildHarnessResources } from "./resources.js"
+import { resolveWorkspaceSlug } from "./workspace.js"
+
+export type HarnessContext = {
+  config: ResolvedHarnessConfig
+  env: {
+    derived: EnvRecord
+    local: EnvRecord
+    resolved: EnvRecord
+  }
+  paths: {
+    browserProfile: string
+    localOverlay: string
+    resolvedEnv: string
+    stateDir: string
+    workspaceEnv: string
+    workspaceJson: string
+  }
+  repoRoot: string
+  resources: HarnessResources
+  workspace: {
+    gitBranch?: string
+    slug: string
+  }
+}
+
+export async function resolveHarnessContext(options: {
+  cwd: string
+  env?: NodeJS.ProcessEnv
+}): Promise<HarnessContext> {
+  const repoRoot = resolveRepoRoot(options.cwd)
+  const config = await loadHarnessConfig({ cwd: repoRoot })
+  const processEnv = options.env ?? process.env
+  const localOverlayPath = path.join(repoRoot, ".env.local")
+  const localEnv = readEnvFile(localOverlayPath)
+  const gitBranch = readGitBranch(repoRoot)
+  const workspaceSlug = resolveWorkspaceSlug({
+    cwdBasename: path.basename(repoRoot),
+    cwdParentBasename: path.basename(path.dirname(repoRoot)),
+    override:
+      processEnv[config.workspace.envVar] ??
+      localEnv[config.workspace.envVar] ??
+      config.workspace.slug,
+    projectName: config.projectName,
+  })
+  const stateDir = path.resolve(repoRoot, config.paths.stateDir)
+  const baseDatabaseUrl =
+    processEnv[config.postgres.baseUrlEnvVar] ??
+    localEnv[config.postgres.baseUrlEnvVar] ??
+    config.postgres.defaultBaseUrl
+  const resources = buildHarnessResources({
+    app: config.app,
+    baseDatabaseUrl,
+    databasePrefix: config.postgres.databasePrefix,
+    stateDir,
+    workspaceSlug,
+  })
+  const derivedEnv: EnvRecord = {
+    DATABASE_URL: resources.databaseUrl,
+    HARNESS_APP_PORT: String(resources.appPort),
+    HARNESS_APP_SERVICE_NAME: resources.appServiceName,
+    HARNESS_APP_URL: resources.appUrl,
+    HARNESS_BROWSER_PROFILE: resources.browserProfilePath,
+    HARNESS_DATABASE_NAME: resources.databaseName,
+    HARNESS_STATE_DIR: stateDir,
+    HARNESS_WORKSPACE: workspaceSlug,
+    PORT: String(resources.appPort),
+  }
+  const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
+
+  return {
+    config,
+    env: {
+      derived: derivedEnv,
+      local: localEnv,
+      resolved: resolvedEnv,
+    },
+    paths: {
+      browserProfile: resources.browserProfilePath,
+      localOverlay: localOverlayPath,
+      resolvedEnv: path.join(stateDir, "local", "resolved.env"),
+      stateDir,
+      workspaceEnv: path.join(stateDir, "workspace.env"),
+      workspaceJson: path.join(stateDir, "workspace.json"),
+    },
+    repoRoot,
+    resources,
+    workspace: {
+      gitBranch,
+      slug: workspaceSlug,
+    },
+  }
+}
+
+function resolveRepoRoot(cwd: string): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+  } catch {
+    return path.resolve(cwd)
+  }
+}
+
+function readGitBranch(cwd: string): string | undefined {
+  try {
+    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+
+    return branch || undefined
+  } catch {
+    return undefined
+  }
+}
+
+function readEnvFile(filePath: string): EnvRecord {
+  if (!fs.existsSync(filePath)) {
+    return {}
+  }
+
+  return parseEnvFile(fs.readFileSync(filePath, "utf8"))
+}

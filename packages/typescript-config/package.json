@@ -1,8 +1,12 @@
 {
-  "name": "@workspace/typescript-config",
+  "name": "@repo/typescript-config",
   "version": "0.0.0",
   "private": true,
   "license": "PROPRIETARY",
+  "scripts": {
+    "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore"
+  },
   "publishConfig": {
     "access": "public"
   }

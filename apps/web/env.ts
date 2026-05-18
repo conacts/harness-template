@@ -1,0 +1,68 @@
+import { createEnv } from "@t3-oss/env-nextjs"
+import { z } from "zod"
+
+const portSchema = z.string().refine(
+  (value) => {
+    const port = Number(value)
+
+    return Number.isInteger(port) && port > 0 && port <= 65535
+  },
+  {
+    message: "Expected a TCP port between 1 and 65535.",
+  }
+)
+
+const postgresUrlSchema = z
+  .string()
+  .url()
+  .refine(
+    (value) =>
+      value.startsWith("postgres://") || value.startsWith("postgresql://"),
+    {
+      message: "Expected a Postgres connection string.",
+    }
+  )
+
+export const env = createEnv({
+  server: {
+    DATABASE_URL: postgresUrlSchema,
+    HARNESS_APP_PORT: portSchema,
+    HARNESS_APP_SERVICE_NAME: z.string().min(1),
+    HARNESS_APP_URL: z.string().url(),
+    HARNESS_BROWSER_PROFILE: z.string().min(1),
+    HARNESS_DATABASE_NAME: z.string().min(1),
+    HARNESS_STATE_DIR: z.string().min(1),
+    HARNESS_WORKSPACE: z.string().min(1),
+    NODE_ENV: z
+      .enum(["development", "production", "test"])
+      .default("development"),
+    PORT: portSchema,
+  },
+  client: {},
+  runtimeEnv: {
+    DATABASE_URL: process.env.DATABASE_URL,
+    HARNESS_APP_PORT: process.env.HARNESS_APP_PORT,
+    HARNESS_APP_SERVICE_NAME: process.env.HARNESS_APP_SERVICE_NAME,
+    HARNESS_APP_URL: process.env.HARNESS_APP_URL,
+    HARNESS_BROWSER_PROFILE: process.env.HARNESS_BROWSER_PROFILE,
+    HARNESS_DATABASE_NAME: process.env.HARNESS_DATABASE_NAME,
+    HARNESS_STATE_DIR: process.env.HARNESS_STATE_DIR,
+    HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
+    NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT,
+  },
+  emptyStringAsUndefined: true,
+  onValidationError: (issues) => {
+    throw new Error(
+      [
+        "Invalid web environment.",
+        "Run `pnpm runtime:setup` before web build or dev commands.",
+        ...issues.map((issue) => {
+          const path = issue.path?.join(".") || "environment"
+
+          return `- ${path}: ${issue.message}`
+        }),
+      ].join("\n")
+    )
+  },
+})

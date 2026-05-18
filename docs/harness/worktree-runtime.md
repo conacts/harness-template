@@ -1,0 +1,108 @@
+# Worktree Runtime Contract
+
+The harness assumes shared infrastructure can exist, but every checkout must
+derive unique logical resources from that checkout.
+
+## Required Properties
+
+- Deterministic: the same checkout resolves to the same workspace slug until the
+  operator overrides it.
+- Collision-resistant: long or similar names must be hashed where provider
+  limits require it.
+- Idempotent: running setup twice should update or confirm the same resources,
+  not create duplicates.
+- Inspectable: agents need a redacted manifest that shows what resources are in
+  use.
+- Isolated: sibling worktrees must not share mutable databases, browser state,
+  cookie jars, queues, webhook inboxes, or local app service names by accident.
+- Teardown-aware: resources should be reusable during active work and removable
+  when a worktree is retired.
+
+## Proposed Generated Files
+
+Generated runtime files should live under `.harness/` and stay gitignored.
+
+- `.harness/local/resolved.env`: merged local env for the current worktree.
+- `.harness/workspace.env`: shell-readable workspace metadata.
+- `.harness/workspace.json`: JSON manifest for agents and diagnostics.
+- `.harness/browser/`: future browser profiles, cookie jars, or auth state.
+
+These paths are a target contract. They can change through an ADR, but agents
+should not invent competing generated env locations.
+
+## Proposed Commands
+
+- `pnpm bootstrap`: install dependencies and perform DB-free preparation.
+- `pnpm runtime:setup`: derive resources and write generated runtime files.
+- `pnpm runtime:doctor`: emit redacted JSON for env, resource, Postgres
+  connectivity, app, browser, and auth readiness.
+- `pnpm ready`: run setup plus the default verification path.
+- `pnpm cleanup`: remove resources that belong only to this worktree.
+
+Avoid `pnpm setup` and `pnpm doctor`; those names collide with common package
+manager or ecosystem expectations.
+
+`pnpm dev` intentionally does not run setup. The setup step is explicit so
+agents can inspect or repair the runtime contract before starting services.
+
+## Package Boundary
+
+All harness logic lives in `packages/harness`. The package owns:
+
+- workspace slug derivation
+- resource naming
+- generated env and manifest files
+- doctor reports
+- future browser profile and cookie-state helpers
+
+Avoid splitting this into many packages until there is repeated complexity that
+cannot be kept clear inside this package.
+
+## Resource Model
+
+The first implementation should support an existing Postgres host and derive:
+
+- workspace slug
+- database name
+- `DATABASE_URL`
+- app service name
+- app URL
+- webhook callback URL
+
+Future resource classes should use the same pattern:
+
+- queue or topic names
+- object storage bucket or prefix
+- observability stream labels
+- browser profile directories
+- cookie and auth-state stores
+- third-party sandbox tenants or emulated services
+
+## Environment Merge Order
+
+The exact loader can evolve, but the contract should stay predictable:
+
+1. shared machine or team snapshot, if present
+2. repo-local `.env.local`, if present
+3. worktree-derived values
+4. explicit shell environment overrides
+
+The final resolved output must be redacted in logs and diagnostics.
+
+## Lessons From `../coldets-v2`
+
+Useful patterns to generalize:
+
+- derive a slug from the checkout path, with an explicit override when needed
+- build database names from a prefix plus slug, with hashing for length limits
+- split DB-free `bootstrap` from DB-owning runtime setup
+- write generated env files instead of asking agents to hand-assemble env
+- expose one JSON doctor command
+- route local apps through stable per-worktree hostnames
+
+Things to improve before porting:
+
+- keep the template domain-neutral
+- avoid legacy compatibility mirrors unless a consumer exists
+- model resources as typed capabilities instead of one app-specific env bundle
+- design browser/cookie isolation from the beginning

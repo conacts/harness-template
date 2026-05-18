@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  buildHarnessResources,
+  buildPostgresDatabaseName,
+  buildStablePort,
+} from "./resources.js"
+
+describe("buildPostgresDatabaseName", () => {
+  it("uses postgres-safe identifiers", () => {
+    expect(
+      buildPostgresDatabaseName({
+        prefix: "harness-template",
+        workspaceSlug: "codex/add-runtime",
+      })
+    ).toBe("harness_template_codex_add_runtime")
+  })
+
+  it("keeps long database names within the postgres identifier limit", () => {
+    const name = buildPostgresDatabaseName({
+      prefix: "harness",
+      workspaceSlug: "a".repeat(100),
+    })
+
+    expect(name.length).toBeLessThanOrEqual(63)
+    expect(name).toMatch(/_[a-f0-9]{8}$/)
+  })
+})
+
+describe("buildStablePort", () => {
+  it("derives a stable port within the configured range", () => {
+    const port = buildStablePort({
+      basePort: 3000,
+      portRange: 1000,
+      seed: "codex-harness-web",
+    })
+
+    expect(port).toBeGreaterThanOrEqual(3000)
+    expect(port).toBeLessThan(4000)
+    expect(port).toBe(
+      buildStablePort({
+        basePort: 3000,
+        portRange: 1000,
+        seed: "codex-harness-web",
+      })
+    )
+  })
+})
+
+describe("buildHarnessResources", () => {
+  it("derives postgres, app, and browser resources from the workspace slug", () => {
+    const resources = buildHarnessResources({
+      app: {
+        basePort: 3000,
+        hostnameSuffix: "localhost",
+        name: "web",
+        portRange: 1000,
+        protocol: "http",
+      },
+      baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
+      databasePrefix: "harness",
+      stateDir: "/repo/.harness",
+      workspaceSlug: "codex-harness",
+    })
+
+    expect(resources.databaseName).toBe("harness_codex_harness")
+    expect(resources.databaseUrl).toBe(
+      "postgres://postgres:secret@localhost:5432/harness_codex_harness"
+    )
+    expect(resources.appServiceName).toBe("codex-harness-web")
+    expect(resources.appUrl).toMatch(
+      /^http:\/\/codex-harness-web\.localhost:3\d{3}$/
+    )
+    expect(resources.browserProfilePath).toBe(
+      "/repo/.harness/browser/codex-harness"
+    )
+  })
+})

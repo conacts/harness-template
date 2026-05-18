@@ -1,0 +1,39 @@
+export {
+  defineHarnessConfig,
+  loadHarnessConfig,
+  resolveHarnessConfig,
+} from "./config.js"
+export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
+export { resolveHarnessContext } from "./context.js"
+export type { HarnessContext } from "./context.js"
+export {
+  checkPostgresConnection,
+  classifyPostgresError,
+  createDoctorReport,
+} from "./doctor.js"
+export type {
+  HarnessDoctorReport,
+  PostgresConnectionReport,
+  PostgresDoctorStatus,
+} from "./doctor.js"
+export {
+  buildHarnessResources,
+  buildPostgresDatabaseName,
+  buildPostgresDatabaseUrl,
+  buildStablePort,
+} from "./resources.js"
+export type { HarnessResources } from "./resources.js"
+export {
+  createHarnessRuntimeEnv,
+  readHarnessRuntimeEnv,
+  REQUIRED_RUNTIME_ENV_KEYS,
+} from "./runtime-env.js"
+export type { HarnessRuntimeEnv } from "./runtime-env.js"
+export { writeHarnessRuntimeFiles } from "./setup.js"
+export type { HarnessSetupResult } from "./setup.js"
+export {
+  resolveWorkspaceSlug,
+  slugify,
+  stableHash,
+  stableHashNumber,
+} from "./workspace.js"

@@ -11,6 +11,15 @@ node_modules
 .env.development.local
 .env.test.local
 .env.production.local
+apps/web/next-env.d.ts
+
+# Local harness runtime files
+.harness/local/
+.harness/browser/
+.harness/logs/
+.harness/tmp/
+.harness/*.env
+.harness/*.json
 
 # Testing
 coverage
@@ -34,3 +43,7 @@ npm-debug.log*
 # Misc
 .DS_Store
 *.pem
+
+# Throwaway reference clones and experiments
+/scrap/*
+!/scrap/README.md

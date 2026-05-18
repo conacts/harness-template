@@ -1,4 +1,5 @@
 {
-  "extends": "@workspace/typescript-config/base.json"
+  "extends": "@repo/typescript-config/base.json",
+  "include": ["harness.config.ts"],
+  "exclude": ["apps", "packages", "node_modules"]
 }
-

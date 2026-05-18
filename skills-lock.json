@@ -181,6 +181,12 @@
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "computedHash": "c77b86b4332919499608f9af1880074e1fec65a59b95c70c27a9f39cd137865e"
     },
+    "insta-snapshots": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/insta-snapshots/SKILL.md",
+      "computedHash": "c8400c9cb84529ef6f943e42a9ca422ac3602e0273d3e179685189e6d5c1ea79"
+    },
     "land": {
       "source": "openai/symphony",
       "sourceType": "github",
@@ -198,6 +204,18 @@
       "sourceType": "github",
       "skillPath": "skills/microsoft/SKILL.md",
       "computedHash": "de6afbc07c323e526d8f98c373da2aafbbb17f824b201e82e420946621305cd1"
+    },
+    "migrate-oxfmt": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/migrate-oxfmt/SKILL.md",
+      "computedHash": "b313a891bc4173aac0bd948d5e8c40f5dd921fe67eb5f51184c364e2b869f0e7"
+    },
+    "migrate-oxlint": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/migrate-oxlint/SKILL.md",
+      "computedHash": "7bc6dccdcc557cdb7d887fc16c6632e685b13860d202b9c9ce5da7504f0dbe18"
     },
     "next": {
       "source": "vercel-labs/emulate",
@@ -234,6 +252,12 @@
       "sourceType": "github",
       "skillPath": "better-auth/organization/SKILL.md",
       "computedHash": "79a5a85b43d10e9fe37582b3506b051a33a991817b938f349099baa5ddba21aa"
+    },
+    "performance-lint-rules": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/performance-lint-rules/SKILL.md",
+      "computedHash": "82a2d3a72bc381c3552834008435635d7157f22ee4efc4b441a33ad6e838c828"
     },
     "portless": {
       "source": "vercel-labs/portless",

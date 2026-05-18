@@ -1,0 +1,41 @@
+# Database Standard
+
+The repository uses Drizzle in `packages/db` for schema, migrations, and the
+database client.
+
+## Commands
+
+Run `pnpm runtime:setup` before database commands so the current worktree has a
+resolved `DATABASE_URL`.
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+pnpm db:studio
+```
+
+`pnpm dev` starts the web app and Drizzle Studio through Turbo. Both commands
+load `.harness/local/resolved.env` and fail loudly when that file is missing.
+
+Use `pnpm runtime:doctor` to check whether the selected Postgres server and
+derived worktree database are reachable. The harness does not discover or choose
+a Postgres port for the developer.
+
+`packages/db/src/env.ts` owns the database environment contract through T3 Env.
+Database scripts should import that file instead of reading `process.env`
+directly.
+
+## Schema
+
+Keep schema files in `packages/db/src/schema`. Split tables into focused files
+and re-export them from `packages/db/src/schema/index.ts` so Drizzle Kit and
+application code share the same entrypoint.
+
+The initial identity schema contains:
+
+- `users`
+- `organizations`
+- `memberships`
+
+`memberships` joins users and organizations with a unique user-organization
+pair, giving the application a standard many-to-many organization model.

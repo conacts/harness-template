@@ -1,0 +1,38 @@
+# Machine Requirements
+
+This document describes the expected local machine shape. The repo should make
+missing requirements easy to diagnose, but it does not need to install global
+tools automatically.
+
+## Required Baseline
+
+- Git
+- Node.js 20 or newer
+- Corepack with pnpm 9.15.9
+- GitHub CLI (`gh`) authenticated for repository work
+- Docker or another reachable Postgres-compatible database host
+- A modern browser for UI and auth verification
+
+## Expected Agent Tooling
+
+- Codex or another coding agent that can run shell commands in the repo
+- Linear MCP server or equivalent Linear connector for product work
+- GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
+
+## Common Optional Tools
+
+- Portless for stable local hostnames
+- Vercel CLI for deployment and env inspection
+- Stripe CLI for webhook development
+- ngrok or another tunnel for public webhook callbacks
+- Playwright browsers for automated browser verification
+
+## Local Secrets
+
+Secrets should live in ignored local env files or machine-level secret stores.
+Agents should not paste secrets into docs, commits, prompts, or generated
+runtime manifests.
+
+The harness should prefer development defaults only for secrets that are safe to
+fake locally, such as local-only signing secrets. Provider credentials should be
+explicitly supplied by the operator or a trusted secret mechanism.

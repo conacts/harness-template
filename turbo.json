@@ -2,16 +2,75 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
   "tasks": {
+    "//#lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!.agents/**",
+        "!docs/**",
+        "!scrap/**",
+        "!**/*.md"
+      ]
+    },
+    "//#lint:fix": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!.agents/**",
+        "!docs/**",
+        "!scrap/**",
+        "!**/*.md"
+      ]
+    },
+    "//#format:root": {
+      "cache": false,
+      "inputs": [
+        "README.md",
+        "AGENTS.md",
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "pnpm-workspace.yaml",
+        "harness.config.ts",
+        ".oxlintrc.json",
+        ".prettierrc",
+        "docs/**/*.md",
+        "scrap/README.md"
+      ]
+    },
+    "//#format:root:check": {
+      "inputs": [
+        "README.md",
+        "AGENTS.md",
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "pnpm-workspace.yaml",
+        "harness.config.ts",
+        ".oxlintrc.json",
+        ".prettierrc",
+        "docs/**/*.md",
+        "scrap/README.md"
+      ]
+    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**"]
-    },
-    "lint": {
-      "dependsOn": ["^lint"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "format": {
-      "dependsOn": ["^format"]
+      "dependsOn": ["^format"],
+      "cache": false
+    },
+    "format:check": {
+      "dependsOn": ["^format:check"]
+    },
+    "test": {
+      "dependsOn": ["^test"],
+      "outputs": []
+    },
+    "test:watch": {
+      "cache": false,
+      "persistent": true
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]

@@ -1,0 +1,37 @@
+# Environment Standard
+
+Use T3 Env for typed environment variable contracts.
+
+## Rules
+
+- Keep each environment contract in the package or app that owns it.
+- Name the contract file `env.ts`.
+- Use `runtimeEnvStrict` in framework-agnostic packages so every required
+  variable is explicitly destructured.
+- Use the framework-specific T3 Env package when one exists. For Next.js apps,
+  use `@t3-oss/env-nextjs`.
+- Import the app env file from the framework config when build-time validation
+  is useful.
+- Keep raw `process.env` reads inside `env.ts` files, except for harness code
+  that is explicitly parsing generated env files.
+- Prefer explicit validation and clear thrown errors over optional fallbacks.
+
+## Current Contracts
+
+- `packages/harness/src/runtime-env.ts` validates generated per-worktree runtime
+  files before `harness exec` runs a command.
+- `packages/db/src/env.ts` validates `DATABASE_URL` for Drizzle and database
+  clients.
+- `apps/web/env.ts` validates the web app runtime env and is imported by
+  `apps/web/next.config.ts`.
+
+## Adding Variables
+
+When adding a variable:
+
+1. Add it to the owning `env.ts` schema.
+2. Add it to `runtimeEnvStrict` or `runtimeEnv`.
+3. Update the harness runtime generation if the value must be derived per
+   worktree.
+4. Add a focused test when the variable affects resource isolation or command
+   execution.

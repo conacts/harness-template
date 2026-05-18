@@ -1,0 +1,38 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+import { resolveHarnessContext } from "./context.js"
+import { writeHarnessRuntimeFiles } from "./setup.js"
+
+describe("writeHarnessRuntimeFiles", () => {
+  it("writes ignored runtime files for the derived workspace", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-test-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {
+        HARNESS_WORKSPACE: "agent-one",
+      },
+    })
+    const result = writeHarnessRuntimeFiles(context)
+
+    expect(result.workspace.slug).toBe("agent-one")
+    expect(fs.existsSync(result.paths.resolvedEnv)).toBe(true)
+    expect(fs.existsSync(result.paths.workspaceEnv)).toBe(true)
+    expect(fs.existsSync(result.paths.workspaceJson)).toBe(true)
+    expect(fs.existsSync(result.paths.browserProfile)).toBe(true)
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "DATABASE_URL=postgres://postgres:postgres@localhost:5432/example_agent_one"
+    )
+    expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain(
+      "postgres://postgres:redacted@localhost:5432/example_agent_one"
+    )
+  })
+})

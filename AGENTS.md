@@ -1,0 +1,52 @@
+# Agent Map
+
+This repository is a TypeScript harness template for agent-built applications.
+Keep this file short. Put durable details in `docs/` and point agents there.
+
+## Read First
+
+1. `README.md` for the repo shape and command surface.
+2. `docs/harness/vision.md` for the product direction.
+3. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+   browser, auth, cookie, or resource provisioning behavior.
+4. `docs/harness/testing.md` before adding or changing tests.
+5. `docs/harness/environment.md` before adding environment variables.
+6. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+
+## Operating Rules
+
+- Prefer small, legible changes that strengthen the harness contract.
+- Keep agent-facing knowledge in repo-local Markdown, tests, scripts, and typed
+  code. Do not rely on chat history as the source of truth.
+- Every local resource used by a worktree must be derivable, inspectable, and
+  isolated from sibling worktrees.
+- Fail loudly when required local runtime state or environment variables are
+  missing. Do not silently fall back to shared resources.
+- Use T3 Env for application and package environment contracts. Keep raw
+  `process.env` reads inside the relevant `env.ts` file unless wiring the
+  `runtimeEnvStrict`/`runtimeEnv` object for that contract.
+- Do not commit local runtime files, generated env bundles, browser state,
+  cookies, database dumps, or anything under `scrap/` except `scrap/README.md`.
+- Use `pnpm` and Turbo for workspace commands.
+- Keep harness runtime logic inside `packages/harness` unless there is a
+  documented reason to split it.
+- Use Oxlint for linting through the root `pnpm lint` command and root
+  `.oxlintrc.json` configuration.
+- Use Prettier through `pnpm format` and `pnpm format:check`; package scripts
+  should keep sharing the root `.prettierignore`.
+- Use Vitest for TypeScript and React tests. Do not introduce Jest or another
+  unit test runner without first documenting the reason.
+- Keep Drizzle schema, migrations, and database client code inside
+  `packages/db`.
+- Treat `../coldets-v2` as a reference implementation, not as the template
+  contract. Generalize useful ideas before porting them here.
+
+## When Adding Harness Behavior
+
+- Define the operator command first.
+- Make the command idempotent.
+- Emit machine-readable diagnostics for agents.
+- Redact secrets in command output.
+- Add focused tests around deterministic naming, env resolution, and resource
+  isolation.
+- Update the relevant doc in `docs/harness/` in the same change.
