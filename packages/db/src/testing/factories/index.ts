@@ -1,4 +1,4 @@
-export { nextFactoryId, resetFactorySequence } from "./ids.js"
+export { nextFactoryId, resetFactorySequence, slugFromFactoryId } from "./ids.js"
 export { buildMember } from "./member.js"
 export type { MemberInsert } from "./member.js"
 export { buildOrganization } from "./organization.js"

@@ -24,7 +24,7 @@ describe("database builders", () => {
     expect(user).toEqual({
       email: "connor@example.test",
       emailVerified: true,
-      id: "user-0001",
+      id: "user_0001",
       name: "Connor",
       role: "admin",
     })

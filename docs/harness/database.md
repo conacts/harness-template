@@ -27,6 +27,18 @@ does not discover or choose a Postgres port for the developer.
 Database scripts should import that file instead of reading `process.env`
 directly.
 
+## Import Contract
+
+Keep database imports explicit so a harmless schema import never opens a
+Postgres connection.
+
+- Use `@repo/db/schema` for table definitions and inferred Drizzle model types.
+- Use `@repo/db/client` only in code that intentionally needs the live Drizzle
+  client or `pg` pool.
+- Use `@repo/db/testing` for builders and factories in tests.
+- Avoid importing from the root `@repo/db` package in application code. The root
+  export is schema-only and must stay free of runtime environment validation.
+
 ## Schema
 
 Keep schema files in `packages/db/src/schema`. Split tables into focused files
@@ -47,3 +59,7 @@ The initial identity schema follows Better Auth model names:
 Better Auth owns user, organization, member, session, and API key behavior.
 Application-specific tables should reference these canonical tables instead of
 creating parallel identity models.
+
+Application-specific CRUD belongs with the domain that owns the behavior, not in
+`packages/db` by default. Promote shared database helpers into `packages/db`
+only when they are genuinely reusable infrastructure.

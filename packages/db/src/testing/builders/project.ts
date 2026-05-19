@@ -1,6 +1,6 @@
 import type { db as databaseClient } from "../../client.js"
 import { project } from "../../schema/index.js"
-import { type ProjectInsert, nextFactoryId } from "../factories/index.js"
+import { type ProjectInsert, nextFactoryId, slugFromFactoryId } from "../factories/index.js"
 
 type TestDatabase = typeof databaseClient
 type EntityRef = string | { id: string }
@@ -44,11 +44,11 @@ export class ProjectBuilder {
 
   build(): ProjectInsert {
     assertProjectValue(this.value)
-    const { id = nextFactoryId("project"), slug = id, ...value } = this.value
+    const { id = nextFactoryId("project"), slug, ...value } = this.value
 
     return {
       id,
-      slug,
+      slug: slug ?? slugFromFactoryId(id),
       ...value,
     }
   }

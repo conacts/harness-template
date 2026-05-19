@@ -1,7 +1,7 @@
 import { type InferInsertModel } from "drizzle-orm"
 
 import { project } from "../../schema/index.js"
-import { nextFactoryId } from "./ids.js"
+import { nextFactoryId, slugFromFactoryId } from "./ids.js"
 
 export type ProjectInsert = InferInsertModel<typeof project>
 
@@ -15,7 +15,7 @@ export function buildProject(
     id,
     name: `Test Project ${id}`,
     organizationId,
-    slug: id,
+    slug: slugFromFactoryId(id),
     ...overrides,
   }
 }
