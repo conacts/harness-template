@@ -8,7 +8,7 @@ tools automatically.
 
 - Git
 - Node.js 20 or newer
-- Corepack with pnpm 9.15.9
+- Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification

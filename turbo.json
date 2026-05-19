@@ -1,5 +1,12 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": [
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "DATABASE_URL",
+    "HARNESS_API_URL",
+    "NODE_EXTRA_CA_CERTS"
+  ],
   "ui": "tui",
   "tasks": {
     "//#lint": {
@@ -35,6 +42,10 @@
     },
     "test": {
       "dependsOn": ["^test"],
+      "outputs": []
+    },
+    "test:e2e": {
+      "cache": false,
       "outputs": []
     },
     "test:int": {

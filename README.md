@@ -55,6 +55,7 @@ pnpm format:staged
 pnpm format:check
 pnpm typecheck
 pnpm test
+pnpm test:e2e
 pnpm test:unit
 pnpm test:int
 pnpm runtime:setup

@@ -6,11 +6,12 @@ export const integrationTestIncludes = ["**/*.int.test.{ts,tsx}"]
 
 export const e2eTestIncludes = ["**/*.e2e.test.{ts,tsx}"]
 
-export const allTestIncludes = [
+export const standardTestIncludes = [
   ...unitTestIncludes,
   ...integrationTestIncludes,
-  ...e2eTestIncludes,
 ]
+
+export const allTestIncludes = [...standardTestIncludes, ...e2eTestIncludes]
 
 export const allVitestConfig = defineConfig({
   test: {
@@ -18,9 +19,25 @@ export const allVitestConfig = defineConfig({
   },
 })
 
+export const e2eVitestConfig = defineConfig({
+  test: {
+    environment: "node",
+    fileParallelism: false,
+    hookTimeout: 30_000,
+    include: e2eTestIncludes,
+    testTimeout: 30_000,
+  },
+})
+
 export const integrationVitestConfig = defineConfig({
   test: {
     include: integrationTestIncludes,
+  },
+})
+
+export const standardVitestConfig = defineConfig({
+  test: {
+    include: standardTestIncludes,
   },
 })
 

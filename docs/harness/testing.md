@@ -9,9 +9,11 @@ repository.
 pnpm test
 pnpm test:unit
 pnpm test:int
+pnpm test:e2e
 pnpm --filter <workspace> test
 pnpm --filter <workspace> test:unit
 pnpm --filter <workspace> test:int
+pnpm --filter <workspace> test:e2e
 ```
 
 Use watch mode during local development:
@@ -26,11 +28,15 @@ pnpm --filter <workspace> test:watch
 - Name fast isolated tests `*.unit.test.ts` or `*.unit.test.tsx`.
 - Name tests that require real harness resources `*.int.test.ts` or
   `*.int.test.tsx`.
-- Reserve `*.e2e.test.ts` and `*.e2e.test.tsx` for future browser or full-stack
-  flows.
+- Name full-stack flows that cross the running app boundary `*.e2e.test.ts` or
+  `*.e2e.test.tsx`.
 - Keep package-local `vitest.config.ts`, `vitest.unit.config.ts`, and
   `vitest.int.config.ts` files as thin re-exports from `@repo/vitest-config`.
-  Do not encode filename logic in package scripts.
+  Add `vitest.e2e.config.ts` only when a workspace owns explicit e2e flows. Do
+  not encode filename logic in package scripts.
+- `pnpm test` intentionally runs only unit and integration tests. Run
+  `pnpm test:e2e` explicitly for tests that need live services, credentials, or
+  browser state.
 - Keep fast unit tests close to the code they cover.
 - Before hand-assembling test records, check for a package-local factory,
   builder, or scenario helper.
@@ -87,11 +93,31 @@ an auth testing helper instead of adding password behavior to a DB user builder.
 
 ## Browser And E2E Tests
 
+API e2e tests live in `apps/api/src/e2e` and use Vitest against the running API
+over HTTP. They should call public endpoints directly instead of shelling out to
+the CLI. The CLI has its own tests for argument parsing and output behavior.
+
+Run API e2e tests with the root command:
+
+```bash
+pnpm test:e2e
+```
+
+The API e2e runner reuses an already-running API service when `/health`
+responds as the API. If the API is not running, it starts only the API service
+behind the worktree portless URL for the duration of the e2e run, then tears
+down that managed service. The command runs through `pnpm harness exec`, so
+`HARNESS_API_URL` and database/auth env come from the current worktree runtime
+files. API e2e helpers also read `.harness/local/resolved.env` as a fallback
+for filtered workspace runs after `pnpm runtime:setup`. API e2e tests should
+provision fresh scenario users, organizations, and API keys through package
+helpers, then exercise behavior through public HTTP endpoints.
+
 Do not add a Playwright suite until there is a real browser workflow to test.
 When one is needed, create a package per application or domain-specific suite
-and expose it through an `e2e` script. Add the Turborepo `e2e` task at that
-point, passing through `PLAYWRIGHT_*` plus `HARNESS_*` environment variables so
-suites can use worktree-specific app URLs and browser profiles.
+and expose it through `test:e2e`, passing through `PLAYWRIGHT_*` plus
+`HARNESS_*` environment variables so suites can use worktree-specific app URLs
+and browser profiles.
 
 ## Expectations For Agents
 

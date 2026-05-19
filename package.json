@@ -36,6 +36,7 @@
     "runtime:setup": "pnpm harness setup",
     "start": "pnpm build && turbo start --filter=web --filter=api",
     "test": "turbo test",
+    "test:e2e": "pnpm harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec turbo test:e2e'",
     "test:int": "turbo test:int",
     "test:unit": "turbo test:unit",
     "test:watch": "turbo test:watch",
@@ -54,7 +55,7 @@
     "typescript": "5.9.3",
     "vitest": "^4.1.6"
   },
-  "packageManager": "pnpm@9.15.9",
+  "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": ">=20"
   }

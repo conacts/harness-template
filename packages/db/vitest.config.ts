@@ -1,1 +1,1 @@
-export { default } from "@repo/vitest-config/all"
+export { default } from "@repo/vitest-config/standard"

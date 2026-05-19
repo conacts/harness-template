@@ -21,6 +21,14 @@
       "types": "./src/integration.ts",
       "default": "./src/integration.ts"
     },
+    "./e2e": {
+      "types": "./src/e2e.ts",
+      "default": "./src/e2e.ts"
+    },
+    "./standard": {
+      "types": "./src/standard.ts",
+      "default": "./src/standard.ts"
+    },
     "./unit": {
       "types": "./src/unit.ts",
       "default": "./src/unit.ts"
