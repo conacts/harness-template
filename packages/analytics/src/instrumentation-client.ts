@@ -1,6 +1,6 @@
 import { posthog } from "posthog-js"
 
-import { env } from "./env.js"
+import { env } from "@repo/analytics/env"
 
 export function initializeAnalytics() {
   if (!env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) {

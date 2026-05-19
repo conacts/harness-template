@@ -61,6 +61,11 @@ export function createProgram(
 
   addApiOptions(program)
 
+  program.action(() => {
+    program.outputHelp()
+    process.exitCode = 0
+  })
+
   addApiOptions(program.command("health"))
     .description("Check whether the API process is running.")
     .action(async (options: ApiOptionValues) => {

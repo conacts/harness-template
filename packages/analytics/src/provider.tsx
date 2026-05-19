@@ -2,7 +2,7 @@ import { GoogleAnalytics } from "@next/third-parties/google"
 import { Analytics as VercelAnalytics } from "@vercel/analytics/react"
 import type { ReactNode } from "react"
 
-import { env } from "./env.js"
+import { env } from "@repo/analytics/env"
 
 type AnalyticsProviderProps = {
   readonly children: ReactNode

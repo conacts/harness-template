@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { findPortlessDevProcesses } from "./dev-cleanup.js"
+import { findHarnessPortListenerProcesses, findPortlessDevProcesses } from "./dev-cleanup.js"
 
 describe("findPortlessDevProcesses", () => {
   it("matches only current repo portless service processes", () => {
@@ -31,6 +31,36 @@ describe("findPortlessDevProcesses", () => {
       {
         command: "node /repo/node_modules/portless/dist/cli.js email.agent -- pnpm dev",
         pid: 13,
+      },
+    ])
+  })
+})
+
+describe("findHarnessPortListenerProcesses", () => {
+  it("matches listeners on derived harness ports", () => {
+    const matches = findHarnessPortListenerProcesses({
+      currentPid: 10,
+      listenersByPort: new Map([
+        [4231, [10, 11]],
+        [3940, [12]],
+      ]),
+      psOutput: [
+        " 10 node current.js",
+        " 11 node /repo/apps/api/src/local-server.ts",
+        " 12 next-server (v16.2.6)",
+      ].join("\n"),
+    })
+
+    expect(matches).toEqual([
+      {
+        command: "node /repo/apps/api/src/local-server.ts",
+        pid: 11,
+        port: 4231,
+      },
+      {
+        command: "next-server (v16.2.6)",
+        pid: 12,
+        port: 3940,
       },
     ])
   })

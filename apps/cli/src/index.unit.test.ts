@@ -14,6 +14,20 @@ describe("CLI entrypoint", () => {
     process.exitCode = undefined
   })
 
+  it("prints help without treating an empty command as a failure", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      stdout,
+    })
+
+    await program.parseAsync([], {
+      from: "user",
+    })
+
+    expect(getOutput()).toContain("Usage: harness-cli")
+    expect(process.exitCode).toBe(0)
+  })
+
   it("accepts API options before the command", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({

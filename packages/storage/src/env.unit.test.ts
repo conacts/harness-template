@@ -8,10 +8,18 @@ describe("blobReadWriteTokenSchema", () => {
   })
 
   it("rejects wrong prefixes, whitespace, and placeholder characters", () => {
-    expect(() => blobReadWriteTokenSchema.parse("blob_rw_token")).toThrow()
-    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_")).toThrow()
-    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_token value")).toThrow()
-    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_*****")).toThrow()
+    expect(() => blobReadWriteTokenSchema.parse("blob_rw_token")).toThrow(
+      "Expected a Vercel Blob read/write token"
+    )
+    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_")).toThrow(
+      "Expected a Vercel Blob read/write token"
+    )
+    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_token value")).toThrow(
+      "Expected a Vercel Blob read/write token"
+    )
+    expect(() => blobReadWriteTokenSchema.parse("vercel_blob_rw_*****")).toThrow(
+      "Expected a Vercel Blob read/write token"
+    )
   })
 })
 

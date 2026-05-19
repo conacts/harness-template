@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 
 import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
 
@@ -12,7 +15,38 @@ import { writeHarnessRuntimeFiles } from "./setup.js"
 
 const command = process.argv[2]
 
+function usage(): string {
+  return (
+    [
+      "Usage: pnpm harness <command>",
+      "",
+      "Commands:",
+      "  setup            Derive and write worktree runtime files",
+      "  doctor           Print a redacted JSON harness readiness report",
+      "  cleanup-dev      Stop current worktree portless dev service processes",
+      "  codex setup      Copy .codex.example/config.toml to .codex/config.toml",
+      "  mcp postgres     Start the local-read-only Postgres MCP server",
+      "  exec [--] <command> Run a command with the resolved worktree runtime env",
+    ].join("\n") + "\n"
+  )
+}
+
+function resolveNodeExtraCaCerts(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.NODE_EXTRA_CA_CERTS) {
+    return env.NODE_EXTRA_CA_CERTS
+  }
+
+  const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+
+  return fs.existsSync(portlessCaPath) ? portlessCaPath : undefined
+}
+
 async function main(): Promise<void> {
+  if (!command || command === "--help" || command === "-h") {
+    process.stdout.write(usage())
+    return
+  }
+
   if (command === "setup") {
     const context = await resolveHarnessContext({
       cwd: process.cwd(),
@@ -145,9 +179,12 @@ async function main(): Promise<void> {
         cwd: process.cwd(),
       })
 
+      const nodeExtraCaCerts = resolveNodeExtraCaCerts(process.env)
+
       childEnv = {
         ...process.env,
         ...readHarnessRuntimeEnv(context),
+        ...(nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: nodeExtraCaCerts } : {}),
       }
       childCwd = context.repoRoot
     }
@@ -176,19 +213,7 @@ async function main(): Promise<void> {
     return
   }
 
-  process.stderr.write(
-    [
-      "Usage: pnpm harness <command>",
-      "",
-      "Commands:",
-      "  setup            Derive and write worktree runtime files",
-      "  doctor           Print a redacted JSON harness readiness report",
-      "  cleanup-dev      Stop current worktree portless dev service processes",
-      "  codex setup      Copy .codex.example/config.toml to .codex/config.toml",
-      "  mcp postgres     Start the local-read-only Postgres MCP server",
-      "  exec [--] <command> Run a command with the resolved worktree runtime env",
-    ].join("\n") + "\n"
-  )
+  process.stderr.write(usage())
   process.exitCode = 1
 }
 
