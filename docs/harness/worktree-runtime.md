@@ -52,15 +52,16 @@ agents can inspect or repair the runtime contract before starting services.
 `pnpm runtime:doctor` is the first place to look when a worktree behaves
 strangely. It should fail loudly for missing or stale generated runtime files,
 invalid resolved env, unavailable required local tools, and unreachable
-Postgres or pending Drizzle migrations. Direct API, web, Studio ports, portless
-proxy state, current-worktree portless registrations, and canonical service URL
-reachability are reported as diagnostics so an agent can tell whether services
-are already listening without requiring dev servers to be running.
+Postgres or pending Drizzle migrations. Direct API, web, email, Studio ports,
+portless proxy state, current-worktree portless registrations, and canonical
+service URL reachability are reported as diagnostics so an agent can tell
+whether services are already listening without requiring dev servers to be
+running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
-`pnpm dev:services` starts the API, web app, and Studio through portless without
-the d3k wrapper. `pnpm dev:direct` starts the same services on deterministic
-direct loopback ports for fallback diagnostics.
+`pnpm dev:services` starts the API, web app, React Email preview, and Studio
+through portless without the d3k wrapper. `pnpm dev:direct` starts the same
+services on deterministic direct loopback ports for fallback diagnostics.
 
 Package-level `dev` scripts are intentionally service runners, not d3k
 wrappers. The root is the only place that owns d3k so Turbo does not start
@@ -97,6 +98,9 @@ The first implementation should support an existing Postgres host and derive:
 - app service name
 - app URL
 - app direct URL
+- email service name
+- email URL
+- email direct URL
 - Studio service name
 - Studio URL
 - Studio direct URL
@@ -106,6 +110,7 @@ The canonical service names are service-first subdomains:
 
 - `web.<workspace>.localhost`
 - `api.<workspace>.localhost`
+- `email.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
 The canonical URLs are portless URLs and should not include application ports.
@@ -122,8 +127,9 @@ URLs to fallback proxy ports.
 
 Each package `dev:services` command registers its current worktree route with
 `portless --force`. A second `pnpm dev` in the same worktree should reclaim the
-same API, web, and Studio routes instead of failing on stale route ownership.
-Sibling worktrees still get different route names from their workspace slug.
+same API, web, email, and Studio routes instead of failing on stale route
+ownership. Sibling worktrees still get different route names from their
+workspace slug.
 
 ## Process Lifecycle
 

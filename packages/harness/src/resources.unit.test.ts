@@ -64,6 +64,13 @@ describe("buildHarnessResources", () => {
         portRange: 1000,
         protocol: "https",
       },
+      email: {
+        basePort: 6000,
+        hostnameSuffix: "localhost",
+        name: "email",
+        portRange: 1000,
+        protocol: "https",
+      },
       studio: {
         basePort: 5000,
         hostnameSuffix: "localhost",
@@ -89,6 +96,10 @@ describe("buildHarnessResources", () => {
     expect(resources.apiHost).toBe("api.codex-harness.localhost")
     expect(resources.apiUrl).toBe("https://api.codex-harness.localhost")
     expect(resources.apiDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:4\d{3}$/)
+    expect(resources.emailServiceName).toBe("email.codex-harness")
+    expect(resources.emailHost).toBe("email.codex-harness.localhost")
+    expect(resources.emailUrl).toBe("https://email.codex-harness.localhost")
+    expect(resources.emailDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:6\d{3}$/)
     expect(resources.studioServiceName).toBe("studio.codex-harness")
     expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost")
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
@@ -112,6 +123,13 @@ describe("buildHarnessResources", () => {
         basePort: 3000,
         hostnameSuffix: "localhost",
         name: "web",
+        portRange: 1000,
+        protocol: "https",
+      },
+      email: {
+        basePort: 6000,
+        hostnameSuffix: "localhost",
+        name: "email",
         portRange: 1000,
         protocol: "https",
       },

@@ -5,7 +5,9 @@
     "BETTER_AUTH_URL",
     "DATABASE_URL",
     "HARNESS_API_URL",
-    "NODE_EXTRA_CA_CERTS"
+    "NODE_EXTRA_CA_CERTS",
+    "RESEND_FROM",
+    "RESEND_TOKEN"
   ],
   "ui": "tui",
   "tasks": {
@@ -32,6 +34,10 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "email#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
     },
     "format": {
       "dependsOn": ["^format"],

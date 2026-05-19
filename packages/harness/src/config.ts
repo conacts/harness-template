@@ -18,6 +18,13 @@ export type HarnessConfig = {
     portRange?: number
     protocol?: "http" | "https"
   }
+  email?: {
+    basePort?: number
+    hostnameSuffix?: string
+    name?: string
+    portRange?: number
+    protocol?: "http" | "https"
+  }
   studio?: {
     basePort?: number
     hostnameSuffix?: string
@@ -49,6 +56,13 @@ export type ResolvedHarnessConfig = {
     protocol: "http" | "https"
   }
   api: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
+  email: {
     basePort: number
     hostnameSuffix: string
     name: string
@@ -92,6 +106,13 @@ export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
     portRange: 1000,
     protocol: "https",
   },
+  email: {
+    basePort: 6000,
+    hostnameSuffix: "localhost",
+    name: "email",
+    portRange: 1000,
+    protocol: "https",
+  },
   studio: {
     basePort: 5000,
     hostnameSuffix: "localhost",
@@ -128,6 +149,10 @@ export function resolveHarnessConfig(
     api: {
       ...DEFAULT_HARNESS_CONFIG.api,
       ...config?.api,
+    },
+    email: {
+      ...DEFAULT_HARNESS_CONFIG.email,
+      ...config?.email,
     },
     studio: {
       ...DEFAULT_HARNESS_CONFIG.studio,

@@ -10,12 +10,14 @@ debug in parallel without sharing mutable application state.
 
 - `apps/api`: Hono API surface.
 - `apps/cli`: agent-friendly smoke-test CLI for the API and harness.
+- `apps/email`: React Email preview surface.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/api`: shared Hono app and API domain modules.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
 - `packages/db`: Drizzle schema, migrations, and database client.
+- `packages/email`: React Email templates and Resend client helpers.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
@@ -72,8 +74,8 @@ The target local lifecycle is:
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 2. `pnpm runtime:setup`: derive worktree-specific resources and write local
    runtime files.
-3. `pnpm dev`: start one d3k supervisor that launches the API, web app, and
-   Drizzle Studio behind harness-named portless URLs such as
+3. `pnpm dev`: start one d3k supervisor that launches the API, web app, React
+   Email preview, and Drizzle Studio behind harness-named portless URLs such as
    `https://web.<workspace>.localhost`.
 4. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.

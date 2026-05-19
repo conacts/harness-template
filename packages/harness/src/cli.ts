@@ -22,6 +22,8 @@ async function main(): Promise<void> {
         `API direct URL: ${result.workspace.apiDirectUrl}`,
         `App URL: ${result.workspace.appUrl}`,
         `App direct URL: ${result.workspace.appDirectUrl}`,
+        `Email URL: ${result.workspace.emailUrl}`,
+        `Email direct URL: ${result.workspace.emailDirectUrl}`,
         `Studio URL: ${result.workspace.studioUrl}`,
         `Studio direct URL: ${result.workspace.studioDirectUrl}`,
         `Database: ${result.workspace.databaseName}`,

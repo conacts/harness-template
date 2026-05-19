@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_bcd73bd0f7",
+  "title": "Node package @repo/email",
+  "summary": "Node package @repo/email with package metadata and review context rooted at packages/email.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/email/package.json",
+      "symbol": "@repo/email",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/email/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/email/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "packages/email/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/email/vitest.config.ts",
+      "reason": "test configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/email/src/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/email/src/env.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/email/src/templates/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/email/src/templates/welcome.tsx",
+      "reason": "package source overview"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/email",
+    "project-root:packages/email",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T13:25:33.437Z",
+  "updatedAt": "2026-05-19T13:25:33.437Z"
+}

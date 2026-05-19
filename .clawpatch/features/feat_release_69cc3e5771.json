@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_release_69cc3e5771",
+  "title": "Package script format (email)",
+  "summary": "Package script 'format' in apps/email/package.json: prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
+  "kind": "release",
+  "source": "package-json-script",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "apps/email/package.json",
+      "symbol": "format",
+      "route": null,
+      "command": "format"
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "apps/email/package.json",
+      "reason": "entrypoint"
+    }
+  ],
+  "contextFiles": [],
+  "tests": [],
+  "tags": [
+    "node",
+    "package-script",
+    "project:email",
+    "project-root:apps/email"
+  ],
+  "trustBoundaries": [
+    "process-exec",
+    "filesystem"
+  ],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T13:25:33.437Z",
+  "updatedAt": "2026-05-19T13:25:33.437Z"
+}

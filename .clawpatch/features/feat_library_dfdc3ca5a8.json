@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_dfdc3ca5a8",
+  "title": "Node source packages/email/src",
+  "summary": "Node/TypeScript source group packages/email/src with 4 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/email/package.json",
+      "symbol": "packages/email/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/email/src/env.ts",
+      "reason": "source group packages/email/src"
+    },
+    {
+      "path": "packages/email/src/index.ts",
+      "reason": "source group packages/email/src"
+    },
+    {
+      "path": "packages/email/src/templates/index.ts",
+      "reason": "source group packages/email/src"
+    },
+    {
+      "path": "packages/email/src/templates/welcome.tsx",
+      "reason": "source group packages/email/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/email/package.json",
+      "reason": "package manifest"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/email",
+    "project-root:packages/email"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T13:25:33.437Z",
+  "updatedAt": "2026-05-19T13:25:33.437Z"
+}

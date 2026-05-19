@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_b76b7d687b",
+  "title": "Node package email",
+  "summary": "Node package email with package metadata and review context rooted at apps/email.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "apps/email/package.json",
+      "symbol": "email",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "apps/email/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "apps/email/tsconfig.json",
+      "reason": "typescript configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "apps/email/src/index.ts",
+      "reason": "package source overview"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:email",
+    "project-root:apps/email",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T13:25:33.437Z",
+  "updatedAt": "2026-05-19T13:25:33.437Z"
+}

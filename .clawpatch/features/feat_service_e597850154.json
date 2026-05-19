@@ -34,7 +34,15 @@
       "reason": "package entrypoint"
     },
     {
+      "path": "packages/vitest-config/src/base.ts",
+      "reason": "package entrypoint"
+    },
+    {
       "path": "packages/vitest-config/src/integration.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/vitest-config/src/patterns.ts",
       "reason": "package entrypoint"
     },
     {
@@ -68,5 +76,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T03:26:57.221Z",
-  "updatedAt": "2026-05-19T04:51:07.031Z"
+  "updatedAt": "2026-05-19T13:25:33.437Z"
 }

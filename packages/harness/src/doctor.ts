@@ -143,6 +143,11 @@ export type HarnessDoctorReport = {
     appServiceName: string
     appUrl: string
     browserProfilePath: string
+    emailDirectUrl: string
+    emailHost: string
+    emailPort: number
+    emailServiceName: string
+    emailUrl: string
     studioDirectUrl: string
     studioHost: string
     studioPort: number
@@ -159,6 +164,7 @@ export type HarnessDoctorReport = {
   services: {
     api: DirectServiceDoctorReport
     app: DirectServiceDoctorReport
+    email: DirectServiceDoctorReport
     studio: DirectServiceDoctorReport
   }
   tools: Record<ToolName, ToolDoctorReport>
@@ -197,6 +203,7 @@ export type PortlessDoctorReport = {
   routes: {
     api: PortlessRouteDoctorReport
     app: PortlessRouteDoctorReport
+    email: PortlessRouteDoctorReport
     error: string | null
     exists: boolean
     studio: PortlessRouteDoctorReport
@@ -205,6 +212,7 @@ export type PortlessDoctorReport = {
   serviceUrls: {
     api: ServiceUrlDoctorReport
     app: ServiceUrlDoctorReport
+    email: ServiceUrlDoctorReport
     studio: ServiceUrlDoctorReport
   }
 }
@@ -360,6 +368,11 @@ export async function createDoctorReport(
       appServiceName: context.resources.appServiceName,
       appUrl: context.resources.appUrl,
       browserProfilePath: context.resources.browserProfilePath,
+      emailDirectUrl: context.resources.emailDirectUrl,
+      emailHost: context.resources.emailHost,
+      emailPort: context.resources.emailPort,
+      emailServiceName: context.resources.emailServiceName,
+      emailUrl: context.resources.emailUrl,
       studioDirectUrl: context.resources.studioDirectUrl,
       studioHost: context.resources.studioHost,
       studioPort: context.resources.studioPort,
@@ -380,7 +393,7 @@ async function checkDirectServices(
   context: HarnessContext,
   checkPort: TcpPortChecker
 ): Promise<HarnessDoctorReport["services"]> {
-  const [api, app, studio] = await Promise.all([
+  const [api, app, email, studio] = await Promise.all([
     checkDirectService(
       context.resources.apiDirectUrl,
       context.resources.apiPort
@@ -388,6 +401,10 @@ async function checkDirectServices(
     checkDirectService(
       context.resources.appDirectUrl,
       context.resources.appPort
+    ),
+    checkDirectService(
+      context.resources.emailDirectUrl,
+      context.resources.emailPort
     ),
     checkDirectService(
       context.resources.studioDirectUrl,
@@ -398,6 +415,7 @@ async function checkDirectServices(
   return {
     api,
     app,
+    email,
     studio,
   }
 
@@ -436,9 +454,10 @@ async function checkPortlessState(
     stateDir,
     options.checkPort
   )
-  const [api, app, studio] = await Promise.all([
+  const [api, app, email, studio] = await Promise.all([
     checkCanonicalServiceUrl(context.resources.apiUrl, routes.api, options),
     checkCanonicalServiceUrl(context.resources.appUrl, routes.app, options),
+    checkCanonicalServiceUrl(context.resources.emailUrl, routes.email, options),
     checkCanonicalServiceUrl(
       context.resources.studioUrl,
       routes.studio,
@@ -452,6 +471,7 @@ async function checkPortlessState(
     serviceUrls: {
       api,
       app,
+      email,
       studio,
     },
   }
@@ -526,6 +546,7 @@ async function inspectPortlessRoutes(
     return {
       api: createMissingPortlessRoute(context.resources.apiHost),
       app: createMissingPortlessRoute(context.resources.appHost),
+      email: createMissingPortlessRoute(context.resources.emailHost),
       error: `Portless routes are missing at ${routesPath}.`,
       exists: false,
       studio: createMissingPortlessRoute(context.resources.studioHost),
@@ -537,15 +558,17 @@ async function inspectPortlessRoutes(
     const routes = parsePortlessRoutes(
       JSON.parse(fs.readFileSync(routesPath, "utf8"))
     )
-    const [api, app, studio] = await Promise.all([
+    const [api, app, email, studio] = await Promise.all([
       inspectPortlessRoute(context.resources.apiHost, routes, checkPort),
       inspectPortlessRoute(context.resources.appHost, routes, checkPort),
+      inspectPortlessRoute(context.resources.emailHost, routes, checkPort),
       inspectPortlessRoute(context.resources.studioHost, routes, checkPort),
     ])
 
     return {
       api,
       app,
+      email,
       error: null,
       exists: true,
       studio,
@@ -555,6 +578,7 @@ async function inspectPortlessRoutes(
     return {
       api: createMissingPortlessRoute(context.resources.apiHost),
       app: createMissingPortlessRoute(context.resources.appHost),
+      email: createMissingPortlessRoute(context.resources.emailHost),
       error: error instanceof Error ? error.message : String(error),
       exists: true,
       studio: createMissingPortlessRoute(context.resources.studioHost),
@@ -757,6 +781,9 @@ function inspectWorkspaceManifest(
       "resources.appDirectUrl": context.resources.appDirectUrl,
       "resources.appServiceName": context.resources.appServiceName,
       "resources.appUrl": context.resources.appUrl,
+      "resources.emailDirectUrl": context.resources.emailDirectUrl,
+      "resources.emailServiceName": context.resources.emailServiceName,
+      "resources.emailUrl": context.resources.emailUrl,
       "resources.databaseName": context.resources.databaseName,
       "resources.databaseUrl": redactUrl(context.resources.databaseUrl),
       "resources.studioDirectUrl": context.resources.studioDirectUrl,

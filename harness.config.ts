@@ -10,6 +10,11 @@ export default {
     basePort: 4000,
     portRange: 1000,
   },
+  email: {
+    name: "email",
+    basePort: 6000,
+    portRange: 1000,
+  },
   studio: {
     name: "studio",
     basePort: 5000,

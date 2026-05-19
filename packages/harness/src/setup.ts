@@ -18,6 +18,8 @@ export type HarnessSetupResult = {
     appUrl: string
     databaseName: string
     databaseUrl: string
+    emailDirectUrl: string
+    emailUrl: string
     slug: string
     studioDirectUrl: string
     studioUrl: string
@@ -52,6 +54,11 @@ export function writeHarnessRuntimeFiles(
       HARNESS_APP_URL: context.resources.appUrl,
       HARNESS_BROWSER_PROFILE: context.resources.browserProfilePath,
       HARNESS_DATABASE_NAME: context.resources.databaseName,
+      HARNESS_EMAIL_DIRECT_URL: context.resources.emailDirectUrl,
+      HARNESS_EMAIL_HOST: context.resources.emailHost,
+      HARNESS_EMAIL_PORT: String(context.resources.emailPort),
+      HARNESS_EMAIL_SERVICE_NAME: context.resources.emailServiceName,
+      HARNESS_EMAIL_URL: context.resources.emailUrl,
       HARNESS_STUDIO_DIRECT_URL: context.resources.studioDirectUrl,
       HARNESS_STUDIO_HOST: context.resources.studioHost,
       HARNESS_STUDIO_PORT: String(context.resources.studioPort),
@@ -85,6 +92,11 @@ export function writeHarnessRuntimeFiles(
           browserProfilePath: context.resources.browserProfilePath,
           databaseName: context.resources.databaseName,
           databaseUrl: redactUrl(context.resources.databaseUrl),
+          emailDirectUrl: context.resources.emailDirectUrl,
+          emailHost: context.resources.emailHost,
+          emailPort: context.resources.emailPort,
+          emailServiceName: context.resources.emailServiceName,
+          emailUrl: context.resources.emailUrl,
           studioDirectUrl: context.resources.studioDirectUrl,
           studioHost: context.resources.studioHost,
           studioPort: context.resources.studioPort,
@@ -112,6 +124,8 @@ export function writeHarnessRuntimeFiles(
       appUrl: context.resources.appUrl,
       databaseName: context.resources.databaseName,
       databaseUrl: redactUrl(context.resources.databaseUrl),
+      emailDirectUrl: context.resources.emailDirectUrl,
+      emailUrl: context.resources.emailUrl,
       slug: context.workspace.slug,
       studioDirectUrl: context.resources.studioDirectUrl,
       studioUrl: context.resources.studioUrl,

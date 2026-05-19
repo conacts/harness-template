@@ -17,6 +17,7 @@ export function cleanupHarnessDevProcesses(
   const serviceNames = [
     context.resources.apiServiceName,
     context.resources.appServiceName,
+    context.resources.emailServiceName,
     context.resources.studioServiceName,
   ]
   const processes = findPortlessDevProcesses({

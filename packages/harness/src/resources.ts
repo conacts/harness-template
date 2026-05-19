@@ -18,6 +18,11 @@ export type HarnessResources = {
   browserProfilePath: string
   databaseName: string
   databaseUrl: string
+  emailDirectUrl: string
+  emailHost: string
+  emailPort: number
+  emailServiceName: string
+  emailUrl: string
   studioDirectUrl: string
   studioHost: string
   studioPort: number
@@ -89,6 +94,13 @@ export function buildHarnessResources(options: {
     portRange: number
     protocol: "http" | "https"
   }
+  email: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
   studio: {
     basePort: number
     hostnameSuffix: string
@@ -103,6 +115,7 @@ export function buildHarnessResources(options: {
 }): HarnessResources {
   const apiName = slugify(options.api.name)
   const appName = slugify(options.app.name)
+  const emailName = slugify(options.email.name)
   const studioName = slugify(options.studio.name)
   const databaseName = buildPostgresDatabaseName({
     prefix: options.databasePrefix,
@@ -114,6 +127,10 @@ export function buildHarnessResources(options: {
   })
   const appServiceName = buildPortlessServiceName({
     serviceName: appName,
+    workspaceSlug: options.workspaceSlug,
+  })
+  const emailServiceName = buildPortlessServiceName({
+    serviceName: emailName,
     workspaceSlug: options.workspaceSlug,
   })
   const studioServiceName = buildPortlessServiceName({
@@ -130,6 +147,11 @@ export function buildHarnessResources(options: {
     portRange: options.app.portRange,
     seed: appServiceName,
   })
+  const emailPort = buildStablePort({
+    basePort: options.email.basePort,
+    portRange: options.email.portRange,
+    seed: emailServiceName,
+  })
   const studioPort = buildStablePort({
     basePort: options.studio.basePort,
     portRange: options.studio.portRange,
@@ -137,6 +159,7 @@ export function buildHarnessResources(options: {
   })
   const apiHost = `${apiServiceName}.${options.api.hostnameSuffix}`
   const appHost = `${appServiceName}.${options.app.hostnameSuffix}`
+  const emailHost = `${emailServiceName}.${options.email.hostnameSuffix}`
   const studioHost = `${studioServiceName}.${options.studio.hostnameSuffix}`
 
   const apiUrl = `${options.api.protocol}://${apiHost}`
@@ -167,6 +190,11 @@ export function buildHarnessResources(options: {
       baseUrl: options.baseDatabaseUrl,
       databaseName,
     }),
+    emailDirectUrl: buildDirectUrl(emailPort),
+    emailHost,
+    emailPort,
+    emailServiceName,
+    emailUrl: `${options.email.protocol}://${emailHost}`,
     studioDirectUrl: buildDirectUrl(studioPort),
     studioHost,
     studioPort,

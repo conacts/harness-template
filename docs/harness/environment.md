@@ -24,6 +24,8 @@ Use T3 Env for typed environment variable contracts.
   clients.
 - `packages/auth/src/env.ts` validates `DATABASE_URL`, `BETTER_AUTH_SECRET`,
   and `BETTER_AUTH_URL` for Better Auth.
+- `packages/email/src/env.ts` validates optional Resend sender configuration
+  before sending email.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
@@ -33,14 +35,14 @@ Use T3 Env for typed environment variable contracts.
 The harness generates both canonical portless URLs and deterministic direct
 loopback URLs:
 
-- `HARNESS_APP_URL`, `HARNESS_API_URL`, and `HARNESS_STUDIO_URL` are the
-  canonical service URLs.
-- `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`, and
-  `HARNESS_STUDIO_DIRECT_URL` point at direct `127.0.0.1:<port>` fallback
-  targets.
-- `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, and
-  `HARNESS_STUDIO_SERVICE_NAME` are the portless route names without the
-  `.localhost` suffix.
+- `HARNESS_APP_URL`, `HARNESS_API_URL`, `HARNESS_EMAIL_URL`, and
+  `HARNESS_STUDIO_URL` are the canonical service URLs.
+- `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`,
+  `HARNESS_EMAIL_DIRECT_URL`, and `HARNESS_STUDIO_DIRECT_URL` point at direct
+  `127.0.0.1:<port>` fallback targets.
+- `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`,
+  `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
+  portless route names without the `.localhost` suffix.
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or
