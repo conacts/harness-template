@@ -85,9 +85,14 @@ export function getStripeMcpKey(paymentsEnv: PaymentsEnv = env): StripeMcpKey {
 
 function createPrefixedKeySchema<const Prefix extends string>(prefix: Prefix, label: string) {
   return z.custom<`${Prefix}${string}`>(
-    (value) => typeof value === "string" && value.startsWith(prefix),
+    (value) =>
+      typeof value === "string" &&
+      value.startsWith(prefix) &&
+      value.length > prefix.length &&
+      !/\s/.test(value) &&
+      !value.includes("*"),
     {
-      message: `Expected ${label} starting with ${prefix}.`,
+      message: `Expected ${label} starting with ${prefix}, with no whitespace or placeholder characters.`,
     }
   )
 }

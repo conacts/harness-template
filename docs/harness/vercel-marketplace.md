@@ -153,4 +153,4 @@ relevant app `.env.local` file when they need project credentials.
   Do not assume Marketplace integration-created variables can or should become
   shared variables.
 - When adding a new Marketplace-backed package, update this map, the package
-  `.env.example`, the consuming app `.env.example`, and `turbo.json`.
+  typed env contract, the consuming app `.env.example`, and `turbo.json`.

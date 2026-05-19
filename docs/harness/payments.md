@@ -30,6 +30,9 @@ The current split is app-owned: browser publishable values belong to
 `apps/api/.env.local`. Pull Development env with `pnpm vercel:env:pull:web` and
 `pnpm vercel:env:pull:api` after linking both Vercel projects.
 
+Do not store real Stripe values in `packages/payments`. App-owned examples live
+in `apps/web/.env.example` and `apps/api/.env.example`.
+
 Do not add webhook secrets until the repository implements Stripe webhook
 handling. Webhook signing secrets are a separate contract from API keys.
 

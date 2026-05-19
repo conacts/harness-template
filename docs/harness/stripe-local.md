@@ -59,3 +59,14 @@ stripe trigger checkout.session.completed
 Do not add `STRIPE_WEBHOOK_SECRET` to the repo env contract until the API has a
 real webhook route. Webhook signing secrets are endpoint-specific and separate
 from Stripe API keys.
+
+## Emulator Direction
+
+A local Stripe-compatible emulator can be useful for deterministic tests that
+need customers, products, prices, checkout sessions, payment intents, and
+webhook delivery without touching Stripe's sandbox. Treat that as a later
+harness capability, not the default path for the first payment integration.
+
+Default to Stripe sandbox plus Stripe CLI forwarding first. Add an emulator
+app/service only after we have real payment flows and repeated local tests that
+are too slow, flaky, or expensive to run against the sandbox.

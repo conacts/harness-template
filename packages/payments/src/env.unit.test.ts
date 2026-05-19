@@ -38,6 +38,26 @@ describe("createPaymentsEnv", () => {
       })
     ).toThrow("Invalid payments environment.")
   })
+
+  it("rejects empty, whitespace, and placeholder Stripe keys", () => {
+    expect(() =>
+      createPaymentsEnv({
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_",
+      })
+    ).toThrow("Invalid payments environment.")
+
+    expect(() =>
+      createPaymentsEnv({
+        STRIPE_SECRET_KEY: "sk_test secret",
+      })
+    ).toThrow("Invalid payments environment.")
+
+    expect(() =>
+      createPaymentsEnv({
+        STRIPE_MCP_KEY: "ek_*****",
+      })
+    ).toThrow("Invalid payments environment.")
+  })
 })
 
 describe("getStripePublishableKey", () => {
