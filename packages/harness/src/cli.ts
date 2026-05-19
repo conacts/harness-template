@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process"
 
+import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
+
 import { setupCodexConfig } from "./codex-setup.js"
 import { resolveHarnessContext } from "./context.js"
 import { cleanupHarnessDevProcesses } from "./dev-cleanup.js"
@@ -128,27 +130,27 @@ async function main(): Promise<void> {
       return
     }
 
-    const context = await resolveHarnessContext({
-      cwd: process.cwd(),
-    })
-    const isVercelRuntime = Boolean(
-      process.env.VERCEL ||
-      process.env.VERCEL_ENV ||
-      process.env.VERCEL_RELATED_PROJECTS ||
-      process.env.VERCEL_URL
-    )
-    const childEnv = isVercelRuntime
-      ? process.env
-      : {
-          ...process.env,
-          ...readHarnessRuntimeEnv(context),
-        }
+    const useHarnessRuntime = shouldUseHarnessRuntimeEnv()
+    let childEnv = process.env
+    let childCwd = process.cwd()
+
+    if (useHarnessRuntime) {
+      const context = await resolveHarnessContext({
+        cwd: process.cwd(),
+      })
+
+      childEnv = {
+        ...process.env,
+        ...readHarnessRuntimeEnv(context),
+      }
+      childCwd = context.repoRoot
+    }
     const binary = commandArgs[0]
     const binaryArgs = commandArgs.slice(1)
 
     await new Promise<void>((resolve, reject) => {
       const child = spawn(binary, binaryArgs, {
-        cwd: context.repoRoot,
+        cwd: childCwd,
         env: childEnv,
         shell: process.platform === "win32",
         stdio: "inherit",

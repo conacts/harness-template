@@ -1,4 +1,8 @@
-import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
+import {
+  isVercelRuntime,
+  resolveRelatedProjectUrl,
+  resolveVercelSelfUrl,
+} from "@repo/deployment/vercel"
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
@@ -20,11 +24,12 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
-const isVercelRuntime = Boolean(
-  process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL
-)
+const isDeploymentRuntime = isVercelRuntime()
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
-  isVercelRuntime ? schema.optional() : schema
+  isDeploymentRuntime ? schema.optional() : schema
+const setupHint = isDeploymentRuntime
+  ? "Check the harness-template-api Vercel project env vars and related project settings for this deployment target."
+  : "Run `pnpm runtime:setup` before API build or dev commands."
 
 const apiUrl = resolveVercelSelfUrl({
   env: process.env,
@@ -71,7 +76,7 @@ export const env = createEnv({
     throw new Error(
       [
         "Invalid API environment.",
-        "Run `pnpm runtime:setup` before API build or dev commands.",
+        setupHint,
         ...issues.map((issue) => {
           const path = issue.path?.join(".") || "environment"
 
@@ -89,7 +94,9 @@ if (env.BETTER_AUTH_URL !== env.NEXT_PUBLIC_API_URL) {
       "BETTER_AUTH_URL must match NEXT_PUBLIC_API_URL.",
       `BETTER_AUTH_URL=${env.BETTER_AUTH_URL}`,
       `NEXT_PUBLIC_API_URL=${env.NEXT_PUBLIC_API_URL}`,
-      "Set both values in Vercel or regenerate local harness env with `pnpm runtime:setup`.",
+      isDeploymentRuntime
+        ? "In the API Vercel project, keep both values on the same origin or omit both so the app uses VERCEL_URL."
+        : "Regenerate local harness env with `pnpm runtime:setup`.",
     ].join("\n")
   )
 }

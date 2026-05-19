@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { resolveRelatedProjectUrl, resolveVercelSelfUrl, toHttpsUrl } from "./vercel.js"
+import {
+  getDeploymentRuntime,
+  isVercelRuntime,
+  resolveRelatedProjectUrl,
+  resolveVercelSelfUrl,
+  shouldUseHarnessRuntimeEnv,
+  toVercelHttpsUrl,
+} from "./vercel.js"
 
 const relatedProjects = [
   {
@@ -19,10 +26,34 @@ const relatedProjects = [
   },
 ]
 
-describe("toHttpsUrl", () => {
+describe("toVercelHttpsUrl", () => {
   it("normalizes Vercel host values into origins", () => {
-    expect(toHttpsUrl("api.example.com")).toBe("https://api.example.com")
-    expect(toHttpsUrl("https://api.example.com/")).toBe("https://api.example.com")
+    expect(toVercelHttpsUrl("api.example.com")).toBe("https://api.example.com")
+    expect(toVercelHttpsUrl("https://api.example.com/")).toBe("https://api.example.com")
+  })
+})
+
+describe("isVercelRuntime", () => {
+  it("recognizes Vercel system env", () => {
+    expect(isVercelRuntime({})).toBe(false)
+    expect(isVercelRuntime({ VERCEL: "1" })).toBe(true)
+    expect(isVercelRuntime({ VERCEL_ENV: "preview" })).toBe(true)
+    expect(isVercelRuntime({ VERCEL_RELATED_PROJECTS: "[]" })).toBe(true)
+    expect(isVercelRuntime({ VERCEL_URL: "example.vercel.app" })).toBe(true)
+  })
+})
+
+describe("getDeploymentRuntime", () => {
+  it("classifies local and Vercel runtimes", () => {
+    expect(getDeploymentRuntime({})).toEqual({ kind: "local" })
+    expect(getDeploymentRuntime({ VERCEL: "1" })).toEqual({ kind: "vercel" })
+  })
+})
+
+describe("shouldUseHarnessRuntimeEnv", () => {
+  it("uses generated harness env locally and platform env on Vercel", () => {
+    expect(shouldUseHarnessRuntimeEnv({})).toBe(true)
+    expect(shouldUseHarnessRuntimeEnv({ VERCEL: "1" })).toBe(false)
   })
 })
 
@@ -52,26 +83,26 @@ describe("resolveRelatedProjectUrl", () => {
   it("falls back to the explicit env URL when related project data is unavailable", () => {
     expect(
       resolveRelatedProjectUrl({
-        fallbackUrl: "https://api-fallback.example.com",
+        fallbackUrl: "api-fallback.example.com",
         projectName: "missing-api",
         projects: relatedProjects,
         vercelEnv: "preview",
       })
-    ).toBe("https://api-fallback.example.com")
+    ).toBe("api-fallback.example.com")
   })
 })
 
 describe("resolveVercelSelfUrl", () => {
-  it("keeps explicit fallback URLs as the stable self origin", () => {
+  it("keeps explicit fallback URLs unchanged as the stable self origin", () => {
     expect(
       resolveVercelSelfUrl({
         env: {
           VERCEL_ENV: "preview",
           VERCEL_URL: "api-git-feature.vercel.app",
         },
-        fallbackUrl: "https://api-staging.example.com",
+        fallbackUrl: "api-staging.example.com",
       })
-    ).toBe("https://api-staging.example.com")
+    ).toBe("api-staging.example.com")
   })
 
   it("uses VERCEL_URL when no explicit fallback is present", () => {

@@ -1,5 +1,9 @@
 import { createAnalyticsEnv } from "@repo/analytics/env"
-import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
+import {
+  isVercelRuntime,
+  resolveRelatedProjectUrl,
+  resolveVercelSelfUrl,
+} from "@repo/deployment/vercel"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -21,11 +25,12 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
-const isVercelRuntime = Boolean(
-  process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL
-)
+const isDeploymentRuntime = isVercelRuntime()
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
-  isVercelRuntime ? schema.optional() : schema
+  isDeploymentRuntime ? schema.optional() : schema
+const setupHint = isDeploymentRuntime
+  ? "Check the harness-template-web Vercel project env vars and related project settings for this deployment target."
+  : "Run `pnpm runtime:setup` before web build or dev commands."
 
 const apiUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL,
@@ -87,7 +92,7 @@ export const env = createEnv({
     throw new Error(
       [
         "Invalid web environment.",
-        "Run `pnpm runtime:setup` before web build or dev commands.",
+        setupHint,
         ...issues.map((issue) => {
           const path = issue.path?.join(".") || "environment"
 

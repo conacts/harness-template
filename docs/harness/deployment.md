@@ -193,6 +193,16 @@ apps/api NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_UR
 Use explicit URL env vars for stable custom domains. Use related projects for
 branch-paired previews.
 
+Explicit URL env vars are treated as contracts, not hints. They must be full
+URLs with the scheme included, for example `https://api.example.com`. The app
+does not add `https://`, remove trailing slashes, or otherwise repair
+hand-authored values. If an explicit URL is malformed, validation should fail
+early so the Vercel project env can be fixed at the source.
+
+The only URLs this repository coerces are Vercel-owned host values, such as
+`VERCEL_URL` and related-project aliases, because Vercel provides those values
+as hostnames rather than full URLs.
+
 ## Shared Variables
 
 Use Vercel Shared Environment Variables for hand-authored values this
@@ -267,7 +277,8 @@ VERCEL_RELATED_PROJECTS=<JSON metadata for apps/*/vercel.json related projects>
 ```
 
 `VERCEL_URL` is intentionally a hostname, not a full URL. When passing it to
-application code that expects a URL, prefix it with `https://`.
+application code that expects a URL, prefix it with `https://`. Explicit URL
+env vars such as `NEXT_PUBLIC_API_URL` are not normalized by application code.
 
 To retrieve the latest ready deployment hostname for each Vercel project:
 

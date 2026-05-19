@@ -43,6 +43,7 @@
     "vitest": "^4.1.6"
   },
   "dependencies": {
+    "@repo/deployment": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "pg": "^8.21.0",
     "zod": "^4.4.3"

@@ -2,6 +2,10 @@ import { relatedProjects, type VercelRelatedProject } from "@vercel/related-proj
 
 type DeploymentEnv = Record<string, string | undefined>
 
+export type DeploymentRuntime = {
+  kind: "local" | "vercel"
+}
+
 export type ResolveRelatedProjectUrlOptions = {
   fallbackUrl?: string
   projectName: string
@@ -14,8 +18,22 @@ export type ResolveVercelSelfUrlOptions = {
   fallbackUrl?: string
 }
 
+export function isVercelRuntime(env: DeploymentEnv = process.env) {
+  return Boolean(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
+}
+
+export function getDeploymentRuntime(env: DeploymentEnv = process.env): DeploymentRuntime {
+  return {
+    kind: isVercelRuntime(env) ? "vercel" : "local",
+  }
+}
+
+export function shouldUseHarnessRuntimeEnv(env: DeploymentEnv = process.env) {
+  return getDeploymentRuntime(env).kind === "local"
+}
+
 export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOptions) {
-  const fallbackUrl = normalizeOptionalUrl(options.fallbackUrl)
+  const fallbackUrl = options.fallbackUrl
   const project = (options.projects ?? readRelatedProjects()).find(
     (candidate) => candidate.project.name === options.projectName
   )
@@ -27,21 +45,25 @@ export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOption
   const vercelEnv = options.vercelEnv ?? process.env.VERCEL_ENV
 
   if (vercelEnv === "preview") {
-    return toHttpsUrl(project.preview.customEnvironment ?? project.preview.branch) ?? fallbackUrl
+    return (
+      toVercelHttpsUrl(project.preview.customEnvironment ?? project.preview.branch) ?? fallbackUrl
+    )
   }
 
   if (vercelEnv === "production") {
-    return toHttpsUrl(project.production.alias ?? project.production.url) ?? fallbackUrl
+    return toVercelHttpsUrl(project.production.alias ?? project.production.url) ?? fallbackUrl
   }
 
   return fallbackUrl
 }
 
 export function resolveVercelSelfUrl(options: ResolveVercelSelfUrlOptions = {}) {
-  return normalizeOptionalUrl(options.fallbackUrl) ?? toHttpsUrl(options.env?.VERCEL_URL)
+  const env = options.env ?? process.env
+
+  return options.fallbackUrl ?? toVercelHttpsUrl(env.VERCEL_URL)
 }
 
-export function toHttpsUrl(value: string | undefined) {
+export function toVercelHttpsUrl(value: string | undefined) {
   if (!value) {
     return undefined
   }
@@ -57,10 +79,6 @@ export function toHttpsUrl(value: string | undefined) {
   }
 
   return `https://${trimmed}`
-}
-
-function normalizeOptionalUrl(value: string | undefined) {
-  return value ? toHttpsUrl(value) : undefined
 }
 
 function readRelatedProjects() {

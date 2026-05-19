@@ -37,6 +37,8 @@ worktree.
   code.
 - Fail loudly. Missing required variables should produce actionable validation
   errors instead of silent fallbacks.
+- Treat explicit URL env vars as exact values. Do not add schemes, strip
+  slashes, or otherwise normalize hand-authored URLs in application code.
 
 ## Current Value Locations
 
@@ -74,6 +76,12 @@ explicit URL values. Vercel deployments use related-project metadata when it is
 available and fall back to explicit URL env vars when it is not. Application
 code should not infer a sibling project URL from its own `VERCEL_URL`;
 `VERCEL_URL` only describes the current deployment.
+
+`packages/deployment` owns the small platform boundary: local commands use
+generated harness runtime env, while Vercel builds use Vercel/project env.
+Vercel-owned hostnames such as `VERCEL_URL` may be converted to `https://`
+origins there. Explicit env vars such as `NEXT_PUBLIC_API_URL` and
+`BETTER_AUTH_URL` must already be valid full URLs.
 
 Vercel project env pulls should target the owning app directory:
 
