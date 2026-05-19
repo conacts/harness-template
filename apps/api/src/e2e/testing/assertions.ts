@@ -20,9 +20,7 @@ export async function expectE2eApiError(
   }
 
   if (!error) {
-    throw new Error(
-      `Expected API request to fail with ${expected.status}, but it resolved.`
-    )
+    throw new Error(`Expected API request to fail with ${expected.status}, but it resolved.`)
   }
 
   expect(error).toBeInstanceOf(E2eApiError)

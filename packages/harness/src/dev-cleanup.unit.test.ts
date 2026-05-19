@@ -21,18 +21,15 @@ describe("findPortlessDevProcesses", () => {
 
     expect(matches).toEqual([
       {
-        command:
-          "node /repo/node_modules/portless/dist/cli.js api.agent -- pnpm dev",
+        command: "node /repo/node_modules/portless/dist/cli.js api.agent -- pnpm dev",
         pid: 11,
       },
       {
-        command:
-          "node /repo/node_modules/portless/dist/cli.js web.agent -- pnpm dev",
+        command: "node /repo/node_modules/portless/dist/cli.js web.agent -- pnpm dev",
         pid: 12,
       },
       {
-        command:
-          "node /repo/node_modules/portless/dist/cli.js email.agent -- pnpm dev",
+        command: "node /repo/node_modules/portless/dist/cli.js email.agent -- pnpm dev",
         pid: 13,
       },
     ])

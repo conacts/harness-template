@@ -4,9 +4,7 @@ import { resolveWorkspaceSlug, slugify } from "./workspace.js"
 
 describe("slugify", () => {
   it("normalizes branch-safe resource slugs", () => {
-    expect(slugify("Codex/Add Harness Runtime")).toBe(
-      "codex-add-harness-runtime"
-    )
+    expect(slugify("Codex/Add Harness Runtime")).toBe("codex-add-harness-runtime")
   })
 
   it("falls back when the value has no usable characters", () => {

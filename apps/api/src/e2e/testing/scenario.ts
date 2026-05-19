@@ -16,13 +16,9 @@ const e2eEnvSchema = z.object({
   DATABASE_URL: z
     .string()
     .url()
-    .refine(
-      (value) =>
-        value.startsWith("postgres://") || value.startsWith("postgresql://"),
-      {
-        message: "Expected a Postgres connection string.",
-      }
-    ),
+    .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
+      message: "Expected a Postgres connection string.",
+    }),
   HARNESS_API_URL: z.string().url(),
 })
 
@@ -31,9 +27,7 @@ export type ApiE2eScenario = {
   apiKeyId: string
   apiUrl: string
   cleanup: () => Promise<void>
-  createOrganization: (
-    overrides?: Partial<OrganizationInsert>
-  ) => Promise<OrganizationInsert>
+  createOrganization: (overrides?: Partial<OrganizationInsert>) => Promise<OrganizationInsert>
   organizationId: string
   revokeApiKey: () => Promise<void>
   userId: string
@@ -111,8 +105,7 @@ export async function createApiE2eScenario(
         await cleanupApiE2eScenario(pool, resourceIds)
       },
       async createOrganization(overrides = {}) {
-        const organizationId =
-          overrides.id ?? `org_e2e_${crypto.randomUUID().replaceAll("-", "")}`
+        const organizationId = overrides.id ?? `org_e2e_${crypto.randomUUID().replaceAll("-", "")}`
         const organization = await organizationBuilder({
           ...overrides,
           id: organizationId,
@@ -165,29 +158,23 @@ async function cleanupApiE2eScenario(
   pool: { query: (sql: string, values: unknown[]) => Promise<unknown> },
   ids: ScenarioResourceIds
 ): Promise<void> {
-  await pool.query(
-    'delete from "project" where "organization_id" = any($1::text[])',
-    [ids.organizationIds]
-  )
-  await pool.query(
-    'delete from "apikey" where "id" = $1 or "reference_id" = any($2::text[])',
-    [ids.apiKeyId ?? "", [...ids.organizationIds, ids.userId]]
-  )
+  await pool.query('delete from "project" where "organization_id" = any($1::text[])', [
+    ids.organizationIds,
+  ])
+  await pool.query('delete from "apikey" where "id" = $1 or "reference_id" = any($2::text[])', [
+    ids.apiKeyId ?? "",
+    [...ids.organizationIds, ids.userId],
+  ])
   await pool.query(
     'delete from "member" where "organization_id" = any($1::text[]) or "user_id" = $2',
     [ids.organizationIds, ids.userId]
   )
-  await pool.query('delete from "organization" where "id" = any($1::text[])', [
-    ids.organizationIds,
-  ])
+  await pool.query('delete from "organization" where "id" = any($1::text[])', [ids.organizationIds])
   await pool.query('delete from "user" where "id" = $1', [ids.userId])
 }
 
 function loadHarnessEnv(env: NodeJS.ProcessEnv): void {
-  const envUrl = new URL(
-    "../../../../../.harness/local/resolved.env",
-    import.meta.url
-  )
+  const envUrl = new URL("../../../../../.harness/local/resolved.env", import.meta.url)
 
   if (!fs.existsSync(envUrl)) {
     return

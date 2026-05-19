@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  buildHarnessResources,
-  buildPostgresDatabaseName,
-  buildStablePort,
-} from "./resources.js"
+import { buildHarnessResources, buildPostgresDatabaseName, buildStablePort } from "./resources.js"
 
 describe("buildPostgresDatabaseName", () => {
   it("uses postgres-safe identifiers", () => {
@@ -105,9 +101,7 @@ describe("buildHarnessResources", () => {
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
-    expect(resources.browserProfilePath).toBe(
-      "/repo/.harness/browser/codex-harness"
-    )
+    expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
   })
 
   it("keeps portless hostname labels within DNS limits", () => {

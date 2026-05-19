@@ -7,8 +7,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       {
         type: "input",
         name: "name",
-        message:
-          "What is the package name? You can omit the @repo/ or packages/ prefix.",
+        message: "What is the package name? You can omit the @repo/ or packages/ prefix.",
       },
     ],
     actions: [
@@ -24,9 +23,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
           .replace(/^packages\//, "")
 
         if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
-          throw new Error(
-            "Package name must use lowercase letters, numbers, and dashes."
-          )
+          throw new Error("Package name must use lowercase letters, numbers, and dashes.")
         }
 
         answers.name = name

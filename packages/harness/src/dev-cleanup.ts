@@ -11,9 +11,7 @@ export type CleanupDevProcessesResult = {
   killed: DevProcessMatch[]
 }
 
-export function cleanupHarnessDevProcesses(
-  context: HarnessContext
-): CleanupDevProcessesResult {
+export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevProcessesResult {
   const serviceNames = [
     context.resources.apiServiceName,
     context.resources.appServiceName,
@@ -71,9 +69,7 @@ export function findPortlessDevProcesses(options: {
       return []
     }
 
-    if (
-      !options.serviceNames.some((serviceName) => command.includes(serviceName))
-    ) {
+    if (!options.serviceNames.some((serviceName) => command.includes(serviceName))) {
       return []
     }
 

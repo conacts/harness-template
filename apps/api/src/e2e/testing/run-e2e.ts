@@ -19,9 +19,7 @@ async function main(): Promise<void> {
     if (await isApiReady(apiUrl)) {
       process.stdout.write(`API e2e target is ready: ${apiUrl}\n`)
     } else {
-      process.stdout.write(
-        `API e2e target is not ready at ${apiUrl}; starting the API service.\n`
-      )
+      process.stdout.write(`API e2e target is not ready at ${apiUrl}; starting the API service.\n`)
       await runRequiredCommand("pnpm", ["portless:proxy:start"])
       managedApi = spawnManagedApi()
       await waitForApiReady(apiUrl, managedApi)
@@ -49,9 +47,7 @@ function readRequiredEnv(key: string): string {
   const value = process.env[key]
 
   if (!value) {
-    throw new Error(
-      `Missing ${key}. Run pnpm runtime:setup before pnpm test:e2e.`
-    )
+    throw new Error(`Missing ${key}. Run pnpm runtime:setup before pnpm test:e2e.`)
   }
 
   return value
@@ -82,17 +78,7 @@ async function isApiReady(baseUrl: string): Promise<boolean> {
 function spawnManagedApi(): ChildProcess {
   const child = spawn(
     "pnpm",
-    [
-      "exec",
-      "portless",
-      apiServiceName,
-      "--force",
-      "--",
-      "pnpm",
-      "--filter",
-      "api",
-      "dev:server",
-    ],
+    ["exec", "portless", apiServiceName, "--force", "--", "pnpm", "--filter", "api", "dev:server"],
     {
       cwd: repoRoot,
       env: process.env,
@@ -114,10 +100,7 @@ function spawnManagedApi(): ChildProcess {
   return child
 }
 
-async function waitForApiReady(
-  baseUrl: string,
-  child: ChildProcess
-): Promise<void> {
+async function waitForApiReady(baseUrl: string, child: ChildProcess): Promise<void> {
   const startedAt = Date.now()
   const timeoutMs = 30_000
   let exitResult: CommandResult | undefined
@@ -163,16 +146,11 @@ async function stopManagedApi(child: ChildProcess): Promise<void> {
   ])
 }
 
-async function runRequiredCommand(
-  command: string,
-  args: string[]
-): Promise<void> {
+async function runRequiredCommand(command: string, args: string[]): Promise<void> {
   const result = await runCommand(command, args)
 
   if (result.code !== 0) {
-    throw new Error(
-      `${command} ${args.join(" ")} failed with exit code ${result.code ?? "null"}.`
-    )
+    throw new Error(`${command} ${args.join(" ")} failed with exit code ${result.code ?? "null"}.`)
   }
 }
 

@@ -4,13 +4,9 @@ import { z } from "zod"
 const postgresUrlSchema = z
   .string()
   .url()
-  .refine(
-    (value) =>
-      value.startsWith("postgres://") || value.startsWith("postgresql://"),
-    {
-      message: "DATABASE_URL must be a Postgres connection string.",
-    }
-  )
+  .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
+    message: "DATABASE_URL must be a Postgres connection string.",
+  })
 
 export const env = createEnv({
   server: {

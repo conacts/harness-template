@@ -1,8 +1,4 @@
-import {
-  createDoctorReport,
-  resolveHarnessContext,
-  type HarnessDoctorReport,
-} from "@repo/harness"
+import { createDoctorReport, resolveHarnessContext, type HarnessDoctorReport } from "@repo/harness"
 import type { ApiPermissionSet } from "@repo/auth"
 import type {
   OperationPathParams,
@@ -10,11 +6,7 @@ import type {
   OperationRequestBody,
   OperationResponse,
 } from "@repo/api-client"
-import type {
-  CreatedManagedApiKey,
-  ManagedApiKey,
-  ManagedApiKeyList,
-} from "@repo/auth/server"
+import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
 
 import {
   ApiRequestError,
@@ -125,23 +117,18 @@ export type ApiKeyContextOptions = CommandOptions & {
 
 export type ProjectListOptions = CommandOptions & OperationQuery<"listProjects">
 
-export type ProjectCreateOptions = CommandOptions &
-  OperationRequestBody<"createProject">
+export type ProjectCreateOptions = CommandOptions & OperationRequestBody<"createProject">
 
-export type ProjectGetOptions = CommandOptions &
-  OperationPathParams<"getProject">
+export type ProjectGetOptions = CommandOptions & OperationPathParams<"getProject">
 
 export type ProjectUpdateOptions = CommandOptions & {
   clearDescription?: boolean
 } & OperationPathParams<"updateProject"> &
   OperationRequestBody<"updateProject">
 
-export type ProjectDeleteOptions = CommandOptions &
-  OperationPathParams<"deleteProject">
+export type ProjectDeleteOptions = CommandOptions & OperationPathParams<"deleteProject">
 
-export async function runHealth(
-  options: CommandOptions = {}
-): Promise<CliResult<HealthResponse>> {
+export async function runHealth(options: CommandOptions = {}): Promise<CliResult<HealthResponse>> {
   return runApiCommand("health", "/health", options)
 }
 
@@ -157,9 +144,7 @@ export async function runIdentity(
   return runApiCommand("identity", "/identity", options)
 }
 
-export async function runDoctor(
-  options: CommandOptions = {}
-): Promise<CliResult<DoctorResponse>> {
+export async function runDoctor(options: CommandOptions = {}): Promise<CliResult<DoctorResponse>> {
   const context = await resolveHarnessContext({
     cwd: options.cwd ?? process.cwd(),
     env: options.env,
@@ -279,11 +264,7 @@ export async function runProjectCreate(
 export async function runProjectGet(
   options: ProjectGetOptions
 ): Promise<CliResult<ProjectResponse>> {
-  return runApiCommand(
-    "projects get",
-    buildProjectPath(options.projectId),
-    options
-  )
+  return runApiCommand("projects get", buildProjectPath(options.projectId), options)
 }
 
 export async function runProjectUpdate(
@@ -300,28 +281,18 @@ export async function runProjectUpdate(
     })
   }
 
-  return runApiCommand(
-    "projects update",
-    buildProjectPath(options.projectId),
-    options,
-    {
-      body: values.body,
-      method: "PATCH",
-    }
-  )
+  return runApiCommand("projects update", buildProjectPath(options.projectId), options, {
+    body: values.body,
+    method: "PATCH",
+  })
 }
 
 export async function runProjectDelete(
   options: ProjectDeleteOptions
 ): Promise<CliResult<DeleteProjectResponse>> {
-  return runApiCommand(
-    "projects delete",
-    buildProjectPath(options.projectId),
-    options,
-    {
-      method: "DELETE",
-    }
-  )
+  return runApiCommand("projects delete", buildProjectPath(options.projectId), options, {
+    method: "DELETE",
+  })
 }
 
 type ApiRequestOptions =
@@ -358,10 +329,7 @@ async function runApiCommand<T>(
   }
 }
 
-async function runApiProbe<T>(
-  path: string,
-  options: CommandOptions
-): Promise<ApiProbe<T>> {
+async function runApiProbe<T>(path: string, options: CommandOptions): Promise<ApiProbe<T>> {
   try {
     const response = await requestApi<T>(path, options)
 
@@ -401,9 +369,7 @@ async function runApiKeyManagerCommand<T>(
   }
 }
 
-async function resolveApiKeyManager(
-  options: CommandOptions
-): Promise<ApiKeyManager> {
+async function resolveApiKeyManager(options: CommandOptions): Promise<ApiKeyManager> {
   if (options.apiKeyManager) {
     return options.apiKeyManager
   }
@@ -495,12 +461,7 @@ function readErrorBody(error: unknown): unknown | undefined {
 }
 
 function readErrorMessage(error: unknown, body: unknown): string {
-  if (
-    body &&
-    typeof body === "object" &&
-    "message" in body &&
-    typeof body.message === "string"
-  ) {
+  if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
     return body.message
   }
 

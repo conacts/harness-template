@@ -13,10 +13,7 @@ describe("buildApiUrl", () => {
 describe("createApiClient", () => {
   it("returns JSON responses with request metadata", async () => {
     let requestInit: RequestInit | undefined
-    const fetch = async (
-      _input: string | URL | Request,
-      init?: RequestInit
-    ) => {
+    const fetch = async (_input: string | URL | Request, init?: RequestInit) => {
       requestInit = init
 
       return Response.json(

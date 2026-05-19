@@ -50,13 +50,9 @@ const portSchema = z.string().refine(
 const postgresUrlSchema = z
   .string()
   .url()
-  .refine(
-    (value) =>
-      value.startsWith("postgres://") || value.startsWith("postgresql://"),
-    {
-      message: "Expected a Postgres connection string.",
-    }
-  )
+  .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
+    message: "Expected a Postgres connection string.",
+  })
 
 export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
   return createEnv({

@@ -62,9 +62,7 @@ export class ProjectBuilder {
   }
 }
 
-export function projectBuilder(
-  overrides: Partial<ProjectInsert> = {}
-): ProjectBuilder {
+export function projectBuilder(overrides: Partial<ProjectInsert> = {}): ProjectBuilder {
   return ProjectBuilder.create(overrides)
 }
 
@@ -82,8 +80,6 @@ function assertProjectValue(
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {
-    throw new Error(
-      `projectBuilder requires ${missing.join(" and ")} before build().`
-    )
+    throw new Error(`projectBuilder requires ${missing.join(" and ")} before build().`)
   }
 }

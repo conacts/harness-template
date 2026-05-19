@@ -1,18 +1,13 @@
 import type { db as databaseClient } from "../../client.js"
 import { organization } from "../../schema/index.js"
-import {
-  type OrganizationInsert,
-  buildOrganization,
-} from "../factories/index.js"
+import { type OrganizationInsert, buildOrganization } from "../factories/index.js"
 
 type TestDatabase = typeof databaseClient
 
 export class OrganizationBuilder {
   private constructor(private readonly value: OrganizationInsert) {}
 
-  static create(
-    overrides: Partial<OrganizationInsert> = {}
-  ): OrganizationBuilder {
+  static create(overrides: Partial<OrganizationInsert> = {}): OrganizationBuilder {
     return new OrganizationBuilder(buildOrganization(overrides))
   }
 

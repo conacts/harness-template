@@ -3,10 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
-import type {
-  ProjectResponse,
-  ProjectsService,
-} from "./modules/projects/index.js"
+import type { ProjectResponse, ProjectsService } from "./modules/projects/index.js"
 
 const projectActor = {
   actorType: "api_key",
@@ -150,14 +147,11 @@ describe("api app", () => {
         [apiKeyHeaderName]: "invalid-key",
       },
     })
-    const underPermissionedResponse = await app.request(
-      "/identity/api-key/context",
-      {
-        headers: {
-          [apiKeyHeaderName]: "read-only-key",
-        },
-      }
-    )
+    const underPermissionedResponse = await app.request("/identity/api-key/context", {
+      headers: {
+        [apiKeyHeaderName]: "read-only-key",
+      },
+    })
 
     await expect(missingResponse.json()).resolves.toEqual({
       error: "Missing API key.",
@@ -177,8 +171,7 @@ describe("api app", () => {
     const projectsService = createProjectsServiceStub()
     const app = createApiApp({
       projectsService,
-      verifyApiKey: async ({ key }) =>
-        key === "valid-key" ? projectActor : null,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? projectActor : null),
     })
     const listResponse = await app.request("/projects?organizationId=org_123", {
       headers: {
@@ -324,11 +317,8 @@ describe("api app", () => {
     expect(document.info.title).toBe("Harness Template API")
     expect(document.paths["/health"]).toBeDefined()
     expect(document.paths["/ready"]).toBeDefined()
-    expect(
-      document.paths["/identity"] ?? document.paths["/identity/"]
-    ).toBeDefined()
-    const projectsPath =
-      document.paths["/projects"] ?? document.paths["/projects/"]
+    expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
+    const projectsPath = document.paths["/projects"] ?? document.paths["/projects/"]
 
     expect(projectsPath).toBeDefined()
     expect(projectsPath.get.security).toEqual([
@@ -361,22 +351,16 @@ describe("api app", () => {
 
 function createProjectsServiceStub(): ProjectsService {
   return {
-    createProject: vi.fn<ProjectsService["createProject"]>(
-      async () => projectResponse
-    ),
+    createProject: vi.fn<ProjectsService["createProject"]>(async () => projectResponse),
     deleteProject: vi.fn<ProjectsService["deleteProject"]>(async () => ({
       deleted: true,
       projectId: "project_123",
     })),
-    getProject: vi.fn<ProjectsService["getProject"]>(
-      async () => projectResponse
-    ),
+    getProject: vi.fn<ProjectsService["getProject"]>(async () => projectResponse),
     listProjects: vi.fn<ProjectsService["listProjects"]>(async () => ({
       projects: [projectResponse],
       total: 1,
     })),
-    updateProject: vi.fn<ProjectsService["updateProject"]>(
-      async () => projectResponse
-    ),
+    updateProject: vi.fn<ProjectsService["updateProject"]>(async () => projectResponse),
   }
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "endOfLine": "lf",
+  "semi": false,
+  "singleQuote": false,
+  "tabWidth": 2,
+  "trailingComma": "es5",
+  "printWidth": 100,
+  "sortPackageJson": false,
+  "sortTailwindcss": {
+    "stylesheet": "packages/ui/src/styles/globals.css",
+    "functions": ["cn", "cva"]
+  },
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    ".next/",
+    ".turbo/",
+    ".clawpatch/",
+    ".agents/",
+    ".harness/",
+    "coverage/",
+    "pnpm-lock.yaml",
+    ".pnpm-store/",
+    "apps/web/next-env.d.ts",
+    "scrap/*",
+    "!scrap/README.md",
+    "turbo/generators/templates/**/*.hbs"
+  ]
+}

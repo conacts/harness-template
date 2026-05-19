@@ -18,9 +18,7 @@ describe("readHarnessRuntimeEnv", () => {
   it("fails loudly when runtime setup has not been run", () => {
     const filePath = path.join(os.tmpdir(), "missing-harness-runtime.env")
 
-    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(
-      /Run `pnpm runtime:setup`/
-    )
+    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(/Run `pnpm runtime:setup`/)
   })
 
   it("fails loudly when the runtime env file is incomplete", () => {
@@ -29,9 +27,7 @@ describe("readHarnessRuntimeEnv", () => {
 
     fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
 
-    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(
-      /Missing: BETTER_AUTH_SECRET/
-    )
+    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(/Missing: BETTER_AUTH_SECRET/)
   })
 
   it("returns the parsed runtime env when required keys exist", () => {

@@ -9,10 +9,7 @@ import {
 import { validationErrorHook } from "../../middleware/validation.js"
 import { errorResponseSchema } from "../../schemas.js"
 
-import {
-  apiActorContextResponseSchema,
-  identityOverviewResponseSchema,
-} from "./schemas.js"
+import { apiActorContextResponseSchema, identityOverviewResponseSchema } from "./schemas.js"
 
 type CreateIdentityRoutesOptions = {
   authBasePath: string

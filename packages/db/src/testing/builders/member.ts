@@ -49,11 +49,7 @@ export class MemberBuilder {
 
   build(): MemberInsert {
     assertMemberValue(this.value)
-    const {
-      id = nextFactoryId("member"),
-      role = "member",
-      ...value
-    } = this.value
+    const { id = nextFactoryId("member"), role = "member", ...value } = this.value
 
     return {
       id,
@@ -71,9 +67,7 @@ export class MemberBuilder {
   }
 }
 
-export function memberBuilder(
-  overrides: Partial<MemberInsert> = {}
-): MemberBuilder {
+export function memberBuilder(overrides: Partial<MemberInsert> = {}): MemberBuilder {
   return MemberBuilder.create(overrides)
 }
 
@@ -91,8 +85,6 @@ function assertMemberValue(
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {
-    throw new Error(
-      `memberBuilder requires ${missing.join(" and ")} before build().`
-    )
+    throw new Error(`memberBuilder requires ${missing.join(" and ")} before build().`)
   }
 }

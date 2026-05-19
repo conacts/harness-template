@@ -1,8 +1,4 @@
-import {
-  type ApiActorContext,
-  type ApiPermissionSet,
-  resolveApiKeyEnvironment,
-} from "./policy.js"
+import { type ApiActorContext, type ApiPermissionSet, resolveApiKeyEnvironment } from "./policy.js"
 
 type VerifiedApiKey = {
   configId: string
@@ -19,10 +15,7 @@ export function createApiActorContext(apiKey: VerifiedApiKey): ApiActorContext {
     apiKeyId: apiKey.id,
     configId: apiKey.configId,
     environment,
-    organizationId:
-      environment === "live" || environment === "test"
-        ? apiKey.referenceId
-        : null,
+    organizationId: environment === "live" || environment === "test" ? apiKey.referenceId : null,
     permissions: normalizePermissions(apiKey.permissions),
   }
 }
@@ -38,9 +31,7 @@ export function hasApiPermission(
   })
 }
 
-function normalizePermissions(
-  permissions: VerifiedApiKey["permissions"]
-): ApiPermissionSet {
+function normalizePermissions(permissions: VerifiedApiKey["permissions"]): ApiPermissionSet {
   if (!permissions) {
     return {}
   }
@@ -64,8 +55,6 @@ function isPermissionSet(value: unknown): value is ApiPermissionSet {
   }
 
   return Object.values(value).every(
-    (actions) =>
-      Array.isArray(actions) &&
-      actions.every((action) => typeof action === "string")
+    (actions) => Array.isArray(actions) && actions.every((action) => typeof action === "string")
   )
 }

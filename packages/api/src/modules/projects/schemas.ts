@@ -67,12 +67,9 @@ export const updateProjectRequestSchema = z
     }),
     slug: projectSlugSchema.optional(),
   })
-  .refine(
-    (value) => Object.values(value).some((field) => field !== undefined),
-    {
-      message: "At least one project field must be provided.",
-    }
-  )
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: "At least one project field must be provided.",
+  })
   .openapi("UpdateProjectRequest")
 
 export const projectParamsSchema = z.object({

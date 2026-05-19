@@ -6,8 +6,8 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter @repo/db db:studio'",
     "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_STUDIO_SERVICE_NAME\" --force -- pnpm --filter @repo/db db:studio'",
-    "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
-    "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore"
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "@repo/db": "workspace:*"

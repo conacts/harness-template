@@ -168,9 +168,7 @@ describe("CLI command handlers", () => {
       fetch: async (input, init) => {
         const headers = init?.headers as Headers
 
-        expect(input.toString()).toBe(
-          "https://api.example.test/projects?organizationId=org_123"
-        )
+        expect(input.toString()).toBe("https://api.example.test/projects?organizationId=org_123")
         expect(headers.get("x-api-key")).toBe("test-key")
 
         return Response.json({

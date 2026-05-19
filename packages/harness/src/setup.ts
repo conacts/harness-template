@@ -26,17 +26,12 @@ export type HarnessSetupResult = {
   }
 }
 
-export function writeHarnessRuntimeFiles(
-  context: HarnessContext
-): HarnessSetupResult {
+export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupResult {
   fs.mkdirSync(context.paths.stateDir, { recursive: true })
   fs.mkdirSync(context.paths.browserProfile, { recursive: true })
   fs.mkdirSync(path.dirname(context.paths.resolvedEnv), { recursive: true })
 
-  fs.writeFileSync(
-    context.paths.resolvedEnv,
-    stringifyEnvFile(context.env.resolved)
-  )
+  fs.writeFileSync(context.paths.resolvedEnv, stringifyEnvFile(context.env.resolved))
   fs.writeFileSync(
     context.paths.workspaceEnv,
     stringifyEnvFile({

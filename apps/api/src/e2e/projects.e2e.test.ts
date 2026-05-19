@@ -9,10 +9,7 @@ import type {
 import { describe, expect, test } from "./testing/test.js"
 
 describe("projects API e2e", () => {
-  test("runs the project lifecycle through the public API", async ({
-    api,
-    scenario,
-  }) => {
+  test("runs the project lifecycle through the public API", async ({ api, scenario }) => {
     const uniqueId = crypto.randomUUID().slice(0, 8)
     const slug = `e2e-${Date.now().toString(36)}-${uniqueId}`
     const updatedSlug = `${slug}-updated`
@@ -62,9 +59,7 @@ describe("projects API e2e", () => {
         organizationId: scenario.organizationId,
       })
 
-      expect(listed.projects.some((project) => project.id === projectId)).toBe(
-        true
-      )
+      expect(listed.projects.some((project) => project.id === projectId)).toBe(true)
 
       const fetched = await api.getProject({
         projectId,
@@ -109,9 +104,7 @@ describe("projects API e2e", () => {
         organizationId: scenario.organizationId,
       })
 
-      expect(
-        afterDelete.projects.some((project) => project.id === deletedProjectId)
-      ).toBe(false)
+      expect(afterDelete.projects.some((project) => project.id === deletedProjectId)).toBe(false)
     } finally {
       if (projectId) {
         await api.deleteProject({ projectId }).catch(() => undefined)

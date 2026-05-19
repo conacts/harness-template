@@ -17,18 +17,12 @@ import type {
 } from "./schemas.js"
 
 export type ProjectsService = {
-  createProject: (
-    actor: ApiActorContext,
-    input: CreateProjectRequest
-  ) => Promise<ProjectResponse>
+  createProject: (actor: ApiActorContext, input: CreateProjectRequest) => Promise<ProjectResponse>
   deleteProject: (
     actor: ApiActorContext,
     input: { projectId: string }
   ) => Promise<{ deleted: true; projectId: string }>
-  getProject: (
-    actor: ApiActorContext,
-    input: { projectId: string }
-  ) => Promise<ProjectResponse>
+  getProject: (actor: ApiActorContext, input: { projectId: string }) => Promise<ProjectResponse>
   listProjects: (
     actor: ApiActorContext,
     input: ProjectListQuery
@@ -43,9 +37,7 @@ export type CreateProjectsServiceOptions = {
   getRepository?: () => Promise<ProjectRepository> | ProjectRepository
 }
 
-export function createProjectsService(
-  options: CreateProjectsServiceOptions = {}
-): ProjectsService {
+export function createProjectsService(options: CreateProjectsServiceOptions = {}): ProjectsService {
   const getRepository = options.getRepository ?? createDefaultProjectRepository
 
   return {
@@ -97,8 +89,7 @@ export function createProjectsService(
     },
 
     async listProjects(actor, input) {
-      const organizationId =
-        input.organizationId ?? requireOrganizationActor(actor)
+      const organizationId = input.organizationId ?? requireOrganizationActor(actor)
 
       assertOrganizationAccess(actor, organizationId)
       const repository = await getRepository()
@@ -140,10 +131,7 @@ function assertProjectUpdateValues(values: UpdateProjectRequest): void {
   }
 }
 
-function assertOrganizationAccess(
-  actor: ApiActorContext,
-  organizationId: string
-): void {
+function assertOrganizationAccess(actor: ApiActorContext, organizationId: string): void {
   if (actor.organizationId !== organizationId) {
     throw new ApiError(
       403,
@@ -158,10 +146,7 @@ function createProjectId(): string {
 
 function requireOrganizationActor(actor: ApiActorContext): string {
   if (!actor.organizationId) {
-    throw new ApiError(
-      403,
-      "Project routes require an organization-scoped API key."
-    )
+    throw new ApiError(403, "Project routes require an organization-scoped API key.")
   }
 
   return actor.organizationId

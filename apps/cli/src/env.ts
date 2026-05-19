@@ -41,9 +41,7 @@ export function resolveApiBaseUrl(options: {
     return validateUrl(options.apiUrl)
   }
 
-  return options.direct
-    ? options.env.HARNESS_API_DIRECT_URL
-    : options.env.HARNESS_API_URL
+  return options.direct ? options.env.HARNESS_API_DIRECT_URL : options.env.HARNESS_API_URL
 }
 
 function validateUrl(value: string): string {

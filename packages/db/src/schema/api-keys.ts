@@ -1,12 +1,4 @@
-import {
-  boolean,
-  index,
-  integer,
-  text,
-  timestamp,
-  uniqueIndex,
-  pgTable,
-} from "drizzle-orm/pg-core"
+import { boolean, index, integer, text, timestamp, uniqueIndex, pgTable } from "drizzle-orm/pg-core"
 
 export const apikey = pgTable(
   "apikey",
@@ -29,12 +21,8 @@ export const apikey = pgTable(
     remaining: integer("remaining"),
     lastRequest: timestamp("last_request", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     permissions: text("permissions"),
     metadata: text("metadata"),
   },

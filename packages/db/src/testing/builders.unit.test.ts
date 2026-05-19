@@ -31,11 +31,7 @@ describe("database builders", () => {
   })
 
   it("builds organizations through a fluent scenario API", () => {
-    const organization = organizationBuilder()
-      .id("org_acme")
-      .name("Acme")
-      .slug("acme")
-      .build()
+    const organization = organizationBuilder().id("org_acme").name("Acme").slug("acme").build()
 
     expect(organization).toEqual({
       id: "org_acme",

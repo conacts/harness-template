@@ -15,13 +15,9 @@ const portSchema = z.string().refine(
 const postgresUrlSchema = z
   .string()
   .url()
-  .refine(
-    (value) =>
-      value.startsWith("postgres://") || value.startsWith("postgresql://"),
-    {
-      message: "Expected a Postgres connection string.",
-    }
-  )
+  .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
+    message: "Expected a Postgres connection string.",
+  })
 
 export const env = createEnv({
   server: {
@@ -34,9 +30,7 @@ export const env = createEnv({
     HARNESS_API_SERVICE_NAME: z.string().min(1),
     HARNESS_API_URL: z.string().url(),
     HARNESS_WORKSPACE: z.string().min(1),
-    NODE_ENV: z
-      .enum(["development", "production", "test"])
-      .default("development"),
+    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },
   runtimeEnvStrict: {

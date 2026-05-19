@@ -27,8 +27,7 @@ export const defaultApiKeyPermissions = {
   organization: ["read"],
 } satisfies ApiPermissionSet
 
-export type ApiKeyConfigId =
-  (typeof apiKeyConfigIds)[keyof typeof apiKeyConfigIds]
+export type ApiKeyConfigId = (typeof apiKeyConfigIds)[keyof typeof apiKeyConfigIds]
 
 export type ApiKeyEnvironment =
   | (typeof apiKeyEnvironments)[keyof typeof apiKeyEnvironments]
@@ -55,9 +54,7 @@ export function resolveApiKeyEnvironment(configId: string): ApiKeyEnvironment {
   return "internal"
 }
 
-export function resolveApiKeyConfigIdFromKey(
-  key: string
-): ApiKeyConfigId | null {
+export function resolveApiKeyConfigIdFromKey(key: string): ApiKeyConfigId | null {
   for (const [configId, prefix] of Object.entries(apiKeyPrefixes)) {
     if (key.startsWith(prefix)) {
       return configId as ApiKeyConfigId
@@ -67,8 +64,6 @@ export function resolveApiKeyConfigIdFromKey(
   return null
 }
 
-export function resolveApiKeyReferenceType(
-  configId: string
-): ApiKeyReferenceType {
+export function resolveApiKeyReferenceType(configId: string): ApiKeyReferenceType {
   return configId === apiKeyConfigIds.userDev ? "user" : "organization"
 }

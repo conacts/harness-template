@@ -249,8 +249,7 @@ function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
 
       projects = projects.filter(
         (project) =>
-          project.id !== input.projectId ||
-          project.organizationId !== input.organizationId
+          project.id !== input.projectId || project.organizationId !== input.organizationId
       )
 
       return projects.length !== before
@@ -259,15 +258,12 @@ function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
       return (
         projects.find(
           (project) =>
-            project.id === input.projectId &&
-            project.organizationId === input.organizationId
+            project.id === input.projectId && project.organizationId === input.organizationId
         ) ?? null
       )
     },
     async listProjects(input) {
-      return projects.filter(
-        (project) => project.organizationId === input.organizationId
-      )
+      return projects.filter((project) => project.organizationId === input.organizationId)
     },
     async updateProject(input) {
       calls.updateProject.push({
@@ -276,8 +272,7 @@ function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
       })
       const index = projects.findIndex(
         (project) =>
-          project.id === input.projectId &&
-          project.organizationId === input.organizationId
+          project.id === input.projectId && project.organizationId === input.organizationId
       )
 
       if (index === -1) {
@@ -296,11 +291,7 @@ function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
         description: input.values.description ?? currentProject.description,
       })
 
-      projects = [
-        ...projects.slice(0, index),
-        updatedProject,
-        ...projects.slice(index + 1),
-      ]
+      projects = [...projects.slice(0, index), updatedProject, ...projects.slice(index + 1)]
 
       return updatedProject
     },
@@ -325,10 +316,7 @@ function projectRecord(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
   }
 }
 
-async function expectApiError(
-  promise: Promise<unknown>,
-  status: number
-): Promise<void> {
+async function expectApiError(promise: Promise<unknown>, status: number): Promise<void> {
   await expect(promise).rejects.toBeInstanceOf(ApiError)
   await expect(promise).rejects.toMatchObject({
     status,

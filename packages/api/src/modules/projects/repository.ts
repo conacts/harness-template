@@ -22,10 +22,7 @@ export type UpdateProjectRecordInput = {
 
 export type ProjectRepository = {
   createProject: (input: CreateProjectRecordInput) => Promise<ProjectRecord>
-  deleteProject: (input: {
-    organizationId: string
-    projectId: string
-  }) => Promise<boolean>
+  deleteProject: (input: { organizationId: string; projectId: string }) => Promise<boolean>
   findProjectById: (input: {
     organizationId: string
     projectId: string
@@ -38,9 +35,7 @@ export type ProjectRepository = {
   }) => Promise<ProjectRecord | null>
 }
 
-export function createDrizzleProjectRepository(
-  database: ProjectDatabase
-): ProjectRepository {
+export function createDrizzleProjectRepository(database: ProjectDatabase): ProjectRepository {
   return {
     async createProject(input) {
       const rows = await database.insert(project).values(input).returning()
@@ -52,10 +47,7 @@ export function createDrizzleProjectRepository(
       const rows = await database
         .delete(project)
         .where(
-          and(
-            eq(project.id, input.projectId),
-            eq(project.organizationId, input.organizationId)
-          )
+          and(eq(project.id, input.projectId), eq(project.organizationId, input.organizationId))
         )
         .returning({
           id: project.id,
@@ -69,10 +61,7 @@ export function createDrizzleProjectRepository(
         .select()
         .from(project)
         .where(
-          and(
-            eq(project.id, input.projectId),
-            eq(project.organizationId, input.organizationId)
-          )
+          and(eq(project.id, input.projectId), eq(project.organizationId, input.organizationId))
         )
         .limit(1)
 
@@ -95,10 +84,7 @@ export function createDrizzleProjectRepository(
           updatedAt: new Date(),
         })
         .where(
-          and(
-            eq(project.id, input.projectId),
-            eq(project.organizationId, input.organizationId)
-          )
+          and(eq(project.id, input.projectId), eq(project.organizationId, input.organizationId))
         )
         .returning()
 
@@ -113,10 +99,7 @@ export async function createDefaultProjectRepository(): Promise<ProjectRepositor
   return createDrizzleProjectRepository(db)
 }
 
-function expectSingleProject(
-  rows: ProjectRecord[],
-  errorMessage: string
-): ProjectRecord {
+function expectSingleProject(rows: ProjectRecord[], errorMessage: string): ProjectRecord {
   const row = rows[0]
 
   if (!row) {

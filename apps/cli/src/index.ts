@@ -36,10 +36,7 @@ type WritableStream = {
 }
 
 type ApiOptionValues = Pick<CommandOptions, "apiKey" | "apiUrl" | "direct">
-type BaseCommandOptions = Pick<
-  CommandOptions,
-  "apiKeyManager" | "cwd" | "env" | "fetch"
->
+type BaseCommandOptions = Pick<CommandOptions, "apiKeyManager" | "cwd" | "env" | "fetch">
 
 export function createProgram(
   options: {
@@ -67,19 +64,13 @@ export function createProgram(
   addApiOptions(program.command("health"))
     .description("Check whether the API process is running.")
     .action(async (options: ApiOptionValues) => {
-      await writeResult(
-        runHealth(resolveCommandOptions(commandOptions, program, options)),
-        stdout
-      )
+      await writeResult(runHealth(resolveCommandOptions(commandOptions, program, options)), stdout)
     })
 
   addApiOptions(program.command("ready"))
     .description("Check whether the API dependencies are ready.")
     .action(async (options: ApiOptionValues) => {
-      await writeResult(
-        runReady(resolveCommandOptions(commandOptions, program, options)),
-        stdout
-      )
+      await writeResult(runReady(resolveCommandOptions(commandOptions, program, options)), stdout)
     })
 
   addApiOptions(program.command("identity"))
@@ -94,10 +85,7 @@ export function createProgram(
   addApiOptions(program.command("doctor"))
     .description("Run harness and API smoke diagnostics.")
     .action(async (options: ApiOptionValues) => {
-      await writeResult(
-        runDoctor(resolveCommandOptions(commandOptions, program, options)),
-        stdout
-      )
+      await writeResult(runDoctor(resolveCommandOptions(commandOptions, program, options)), stdout)
     })
 
   const projects = program
@@ -194,11 +182,7 @@ export function createProgram(
     .requiredOption("--name <name>", "Human-readable API key name.")
     .requiredOption("--user-id <id>", "User creating or owning the API key.")
     .option("--organization-id <id>", "Organization owning the API key.")
-    .option(
-      "--expires-in <seconds>",
-      "Expiration in seconds.",
-      parsePositiveInteger
-    )
+    .option("--expires-in <seconds>", "Expiration in seconds.", parsePositiveInteger)
     .option("--metadata <json>", "JSON metadata object.", parseJson)
     .option(
       "--permission <resource:action>",
@@ -293,31 +277,21 @@ type ApiKeyListCommandOptions = Pick<
   "configId" | "limit" | "offset" | "organizationId" | "userId"
 >
 
-type ApiKeyRevokeCommandOptions = Pick<
-  ApiKeyRevokeOptions,
-  "configId" | "keyId" | "userId"
->
+type ApiKeyRevokeCommandOptions = Pick<ApiKeyRevokeOptions, "configId" | "keyId" | "userId">
 
-type ApiKeyContextCommandOptions = ApiOptionValues &
-  Pick<ApiKeyContextOptions, "key">
+type ApiKeyContextCommandOptions = ApiOptionValues & Pick<ApiKeyContextOptions, "key">
 
-type ProjectListCommandOptions = ApiOptionValues &
-  Pick<ProjectListOptions, "organizationId">
+type ProjectListCommandOptions = ApiOptionValues & Pick<ProjectListOptions, "organizationId">
 
 type ProjectCreateCommandOptions = ApiOptionValues &
   Pick<ProjectCreateOptions, "description" | "name" | "organizationId" | "slug">
 
-type ProjectGetCommandOptions = ApiOptionValues &
-  Pick<ProjectGetOptions, "projectId">
+type ProjectGetCommandOptions = ApiOptionValues & Pick<ProjectGetOptions, "projectId">
 
 type ProjectUpdateCommandOptions = ApiOptionValues &
-  Pick<
-    ProjectUpdateOptions,
-    "clearDescription" | "description" | "name" | "projectId" | "slug"
-  >
+  Pick<ProjectUpdateOptions, "clearDescription" | "description" | "name" | "projectId" | "slug">
 
-type ProjectDeleteCommandOptions = ApiOptionValues &
-  Pick<ProjectDeleteOptions, "projectId">
+type ProjectDeleteCommandOptions = ApiOptionValues & Pick<ProjectDeleteOptions, "projectId">
 
 async function writeResult(
   resultPromise: Promise<CliResult>,
@@ -333,10 +307,7 @@ function addApiOptions(command: Command): Command {
   return command
     .option("--api-key <key>", "API key to send as the x-api-key header.")
     .option("--api-url <url>", "Override the harness API URL.")
-    .option(
-      "--direct",
-      "Use HARNESS_API_DIRECT_URL instead of HARNESS_API_URL."
-    )
+    .option("--direct", "Use HARNESS_API_DIRECT_URL instead of HARNESS_API_URL.")
 }
 
 function collectValue(value: string, previous: string[]): string[] {
@@ -371,9 +342,7 @@ function parseJson(value: string): unknown {
   }
 }
 
-function parsePermissions(
-  values: string[]
-): ApiKeyCreateOptions["permissions"] {
+function parsePermissions(values: string[]): ApiKeyCreateOptions["permissions"] {
   if (values.length === 0) {
     return undefined
   }
@@ -384,9 +353,7 @@ function parsePermissions(
     const [resource, action, extra] = value.split(":")
 
     if (!resource || !action || extra) {
-      throw new InvalidArgumentError(
-        "Expected permissions in resource:action format."
-      )
+      throw new InvalidArgumentError("Expected permissions in resource:action format.")
     }
 
     permissions[resource] = [...(permissions[resource] ?? []), action]
@@ -395,10 +362,7 @@ function parsePermissions(
   return permissions
 }
 
-function resolveApiOptions(
-  program: Command,
-  commandOptions: ApiOptionValues
-): ApiOptionValues {
+function resolveApiOptions(program: Command, commandOptions: ApiOptionValues): ApiOptionValues {
   return mergeDefined(program.opts<ApiOptionValues>(), commandOptions)
 }
 
@@ -413,16 +377,11 @@ function resolveCommandOptions(
   }
 }
 
-function mergeDefined<T extends Record<string, unknown>>(
-  defaults: T,
-  overrides: T
-): T {
+function mergeDefined<T extends Record<string, unknown>>(defaults: T, overrides: T): T {
   return Object.fromEntries(
     Object.entries({
       ...defaults,
-      ...Object.fromEntries(
-        Object.entries(overrides).filter(([, value]) => value !== undefined)
-      ),
+      ...Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined)),
     })
   ) as T
 }

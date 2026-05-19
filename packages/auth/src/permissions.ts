@@ -1,9 +1,5 @@
 import { createAccessControl } from "better-auth/plugins/access"
-import {
-  adminAc,
-  defaultStatements,
-  memberAc,
-} from "better-auth/plugins/organization/access"
+import { adminAc, defaultStatements, memberAc } from "better-auth/plugins/organization/access"
 
 import { apiKeyPermissions } from "./policy.js"
 
@@ -12,9 +8,7 @@ const organizationStatements = {
   apiKey: apiKeyPermissions.apiKey,
 } as const
 
-export const organizationAccessControl = createAccessControl(
-  organizationStatements
-)
+export const organizationAccessControl = createAccessControl(organizationStatements)
 
 export const organizationRoles = {
   admin: organizationAccessControl.newRole({

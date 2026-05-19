@@ -6,10 +6,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
 import { validationErrorHook } from "./middleware/validation.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
-import {
-  createProjectRoutes,
-  type ProjectsService,
-} from "./modules/projects/index.js"
+import { createProjectRoutes, type ProjectsService } from "./modules/projects/index.js"
 
 const healthResponseSchema = z
   .object({
@@ -81,8 +78,7 @@ const readinessRoute = createRoute({
           schema: readinessResponseSchema,
         },
       },
-      description:
-        "The API process is running but a dependency is unavailable.",
+      description: "The API process is running but a dependency is unavailable.",
     },
   },
 })
@@ -92,9 +88,7 @@ export type ReadinessCheck = {
   error?: string
 }
 
-export type AuthRequestHandler = (
-  request: Request
-) => Promise<Response> | Response
+export type AuthRequestHandler = (request: Request) => Promise<Response> | Response
 
 export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
@@ -134,8 +128,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
-  const authRequestHandler =
-    options.authRequestHandler ?? defaultAuthRequestHandler
+  const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const checkDatabase = options.checkDatabase ?? defaultCheckDatabase
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
   const app = new OpenAPIHono({

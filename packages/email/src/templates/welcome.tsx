@@ -15,10 +15,7 @@ export type WelcomeEmailProps = {
   readonly productName?: string
 }
 
-export function WelcomeEmail({
-  name,
-  productName = "Harness Template",
-}: WelcomeEmailProps) {
+export function WelcomeEmail({ name, productName = "Harness Template" }: WelcomeEmailProps) {
   return (
     <Tailwind>
       <Html>
@@ -27,12 +24,8 @@ export function WelcomeEmail({
         <Body className="bg-zinc-50 font-sans">
           <Container className="mx-auto py-12">
             <Section className="rounded-md bg-white p-8">
-              <Heading className="m-0 text-2xl text-zinc-950">
-                Welcome, {name}
-              </Heading>
-              <Text className="mb-0 text-zinc-600">
-                Your {productName} workspace is ready.
-              </Text>
+              <Heading className="m-0 text-2xl text-zinc-950">Welcome, {name}</Heading>
+              <Text className="mb-0 text-zinc-600">Your {productName} workspace is ready.</Text>
             </Section>
           </Container>
         </Body>

@@ -10,10 +10,7 @@ import pg from "pg"
 
 import { type HarnessContext } from "./context.js"
 import { parseEnvFile, redactUrl } from "./env.js"
-import {
-  REQUIRED_RUNTIME_ENV_KEYS,
-  createHarnessRuntimeEnv,
-} from "./runtime-env.js"
+import { REQUIRED_RUNTIME_ENV_KEYS, createHarnessRuntimeEnv } from "./runtime-env.js"
 
 const { Client } = pg
 
@@ -88,18 +85,9 @@ export type PortlessProxyStatus =
   | "stopped"
   | "unreachable"
 
-export type PortlessRouteStatus =
-  | "invalid-route"
-  | "not-registered"
-  | "registered"
-  | "stale"
+export type PortlessRouteStatus = "invalid-route" | "not-registered" | "registered" | "stale"
 
-export type ServiceUrlStatus =
-  | "error"
-  | "not-registered"
-  | "reachable"
-  | "stale-route"
-  | "timeout"
+export type ServiceUrlStatus = "error" | "not-registered" | "reachable" | "stale-route" | "timeout"
 
 export type HarnessDoctorReport = {
   ok: boolean
@@ -259,18 +247,14 @@ export type ToolDoctorReport = {
   version: string | null
 }
 
-export type PostgresChecker = (
-  databaseUrl: string
-) => Promise<PostgresConnectionReport>
+export type PostgresChecker = (databaseUrl: string) => Promise<PostgresConnectionReport>
 
 export type MigrationsChecker = (options: {
   databaseUrl: string
   repoRoot: string
 }) => Promise<MigrationDoctorReport>
 
-export type PortlessChecker = (
-  context: HarnessContext
-) => Promise<PortlessDoctorReport>
+export type PortlessChecker = (context: HarnessContext) => Promise<PortlessDoctorReport>
 
 export type TcpPortChecker = (options: {
   host: string
@@ -278,10 +262,7 @@ export type TcpPortChecker = (options: {
   timeoutMs: number
 }) => Promise<TcpPortReport>
 
-export type ToolChecker = (
-  spec: ToolSpec,
-  context: HarnessContext
-) => ToolDoctorReport
+export type ToolChecker = (spec: ToolSpec, context: HarnessContext) => ToolDoctorReport
 
 type ServiceUrlChecker = (options: {
   timeoutMs: number
@@ -307,14 +288,11 @@ export async function createDoctorReport(
   const runtimeEnv = inspectRuntimeEnv(context)
   const manifest = inspectWorkspaceManifest(context)
   const tools = checkRequiredTools(context, options.checkTool ?? checkTool)
-  const services = await checkDirectServices(
-    context,
-    options.checkTcpPort ?? checkTcpPort
-  )
+  const services = await checkDirectServices(context, options.checkTcpPort ?? checkTcpPort)
   const urlValid = isPostgresUrl(context.resources.databaseUrl)
-  const postgresConnection = await (
-    options.checkPostgres ?? checkPostgresConnection
-  )(context.resources.databaseUrl)
+  const postgresConnection = await (options.checkPostgres ?? checkPostgresConnection)(
+    context.resources.databaseUrl
+  )
   const [migrations, portless] = await Promise.all([
     (options.checkMigrations ?? checkDrizzleMigrations)({
       databaseUrl: context.resources.databaseUrl,
@@ -394,22 +372,10 @@ async function checkDirectServices(
   checkPort: TcpPortChecker
 ): Promise<HarnessDoctorReport["services"]> {
   const [api, app, email, studio] = await Promise.all([
-    checkDirectService(
-      context.resources.apiDirectUrl,
-      context.resources.apiPort
-    ),
-    checkDirectService(
-      context.resources.appDirectUrl,
-      context.resources.appPort
-    ),
-    checkDirectService(
-      context.resources.emailDirectUrl,
-      context.resources.emailPort
-    ),
-    checkDirectService(
-      context.resources.studioDirectUrl,
-      context.resources.studioPort
-    ),
+    checkDirectService(context.resources.apiDirectUrl, context.resources.apiPort),
+    checkDirectService(context.resources.appDirectUrl, context.resources.appPort),
+    checkDirectService(context.resources.emailDirectUrl, context.resources.emailPort),
+    checkDirectService(context.resources.studioDirectUrl, context.resources.studioPort),
   ])
 
   return {
@@ -446,23 +412,14 @@ async function checkPortlessState(
     checkUrl: ServiceUrlChecker
   }
 ): Promise<PortlessDoctorReport> {
-  const stateDir =
-    process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
   const proxy = await inspectPortlessProxy(stateDir, options.checkPort)
-  const routes = await inspectPortlessRoutes(
-    context,
-    stateDir,
-    options.checkPort
-  )
+  const routes = await inspectPortlessRoutes(context, stateDir, options.checkPort)
   const [api, app, email, studio] = await Promise.all([
     checkCanonicalServiceUrl(context.resources.apiUrl, routes.api, options),
     checkCanonicalServiceUrl(context.resources.appUrl, routes.app, options),
     checkCanonicalServiceUrl(context.resources.emailUrl, routes.email, options),
-    checkCanonicalServiceUrl(
-      context.resources.studioUrl,
-      routes.studio,
-      options
-    ),
+    checkCanonicalServiceUrl(context.resources.studioUrl, routes.studio, options),
   ])
 
   return {
@@ -555,9 +512,7 @@ async function inspectPortlessRoutes(
   }
 
   try {
-    const routes = parsePortlessRoutes(
-      JSON.parse(fs.readFileSync(routesPath, "utf8"))
-    )
+    const routes = parsePortlessRoutes(JSON.parse(fs.readFileSync(routesPath, "utf8")))
     const [api, app, email, studio] = await Promise.all([
       inspectPortlessRoute(context.resources.apiHost, routes, checkPort),
       inspectPortlessRoute(context.resources.appHost, routes, checkPort),
@@ -631,9 +586,7 @@ async function inspectPortlessRoute(
   }
 }
 
-function createMissingPortlessRoute(
-  hostname: string
-): PortlessRouteDoctorReport {
+function createMissingPortlessRoute(hostname: string): PortlessRouteDoctorReport {
   return {
     hostname,
     pid: null,
@@ -683,9 +636,10 @@ function checkRequiredTools(
   context: HarnessContext,
   check: ToolChecker
 ): Record<ToolName, ToolDoctorReport> {
-  return Object.fromEntries(
-    TOOL_SPECS.map((spec) => [spec.name, check(spec, context)])
-  ) as Record<ToolName, ToolDoctorReport>
+  return Object.fromEntries(TOOL_SPECS.map((spec) => [spec.name, check(spec, context)])) as Record<
+    ToolName,
+    ToolDoctorReport
+  >
 }
 
 function checkTool(spec: ToolSpec, context: HarnessContext): ToolDoctorReport {
@@ -712,9 +666,7 @@ function checkTool(spec: ToolSpec, context: HarnessContext): ToolDoctorReport {
   }
 }
 
-function inspectRuntimeEnv(
-  context: HarnessContext
-): HarnessDoctorReport["runtimeEnv"] {
+function inspectRuntimeEnv(context: HarnessContext): HarnessDoctorReport["runtimeEnv"] {
   if (!fs.existsSync(context.paths.resolvedEnv)) {
     return {
       error: `Resolved env is missing at ${context.paths.resolvedEnv}.`,
@@ -752,9 +704,7 @@ function inspectRuntimeEnv(
   }
 }
 
-function inspectWorkspaceManifest(
-  context: HarnessContext
-): HarnessDoctorReport["manifest"] {
+function inspectWorkspaceManifest(context: HarnessContext): HarnessDoctorReport["manifest"] {
   if (!fs.existsSync(context.paths.workspaceJson)) {
     return {
       error: `Workspace manifest is missing at ${context.paths.workspaceJson}.`,
@@ -766,9 +716,7 @@ function inspectWorkspaceManifest(
   }
 
   try {
-    const manifest = JSON.parse(
-      fs.readFileSync(context.paths.workspaceJson, "utf8")
-    ) as unknown
+    const manifest = JSON.parse(fs.readFileSync(context.paths.workspaceJson, "utf8")) as unknown
     const expected = {
       "paths.browserProfile": context.paths.browserProfile,
       "paths.resolvedEnv": context.paths.resolvedEnv,
@@ -793,9 +741,7 @@ function inspectWorkspaceManifest(
       "workspace.slug": context.workspace.slug,
     }
     const mismatchedKeys = Object.entries(expected)
-      .filter(
-        ([key, expectedValue]) => getJsonPath(manifest, key) !== expectedValue
-      )
+      .filter(([key, expectedValue]) => getJsonPath(manifest, key) !== expectedValue)
       .map(([key]) => key)
 
     return {
@@ -988,12 +934,8 @@ export async function checkDrizzleMigrations(options: {
     )
     const row = result.rows[0]
     const appliedCount = row ? Number(row.applied_count) : 0
-    const latestAppliedAt = row?.latest_applied_at
-      ? Number(row.latest_applied_at)
-      : null
-    const current =
-      appliedCount === expected.count &&
-      latestAppliedAt === expected.latestCreatedAt
+    const latestAppliedAt = row?.latest_applied_at ? Number(row.latest_applied_at) : null
+    const current = appliedCount === expected.count && latestAppliedAt === expected.latestCreatedAt
 
     return {
       appliedCount,
@@ -1002,11 +944,7 @@ export async function checkDrizzleMigrations(options: {
       expectedCount: expected.count,
       latestAppliedAt,
       latestExpectedAt: expected.latestCreatedAt,
-      status: current
-        ? "current"
-        : appliedCount > expected.count
-          ? "ahead"
-          : "pending",
+      status: current ? "current" : appliedCount > expected.count ? "ahead" : "pending",
     }
   } catch (error) {
     const code = getErrorCode(error)
@@ -1018,8 +956,7 @@ export async function checkDrizzleMigrations(options: {
       expectedCount: expected.count,
       latestAppliedAt: null,
       latestExpectedAt: expected.latestCreatedAt,
-      status:
-        code === "42P01" ? "missing-table" : classifyMigrationError(error),
+      status: code === "42P01" ? "missing-table" : classifyMigrationError(error),
     }
   } finally {
     await client.end().catch(() => undefined)
@@ -1128,17 +1065,8 @@ type ExpectedDrizzleMigrationsResult =
       ok: false
     }
 
-function readExpectedDrizzleMigrations(
-  repoRoot: string
-): ExpectedDrizzleMigrationsResult {
-  const journalPath = path.join(
-    repoRoot,
-    "packages",
-    "db",
-    "migrations",
-    "meta",
-    "_journal.json"
-  )
+function readExpectedDrizzleMigrations(repoRoot: string): ExpectedDrizzleMigrationsResult {
+  const journalPath = path.join(repoRoot, "packages", "db", "migrations", "meta", "_journal.json")
 
   try {
     const journal = JSON.parse(fs.readFileSync(journalPath, "utf8")) as unknown
@@ -1161,9 +1089,7 @@ function readExpectedDrizzleMigrations(
         entry === null ||
         typeof (entry as { when?: unknown }).when !== "number"
       ) {
-        throw new Error(
-          `Drizzle migration journal is invalid at ${journalPath}.`
-        )
+        throw new Error(`Drizzle migration journal is invalid at ${journalPath}.`)
       }
 
       return (entry as { when: number }).when
@@ -1171,8 +1097,7 @@ function readExpectedDrizzleMigrations(
 
     return {
       count: entries.length,
-      latestCreatedAt:
-        createdAtValues.length > 0 ? Math.max(...createdAtValues) : null,
+      latestCreatedAt: createdAtValues.length > 0 ? Math.max(...createdAtValues) : null,
       ok: true,
     }
   } catch (error) {

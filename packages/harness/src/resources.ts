@@ -69,8 +69,7 @@ export function buildStablePort(options: {
     throw new Error("Harness service portRange must be a positive integer.")
   }
 
-  const port =
-    options.basePort + (stableHashNumber(options.seed) % options.portRange)
+  const port = options.basePort + (stableHashNumber(options.seed) % options.portRange)
 
   if (port > 65535) {
     throw new Error("Harness service port range exceeds the maximum TCP port.")
@@ -175,16 +174,9 @@ export function buildHarnessResources(options: {
     appPort,
     appServiceName,
     appUrl: `${options.app.protocol}://${appHost}`,
-    betterAuthSecret: stableHash(
-      `better-auth:${options.workspaceSlug}:${databaseName}`,
-      40
-    ),
+    betterAuthSecret: stableHash(`better-auth:${options.workspaceSlug}:${databaseName}`, 40),
     betterAuthUrl: apiUrl,
-    browserProfilePath: path.join(
-      options.stateDir,
-      "browser",
-      options.workspaceSlug
-    ),
+    browserProfilePath: path.join(options.stateDir, "browser", options.workspaceSlug),
     databaseName,
     databaseUrl: buildPostgresDatabaseUrl({
       baseUrl: options.baseDatabaseUrl,
@@ -207,10 +199,7 @@ function buildDirectUrl(port: number): string {
   return `http://127.0.0.1:${port}`
 }
 
-function buildPortlessServiceName(options: {
-  serviceName: string
-  workspaceSlug: string
-}): string {
+function buildPortlessServiceName(options: { serviceName: string; workspaceSlug: string }): string {
   return `${toDnsLabel(options.serviceName)}.${toDnsLabel(options.workspaceSlug)}`
 }
 

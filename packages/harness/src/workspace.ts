@@ -30,9 +30,7 @@ export function resolveWorkspaceSlug(options: {
 
   const basenameSlug = slugify(options.cwdBasename)
   const parentSlug = slugify(options.cwdParentBasename)
-  const projectSlug = options.projectName
-    ? slugify(options.projectName)
-    : undefined
+  const projectSlug = options.projectName ? slugify(options.projectName) : undefined
 
   if (!projectSlug || basenameSlug !== projectSlug) {
     return basenameSlug

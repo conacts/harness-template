@@ -57,8 +57,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   or Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
   `.oxlintrc.json` configuration.
-- Use Prettier through `pnpm format` and `pnpm format:check`; package scripts
-  should keep sharing the root `.prettierignore`.
+- Use Oxfmt through `pnpm format` and `pnpm format:check`; keep formatter
+  ignores centralized in the root `.oxfmtrc.json`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another
   unit test runner without first documenting the reason.
 - Keep API domain behavior in `packages/api`. `apps/api` should stay a thin

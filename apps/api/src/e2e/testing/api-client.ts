@@ -103,16 +103,9 @@ async function requestJson<T>(
   clientOptions: E2eApiClientOptions,
   requestOptions: RequestOptions
 ): Promise<T> {
-  const url = buildUrl(
-    clientOptions.baseUrl,
-    requestOptions.path,
-    requestOptions.query
-  )
+  const url = buildUrl(clientOptions.baseUrl, requestOptions.path, requestOptions.query)
   const response = await fetch(url, {
-    body:
-      requestOptions.body === undefined
-        ? undefined
-        : JSON.stringify(requestOptions.body),
+    body: requestOptions.body === undefined ? undefined : JSON.stringify(requestOptions.body),
     headers: {
       accept: "application/json",
       ...(requestOptions.body === undefined
@@ -128,15 +121,12 @@ async function requestJson<T>(
   if (!response.ok) {
     const body = await response.text().catch(() => "")
 
-    throw new E2eApiError(
-      `${requestOptions.method} ${url} failed with ${response.status}.`,
-      {
-        body,
-        method: requestOptions.method,
-        status: response.status,
-        url,
-      }
-    )
+    throw new E2eApiError(`${requestOptions.method} ${url} failed with ${response.status}.`, {
+      body,
+      method: requestOptions.method,
+      status: response.status,
+      url,
+    })
   }
 
   return (await response.json()) as T

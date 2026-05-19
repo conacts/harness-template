@@ -193,9 +193,7 @@ describe("createDoctorReport", () => {
 
   it("reports portless proxy and stale current-worktree routes", async () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
-    const portlessStateDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), "harness-portless-")
-    )
+    const portlessStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-portless-"))
     const previousPortlessStateDir = process.env.PORTLESS_STATE_DIR
 
     fs.writeFileSync(
@@ -231,8 +229,7 @@ describe("createDoctorReport", () => {
     try {
       process.env.PORTLESS_STATE_DIR = portlessStateDir
       const report = await createDoctorReport(context, {
-        checkTcpPort: async ({ port }) =>
-          port === 443 ? listeningPort : closedPort,
+        checkTcpPort: async ({ port }) => (port === 443 ? listeningPort : closedPort),
         checkPostgres: async () => connectedPostgres,
         checkMigrations: async () => currentMigrations,
         checkTool,

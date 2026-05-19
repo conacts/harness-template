@@ -1,7 +1,6 @@
 export type EnvRecord = Record<string, string>
 
-const SECRET_KEY_PATTERN =
-  /(SECRET|TOKEN|PASSWORD|PRIVATE|KEY|DATABASE_URL|POSTGRES_URL)/i
+const SECRET_KEY_PATTERN = /(SECRET|TOKEN|PASSWORD|PRIVATE|KEY|DATABASE_URL|POSTGRES_URL)/i
 
 export function parseEnvFile(content: string): EnvRecord {
   const env: EnvRecord = {}

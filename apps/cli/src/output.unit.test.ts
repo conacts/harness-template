@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  exitCodeForResult,
-  failure,
-  formatCliResult,
-  success,
-} from "./output.js"
+import { exitCodeForResult, failure, formatCliResult, success } from "./output.js"
 
 describe("CLI output", () => {
   it("formats successful command envelopes as JSON", () => {

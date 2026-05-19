@@ -30,5 +30,4 @@ export function errorHandler(error: Error, c: Context) {
   return c.json({ error: "Internal server error" }, 500)
 }
 
-export const notFoundHandler: NotFoundHandler = (c) =>
-  c.json({ error: "Not found" }, 404)
+export const notFoundHandler: NotFoundHandler = (c) => c.json({ error: "Not found" }, 404)

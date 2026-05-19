@@ -254,9 +254,7 @@ export async function listManagedApiKeys(
   }
 }
 
-export async function revokeManagedApiKey(
-  input: RevokeManagedApiKeyInput
-): Promise<ManagedApiKey> {
+export async function revokeManagedApiKey(input: RevokeManagedApiKeyInput): Promise<ManagedApiKey> {
   const updated = await auth.api.updateApiKey({
     body: {
       configId: input.configId,
@@ -273,9 +271,7 @@ function assertApiKeyOwner(input: CreateManagedApiKeyInput): void {
   const referenceType = resolveApiKeyReferenceType(input.configId)
 
   if (referenceType === "organization" && !input.organizationId) {
-    throw new Error(
-      `organizationId is required when creating ${input.configId} API keys.`
-    )
+    throw new Error(`organizationId is required when creating ${input.configId} API keys.`)
   }
 }
 
@@ -357,24 +353,16 @@ function serializeNullableDate(value: Date | string | null): string | null {
   return value ? serializeDate(value) : null
 }
 
-function normalizePermissions(
-  value: ApiPermissionSet | string | null
-): ApiPermissionSet | null {
+function normalizePermissions(value: ApiPermissionSet | string | null): ApiPermissionSet | null {
   const normalized = normalizeJson(value)
 
-  if (
-    !normalized ||
-    typeof normalized !== "object" ||
-    Array.isArray(normalized)
-  ) {
+  if (!normalized || typeof normalized !== "object" || Array.isArray(normalized)) {
     return null
   }
 
   if (
     !Object.values(normalized).every(
-      (actions) =>
-        Array.isArray(actions) &&
-        actions.every((action) => typeof action === "string")
+      (actions) => Array.isArray(actions) && actions.every((action) => typeof action === "string")
     )
   ) {
     return null

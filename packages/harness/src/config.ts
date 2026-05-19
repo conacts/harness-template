@@ -137,9 +137,7 @@ export function defineHarnessConfig(config: HarnessConfig): HarnessConfig {
   return config
 }
 
-export function resolveHarnessConfig(
-  config?: HarnessConfig
-): ResolvedHarnessConfig {
+export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessConfig {
   return {
     projectName: config?.projectName ?? DEFAULT_HARNESS_CONFIG.projectName,
     app: {
@@ -177,9 +175,7 @@ export function resolveHarnessConfig(
   }
 }
 
-export async function loadHarnessConfig(options: {
-  cwd: string
-}): Promise<ResolvedHarnessConfig> {
+export async function loadHarnessConfig(options: { cwd: string }): Promise<ResolvedHarnessConfig> {
   const configPath = findHarnessConfig(options.cwd)
 
   if (!configPath) {

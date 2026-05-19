@@ -1,11 +1,7 @@
 import fs from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import {
-  memberBuilder,
-  organizationBuilder,
-  userBuilder,
-} from "@repo/db/testing"
+import { memberBuilder, organizationBuilder, userBuilder } from "@repo/db/testing"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./policy.js"
@@ -22,43 +18,32 @@ const createdUserIds: string[] = []
 beforeAll(async () => {
   loadHarnessEnv()
   assertHarnessEnv()
-  ;[authServer, dbClient] = await Promise.all([
-    import("./server.js"),
-    import("@repo/db/client"),
-  ])
+  ;[authServer, dbClient] = await Promise.all([import("./server.js"), import("@repo/db/client")])
 
   await dbClient.pool.query("select 1")
 })
 
 afterEach(async () => {
   if (createdOrganizationIds.length > 0) {
-    await dbClient.pool.query(
-      'delete from "apikey" where "reference_id" = any($1::text[])',
-      [createdOrganizationIds]
-    )
-    await dbClient.pool.query(
-      'delete from "member" where "organization_id" = any($1::text[])',
-      [createdOrganizationIds]
-    )
-    await dbClient.pool.query(
-      'delete from "organization" where "id" = any($1::text[])',
-      [createdOrganizationIds]
-    )
+    await dbClient.pool.query('delete from "apikey" where "reference_id" = any($1::text[])', [
+      createdOrganizationIds,
+    ])
+    await dbClient.pool.query('delete from "member" where "organization_id" = any($1::text[])', [
+      createdOrganizationIds,
+    ])
+    await dbClient.pool.query('delete from "organization" where "id" = any($1::text[])', [
+      createdOrganizationIds,
+    ])
   }
 
   if (createdUserIds.length > 0) {
-    await dbClient.pool.query(
-      'delete from "apikey" where "reference_id" = any($1::text[])',
-      [createdUserIds]
-    )
-    await dbClient.pool.query(
-      'delete from "member" where "user_id" = any($1::text[])',
-      [createdUserIds]
-    )
-    await dbClient.pool.query(
-      'delete from "user" where "id" = any($1::text[])',
-      [createdUserIds]
-    )
+    await dbClient.pool.query('delete from "apikey" where "reference_id" = any($1::text[])', [
+      createdUserIds,
+    ])
+    await dbClient.pool.query('delete from "member" where "user_id" = any($1::text[])', [
+      createdUserIds,
+    ])
+    await dbClient.pool.query('delete from "user" where "id" = any($1::text[])', [createdUserIds])
   }
 
   createdOrganizationIds.length = 0
@@ -67,13 +52,11 @@ afterEach(async () => {
 
 describe("Better Auth API keys", () => {
   it("creates and verifies an organization-owned API key", async () => {
-    const { testOrganization, testUser } = await createAdminOrganizationFixture(
-      {
-        emailPrefix: "api-key",
-        name: "API Key Test User",
-        slugPrefix: "api-key",
-      }
-    )
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "api-key",
+      name: "API Key Test User",
+      slugPrefix: "api-key",
+    })
 
     const createdKey = await authServer.auth.api.createApiKey({
       body: {
@@ -110,9 +93,7 @@ describe("Better Auth API keys", () => {
       },
     })
 
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined)
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
 
     try {
       await expect(
@@ -137,13 +118,11 @@ describe("Better Auth API keys", () => {
   })
 
   it("lists and revokes organization-owned API keys", async () => {
-    const { testOrganization, testUser } = await createAdminOrganizationFixture(
-      {
-        emailPrefix: "api-key-revoke",
-        name: "API Key Revoke Test User",
-        slugPrefix: "api-key-revoke",
-      }
-    )
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "api-key-revoke",
+      name: "API Key Revoke Test User",
+      slugPrefix: "api-key-revoke",
+    })
 
     const createdKey = await authServer.createManagedApiKey({
       configId: apiKeyConfigIds.orgTest,
@@ -185,9 +164,7 @@ describe("Better Auth API keys", () => {
       id: createdKey.id,
     })
 
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined)
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
 
     try {
       await expect(
@@ -238,9 +215,7 @@ async function createAdminOrganizationFixture(options: {
 }
 
 function loadHarnessEnv(): void {
-  const envPath = fileURLToPath(
-    new URL("../../../.harness/local/resolved.env", import.meta.url)
-  )
+  const envPath = fileURLToPath(new URL("../../../.harness/local/resolved.env", import.meta.url))
 
   if (!fs.existsSync(envPath)) {
     return
@@ -267,11 +242,9 @@ function loadHarnessEnv(): void {
 }
 
 function assertHarnessEnv(): void {
-  const missing = [
-    "BETTER_AUTH_SECRET",
-    "BETTER_AUTH_URL",
-    "DATABASE_URL",
-  ].filter((key) => !process.env[key])
+  const missing = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL"].filter(
+    (key) => !process.env[key]
+  )
 
   if (missing.length > 0) {
     throw new Error(

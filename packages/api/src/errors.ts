@@ -8,11 +8,7 @@ export type ApiErrorOptions = {
 export class ApiError extends HTTPException {
   readonly details?: unknown
 
-  constructor(
-    status: ContentfulStatusCode,
-    message: string,
-    options: ApiErrorOptions = {}
-  ) {
+  constructor(status: ContentfulStatusCode, message: string, options: ApiErrorOptions = {}) {
     super(status, { message })
     this.details = options.details
   }

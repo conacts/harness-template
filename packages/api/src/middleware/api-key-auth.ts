@@ -50,8 +50,6 @@ export function requireApiKey(
   }
 }
 
-export function getApiActor(
-  c: Context<{ Variables: ApiAuthVariables }>
-): ApiActorContext {
+export function getApiActor(c: Context<{ Variables: ApiAuthVariables }>): ApiActorContext {
   return c.get("apiActor")
 }

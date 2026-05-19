@@ -1,12 +1,11 @@
+import { spawn } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 
 import { createApiApp } from "@repo/api"
 import openapiTS, { astToString } from "openapi-typescript"
 import type { OpenAPI3 } from "openapi-typescript"
-import prettier from "prettier"
 
 const checkOnly = process.argv.includes("--check")
-const prettierConfigPath = new URL("../../../.prettierrc", import.meta.url)
 const srcDirectory = new URL("../src/", import.meta.url)
 const openApiJsonPath = new URL("../src/openapi.json", import.meta.url)
 const openApiTypesPath = new URL("../src/openapi.generated.ts", import.meta.url)
@@ -53,37 +52,56 @@ async function createOpenApiDocument(): Promise<unknown> {
 async function createOpenApiTypes(document: unknown): Promise<string> {
   const ast = await openapiTS(document as OpenAPI3)
   const source = astToString(ast)
-  const config = await resolvePrettierConfig()
 
-  return prettier.format(source, {
-    ...config,
-    parser: "typescript",
-  })
+  return formatWithOxfmt(source, openApiTypesPath.pathname)
 }
 
 async function formatJson(source: string): Promise<string> {
-  const config = await resolvePrettierConfig()
+  return formatWithOxfmt(source, openApiJsonPath.pathname)
+}
 
-  return prettier.format(source, {
-    ...config,
-    parser: "json",
+async function formatWithOxfmt(source: string, filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("oxfmt", ["--stdin-filepath", filePath], {
+      stdio: ["pipe", "pipe", "pipe"],
+    })
+    const stdout: Array<Buffer> = []
+    const stderr: Array<Buffer> = []
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout.push(chunk)
+    })
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr.push(chunk)
+    })
+    child.on("error", reject)
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve(Buffer.concat(stdout).toString("utf8"))
+        return
+      }
+
+      reject(
+        new Error(
+          [
+            `oxfmt failed for ${filePath} with exit code ${code ?? "unknown"}.`,
+            Buffer.concat(stderr).toString("utf8").trim(),
+          ]
+            .filter(Boolean)
+            .join("\n")
+        )
+      )
+    })
+
+    child.stdin.end(source)
   })
 }
 
-async function resolvePrettierConfig(): Promise<prettier.Options> {
-  return (await prettier.resolveConfig(prettierConfigPath.pathname)) ?? {}
-}
-
-async function assertGeneratedFileCurrent(
-  path: URL,
-  expected: string
-): Promise<void> {
+async function assertGeneratedFileCurrent(path: URL, expected: string): Promise<void> {
   const current = await readFile(path, "utf8").catch(() => null)
 
   if (current !== expected) {
-    throw new Error(
-      `${path.pathname} is stale. Run pnpm openapi:generate and commit the result.`
-    )
+    throw new Error(`${path.pathname} is stale. Run pnpm openapi:generate and commit the result.`)
   }
 }
 

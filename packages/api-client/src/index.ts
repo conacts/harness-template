@@ -22,14 +22,13 @@ export type OperationRequestBody<OperationId extends keyof operations> =
     ? JsonContent<RequestBody>
     : never
 
-export type OperationQuery<OperationId extends keyof operations> =
-  operations[OperationId] extends {
-    parameters: {
-      query?: infer Query
-    }
+export type OperationQuery<OperationId extends keyof operations> = operations[OperationId] extends {
+  parameters: {
+    query?: infer Query
   }
-    ? Query
-    : never
+}
+  ? Query
+  : never
 
 export type OperationPathParams<OperationId extends keyof operations> =
   operations[OperationId] extends {

@@ -17,10 +17,7 @@ export type {
   ProjectRepository,
   UpdateProjectRecordInput,
 } from "./repository.js"
-export type {
-  CreateProjectsServiceOptions,
-  ProjectsService,
-} from "./service.js"
+export type { CreateProjectsServiceOptions, ProjectsService } from "./service.js"
 export type {
   CreateProjectRequest,
   ProjectListQuery,
