@@ -18,7 +18,6 @@ const portSchema = z.string().refine(
 )
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "Expected a Postgres connection string.",
@@ -26,34 +25,34 @@ const postgresUrlSchema = z
 
 const HARNESS_RUNTIME_ENV_SCHEMA = {
   BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.string().url(),
+  BETTER_AUTH_URL: z.url(),
   DATABASE_URL: postgresUrlSchema,
-  HARNESS_API_DIRECT_URL: z.string().url(),
+  HARNESS_API_DIRECT_URL: z.url(),
   HARNESS_API_HOST: z.string().min(1),
   HARNESS_API_PORT: portSchema,
   HARNESS_API_SERVICE_NAME: z.string().min(1),
-  HARNESS_API_URL: z.string().url(),
-  HARNESS_APP_DIRECT_URL: z.string().url(),
+  HARNESS_API_URL: z.url(),
+  HARNESS_APP_DIRECT_URL: z.url(),
   HARNESS_APP_HOST: z.string().min(1),
   HARNESS_APP_PORT: portSchema,
   HARNESS_APP_SERVICE_NAME: z.string().min(1),
-  HARNESS_APP_URL: z.string().url(),
+  HARNESS_APP_URL: z.url(),
   HARNESS_BROWSER_PROFILE: z.string().min(1),
   HARNESS_DATABASE_NAME: z.string().min(1),
-  HARNESS_EMAIL_DIRECT_URL: z.string().url(),
+  HARNESS_EMAIL_DIRECT_URL: z.url(),
   HARNESS_EMAIL_HOST: z.string().min(1),
   HARNESS_EMAIL_PORT: portSchema,
   HARNESS_EMAIL_SERVICE_NAME: z.string().min(1),
-  HARNESS_EMAIL_URL: z.string().url(),
-  HARNESS_STUDIO_DIRECT_URL: z.string().url(),
+  HARNESS_EMAIL_URL: z.url(),
+  HARNESS_STUDIO_DIRECT_URL: z.url(),
   HARNESS_STUDIO_HOST: z.string().min(1),
   HARNESS_STUDIO_PORT: portSchema,
   HARNESS_STUDIO_SERVICE_NAME: z.string().min(1),
-  HARNESS_STUDIO_URL: z.string().url(),
+  HARNESS_STUDIO_URL: z.url(),
   HARNESS_STATE_DIR: z.string().min(1),
   HARNESS_WORKSPACE: z.string().min(1),
-  NEXT_PUBLIC_API_URL: z.string().url(),
-  NEXT_PUBLIC_WEB_URL: z.string().url(),
+  NEXT_PUBLIC_API_URL: z.url(),
+  NEXT_PUBLIC_WEB_URL: z.url(),
 } as const
 
 export type HarnessRuntimeEnvKey = keyof typeof HARNESS_RUNTIME_ENV_SCHEMA

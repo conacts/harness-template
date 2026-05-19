@@ -13,14 +13,13 @@ import { z } from "zod"
 
 const e2eEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.string().url(),
+  BETTER_AUTH_URL: z.url(),
   DATABASE_URL: z
-    .string()
     .url()
     .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
       message: "Expected a Postgres connection string.",
     }),
-  HARNESS_API_URL: z.string().url(),
+  HARNESS_API_URL: z.url(),
 })
 
 export type ApiE2eScenario = {

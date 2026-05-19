@@ -19,7 +19,6 @@ const portSchema = z.string().refine(
 )
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "Expected a Postgres connection string.",
@@ -45,16 +44,16 @@ export const env = createEnv({
   extends: [createAnalyticsEnv()],
   server: {
     DATABASE_URL: localOnly(postgresUrlSchema),
-    HARNESS_API_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
     HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_API_URL: localOnly(z.string().url()),
-    HARNESS_APP_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_API_URL: localOnly(z.url()),
+    HARNESS_APP_DIRECT_URL: localOnly(z.url()),
     HARNESS_APP_HOST: localOnly(z.string().min(1)),
     HARNESS_APP_PORT: localOnly(portSchema),
     HARNESS_APP_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_APP_URL: localOnly(z.string().url()),
+    HARNESS_APP_URL: localOnly(z.url()),
     HARNESS_BROWSER_PROFILE: localOnly(z.string().min(1)),
     HARNESS_DATABASE_NAME: localOnly(z.string().min(1)),
     HARNESS_STATE_DIR: localOnly(z.string().min(1)),
@@ -63,8 +62,8 @@ export const env = createEnv({
     PORT: portSchema.optional(),
   },
   client: {
-    NEXT_PUBLIC_API_URL: z.string().url(),
-    NEXT_PUBLIC_WEB_URL: z.string().url(),
+    NEXT_PUBLIC_API_URL: z.url(),
+    NEXT_PUBLIC_WEB_URL: z.url(),
   },
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,

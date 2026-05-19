@@ -16,7 +16,7 @@ export function errorHandler(error: Error, c: Context) {
       error: error.message,
     }
 
-    if (error.details) {
+    if (error.details !== undefined) {
       body.details = error.details
     }
 

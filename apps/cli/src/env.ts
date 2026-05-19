@@ -4,8 +4,8 @@ import { z } from "zod"
 export function createCliEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
   return createEnv({
     server: {
-      HARNESS_API_DIRECT_URL: z.string().url(),
-      HARNESS_API_URL: z.string().url(),
+      HARNESS_API_DIRECT_URL: z.url(),
+      HARNESS_API_URL: z.url(),
       HARNESS_WORKSPACE: z.string().min(1),
     },
     runtimeEnvStrict: {

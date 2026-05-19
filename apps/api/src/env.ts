@@ -18,7 +18,6 @@ const portSchema = z.string().refine(
 )
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "Expected a Postgres connection string.",
@@ -43,16 +42,16 @@ const webUrl = resolveRelatedProjectUrl({
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.string().url(),
+    BETTER_AUTH_URL: z.url(),
     DATABASE_URL: postgresUrlSchema,
-    HARNESS_API_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
     HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_API_URL: localOnly(z.string().url()),
+    HARNESS_API_URL: localOnly(z.url()),
     HARNESS_WORKSPACE: localOnly(z.string().min(1)),
-    NEXT_PUBLIC_API_URL: z.string().url(),
-    NEXT_PUBLIC_WEB_URL: z.string().url(),
+    NEXT_PUBLIC_API_URL: z.url(),
+    NEXT_PUBLIC_WEB_URL: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },
