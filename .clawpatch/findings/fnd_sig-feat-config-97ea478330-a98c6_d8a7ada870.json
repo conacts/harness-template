@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "findingId": "fnd_sig-feat-config-97ea478330-a98c6_d8a7ada870",
+  "featureId": "feat_config_97ea478330",
+  "title": "Cached build and integration tasks do not hash harness runtime env",
+  "category": "build-release",
+  "severity": "medium",
+  "confidence": "high",
+  "triage": "risk",
+  "evidence": [
+    {
+      "path": "turbo.json",
+      "startLine": 24,
+      "endLine": 27,
+      "symbol": null,
+      "quote": "\"inputs\": [\"$TURBO_DEFAULT$\", \".env*\"],"
+    },
+    {
+      "path": "turbo.json",
+      "startLine": 36,
+      "endLine": 42,
+      "symbol": null,
+      "quote": "\"test:int\": { \"dependsOn\": [\"^test:int\"], \"outputs\": [] }"
+    }
+  ],
+  "reasoning": "The cacheable build, test, and test:int task definitions do not declare any env keys and only add package-local .env* files as build inputs. This harness loads generated per-worktree runtime state from .harness/local/resolved.env and uses HARNESS_*, DATABASE_URL, BETTER_AUTH_URL, and BETTER_AUTH_SECRET during web/API builds and integration tests. Because those generated files and env values are absent from the Turbo hash, Turbo can replay a prior successful build or integration-test result after the workspace URL, database, auth secret, or resolved env validity changes. That breaks the repo contract that missing or stale runtime state should fail loudly and can restore stale .next output for the wrong harness runtime.",
+  "reproduction": "Populate the Turbo cache with a successful build or integration test, then change or invalidate .harness/local/resolved.env without changing tracked package files and rerun pnpm build or pnpm test:int. Turbo's dry-run output shows no configured or inferred env variables and no .harness/local/resolved.env file in the task hash, so the task can be a cache hit instead of revalidating runtime state.",
+  "recommendation": "Add the generated runtime env file and root env inputs to the relevant task hashes, or declare the consumed HARNESS_*, DATABASE_URL, BETTER_AUTH_URL, and BETTER_AUTH_SECRET keys via task/global env configuration. Consider setting cache:false for test:int, and for test if it continues to include integration tests.",
+  "whyTestsDoNotAlreadyCoverThis": "No linked tests cover Turbo cache-key composition. Existing runtime-env tests validate the file contents after code executes; they do not ensure Turbo reruns env-dependent tasks when generated runtime state changes.",
+  "suggestedRegressionTest": "Add a small verification script or unit test that runs turbo run build --dry=json --filter=web and turbo run test:int --dry=json --filter=@repo/auth, parses the JSON, and asserts the required runtime env file or required env keys are part of the task hash configuration.",
+  "minimumFixScope": "turbo.json task/global cache inputs for build, test, and test:int.",
+  "status": "open",
+  "history": [],
+  "signature": "sig_feat-config-97ea478330_a98c62bd66",
+  "linkedPatchAttemptIds": [],
+  "createdByRunId": "20260519T032708-50abe4",
+  "createdAt": "2026-05-19T03:29:53.824Z",
+  "updatedAt": "2026-05-19T03:29:53.824Z"
+}

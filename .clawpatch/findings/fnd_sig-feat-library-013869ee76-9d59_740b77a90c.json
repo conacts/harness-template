@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "findingId": "fnd_sig-feat-library-013869ee76-9d59_740b77a90c",
+  "featureId": "feat_library_013869ee76",
+  "title": "Dev cleanup can match repositories by path prefix",
+  "category": "bug",
+  "severity": "medium",
+  "confidence": "high",
+  "triage": "confirmed-bug",
+  "evidence": [
+    {
+      "path": "packages/harness/src/dev-cleanup.ts",
+      "startLine": 69,
+      "endLine": 75,
+      "symbol": "findPortlessDevProcesses",
+      "quote": "if (!command.includes(options.repoRoot) || !command.includes(\"portless\"))"
+    },
+    {
+      "path": "packages/harness/src/dev-cleanup.ts",
+      "startLine": 29,
+      "endLine": 31,
+      "symbol": "cleanupHarnessDevProcesses",
+      "quote": "process.kill(processMatch.pid, \"SIGTERM\")"
+    }
+  ],
+  "reasoning": "The current repo check is a substring match. A command running from `/repo-copy` contains `/repo`, so if it also has the same portless service name it is returned as a current-worktree match and cleanup sends it SIGTERM. That violates the harness isolation contract and can stop a sibling or copied checkout's dev service.",
+  "reproduction": "Call `findPortlessDevProcesses({ currentPid: 1, repoRoot: \"/repo\", serviceNames: [\"api.agent\"], psOutput: \" 22 node /repo-copy/node_modules/portless/dist/cli.js api.agent -- pnpm dev\" })`; it returns pid 22 even though the command is outside `/repo`.",
+  "recommendation": "Replace the repoRoot substring check with a path-boundary-aware match, or inspect each candidate process cwd where available. Also consider token/boundary matching for service names rather than arbitrary substring matching.",
+  "whyTestsDoNotAlreadyCoverThis": "The existing cleanup test covers `/other` as a different repo but not prefix siblings such as `/repo-copy` or `/repo-old`, so the substring false positive is not exercised.",
+  "suggestedRegressionTest": "Extend dev-cleanup.unit.test.ts with a `/repo-copy/node_modules/portless/... api.agent` process and assert it is not returned for repoRoot `/repo`.",
+  "minimumFixScope": "packages/harness/src/dev-cleanup.ts matcher logic and its unit test.",
+  "status": "open",
+  "history": [],
+  "signature": "sig_feat-library-013869ee76_9d590c6bec",
+  "linkedPatchAttemptIds": [],
+  "createdByRunId": "20260519T032708-50abe4",
+  "createdAt": "2026-05-19T03:32:35.475Z",
+  "updatedAt": "2026-05-19T03:32:35.475Z"
+}

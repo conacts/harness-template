@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "findingId": "fnd_sig-feat-library-0e6faec89f-abdf_1bcae9d3b1",
+  "featureId": "feat_library_0e6faec89f",
+  "title": "Empty project PATCH requests still mutate updatedAt",
+  "category": "bug",
+  "severity": "medium",
+  "confidence": "high",
+  "triage": "confirmed-bug",
+  "evidence": [
+    {
+      "path": "packages/api/src/modules/projects/schemas.ts",
+      "startLine": 60,
+      "endLine": 69,
+      "symbol": "updateProjectRequestSchema",
+      "quote": null
+    },
+    {
+      "path": "packages/api/src/modules/projects/routes.ts",
+      "startLine": 345,
+      "endLine": 350,
+      "symbol": "createProjectRoutes",
+      "quote": null
+    },
+    {
+      "path": "packages/api/src/modules/projects/service.ts",
+      "startLine": 115,
+      "endLine": 124,
+      "symbol": "createProjectsService.updateProject",
+      "quote": null
+    },
+    {
+      "path": "packages/api/src/modules/projects/repository.ts",
+      "startLine": 90,
+      "endLine": 96,
+      "symbol": "createDrizzleProjectRepository.updateProject",
+      "quote": null
+    }
+  ],
+  "reasoning": "The update request schema makes every mutable field optional and does not require at least one field. The route forwards the validated JSON body directly to the service, the service forwards an empty values object to the repository, and the repository always sets updatedAt. A PATCH with {} therefore succeeds and changes persistent state even though the client did not request a project field update.",
+  "reproduction": "With a valid organization write API key and an existing project, send PATCH /projects/<projectId> with Content-Type: application/json and body {}. The request validates, reaches repository.updateProject with values {}, and writes a new updatedAt timestamp.",
+  "recommendation": "Reject empty update bodies before persistence. Add a non-empty refinement to updateProjectRequestSchema and a service-level guard that throws ApiError(400) before calling repository.updateProject.",
+  "whyTestsDoNotAlreadyCoverThis": "The included app route test only exercises project list/create routing, and the service update test supplies name/description values. No included test sends PATCH {} or calls updateProject with an empty values object.",
+  "suggestedRegressionTest": "Add a route or service unit test asserting PATCH /projects/{projectId} with {} returns 400 and does not call repository.updateProject.",
+  "minimumFixScope": "packages/api/src/modules/projects/schemas.ts and packages/api/src/modules/projects/service.ts, plus a focused unit test.",
+  "status": "fixed",
+  "history": [
+    {
+      "runId": "20260519T033637-e3eed0",
+      "kind": "revalidate",
+      "status": "fixed",
+      "note": null,
+      "reasoning": "The original evidence files still exist. Current packages/api/src/modules/projects/schemas.ts:60-76 now adds a non-empty refinement to updateProjectRequestSchema, and packages/api/src/modules/projects/service.ts:115-140 now calls assertProjectUpdateValues before repository.updateProject. The repository still sets updatedAt whenever reached, but rg found the production path goes through service.updateProject, which now guards empty values. Current regression tests also exist at packages/api/src/app.unit.test.ts:249-274 and packages/api/src/modules/projects/service.unit.test.ts:138-156. Focused Vitest execution was blocked by the read-only sandbox with EPERM temp-directory writes, so I also ran runtime checks against the built API: PATCH /projects/project_123 with {} returned 400 Validation failed and projectsService.updateProject was not called; direct service.updateProject with values {} threw status 400 with repository calls=0.",
+      "commands": [
+        "rg -n \"updateProjectRequestSchema|updateProject\\(|repository\\.updateProject|updatedAt|PATCH\" packages/api/src/modules/projects",
+        "nl -ba packages/api/src/modules/projects/schemas.ts | sed -n '1,140p'",
+        "nl -ba packages/api/src/modules/projects/routes.ts | sed -n '160,210p;330,365p'",
+        "nl -ba packages/api/src/modules/projects/service.ts | sed -n '1,220p'",
+        "nl -ba packages/api/src/modules/projects/repository.ts | sed -n '1,130p'",
+        "rg -n \"At least one project field|empty|updateProject|PATCH|patch\" packages/api/src/modules/projects packages/api/src/app.unit.test.ts",
+        "nl -ba packages/api/src/app.unit.test.ts | sed -n '220,285p'",
+        "nl -ba packages/api/src/modules/projects/service.unit.test.ts | sed -n '90,180p;190,230p;250,300p'",
+        "pnpm --filter @repo/api exec vitest run --config vitest.unit.config.ts --configLoader runner src/app.unit.test.ts src/modules/projects/service.unit.test.ts",
+        "node --conditions=production --input-type=module -e '<schema and service empty-update runtime check>'",
+        "node --conditions=production --input-type=module -e '<PATCH /projects/project_123 empty-body runtime check>'",
+        "rg -n \"updateProject\\(|repository\\.updateProject|PATCH /projects|/projects/.+PATCH|method: \\\"PATCH\\\"|method: \\\"patch\\\"\" . --glob '!node_modules' --glob '!packages/api/dist/**'"
+      ],
+      "createdAt": "2026-05-19T03:38:59.545Z"
+    }
+  ],
+  "signature": "sig_feat-library-0e6faec89f_abdfd2bd03",
+  "linkedPatchAttemptIds": [],
+  "createdByRunId": "20260519T032708-50abe4",
+  "createdAt": "2026-05-19T03:34:25.872Z",
+  "updatedAt": "2026-05-19T03:38:59.545Z"
+}

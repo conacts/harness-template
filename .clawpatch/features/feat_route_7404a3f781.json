@@ -30,6 +30,10 @@
       "reason": "package context"
     },
     {
+      "path": "apps/web/vitest.config.ts",
+      "reason": "test configuration"
+    },
+    {
       "path": "apps/web/next.config.ts",
       "reason": "project context"
     }
@@ -52,5 +56,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

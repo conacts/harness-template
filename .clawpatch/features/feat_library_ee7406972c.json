@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_ee7406972c",
+  "title": "Node source packages/api/src/middleware",
+  "summary": "Node/TypeScript source group packages/api/src/middleware with 3 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/api/package.json",
+      "symbol": "packages/api/src/middleware",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/api/src/middleware/api-key-auth.ts",
+      "reason": "source group packages/api/src/middleware"
+    },
+    {
+      "path": "packages/api/src/middleware/error-handler.ts",
+      "reason": "source group packages/api/src/middleware"
+    },
+    {
+      "path": "packages/api/src/middleware/validation.ts",
+      "reason": "source group packages/api/src/middleware"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/api/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/api/src/middleware/api-key-auth.unit.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/api/src/middleware/api-key-auth.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/api"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/api",
+    "project-root:packages/api"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T03:26:57.221Z",
+  "updatedAt": "2026-05-19T03:26:57.221Z"
+}

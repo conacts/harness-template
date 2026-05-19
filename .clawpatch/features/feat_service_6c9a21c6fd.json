@@ -26,21 +26,21 @@
       "reason": "package manifest"
     },
     {
-      "path": "packages/db/src/testing/builders.test.ts",
+      "path": "packages/db/src/testing/builders.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/db/src/testing/factories.test.ts",
+      "path": "packages/db/src/testing/factories.unit.test.ts",
       "reason": "associated test"
     }
   ],
   "tests": [
     {
-      "path": "packages/db/src/testing/builders.test.ts",
+      "path": "packages/db/src/testing/builders.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/db"
     },
     {
-      "path": "packages/db/src/testing/factories.test.ts",
+      "path": "packages/db/src/testing/factories.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/db"
     }
   ],
@@ -63,5 +63,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

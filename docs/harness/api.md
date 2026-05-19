@@ -40,6 +40,11 @@ Group modules around product concepts, not individual tables. For example,
 project-like resources and their collaborators should live in the same domain
 module when their use cases cross table boundaries.
 
+`projects` is the template's first app-owned domain example. It intentionally
+lives in `packages/api/src/modules/projects` because its authorization and use
+cases are application behavior, while its Drizzle table and test data builders
+live in `packages/db`.
+
 The expected module shape is:
 
 - `routes.ts`: Hono OpenAPI routes and response mapping.

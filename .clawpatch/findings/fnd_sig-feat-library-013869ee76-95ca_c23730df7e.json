@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "findingId": "fnd_sig-feat-library-013869ee76-95ca_c23730df7e",
+  "featureId": "feat_library_013869ee76",
+  "title": "Quoted env values are not decoded on readback",
+  "category": "data-loss",
+  "severity": "medium",
+  "confidence": "high",
+  "triage": "confirmed-bug",
+  "evidence": [
+    {
+      "path": "packages/harness/src/env.ts",
+      "startLine": 33,
+      "endLine": 37,
+      "symbol": "stringifyEnvFile",
+      "quote": "map(([key, value]) => `${key}=${quoteEnvValue(value)}`)"
+    },
+    {
+      "path": "packages/harness/src/env.ts",
+      "startLine": 81,
+      "endLine": 97,
+      "symbol": "unquoteEnvValue / quoteEnvValue",
+      "quote": "return value.slice(1, -1)"
+    },
+    {
+      "path": "packages/harness/src/runtime-env.ts",
+      "startLine": 139,
+      "endLine": 153,
+      "symbol": "readHarnessRuntimeEnv",
+      "quote": "const env = parseEnvFile(fs.readFileSync(filePath, \"utf8\"))"
+    }
+  ],
+  "reasoning": "The writer uses JSON.stringify for values that need quoting, which escapes backslashes, quotes, and newlines. The parser then only strips the outer quotes, so escaped content is treated as literal text. Generated runtime env values can therefore change when setup writes them and harness exec reads them back, for example Windows-style HARNESS_BROWSER_PROFILE paths or any local env value containing JSON-escaped characters.",
+  "reproduction": "Add `const original = \"C:\\\\repo\\\\.harness\\\\browser\\\\agent\"; expect(parseEnvFile(stringifyEnvFile({ HARNESS_BROWSER_PROFILE: original })).HARNESS_BROWSER_PROFILE).toBe(original);` to an env round-trip test. It fails because the parsed value contains the backslashes emitted by JSON.stringify rather than decoding them.",
+  "recommendation": "Make double-quoted values parse with JSON.parse, or replace the serializer/parser pair with a dotenv-compatible round-trip implementation. Keep single-quote handling explicit if it remains supported.",
+  "whyTestsDoNotAlreadyCoverThis": "The runtime env tests use simple URLs and POSIX paths that do not require JSON escaping, so the stringify/parse round-trip path never exercises backslashes, embedded quotes, or newlines.",
+  "suggestedRegressionTest": "Add an env unit test that round-trips values containing backslashes, embedded double quotes, and newlines through stringifyEnvFile and parseEnvFile.",
+  "minimumFixScope": "packages/harness/src/env.ts plus a focused env round-trip unit test.",
+  "status": "open",
+  "history": [],
+  "signature": "sig_feat-library-013869ee76_95ca4844fb",
+  "linkedPatchAttemptIds": [],
+  "createdByRunId": "20260519T032708-50abe4",
+  "createdAt": "2026-05-19T03:32:35.475Z",
+  "updatedAt": "2026-05-19T03:32:35.475Z"
+}

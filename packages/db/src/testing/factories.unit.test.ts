@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   buildMember,
   buildOrganization,
+  buildProject,
   buildUser,
   resetFactorySequence,
 } from "./factories/index.js"
@@ -46,6 +47,19 @@ describe("database factories", () => {
       organizationId: "organization-0001",
       role: "owner",
       userId: "user-0001",
+    })
+  })
+
+  it("creates project inserts with explicit organization ownership", () => {
+    expect(
+      buildProject({
+        organizationId: "organization-0001",
+      })
+    ).toEqual({
+      id: "project-0001",
+      name: "Test Project project-0001",
+      organizationId: "organization-0001",
+      slug: "project-0001",
     })
   })
 })

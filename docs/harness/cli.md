@@ -10,6 +10,11 @@ pnpm cli health
 pnpm cli ready
 pnpm cli identity
 pnpm cli doctor
+pnpm cli projects list --api-key org_test_... --organization-id org_123
+pnpm cli projects create --api-key org_test_... --organization-id org_123 --name "Control Plane" --slug control-plane
+pnpm cli projects get --api-key org_test_... --project-id project_123
+pnpm cli projects update --api-key org_test_... --project-id project_123 --name "Updated Project"
+pnpm cli projects delete --api-key org_test_... --project-id project_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -104,3 +109,14 @@ When adding a command:
   options are involved.
 - Keep runtime behavior API-first unless the command is explicitly a local
   harness diagnostic.
+
+## Project Smoke Commands
+
+`projects` is the first app-owned domain exposed through the CLI. These
+commands intentionally call the running API, so they verify API key auth,
+request validation, domain authorization, persistence, and response formatting
+on the same path an agent or browser workflow will use.
+
+Use `projects update --clear-description` to set `description` to `null`. The
+update command fails before the HTTP request when no fields are provided or when
+both `--description` and `--clear-description` are passed.

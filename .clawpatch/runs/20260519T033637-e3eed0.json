@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "runId": "20260519T033637-e3eed0",
+  "command": "revalidate",
+  "args": [
+    "--no-input",
+    "--plain",
+    "revalidate",
+    "--finding",
+    "fnd_sig-feat-library-0e6faec89f-abdf_1bcae9d3b1"
+  ],
+  "rootPath": "/Users/connorsheehan/junction/harness-template",
+  "headSha": "786384c916748283b05778c6b89fbf1c3aa9e0f6",
+  "startedAt": "2026-05-19T03:36:37.217Z",
+  "finishedAt": "2026-05-19T03:38:59.566Z",
+  "status": "completed",
+  "claimedFeatureIds": [],
+  "findingIds": [
+    "fnd_sig-feat-library-0e6faec89f-abdf_1bcae9d3b1"
+  ],
+  "patchAttemptIds": [],
+  "errors": []
+}

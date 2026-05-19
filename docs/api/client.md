@@ -34,6 +34,8 @@ The initial CLI commands are:
 - `pnpm cli api-keys create|list|revoke`: manage Better Auth keys locally
   through `packages/auth/server` so key bootstrap does not require an
   unauthenticated HTTP management route.
+- `pnpm cli projects list|create|get|update|delete`: call the first app-owned
+  projects API routes with `x-api-key`.
 
 CLI output should be JSON by default so agents can parse smoke-test results
 without scraping prose. Use `pnpm --silent cli ...` when stdout is consumed by

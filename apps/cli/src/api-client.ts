@@ -4,7 +4,10 @@ export type FetchLike = (
 ) => Promise<Response>
 
 export type ApiClient = {
+  deleteJson<T>(path: string): Promise<ApiClientResponse<T>>
   getJson<T>(path: string): Promise<ApiClientResponse<T>>
+  patchJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>>
+  postJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>>
 }
 
 export type ApiClientResponse<T> = {
@@ -40,46 +43,43 @@ export function createApiClient(options: {
   const fetchImpl = options.fetch ?? fetch
 
   return {
-    async getJson<T>(path: string): Promise<ApiClientResponse<T>> {
-      const target = buildApiUrl(options.baseUrl, path)
-      const headers = new Headers({
-        accept: "application/json",
+    deleteJson<T>(path: string): Promise<ApiClientResponse<T>> {
+      return requestJson<T>({
+        apiKey: options.apiKey,
+        baseUrl: options.baseUrl,
+        fetch: fetchImpl,
+        method: "DELETE",
+        path,
       })
-
-      if (options.apiKey) {
-        headers.set("x-api-key", options.apiKey)
-      }
-
-      let response: Response
-
-      try {
-        response = await fetchImpl(target, {
-          headers,
-          method: "GET",
-        })
-      } catch (error) {
-        throw new ApiRequestError({
-          message: error instanceof Error ? error.message : String(error),
-          target,
-        })
-      }
-
-      const body = await readResponseBody(response)
-
-      if (!response.ok) {
-        throw new ApiRequestError({
-          body,
-          message: "Request failed.",
-          status: response.status,
-          target,
-        })
-      }
-
-      return {
-        data: body as T,
-        status: response.status,
-        target,
-      }
+    },
+    async getJson<T>(path: string): Promise<ApiClientResponse<T>> {
+      return requestJson<T>({
+        apiKey: options.apiKey,
+        baseUrl: options.baseUrl,
+        fetch: fetchImpl,
+        method: "GET",
+        path,
+      })
+    },
+    patchJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>> {
+      return requestJson<T>({
+        apiKey: options.apiKey,
+        baseUrl: options.baseUrl,
+        body,
+        fetch: fetchImpl,
+        method: "PATCH",
+        path,
+      })
+    },
+    postJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>> {
+      return requestJson<T>({
+        apiKey: options.apiKey,
+        baseUrl: options.baseUrl,
+        body,
+        fetch: fetchImpl,
+        method: "POST",
+        path,
+      })
     },
   }
 }
@@ -91,22 +91,108 @@ export function buildApiUrl(baseUrl: string, path: string): string {
   return new URL(normalizedPath, normalizedBaseUrl).toString()
 }
 
-async function readResponseBody(response: Response): Promise<unknown> {
+type ResponseBody =
+  | {
+      body: unknown
+      ok: true
+    }
+  | {
+      body: string
+      ok: false
+    }
+
+async function readResponseBody(response: Response): Promise<ResponseBody> {
   const rawBody = await response.text()
 
   if (rawBody === "") {
-    return null
+    return {
+      body: null,
+      ok: true,
+    }
   }
 
   const contentType = response.headers.get("content-type") ?? ""
 
   if (!contentType.includes("application/json")) {
-    return rawBody
+    return {
+      body: rawBody,
+      ok: true,
+    }
   }
 
   try {
-    return JSON.parse(rawBody)
+    return {
+      body: JSON.parse(rawBody),
+      ok: true,
+    }
   } catch {
-    return rawBody
+    return {
+      body: rawBody,
+      ok: false,
+    }
+  }
+}
+
+async function requestJson<T>(options: {
+  apiKey?: string
+  baseUrl: string
+  body?: unknown
+  fetch: FetchLike
+  method: "DELETE" | "GET" | "PATCH" | "POST"
+  path: string
+}): Promise<ApiClientResponse<T>> {
+  const target = buildApiUrl(options.baseUrl, options.path)
+  const headers = new Headers({
+    accept: "application/json",
+  })
+  const init: RequestInit = {
+    headers,
+    method: options.method,
+  }
+
+  if (options.apiKey) {
+    headers.set("x-api-key", options.apiKey)
+  }
+
+  if (options.body !== undefined) {
+    headers.set("content-type", "application/json")
+    init.body = JSON.stringify(options.body)
+  }
+
+  let response: Response
+
+  try {
+    response = await options.fetch(target, init)
+  } catch (error) {
+    throw new ApiRequestError({
+      message: error instanceof Error ? error.message : String(error),
+      target,
+    })
+  }
+
+  const body = await readResponseBody(response)
+
+  if (response.ok && !body.ok) {
+    throw new ApiRequestError({
+      body: body.body,
+      message: "Invalid JSON response.",
+      status: response.status,
+      target,
+    })
+  }
+
+  if (!response.ok) {
+    throw new ApiRequestError({
+      body: body.body,
+      message: "Request failed.",
+      status: response.status,
+      target,
+    })
+  }
+
+  return {
+    data: body.body as T,
+    status: response.status,
+    target,
   }
 }

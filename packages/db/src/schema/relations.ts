@@ -4,6 +4,7 @@ import { account } from "./accounts.js"
 import { invitation } from "./invitations.js"
 import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
+import { project } from "./projects.js"
 import { session } from "./sessions.js"
 import { user } from "./users.js"
 
@@ -39,6 +40,7 @@ export const sessionRelations = relations(session, ({ one }) => ({
 export const organizationRelations = relations(organization, ({ many }) => ({
   invitations: many(invitation),
   members: many(member),
+  projects: many(project),
   sessions: many(session),
 }))
 
@@ -60,6 +62,13 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
   }),
   organization: one(organization, {
     fields: [invitation.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const projectRelations = relations(project, ({ one }) => ({
+  organization: one(organization, {
+    fields: [project.organizationId],
     references: [organization.id],
   }),
 }))

@@ -66,53 +66,53 @@
       "reason": "package manifest"
     },
     {
-      "path": "packages/harness/src/dev-cleanup.test.ts",
+      "path": "packages/harness/src/dev-cleanup.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/harness/src/doctor.test.ts",
+      "path": "packages/harness/src/doctor.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/harness/src/resources.test.ts",
+      "path": "packages/harness/src/resources.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/harness/src/runtime-env.test.ts",
+      "path": "packages/harness/src/runtime-env.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/harness/src/setup.test.ts",
+      "path": "packages/harness/src/setup.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/harness/src/workspace.test.ts",
+      "path": "packages/harness/src/workspace.unit.test.ts",
       "reason": "associated test"
     }
   ],
   "tests": [
     {
-      "path": "packages/harness/src/dev-cleanup.test.ts",
+      "path": "packages/harness/src/dev-cleanup.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     },
     {
-      "path": "packages/harness/src/doctor.test.ts",
+      "path": "packages/harness/src/doctor.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     },
     {
-      "path": "packages/harness/src/resources.test.ts",
+      "path": "packages/harness/src/resources.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     },
     {
-      "path": "packages/harness/src/runtime-env.test.ts",
+      "path": "packages/harness/src/runtime-env.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     },
     {
-      "path": "packages/harness/src/setup.test.ts",
+      "path": "packages/harness/src/setup.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     },
     {
-      "path": "packages/harness/src/workspace.test.ts",
+      "path": "packages/harness/src/workspace.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/harness"
     }
   ],
@@ -130,5 +130,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

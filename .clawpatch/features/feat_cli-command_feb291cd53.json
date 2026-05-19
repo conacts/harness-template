@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_cli-command_feb291cd53",
+  "title": "Node package cli",
+  "summary": "Node package cli with package metadata and review context rooted at apps/cli.",
+  "kind": "cli-command",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "apps/cli/package.json",
+      "symbol": "cli",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "apps/cli/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "apps/cli/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "apps/cli/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    },
+    {
+      "path": "apps/cli/vitest.config.ts",
+      "reason": "test configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "apps/cli/src/api-client.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/commands.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/env.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/index.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/output.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/testing/api-key-manager.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/cli/src/api-client.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "apps/cli/src/commands.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "apps/cli/src/index.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "apps/cli/src/output.unit.test.ts",
+      "reason": "package test"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:cli",
+    "project-root:apps/cli",
+    "workspace"
+  ],
+  "trustBoundaries": [
+    "user-input",
+    "process-exec"
+  ],
+  "status": "needs-fix",
+  "lock": null,
+  "findingIds": [
+    "fnd_sig-feat-cli-command-feb291cd53-_8d2d33d18a",
+    "fnd_sig-feat-cli-command-feb291cd53-_d78ace8c5f"
+  ],
+  "patchAttemptIds": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T032708-50abe4",
+      "kind": "review",
+      "summary": "2 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T03:31:38.852Z"
+    }
+  ],
+  "createdAt": "2026-05-19T03:26:57.221Z",
+  "updatedAt": "2026-05-19T03:31:38.852Z"
+}

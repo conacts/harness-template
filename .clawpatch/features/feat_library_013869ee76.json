@@ -26,6 +26,10 @@
     {
       "path": "packages/harness/tsconfig.build.json",
       "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/harness/vitest.config.ts",
+      "reason": "test configuration"
     }
   ],
   "contextFiles": [
@@ -74,27 +78,27 @@
       "reason": "package source overview"
     },
     {
-      "path": "packages/harness/src/dev-cleanup.test.ts",
+      "path": "packages/harness/src/dev-cleanup.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/harness/src/doctor.test.ts",
+      "path": "packages/harness/src/doctor.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/harness/src/resources.test.ts",
+      "path": "packages/harness/src/resources.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/harness/src/runtime-env.test.ts",
+      "path": "packages/harness/src/runtime-env.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/harness/src/setup.test.ts",
+      "path": "packages/harness/src/setup.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/harness/src/workspace.test.ts",
+      "path": "packages/harness/src/workspace.unit.test.ts",
       "reason": "package test"
     }
   ],
@@ -107,11 +111,25 @@
     "workspace"
   ],
   "trustBoundaries": [],
-  "status": "pending",
+  "status": "needs-fix",
   "lock": null,
-  "findingIds": [],
+  "findingIds": [
+    "fnd_sig-feat-library-013869ee76-95ca_c23730df7e",
+    "fnd_sig-feat-library-013869ee76-9d59_740b77a90c",
+    "fnd_sig-feat-library-013869ee76-cd6b_09a7adb78d"
+  ],
   "patchAttemptIds": [],
-  "analysisHistory": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T032708-50abe4",
+      "kind": "review",
+      "summary": "3 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T03:32:35.478Z"
+    }
+  ],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:32:35.478Z"
 }

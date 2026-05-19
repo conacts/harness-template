@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_service_fee42fc411",
   "title": "Node source packages/db/src/schema",
-  "summary": "Node/TypeScript source group packages/db/src/schema with 10 files.",
+  "summary": "Node/TypeScript source group packages/db/src/schema with 11 files.",
   "kind": "service",
   "source": "node-source-group",
   "confidence": "medium",
@@ -37,6 +37,10 @@
     },
     {
       "path": "packages/db/src/schema/organizations.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/projects.ts",
       "reason": "source group packages/db/src/schema"
     },
     {
@@ -80,5 +84,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

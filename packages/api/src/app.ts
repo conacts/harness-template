@@ -6,6 +6,10 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
 import { validationErrorHook } from "./middleware/validation.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
+import {
+  createProjectRoutes,
+  type ProjectsService,
+} from "./modules/projects/index.js"
 
 const healthResponseSchema = z
   .object({
@@ -93,6 +97,7 @@ export type AuthRequestHandler = (
 export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
+  projectsService?: ProjectsService
   verifyApiKey?: ApiKeyVerifier
 }
 
@@ -189,6 +194,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/identity",
     createIdentityRoutes({
       authBasePath: "/api/auth",
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/projects",
+    createProjectRoutes({
+      service: options.projectsService,
       verifyApiKey,
     })
   )

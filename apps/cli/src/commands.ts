@@ -73,6 +73,21 @@ export type IdentityResponse = {
   resources: string[]
 }
 
+export type ProjectResponse = {
+  createdAt: string
+  description: string | null
+  id: string
+  name: string
+  organizationId: string
+  slug: string
+  updatedAt: string
+}
+
+export type ProjectListResponse = {
+  projects: ProjectResponse[]
+  total: number
+}
+
 export type ApiProbe<T> =
   | {
       data: T
@@ -121,6 +136,33 @@ export type ApiKeyRevokeOptions = CommandOptions & {
 
 export type ApiKeyContextOptions = CommandOptions & {
   key?: string
+}
+
+export type ProjectListOptions = CommandOptions & {
+  organizationId?: string
+}
+
+export type ProjectCreateOptions = CommandOptions & {
+  description?: string
+  name: string
+  organizationId: string
+  slug: string
+}
+
+export type ProjectGetOptions = CommandOptions & {
+  projectId: string
+}
+
+export type ProjectUpdateOptions = CommandOptions & {
+  clearDescription?: boolean
+  description?: string
+  name?: string
+  projectId: string
+  slug?: string
+}
+
+export type ProjectDeleteOptions = CommandOptions & {
+  projectId: string
 }
 
 export async function runHealth(
@@ -240,13 +282,96 @@ export async function runApiKeyContext(
   })
 }
 
+export async function runProjectList(
+  options: ProjectListOptions = {}
+): Promise<CliResult<ProjectListResponse>> {
+  return runApiCommand("projects list", buildProjectsPath(options), options)
+}
+
+export async function runProjectCreate(
+  options: ProjectCreateOptions
+): Promise<CliResult<ProjectResponse>> {
+  return runApiCommand("projects create", "/projects", options, {
+    body: {
+      description: options.description,
+      name: options.name,
+      organizationId: options.organizationId,
+      slug: options.slug,
+    },
+    method: "POST",
+  })
+}
+
+export async function runProjectGet(
+  options: ProjectGetOptions
+): Promise<CliResult<ProjectResponse>> {
+  return runApiCommand(
+    "projects get",
+    buildProjectPath(options.projectId),
+    options
+  )
+}
+
+export async function runProjectUpdate(
+  options: ProjectUpdateOptions
+): Promise<CliResult<ProjectResponse>> {
+  const values = buildProjectUpdateBody(options)
+
+  if (!values.ok) {
+    return failure({
+      command: "projects update",
+      error: {
+        message: values.error,
+      },
+    })
+  }
+
+  return runApiCommand(
+    "projects update",
+    buildProjectPath(options.projectId),
+    options,
+    {
+      body: values.body,
+      method: "PATCH",
+    }
+  )
+}
+
+export async function runProjectDelete(
+  options: ProjectDeleteOptions
+): Promise<CliResult<{ deleted: true; projectId: string }>> {
+  return runApiCommand(
+    "projects delete",
+    buildProjectPath(options.projectId),
+    options,
+    {
+      method: "DELETE",
+    }
+  )
+}
+
+type ApiRequestOptions =
+  | {
+      method?: "GET"
+    }
+  | {
+      body: unknown
+      method: "PATCH" | "POST"
+    }
+  | {
+      method: "DELETE"
+    }
+
 async function runApiCommand<T>(
   command: string,
   path: string,
-  options: CommandOptions
+  options: CommandOptions,
+  request: ApiRequestOptions = {
+    method: "GET",
+  }
 ): Promise<CliResult<T>> {
   try {
-    const response = await requestApi<T>(path, options)
+    const response = await requestApi<T>(path, options, request)
 
     return success({
       command,
@@ -320,7 +445,10 @@ async function resolveApiKeyManager(
 
 async function requestApi<T>(
   path: string,
-  options: CommandOptions
+  options: CommandOptions,
+  request: ApiRequestOptions = {
+    method: "GET",
+  }
 ): Promise<ApiClientResponse<T>> {
   const env = createCliEnv(options.env)
   const baseUrl = resolveApiBaseUrl({
@@ -334,7 +462,16 @@ async function requestApi<T>(
     fetch: options.fetch,
   })
 
-  return client.getJson<T>(path)
+  switch (request.method) {
+    case "DELETE":
+      return client.deleteJson<T>(path)
+    case "PATCH":
+      return client.patchJson<T>(path, request.body)
+    case "POST":
+      return client.postJson<T>(path, request.body)
+    default:
+      return client.getJson<T>(path)
+  }
 }
 
 function apiFailure<T>(command: string, error: unknown): CliFailure<T> {
@@ -410,4 +547,73 @@ function readErrorStatus(error: unknown): number | undefined {
   }
 
   return undefined
+}
+
+function buildProjectPath(projectId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}`
+}
+
+function buildProjectsPath(options: ProjectListOptions): string {
+  const query = new URLSearchParams()
+
+  if (options.organizationId) {
+    query.set("organizationId", options.organizationId)
+  }
+
+  const suffix = query.toString()
+
+  return suffix ? `/projects?${suffix}` : "/projects"
+}
+
+function buildProjectUpdateBody(options: ProjectUpdateOptions):
+  | {
+      body: {
+        description?: string | null
+        name?: string
+        slug?: string
+      }
+      ok: true
+    }
+  | {
+      error: string
+      ok: false
+    } {
+  if (options.description !== undefined && options.clearDescription) {
+    return {
+      error: "Pass either --description or --clear-description, not both.",
+      ok: false,
+    }
+  }
+
+  const body: {
+    description?: string | null
+    name?: string
+    slug?: string
+  } = {}
+
+  if (options.name !== undefined) {
+    body.name = options.name
+  }
+
+  if (options.slug !== undefined) {
+    body.slug = options.slug
+  }
+
+  if (options.clearDescription) {
+    body.description = null
+  } else if (options.description !== undefined) {
+    body.description = options.description
+  }
+
+  if (Object.keys(body).length === 0) {
+    return {
+      error: "Pass at least one project field to update.",
+      ok: false,
+    }
+  }
+
+  return {
+    body,
+    ok: true,
+  }
 }

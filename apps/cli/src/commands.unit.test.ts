@@ -6,6 +6,11 @@ import {
   runApiKeyList,
   runApiKeyRevoke,
   runHealth,
+  runProjectCreate,
+  runProjectDelete,
+  runProjectGet,
+  runProjectList,
+  runProjectUpdate,
   runReady,
 } from "./commands.js"
 import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
@@ -14,6 +19,16 @@ const env = {
   HARNESS_API_DIRECT_URL: "http://127.0.0.1:4000",
   HARNESS_API_URL: "https://api.example.test",
   HARNESS_WORKSPACE: "test-workspace",
+}
+
+const projectResponse = {
+  createdAt: "2026-05-19T00:00:00.000Z",
+  description: null,
+  id: "project_123",
+  name: "Control Plane",
+  organizationId: "org_123",
+  slug: "control-plane",
+  updatedAt: "2026-05-19T00:00:00.000Z",
 }
 
 describe("CLI command handlers", () => {
@@ -143,6 +158,174 @@ describe("CLI command handlers", () => {
       },
       ok: true,
       target: "https://api.example.test/identity/api-key/context",
+    })
+  })
+
+  it("lists projects through the running API", async () => {
+    const result = await runProjectList({
+      apiKey: "test-key",
+      env,
+      fetch: async (input, init) => {
+        const headers = init?.headers as Headers
+
+        expect(input.toString()).toBe(
+          "https://api.example.test/projects?organizationId=org_123"
+        )
+        expect(headers.get("x-api-key")).toBe("test-key")
+
+        return Response.json({
+          projects: [projectResponse],
+          total: 1,
+        })
+      },
+      organizationId: "org_123",
+    })
+
+    expect(result).toMatchObject({
+      command: "projects list",
+      data: {
+        total: 1,
+      },
+      ok: true,
+    })
+  })
+
+  it("creates, updates, and deletes projects through the running API", async () => {
+    const requests: Array<{
+      body?: unknown
+      method?: string
+      target: string
+    }> = []
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      requests.push({
+        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        method: init?.method,
+        target: input.toString(),
+      })
+
+      return Response.json(
+        init?.method === "DELETE"
+          ? {
+              deleted: true,
+              projectId: "project_123",
+            }
+          : projectResponse,
+        {
+          status: init?.method === "POST" ? 201 : 200,
+        }
+      )
+    }
+
+    await expect(
+      runProjectCreate({
+        apiKey: "test-key",
+        description: "Internal project.",
+        env,
+        fetch,
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+    ).resolves.toMatchObject({
+      ok: true,
+      status: 201,
+    })
+    await expect(
+      runProjectUpdate({
+        apiKey: "test-key",
+        description: "Updated project.",
+        env,
+        fetch,
+        name: "Updated Project",
+        projectId: "project_123",
+      })
+    ).resolves.toMatchObject({
+      ok: true,
+      status: 200,
+    })
+    await expect(
+      runProjectDelete({
+        apiKey: "test-key",
+        env,
+        fetch,
+        projectId: "project_123",
+      })
+    ).resolves.toMatchObject({
+      data: {
+        deleted: true,
+      },
+      ok: true,
+    })
+
+    expect(requests).toEqual([
+      {
+        body: {
+          description: "Internal project.",
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        },
+        method: "POST",
+        target: "https://api.example.test/projects",
+      },
+      {
+        body: {
+          description: "Updated project.",
+          name: "Updated Project",
+        },
+        method: "PATCH",
+        target: "https://api.example.test/projects/project_123",
+      },
+      {
+        body: undefined,
+        method: "DELETE",
+        target: "https://api.example.test/projects/project_123",
+      },
+    ])
+  })
+
+  it("gets projects and validates project update inputs", async () => {
+    await expect(
+      runProjectGet({
+        apiKey: "test-key",
+        env,
+        fetch: async () => Response.json(projectResponse),
+        projectId: "project_123",
+      })
+    ).resolves.toMatchObject({
+      command: "projects get",
+      ok: true,
+      target: "https://api.example.test/projects/project_123",
+    })
+
+    await expect(
+      runProjectUpdate({
+        apiKey: "test-key",
+        env,
+        fetch: async () => Response.json(projectResponse),
+        projectId: "project_123",
+      })
+    ).resolves.toMatchObject({
+      error: {
+        message: "Pass at least one project field to update.",
+      },
+      ok: false,
+    })
+
+    await expect(
+      runProjectUpdate({
+        apiKey: "test-key",
+        clearDescription: true,
+        description: "Updated project.",
+        env,
+        fetch: async () => Response.json(projectResponse),
+        projectId: "project_123",
+      })
+    ).resolves.toMatchObject({
+      error: {
+        message: "Pass either --description or --clear-description, not both.",
+      },
+      ok: false,
     })
   })
 })

@@ -62,6 +62,68 @@ Return the normalized actor context for the current API key.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without the required permissions.
 
+## Projects
+
+Projects are the first app-owned domain resource in this template. They are
+scoped to Better Auth organizations and accessed through organization-scoped API
+keys.
+
+### GET /projects
+
+List projects for the current API key organization.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: optional `organizationId`. When provided, it must match the API
+  key's organization.
+- **Response 200**:
+  `{ "projects": [{ "id": "project_123", "organizationId": "org_123", "name": "Control Plane", "slug": "control-plane", "description": null, "createdAt": "2026-05-19T00:00:00.000Z", "updatedAt": "2026-05-19T00:00:00.000Z" }], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+
+### POST /projects
+
+Create a project inside an organization.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "name": "Control Plane", "slug": "control-plane", "description": "Internal control plane work." }`
+- **Response 201**: created project.
+- **Response 400**: invalid request body.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+
+### GET /projects/{projectId}
+
+Return one project by id.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: project.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without an organization scope.
+- **Response 404**: project not found inside the API key organization.
+
+### PATCH /projects/{projectId}
+
+Update one project by id.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**: any subset of `{ "name": "...", "slug": "...", "description": "..." }`.
+- **Response 200**: updated project.
+- **Response 400**: invalid request body.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without an organization scope.
+- **Response 404**: project not found inside the API key organization.
+
+### DELETE /projects/{projectId}
+
+Delete one project by id.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Response 200**: `{ "deleted": true, "projectId": "project_123" }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without an organization scope.
+- **Response 404**: project not found inside the API key organization.
+
 ## Error Format
 
 First-party API errors return JSON.

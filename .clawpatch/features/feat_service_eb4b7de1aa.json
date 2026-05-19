@@ -26,6 +26,10 @@
     {
       "path": "packages/db/tsconfig.build.json",
       "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/db/vitest.config.ts",
+      "reason": "test configuration"
     }
   ],
   "contextFiles": [
@@ -70,6 +74,10 @@
       "reason": "package source overview"
     },
     {
+      "path": "packages/db/src/schema/projects.ts",
+      "reason": "package source overview"
+    },
+    {
       "path": "packages/db/src/schema/relations.ts",
       "reason": "package source overview"
     },
@@ -98,6 +106,10 @@
       "reason": "package source overview"
     },
     {
+      "path": "packages/db/src/testing/builders/project.ts",
+      "reason": "package source overview"
+    },
+    {
       "path": "packages/db/src/testing/builders/user.ts",
       "reason": "package source overview"
     },
@@ -118,15 +130,15 @@
       "reason": "package source overview"
     },
     {
-      "path": "packages/db/src/testing/factories/user.ts",
+      "path": "packages/db/src/testing/factories/project.ts",
       "reason": "package source overview"
     },
     {
-      "path": "packages/db/src/testing/builders.test.ts",
+      "path": "packages/db/src/testing/builders.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/db/src/testing/factories.test.ts",
+      "path": "packages/db/src/testing/factories.unit.test.ts",
       "reason": "package test"
     }
   ],
@@ -148,5 +160,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

@@ -6,6 +6,12 @@ export {
   requireApiKey,
 } from "./middleware/api-key-auth.js"
 export { errorResponseSchema, validationIssueSchema } from "./schemas.js"
+export { createProjectRoutes } from "./modules/projects/index.js"
+export type {
+  ProjectRepository,
+  ProjectResponse,
+  ProjectsService,
+} from "./modules/projects/index.js"
 export type {
   ApiApp,
   AppType,

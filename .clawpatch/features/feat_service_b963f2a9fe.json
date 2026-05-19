@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_service_b963f2a9fe",
   "title": "Node source packages/db/src/testing",
-  "summary": "Node/TypeScript source group packages/db/src/testing with 10 files.",
+  "summary": "Node/TypeScript source group packages/db/src/testing with 12 files.",
   "kind": "service",
   "source": "node-source-group",
   "confidence": "medium",
@@ -28,6 +28,10 @@
       "reason": "source group packages/db/src/testing"
     },
     {
+      "path": "packages/db/src/testing/builders/project.ts",
+      "reason": "source group packages/db/src/testing"
+    },
+    {
       "path": "packages/db/src/testing/builders/user.ts",
       "reason": "source group packages/db/src/testing"
     },
@@ -48,6 +52,10 @@
       "reason": "source group packages/db/src/testing"
     },
     {
+      "path": "packages/db/src/testing/factories/project.ts",
+      "reason": "source group packages/db/src/testing"
+    },
+    {
       "path": "packages/db/src/testing/factories/user.ts",
       "reason": "source group packages/db/src/testing"
     },
@@ -62,21 +70,21 @@
       "reason": "package manifest"
     },
     {
-      "path": "packages/db/src/testing/builders.test.ts",
+      "path": "packages/db/src/testing/builders.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/db/src/testing/factories.test.ts",
+      "path": "packages/db/src/testing/factories.unit.test.ts",
       "reason": "associated test"
     }
   ],
   "tests": [
     {
-      "path": "packages/db/src/testing/builders.test.ts",
+      "path": "packages/db/src/testing/builders.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/db"
     },
     {
-      "path": "packages/db/src/testing/factories.test.ts",
+      "path": "packages/db/src/testing/factories.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/db"
     }
   ],
@@ -97,5 +105,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

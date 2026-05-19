@@ -26,6 +26,10 @@
     {
       "path": "packages/api/tsconfig.build.json",
       "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/api/vitest.config.ts",
+      "reason": "test configuration"
     }
   ],
   "contextFiles": [
@@ -66,15 +70,39 @@
       "reason": "package source overview"
     },
     {
+      "path": "packages/api/src/modules/projects/index.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/api/src/modules/projects/repository.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/api/src/modules/projects/routes.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/api/src/modules/projects/schemas.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/api/src/modules/projects/service.ts",
+      "reason": "package source overview"
+    },
+    {
       "path": "packages/api/src/schemas.ts",
       "reason": "package source overview"
     },
     {
-      "path": "packages/api/src/app.test.ts",
+      "path": "packages/api/src/app.unit.test.ts",
       "reason": "package test"
     },
     {
-      "path": "packages/api/src/middleware/api-key-auth.test.ts",
+      "path": "packages/api/src/middleware/api-key-auth.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/api/src/modules/projects/service.unit.test.ts",
       "reason": "package test"
     }
   ],
@@ -87,11 +115,23 @@
     "workspace"
   ],
   "trustBoundaries": [],
-  "status": "pending",
+  "status": "fixed",
   "lock": null,
-  "findingIds": [],
+  "findingIds": [
+    "fnd_sig-feat-library-0e6faec89f-abdf_1bcae9d3b1"
+  ],
   "patchAttemptIds": [],
-  "analysisHistory": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T032708-50abe4",
+      "kind": "review",
+      "summary": "1 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T03:34:25.875Z"
+    }
+  ],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:38:59.565Z"
 }

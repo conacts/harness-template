@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "findingId": "fnd_sig-feat-config-7528cb5b98-16dfb_dd5a74f0cb",
+  "featureId": "feat_config_7528cb5b98",
+  "title": "Dev cleanup failure is masked by d3k wrapper scripts",
+  "category": "build-release",
+  "severity": "low",
+  "confidence": "medium",
+  "triage": "risk",
+  "evidence": [
+    {
+      "path": "package.json",
+      "startLine": 16,
+      "endLine": 19,
+      "symbol": null,
+      "quote": "status=$?; pnpm harness cleanup-dev; exit $status"
+    }
+  ],
+  "reasoning": "The dev and dev:d3k:servers scripts intentionally run cleanup after d3k exits, but they always exit with the saved d3k status. If cleanup-dev fails to terminate stale current-worktree portless service processes, the command can still report success when d3k returned 0, leaving developers with stale routes or leaked local processes without a failing exit code.",
+  "reproduction": "Make pnpm harness cleanup-dev fail after d3k exits successfully, for example by causing cleanupHarnessDevProcesses to throw for a matched process, then run pnpm dev; the wrapper exits with the d3k status instead of the cleanup failure.",
+  "recommendation": "Capture the cleanup status and return it when d3k succeeded, while preserving the original d3k failure when it was already nonzero. For example, run cleanup, store cleanup_status, then exit $status if nonzero else exit $cleanup_status.",
+  "whyTestsDoNotAlreadyCoverThis": "No included tests exercise the root package.json wrapper scripts or assert exit-code behavior when cleanup-dev fails.",
+  "suggestedRegressionTest": "Add a script-level smoke test with stubbed d3k and harness cleanup-dev commands that verifies pnpm dev returns nonzero when d3k succeeds but cleanup fails.",
+  "minimumFixScope": "package.json dev and dev:d3k:servers script exit-status handling.",
+  "status": "open",
+  "history": [],
+  "signature": "sig_feat-config-7528cb5b98_16dfbb868f",
+  "linkedPatchAttemptIds": [],
+  "createdByRunId": "20260519T032708-50abe4",
+  "createdAt": "2026-05-19T03:30:07.201Z",
+  "updatedAt": "2026-05-19T03:30:07.201Z"
+}

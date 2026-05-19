@@ -1,7 +1,33 @@
-import { describe, expect, it } from "vitest"
+import type { ApiActorContext } from "@repo/auth"
+import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
+import type {
+  ProjectResponse,
+  ProjectsService,
+} from "./modules/projects/index.js"
+
+const projectActor = {
+  actorType: "api_key",
+  apiKeyId: "key_123",
+  configId: "org_test",
+  environment: "test",
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+const projectResponse = {
+  createdAt: "2026-05-19T00:00:00.000Z",
+  description: null,
+  id: "project_123",
+  name: "Control Plane",
+  organizationId: "org_123",
+  slug: "control-plane",
+  updatedAt: "2026-05-19T00:00:00.000Z",
+} satisfies ProjectResponse
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -147,6 +173,107 @@ describe("api app", () => {
     expect(underPermissionedResponse.status).toBe(403)
   })
 
+  it("routes project requests through API key auth and the injected service", async () => {
+    const projectsService = createProjectsServiceStub()
+    const app = createApiApp({
+      projectsService,
+      verifyApiKey: async ({ key }) =>
+        key === "valid-key" ? projectActor : null,
+    })
+    const listResponse = await app.request("/projects?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+    const createResponse = await app.request("/projects", {
+      body: JSON.stringify({
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(listResponse.json()).resolves.toEqual({
+      projects: [projectResponse],
+      total: 1,
+    })
+    expect(listResponse.status).toBe(200)
+    expect(projectsService.listProjects).toHaveBeenCalledWith(projectActor, {
+      organizationId: "org_123",
+    })
+    await expect(createResponse.json()).resolves.toEqual(projectResponse)
+    expect(createResponse.status).toBe(201)
+    expect(projectsService.createProject).toHaveBeenCalledWith(projectActor, {
+      name: "Control Plane",
+      organizationId: "org_123",
+      slug: "control-plane",
+    })
+  })
+
+  it("rejects project writes without write permissions", async () => {
+    const projectsService = createProjectsServiceStub()
+    const app = createApiApp({
+      projectsService,
+      verifyApiKey: async () => ({
+        ...projectActor,
+        permissions: {
+          organization: ["read"],
+        },
+      }),
+    })
+    const response = await app.request("/projects", {
+      body: JSON.stringify({
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "read-only-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      error: "API key is missing required permissions.",
+    })
+    expect(response.status).toBe(403)
+    expect(projectsService.createProject).not.toHaveBeenCalled()
+  })
+
+  it("rejects empty project update requests before service dispatch", async () => {
+    const projectsService = createProjectsServiceStub()
+    const app = createApiApp({
+      projectsService,
+      verifyApiKey: async () => projectActor,
+    })
+    const response = await app.request("/projects/project_123", {
+      body: JSON.stringify({}),
+      headers: {
+        [apiKeyHeaderName]: "write-key",
+        "content-type": "application/json",
+      },
+      method: "PATCH",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      details: [
+        {
+          message: "At least one project field must be provided.",
+          path: [],
+        },
+      ],
+      error: "Validation failed",
+    })
+    expect(response.status).toBe(400)
+    expect(projectsService.updateProject).not.toHaveBeenCalled()
+  })
+
   it("returns readiness when dependencies are available", async () => {
     const app = createApiApp({
       checkDatabase: async () => ({ ok: true }),
@@ -200,6 +327,25 @@ describe("api app", () => {
     expect(
       document.paths["/identity"] ?? document.paths["/identity/"]
     ).toBeDefined()
+    const projectsPath =
+      document.paths["/projects"] ?? document.paths["/projects/"]
+
+    expect(projectsPath).toBeDefined()
+    expect(projectsPath.get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(projectsPath.post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/projects/{projectId}"].get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
     expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
       in: "header",
       name: "x-api-key",
@@ -212,3 +358,25 @@ describe("api app", () => {
     ])
   })
 })
+
+function createProjectsServiceStub(): ProjectsService {
+  return {
+    createProject: vi.fn<ProjectsService["createProject"]>(
+      async () => projectResponse
+    ),
+    deleteProject: vi.fn<ProjectsService["deleteProject"]>(async () => ({
+      deleted: true,
+      projectId: "project_123",
+    })),
+    getProject: vi.fn<ProjectsService["getProject"]>(
+      async () => projectResponse
+    ),
+    listProjects: vi.fn<ProjectsService["listProjects"]>(async () => ({
+      projects: [projectResponse],
+      total: 1,
+    })),
+    updateProject: vi.fn<ProjectsService["updateProject"]>(
+      async () => projectResponse
+    ),
+  }
+}

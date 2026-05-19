@@ -46,29 +46,29 @@
       "reason": "package manifest"
     },
     {
-      "path": "packages/auth/src/context.test.ts",
+      "path": "packages/auth/src/context.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/auth/src/policy.test.ts",
+      "path": "packages/auth/src/policy.unit.test.ts",
       "reason": "associated test"
     },
     {
-      "path": "packages/auth/src/server.integration.test.ts",
+      "path": "packages/auth/src/server.int.test.ts",
       "reason": "associated test"
     }
   ],
   "tests": [
     {
-      "path": "packages/auth/src/context.test.ts",
+      "path": "packages/auth/src/context.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/auth"
     },
     {
-      "path": "packages/auth/src/policy.test.ts",
+      "path": "packages/auth/src/policy.unit.test.ts",
       "command": "pnpm turbo run test --filter @repo/auth"
     },
     {
-      "path": "packages/auth/src/server.integration.test.ts",
+      "path": "packages/auth/src/server.int.test.ts",
       "command": "pnpm turbo run test --filter @repo/auth"
     }
   ],
@@ -86,5 +86,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

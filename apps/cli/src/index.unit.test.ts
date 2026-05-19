@@ -160,6 +160,121 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses project create options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe("https://api.example.test/projects")
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            description: "Internal project.",
+            name: "Control Plane",
+            organizationId: "org_123",
+            slug: "control-plane",
+          })
+
+          return Response.json(
+            {
+              createdAt: "2026-05-19T00:00:00.000Z",
+              description: "Internal project.",
+              id: "project_123",
+              name: "Control Plane",
+              organizationId: "org_123",
+              slug: "control-plane",
+              updatedAt: "2026-05-19T00:00:00.000Z",
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "projects",
+        "create",
+        "--api-key",
+        "test-key",
+        "--organization-id",
+        "org_123",
+        "--name",
+        "Control Plane",
+        "--slug",
+        "control-plane",
+        "--description",
+        "Internal project.",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "projects create",
+      data: {
+        id: "project_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
+
+  it("parses project update clear-description options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (_input, init) => {
+          expect(init?.method).toBe("PATCH")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            description: null,
+          })
+
+          return Response.json({
+            createdAt: "2026-05-19T00:00:00.000Z",
+            description: null,
+            id: "project_123",
+            name: "Control Plane",
+            organizationId: "org_123",
+            slug: "control-plane",
+            updatedAt: "2026-05-19T00:00:00.000Z",
+          })
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "projects",
+        "update",
+        "--api-key",
+        "test-key",
+        "--project-id",
+        "project_123",
+        "--clear-description",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "projects update",
+      ok: true,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {

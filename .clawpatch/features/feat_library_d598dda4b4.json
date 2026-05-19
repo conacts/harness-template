@@ -26,6 +26,10 @@
     {
       "path": "apps/api/tsconfig.build.json",
       "reason": "typescript build configuration"
+    },
+    {
+      "path": "apps/api/vitest.config.ts",
+      "reason": "test configuration"
     }
   ],
   "contextFiles": [
@@ -53,5 +57,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T02:01:01.213Z"
+  "updatedAt": "2026-05-19T03:26:57.221Z"
 }

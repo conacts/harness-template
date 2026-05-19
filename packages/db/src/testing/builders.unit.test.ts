@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   memberBuilder,
   organizationBuilder,
+  projectBuilder,
   resetFactorySequence,
   userBuilder,
 } from "./index.js"
@@ -64,6 +65,31 @@ describe("database builders", () => {
   it("fails loudly when a member is missing required references", () => {
     expect(() => memberBuilder().build()).toThrow(
       "memberBuilder requires organizationId and userId before build()."
+    )
+  })
+
+  it("builds projects from organization references", () => {
+    const testOrganization = organizationBuilder().id("org_1").build()
+    const project = projectBuilder()
+      .id("project_1")
+      .forOrganization(testOrganization)
+      .name("Control Plane")
+      .slug("control-plane")
+      .description("Harness-owned project")
+      .build()
+
+    expect(project).toEqual({
+      description: "Harness-owned project",
+      id: "project_1",
+      name: "Control Plane",
+      organizationId: "org_1",
+      slug: "control-plane",
+    })
+  })
+
+  it("fails loudly when a project is missing required fields", () => {
+    expect(() => projectBuilder().build()).toThrow(
+      "projectBuilder requires name and organizationId before build()."
     )
   })
 })
