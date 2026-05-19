@@ -17,9 +17,17 @@
       "types": "./src/all.ts",
       "default": "./src/all.ts"
     },
+    "./base": {
+      "types": "./src/base.ts",
+      "default": "./src/base.ts"
+    },
     "./integration": {
       "types": "./src/integration.ts",
       "default": "./src/integration.ts"
+    },
+    "./patterns": {
+      "types": "./src/patterns.ts",
+      "default": "./src/patterns.ts"
     },
     "./e2e": {
       "types": "./src/e2e.ts",

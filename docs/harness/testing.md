@@ -51,6 +51,28 @@ pnpm --filter <workspace> test:watch
 - Browser and auth tests must use a worktree-specific browser profile or cookie
   store once that harness layer exists.
 
+## Shared Vitest Config
+
+Shared Vitest profiles live in `packages/vitest-config`. Each app or package
+keeps package-local `vitest.config.ts`, `vitest.unit.config.ts`, and
+`vitest.int.config.ts` files as thin re-export entrypoints so Turborepo can keep
+orchestrating tests by workspace.
+
+The shared config package is organized by responsibility:
+
+- `base.ts` owns common Vitest defaults and the `createVitestConfig(...)`
+  helper.
+- `patterns.ts` owns filename globs for unit, integration, e2e, standard, and
+  all test groups.
+- `unit.ts`, `integration.ts`, `standard.ts`, `e2e.ts`, and `all.ts` own the
+  named profile configs and default exports.
+- `index.ts` is only a barrel export. Do not move profile definitions back into
+  the root entrypoint.
+
+Prefer adding a new profile to `packages/vitest-config` before copying config
+logic into a workspace. Keep workspace configs as declarative re-exports unless
+that workspace needs a real local override.
+
 ## Test Data Helpers
 
 Use the smallest helper that makes the test clearer:
