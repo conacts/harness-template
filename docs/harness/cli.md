@@ -3,6 +3,23 @@
 `apps/cli` is the agent-facing smoke-test and interaction surface for the
 current application.
 
+## Two CLIs
+
+This repository intentionally has two command surfaces:
+
+- `pnpm harness ...` runs the harness runtime CLI from `packages/harness`. It
+  owns worktree infrastructure concerns such as runtime env generation,
+  doctor checks, process cleanup, and executing commands with resolved harness
+  env.
+- `pnpm cli ...` runs the application CLI from `apps/cli`. It owns app behavior
+  and smoke-test workflows such as health checks, identity checks, API key
+  workflows, and app-owned domain commands.
+
+Keep this boundary intact. `packages/harness` should stay reusable across
+applications and should not learn product-domain concepts like projects.
+`apps/cli` can depend on `@repo/harness` for diagnostics, but app commands
+should exercise the running API by default.
+
 ## Commands
 
 ```bash
