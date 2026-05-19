@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_library_e12da032c1",
   "title": "Node source apps/api/src",
-  "summary": "Node/TypeScript source group apps/api/src with 2 files.",
+  "summary": "Node/TypeScript source group apps/api/src with 6 files.",
   "kind": "library",
   "source": "node-source-group",
   "confidence": "medium",
@@ -16,6 +16,22 @@
   ],
   "ownedFiles": [
     {
+      "path": "apps/api/src/e2e/testing/api-client.ts",
+      "reason": "source group apps/api/src"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/run-e2e.ts",
+      "reason": "source group apps/api/src"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/scenario.ts",
+      "reason": "source group apps/api/src"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/test.ts",
+      "reason": "source group apps/api/src"
+    },
+    {
       "path": "apps/api/src/env.ts",
       "reason": "source group apps/api/src"
     },
@@ -28,9 +44,18 @@
     {
       "path": "apps/api/package.json",
       "reason": "package manifest"
+    },
+    {
+      "path": "apps/api/src/e2e/projects.e2e.test.ts",
+      "reason": "associated test"
     }
   ],
-  "tests": [],
+  "tests": [
+    {
+      "path": "apps/api/src/e2e/projects.e2e.test.ts",
+      "command": "pnpm turbo run test --filter api"
+    }
+  ],
   "tags": [
     "node",
     "typescript",
@@ -45,5 +70,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T03:26:57.221Z"
+  "updatedAt": "2026-05-19T04:51:07.031Z"
 }

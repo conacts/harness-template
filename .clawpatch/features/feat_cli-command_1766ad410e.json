@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_cli-command_1766ad410e",
+  "title": "Node package @repo/api-client",
+  "summary": "Node package @repo/api-client with package metadata and review context rooted at packages/api-client.",
+  "kind": "cli-command",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/api-client/package.json",
+      "symbol": "@repo/api-client",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/api-client/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/api-client/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "packages/api-client/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/api-client/src/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/api-client/scripts/generate-openapi.ts",
+      "reason": "package source overview"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/api-client",
+    "project-root:packages/api-client",
+    "workspace"
+  ],
+  "trustBoundaries": [
+    "user-input",
+    "process-exec"
+  ],
+  "status": "needs-fix",
+  "lock": null,
+  "findingIds": [
+    "fnd_sig-feat-cli-command-1766ad410e-_b39c36217a"
+  ],
+  "patchAttemptIds": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T045117-8f6fe4",
+      "kind": "review",
+      "summary": "1 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T04:53:09.130Z"
+    }
+  ],
+  "createdAt": "2026-05-19T04:51:07.031Z",
+  "updatedAt": "2026-05-19T04:53:09.130Z"
+}

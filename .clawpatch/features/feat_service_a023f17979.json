@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_service_a023f17979",
   "title": "Node source packages/vitest-config/src",
-  "summary": "Node/TypeScript source group packages/vitest-config/src with 4 files.",
+  "summary": "Node/TypeScript source group packages/vitest-config/src with 6 files.",
   "kind": "service",
   "source": "node-source-group",
   "confidence": "medium",
@@ -20,11 +20,19 @@
       "reason": "source group packages/vitest-config/src"
     },
     {
+      "path": "packages/vitest-config/src/e2e.ts",
+      "reason": "source group packages/vitest-config/src"
+    },
+    {
       "path": "packages/vitest-config/src/index.ts",
       "reason": "source group packages/vitest-config/src"
     },
     {
       "path": "packages/vitest-config/src/integration.ts",
+      "reason": "source group packages/vitest-config/src"
+    },
+    {
+      "path": "packages/vitest-config/src/standard.ts",
       "reason": "source group packages/vitest-config/src"
     },
     {
@@ -56,5 +64,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T03:26:57.221Z",
-  "updatedAt": "2026-05-19T03:26:57.221Z"
+  "updatedAt": "2026-05-19T04:51:07.031Z"
 }

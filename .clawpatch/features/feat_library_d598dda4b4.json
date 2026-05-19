@@ -34,12 +34,32 @@
   ],
   "contextFiles": [
     {
+      "path": "apps/api/src/e2e/testing/api-client.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/run-e2e.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/scenario.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/api/src/e2e/testing/test.ts",
+      "reason": "package source overview"
+    },
+    {
       "path": "apps/api/src/env.ts",
       "reason": "package source overview"
     },
     {
       "path": "apps/api/src/server.ts",
       "reason": "package source overview"
+    },
+    {
+      "path": "apps/api/src/e2e/projects.e2e.test.ts",
+      "reason": "package test"
     }
   ],
   "tests": [],
@@ -57,5 +77,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T03:26:57.221Z"
+  "updatedAt": "2026-05-19T04:51:07.031Z"
 }
