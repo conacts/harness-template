@@ -111,7 +111,9 @@ ports from `.harness/workspace.json`, without d3k or portless. Prefer the d3k
 and portless path for normal browser, auth, cookie, and agent workflows; use
 direct URLs only for fallback diagnostics.
 
-Start with [AGENTS.md](AGENTS.md), then read
+Start with [AGENTS.md](AGENTS.md). For a new checkout, follow
+[docs/harness/fresh-developer-setup.md](docs/harness/fresh-developer-setup.md).
+Then read
 [docs/harness/vision.md](docs/harness/vision.md) and
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI

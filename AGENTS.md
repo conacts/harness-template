@@ -6,23 +6,24 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 ## Read First
 
 1. `README.md` for the repo shape and command surface.
-2. `docs/harness/vision.md` for the product direction.
-3. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+2. `docs/harness/fresh-developer-setup.md` for first-checkout setup.
+3. `docs/harness/vision.md` for the product direction.
+4. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-4. `docs/harness/cli.md` before changing CLI commands or output contracts.
-5. `docs/harness/api.md` before changing API route, service, repository, or CLI
+5. `docs/harness/cli.md` before changing CLI commands or output contracts.
+6. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-6. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+7. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-7. `docs/harness/testing.md` before adding or changing tests.
-8. `docs/harness/environment.md` before adding environment variables.
-9. `docs/harness/email.md` before changing email templates or delivery code.
-10. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+8. `docs/harness/testing.md` before adding or changing tests.
+9. `docs/harness/environment.md` before adding environment variables.
+10. `docs/harness/email.md` before changing email templates or delivery code.
+11. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-11. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-12. `docs/harness/deployment.md` before changing Vercel deployment, project
+12. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+13. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-13. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+14. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 

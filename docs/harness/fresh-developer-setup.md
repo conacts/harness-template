@@ -1,0 +1,318 @@
+# Fresh Developer Setup
+
+This is the linear setup path for a developer or agent starting from a fresh
+checkout. Deeper reference docs are linked where the details matter.
+
+## Goal
+
+After setup, a developer should be able to:
+
+- install and build the workspace,
+- derive isolated local resources for this worktree,
+- run the API, web app, React Email preview, and Drizzle Studio,
+- run tests and verification commands,
+- link the deployable apps to Vercel without committing local secrets.
+
+## Machine Prerequisites
+
+Install the baseline tools from
+[`machine-requirements.md`](./machine-requirements.md):
+
+- Git
+- Node.js 24.x
+- Corepack with pnpm 10.33.4
+- GitHub CLI authenticated for repository work
+- Docker or another reachable Postgres-compatible database host
+- Vercel CLI for project linking, env inspection, and deployment checks
+- a modern browser
+
+For provider-specific work, install the relevant CLIs from
+[`provider-tools.md`](./provider-tools.md), especially Stripe CLI when working
+on payments.
+
+## First Checkout
+
+```bash
+git clone <repo-url> harness-template
+cd harness-template
+corepack enable
+pnpm install
+pnpm build
+```
+
+`pnpm bootstrap` is the one-command install-and-build path:
+
+```bash
+pnpm bootstrap
+```
+
+The `prepare` script installs Lefthook locally when the checkout is a Git
+repository. The pre-commit hook runs staged formatting and `pnpm build`.
+
+## Local Harness Env
+
+Root `.env.local` is only for machine-local harness bootstrap values. App
+runtime values belong in `apps/*/.env.local`.
+
+```bash
+cp .env.example .env.local
+```
+
+The default local Postgres base URL is:
+
+```env
+HARNESS_POSTGRES_URL=postgres://postgres:postgres@localhost:5433/postgres
+```
+
+Edit root `.env.local` only when the local Postgres server uses a different
+host, port, user, password, or database. The harness does not discover a
+Postgres port for you.
+
+Do not hand-author generated values such as `DATABASE_URL`,
+`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `HARNESS_API_URL`, or service ports.
+Those come from runtime setup.
+
+Reference:
+
+- [`environment.md`](./environment.md)
+- [`env-contract.md`](./env-contract.md)
+- [`database.md`](./database.md)
+
+## Runtime Setup
+
+Start local Postgres first, then derive this worktree's resources:
+
+```bash
+pnpm runtime:setup
+pnpm runtime:doctor
+```
+
+`pnpm runtime:setup` writes ignored files under `.harness/`, including the
+resolved env and workspace manifest for this checkout. The same worktree should
+derive the same names on repeated runs.
+
+The canonical local service URLs are portless HTTPS URLs:
+
+```txt
+https://web.<workspace>.localhost
+https://api.<workspace>.localhost
+https://email.<workspace>.localhost
+https://studio.<workspace>.localhost
+```
+
+If the portless HTTPS proxy has not been trusted or cannot bind port `443`, run
+the proxy start command from an interactive terminal so the machine can prompt
+for approval:
+
+```bash
+pnpm portless:proxy:start
+```
+
+Reference:
+
+- [`worktree-runtime.md`](./worktree-runtime.md)
+
+## Codex MCP Setup
+
+Repo-scoped Codex MCP config is intentionally local and ignored. Set it up per
+worktree when agent MCP access is useful:
+
+```bash
+pnpm codex:setup
+```
+
+This copies `.codex.example/config.toml` to `.codex/config.toml` only when the
+local config is missing. It does not inject credentials or enable provider MCP
+servers automatically.
+
+Never connect MCP servers to production databases. Postgres MCP is local
+worktree only and reads the harness-generated `DATABASE_URL`.
+
+Reference:
+
+- [`codex-mcp.md`](./codex-mcp.md)
+
+## Local Development
+
+Use the root dev command for normal work:
+
+```bash
+pnpm dev
+```
+
+`pnpm dev` starts one d3k supervisor. d3k starts `pnpm dev:services`, which
+runs the API, web app, React Email preview, and Drizzle Studio behind
+worktree-specific portless URLs.
+
+Useful follow-up commands:
+
+```bash
+pnpm d3k:errors
+pnpm d3k:logs
+pnpm d3k:logs:server
+pnpm d3k:logs:browser
+pnpm dev:cleanup
+```
+
+Use direct mode only for fallback diagnostics:
+
+```bash
+pnpm dev:direct
+```
+
+Use production-style local start only when you want built API and web artifacts
+on deterministic direct ports:
+
+```bash
+pnpm start
+```
+
+`pnpm start` does not start d3k, portless, React Email preview, or Drizzle
+Studio.
+
+## Verification
+
+Run the focused checks while developing:
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test:unit
+pnpm test:int
+pnpm test:e2e
+pnpm openapi:check
+```
+
+Run the full confidence path before larger handoffs:
+
+```bash
+pnpm ready
+```
+
+`pnpm test` runs unit and integration tests. `pnpm test:e2e` is explicit
+because e2e tests may start or reuse live local services.
+
+Reference:
+
+- [`testing.md`](./testing.md)
+- [`api.md`](./api.md)
+- [`docs/api/client.md`](../api/client.md)
+
+## Vercel Project Setup
+
+Create one Vercel project per deployable app:
+
+| App        | Vercel root directory | Purpose                     |
+| ---------- | --------------------- | --------------------------- |
+| `apps/web` | `apps/web`            | Browser-facing Next.js app. |
+| `apps/api` | `apps/api`            | Hono API and providers.     |
+
+In each Vercel project, enable source files outside the root directory so
+workspace packages can build.
+
+Link each app locally from the repository root:
+
+```bash
+pnpm vercel:link:web
+pnpm vercel:link:api
+```
+
+Remote Turbo cache is linked from the repository root:
+
+```bash
+turbo login
+turbo link
+```
+
+Do not commit `.vercel/` directories. They are ignored local project links.
+
+Reference:
+
+- [`deployment.md`](./deployment.md)
+
+## Marketplace Integrations
+
+Install provider integrations on the Vercel project that consumes the values:
+
+| Capability   | Provider    | Project owner          |
+| ------------ | ----------- | ---------------------- |
+| Postgres     | Neon        | `apps/api`             |
+| Blob storage | Vercel Blob | `apps/api`             |
+| Email        | Resend      | `apps/api`             |
+| Payments     | Stripe      | `apps/api`, `apps/web` |
+| Analytics    | PostHog     | `apps/web`             |
+
+The repository consumes provider variable names directly, such as
+`DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`,
+`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `STRIPE_SECRET_KEY`, and
+`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
+
+Hand-authored values such as `RESEND_FROM`, `BETTER_AUTH_SECRET`, stable
+`NEXT_PUBLIC_API_URL`, and stable `NEXT_PUBLIC_WEB_URL` can be added in Vercel
+project settings when needed.
+
+Do not pull Production env into local worktrees. Use Development env only for
+optional provider parity checks:
+
+```bash
+pnpm vercel:env:ls:web
+pnpm vercel:env:pull:web
+pnpm vercel:env:ls:api
+pnpm vercel:env:pull:api
+```
+
+These write ignored app-local files:
+
+```txt
+apps/web/.env.local
+apps/api/.env.local
+```
+
+Reference:
+
+- [`vercel-marketplace.md`](./vercel-marketplace.md)
+- [`analytics.md`](./analytics.md)
+- [`email.md`](./email.md)
+- [`payments.md`](./payments.md)
+
+## Deployment Verification
+
+Before changing deployment setup or provider env:
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm openapi:check
+```
+
+When a Vercel deployment fails, reproduce the project shape locally with the
+simulation commands in [`deployment.md`](./deployment.md). Use `vercel pull`
+and `vercel build` from the app directory for the closest local approximation:
+
+```bash
+pnpm --dir apps/web exec vercel pull --yes --environment=preview
+pnpm --dir apps/web exec vercel build
+
+pnpm --dir apps/api exec vercel pull --yes --environment=preview
+pnpm --dir apps/api exec vercel build
+```
+
+Only pull Production env when intentionally debugging a Production-only issue.
+
+## Common Failure Paths
+
+- Missing `.harness/local/resolved.env`: run `pnpm runtime:setup`.
+- Postgres connection failure: confirm root `.env.local` has the correct
+  `HARNESS_POSTGRES_URL` and the database server is running.
+- Portless certificate or port error: run `pnpm portless:proxy:start` from an
+  interactive terminal.
+- Stale local service registrations: run `pnpm dev:cleanup`.
+- CLI JSON mixed with pnpm lifecycle banners: use `pnpm --silent cli ...`.
+- Generated OpenAPI drift: run `pnpm openapi:generate`, then
+  `pnpm openapi:check`.
+- Provider values missing locally: pull Development env into the owning app,
+  not the repository root.
