@@ -1,14 +1,4 @@
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "@react-email/components"
+import { Body, Container, Head, Heading, Html, Preview, Section, Tailwind, Text } from "react-email"
 
 export type WelcomeEmailProps = {
   readonly name: string

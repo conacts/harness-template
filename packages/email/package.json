@@ -41,10 +41,10 @@
     }
   },
   "dependencies": {
-    "@react-email/components": "^1.0.12",
-    "@react-email/render": "^2.0.8",
     "@t3-oss/env-core": "^0.13.11",
     "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "react-email": "^6.1.5",
     "resend": "^6.12.3",
     "zod": "^4.4.3"
   },
@@ -53,7 +53,7 @@
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",
     "@types/react": "^19.2.10",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "vitest": "^4.1.6"
   }
 }
