@@ -1,10 +1,10 @@
 import { type InferInsertModel } from "drizzle-orm"
 
-import { memberships, organizations, users } from "../schema/index.js"
+import { member, organization, user } from "../schema/index.js"
 
-export type MembershipInsert = InferInsertModel<typeof memberships>
-export type OrganizationInsert = InferInsertModel<typeof organizations>
-export type UserInsert = InferInsertModel<typeof users>
+export type MemberInsert = InferInsertModel<typeof member>
+export type OrganizationInsert = InferInsertModel<typeof organization>
+export type UserInsert = InferInsertModel<typeof user>
 
 let factorySequence = 0
 
@@ -22,7 +22,9 @@ export function buildUser(overrides: Partial<UserInsert> = {}): UserInsert {
   const id = nextFactoryId("user")
 
   return {
+    id,
     email: `${id}@example.test`,
+    emailVerified: false,
     name: `Test User ${id}`,
     ...overrides,
   }
@@ -31,22 +33,24 @@ export function buildUser(overrides: Partial<UserInsert> = {}): UserInsert {
 export function buildOrganization(
   overrides: Partial<OrganizationInsert> = {}
 ): OrganizationInsert {
-  const slug = nextFactoryId("organization")
+  const id = nextFactoryId("organization")
 
   return {
-    name: `Test Organization ${slug}`,
-    slug,
+    id,
+    name: `Test Organization ${id}`,
+    slug: id,
     ...overrides,
   }
 }
 
-export function buildMembership(
-  input: Pick<MembershipInsert, "organizationId" | "userId"> &
-    Partial<Omit<MembershipInsert, "organizationId" | "userId">>
-): MembershipInsert {
+export function buildMember(
+  input: Pick<MemberInsert, "organizationId" | "userId"> &
+    Partial<Omit<MemberInsert, "organizationId" | "userId">>
+): MemberInsert {
   const { organizationId, userId, ...overrides } = input
 
   return {
+    id: nextFactoryId("member"),
     organizationId,
     role: "member",
     userId,

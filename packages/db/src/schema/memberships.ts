@@ -1,36 +1,33 @@
 import {
-  pgEnum,
-  pgTable,
+  index,
+  text,
   timestamp,
   uniqueIndex,
-  uuid,
+  pgTable,
 } from "drizzle-orm/pg-core"
 
-import { organizations } from "./organizations.js"
-import { users } from "./users.js"
+import { organization } from "./organizations.js"
+import { user } from "./users.js"
 
-export const membershipRole = pgEnum("membership_role", ["owner", "member"])
-
-export const memberships = pgTable(
-  "memberships",
+export const member = pgTable(
+  "member",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    id: text("id").primaryKey(),
+    userId: text("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    organizationId: uuid("organization_id")
+      .references(() => user.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
       .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    role: membershipRole("role").notNull().default("member"),
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex("memberships_user_id_organization_id_unique").on(
+    index("member_user_id_idx").on(table.userId),
+    index("member_organization_id_idx").on(table.organizationId),
+    uniqueIndex("member_user_id_organization_id_unique").on(
       table.userId,
       table.organizationId
     ),

@@ -9,6 +9,8 @@ export type HarnessResources = {
   appPort: number
   appServiceName: string
   appUrl: string
+  betterAuthSecret: string
+  betterAuthUrl: string
   browserProfilePath: string
   databaseName: string
   databaseUrl: string
@@ -102,13 +104,20 @@ export function buildHarnessResources(options: {
     seed: appServiceName,
   })
 
+  const apiUrl = `${options.api.protocol}://${apiServiceName}.${options.api.hostnameSuffix}:${apiPort}`
+
   return {
     apiPort,
     apiServiceName,
-    apiUrl: `${options.api.protocol}://${apiServiceName}.${options.api.hostnameSuffix}:${apiPort}`,
+    apiUrl,
     appPort,
     appServiceName,
     appUrl: `${options.app.protocol}://${appServiceName}.${options.app.hostnameSuffix}:${appPort}`,
+    betterAuthSecret: stableHash(
+      `better-auth:${options.workspaceSlug}:${databaseName}`,
+      40
+    ),
+    betterAuthUrl: apiUrl,
     browserProfilePath: path.join(
       options.stateDir,
       "browser",

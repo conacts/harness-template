@@ -11,6 +11,10 @@ clients, and `apps/cli`.
 - Treat non-2xx responses as command failures.
 - Preserve the API error body in CLI output so validation and domain failures
   remain visible.
+- Use Better Auth client/server methods for `/api/auth/*` workflows.
+- Send API keys with `x-api-key` only.
+- Use `GET /identity/api-key/context` as the first smoke test when wiring a new
+  API key into a local tool or agent.
 
 ## CLI Behavior
 
@@ -25,5 +29,7 @@ should use `createApiApp` with injected dependencies.
 ## OpenAPI
 
 Generated API documentation is available at `/openapi.json`. Future typed
-clients should be generated from that document or share the Zod schemas exposed
-by `@repo/api`; do not hand-maintain a separate request contract.
+clients for first-party routes should be generated from that document or share
+the Zod schemas exposed by `@repo/api`; do not hand-maintain a separate request
+contract. Protected first-party routes use the `ApiKeyAuth` OpenAPI security
+scheme. Better Auth routes are mounted separately at `/api/auth/*`.

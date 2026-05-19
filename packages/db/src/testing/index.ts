@@ -1,12 +1,12 @@
 export {
-  buildMembership,
+  buildMember,
   buildOrganization,
   buildUser,
   nextFactoryId,
   resetFactorySequence,
 } from "./factories.js"
 export type {
-  MembershipInsert,
+  MemberInsert,
   OrganizationInsert,
   UserInsert,
 } from "./factories.js"

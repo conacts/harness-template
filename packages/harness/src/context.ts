@@ -63,6 +63,8 @@ export async function resolveHarnessContext(options: {
     workspaceSlug,
   })
   const derivedEnv: EnvRecord = {
+    BETTER_AUTH_SECRET: resources.betterAuthSecret,
+    BETTER_AUTH_URL: resources.betterAuthUrl,
     DATABASE_URL: resources.databaseUrl,
     HARNESS_API_PORT: String(resources.apiPort),
     HARNESS_API_SERVICE_NAME: resources.apiServiceName,

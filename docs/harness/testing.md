@@ -31,8 +31,12 @@ pnpm --filter <workspace> test:watch
 ## Where Test Helpers Belong
 
 - `packages/db/src/testing`: typed database factories and DB-specific test
-  helpers. Import from `@repo/db/testing` instead of re-declaring identity
-  objects in tests.
+  helpers. Import from `@repo/db/testing` instead of re-declaring auth-backed
+  identity objects in tests.
+- `packages/auth/src/**/*.test.ts`: auth policy and actor-context tests should
+  live beside the helpers they cover. Keep Better Auth server integration tests
+  explicit, load the worktree harness env, and create real Better Auth-backed
+  records through the current worktree database.
 - `packages/api/src/**/*.test.ts`: API route and module tests should live
   beside the Hono app or domain module code they exercise.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once

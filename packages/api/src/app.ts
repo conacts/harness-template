@@ -3,11 +3,9 @@ import { requestId } from "hono/request-id"
 import { secureHeaders } from "hono/secure-headers"
 
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
+import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
 import { validationErrorHook } from "./middleware/validation.js"
-import {
-  createIdentityRoutes,
-  type IdentityService,
-} from "./modules/identity/index.js"
+import { createIdentityRoutes } from "./modules/identity/index.js"
 
 const healthResponseSchema = z
   .object({
@@ -88,9 +86,14 @@ export type ReadinessCheck = {
   error?: string
 }
 
+export type AuthRequestHandler = (
+  request: Request
+) => Promise<Response> | Response
+
 export type CreateApiAppOptions = {
+  authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
-  identityService?: IdentityService
+  verifyApiKey?: ApiKeyVerifier
 }
 
 async function defaultCheckDatabase(): Promise<ReadinessCheck> {
@@ -99,6 +102,20 @@ async function defaultCheckDatabase(): Promise<ReadinessCheck> {
   await pool.query("select 1")
 
   return { ok: true }
+}
+
+async function defaultAuthRequestHandler(request: Request): Promise<Response> {
+  const { auth } = await import("@repo/auth/server")
+
+  return auth.handler(request)
+}
+
+async function defaultVerifyApiKey(
+  options: Parameters<ApiKeyVerifier>[0]
+): ReturnType<ApiKeyVerifier> {
+  const { verifyApiKey } = await import("@repo/auth/server")
+
+  return verifyApiKey(options)
 }
 
 function getErrorMessage(error: unknown): string {
@@ -110,7 +127,10 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
+  const authRequestHandler =
+    options.authRequestHandler ?? defaultAuthRequestHandler
   const checkDatabase = options.checkDatabase ?? defaultCheckDatabase
+  const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
   const app = new OpenAPIHono({
     defaultHook: validationErrorHook,
   })
@@ -167,8 +187,17 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
 
   app.route(
     "/identity",
-    createIdentityRoutes({ service: options.identityService })
+    createIdentityRoutes({
+      authBasePath: "/api/auth",
+      verifyApiKey,
+    })
   )
+  app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
+  app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
+    in: "header",
+    name: "x-api-key",
+    type: "apiKey",
+  })
   app.doc("/openapi.json", {
     info: {
       description: "Internal API for harness-built applications.",

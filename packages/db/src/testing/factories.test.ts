@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  buildMembership,
+  buildMember,
   buildOrganization,
   buildUser,
   resetFactorySequence,
@@ -13,6 +13,8 @@ describe("database factories", () => {
 
     expect(buildUser({ email: "connor@example.test" })).toEqual({
       email: "connor@example.test",
+      emailVerified: false,
+      id: "user-0001",
       name: "Test User user-0001",
     })
   })
@@ -21,26 +23,29 @@ describe("database factories", () => {
     resetFactorySequence()
 
     expect(buildOrganization()).toEqual({
+      id: "organization-0001",
       name: "Test Organization organization-0001",
       slug: "organization-0001",
     })
     expect(buildOrganization()).toEqual({
+      id: "organization-0002",
       name: "Test Organization organization-0002",
       slug: "organization-0002",
     })
   })
 
-  it("creates membership inserts with explicit foreign keys", () => {
+  it("creates member inserts with explicit foreign keys", () => {
     expect(
-      buildMembership({
-        organizationId: "00000000-0000-0000-0000-000000000002",
+      buildMember({
+        organizationId: "organization-0001",
         role: "owner",
-        userId: "00000000-0000-0000-0000-000000000001",
+        userId: "user-0001",
       })
     ).toEqual({
-      organizationId: "00000000-0000-0000-0000-000000000002",
+      id: "member-0003",
+      organizationId: "organization-0001",
       role: "owner",
-      userId: "00000000-0000-0000-0000-000000000001",
+      userId: "user-0001",
     })
   })
 })

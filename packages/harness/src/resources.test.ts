@@ -82,6 +82,8 @@ describe("buildHarnessResources", () => {
     expect(resources.apiUrl).toMatch(
       /^http:\/\/codex-harness-api\.localhost:4\d{3}$/
     )
+    expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
+    expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.browserProfilePath).toBe(
       "/repo/.harness/browser/codex-harness"
     )

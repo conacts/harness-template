@@ -1,9 +1,11 @@
-import { text, timestamp, uuid, pgTable } from "drizzle-orm/pg-core"
+import { text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
-export const organizations = pgTable("organizations", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const organization = pgTable("organization", {
+  id: text("id").primaryKey(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
+  logo: text("logo"),
+  metadata: text("metadata"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

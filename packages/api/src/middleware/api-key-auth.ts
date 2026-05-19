@@ -1,0 +1,57 @@
+import { hasApiPermission } from "@repo/auth"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import type { Context, MiddlewareHandler } from "hono"
+
+import { ApiError } from "../errors.js"
+
+export const apiKeyHeaderName = "x-api-key"
+
+export type ApiAuthVariables = {
+  apiActor: ApiActorContext
+}
+
+export type ApiKeyVerifier = (options: {
+  configId?: string
+  key: string
+  permissions?: ApiPermissionSet
+}) => Promise<ApiActorContext | null>
+
+export type RequireApiKeyOptions = {
+  configId?: string
+  permissions?: ApiPermissionSet
+  verifyApiKey: ApiKeyVerifier
+}
+
+export function requireApiKey(
+  options: RequireApiKeyOptions
+): MiddlewareHandler<{ Variables: ApiAuthVariables }> {
+  return async (c, next) => {
+    const key = c.req.header(apiKeyHeaderName)
+
+    if (!key) {
+      throw new ApiError(401, "Missing API key.")
+    }
+
+    const actor = await options.verifyApiKey({
+      configId: options.configId,
+      key,
+    })
+
+    if (!actor) {
+      throw new ApiError(401, "Invalid API key.")
+    }
+
+    if (options.permissions && !hasApiPermission(actor, options.permissions)) {
+      throw new ApiError(403, "API key is missing required permissions.")
+    }
+
+    c.set("apiActor", actor)
+    await next()
+  }
+}
+
+export function getApiActor(
+  c: Context<{ Variables: ApiAuthVariables }>
+): ApiActorContext {
+  return c.get("apiActor")
+}

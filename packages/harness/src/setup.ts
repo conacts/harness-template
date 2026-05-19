@@ -34,6 +34,8 @@ export function writeHarnessRuntimeFiles(
   fs.writeFileSync(
     context.paths.workspaceEnv,
     stringifyEnvFile({
+      BETTER_AUTH_SECRET: context.resources.betterAuthSecret,
+      BETTER_AUTH_URL: context.resources.betterAuthUrl,
       HARNESS_API_PORT: String(context.resources.apiPort),
       HARNESS_API_SERVICE_NAME: context.resources.apiServiceName,
       HARNESS_API_URL: context.resources.apiUrl,
@@ -62,6 +64,8 @@ export function writeHarnessRuntimeFiles(
           appPort: context.resources.appPort,
           appServiceName: context.resources.appServiceName,
           appUrl: context.resources.appUrl,
+          betterAuthSecret: "redacted",
+          betterAuthUrl: context.resources.betterAuthUrl,
           browserProfilePath: context.resources.browserProfilePath,
           databaseName: context.resources.databaseName,
           databaseUrl: redactUrl(context.resources.databaseUrl),

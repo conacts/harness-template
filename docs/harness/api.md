@@ -9,7 +9,9 @@ server.
 - `apps/api`: server startup, process-level env validation, and deployment
   entrypoints.
 - `packages/api`: Hono app creation, routes, request and response schemas,
-  use-case services, domain repositories, and API tests.
+  use-case services, domain repositories for non-auth domains, and API tests.
+- `packages/auth`: Better Auth configuration, auth policy constants, API key
+  configs, and normalized actor context helpers.
 - `packages/db`: Drizzle schema, migrations, database client, and DB-specific
   test factories.
 
@@ -19,6 +21,10 @@ should parse transport concerns and delegate to domain services.
 Do not put application-specific CRUD in `packages/db` by default. Promote a
 query into `packages/db` only when it is genuinely reusable database
 infrastructure rather than API behavior.
+
+Do not implement hand-rolled user, organization, member, session, or API key
+CRUD in `packages/api`. Those models are Better Auth-owned and should flow
+through `packages/auth`.
 
 Use `@hono/zod-openapi` for API route definitions. This keeps validation,
 runtime route behavior, and generated OpenAPI documentation tied to the same
@@ -31,8 +37,8 @@ or framework-generated HTML errors.
 ## Domain Modules
 
 Group modules around product concepts, not individual tables. For example,
-users, organizations, and memberships belong to the `identity` module because
-their use cases cross table boundaries.
+project-like resources and their collaborators should live in the same domain
+module when their use cases cross table boundaries.
 
 The expected module shape is:
 
@@ -54,3 +60,10 @@ network hop. The CLI should not import domain repositories directly.
 
 Endpoint documentation lives in `docs/api/endpoints.md`. Client and future CLI
 expectations live in `docs/api/client.md`.
+
+## Auth Boundary
+
+Better Auth is mounted at `/api/auth/*`. `packages/api` should treat it as a
+single auth boundary and should not parse `x-api-key` or session cookies
+directly. Authenticated domain routes should receive normalized context from
+`packages/auth`.

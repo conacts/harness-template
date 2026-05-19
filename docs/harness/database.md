@@ -31,11 +31,17 @@ Keep schema files in `packages/db/src/schema`. Split tables into focused files
 and re-export them from `packages/db/src/schema/index.ts` so Drizzle Kit and
 application code share the same entrypoint.
 
-The initial identity schema contains:
+The initial identity schema follows Better Auth model names:
 
-- `users`
-- `organizations`
-- `memberships`
+- `user`
+- `account`
+- `session`
+- `verification`
+- `organization`
+- `member`
+- `invitation`
+- `apikey`
 
-`memberships` joins users and organizations with a unique user-organization
-pair, giving the application a standard many-to-many organization model.
+Better Auth owns user, organization, member, session, and API key behavior.
+Application-specific tables should reference these canonical tables instead of
+creating parallel identity models.

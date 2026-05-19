@@ -30,7 +30,7 @@ describe("readHarnessRuntimeEnv", () => {
     fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
 
     expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(
-      /Missing: HARNESS_API_PORT/
+      /Missing: BETTER_AUTH_SECRET/
     )
   })
 
@@ -41,6 +41,8 @@ describe("readHarnessRuntimeEnv", () => {
     fs.writeFileSync(
       filePath,
       [
+        "BETTER_AUTH_SECRET=00000000000000000000000000000000",
+        "BETTER_AUTH_URL=http://agent-one-api.localhost:4100",
         "DATABASE_URL=postgres://localhost/example",
         "HARNESS_API_PORT=4100",
         "HARNESS_API_SERVICE_NAME=agent-one-api",
@@ -57,6 +59,8 @@ describe("readHarnessRuntimeEnv", () => {
     )
 
     expect(readHarnessRuntimeEnv(contextFor(filePath))).toEqual({
+      BETTER_AUTH_SECRET: "00000000000000000000000000000000",
+      BETTER_AUTH_URL: "http://agent-one-api.localhost:4100",
       DATABASE_URL: "postgres://localhost/example",
       HARNESS_API_PORT: "4100",
       HARNESS_API_SERVICE_NAME: "agent-one-api",
@@ -79,6 +83,8 @@ describe("readHarnessRuntimeEnv", () => {
     fs.writeFileSync(
       filePath,
       [
+        "BETTER_AUTH_SECRET=00000000000000000000000000000000",
+        "BETTER_AUTH_URL=http://agent-one-api.localhost:4100",
         "DATABASE_URL=https://example.com",
         "HARNESS_API_PORT=4100",
         "HARNESS_API_SERVICE_NAME=agent-one-api",

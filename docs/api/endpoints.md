@@ -5,17 +5,24 @@ running `pnpm runtime:setup`.
 
 ## Authentication
 
-Authentication is not implemented yet. Future CLI calls should use the running
-API rather than importing repositories directly.
+Better Auth is mounted at `/api/auth/*`. Use Better Auth client/server methods
+for user, session, organization, member, invitation, and API key workflows.
+
+API keys use Better Auth's default `x-api-key` header. Do not pass API keys in
+query strings, request bodies, cookies, or path parameters.
 
 ## OpenAPI
 
 ### GET /openapi.json
 
-Return the generated OpenAPI document.
+Return the generated OpenAPI document for first-party API routes.
 
 - **Auth**: None.
 - **Response 200**: OpenAPI 3.0 JSON document.
+
+Better Auth plugin routes are mounted at `/api/auth/*` and are not duplicated in
+this OpenAPI document. First-party protected routes use the `ApiKeyAuth`
+security scheme, which maps to the `x-api-key` request header.
 
 ## System
 
@@ -39,148 +46,25 @@ Check whether the API can reach required dependencies.
 
 ### GET /identity
 
-Describe the identity domain module that will own users, organizations, and
-memberships.
+Describe the Better Auth-backed identity boundary.
 
 - **Auth**: None.
 - **Response 200**:
-  `{ "module": "identity", "resources": ["users", "organizations", "memberships"] }`
+  `{ "module": "identity", "provider": "better-auth", "authBasePath": "/api/auth", "resources": ["user", "account", "session", "verification", "organization", "member", "invitation", "apikey"] }`
 
-### GET /identity/users
+### GET /identity/api-key/context
 
-List users.
+Return the normalized actor context for the current API key.
 
-- **Auth**: None.
-- **Response 200**: `{ "users": [IdentityUser] }`
-
-### GET /identity/users/:id
-
-Get a user by ID.
-
-- **Auth**: None.
-- **Response 200**: `{ "user": IdentityUser }`
-- **Response 404**: `{ "error": "User not found." }`
-
-### POST /identity/users
-
-Create a user.
-
-- **Auth**: None.
-- **Body**: `{ "email": "ada@example.com", "name": "Ada Lovelace" }`
-- **Response 201**: `{ "user": IdentityUser }`
-- **Response 400**: validation error.
-- **Response 409**: `{ "error": "User email already exists." }`
-
-### PATCH /identity/users/:id
-
-Update a user.
-
-- **Auth**: None.
-- **Body**: `{ "email": "ada@example.com", "name": null }`
-- **Response 200**: `{ "user": IdentityUser }`
-- **Response 400**: validation error.
-- **Response 404**: `{ "error": "User not found." }`
-- **Response 409**: `{ "error": "User email already exists." }`
-
-### DELETE /identity/users/:id
-
-Delete a user.
-
-- **Auth**: None.
-- **Response 204**: empty body.
-- **Response 404**: `{ "error": "User not found." }`
-
-### GET /identity/organizations
-
-List organizations.
-
-- **Auth**: None.
-- **Response 200**: `{ "organizations": [IdentityOrganization] }`
-
-### GET /identity/organizations/:id
-
-Get an organization by ID.
-
-- **Auth**: None.
-- **Response 200**: `{ "organization": IdentityOrganization }`
-- **Response 404**: `{ "error": "Organization not found." }`
-
-### POST /identity/organizations
-
-Create an organization.
-
-- **Auth**: None.
-- **Body**: `{ "name": "Analytical Engines", "slug": "analytical-engines" }`
-- **Response 201**: `{ "organization": IdentityOrganization }`
-- **Response 400**: validation error.
-- **Response 409**: `{ "error": "Organization slug already exists." }`
-
-### PATCH /identity/organizations/:id
-
-Update an organization.
-
-- **Auth**: None.
-- **Body**: `{ "name": "Difference Society", "slug": "difference-society" }`
-- **Response 200**: `{ "organization": IdentityOrganization }`
-- **Response 400**: validation error.
-- **Response 404**: `{ "error": "Organization not found." }`
-- **Response 409**: `{ "error": "Organization slug already exists." }`
-
-### DELETE /identity/organizations/:id
-
-Delete an organization.
-
-- **Auth**: None.
-- **Response 204**: empty body.
-- **Response 404**: `{ "error": "Organization not found." }`
-
-### GET /identity/memberships
-
-List memberships.
-
-- **Auth**: None.
-- **Response 200**: `{ "memberships": [IdentityMembership] }`
-
-### GET /identity/memberships/:id
-
-Get a membership by ID.
-
-- **Auth**: None.
-- **Response 200**: `{ "membership": IdentityMembership }`
-- **Response 404**: `{ "error": "Membership not found." }`
-
-### POST /identity/memberships
-
-Create a membership.
-
-- **Auth**: None.
-- **Body**:
-  `{ "userId": "<uuid>", "organizationId": "<uuid>", "role": "member" }`
-- **Response 201**: `{ "membership": IdentityMembership }`
-- **Response 400**: validation error or missing referenced user/organization.
-- **Response 409**: `{ "error": "Membership already exists." }`
-
-### PATCH /identity/memberships/:id
-
-Update a membership role.
-
-- **Auth**: None.
-- **Body**: `{ "role": "owner" }`
-- **Response 200**: `{ "membership": IdentityMembership }`
-- **Response 400**: validation error.
-- **Response 404**: `{ "error": "Membership not found." }`
-
-### DELETE /identity/memberships/:id
-
-Delete a membership.
-
-- **Auth**: None.
-- **Response 204**: empty body.
-- **Response 404**: `{ "error": "Membership not found." }`
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**:
+  `{ "actorType": "api_key", "apiKeyId": "...", "configId": "org_test", "environment": "test", "organizationId": "...", "permissions": { "organization": ["read"] } }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
 
 ## Error Format
 
-All API errors return JSON.
+First-party API errors return JSON.
 
 ```json
 {

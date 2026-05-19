@@ -7,6 +7,8 @@ import { type HarnessContext } from "./context.js"
 import { type EnvRecord, parseEnvFile } from "./env.js"
 
 export const REQUIRED_RUNTIME_ENV_KEYS = [
+  "BETTER_AUTH_SECRET",
+  "BETTER_AUTH_URL",
   "DATABASE_URL",
   "HARNESS_API_PORT",
   "HARNESS_API_SERVICE_NAME",
@@ -46,6 +48,8 @@ const postgresUrlSchema = z
 export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
   return createEnv({
     server: {
+      BETTER_AUTH_SECRET: z.string().min(32),
+      BETTER_AUTH_URL: z.string().url(),
       DATABASE_URL: postgresUrlSchema,
       HARNESS_API_PORT: portSchema,
       HARNESS_API_SERVICE_NAME: z.string().min(1),
@@ -60,6 +64,8 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
       PORT: portSchema,
     },
     runtimeEnvStrict: {
+      BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
+      BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
       DATABASE_URL: runtimeEnv.DATABASE_URL,
       HARNESS_API_PORT: runtimeEnv.HARNESS_API_PORT,
       HARNESS_API_SERVICE_NAME: runtimeEnv.HARNESS_API_SERVICE_NAME,

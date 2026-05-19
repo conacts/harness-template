@@ -11,9 +11,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    browser, auth, cookie, or resource provisioning behavior.
 4. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-5. `docs/harness/testing.md` before adding or changing tests.
-6. `docs/harness/environment.md` before adding environment variables.
-7. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+5. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+   Auth plugin behavior.
+6. `docs/harness/testing.md` before adding or changing tests.
+7. `docs/harness/environment.md` before adding environment variables.
+8. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 
@@ -40,6 +42,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   unit test runner without first documenting the reason.
 - Keep API domain behavior in `packages/api`. `apps/api` should stay a thin
   process shell for environment validation and server startup.
+- Keep Better Auth configuration and auth policy in `packages/auth`. Do not
+  parse API key headers or session cookies in downstream packages.
 - Keep Drizzle schema, migrations, and database client code inside
   `packages/db`.
 - Treat `../coldets-v2` as a reference implementation, not as the template
