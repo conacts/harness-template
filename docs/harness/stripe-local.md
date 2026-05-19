@@ -67,6 +67,18 @@ need customers, products, prices, checkout sessions, payment intents, and
 webhook delivery without touching Stripe's sandbox. Treat that as a later
 harness capability, not the default path for the first payment integration.
 
+`vercel-labs/emulate` is the right family of tool for this repository: it is
+stateful local API emulation for no-network and CI workflows, supports CLI and
+programmatic startup, and has portless support that fits the harness model.
+However, its public README currently advertises Vercel, GitHub, Google, Slack,
+Apple, Microsoft, and AWS services, not Stripe. Verify Stripe support before
+designing around it.
+
 Default to Stripe sandbox plus Stripe CLI forwarding first. Add an emulator
 app/service only after we have real payment flows and repeated local tests that
 are too slow, flaky, or expensive to run against the sandbox.
+
+If we adopt a Stripe emulator later, keep it behind an explicit script such as
+`pnpm payments:emulate` or a harness-managed service. It should not replace
+Stripe sandbox behavior in `pnpm dev` until we can prove it is compatible with
+the Stripe SDK, webhook signatures, and the checkout flow we actually use.
