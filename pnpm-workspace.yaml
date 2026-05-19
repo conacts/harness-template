@@ -1,6 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+# TypeScript is intentionally pinned to 5.9.3 in package manifests even though
+# 6.x is available. Keep it there until TypeScript 6 is within the peer ranges
+# for openapi-typescript and the dev3000 dependency tree.
 allowBuilds:
   "@d3k/darwin-arm64": true
   agent-browser: true
