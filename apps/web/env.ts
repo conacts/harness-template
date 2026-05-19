@@ -1,4 +1,5 @@
 import { createAnalyticsEnv } from "@repo/analytics/env"
+import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -19,6 +20,15 @@ const postgresUrlSchema = z
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "Expected a Postgres connection string.",
   })
+
+const apiUrl = resolveRelatedProjectUrl({
+  fallbackUrl: process.env.NEXT_PUBLIC_API_URL,
+  projectName: process.env.VERCEL_API_PROJECT_NAME ?? "harness-template-api",
+})
+const webUrl = resolveVercelSelfUrl({
+  env: process.env,
+  fallbackUrl: process.env.NEXT_PUBLIC_WEB_URL,
+})
 
 export const env = createEnv({
   extends: [createAnalyticsEnv()],
@@ -41,7 +51,10 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },
-  client: {},
+  client: {
+    NEXT_PUBLIC_API_URL: z.string().url(),
+    NEXT_PUBLIC_WEB_URL: z.string().url(),
+  },
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
@@ -58,6 +71,8 @@ export const env = createEnv({
     HARNESS_DATABASE_NAME: process.env.HARNESS_DATABASE_NAME,
     HARNESS_STATE_DIR: process.env.HARNESS_STATE_DIR,
     HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
+    NEXT_PUBLIC_API_URL: apiUrl,
+    NEXT_PUBLIC_WEB_URL: webUrl,
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,
   },

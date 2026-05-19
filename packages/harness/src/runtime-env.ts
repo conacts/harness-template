@@ -34,6 +34,8 @@ export const REQUIRED_RUNTIME_ENV_KEYS = [
   "HARNESS_STUDIO_URL",
   "HARNESS_STATE_DIR",
   "HARNESS_WORKSPACE",
+  "NEXT_PUBLIC_API_URL",
+  "NEXT_PUBLIC_WEB_URL",
 ] as const
 
 const portSchema = z.string().refine(
@@ -84,6 +86,8 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
       HARNESS_STUDIO_URL: z.string().url(),
       HARNESS_STATE_DIR: z.string().min(1),
       HARNESS_WORKSPACE: z.string().min(1),
+      NEXT_PUBLIC_API_URL: z.string().url(),
+      NEXT_PUBLIC_WEB_URL: z.string().url(),
     },
     runtimeEnvStrict: {
       BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
@@ -113,6 +117,8 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
       HARNESS_STUDIO_URL: runtimeEnv.HARNESS_STUDIO_URL,
       HARNESS_STATE_DIR: runtimeEnv.HARNESS_STATE_DIR,
       HARNESS_WORKSPACE: runtimeEnv.HARNESS_WORKSPACE,
+      NEXT_PUBLIC_API_URL: runtimeEnv.NEXT_PUBLIC_API_URL,
+      NEXT_PUBLIC_WEB_URL: runtimeEnv.NEXT_PUBLIC_WEB_URL,
     },
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {

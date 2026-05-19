@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@repo/analytics": "workspace:*",
+    "@repo/deployment": "workspace:*",
     "@repo/seo": "workspace:*",
     "@repo/ui": "workspace:*",
     "@t3-oss/env-nextjs": "^0.13.11",

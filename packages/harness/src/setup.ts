@@ -61,6 +61,8 @@ export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupR
       HARNESS_STUDIO_URL: context.resources.studioUrl,
       HARNESS_STATE_DIR: context.paths.stateDir,
       HARNESS_WORKSPACE: context.workspace.slug,
+      NEXT_PUBLIC_API_URL: context.resources.apiUrl,
+      NEXT_PUBLIC_WEB_URL: context.resources.appUrl,
     })
   )
   fs.writeFileSync(

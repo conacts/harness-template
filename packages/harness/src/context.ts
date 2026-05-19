@@ -92,6 +92,8 @@ export async function resolveHarnessContext(options: {
     HARNESS_STUDIO_URL: resources.studioUrl,
     HARNESS_STATE_DIR: stateDir,
     HARNESS_WORKSPACE: workspaceSlug,
+    NEXT_PUBLIC_API_URL: resources.apiUrl,
+    NEXT_PUBLIC_WEB_URL: resources.appUrl,
   }
   const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
 

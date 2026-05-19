@@ -64,6 +64,8 @@ describe("readHarnessRuntimeEnv", () => {
         "HARNESS_STUDIO_URL=https://studio.agent-one.localhost",
         "HARNESS_STATE_DIR=/tmp/harness",
         "HARNESS_WORKSPACE=agent-one",
+        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost",
+        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost",
       ].join("\n")
     )
 
@@ -95,6 +97,8 @@ describe("readHarnessRuntimeEnv", () => {
       HARNESS_STUDIO_URL: "https://studio.agent-one.localhost",
       HARNESS_STATE_DIR: "/tmp/harness",
       HARNESS_WORKSPACE: "agent-one",
+      NEXT_PUBLIC_API_URL: "https://api.agent-one.localhost",
+      NEXT_PUBLIC_WEB_URL: "https://web.agent-one.localhost",
     })
   })
 
@@ -132,6 +136,8 @@ describe("readHarnessRuntimeEnv", () => {
         "HARNESS_STUDIO_URL=https://studio.agent-one.localhost",
         "HARNESS_STATE_DIR=/tmp/harness",
         "HARNESS_WORKSPACE=agent-one",
+        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost",
+        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost",
       ].join("\n")
     )
 

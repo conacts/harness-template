@@ -132,16 +132,28 @@ async function main(): Promise<void> {
       cwd: process.cwd(),
     })
     const runtimeEnv = readHarnessRuntimeEnv(context)
+    const isVercelRuntime = Boolean(
+      process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.VERCEL_RELATED_PROJECTS ||
+      process.env.VERCEL_URL
+    )
+    const childEnv = isVercelRuntime
+      ? {
+          ...runtimeEnv,
+          ...process.env,
+        }
+      : {
+          ...process.env,
+          ...runtimeEnv,
+        }
     const binary = commandArgs[0]
     const binaryArgs = commandArgs.slice(1)
 
     await new Promise<void>((resolve, reject) => {
       const child = spawn(binary, binaryArgs, {
         cwd: context.repoRoot,
-        env: {
-          ...process.env,
-          ...runtimeEnv,
-        },
+        env: childEnv,
         shell: process.platform === "win32",
         stdio: "inherit",
       })

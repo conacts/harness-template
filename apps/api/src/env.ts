@@ -1,3 +1,4 @@
+import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
@@ -19,6 +20,15 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
+const apiUrl = resolveVercelSelfUrl({
+  env: process.env,
+  fallbackUrl: process.env.NEXT_PUBLIC_API_URL ?? process.env.BETTER_AUTH_URL,
+})
+const webUrl = resolveRelatedProjectUrl({
+  fallbackUrl: process.env.NEXT_PUBLIC_WEB_URL,
+  projectName: process.env.VERCEL_WEB_PROJECT_NAME ?? "harness-template-web",
+})
+
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
@@ -30,12 +40,14 @@ export const env = createEnv({
     HARNESS_API_SERVICE_NAME: z.string().min(1),
     HARNESS_API_URL: z.string().url(),
     HARNESS_WORKSPACE: z.string().min(1),
+    NEXT_PUBLIC_API_URL: z.string().url(),
+    NEXT_PUBLIC_WEB_URL: z.string().url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },
   runtimeEnvStrict: {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? apiUrl,
     DATABASE_URL: process.env.DATABASE_URL,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
     HARNESS_API_HOST: process.env.HARNESS_API_HOST,
@@ -43,6 +55,8 @@ export const env = createEnv({
     HARNESS_API_SERVICE_NAME: process.env.HARNESS_API_SERVICE_NAME,
     HARNESS_API_URL: process.env.HARNESS_API_URL,
     HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
+    NEXT_PUBLIC_API_URL: apiUrl,
+    NEXT_PUBLIC_WEB_URL: webUrl,
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,
   },
@@ -61,3 +75,15 @@ export const env = createEnv({
     )
   },
 })
+
+if (env.BETTER_AUTH_URL !== env.NEXT_PUBLIC_API_URL) {
+  throw new Error(
+    [
+      "Invalid API environment.",
+      "BETTER_AUTH_URL must match NEXT_PUBLIC_API_URL.",
+      `BETTER_AUTH_URL=${env.BETTER_AUTH_URL}`,
+      `NEXT_PUBLIC_API_URL=${env.NEXT_PUBLIC_API_URL}`,
+      "Set both values in Vercel or regenerate local harness env with `pnpm runtime:setup`.",
+    ].join("\n")
+  )
+}

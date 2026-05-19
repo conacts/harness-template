@@ -45,8 +45,10 @@ worktree.
 | `HARNESS_POSTGRES_URL`                  | Root harness bootstrap | `.env.example`          | Base server URL used to derive per-worktree databases.                        |
 | `HARNESS_WORKSPACE`                     | Root harness bootstrap | `.env.example`          | Optional override; otherwise derived from the worktree path.                  |
 | `DATABASE_URL`                          | Harness or API project | `apps/api/.env.example` | Per-worktree local URL from harness; Vercel deployment URL from Neon.         |
-| `BETTER_AUTH_URL`                       | Harness or API project | `apps/api/.env.example` | Derived locally from the API service URL; explicit in API deployment env.     |
+| `BETTER_AUTH_URL`                       | Harness or API project | `apps/api/.env.example` | Derived locally from the API service URL; explicit fallback in deployment.    |
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
+| `NEXT_PUBLIC_API_URL`                   | Harness or apps        | app `.env.example`      | Explicit API origin fallback; related projects can provide deployment URLs.   |
+| `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit web origin fallback; related projects can provide deployment URLs.   |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
 | `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
@@ -62,10 +64,16 @@ contracts, but they are not the primary place for local runtime values.
 Provider-backed deployment values should match the Vercel Marketplace names in
 [`vercel-marketplace.md`](./vercel-marketplace.md).
 
-When the same provider value is needed by more than one Vercel project, make it
-a Vercel Shared Environment Variable and link it to the relevant app projects.
-Do not hand-copy duplicate project-level variables unless a project needs an
-intentional override.
+When the same provider value is needed by more than one Vercel project, prefer
+provider integrations or Vercel related-project metadata over hand-copying
+values. Use Shared Environment Variables only for stable hand-authored values
+that really should update across projects together.
+
+Cross-project URLs are resolved in two layers. Local harness setup writes
+explicit URL values. Vercel deployments use related-project metadata when it is
+available and fall back to explicit URL env vars when it is not. Application
+code should not infer a sibling project URL from its own `VERCEL_URL`;
+`VERCEL_URL` only describes the current deployment.
 
 Vercel project env pulls should target the owning app directory:
 

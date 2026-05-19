@@ -22,6 +22,13 @@ project root, so the project build command can stay:
 turbo build
 ```
 
+The API app keeps two entrypoints:
+
+```txt
+apps/api/src/server.ts       Vercel Hono entrypoint; default-exports the Hono app.
+apps/api/src/local-server.ts Local Node runner for pnpm dev and pnpm start.
+```
+
 Remote Turbo cache is linked from the repository root:
 
 ```bash
@@ -80,7 +87,6 @@ Required for Preview and Production:
 ```txt
 DATABASE_URL
 BETTER_AUTH_SECRET
-BETTER_AUTH_URL
 ```
 
 Provider values:
@@ -101,8 +107,21 @@ of Development unless doing an explicit cloud-parity check.
 characters. Set it in Preview and Production. Keep it out of Development so the
 local harness can generate worktree-specific values.
 
-`BETTER_AUTH_URL` should point at the deployed API origin for each deployment
-environment. Keep it out of Development for normal harness work.
+`BETTER_AUTH_URL` should point at the deployed API origin for stable
+environments. Keep it out of Development for normal harness work. When
+`BETTER_AUTH_URL` is not provided on Vercel, the API app falls back to its own
+`VERCEL_URL`.
+
+The API project also accepts the URL fallback contract:
+
+```txt
+NEXT_PUBLIC_API_URL=https://api.example.com
+NEXT_PUBLIC_WEB_URL=https://app.example.com
+```
+
+`BETTER_AUTH_URL` must match the resolved API URL. Set both explicitly for
+stable Production or Staging domains. For branch previews, omit both values and
+let Vercel provide the API deployment URL through `VERCEL_URL`.
 
 Example sender values for a verified `example.com` domain:
 
@@ -119,6 +138,8 @@ Replace `example.com` with the product's verified Resend sending domain.
 The web project owns browser-facing values:
 
 ```txt
+NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_WEB_URL
 NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
 NEXT_PUBLIC_POSTHOG_HOST
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
@@ -128,16 +149,84 @@ NEXT_PUBLIC_GA_MEASUREMENT_ID
 PostHog can stay Preview and Production only. If local capture is desired,
 enable the PostHog variables for Development and run `pnpm vercel:env:pull:web`.
 
-The web project will also need an explicit API URL once deployed web-to-api
-traffic is implemented. `VERCEL_URL` only points to the current project, so the
-web app cannot discover the API project from its own Vercel system variables.
-Use an app-owned variable such as `NEXT_PUBLIC_API_URL` when that wiring lands.
+`VERCEL_URL` only points to the current project, so the web app cannot discover
+the API project from its own Vercel system variables. This repository uses
+Vercel related projects to discover the API project on Vercel and
+`NEXT_PUBLIC_API_URL` as the fallback URL elsewhere.
+
+## Related Projects
+
+Vercel related projects are the preferred cross-project URL mechanism for this
+monorepo. They let the web project discover the matching API deployment for
+Production, custom environments, and branch previews without buying or assigning
+a custom domain for each deployment.
+
+Current related project config:
+
+```txt
+apps/web/vercel.json -> harness-template-api
+apps/api/vercel.json -> harness-template-web
+```
+
+Each file stores the sibling Vercel project ID. If these Vercel projects are
+recreated, update the IDs from the new app-local `.vercel/project.json` files.
+
+URL resolution is intentionally simple:
+
+```txt
+apps/web NEXT_PUBLIC_API_URL -> related API project URL, else NEXT_PUBLIC_API_URL
+apps/web NEXT_PUBLIC_WEB_URL -> NEXT_PUBLIC_WEB_URL, else VERCEL_URL
+
+apps/api BETTER_AUTH_URL     -> BETTER_AUTH_URL, else resolved API URL
+apps/api NEXT_PUBLIC_API_URL -> NEXT_PUBLIC_API_URL, else BETTER_AUTH_URL, else VERCEL_URL
+apps/api NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_URL
+```
+
+Use explicit URL env vars for stable custom domains. Use related projects for
+branch-paired previews.
 
 ## Shared Variables
 
 Use Vercel Shared Environment Variables for hand-authored values this
 repository owns. Do not assume Marketplace integration-created variables can be
 shared.
+
+Potential shared candidates for stable environments:
+
+```txt
+NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_WEB_URL
+```
+
+These are fallbacks now, not the primary branch-preview mechanism. Do not use
+shared env vars to model per-branch URLs.
+
+The standard `vercel env` CLI is enough for project-level variables. Run it
+from the owning app directory through the root scripts:
+
+```bash
+pnpm --dir apps/web exec vercel env add NEXT_PUBLIC_API_URL production
+pnpm --dir apps/web exec vercel env add NEXT_PUBLIC_WEB_URL production
+pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_API_URL production
+pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_WEB_URL production
+pnpm --dir apps/api exec vercel env add BETTER_AUTH_URL production
+pnpm --dir apps/api exec vercel env add BETTER_AUTH_SECRET production
+```
+
+Repeat for `preview` only when every Preview deployment should target a stable
+staging URL instead of the related API branch URL. For non-secret values,
+piping is acceptable:
+
+```bash
+printf '%s' 'https://api.example.com' | pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_API_URL production
+```
+
+Do not pipe secrets in shell history. Add `BETTER_AUTH_SECRET` interactively or
+through the Vercel dashboard as a sensitive variable.
+
+Use the Vercel dashboard or Vercel API/SDK for team-level Shared Environment
+Variables. Shared variables can be useful for stable URLs, but Vercel
+related-project metadata is the cleaner answer for branch-paired deployments.
 
 If a provider integration creates the same variable on multiple projects, treat
 those as project-local provider outputs. Create a manual shared alias only when
@@ -169,6 +258,4 @@ pnpm openapi:check
 
 - Verify the Hono API app has the correct Vercel deployment adapter and routing
   shape before relying on Vercel API deployments.
-- Add the explicit web-to-api URL contract once deployed web traffic calls the
-  API project.
 - Add Stripe webhook env only when a webhook route exists.

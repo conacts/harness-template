@@ -90,6 +90,9 @@ Current guidance for the `apps/web` and `apps/api` split:
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`  | No      | `apps/web`              | Integration-created public capture token. API only needs it if server-side capture exists. |
 | `NEXT_PUBLIC_POSTHOG_HOST`           | No      | `apps/web`              | Integration-created public PostHog host.                                                   |
 | `DATABASE_URL`                       | No      | `apps/api`              | Integration-created. Keep deployment DB scoped to the API project.                         |
+| `NEXT_PUBLIC_API_URL`                | Maybe   | `apps/web`, `apps/api`  | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews.      |
+| `NEXT_PUBLIC_WEB_URL`                | Maybe   | `apps/web`, `apps/api`  | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews.      |
+| `BETTER_AUTH_URL`                    | Maybe   | `apps/api`              | Stable API origin fallback. If omitted on Vercel, the API app falls back to `VERCEL_URL`.  |
 | `BLOB_READ_WRITE_TOKEN`              | No      | `apps/api`              | Integration-created. Server-side storage writes should stay off the browser project.       |
 | `RESEND_API_KEY`                     | No      | `apps/api`              | Provider secret. Server-side email delivery belongs to the API project.                    |
 | `RESEND_FROM`                        | Maybe   | `apps/api`              | Hand-authored sender. Can be shared only if multiple projects send from the same address.  |

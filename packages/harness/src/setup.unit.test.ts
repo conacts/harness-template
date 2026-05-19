@@ -41,6 +41,12 @@ describe("writeHarnessRuntimeFiles", () => {
       "HARNESS_APP_URL=https://web.agent-one.localhost"
     )
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost"
+    )
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost"
+    )
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
       "HARNESS_EMAIL_URL=https://email.agent-one.localhost"
     )
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(

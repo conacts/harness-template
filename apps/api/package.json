@@ -6,11 +6,11 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api dev:server'",
-    "dev:server": "tsx watch src/server.ts",
+    "dev:server": "tsx watch src/local-server.ts",
     "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_API_SERVICE_NAME\" --force -- pnpm --filter api dev:server'",
     "build": "tsc -p tsconfig.build.json",
     "start": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api start:node'",
-    "start:node": "env NODE_ENV=production node --conditions=production dist/server.js",
+    "start:node": "env NODE_ENV=production node --conditions=production dist/local-server.js",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
@@ -23,6 +23,7 @@
   "dependencies": {
     "@hono/node-server": "^2.0.3",
     "@repo/api": "workspace:*",
+    "@repo/deployment": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "zod": "^4.4.3"
   },
