@@ -53,6 +53,7 @@
   "dependencies": {
     "@repo/deployment": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
+    "better-result": "^2.9.2",
     "pg": "^8.21.0",
     "zod": "^4.4.3"
   }

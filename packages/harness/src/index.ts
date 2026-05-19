@@ -1,7 +1,11 @@
 export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
 export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
-export { setupCodexConfig } from "./codex-setup.js"
-export type { CodexSetupOptions, CodexSetupResult } from "./codex-setup.js"
+export { setupCodexConfig, setupCodexConfigResult } from "./codex-setup.js"
+export type {
+  CodexSetupOperationResult,
+  CodexSetupOptions,
+  CodexSetupResult,
+} from "./codex-setup.js"
 export { resolveHarnessContext } from "./context.js"
 export type { HarnessContext } from "./context.js"
 export {
@@ -48,8 +52,20 @@ export type {
   HarnessServiceResourceMap,
   HarnessServiceResources,
 } from "./resources.js"
-export { assertLocalPostgresUrl, buildPostgresMcpCommand, runMcpCommand } from "./mcp.js"
-export type { McpCommand } from "./mcp.js"
+export {
+  assertLocalPostgresUrl,
+  assertLocalPostgresUrlResult,
+  buildPostgresMcpCommand,
+  buildPostgresMcpCommandResult,
+  runMcpCommand,
+  runMcpCommandResult,
+} from "./mcp.js"
+export type {
+  McpCommand,
+  McpProcessResult,
+  McpProcessRunResult,
+  PostgresMcpCommandResult,
+} from "./mcp.js"
 export {
   createHarnessRuntimeEnvRecord,
   createHarnessRuntimeEnv,
@@ -58,6 +74,24 @@ export {
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
-export { writeHarnessRuntimeFiles } from "./setup.js"
-export type { HarnessSetupResult } from "./setup.js"
+export { writeHarnessRuntimeFiles, writeHarnessRuntimeFilesResult } from "./setup.js"
+export type { HarnessSetupOperationResult, HarnessSetupResult } from "./setup.js"
+export {
+  CodexExampleConfigMissingError,
+  HarnessChildProcessError,
+  HarnessCommandError,
+  HarnessFileSystemError,
+  HarnessProcessKillError,
+  HarnessUsageError,
+  PostgresMcpDatabaseUrlInvalidError,
+  PostgresMcpDatabaseUrlMissingError,
+  PostgresMcpRemoteDatabaseUrlError,
+} from "./errors.js"
+export type {
+  CleanupDevProcessesError,
+  CodexSetupError,
+  HarnessCliError,
+  HarnessSetupError,
+  PostgresMcpError,
+} from "./errors.js"
 export { resolveWorkspaceSlug, slugify, stableHash, stableHashNumber } from "./workspace.js"

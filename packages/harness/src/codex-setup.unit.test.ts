@@ -2,9 +2,11 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+import { Result } from "better-result"
 import { describe, expect, it } from "vitest"
 
-import { setupCodexConfig } from "./codex-setup.js"
+import { setupCodexConfig, setupCodexConfigResult } from "./codex-setup.js"
+import { CodexExampleConfigMissingError } from "./errors.js"
 
 describe("setupCodexConfig", () => {
   it("copies the tracked example config to a local Codex config", () => {
@@ -40,6 +42,20 @@ describe("setupCodexConfig", () => {
 
     expect(overwritten.created).toBe(true)
     expect(fs.readFileSync(targetPath, "utf8")).toBe("example\n")
+  })
+
+  it("returns a typed error when the tracked example config is missing", () => {
+    const repoRoot = createTempRepo()
+    const result = setupCodexConfigResult({ repoRoot })
+
+    expect(Result.isError(result)).toBe(true)
+
+    if (!Result.isError(result)) {
+      throw new Error("Expected setupCodexConfigResult to fail.")
+    }
+
+    expect(result.error).toBeInstanceOf(CodexExampleConfigMissingError)
+    expect(result.error.message).toContain("Codex example config is missing:")
   })
 })
 

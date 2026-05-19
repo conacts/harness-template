@@ -24,7 +24,7 @@
     "gen": "turbo gen",
     "format:check": "oxfmt --check",
     "format:staged": "lint-staged",
-    "harness": "pnpm --filter @repo/harness exec tsx src/cli.ts",
+    "harness": "pnpm --dir packages/harness exec tsx src/cli.ts",
     "lefthook:install": "lefthook install",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",

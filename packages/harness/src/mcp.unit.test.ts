@@ -1,6 +1,12 @@
+import { Result } from "better-result"
 import { describe, expect, it } from "vitest"
 
-import { assertLocalPostgresUrl, buildPostgresMcpCommand } from "./mcp.js"
+import { PostgresMcpDatabaseUrlMissingError, PostgresMcpRemoteDatabaseUrlError } from "./errors.js"
+import {
+  assertLocalPostgresUrl,
+  buildPostgresMcpCommand,
+  buildPostgresMcpCommandResult,
+} from "./mcp.js"
 
 describe("buildPostgresMcpCommand", () => {
   it("starts the read-only Postgres MCP server with the local worktree database URL", () => {
@@ -22,6 +28,30 @@ describe("buildPostgresMcpCommand", () => {
     expect(() =>
       assertLocalPostgresUrl("postgres://user:password@example.neon.tech:5432/production")
     ).toThrow("Postgres MCP is local-only.")
+  })
+
+  it("returns typed errors for missing and remote database URLs", () => {
+    const missing = buildPostgresMcpCommandResult({})
+
+    expect(Result.isError(missing)).toBe(true)
+
+    if (!Result.isError(missing)) {
+      throw new Error("Expected missing DATABASE_URL to fail.")
+    }
+
+    expect(missing.error).toBeInstanceOf(PostgresMcpDatabaseUrlMissingError)
+
+    const remote = buildPostgresMcpCommandResult({
+      DATABASE_URL: "postgres://user:password@example.neon.tech:5432/production",
+    })
+
+    expect(Result.isError(remote)).toBe(true)
+
+    if (!Result.isError(remote)) {
+      throw new Error("Expected remote DATABASE_URL to fail.")
+    }
+
+    expect(remote.error).toBeInstanceOf(PostgresMcpRemoteDatabaseUrlError)
   })
 
   it("accepts loopback and host Docker database hosts", () => {

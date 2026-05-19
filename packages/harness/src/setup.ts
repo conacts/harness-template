@@ -1,8 +1,11 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { Result, type Result as ResultType } from "better-result"
+
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
+import { HarnessFileSystemError, type HarnessSetupError } from "./errors.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
@@ -28,7 +31,32 @@ export type HarnessSetupResult = {
   }
 }
 
+export type HarnessSetupOperationResult = ResultType<HarnessSetupResult, HarnessSetupError>
+
+export function writeHarnessRuntimeFilesResult(
+  context: HarnessContext
+): HarnessSetupOperationResult {
+  return Result.try({
+    try: () => writeHarnessRuntimeFilesUnchecked(context),
+    catch: (cause) =>
+      new HarnessFileSystemError({
+        cause,
+        operation: "Writing harness runtime files",
+      }),
+  })
+}
+
 export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupResult {
+  const result = writeHarnessRuntimeFilesResult(context)
+
+  if (Result.isError(result)) {
+    throw result.error
+  }
+
+  return result.value
+}
+
+function writeHarnessRuntimeFilesUnchecked(context: HarnessContext): HarnessSetupResult {
   fs.mkdirSync(context.paths.stateDir, { recursive: true })
   fs.mkdirSync(context.paths.browserProfile, { recursive: true })
   fs.mkdirSync(path.dirname(context.paths.resolvedEnv), { recursive: true })

@@ -1,6 +1,9 @@
 import { execFileSync } from "node:child_process"
 
+import { Result, type Result as ResultType } from "better-result"
+
 import { type HarnessContext } from "./context.js"
+import { HarnessProcessKillError, type CleanupDevProcessesError } from "./errors.js"
 import { HARNESS_SERVICE_KEYS } from "./resources.js"
 
 export type DevProcessMatch = {
@@ -13,7 +16,14 @@ export type CleanupDevProcessesResult = {
   killed: DevProcessMatch[]
 }
 
-export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevProcessesResult {
+export type CleanupDevProcessesOperationResult = ResultType<
+  CleanupDevProcessesResult,
+  CleanupDevProcessesError
+>
+
+export function cleanupHarnessDevProcessesResult(
+  context: HarnessContext
+): CleanupDevProcessesOperationResult {
   const serviceNames = HARNESS_SERVICE_KEYS.map(
     (serviceKey) => context.resources.services[serviceKey].serviceName
   )
@@ -43,16 +53,26 @@ export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevP
           : undefined
 
       if (code !== "ESRCH") {
-        throw error
+        return Result.err(new HarnessProcessKillError({ cause: error, pid: processMatch.pid }))
       }
     }
   }
 
   prunePortlessState(context.repoRoot)
 
-  return {
+  return Result.ok({
     killed: processes,
+  })
+}
+
+export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevProcessesResult {
+  const result = cleanupHarnessDevProcessesResult(context)
+
+  if (Result.isError(result)) {
+    throw result.error
   }
+
+  return result.value
 }
 
 export function findHarnessPortListenerProcesses(options: {
