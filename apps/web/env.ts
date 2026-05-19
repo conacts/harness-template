@@ -1,3 +1,4 @@
+import { createAnalyticsEnv } from "@repo/analytics/env"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -20,6 +21,7 @@ const postgresUrlSchema = z
   })
 
 export const env = createEnv({
+  extends: [createAnalyticsEnv()],
   server: {
     DATABASE_URL: postgresUrlSchema,
     HARNESS_API_DIRECT_URL: z.string().url(),

@@ -1,5 +1,9 @@
 # Environment Standard
 
+The detailed ownership model lives in
+[`env-contract.md`](./env-contract.md). This file summarizes the day-to-day
+rules.
+
 Use T3 Env for typed environment variable contracts.
 
 ## Rules
@@ -28,16 +32,25 @@ Use T3 Env for typed environment variable contracts.
   before sending email.
 - `packages/storage/src/env.ts` validates optional Vercel Blob configuration
   before storage writes.
+- `packages/analytics/src/env.ts` validates optional PostHog and Google
+  Analytics configuration before analytics initialization.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
 
 ## Example Files
 
-- `.env.example` documents machine-local root overrides. Copy it to
-  `.env.local` before first setup when a machine needs non-default values.
-- Package-level `.env.example` files document provider-specific variables owned
-  by that package.
+- `.env.example` documents machine-local root harness/bootstrap overrides only.
+  Copy it to `.env.local` before first setup when a machine needs non-default
+  harness values.
+- Every app under `apps/*` should keep an `.env.example` file, even when that
+  file only states that the app has no hand-authored variables yet. This mirrors
+  the Next Forge convention that deployable apps are the obvious place to look
+  for app runtime configuration.
+- App `.env.example` files are the source of truth for values developers may
+  place in app `.env.local` files.
+- Package-level `.env.example` files are reference-only. They document package
+  contracts, but app runtime values belong in app `.env.local` files.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,

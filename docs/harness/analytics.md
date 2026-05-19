@@ -1,0 +1,49 @@
+# Analytics
+
+The analytics package follows the Next Forge pattern while keeping env contracts
+in `env.ts`.
+
+## Package
+
+- `@repo/analytics` exports the browser PostHog singleton as `analytics`.
+- `@repo/analytics/instrumentation-client` initializes PostHog from
+  `apps/web/instrumentation-client.ts`.
+- `@repo/analytics/provider` wraps the web app with Vercel Web Analytics and
+  optional Google Analytics.
+- `@repo/analytics/server` exports the optional PostHog Node client for
+  server-side event capture.
+- `@repo/analytics/next-config` exports PostHog rewrite helpers for the web
+  app's reverse proxy.
+
+## Env
+
+PostHog and Google Analytics are optional. If `NEXT_PUBLIC_POSTHOG_TOKEN` is not
+set, client and server PostHog initialization are skipped.
+
+The web app owns the runtime values. Put local values in
+`apps/web/.env.local`, using `apps/web/.env.example` as the human-facing
+example. `packages/analytics/.env.example` is reference-only because the package
+owns validation, not deployment/runtime configuration.
+
+```env
+NEXT_PUBLIC_POSTHOG_TOKEN=phc_*****
+NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
+NEXT_PUBLIC_POSTHOG_PROXY_PATH=/ingest
+NEXT_PUBLIC_POSTHOG_UI_HOST=https://us.posthog.com
+NEXT_PUBLIC_GA_MEASUREMENT_ID=
+```
+
+`NEXT_PUBLIC_POSTHOG_TOKEN` is validated as a PostHog project token and must
+start with `phc_`.
+
+The web app uses `/ingest` as a PostHog reverse proxy path. The client SDK sends
+browser traffic to that relative path, and `apps/web/next.config.ts` rewrites it
+to the correct PostHog region. The rewrite region is inferred from
+`NEXT_PUBLIC_POSTHOG_HOST`; set `NEXT_PUBLIC_POSTHOG_UI_HOST` only when the
+default `https://us.posthog.com` or `https://eu.posthog.com` app URL is not
+correct.
+
+Server-side analytics uses `NEXT_PUBLIC_POSTHOG_HOST` directly and configures
+`flushAt: 1` and `flushInterval: 0` so short-lived server processes do not leave
+events batched in memory. Always call `await analytics?.shutdown()` after
+server-side capture work that must be flushed before process exit.

@@ -29,6 +29,9 @@ tools automatically.
 - dev3000/d3k for unified local server, browser, network, and screenshot
   telemetry
 - Vercel CLI for deployment and env inspection
+- PostHog CLI or PostHog MCP for analytics inspection, SQL queries, feature
+  flags, and source-map uploads
+- Resend CLI for email domain, API key, inbound email, and delivery diagnostics
 - Stripe CLI for webhook development
 - ngrok or another tunnel for public webhook callbacks
 - Playwright browsers for automated browser verification

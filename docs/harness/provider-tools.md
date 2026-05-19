@@ -1,0 +1,21 @@
+# Provider Tools
+
+Prefer official CLIs or hosted MCP servers when a provider has them. Do not add
+repo-level wrappers until there is a repeated workflow that benefits from a
+stable abstraction.
+
+| Provider    | Tooling                                           | Harness stance                                                                                                      |
+| ----------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GitHub      | `gh` CLI and GitHub MCP                           | Required for repository, issue, PR, and CI work.                                                                    |
+| Linear      | Official hosted MCP and GraphQL API               | Prefer MCP/API. There is no first-party general-purpose Linear CLI in the current docs.                             |
+| Vercel      | `vercel` CLI                                      | Useful for env inspection, deployments, logs, project linking, and Vercel Blob commands.                            |
+| PostHog     | `@posthog/cli`, `@posthog/wizard`, and hosted MCP | CLI is useful for SQL queries and source-map uploads; MCP is better for agent analytics and feature-flag workflows. |
+| Resend      | `resend` CLI                                      | Useful for domains, API keys, inbound email, logs, webhooks, and diagnostics.                                       |
+| Better Auth | `auth` CLI                                        | Useful for schema generation, secrets, initialization, and diagnostics.                                             |
+| Drizzle     | `drizzle-kit` CLI                                 | Already used for schema generation, migrations, and Studio.                                                         |
+| Stripe      | `stripe` CLI                                      | Add when payments arrive; it is the standard for local webhook development.                                         |
+| Postgres    | `psql`                                            | Useful for direct database inspection when Drizzle is not enough.                                                   |
+
+Provider CLIs are not all equal. For agent workflows, prefer tools that can emit
+JSON, accept env-based authentication, and avoid interactive prompts in CI or
+headless shells.

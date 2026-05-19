@@ -1,0 +1,86 @@
+{
+  "name": "@repo/analytics",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./env": {
+      "production": {
+        "types": "./dist/env.d.ts",
+        "default": "./dist/env.js"
+      },
+      "types": "./src/env.ts",
+      "default": "./src/env.ts"
+    },
+    "./instrumentation-client": {
+      "production": {
+        "types": "./dist/instrumentation-client.d.ts",
+        "default": "./dist/instrumentation-client.js"
+      },
+      "types": "./src/instrumentation-client.ts",
+      "default": "./src/instrumentation-client.ts"
+    },
+    "./next-config": {
+      "production": {
+        "types": "./dist/next-config.d.ts",
+        "default": "./dist/next-config.js"
+      },
+      "types": "./src/next-config.ts",
+      "default": "./src/next-config.ts"
+    },
+    "./provider": {
+      "production": {
+        "types": "./dist/provider.d.ts",
+        "default": "./dist/provider.js"
+      },
+      "types": "./src/provider.tsx",
+      "default": "./src/provider.tsx"
+    },
+    "./server": {
+      "production": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      },
+      "types": "./src/server.ts",
+      "default": "./src/server.ts"
+    }
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.1.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  },
+  "dependencies": {
+    "@next/third-parties": "16.1.6",
+    "@t3-oss/env-nextjs": "^0.13.11",
+    "@vercel/analytics": "^2.0.1",
+    "posthog-js": "^1.374.2",
+    "posthog-node": "^5.34.6",
+    "react": "^19.2.4",
+    "server-only": "^0.0.1",
+    "zod": "^3.25.76"
+  }
+}

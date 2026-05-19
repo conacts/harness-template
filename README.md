@@ -13,6 +13,7 @@ debug in parallel without sharing mutable application state.
 - `apps/email`: React Email preview surface.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
+- `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
 - `packages/api`: shared Hono app and API domain modules.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
