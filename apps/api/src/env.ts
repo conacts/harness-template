@@ -28,6 +28,8 @@ export const env = createEnv({
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.string().url(),
     DATABASE_URL: postgresUrlSchema,
+    HARNESS_API_DIRECT_URL: z.string().url(),
+    HARNESS_API_HOST: z.string().min(1),
     HARNESS_API_PORT: portSchema,
     HARNESS_API_SERVICE_NAME: z.string().min(1),
     HARNESS_API_URL: z.string().url(),
@@ -35,16 +37,20 @@ export const env = createEnv({
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
+    PORT: portSchema.optional(),
   },
   runtimeEnvStrict: {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     DATABASE_URL: process.env.DATABASE_URL,
+    HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
+    HARNESS_API_HOST: process.env.HARNESS_API_HOST,
     HARNESS_API_PORT: process.env.HARNESS_API_PORT,
     HARNESS_API_SERVICE_NAME: process.env.HARNESS_API_SERVICE_NAME,
     HARNESS_API_URL: process.env.HARNESS_API_URL,
     HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
     NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT,
   },
   emptyStringAsUndefined: true,
   onValidationError: (issues) => {

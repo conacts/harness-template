@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
-    "db:studio": "drizzle-kit studio --config drizzle.config.ts --port 3005",
+    "db:studio": "sh -c 'drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
     "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore",
     "test": "vitest run --passWithNoTests",

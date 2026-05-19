@@ -45,6 +45,9 @@ manager or ecosystem expectations.
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
+`pnpm dev` starts services through portless. `pnpm dev:direct` starts the same
+services on deterministic direct loopback ports for fallback diagnostics.
+
 ## Package Boundary
 
 All harness logic lives in `packages/harness`. The package owns:
@@ -67,9 +70,32 @@ The first implementation should support an existing Postgres host and derive:
 - `DATABASE_URL`
 - API service name
 - API URL
+- API direct URL
 - app service name
 - app URL
+- app direct URL
+- Studio service name
+- Studio URL
+- Studio direct URL
 - webhook callback URL
+
+The canonical service names are service-first subdomains:
+
+- `web.<workspace>.localhost`
+- `api.<workspace>.localhost`
+- `studio.<workspace>.localhost`
+
+The canonical URLs are portless URLs and should not include application ports.
+For example, `HARNESS_APP_URL` resolves to
+`https://web.<workspace>.localhost`. Direct URLs such as
+`HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
+targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
+and agent workflows should prefer the canonical portless URLs.
+
+The root `pnpm dev` path starts the portless proxy with HTTPS on port `443`.
+If the machine cannot bind that port or trust the local certificate authority,
+the command should fail loudly. Do not let the harness silently switch canonical
+URLs to fallback proxy ports.
 
 Future resource classes should use the same pattern:
 

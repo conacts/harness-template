@@ -12,11 +12,15 @@ export type HarnessSetupResult = {
     workspaceJson: string
   }
   workspace: {
+    apiDirectUrl: string
     apiUrl: string
+    appDirectUrl: string
     appUrl: string
     databaseName: string
     databaseUrl: string
     slug: string
+    studioDirectUrl: string
+    studioUrl: string
   }
 }
 
@@ -36,17 +40,25 @@ export function writeHarnessRuntimeFiles(
     stringifyEnvFile({
       BETTER_AUTH_SECRET: context.resources.betterAuthSecret,
       BETTER_AUTH_URL: context.resources.betterAuthUrl,
+      HARNESS_API_DIRECT_URL: context.resources.apiDirectUrl,
+      HARNESS_API_HOST: context.resources.apiHost,
       HARNESS_API_PORT: String(context.resources.apiPort),
       HARNESS_API_SERVICE_NAME: context.resources.apiServiceName,
       HARNESS_API_URL: context.resources.apiUrl,
+      HARNESS_APP_DIRECT_URL: context.resources.appDirectUrl,
+      HARNESS_APP_HOST: context.resources.appHost,
       HARNESS_APP_PORT: String(context.resources.appPort),
       HARNESS_APP_SERVICE_NAME: context.resources.appServiceName,
       HARNESS_APP_URL: context.resources.appUrl,
       HARNESS_BROWSER_PROFILE: context.resources.browserProfilePath,
       HARNESS_DATABASE_NAME: context.resources.databaseName,
+      HARNESS_STUDIO_DIRECT_URL: context.resources.studioDirectUrl,
+      HARNESS_STUDIO_HOST: context.resources.studioHost,
+      HARNESS_STUDIO_PORT: String(context.resources.studioPort),
+      HARNESS_STUDIO_SERVICE_NAME: context.resources.studioServiceName,
+      HARNESS_STUDIO_URL: context.resources.studioUrl,
       HARNESS_STATE_DIR: context.paths.stateDir,
       HARNESS_WORKSPACE: context.workspace.slug,
-      PORT: String(context.resources.appPort),
     })
   )
   fs.writeFileSync(
@@ -58,9 +70,13 @@ export function writeHarnessRuntimeFiles(
           gitBranch: context.workspace.gitBranch ?? null,
         },
         resources: {
+          apiDirectUrl: context.resources.apiDirectUrl,
+          apiHost: context.resources.apiHost,
           apiPort: context.resources.apiPort,
           apiServiceName: context.resources.apiServiceName,
           apiUrl: context.resources.apiUrl,
+          appDirectUrl: context.resources.appDirectUrl,
+          appHost: context.resources.appHost,
           appPort: context.resources.appPort,
           appServiceName: context.resources.appServiceName,
           appUrl: context.resources.appUrl,
@@ -69,6 +85,11 @@ export function writeHarnessRuntimeFiles(
           browserProfilePath: context.resources.browserProfilePath,
           databaseName: context.resources.databaseName,
           databaseUrl: redactUrl(context.resources.databaseUrl),
+          studioDirectUrl: context.resources.studioDirectUrl,
+          studioHost: context.resources.studioHost,
+          studioPort: context.resources.studioPort,
+          studioServiceName: context.resources.studioServiceName,
+          studioUrl: context.resources.studioUrl,
         },
         paths: context.paths,
       },
@@ -85,11 +106,15 @@ export function writeHarnessRuntimeFiles(
       workspaceJson: context.paths.workspaceJson,
     },
     workspace: {
+      apiDirectUrl: context.resources.apiDirectUrl,
       apiUrl: context.resources.apiUrl,
+      appDirectUrl: context.resources.appDirectUrl,
       appUrl: context.resources.appUrl,
       databaseName: context.resources.databaseName,
       databaseUrl: redactUrl(context.resources.databaseUrl),
       slug: context.workspace.slug,
+      studioDirectUrl: context.resources.studioDirectUrl,
+      studioUrl: context.resources.studioUrl,
     },
   }
 }

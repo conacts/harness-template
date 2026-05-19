@@ -18,7 +18,11 @@ async function main(): Promise<void> {
       [
         `Prepared harness workspace: ${result.workspace.slug}`,
         `API URL: ${result.workspace.apiUrl}`,
+        `API direct URL: ${result.workspace.apiDirectUrl}`,
         `App URL: ${result.workspace.appUrl}`,
+        `App direct URL: ${result.workspace.appDirectUrl}`,
+        `Studio URL: ${result.workspace.studioUrl}`,
+        `Studio direct URL: ${result.workspace.studioDirectUrl}`,
         `Database: ${result.workspace.databaseName}`,
         `Resolved env: ${result.paths.resolvedEnv}`,
         `Workspace manifest: ${result.paths.workspaceJson}`,

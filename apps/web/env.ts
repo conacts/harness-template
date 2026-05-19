@@ -26,9 +26,13 @@ const postgresUrlSchema = z
 export const env = createEnv({
   server: {
     DATABASE_URL: postgresUrlSchema,
+    HARNESS_API_DIRECT_URL: z.string().url(),
+    HARNESS_API_HOST: z.string().min(1),
     HARNESS_API_PORT: portSchema,
     HARNESS_API_SERVICE_NAME: z.string().min(1),
     HARNESS_API_URL: z.string().url(),
+    HARNESS_APP_DIRECT_URL: z.string().url(),
+    HARNESS_APP_HOST: z.string().min(1),
     HARNESS_APP_PORT: portSchema,
     HARNESS_APP_SERVICE_NAME: z.string().min(1),
     HARNESS_APP_URL: z.string().url(),
@@ -39,14 +43,18 @@ export const env = createEnv({
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
-    PORT: portSchema,
+    PORT: portSchema.optional(),
   },
   client: {},
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,
+    HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
+    HARNESS_API_HOST: process.env.HARNESS_API_HOST,
     HARNESS_API_PORT: process.env.HARNESS_API_PORT,
     HARNESS_API_SERVICE_NAME: process.env.HARNESS_API_SERVICE_NAME,
     HARNESS_API_URL: process.env.HARNESS_API_URL,
+    HARNESS_APP_DIRECT_URL: process.env.HARNESS_APP_DIRECT_URL,
+    HARNESS_APP_HOST: process.env.HARNESS_APP_HOST,
     HARNESS_APP_PORT: process.env.HARNESS_APP_PORT,
     HARNESS_APP_SERVICE_NAME: process.env.HARNESS_APP_SERVICE_NAME,
     HARNESS_APP_URL: process.env.HARNESS_APP_URL,

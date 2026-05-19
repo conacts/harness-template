@@ -55,14 +55,21 @@ describe("buildHarnessResources", () => {
         hostnameSuffix: "localhost",
         name: "api",
         portRange: 1000,
-        protocol: "http",
+        protocol: "https",
       },
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,
-        protocol: "http",
+        protocol: "https",
+      },
+      studio: {
+        basePort: 5000,
+        hostnameSuffix: "localhost",
+        name: "studio",
+        portRange: 1000,
+        protocol: "https",
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
@@ -74,18 +81,56 @@ describe("buildHarnessResources", () => {
     expect(resources.databaseUrl).toBe(
       "postgres://postgres:secret@localhost:5432/harness_codex_harness"
     )
-    expect(resources.appServiceName).toBe("codex-harness-web")
-    expect(resources.appUrl).toMatch(
-      /^http:\/\/codex-harness-web\.localhost:3\d{3}$/
-    )
-    expect(resources.apiServiceName).toBe("codex-harness-api")
-    expect(resources.apiUrl).toMatch(
-      /^http:\/\/codex-harness-api\.localhost:4\d{3}$/
-    )
+    expect(resources.appServiceName).toBe("web.codex-harness")
+    expect(resources.appHost).toBe("web.codex-harness.localhost")
+    expect(resources.appUrl).toBe("https://web.codex-harness.localhost")
+    expect(resources.appDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:3\d{3}$/)
+    expect(resources.apiServiceName).toBe("api.codex-harness")
+    expect(resources.apiHost).toBe("api.codex-harness.localhost")
+    expect(resources.apiUrl).toBe("https://api.codex-harness.localhost")
+    expect(resources.apiDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:4\d{3}$/)
+    expect(resources.studioServiceName).toBe("studio.codex-harness")
+    expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost")
+    expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.browserProfilePath).toBe(
       "/repo/.harness/browser/codex-harness"
     )
+  })
+
+  it("keeps portless hostname labels within DNS limits", () => {
+    const resources = buildHarnessResources({
+      api: {
+        basePort: 4000,
+        hostnameSuffix: "localhost",
+        name: "api",
+        portRange: 1000,
+        protocol: "https",
+      },
+      app: {
+        basePort: 3000,
+        hostnameSuffix: "localhost",
+        name: "web",
+        portRange: 1000,
+        protocol: "https",
+      },
+      studio: {
+        basePort: 5000,
+        hostnameSuffix: "localhost",
+        name: "studio",
+        portRange: 1000,
+        protocol: "https",
+      },
+      baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
+      databasePrefix: "harness",
+      stateDir: "/repo/.harness",
+      workspaceSlug: "agent-" + "a".repeat(100),
+    })
+    const workspaceLabel = resources.appServiceName.split(".").at(1)
+
+    expect(workspaceLabel).toBeDefined()
+    expect(workspaceLabel?.length).toBeLessThanOrEqual(63)
+    expect(workspaceLabel).toMatch(/-[a-f0-9]{8}$/)
   })
 })

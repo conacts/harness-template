@@ -60,23 +60,32 @@ export async function resolveHarnessContext(options: {
     baseDatabaseUrl,
     databasePrefix: config.postgres.databasePrefix,
     stateDir,
+    studio: config.studio,
     workspaceSlug,
   })
   const derivedEnv: EnvRecord = {
     BETTER_AUTH_SECRET: resources.betterAuthSecret,
     BETTER_AUTH_URL: resources.betterAuthUrl,
     DATABASE_URL: resources.databaseUrl,
+    HARNESS_API_DIRECT_URL: resources.apiDirectUrl,
+    HARNESS_API_HOST: resources.apiHost,
     HARNESS_API_PORT: String(resources.apiPort),
     HARNESS_API_SERVICE_NAME: resources.apiServiceName,
     HARNESS_API_URL: resources.apiUrl,
+    HARNESS_APP_DIRECT_URL: resources.appDirectUrl,
+    HARNESS_APP_HOST: resources.appHost,
     HARNESS_APP_PORT: String(resources.appPort),
     HARNESS_APP_SERVICE_NAME: resources.appServiceName,
     HARNESS_APP_URL: resources.appUrl,
     HARNESS_BROWSER_PROFILE: resources.browserProfilePath,
     HARNESS_DATABASE_NAME: resources.databaseName,
+    HARNESS_STUDIO_DIRECT_URL: resources.studioDirectUrl,
+    HARNESS_STUDIO_HOST: resources.studioHost,
+    HARNESS_STUDIO_PORT: String(resources.studioPort),
+    HARNESS_STUDIO_SERVICE_NAME: resources.studioServiceName,
+    HARNESS_STUDIO_URL: resources.studioUrl,
     HARNESS_STATE_DIR: stateDir,
     HARNESS_WORKSPACE: workspaceSlug,
-    PORT: String(resources.appPort),
   }
   const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
 

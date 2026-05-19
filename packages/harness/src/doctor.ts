@@ -36,13 +36,22 @@ export type HarnessDoctorReport = {
   }
   repoRoot: string
   resources: {
+    apiDirectUrl: string
+    apiHost: string
     apiPort: number
     apiServiceName: string
     apiUrl: string
+    appDirectUrl: string
+    appHost: string
     appPort: number
     appServiceName: string
     appUrl: string
     browserProfilePath: string
+    studioDirectUrl: string
+    studioHost: string
+    studioPort: number
+    studioServiceName: string
+    studioUrl: string
   }
   workspace: {
     gitBranch: string | null
@@ -97,13 +106,22 @@ export async function createDoctorReport(
     },
     repoRoot: context.repoRoot,
     resources: {
+      apiDirectUrl: context.resources.apiDirectUrl,
+      apiHost: context.resources.apiHost,
       apiPort: context.resources.apiPort,
       apiServiceName: context.resources.apiServiceName,
       apiUrl: context.resources.apiUrl,
+      appDirectUrl: context.resources.appDirectUrl,
+      appHost: context.resources.appHost,
       appPort: context.resources.appPort,
       appServiceName: context.resources.appServiceName,
       appUrl: context.resources.appUrl,
       browserProfilePath: context.resources.browserProfilePath,
+      studioDirectUrl: context.resources.studioDirectUrl,
+      studioHost: context.resources.studioHost,
+      studioPort: context.resources.studioPort,
+      studioServiceName: context.resources.studioServiceName,
+      studioUrl: context.resources.studioUrl,
     },
     workspace: {
       gitBranch: context.workspace.gitBranch ?? null,

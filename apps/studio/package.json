@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --dir ../.. harness exec pnpm --filter @repo/db db:studio",
+    "dev:portless": "pnpm --dir ../.. harness exec sh -c 'portless \"$HARNESS_STUDIO_SERVICE_NAME\" -- pnpm --filter @repo/db db:studio'",
     "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore"
   },

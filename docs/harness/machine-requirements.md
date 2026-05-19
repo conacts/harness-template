@@ -12,6 +12,11 @@ tools automatically.
 - GitHub CLI (`gh`) authenticated for repository work
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
+- Portless can be installed from this repo's dev dependency, but `pnpm dev`
+  expects its HTTPS proxy on port `443`. First-time setup may require local
+  administrator approval for the trust store or privileged port binding.
+  Run `pnpm portless:proxy:start` from an interactive terminal if a headless
+  agent shell cannot answer the sudo prompt.
 
 ## Expected Agent Tooling
 
@@ -23,7 +28,6 @@ tools automatically.
 
 - dev3000/d3k for unified local server, browser, network, and screenshot
   telemetry
-- Portless for stable local hostnames
 - Vercel CLI for deployment and env inspection
 - Stripe CLI for webhook development
 - ngrok or another tunnel for public webhook callbacks

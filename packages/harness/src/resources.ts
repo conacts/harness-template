@@ -3,9 +3,13 @@ import path from "node:path"
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
 export type HarnessResources = {
+  apiDirectUrl: string
+  apiHost: string
   apiPort: number
   apiServiceName: string
   apiUrl: string
+  appDirectUrl: string
+  appHost: string
   appPort: number
   appServiceName: string
   appUrl: string
@@ -14,6 +18,11 @@ export type HarnessResources = {
   browserProfilePath: string
   databaseName: string
   databaseUrl: string
+  studioDirectUrl: string
+  studioHost: string
+  studioPort: number
+  studioServiceName: string
+  studioUrl: string
 }
 
 export function buildPostgresDatabaseName(options: {
@@ -48,18 +57,18 @@ export function buildStablePort(options: {
   seed: string
 }): number {
   if (!Number.isInteger(options.basePort) || options.basePort < 1) {
-    throw new Error("Harness app basePort must be a positive integer.")
+    throw new Error("Harness service basePort must be a positive integer.")
   }
 
   if (!Number.isInteger(options.portRange) || options.portRange < 1) {
-    throw new Error("Harness app portRange must be a positive integer.")
+    throw new Error("Harness service portRange must be a positive integer.")
   }
 
   const port =
     options.basePort + (stableHashNumber(options.seed) % options.portRange)
 
   if (port > 65535) {
-    throw new Error("Harness app port range exceeds the maximum TCP port.")
+    throw new Error("Harness service port range exceeds the maximum TCP port.")
   }
 
   return port
@@ -80,6 +89,13 @@ export function buildHarnessResources(options: {
     portRange: number
     protocol: "http" | "https"
   }
+  studio: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
   baseDatabaseUrl: string
   databasePrefix: string
   stateDir: string
@@ -87,12 +103,23 @@ export function buildHarnessResources(options: {
 }): HarnessResources {
   const apiName = slugify(options.api.name)
   const appName = slugify(options.app.name)
+  const studioName = slugify(options.studio.name)
   const databaseName = buildPostgresDatabaseName({
     prefix: options.databasePrefix,
     workspaceSlug: options.workspaceSlug,
   })
-  const apiServiceName = slugify(`${options.workspaceSlug}-${apiName}`)
-  const appServiceName = slugify(`${options.workspaceSlug}-${appName}`)
+  const apiServiceName = buildPortlessServiceName({
+    serviceName: apiName,
+    workspaceSlug: options.workspaceSlug,
+  })
+  const appServiceName = buildPortlessServiceName({
+    serviceName: appName,
+    workspaceSlug: options.workspaceSlug,
+  })
+  const studioServiceName = buildPortlessServiceName({
+    serviceName: studioName,
+    workspaceSlug: options.workspaceSlug,
+  })
   const apiPort = buildStablePort({
     basePort: options.api.basePort,
     portRange: options.api.portRange,
@@ -103,16 +130,28 @@ export function buildHarnessResources(options: {
     portRange: options.app.portRange,
     seed: appServiceName,
   })
+  const studioPort = buildStablePort({
+    basePort: options.studio.basePort,
+    portRange: options.studio.portRange,
+    seed: studioServiceName,
+  })
+  const apiHost = `${apiServiceName}.${options.api.hostnameSuffix}`
+  const appHost = `${appServiceName}.${options.app.hostnameSuffix}`
+  const studioHost = `${studioServiceName}.${options.studio.hostnameSuffix}`
 
-  const apiUrl = `${options.api.protocol}://${apiServiceName}.${options.api.hostnameSuffix}:${apiPort}`
+  const apiUrl = `${options.api.protocol}://${apiHost}`
 
   return {
+    apiDirectUrl: buildDirectUrl(apiPort),
+    apiHost,
     apiPort,
     apiServiceName,
     apiUrl,
+    appDirectUrl: buildDirectUrl(appPort),
+    appHost,
     appPort,
     appServiceName,
-    appUrl: `${options.app.protocol}://${appServiceName}.${options.app.hostnameSuffix}:${appPort}`,
+    appUrl: `${options.app.protocol}://${appHost}`,
     betterAuthSecret: stableHash(
       `better-auth:${options.workspaceSlug}:${databaseName}`,
       40
@@ -128,7 +167,36 @@ export function buildHarnessResources(options: {
       baseUrl: options.baseDatabaseUrl,
       databaseName,
     }),
+    studioDirectUrl: buildDirectUrl(studioPort),
+    studioHost,
+    studioPort,
+    studioServiceName,
+    studioUrl: `${options.studio.protocol}://${studioHost}`,
   }
+}
+
+function buildDirectUrl(port: number): string {
+  return `http://127.0.0.1:${port}`
+}
+
+function buildPortlessServiceName(options: {
+  serviceName: string
+  workspaceSlug: string
+}): string {
+  return `${toDnsLabel(options.serviceName)}.${toDnsLabel(options.workspaceSlug)}`
+}
+
+function toDnsLabel(value: string): string {
+  const label = slugify(value)
+
+  if (label.length <= 63) {
+    return label
+  }
+
+  const hash = stableHash(label, 8)
+  const trimmed = label.slice(0, 63 - hash.length - 1).replace(/-+$/g, "")
+
+  return `${trimmed}-${hash}`
 }
 
 function toPostgresIdentifier(value: string): string {

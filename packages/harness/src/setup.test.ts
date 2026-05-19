@@ -29,13 +29,19 @@ describe("writeHarnessRuntimeFiles", () => {
     expect(fs.existsSync(result.paths.workspaceJson)).toBe(true)
     expect(fs.existsSync(result.paths.browserProfile)).toBe(true)
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
-      "BETTER_AUTH_URL=http://agent-one-api.localhost:"
+      "BETTER_AUTH_URL=https://api.agent-one.localhost"
     )
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
       "DATABASE_URL=postgres://postgres:postgres@localhost:5432/example_agent_one"
     )
     expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
-      "HARNESS_API_SERVICE_NAME=agent-one-api"
+      "HARNESS_API_SERVICE_NAME=api.agent-one"
+    )
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "HARNESS_APP_URL=https://web.agent-one.localhost"
+    )
+    expect(fs.readFileSync(result.paths.resolvedEnv, "utf8")).toContain(
+      "HARNESS_STUDIO_URL=https://studio.agent-one.localhost"
     )
     expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain(
       '"betterAuthSecret": "redacted"'

@@ -24,6 +24,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   code. Do not rely on chat history as the source of truth.
 - Every local resource used by a worktree must be derivable, inspectable, and
   isolated from sibling worktrees.
+- Use harness-generated portless URLs for local browser and API workflows.
+  Treat `HARNESS_APP_URL`, `HARNESS_API_URL`, and `HARNESS_STUDIO_URL` as the
+  canonical service URLs. Direct loopback URLs are fallback diagnostics, not the
+  app contract.
 - Fail loudly when required local runtime state or environment variables are
   missing. Do not silently fall back to shared resources.
 - Use T3 Env for application and package environment contracts. Keep raw

@@ -29,6 +29,7 @@ debug in parallel without sharing mutable application state.
 ```bash
 pnpm install
 pnpm dev
+pnpm dev:direct
 pnpm dev:d3k
 pnpm build
 pnpm d3k:errors
@@ -54,8 +55,8 @@ The target local lifecycle is:
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 2. `pnpm runtime:setup`: derive worktree-specific resources and write local
    runtime files.
-3. `pnpm dev`: start the API, web app, and Drizzle Studio using the existing
-   harness runtime files.
+3. `pnpm dev`: start the API, web app, and Drizzle Studio behind harness-named
+   portless URLs such as `https://web.<workspace>.localhost`.
 4. `pnpm dev:d3k`: start the same local services through dev3000 when agents
    need unified server, browser, network, and screenshot telemetry.
 5. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
@@ -64,6 +65,10 @@ The target local lifecycle is:
    path.
 
 These commands form the initial contract and will deepen as the harness grows.
+
+`pnpm dev:direct` starts the same services on the deterministic direct loopback
+ports from `.harness/workspace.json`. Prefer the portless URLs for browser,
+auth, cookie, and agent workflows; use direct URLs only for fallback diagnostics.
 
 Start with [AGENTS.md](AGENTS.md), then read
 [docs/harness/vision.md](docs/harness/vision.md) and
