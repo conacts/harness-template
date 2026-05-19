@@ -29,7 +29,7 @@
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "hono": "^4.10.7",
+    "hono": "^4.12.21",
     "zod": "^4.4.3"
   },
   "devDependencies": {
