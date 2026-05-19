@@ -33,7 +33,7 @@
     "openapi:generate": "pnpm --filter @repo/api-client openapi:generate",
     "portless:list": "portless list",
     "portless:proxy:start": "portless proxy start --https -p 443",
-    "prepare": "lefthook install",
+    "prepare": "node scripts/install-lefthook.mjs",
     "ready": "pnpm runtime:setup && pnpm openapi:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "runtime:doctor": "pnpm harness doctor",
     "runtime:setup": "pnpm harness setup",
