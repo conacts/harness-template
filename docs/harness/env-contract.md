@@ -55,7 +55,7 @@ worktree.
 | `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                | `apps/web/.env.example` | Optional Google Analytics integration.                                        |
-| `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email.                             |
+| `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |
 | `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
 | `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | Web app                | `apps/web/.env.example` | Browser-safe Stripe publishable key.                                          |

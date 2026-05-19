@@ -24,7 +24,7 @@ surface, not a production service.
 
 - `packages/email/src/templates`: React Email templates.
 - `packages/email/src/env.ts`: optional Resend sender configuration through T3
-  Env.
+  Env. This is the typed package contract, not the place to store values.
 - `packages/email/src/index.ts`: delivery client helpers and public exports.
 
 The preview app should point at templates in `packages/email`; do not duplicate
@@ -37,6 +37,10 @@ Template preview does not require Resend credentials. Sending email does:
 - `RESEND_API_KEY`: Resend API key provisioned by the Vercel Marketplace
   Resend integration.
 - `RESEND_FROM`: verified sender address.
+
+Do not store real Resend values in `packages/email` or `apps/email`. The React
+Email preview app does not send email. App-owned examples for product delivery
+live in `apps/api/.env.example`.
 
 Code that sends email must call the package helpers so missing credentials fail
 loudly at the point of delivery.
