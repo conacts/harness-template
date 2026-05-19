@@ -18,8 +18,10 @@ debug in parallel without sharing mutable application state.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
+- `packages/vitest-config`: shared Vitest config presets.
 - `.oxlintrc.json`: root Oxlint configuration.
 - `lefthook.yml`: local git hook configuration.
+- `lint-staged.config.mjs`: staged-file formatting configuration.
 - `.agents/skills`: repository-pinned agent skills.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions.
@@ -46,9 +48,12 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 pnpm lint
+pnpm format:staged
 pnpm format:check
 pnpm typecheck
 pnpm test
+pnpm test:unit
+pnpm test:int
 pnpm runtime:setup
 pnpm runtime:doctor
 ```

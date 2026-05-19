@@ -7,8 +7,8 @@ import {
   runApiKeyRevoke,
   runHealth,
   runReady,
-  type ApiKeyManager,
 } from "./commands.js"
+import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
 
 const env = {
   HARNESS_API_DIRECT_URL: "http://127.0.0.1:4000",
@@ -54,7 +54,7 @@ describe("CLI command handlers", () => {
 
   it("creates API keys through the injected auth manager", async () => {
     const result = await runApiKeyCreate({
-      apiKeyManager: createApiKeyManager(),
+      apiKeyManager: createApiKeyManagerFixture(),
       configId: "org_test",
       name: "CLI test key",
       organizationId: "org_123",
@@ -80,7 +80,7 @@ describe("CLI command handlers", () => {
 
   it("lists API keys through the injected auth manager", async () => {
     const result = await runApiKeyList({
-      apiKeyManager: createApiKeyManager(),
+      apiKeyManager: createApiKeyManagerFixture(),
       configId: "org_test",
       organizationId: "org_123",
     })
@@ -101,7 +101,7 @@ describe("CLI command handlers", () => {
 
   it("revokes API keys through the injected auth manager", async () => {
     const result = await runApiKeyRevoke({
-      apiKeyManager: createApiKeyManager(),
+      apiKeyManager: createApiKeyManagerFixture(),
       keyId: "key_123",
       userId: "user_123",
     })
@@ -146,45 +146,3 @@ describe("CLI command handlers", () => {
     })
   })
 })
-
-function createApiKeyManager(): ApiKeyManager {
-  const apiKey = {
-    configId: "org_test",
-    createdAt: "2026-05-19T00:00:00.000Z",
-    enabled: true,
-    expiresAt: null,
-    id: "key_123",
-    lastRequest: null,
-    metadata: null,
-    name: "CLI test key",
-    permissions: {
-      organization: ["read"],
-    },
-    prefix: "org_test_",
-    rateLimitMax: 300,
-    rateLimitTimeWindow: 60_000,
-    referenceId: "org_123",
-    referenceType: "organization" as const,
-    remaining: null,
-    requestCount: 0,
-    start: null,
-    updatedAt: "2026-05-19T00:00:00.000Z",
-  }
-
-  return {
-    createApiKey: async () => ({
-      ...apiKey,
-      key: "org_test_secret",
-    }),
-    listApiKeys: async () => ({
-      apiKeys: [apiKey],
-      limit: 50,
-      offset: 0,
-      total: 1,
-    }),
-    revokeApiKey: async () => ({
-      ...apiKey,
-      enabled: false,
-    }),
-  }
-}

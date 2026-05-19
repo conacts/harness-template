@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { ApiKeyManager } from "./commands.js"
 import { createProgram } from "./index.js"
+import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
 
 const env = {
   HARNESS_API_DIRECT_URL: "http://127.0.0.1:4000",
@@ -68,7 +68,16 @@ describe("CLI entrypoint", () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({
       commandOptions: {
-        apiKeyManager: createApiKeyManager(),
+        apiKeyManager: createApiKeyManagerFixture({
+          metadata: {
+            purpose: "entrypoint-test",
+          },
+          name: "Entrypoint test key",
+          permissions: {
+            member: ["read"],
+            organization: ["read"],
+          },
+        }),
         env,
       },
       stdout,
@@ -163,50 +172,5 @@ function createWritableStream() {
         output += chunk
       },
     },
-  }
-}
-
-function createApiKeyManager(): ApiKeyManager {
-  const apiKey = {
-    configId: "org_test",
-    createdAt: "2026-05-19T00:00:00.000Z",
-    enabled: true,
-    expiresAt: null,
-    id: "key_123",
-    lastRequest: null,
-    metadata: {
-      purpose: "entrypoint-test",
-    },
-    name: "Entrypoint test key",
-    permissions: {
-      member: ["read"],
-      organization: ["read"],
-    },
-    prefix: "org_test_",
-    rateLimitMax: 300,
-    rateLimitTimeWindow: 60_000,
-    referenceId: "org_123",
-    referenceType: "organization" as const,
-    remaining: null,
-    requestCount: 0,
-    start: null,
-    updatedAt: "2026-05-19T00:00:00.000Z",
-  }
-
-  return {
-    createApiKey: async () => ({
-      ...apiKey,
-      key: "org_test_secret",
-    }),
-    listApiKeys: async () => ({
-      apiKeys: [apiKey],
-      limit: 50,
-      offset: 0,
-      total: 1,
-    }),
-    revokeApiKey: async () => ({
-      ...apiKey,
-      enabled: false,
-    }),
   }
 }

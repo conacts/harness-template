@@ -7,7 +7,11 @@ repository.
 
 ```bash
 pnpm test
+pnpm test:unit
+pnpm test:int
 pnpm --filter <workspace> test
+pnpm --filter <workspace> test:unit
+pnpm --filter <workspace> test:int
 ```
 
 Use watch mode during local development:
@@ -19,7 +23,14 @@ pnpm --filter <workspace> test:watch
 
 ## Conventions
 
-- Name tests `*.test.ts` or `*.test.tsx`.
+- Name fast isolated tests `*.unit.test.ts` or `*.unit.test.tsx`.
+- Name tests that require real harness resources `*.int.test.ts` or
+  `*.int.test.tsx`.
+- Reserve `*.e2e.test.ts` and `*.e2e.test.tsx` for future browser or full-stack
+  flows.
+- Keep package-local `vitest.config.ts`, `vitest.unit.config.ts`, and
+  `vitest.int.config.ts` files as thin re-exports from `@repo/vitest-config`.
+  Do not encode filename logic in package scripts.
 - Keep fast unit tests close to the code they cover.
 - Before hand-assembling test records, check for a package-local factory,
   builder, or scenario helper.
@@ -63,11 +74,11 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   `userBuilder().email(...).build()` when the setup should read like a
   scenario. Keep the public export in `packages/db/src/testing/index.ts`, with
   implementation files split by helper type and entity.
-- `packages/auth/src/**/*.test.ts`: auth policy and actor-context tests should
-  live beside the helpers they cover. Keep Better Auth server integration tests
-  explicit, load the worktree harness env, and create real Better Auth-backed
-  records through the current worktree database.
-- `packages/api/src/**/*.test.ts`: API route and module tests should live
+- `packages/auth/src/**/*.unit.test.ts`: auth policy and actor-context tests
+  should live beside the helpers they cover. Keep Better Auth server integration
+  tests in `*.int.test.ts` files, load the worktree harness env, and create real
+  Better Auth-backed records through the current worktree database.
+- `packages/api/src/**/*.unit.test.ts`: API route and module tests should live
   beside the Hono app or domain module code they exercise.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once
   they are needed.

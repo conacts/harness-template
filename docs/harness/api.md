@@ -46,7 +46,8 @@ The expected module shape is:
 - `schemas.ts`: Zod OpenAPI request and response contracts.
 - `service.ts`: use cases, authorization checks, and transactions.
 - `repository.ts`: Drizzle persistence functions for this domain.
-- `*.test.ts`: tests beside the behavior they cover.
+- `*.unit.test.ts`: fast tests beside the behavior they cover.
+- `*.int.test.ts`: tests that require real harness resources.
 
 ## CLI Contract
 

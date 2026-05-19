@@ -1,4 +1,7 @@
 pre-commit:
+  parallel: false
   jobs:
+    - name: format staged files
+      run: pnpm lint-staged
     - name: build
       run: pnpm build

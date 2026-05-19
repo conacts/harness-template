@@ -21,39 +21,6 @@
         "!**/*.md"
       ]
     },
-    "//#format:root": {
-      "cache": false,
-      "inputs": [
-        "README.md",
-        "AGENTS.md",
-        "package.json",
-        "turbo.json",
-        "tsconfig.json",
-        "pnpm-workspace.yaml",
-        "harness.config.ts",
-        "lefthook.yml",
-        ".oxlintrc.json",
-        ".prettierrc",
-        "docs/**/*.md",
-        "scrap/README.md"
-      ]
-    },
-    "//#format:root:check": {
-      "inputs": [
-        "README.md",
-        "AGENTS.md",
-        "package.json",
-        "turbo.json",
-        "tsconfig.json",
-        "pnpm-workspace.yaml",
-        "harness.config.ts",
-        "lefthook.yml",
-        ".oxlintrc.json",
-        ".prettierrc",
-        "docs/**/*.md",
-        "scrap/README.md"
-      ]
-    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
@@ -68,6 +35,14 @@
     },
     "test": {
       "dependsOn": ["^test"],
+      "outputs": []
+    },
+    "test:int": {
+      "dependsOn": ["^test:int"],
+      "outputs": []
+    },
+    "test:unit": {
+      "dependsOn": ["^test:unit"],
       "outputs": []
     },
     "test:watch": {

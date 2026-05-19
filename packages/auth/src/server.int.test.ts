@@ -67,26 +67,13 @@ afterEach(async () => {
 
 describe("Better Auth API keys", () => {
   it("creates and verifies an organization-owned API key", async () => {
-    const suffix = crypto.randomUUID()
-    const testUser = await userBuilder()
-      .id(`user_${suffix}`)
-      .email(`api-key-${suffix}@example.test`)
-      .name("API Key Test User")
-      .insert(dbClient.db)
-    const testOrganization = await organizationBuilder()
-      .id(`org_${suffix}`)
-      .slug(`api-key-${suffix}`)
-      .insert(dbClient.db)
-
-    await memberBuilder()
-      .id(`member_${suffix}`)
-      .forUser(testUser)
-      .forOrganization(testOrganization)
-      .admin()
-      .insert(dbClient.db)
-
-    createdUserIds.push(testUser.id)
-    createdOrganizationIds.push(testOrganization.id)
+    const { testOrganization, testUser } = await createAdminOrganizationFixture(
+      {
+        emailPrefix: "api-key",
+        name: "API Key Test User",
+        slugPrefix: "api-key",
+      }
+    )
 
     const createdKey = await authServer.auth.api.createApiKey({
       body: {
@@ -150,26 +137,13 @@ describe("Better Auth API keys", () => {
   })
 
   it("lists and revokes organization-owned API keys", async () => {
-    const suffix = crypto.randomUUID()
-    const testUser = await userBuilder()
-      .id(`user_${suffix}`)
-      .email(`api-key-revoke-${suffix}@example.test`)
-      .name("API Key Revoke Test User")
-      .insert(dbClient.db)
-    const testOrganization = await organizationBuilder()
-      .id(`org_${suffix}`)
-      .slug(`api-key-revoke-${suffix}`)
-      .insert(dbClient.db)
-
-    await memberBuilder()
-      .id(`member_${suffix}`)
-      .forUser(testUser)
-      .forOrganization(testOrganization)
-      .admin()
-      .insert(dbClient.db)
-
-    createdUserIds.push(testUser.id)
-    createdOrganizationIds.push(testOrganization.id)
+    const { testOrganization, testUser } = await createAdminOrganizationFixture(
+      {
+        emailPrefix: "api-key-revoke",
+        name: "API Key Revoke Test User",
+        slugPrefix: "api-key-revoke",
+      }
+    )
 
     const createdKey = await authServer.createManagedApiKey({
       configId: apiKeyConfigIds.orgTest,
@@ -230,6 +204,38 @@ describe("Better Auth API keys", () => {
     }
   })
 })
+
+async function createAdminOrganizationFixture(options: {
+  emailPrefix: string
+  name: string
+  slugPrefix: string
+}) {
+  const suffix = crypto.randomUUID()
+  const testUser = await userBuilder()
+    .id(`user_${suffix}`)
+    .email(`${options.emailPrefix}-${suffix}@example.test`)
+    .name(options.name)
+    .insert(dbClient.db)
+  const testOrganization = await organizationBuilder()
+    .id(`org_${suffix}`)
+    .slug(`${options.slugPrefix}-${suffix}`)
+    .insert(dbClient.db)
+
+  await memberBuilder()
+    .id(`member_${suffix}`)
+    .forUser(testUser)
+    .forOrganization(testOrganization)
+    .admin()
+    .insert(dbClient.db)
+
+  createdUserIds.push(testUser.id)
+  createdOrganizationIds.push(testOrganization.id)
+
+  return {
+    testOrganization,
+    testUser,
+  }
+}
 
 function loadHarnessEnv(): void {
   const envPath = fileURLToPath(
