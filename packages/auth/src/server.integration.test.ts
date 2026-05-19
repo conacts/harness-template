@@ -1,18 +1,20 @@
 import fs from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { buildMember, buildOrganization, buildUser } from "@repo/db/testing"
+import {
+  memberBuilder,
+  organizationBuilder,
+  userBuilder,
+} from "@repo/db/testing"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./policy.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
-type DbSchemaModule = typeof import("@repo/db/schema")
 
 let authServer: AuthServerModule
 let dbClient: DbClientModule
-let dbSchema: DbSchemaModule
 
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
@@ -20,10 +22,9 @@ const createdUserIds: string[] = []
 beforeAll(async () => {
   loadHarnessEnv()
   assertHarnessEnv()
-  ;[authServer, dbClient, dbSchema] = await Promise.all([
+  ;[authServer, dbClient] = await Promise.all([
     import("./server.js"),
     import("@repo/db/client"),
-    import("@repo/db/schema"),
   ])
 
   await dbClient.pool.query("select 1")
@@ -67,28 +68,25 @@ afterEach(async () => {
 describe("Better Auth API keys", () => {
   it("creates and verifies an organization-owned API key", async () => {
     const suffix = crypto.randomUUID()
-    const testUser = buildUser({
-      email: `api-key-${suffix}@example.test`,
-      id: `user_${suffix}`,
-      name: "API Key Test User",
-    })
-    const testOrganization = buildOrganization({
-      id: `org_${suffix}`,
-      slug: `api-key-${suffix}`,
-    })
-    const testMember = buildMember({
-      id: `member_${suffix}`,
-      organizationId: testOrganization.id,
-      role: "admin",
-      userId: testUser.id,
-    })
+    const testUser = await userBuilder()
+      .id(`user_${suffix}`)
+      .email(`api-key-${suffix}@example.test`)
+      .name("API Key Test User")
+      .insert(dbClient.db)
+    const testOrganization = await organizationBuilder()
+      .id(`org_${suffix}`)
+      .slug(`api-key-${suffix}`)
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_${suffix}`)
+      .forUser(testUser)
+      .forOrganization(testOrganization)
+      .admin()
+      .insert(dbClient.db)
 
     createdUserIds.push(testUser.id)
     createdOrganizationIds.push(testOrganization.id)
-
-    await dbClient.db.insert(dbSchema.user).values(testUser)
-    await dbClient.db.insert(dbSchema.organization).values(testOrganization)
-    await dbClient.db.insert(dbSchema.member).values(testMember)
 
     const createdKey = await authServer.auth.api.createApiKey({
       body: {

@@ -1,16 +1,18 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   buildMember,
   buildOrganization,
   buildUser,
   resetFactorySequence,
-} from "./factories.js"
+} from "./factories/index.js"
 
 describe("database factories", () => {
-  it("creates deterministic user inserts with overrides", () => {
+  beforeEach(() => {
     resetFactorySequence()
+  })
 
+  it("creates deterministic user inserts with overrides", () => {
     expect(buildUser({ email: "connor@example.test" })).toEqual({
       email: "connor@example.test",
       emailVerified: false,
@@ -20,8 +22,6 @@ describe("database factories", () => {
   })
 
   it("creates unique organization inserts by default", () => {
-    resetFactorySequence()
-
     expect(buildOrganization()).toEqual({
       id: "organization-0001",
       name: "Test Organization organization-0001",
@@ -42,7 +42,7 @@ describe("database factories", () => {
         userId: "user-0001",
       })
     ).toEqual({
-      id: "member-0003",
+      id: "member-0001",
       organizationId: "organization-0001",
       role: "owner",
       userId: "user-0001",

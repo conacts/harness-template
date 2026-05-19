@@ -21,18 +21,48 @@ pnpm --filter <workspace> test:watch
 
 - Name tests `*.test.ts` or `*.test.tsx`.
 - Keep fast unit tests close to the code they cover.
-- Put reusable test builders in explicit `testing` or `test-support` modules.
+- Before hand-assembling test records, check for a package-local factory,
+  builder, or scenario helper.
+- Put reusable test factories, builders, and scenario helpers in explicit
+  `testing` or `test-support` modules.
+- Keep scalable helper categories in directories. Prefer
+  `testing/factories/<entity>.ts` and `testing/builders/<entity>.ts` over
+  growing a single catch-all helpers file.
 - Prefer real parsing and typed fixtures over ad hoc object probing.
 - Do not use shared mutable external resources in tests unless they are
   selected and validated through the harness for the current worktree.
 - Browser and auth tests must use a worktree-specific browser profile or cookie
   store once that harness layer exists.
 
+## Test Data Helpers
+
+Use the smallest helper that makes the test clearer:
+
+- **Factories** create a valid record in one call with optional overrides. Use
+  them for compact setup where the object shape is not the point of the test.
+- **Builders** create readable scenario setup through a fluent API. Use them
+  when the values communicate test intent, such as
+  `userBuilder().email("owner@example.test").emailVerified().build()`.
+- **Scenario helpers** create relationship graphs. Add them only after the same
+  multi-record setup appears in multiple tests or expresses a durable domain
+  concept.
+
+Builders must keep side effects explicit. `.build()` should return data only.
+Use `.insert(db)` or another clearly named method when a helper writes to an
+external resource.
+
+Keep builders aligned with the package domain. For example, DB user builders
+should model database user columns; Better Auth credential setup should live in
+an auth testing helper instead of adding password behavior to a DB user builder.
+
 ## Where Test Helpers Belong
 
 - `packages/db/src/testing`: typed database factories and DB-specific test
-  helpers. Import from `@repo/db/testing` instead of re-declaring auth-backed
-  identity objects in tests.
+  builders. Import from `@repo/db/testing` instead of re-declaring auth-backed
+  identity objects in tests. Prefer `buildUser(...)` for terse valid records and
+  `userBuilder().email(...).build()` when the setup should read like a
+  scenario. Keep the public export in `packages/db/src/testing/index.ts`, with
+  implementation files split by helper type and entity.
 - `packages/auth/src/**/*.test.ts`: auth policy and actor-context tests should
   live beside the helpers they cover. Keep Better Auth server integration tests
   explicit, load the worktree harness env, and create real Better Auth-backed

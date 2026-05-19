@@ -1,12 +1,20 @@
 export {
+  MemberBuilder,
+  OrganizationBuilder,
+  UserBuilder,
+  memberBuilder,
+  organizationBuilder,
+  userBuilder,
+} from "./builders/index.js"
+export {
   buildMember,
   buildOrganization,
   buildUser,
   nextFactoryId,
   resetFactorySequence,
-} from "./factories.js"
+} from "./factories/index.js"
 export type {
   MemberInsert,
   OrganizationInsert,
   UserInsert,
-} from "./factories.js"
+} from "./factories/index.js"
