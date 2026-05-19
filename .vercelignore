@@ -1,0 +1,41 @@
+# Dependencies and package-manager state
+node_modules
+.pnp
+.pnp.js
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Local build and test output
+.next/
+.react-email/
+out/
+build/
+dist/
+coverage/
+
+# Local caches
+.turbo/
+
+# Local harness/runtime state
+.harness/
+.codex/
+.vercel/
+
+# Agent-only repository assets
+.agents/
+.clawpatch/
+
+# Throwaway reference clones and experiments
+scrap/
+
+# VCS and OS metadata
+.git/
+.DS_Store
+*.pem
+
+# Debug logs
+npm-debug.log*

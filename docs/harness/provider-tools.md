@@ -13,8 +13,8 @@ stable abstraction.
 | Resend      | `resend` CLI                                      | Useful for domains, API keys, inbound email, logs, webhooks, and diagnostics.                                       |
 | Better Auth | `auth` CLI                                        | Useful for schema generation, secrets, initialization, and diagnostics.                                             |
 | Drizzle     | `drizzle-kit` CLI                                 | Already used for schema generation, migrations, and Studio.                                                         |
-| Stripe      | `stripe` CLI                                      | Add when payments arrive; it is the standard for local webhook development.                                         |
-| Postgres    | `psql`                                            | Useful for direct database inspection when Drizzle is not enough.                                                   |
+| Stripe      | `stripe` CLI and Stripe MCP                       | CLI is expected for payments and webhook development; MCP is useful for agent-assisted Stripe account operations.   |
+| Postgres    | `psql` and read-only Postgres MCP                 | `psql` is useful for direct inspection; Postgres MCP is local-worktree only for agent schema/query inspection.      |
 
 Provider CLIs are not all equal. For agent workflows, prefer tools that can emit
 JSON, accept env-based authentication, and avoid interactive prompts in CI or

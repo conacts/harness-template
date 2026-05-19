@@ -17,7 +17,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 7. `docs/harness/testing.md` before adding or changing tests.
 8. `docs/harness/environment.md` before adding environment variables.
 9. `docs/harness/email.md` before changing email templates or delivery code.
-10. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+10. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+    changing Stripe or payment behavior.
+11. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+12. `docs/harness/deployment.md` before changing Vercel deployment, project
+    linking, or provider environment setup.
+13. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 
@@ -26,6 +31,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   code. Do not rely on chat history as the source of truth.
 - Every local resource used by a worktree must be derivable, inspectable, and
   isolated from sibling worktrees.
+- Never pull production environment variables into local worktrees. Use Vercel
+  Development env for local provider tooling.
+- Never connect MCP servers to production databases. Postgres MCP access is
+  local-worktree only and must use the harness-generated `DATABASE_URL`.
 - Use harness-generated portless URLs for local browser and API workflows.
   Treat `HARNESS_APP_URL`, `HARNESS_API_URL`, `HARNESS_EMAIL_URL`, and
   `HARNESS_STUDIO_URL` as the canonical service URLs. Direct loopback URLs are
@@ -38,6 +47,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Do not commit local runtime files, generated env bundles, browser state,
   cookies, database dumps, or anything under `scrap/` except `scrap/README.md`.
 - Use `pnpm` and Turbo for workspace commands.
+- Keep `.codex.example/config.toml` and local `.codex/config.toml` free of
+  secrets. Run `pnpm codex:setup` in each worktree that needs repo-scoped MCP
+  configuration. Provider MCP servers should default to disabled or
+  prompt-gated unless they are safe for every trusted checkout.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
   config, exports, and cleanup defaults; modify the generated package only for

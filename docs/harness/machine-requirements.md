@@ -20,9 +20,12 @@ tools automatically.
 
 ## Expected Agent Tooling
 
-- Codex or another coding agent that can run shell commands in the repo
+- Codex CLI (`npm i -g @openai/codex`) or another coding agent that can run
+  shell commands in the repo
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
+- Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed
+  agent workflows
 
 ## Common Optional Tools
 
@@ -32,7 +35,6 @@ tools automatically.
 - PostHog CLI or PostHog MCP for analytics inspection, SQL queries, feature
   flags, and source-map uploads
 - Resend CLI for email domain, API key, inbound email, and delivery diagnostics
-- Stripe CLI for webhook development
 - ngrok or another tunnel for public webhook callbacks
 - Playwright browsers for automated browser verification
 

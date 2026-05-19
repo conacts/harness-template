@@ -8,16 +8,16 @@ export { WelcomeEmail } from "./templates/index.js"
 let resendClient: Resend | undefined
 
 export function getResendClient(): Resend {
-  if (!env.RESEND_TOKEN) {
+  if (!env.RESEND_API_KEY) {
     throw new Error(
       [
-        "RESEND_TOKEN is required to send email.",
-        "Set RESEND_TOKEN in .env.local or the current runtime environment.",
+        "RESEND_API_KEY is required to send email.",
+        "Set RESEND_API_KEY in .env.local or the current runtime environment.",
       ].join("\n")
     )
   }
 
-  resendClient ??= new Resend(env.RESEND_TOKEN)
+  resendClient ??= new Resend(env.RESEND_API_KEY)
 
   return resendClient
 }

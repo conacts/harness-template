@@ -7,6 +7,7 @@
     "build": "turbo build",
     "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "cli": "pnpm --silent --filter cli dev",
+    "codex:setup": "pnpm harness codex setup",
     "d3k:errors": "d3k errors --context",
     "d3k:logs": "d3k logs -n 200",
     "d3k:logs:browser": "d3k logs --type browser -n 200",
@@ -42,7 +43,13 @@
     "test:int": "turbo test:int",
     "test:unit": "turbo test:unit",
     "test:watch": "turbo test:watch",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "vercel:env:ls:api": "pnpm --dir apps/api exec vercel env ls",
+    "vercel:env:ls:web": "pnpm --dir apps/web exec vercel env ls",
+    "vercel:env:pull:api": "pnpm --dir apps/api exec vercel env pull .env.local --environment=development --yes",
+    "vercel:env:pull:web": "pnpm --dir apps/web exec vercel env pull .env.local --environment=development --yes",
+    "vercel:link:api": "pnpm --dir apps/api exec vercel link",
+    "vercel:link:web": "pnpm --dir apps/web exec vercel link"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

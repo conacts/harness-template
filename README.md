@@ -20,6 +20,7 @@ debug in parallel without sharing mutable application state.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/payments`: Stripe env contract and server-side SDK helpers.
 - `packages/seo`: Next metadata and JSON-LD helpers.
 - `packages/storage`: Vercel Blob exports and storage environment contract.
 - `packages/ui`: shared shadcn/ui component package.
@@ -38,6 +39,7 @@ debug in parallel without sharing mutable application state.
 ```bash
 pnpm install
 cp .env.example .env.local
+pnpm codex:setup
 pnpm cli health
 pnpm cli ready
 pnpm cli identity
@@ -66,6 +68,12 @@ pnpm test:unit
 pnpm test:int
 pnpm runtime:setup
 pnpm runtime:doctor
+pnpm vercel:link:api
+pnpm vercel:link:web
+pnpm vercel:env:ls:api
+pnpm vercel:env:ls:web
+pnpm vercel:env:pull:api
+pnpm vercel:env:pull:web
 ```
 
 Vitest is the standard test runner for TypeScript and React code in this repo.
@@ -107,4 +115,10 @@ Start with [AGENTS.md](AGENTS.md), then read
 [docs/harness/vision.md](docs/harness/vision.md) and
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
-boundaries.
+boundaries. Read
+[docs/harness/vercel-marketplace.md](docs/harness/vercel-marketplace.md) before
+adding or renaming provider-backed environment variables. Read
+[docs/harness/deployment.md](docs/harness/deployment.md) before changing
+Vercel project linking or deployment setup. Read
+[docs/harness/codex-mcp.md](docs/harness/codex-mcp.md) before adding
+repo-scoped Codex MCP servers.

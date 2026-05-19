@@ -10,7 +10,7 @@ configuration obvious when a developer starts working in a deployable app.
 packages/*/env.ts       -> typed contracts owned by integrations/packages
 apps/*/env.ts           -> app runtime contract and package contract composition
 apps/*/.env.example     -> human-facing examples for values an app accepts
-apps/*/.env.local       -> real local app secrets and overrides
+apps/*/.env.local       -> real local app secrets, overrides, and Vercel pulls
 .env.example            -> root harness/bootstrap examples only
 .env.local              -> real machine-local harness/bootstrap overrides only
 .harness/*              -> generated per-worktree runtime files
@@ -27,9 +27,12 @@ worktree.
 - Keep real app values in `apps/<app>/.env.local`, not in package directories.
 - Keep root `.env.local` limited to machine bootstrap inputs such as
   `HARNESS_POSTGRES_URL` or an explicit `HARNESS_WORKSPACE` override.
-- Keep generated values out of `.env.example` files. `DATABASE_URL`,
-  `BETTER_AUTH_URL`, service URLs, ports, browser profile paths, and derived
-  workspace names come from `pnpm runtime:setup`.
+- Keep harness-only generated values out of `.env.example` files. Service URLs,
+  ports, browser profile paths, and derived workspace names come from
+  `pnpm runtime:setup`.
+- Values that are generated locally but provider-owned in deployment, such as
+  `DATABASE_URL`, may appear in the owning app example file with clear
+  deployment-focused wording.
 - Keep `process.env` reads inside `env.ts` files or harness runtime parsing
   code.
 - Fail loudly. Missing required variables should produce actionable validation
@@ -37,22 +40,42 @@ worktree.
 
 ## Current Value Locations
 
-| Variable                                | Owner                   | Example location             | Notes                                                                         |
-| --------------------------------------- | ----------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
-| `HARNESS_POSTGRES_URL`                  | Root harness bootstrap  | `.env.example`               | Base server URL used to derive per-worktree databases.                        |
-| `HARNESS_WORKSPACE`                     | Root harness bootstrap  | `.env.example`               | Optional override; otherwise derived from the worktree path.                  |
-| `DATABASE_URL`                          | Harness generated       | none                         | Per-worktree Postgres database URL.                                           |
-| `BETTER_AUTH_URL`                       | Harness generated       | none                         | Derived from the app/API service URL.                                         |
-| `BETTER_AUTH_SECRET`                    | Harness generated       | none                         | Generated stable secret for the worktree.                                     |
-| `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated       | none                         | Canonical portless and direct service URLs.                                   |
-| `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                 | `apps/web/.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
-| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                 | `apps/web/.env.example`      | Vercel-populated public PostHog project token. Values must start with `phc_`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                 | `apps/web/.env.example`      | Optional Google Analytics integration.                                        |
-| `RESEND_FROM`, `RESEND_TOKEN`           | App that sends email    | package reference only today | `@repo/email` validates these when sending email.                             |
-| `BLOB_READ_WRITE_TOKEN`                 | App that writes storage | package reference only today | `@repo/storage` validates this before writes.                                 |
+| Variable                                | Owner                  | Example location        | Notes                                                                         |
+| --------------------------------------- | ---------------------- | ----------------------- | ----------------------------------------------------------------------------- |
+| `HARNESS_POSTGRES_URL`                  | Root harness bootstrap | `.env.example`          | Base server URL used to derive per-worktree databases.                        |
+| `HARNESS_WORKSPACE`                     | Root harness bootstrap | `.env.example`          | Optional override; otherwise derived from the worktree path.                  |
+| `DATABASE_URL`                          | Harness or API project | `apps/api/.env.example` | Per-worktree local URL from harness; Vercel deployment URL from Neon.         |
+| `BETTER_AUTH_URL`                       | Harness or API project | `apps/api/.env.example` | Derived locally from the API service URL; explicit in API deployment env.     |
+| `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
+| `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
+| `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                | `apps/web/.env.example` | Optional Google Analytics integration.                                        |
+| `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email.                             |
+| `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
+| `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | Web app                | `apps/web/.env.example` | Browser-safe Stripe publishable key.                                          |
 
 Package `.env.example` files are reference files only. They document package
 contracts, but they are not the primary place for local runtime values.
+
+Provider-backed deployment values should match the Vercel Marketplace names in
+[`vercel-marketplace.md`](./vercel-marketplace.md).
+
+When the same provider value is needed by more than one Vercel project, make it
+a Vercel Shared Environment Variable and link it to the relevant app projects.
+Do not hand-copy duplicate project-level variables unless a project needs an
+intentional override.
+
+Vercel project env pulls should target the owning app directory:
+
+```bash
+pnpm vercel:env:pull:web
+pnpm vercel:env:pull:api
+```
+
+These write `apps/web/.env.local` and `apps/api/.env.local`. Add the same shape
+for additional deployable apps when they get their own Vercel projects.
 
 ## Turborepo Contract
 

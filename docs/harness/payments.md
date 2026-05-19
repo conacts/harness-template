@@ -1,0 +1,46 @@
+# Payments Standard
+
+Stripe payment infrastructure lives in `packages/payments`.
+
+## Package Boundary
+
+- `packages/payments/src/env.ts`: typed Stripe environment contract.
+- `packages/payments/src/server.ts`: server-side Stripe SDK helpers.
+
+Application payment flows should import the server client from
+`@repo/payments/server` and keep product lookup, permissions, and checkout route
+shape in the app or domain module that owns the business model.
+
+## Environment
+
+The Vercel Stripe integration provisions the payment keys. The package validates
+their prefixes with T3 Env:
+
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: browser-safe publishable key, `pk_`.
+- `STRIPE_PUBLISHABLE_KEY`: server-readable publishable key, `pk_`.
+- `STRIPE_SECRET_KEY`: server-only Stripe API key, `sk_`.
+- `STRIPE_MCP_KEY`: Stripe MCP key, `ek_`.
+
+All values are optional at package import time. Code paths that perform
+server-side Stripe API calls must call `getStripeClient()` or
+`getStripeSecretKey()`, which fail loudly when `STRIPE_SECRET_KEY` is missing.
+
+The current split is app-owned: browser publishable values belong to
+`apps/web/.env.local`, while server-side Stripe values belong to
+`apps/api/.env.local`. Pull Development env with `pnpm vercel:env:pull:web` and
+`pnpm vercel:env:pull:api` after linking both Vercel projects.
+
+Do not add webhook secrets until the repository implements Stripe webhook
+handling. Webhook signing secrets are a separate contract from API keys.
+
+## Checkout Direction
+
+Use Checkout Sessions for one-time payments and subscriptions unless a specific
+product requirement forces a lower-level API. Start with hosted or embedded
+Checkout before considering custom Payment Element flows.
+
+## Local Tooling
+
+Install the Stripe CLI on machines that work on payments. Use
+[`stripe-local.md`](./stripe-local.md) for local CLI, webhook forwarding, and
+Stripe MCP setup.

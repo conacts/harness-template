@@ -34,8 +34,14 @@ templates inside `apps/email`.
 
 Template preview does not require Resend credentials. Sending email does:
 
-- `RESEND_TOKEN`: Resend API token.
+- `RESEND_API_KEY`: Resend API key provisioned by the Vercel Marketplace
+  Resend integration.
 - `RESEND_FROM`: verified sender address.
 
 Code that sends email must call the package helpers so missing credentials fail
 loudly at the point of delivery.
+
+The API Vercel project is the local owner for Marketplace-pulled Resend values.
+Pull Development env with `pnpm vercel:env:pull:api`, which writes
+`apps/api/.env.local`. The React Email preview app does not need Resend
+credentials.

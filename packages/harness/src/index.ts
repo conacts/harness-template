@@ -1,5 +1,7 @@
 export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
 export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
+export { setupCodexConfig } from "./codex-setup.js"
+export type { CodexSetupOptions, CodexSetupResult } from "./codex-setup.js"
 export { resolveHarnessContext } from "./context.js"
 export type { HarnessContext } from "./context.js"
 export {
@@ -39,6 +41,8 @@ export {
   buildStablePort,
 } from "./resources.js"
 export type { HarnessResources } from "./resources.js"
+export { assertLocalPostgresUrl, buildPostgresMcpCommand, runMcpCommand } from "./mcp.js"
+export type { McpCommand } from "./mcp.js"
 export {
   createHarnessRuntimeEnv,
   readHarnessRuntimeEnv,

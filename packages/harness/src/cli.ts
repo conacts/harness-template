@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process"
 
+import { setupCodexConfig } from "./codex-setup.js"
 import { resolveHarnessContext } from "./context.js"
 import { cleanupHarnessDevProcesses } from "./dev-cleanup.js"
 import { createDoctorReport } from "./doctor.js"
+import { buildPostgresMcpCommand, runMcpCommand } from "./mcp.js"
 import { readHarnessRuntimeEnv } from "./runtime-env.js"
 import { writeHarnessRuntimeFiles } from "./setup.js"
 
@@ -66,6 +68,56 @@ async function main(): Promise<void> {
     return
   }
 
+  if (command === "codex") {
+    const subcommand = process.argv[3]
+
+    if (subcommand !== "setup") {
+      process.stderr.write("Usage: pnpm harness codex setup [--force]\n")
+      process.exitCode = 1
+      return
+    }
+
+    const context = await resolveHarnessContext({
+      cwd: process.cwd(),
+    })
+    const result = setupCodexConfig({
+      force: process.argv.includes("--force"),
+      repoRoot: context.repoRoot,
+    })
+
+    process.stdout.write(
+      result.created
+        ? `Prepared local Codex config: ${result.targetPath}\n`
+        : [
+            `Local Codex config already exists: ${result.targetPath}`,
+            "Use `pnpm codex:setup -- --force` to overwrite it from the tracked example.",
+          ].join("\n") + "\n"
+    )
+    return
+  }
+
+  if (command === "mcp") {
+    const subcommand = process.argv[3]
+
+    if (subcommand !== "postgres") {
+      process.stderr.write("Usage: pnpm harness mcp postgres\n")
+      process.exitCode = 1
+      return
+    }
+
+    const context = await resolveHarnessContext({
+      cwd: process.cwd(),
+    })
+    const runtimeEnv = readHarnessRuntimeEnv(context)
+    const postgresMcpCommand = {
+      ...buildPostgresMcpCommand(runtimeEnv),
+      cwd: context.repoRoot,
+    }
+
+    await runMcpCommand(postgresMcpCommand)
+    return
+  }
+
   if (command === "exec") {
     const args = process.argv.slice(3)
     const commandArgs = args[0] === "--" ? args.slice(1) : args
@@ -116,6 +168,8 @@ async function main(): Promise<void> {
       "  setup            Derive and write worktree runtime files",
       "  doctor           Print a redacted JSON harness readiness report",
       "  cleanup-dev      Stop current worktree portless dev service processes",
+      "  codex setup      Copy .codex.example/config.toml to .codex/config.toml",
+      "  mcp postgres     Start the local-read-only Postgres MCP server",
       "  exec [--] <command> Run a command with the resolved worktree runtime env",
     ].join("\n") + "\n"
   )

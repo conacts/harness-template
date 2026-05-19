@@ -1,0 +1,52 @@
+# Copy this file to `.codex/config.toml` with `pnpm codex:setup`.
+#
+# Provider MCP servers are disabled by default so cloning the template does not
+# start authenticated tools or prompt for provider login. Enable locally after
+# trusting the project, linking Vercel, and authenticating providers.
+#
+# Keep this file free of secrets. Use OAuth, ignored env files, or harness
+# runtime files for credentials.
+
+[mcp_servers.vercel]
+url = "https://mcp.vercel.com"
+enabled = false
+required = false
+default_tools_approval_mode = "prompt"
+tool_timeout_sec = 60
+
+[mcp_servers.stripe]
+url = "https://mcp.stripe.com"
+enabled = false
+required = false
+default_tools_approval_mode = "prompt"
+tool_timeout_sec = 60
+
+[mcp_servers.stripe_local]
+command = "npx"
+args = ["-y", "@stripe/mcp@latest"]
+env_vars = ["STRIPE_SECRET_KEY"]
+enabled = false
+required = false
+default_tools_approval_mode = "prompt"
+tool_timeout_sec = 60
+
+[mcp_servers.resend]
+command = "npx"
+args = ["-y", "resend-mcp"]
+env_vars = ["RESEND_API_KEY"]
+enabled = false
+required = false
+default_tools_approval_mode = "prompt"
+tool_timeout_sec = 60
+
+[mcp_servers.postgres]
+command = "pnpm"
+args = ["harness", "mcp", "postgres"]
+enabled = false
+required = false
+default_tools_approval_mode = "prompt"
+tool_timeout_sec = 60
+
+# Add GitHub and Linear MCP servers here once the exact MCP server/auth path is
+# selected for this organization. Keep them disabled and prompt-gated by
+# default.

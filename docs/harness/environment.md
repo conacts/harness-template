@@ -34,6 +34,8 @@ Use T3 Env for typed environment variable contracts.
   before storage writes.
 - `packages/analytics/src/env.ts` validates optional PostHog and Google
   Analytics configuration before analytics initialization.
+- `packages/payments/src/env.ts` validates optional Stripe configuration before
+  payment workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
@@ -49,6 +51,9 @@ Use T3 Env for typed environment variable contracts.
   for app runtime configuration.
 - App `.env.example` files are the source of truth for values developers may
   place in app `.env.local` files.
+- Vercel project env pulls should also target the owning app `.env.local` file,
+  for example `pnpm vercel:env:pull:web` writes `apps/web/.env.local` and
+  `pnpm vercel:env:pull:api` writes `apps/api/.env.local`.
 - Package-level `.env.example` files are reference-only. They document package
   contracts, but app runtime values belong in app `.env.local` files.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
