@@ -1,0 +1,87 @@
+import { createE2eApiClient, type E2eApiClient } from "./testing/api-client.js"
+import { expectE2eApiError } from "./testing/assertions.js"
+import { createApiE2eScenario } from "./testing/scenario.js"
+import { describe, test } from "./testing/test.js"
+
+describe("API key authorization e2e", () => {
+  test("rejects invalid API keys", async ({ scenario }) => {
+    const invalidApi = createE2eApiClient({
+      apiKey: "org_test_invalid",
+      baseUrl: scenario.apiUrl,
+    })
+
+    await expectE2eApiError(invalidApi.getApiKeyContext(), {
+      error: "Invalid API key.",
+      status: 401,
+    })
+  })
+
+  test("rejects revoked API keys", async ({ api, scenario }) => {
+    await scenario.revokeApiKey()
+
+    await expectE2eApiError(api.getApiKeyContext(), {
+      error: "Invalid API key.",
+      status: 401,
+    })
+  })
+
+  test("rejects project writes when the API key lacks write permission", async () => {
+    const scenario = await createApiE2eScenario({
+      permissions: {
+        organization: ["read"],
+      },
+    })
+    const readOnlyApi = createE2eApiClient({
+      apiKey: scenario.apiKey,
+      baseUrl: scenario.apiUrl,
+    })
+
+    try {
+      await expectProjectCreateRejected(readOnlyApi, scenario.organizationId, {
+        error: "API key is missing required permissions.",
+        status: 403,
+      })
+    } finally {
+      await scenario.cleanup()
+    }
+  })
+
+  test("rejects access to another organization", async ({ api, scenario }) => {
+    const otherOrganization = await scenario.createOrganization()
+
+    await expectE2eApiError(
+      api.listProjects({
+        organizationId: otherOrganization.id,
+      }),
+      {
+        error:
+          "Project routes require an organization-scoped API key for the requested organization.",
+        status: 403,
+      }
+    )
+
+    await expectProjectCreateRejected(api, otherOrganization.id, {
+      error:
+        "Project routes require an organization-scoped API key for the requested organization.",
+      status: 403,
+    })
+  })
+})
+
+async function expectProjectCreateRejected(
+  api: E2eApiClient,
+  organizationId: string,
+  expected: {
+    error: string
+    status: number
+  }
+): Promise<void> {
+  await expectE2eApiError(
+    api.createProject({
+      name: "Rejected E2E Project",
+      organizationId,
+      slug: `rejected-${Date.now().toString(36)}`,
+    }),
+    expected
+  )
+}

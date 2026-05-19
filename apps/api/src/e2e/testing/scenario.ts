@@ -3,6 +3,7 @@ import fs from "node:fs"
 
 import { apiKeyConfigIds, type ApiPermissionSet } from "@repo/auth"
 import {
+  type OrganizationInsert,
   memberBuilder,
   organizationBuilder,
   userBuilder,
@@ -30,7 +31,11 @@ export type ApiE2eScenario = {
   apiKeyId: string
   apiUrl: string
   cleanup: () => Promise<void>
+  createOrganization: (
+    overrides?: Partial<OrganizationInsert>
+  ) => Promise<OrganizationInsert>
   organizationId: string
+  revokeApiKey: () => Promise<void>
   userId: string
 }
 
@@ -40,7 +45,8 @@ export type CreateApiE2eScenarioOptions = {
 
 type ScenarioResourceIds = {
   apiKeyId?: string
-  organizationId: string
+  organizationIds: string[]
+  primaryOrganizationId: string
   userId: string
 }
 
@@ -53,8 +59,10 @@ export async function createApiE2eScenario(
     import("@repo/auth/server"),
   ])
   const suffix = crypto.randomUUID().replaceAll("-", "")
+  const primaryOrganizationId = `org_e2e_${suffix}`
   const resourceIds: ScenarioResourceIds = {
-    organizationId: `org_e2e_${suffix}`,
+    organizationIds: [primaryOrganizationId],
+    primaryOrganizationId,
     userId: `user_e2e_${suffix}`,
   }
 
@@ -66,7 +74,7 @@ export async function createApiE2eScenario(
       .emailVerified()
       .insert(db)
     const testOrganization = await organizationBuilder()
-      .id(resourceIds.organizationId)
+      .id(resourceIds.primaryOrganizationId)
       .name("API E2E Organization")
       .slug(`api-e2e-${suffix}`)
       .insert(db)
@@ -102,7 +110,28 @@ export async function createApiE2eScenario(
         cleaned = true
         await cleanupApiE2eScenario(pool, resourceIds)
       },
+      async createOrganization(overrides = {}) {
+        const organizationId =
+          overrides.id ?? `org_e2e_${crypto.randomUUID().replaceAll("-", "")}`
+        const organization = await organizationBuilder({
+          ...overrides,
+          id: organizationId,
+          name: overrides.name ?? "API E2E Secondary Organization",
+          slug: overrides.slug ?? `api-e2e-${organizationId}`,
+        }).insert(db)
+
+        resourceIds.organizationIds.push(organization.id)
+
+        return organization
+      },
       organizationId: testOrganization.id,
+      async revokeApiKey() {
+        await authServer.revokeManagedApiKey({
+          configId: apiKeyConfigIds.orgTest,
+          keyId: createdKey.id,
+          userId: testUser.id,
+        })
+      },
       userId: testUser.id,
     }
   } catch (error) {
@@ -136,19 +165,20 @@ async function cleanupApiE2eScenario(
   pool: { query: (sql: string, values: unknown[]) => Promise<unknown> },
   ids: ScenarioResourceIds
 ): Promise<void> {
-  await pool.query('delete from "project" where "organization_id" = $1', [
-    ids.organizationId,
-  ])
+  await pool.query(
+    'delete from "project" where "organization_id" = any($1::text[])',
+    [ids.organizationIds]
+  )
   await pool.query(
     'delete from "apikey" where "id" = $1 or "reference_id" = any($2::text[])',
-    [ids.apiKeyId ?? "", [ids.organizationId, ids.userId]]
+    [ids.apiKeyId ?? "", [...ids.organizationIds, ids.userId]]
   )
   await pool.query(
-    'delete from "member" where "organization_id" = $1 or "user_id" = $2',
-    [ids.organizationId, ids.userId]
+    'delete from "member" where "organization_id" = any($1::text[]) or "user_id" = $2',
+    [ids.organizationIds, ids.userId]
   )
-  await pool.query('delete from "organization" where "id" = $1', [
-    ids.organizationId,
+  await pool.query('delete from "organization" where "id" = any($1::text[])', [
+    ids.organizationIds,
   ])
   await pool.query('delete from "user" where "id" = $1', [ids.userId])
 }
