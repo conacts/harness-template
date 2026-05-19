@@ -1,9 +1,6 @@
-import type { db as databaseClient } from "../../client.js"
 import { member } from "../../schema/index.js"
 import { type MemberInsert, nextFactoryId } from "../factories/index.js"
-
-type TestDatabase = typeof databaseClient
-type EntityRef = string | { id: string }
+import type { EntityRef, TestDatabase } from "./types.js"
 
 export class MemberBuilder {
   private constructor(private readonly value: Partial<MemberInsert>) {}

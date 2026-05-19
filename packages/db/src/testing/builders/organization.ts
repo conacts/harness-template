@@ -1,8 +1,6 @@
-import type { db as databaseClient } from "../../client.js"
 import { organization } from "../../schema/index.js"
 import { type OrganizationInsert, buildOrganization } from "../factories/index.js"
-
-type TestDatabase = typeof databaseClient
+import type { TestDatabase } from "./types.js"
 
 export class OrganizationBuilder {
   private constructor(private readonly value: OrganizationInsert) {}

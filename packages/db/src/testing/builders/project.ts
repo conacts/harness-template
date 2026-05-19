@@ -1,9 +1,6 @@
-import type { db as databaseClient } from "../../client.js"
 import { project } from "../../schema/index.js"
 import { type ProjectInsert, nextFactoryId, slugFromFactoryId } from "../factories/index.js"
-
-type TestDatabase = typeof databaseClient
-type EntityRef = string | { id: string }
+import type { EntityRef, TestDatabase } from "./types.js"
 
 export class ProjectBuilder {
   private constructor(private readonly value: Partial<ProjectInsert>) {}
