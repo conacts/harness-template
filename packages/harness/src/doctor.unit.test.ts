@@ -152,6 +152,38 @@ describe("createDoctorReport", () => {
     expect(report.manifest.mismatchedKeys).toContain("workspace.slug")
   })
 
+  it("reports root .env.local keys ignored by the harness", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+    fs.writeFileSync(
+      path.join(repoRoot, ".env.local"),
+      ["HARNESS_WORKSPACE=agent-one", "RESEND_API_KEY=re_secret"].join("\n")
+    )
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {},
+    })
+
+    writeHarnessRuntimeFiles(context)
+
+    const report = await createDoctorReport(context, {
+      checkTcpPort: async () => closedPort,
+      checkPostgres: async () => connectedPostgres,
+      checkMigrations: async () => currentMigrations,
+      checkTool,
+    })
+
+    expect(report.localEnv).toMatchObject({
+      ignoredKeys: ["RESEND_API_KEY"],
+      loadedKeys: ["HARNESS_WORKSPACE"],
+      sourcePath: path.join(repoRoot, ".env.local"),
+    })
+    expect(report.runtimeEnv.mismatchedKeys).not.toContain("RESEND_API_KEY")
+  })
+
   it("includes migration readiness in the top-level status", async () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
     fs.writeFileSync(

@@ -3,40 +3,8 @@ import fs from "node:fs"
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
-import { type HarnessContext } from "./context.js"
 import { type EnvRecord, parseEnvFile } from "./env.js"
-
-export const REQUIRED_RUNTIME_ENV_KEYS = [
-  "BETTER_AUTH_SECRET",
-  "BETTER_AUTH_URL",
-  "DATABASE_URL",
-  "HARNESS_API_DIRECT_URL",
-  "HARNESS_API_HOST",
-  "HARNESS_API_PORT",
-  "HARNESS_API_SERVICE_NAME",
-  "HARNESS_API_URL",
-  "HARNESS_APP_DIRECT_URL",
-  "HARNESS_APP_HOST",
-  "HARNESS_APP_PORT",
-  "HARNESS_APP_SERVICE_NAME",
-  "HARNESS_APP_URL",
-  "HARNESS_BROWSER_PROFILE",
-  "HARNESS_DATABASE_NAME",
-  "HARNESS_EMAIL_DIRECT_URL",
-  "HARNESS_EMAIL_HOST",
-  "HARNESS_EMAIL_PORT",
-  "HARNESS_EMAIL_SERVICE_NAME",
-  "HARNESS_EMAIL_URL",
-  "HARNESS_STUDIO_DIRECT_URL",
-  "HARNESS_STUDIO_HOST",
-  "HARNESS_STUDIO_PORT",
-  "HARNESS_STUDIO_SERVICE_NAME",
-  "HARNESS_STUDIO_URL",
-  "HARNESS_STATE_DIR",
-  "HARNESS_WORKSPACE",
-  "NEXT_PUBLIC_API_URL",
-  "NEXT_PUBLIC_WEB_URL",
-] as const
+import { type HarnessResources } from "./resources.js"
 
 const portSchema = z.string().refine(
   (value) => {
@@ -56,70 +24,104 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
+const HARNESS_RUNTIME_ENV_SCHEMA = {
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.string().url(),
+  DATABASE_URL: postgresUrlSchema,
+  HARNESS_API_DIRECT_URL: z.string().url(),
+  HARNESS_API_HOST: z.string().min(1),
+  HARNESS_API_PORT: portSchema,
+  HARNESS_API_SERVICE_NAME: z.string().min(1),
+  HARNESS_API_URL: z.string().url(),
+  HARNESS_APP_DIRECT_URL: z.string().url(),
+  HARNESS_APP_HOST: z.string().min(1),
+  HARNESS_APP_PORT: portSchema,
+  HARNESS_APP_SERVICE_NAME: z.string().min(1),
+  HARNESS_APP_URL: z.string().url(),
+  HARNESS_BROWSER_PROFILE: z.string().min(1),
+  HARNESS_DATABASE_NAME: z.string().min(1),
+  HARNESS_EMAIL_DIRECT_URL: z.string().url(),
+  HARNESS_EMAIL_HOST: z.string().min(1),
+  HARNESS_EMAIL_PORT: portSchema,
+  HARNESS_EMAIL_SERVICE_NAME: z.string().min(1),
+  HARNESS_EMAIL_URL: z.string().url(),
+  HARNESS_STUDIO_DIRECT_URL: z.string().url(),
+  HARNESS_STUDIO_HOST: z.string().min(1),
+  HARNESS_STUDIO_PORT: portSchema,
+  HARNESS_STUDIO_SERVICE_NAME: z.string().min(1),
+  HARNESS_STUDIO_URL: z.string().url(),
+  HARNESS_STATE_DIR: z.string().min(1),
+  HARNESS_WORKSPACE: z.string().min(1),
+  NEXT_PUBLIC_API_URL: z.string().url(),
+  NEXT_PUBLIC_WEB_URL: z.string().url(),
+} as const
+
+export type HarnessRuntimeEnvKey = keyof typeof HARNESS_RUNTIME_ENV_SCHEMA
+
+export const REQUIRED_RUNTIME_ENV_KEYS = Object.keys(
+  HARNESS_RUNTIME_ENV_SCHEMA
+) as HarnessRuntimeEnvKey[]
+
+export function createHarnessRuntimeEnvRecord(options: {
+  resources: HarnessResources
+  stateDir: string
+  workspaceSlug: string
+}): EnvRecord {
+  const { resources } = options
+
+  return {
+    BETTER_AUTH_SECRET: resources.betterAuthSecret,
+    BETTER_AUTH_URL: resources.betterAuthUrl,
+    DATABASE_URL: resources.databaseUrl,
+    HARNESS_API_DIRECT_URL: resources.apiDirectUrl,
+    HARNESS_API_HOST: resources.apiHost,
+    HARNESS_API_PORT: String(resources.apiPort),
+    HARNESS_API_SERVICE_NAME: resources.apiServiceName,
+    HARNESS_API_URL: resources.apiUrl,
+    HARNESS_APP_DIRECT_URL: resources.appDirectUrl,
+    HARNESS_APP_HOST: resources.appHost,
+    HARNESS_APP_PORT: String(resources.appPort),
+    HARNESS_APP_SERVICE_NAME: resources.appServiceName,
+    HARNESS_APP_URL: resources.appUrl,
+    HARNESS_BROWSER_PROFILE: resources.browserProfilePath,
+    HARNESS_DATABASE_NAME: resources.databaseName,
+    HARNESS_EMAIL_DIRECT_URL: resources.emailDirectUrl,
+    HARNESS_EMAIL_HOST: resources.emailHost,
+    HARNESS_EMAIL_PORT: String(resources.emailPort),
+    HARNESS_EMAIL_SERVICE_NAME: resources.emailServiceName,
+    HARNESS_EMAIL_URL: resources.emailUrl,
+    HARNESS_STUDIO_DIRECT_URL: resources.studioDirectUrl,
+    HARNESS_STUDIO_HOST: resources.studioHost,
+    HARNESS_STUDIO_PORT: String(resources.studioPort),
+    HARNESS_STUDIO_SERVICE_NAME: resources.studioServiceName,
+    HARNESS_STUDIO_URL: resources.studioUrl,
+    HARNESS_STATE_DIR: options.stateDir,
+    HARNESS_WORKSPACE: options.workspaceSlug,
+    NEXT_PUBLIC_API_URL: resources.apiUrl,
+    NEXT_PUBLIC_WEB_URL: resources.appUrl,
+  }
+}
+
+export function createHarnessWorkspaceEnvRecord(options: {
+  resources: HarnessResources
+  stateDir: string
+  workspaceSlug: string
+}): EnvRecord {
+  const workspaceEnv = createHarnessRuntimeEnvRecord(options)
+
+  delete workspaceEnv.DATABASE_URL
+
+  return workspaceEnv
+}
+
 export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
-  return createEnv({
-    server: {
-      BETTER_AUTH_SECRET: z.string().min(32),
-      BETTER_AUTH_URL: z.string().url(),
-      DATABASE_URL: postgresUrlSchema,
-      HARNESS_API_DIRECT_URL: z.string().url(),
-      HARNESS_API_HOST: z.string().min(1),
-      HARNESS_API_PORT: portSchema,
-      HARNESS_API_SERVICE_NAME: z.string().min(1),
-      HARNESS_API_URL: z.string().url(),
-      HARNESS_APP_DIRECT_URL: z.string().url(),
-      HARNESS_APP_HOST: z.string().min(1),
-      HARNESS_APP_PORT: portSchema,
-      HARNESS_APP_SERVICE_NAME: z.string().min(1),
-      HARNESS_APP_URL: z.string().url(),
-      HARNESS_BROWSER_PROFILE: z.string().min(1),
-      HARNESS_DATABASE_NAME: z.string().min(1),
-      HARNESS_EMAIL_DIRECT_URL: z.string().url(),
-      HARNESS_EMAIL_HOST: z.string().min(1),
-      HARNESS_EMAIL_PORT: portSchema,
-      HARNESS_EMAIL_SERVICE_NAME: z.string().min(1),
-      HARNESS_EMAIL_URL: z.string().url(),
-      HARNESS_STUDIO_DIRECT_URL: z.string().url(),
-      HARNESS_STUDIO_HOST: z.string().min(1),
-      HARNESS_STUDIO_PORT: portSchema,
-      HARNESS_STUDIO_SERVICE_NAME: z.string().min(1),
-      HARNESS_STUDIO_URL: z.string().url(),
-      HARNESS_STATE_DIR: z.string().min(1),
-      HARNESS_WORKSPACE: z.string().min(1),
-      NEXT_PUBLIC_API_URL: z.string().url(),
-      NEXT_PUBLIC_WEB_URL: z.string().url(),
-    },
-    runtimeEnvStrict: {
-      BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
-      BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
-      DATABASE_URL: runtimeEnv.DATABASE_URL,
-      HARNESS_API_DIRECT_URL: runtimeEnv.HARNESS_API_DIRECT_URL,
-      HARNESS_API_HOST: runtimeEnv.HARNESS_API_HOST,
-      HARNESS_API_PORT: runtimeEnv.HARNESS_API_PORT,
-      HARNESS_API_SERVICE_NAME: runtimeEnv.HARNESS_API_SERVICE_NAME,
-      HARNESS_API_URL: runtimeEnv.HARNESS_API_URL,
-      HARNESS_APP_DIRECT_URL: runtimeEnv.HARNESS_APP_DIRECT_URL,
-      HARNESS_APP_HOST: runtimeEnv.HARNESS_APP_HOST,
-      HARNESS_APP_PORT: runtimeEnv.HARNESS_APP_PORT,
-      HARNESS_APP_SERVICE_NAME: runtimeEnv.HARNESS_APP_SERVICE_NAME,
-      HARNESS_APP_URL: runtimeEnv.HARNESS_APP_URL,
-      HARNESS_BROWSER_PROFILE: runtimeEnv.HARNESS_BROWSER_PROFILE,
-      HARNESS_DATABASE_NAME: runtimeEnv.HARNESS_DATABASE_NAME,
-      HARNESS_EMAIL_DIRECT_URL: runtimeEnv.HARNESS_EMAIL_DIRECT_URL,
-      HARNESS_EMAIL_HOST: runtimeEnv.HARNESS_EMAIL_HOST,
-      HARNESS_EMAIL_PORT: runtimeEnv.HARNESS_EMAIL_PORT,
-      HARNESS_EMAIL_SERVICE_NAME: runtimeEnv.HARNESS_EMAIL_SERVICE_NAME,
-      HARNESS_EMAIL_URL: runtimeEnv.HARNESS_EMAIL_URL,
-      HARNESS_STUDIO_DIRECT_URL: runtimeEnv.HARNESS_STUDIO_DIRECT_URL,
-      HARNESS_STUDIO_HOST: runtimeEnv.HARNESS_STUDIO_HOST,
-      HARNESS_STUDIO_PORT: runtimeEnv.HARNESS_STUDIO_PORT,
-      HARNESS_STUDIO_SERVICE_NAME: runtimeEnv.HARNESS_STUDIO_SERVICE_NAME,
-      HARNESS_STUDIO_URL: runtimeEnv.HARNESS_STUDIO_URL,
-      HARNESS_STATE_DIR: runtimeEnv.HARNESS_STATE_DIR,
-      HARNESS_WORKSPACE: runtimeEnv.HARNESS_WORKSPACE,
-      NEXT_PUBLIC_API_URL: runtimeEnv.NEXT_PUBLIC_API_URL,
-      NEXT_PUBLIC_WEB_URL: runtimeEnv.NEXT_PUBLIC_WEB_URL,
-    },
+  const runtimeEnvStrict = Object.fromEntries(
+    REQUIRED_RUNTIME_ENV_KEYS.map((key) => [key, runtimeEnv[key]])
+  ) as Record<HarnessRuntimeEnvKey, string | undefined>
+
+  return createEnv<undefined, typeof HARNESS_RUNTIME_ENV_SCHEMA>({
+    server: HARNESS_RUNTIME_ENV_SCHEMA,
+    runtimeEnvStrict,
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {
       throw new Error(
@@ -139,7 +141,9 @@ export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
 export type HarnessRuntimeEnv = ReturnType<typeof createHarnessRuntimeEnv>
 
 export function readHarnessRuntimeEnv(context: {
-  paths: Pick<HarnessContext["paths"], "resolvedEnv">
+  paths: {
+    resolvedEnv: string
+  }
 }): EnvRecord {
   const filePath = context.paths.resolvedEnv
 
@@ -148,7 +152,7 @@ export function readHarnessRuntimeEnv(context: {
       [
         "Harness runtime env is missing.",
         `Expected: ${filePath}`,
-        "Run `pnpm runtime:setup` before database, web, or studio commands.",
+        "Run `pnpm runtime:setup` before local runtime commands.",
       ].join("\n")
     )
   }

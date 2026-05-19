@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 
 import { type HarnessContext } from "./context.js"
+import { HARNESS_SERVICE_KEYS } from "./resources.js"
 
 export type DevProcessMatch = {
   command: string
@@ -12,12 +13,9 @@ export type CleanupDevProcessesResult = {
 }
 
 export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevProcessesResult {
-  const serviceNames = [
-    context.resources.apiServiceName,
-    context.resources.appServiceName,
-    context.resources.emailServiceName,
-    context.resources.studioServiceName,
-  ]
+  const serviceNames = HARNESS_SERVICE_KEYS.map(
+    (serviceKey) => context.resources.services[serviceKey].serviceName
+  )
   const processes = findPortlessDevProcesses({
     currentPid: process.pid,
     psOutput: readProcessList(),

@@ -1,6 +1,8 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { parseEnvFile } from "../env.js"
+
 export type LoadResolvedHarnessEnvOptions = {
   cwd?: string
   env?: NodeJS.ProcessEnv
@@ -14,22 +16,7 @@ export function loadResolvedHarnessEnv(options: LoadResolvedHarnessEnvOptions = 
     return null
   }
 
-  for (const line of fs.readFileSync(envPath, "utf8").split("\n")) {
-    const trimmed = line.trim()
-
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue
-    }
-
-    const separator = trimmed.indexOf("=")
-
-    if (separator === -1) {
-      continue
-    }
-
-    const key = trimmed.slice(0, separator)
-    const value = trimmed.slice(separator + 1)
-
+  for (const [key, value] of Object.entries(parseEnvFile(fs.readFileSync(envPath, "utf8")))) {
     env[key] ??= value
   }
 

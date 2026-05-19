@@ -2,6 +2,29 @@ import path from "node:path"
 
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
+export const HARNESS_SERVICE_KEYS = ["api", "app", "email", "studio"] as const
+
+export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
+
+export type HarnessServiceConfig = {
+  basePort: number
+  hostnameSuffix: string
+  name: string
+  portRange: number
+  protocol: "http" | "https"
+}
+
+export type HarnessServiceResources = {
+  directUrl: string
+  host: string
+  name: string
+  port: number
+  serviceName: string
+  url: string
+}
+
+export type HarnessServiceResourceMap = Record<HarnessServiceKey, HarnessServiceResources>
+
 export type HarnessResources = {
   apiDirectUrl: string
   apiHost: string
@@ -28,6 +51,7 @@ export type HarnessResources = {
   studioPort: number
   studioServiceName: string
   studioUrl: string
+  services: HarnessServiceResourceMap
 }
 
 export function buildPostgresDatabaseName(options: {
@@ -79,101 +103,64 @@ export function buildStablePort(options: {
 }
 
 export function buildHarnessResources(options: {
-  api: {
-    basePort: number
-    hostnameSuffix: string
-    name: string
-    portRange: number
-    protocol: "http" | "https"
-  }
-  app: {
-    basePort: number
-    hostnameSuffix: string
-    name: string
-    portRange: number
-    protocol: "http" | "https"
-  }
-  email: {
-    basePort: number
-    hostnameSuffix: string
-    name: string
-    portRange: number
-    protocol: "http" | "https"
-  }
-  studio: {
-    basePort: number
-    hostnameSuffix: string
-    name: string
-    portRange: number
-    protocol: "http" | "https"
-  }
+  api: HarnessServiceConfig
+  app: HarnessServiceConfig
+  email: HarnessServiceConfig
+  studio: HarnessServiceConfig
   baseDatabaseUrl: string
   databasePrefix: string
   stateDir: string
   workspaceSlug: string
 }): HarnessResources {
-  const apiName = slugify(options.api.name)
-  const appName = slugify(options.app.name)
-  const emailName = slugify(options.email.name)
-  const studioName = slugify(options.studio.name)
+  const services: HarnessServiceResourceMap = {
+    api: buildHarnessServiceResources({
+      config: options.api,
+      workspaceSlug: options.workspaceSlug,
+    }),
+    app: buildHarnessServiceResources({
+      config: options.app,
+      workspaceSlug: options.workspaceSlug,
+    }),
+    email: buildHarnessServiceResources({
+      config: options.email,
+      workspaceSlug: options.workspaceSlug,
+    }),
+    studio: buildHarnessServiceResources({
+      config: options.studio,
+      workspaceSlug: options.workspaceSlug,
+    }),
+  }
+
+  assertUniqueServiceValues(
+    "service name",
+    HARNESS_SERVICE_KEYS.map((key) => services[key].serviceName)
+  )
+  assertUniqueServiceValues(
+    "host",
+    HARNESS_SERVICE_KEYS.map((key) => services[key].host)
+  )
+  assertUniqueServiceValues(
+    "port",
+    HARNESS_SERVICE_KEYS.map((key) => String(services[key].port))
+  )
+
   const databaseName = buildPostgresDatabaseName({
     prefix: options.databasePrefix,
     workspaceSlug: options.workspaceSlug,
   })
-  const apiServiceName = buildPortlessServiceName({
-    serviceName: apiName,
-    workspaceSlug: options.workspaceSlug,
-  })
-  const appServiceName = buildPortlessServiceName({
-    serviceName: appName,
-    workspaceSlug: options.workspaceSlug,
-  })
-  const emailServiceName = buildPortlessServiceName({
-    serviceName: emailName,
-    workspaceSlug: options.workspaceSlug,
-  })
-  const studioServiceName = buildPortlessServiceName({
-    serviceName: studioName,
-    workspaceSlug: options.workspaceSlug,
-  })
-  const apiPort = buildStablePort({
-    basePort: options.api.basePort,
-    portRange: options.api.portRange,
-    seed: apiServiceName,
-  })
-  const appPort = buildStablePort({
-    basePort: options.app.basePort,
-    portRange: options.app.portRange,
-    seed: appServiceName,
-  })
-  const emailPort = buildStablePort({
-    basePort: options.email.basePort,
-    portRange: options.email.portRange,
-    seed: emailServiceName,
-  })
-  const studioPort = buildStablePort({
-    basePort: options.studio.basePort,
-    portRange: options.studio.portRange,
-    seed: studioServiceName,
-  })
-  const apiHost = `${apiServiceName}.${options.api.hostnameSuffix}`
-  const appHost = `${appServiceName}.${options.app.hostnameSuffix}`
-  const emailHost = `${emailServiceName}.${options.email.hostnameSuffix}`
-  const studioHost = `${studioServiceName}.${options.studio.hostnameSuffix}`
-
-  const apiUrl = `${options.api.protocol}://${apiHost}`
+  const apiUrl = services.api.url
 
   return {
-    apiDirectUrl: buildDirectUrl(apiPort),
-    apiHost,
-    apiPort,
-    apiServiceName,
-    apiUrl,
-    appDirectUrl: buildDirectUrl(appPort),
-    appHost,
-    appPort,
-    appServiceName,
-    appUrl: `${options.app.protocol}://${appHost}`,
+    apiDirectUrl: services.api.directUrl,
+    apiHost: services.api.host,
+    apiPort: services.api.port,
+    apiServiceName: services.api.serviceName,
+    apiUrl: services.api.url,
+    appDirectUrl: services.app.directUrl,
+    appHost: services.app.host,
+    appPort: services.app.port,
+    appServiceName: services.app.serviceName,
+    appUrl: services.app.url,
     betterAuthSecret: stableHash(`better-auth:${options.workspaceSlug}:${databaseName}`, 40),
     betterAuthUrl: apiUrl,
     browserProfilePath: path.join(options.stateDir, "browser", options.workspaceSlug),
@@ -182,16 +169,51 @@ export function buildHarnessResources(options: {
       baseUrl: options.baseDatabaseUrl,
       databaseName,
     }),
-    emailDirectUrl: buildDirectUrl(emailPort),
-    emailHost,
-    emailPort,
-    emailServiceName,
-    emailUrl: `${options.email.protocol}://${emailHost}`,
-    studioDirectUrl: buildDirectUrl(studioPort),
-    studioHost,
-    studioPort,
-    studioServiceName,
-    studioUrl: `${options.studio.protocol}://${studioHost}`,
+    emailDirectUrl: services.email.directUrl,
+    emailHost: services.email.host,
+    emailPort: services.email.port,
+    emailServiceName: services.email.serviceName,
+    emailUrl: services.email.url,
+    studioDirectUrl: services.studio.directUrl,
+    studioHost: services.studio.host,
+    studioPort: services.studio.port,
+    studioServiceName: services.studio.serviceName,
+    studioUrl: services.studio.url,
+    services,
+  }
+}
+
+function buildHarnessServiceResources(options: {
+  config: HarnessServiceConfig
+  workspaceSlug: string
+}): HarnessServiceResources {
+  const name = slugify(options.config.name)
+  const serviceName = buildPortlessServiceName({
+    serviceName: name,
+    workspaceSlug: options.workspaceSlug,
+  })
+  const port = buildStablePort({
+    basePort: options.config.basePort,
+    portRange: options.config.portRange,
+    seed: serviceName,
+  })
+  const host = `${serviceName}.${options.config.hostnameSuffix}`
+
+  return {
+    directUrl: buildDirectUrl(port),
+    host,
+    name,
+    port,
+    serviceName,
+    url: `${options.config.protocol}://${host}`,
+  }
+}
+
+function assertUniqueServiceValues(label: string, values: string[]): void {
+  const duplicate = values.find((value, index) => values.indexOf(value) !== index)
+
+  if (duplicate) {
+    throw new Error(`Harness service ${label} must be unique: ${duplicate}.`)
   }
 }
 

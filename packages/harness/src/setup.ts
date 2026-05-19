@@ -3,8 +3,10 @@ import path from "node:path"
 
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
+import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
+  ignoredLocalEnvKeys: string[]
   paths: {
     browserProfile: string
     resolvedEnv: string
@@ -34,36 +36,13 @@ export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupR
   fs.writeFileSync(context.paths.resolvedEnv, stringifyEnvFile(context.env.resolved))
   fs.writeFileSync(
     context.paths.workspaceEnv,
-    stringifyEnvFile({
-      BETTER_AUTH_SECRET: context.resources.betterAuthSecret,
-      BETTER_AUTH_URL: context.resources.betterAuthUrl,
-      HARNESS_API_DIRECT_URL: context.resources.apiDirectUrl,
-      HARNESS_API_HOST: context.resources.apiHost,
-      HARNESS_API_PORT: String(context.resources.apiPort),
-      HARNESS_API_SERVICE_NAME: context.resources.apiServiceName,
-      HARNESS_API_URL: context.resources.apiUrl,
-      HARNESS_APP_DIRECT_URL: context.resources.appDirectUrl,
-      HARNESS_APP_HOST: context.resources.appHost,
-      HARNESS_APP_PORT: String(context.resources.appPort),
-      HARNESS_APP_SERVICE_NAME: context.resources.appServiceName,
-      HARNESS_APP_URL: context.resources.appUrl,
-      HARNESS_BROWSER_PROFILE: context.resources.browserProfilePath,
-      HARNESS_DATABASE_NAME: context.resources.databaseName,
-      HARNESS_EMAIL_DIRECT_URL: context.resources.emailDirectUrl,
-      HARNESS_EMAIL_HOST: context.resources.emailHost,
-      HARNESS_EMAIL_PORT: String(context.resources.emailPort),
-      HARNESS_EMAIL_SERVICE_NAME: context.resources.emailServiceName,
-      HARNESS_EMAIL_URL: context.resources.emailUrl,
-      HARNESS_STUDIO_DIRECT_URL: context.resources.studioDirectUrl,
-      HARNESS_STUDIO_HOST: context.resources.studioHost,
-      HARNESS_STUDIO_PORT: String(context.resources.studioPort),
-      HARNESS_STUDIO_SERVICE_NAME: context.resources.studioServiceName,
-      HARNESS_STUDIO_URL: context.resources.studioUrl,
-      HARNESS_STATE_DIR: context.paths.stateDir,
-      HARNESS_WORKSPACE: context.workspace.slug,
-      NEXT_PUBLIC_API_URL: context.resources.apiUrl,
-      NEXT_PUBLIC_WEB_URL: context.resources.appUrl,
-    })
+    stringifyEnvFile(
+      createHarnessWorkspaceEnvRecord({
+        resources: context.resources,
+        stateDir: context.paths.stateDir,
+        workspaceSlug: context.workspace.slug,
+      })
+    )
   )
   fs.writeFileSync(
     context.paths.workspaceJson,
@@ -100,6 +79,9 @@ export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupR
           studioServiceName: context.resources.studioServiceName,
           studioUrl: context.resources.studioUrl,
         },
+        env: {
+          ignoredLocalKeys: context.env.ignoredLocalKeys,
+        },
         paths: context.paths,
       },
       null,
@@ -108,6 +90,7 @@ export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupR
   )
 
   return {
+    ignoredLocalEnvKeys: context.env.ignoredLocalKeys,
     paths: {
       browserProfile: context.paths.browserProfile,
       resolvedEnv: context.paths.resolvedEnv,

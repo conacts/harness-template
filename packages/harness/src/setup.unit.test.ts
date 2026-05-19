@@ -58,5 +58,42 @@ describe("writeHarnessRuntimeFiles", () => {
     expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain(
       "postgres://postgres:redacted@localhost:5432/example_agent_one"
     )
+    expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain('"ignoredLocalKeys": []')
+  })
+
+  it("only loads harness bootstrap keys from root .env.local", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-test-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+    fs.writeFileSync(
+      path.join(repoRoot, ".env.local"),
+      [
+        "HARNESS_POSTGRES_URL=postgres://postgres:postgres@localhost:5433/postgres",
+        "HARNESS_WORKSPACE=agent-one",
+        "RESEND_API_KEY=re_secret",
+        "NEXT_PUBLIC_API_URL=https://wrong.example.com",
+      ].join("\n")
+    )
+
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {},
+    })
+    const result = writeHarnessRuntimeFiles(context)
+    const resolvedEnv = fs.readFileSync(result.paths.resolvedEnv, "utf8")
+
+    expect(result.ignoredLocalEnvKeys).toEqual(["NEXT_PUBLIC_API_URL", "RESEND_API_KEY"])
+    expect(context.env.local).toEqual({
+      HARNESS_POSTGRES_URL: "postgres://postgres:postgres@localhost:5433/postgres",
+      HARNESS_WORKSPACE: "agent-one",
+    })
+    expect(resolvedEnv).toContain(
+      "DATABASE_URL=postgres://postgres:postgres@localhost:5433/example_agent_one"
+    )
+    expect(resolvedEnv).toContain("NEXT_PUBLIC_API_URL=https://api.agent-one.localhost")
+    expect(resolvedEnv).not.toContain("RESEND_API_KEY")
+    expect(fs.readFileSync(result.paths.workspaceJson, "utf8")).toContain('"ignoredLocalKeys": [')
   })
 })

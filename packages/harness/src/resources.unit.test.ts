@@ -102,6 +102,14 @@ describe("buildHarnessResources", () => {
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
+    expect(resources.services.api).toMatchObject({
+      directUrl: resources.apiDirectUrl,
+      host: resources.apiHost,
+      name: "api",
+      port: resources.apiPort,
+      serviceName: resources.apiServiceName,
+      url: resources.apiUrl,
+    })
   })
 
   it("keeps portless hostname labels within DNS limits", () => {

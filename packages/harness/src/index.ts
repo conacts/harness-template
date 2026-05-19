@@ -36,19 +36,28 @@ export type {
 } from "./doctor.js"
 export {
   buildHarnessResources,
+  HARNESS_SERVICE_KEYS,
   buildPostgresDatabaseName,
   buildPostgresDatabaseUrl,
   buildStablePort,
 } from "./resources.js"
-export type { HarnessResources } from "./resources.js"
+export type {
+  HarnessResources,
+  HarnessServiceConfig,
+  HarnessServiceKey,
+  HarnessServiceResourceMap,
+  HarnessServiceResources,
+} from "./resources.js"
 export { assertLocalPostgresUrl, buildPostgresMcpCommand, runMcpCommand } from "./mcp.js"
 export type { McpCommand } from "./mcp.js"
 export {
+  createHarnessRuntimeEnvRecord,
   createHarnessRuntimeEnv,
+  createHarnessWorkspaceEnvRecord,
   readHarnessRuntimeEnv,
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
-export type { HarnessRuntimeEnv } from "./runtime-env.js"
+export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
 export { writeHarnessRuntimeFiles } from "./setup.js"
 export type { HarnessSetupResult } from "./setup.js"
 export { resolveWorkspaceSlug, slugify, stableHash, stableHashNumber } from "./workspace.js"

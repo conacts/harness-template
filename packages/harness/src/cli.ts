@@ -34,6 +34,12 @@ async function main(): Promise<void> {
         `Resolved env: ${result.paths.resolvedEnv}`,
         `Workspace manifest: ${result.paths.workspaceJson}`,
         `Browser profile: ${result.paths.browserProfile}`,
+        ...(result.ignoredLocalEnvKeys.length > 0
+          ? [
+              `Ignored root .env.local keys: ${result.ignoredLocalEnvKeys.join(", ")}`,
+              "Only harness bootstrap keys are loaded from root .env.local.",
+            ]
+          : []),
       ].join("\n") + "\n"
     )
     return

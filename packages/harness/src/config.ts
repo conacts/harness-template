@@ -2,6 +2,13 @@ import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
+import {
+  HARNESS_SERVICE_KEYS,
+  type HarnessServiceConfig,
+  type HarnessServiceKey,
+} from "./resources.js"
+import { slugify } from "./workspace.js"
+
 export type HarnessConfig = {
   projectName?: string
   app?: {
@@ -138,7 +145,7 @@ export function defineHarnessConfig(config: HarnessConfig): HarnessConfig {
 }
 
 export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessConfig {
-  return {
+  const resolved = {
     projectName: config?.projectName ?? DEFAULT_HARNESS_CONFIG.projectName,
     app: {
       ...DEFAULT_HARNESS_CONFIG.app,
@@ -173,6 +180,10 @@ export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessCon
       ...config?.workspace,
     },
   }
+
+  validateResolvedHarnessConfig(resolved)
+
+  return resolved
 }
 
 export async function loadHarnessConfig(options: { cwd: string }): Promise<ResolvedHarnessConfig> {
@@ -205,4 +216,141 @@ function findHarnessConfig(cwd: string): string | null {
   }
 
   return null
+}
+
+function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {
+  const issues: string[] = []
+
+  validateName("projectName", config.projectName, issues)
+  validateEnvVarName("postgres.baseUrlEnvVar", config.postgres.baseUrlEnvVar, issues)
+  validateEnvVarName("workspace.envVar", config.workspace.envVar, issues)
+  validateName("postgres.databasePrefix", config.postgres.databasePrefix, issues)
+  validatePostgresUrl("postgres.defaultBaseUrl", config.postgres.defaultBaseUrl, issues)
+  validateRequiredString("paths.stateDir", config.paths.stateDir, issues)
+
+  for (const serviceKey of HARNESS_SERVICE_KEYS) {
+    validateServiceConfig(serviceKey, config[serviceKey], issues)
+  }
+
+  validateUniqueServiceNames(config, issues)
+  validateDisjointPortRanges(config, issues)
+
+  if (issues.length > 0) {
+    throw new Error(
+      ["Harness config is invalid.", ...issues.map((issue) => `- ${issue}`)].join("\n")
+    )
+  }
+}
+
+function validateServiceConfig(
+  key: HarnessServiceKey,
+  service: HarnessServiceConfig,
+  issues: string[]
+): void {
+  validateName(`${key}.name`, service.name, issues)
+  validateRequiredString(`${key}.hostnameSuffix`, service.hostnameSuffix, issues)
+
+  if (service.hostnameSuffix.includes("/") || /^https?:\/\//.test(service.hostnameSuffix)) {
+    issues.push(`${key}.hostnameSuffix must be a hostname suffix, not a URL.`)
+  }
+
+  if (service.protocol !== "http" && service.protocol !== "https") {
+    issues.push(`${key}.protocol must be "http" or "https".`)
+  }
+
+  validatePortRange(key, service, issues)
+}
+
+function validatePortRange(
+  key: HarnessServiceKey,
+  service: Pick<HarnessServiceConfig, "basePort" | "portRange">,
+  issues: string[]
+): void {
+  if (!Number.isInteger(service.basePort) || service.basePort < 1) {
+    issues.push(`${key}.basePort must be a positive integer.`)
+    return
+  }
+
+  if (!Number.isInteger(service.portRange) || service.portRange < 1) {
+    issues.push(`${key}.portRange must be a positive integer.`)
+    return
+  }
+
+  if (service.basePort + service.portRange - 1 > 65535) {
+    issues.push(`${key}.basePort + ${key}.portRange must stay within TCP port 65535.`)
+  }
+}
+
+function validateUniqueServiceNames(config: ResolvedHarnessConfig, issues: string[]): void {
+  const seen = new Map<string, HarnessServiceKey>()
+
+  for (const serviceKey of HARNESS_SERVICE_KEYS) {
+    const name = slugify(config[serviceKey].name)
+    const previousKey = seen.get(name)
+
+    if (previousKey) {
+      issues.push(
+        `${serviceKey}.name resolves to "${name}", which is already used by ${previousKey}.name.`
+      )
+      continue
+    }
+
+    seen.set(name, serviceKey)
+  }
+}
+
+function validateDisjointPortRanges(config: ResolvedHarnessConfig, issues: string[]): void {
+  const ranges = HARNESS_SERVICE_KEYS.map((serviceKey) => {
+    const service = config[serviceKey]
+
+    return {
+      end: service.basePort + service.portRange - 1,
+      key: serviceKey,
+      start: service.basePort,
+    }
+  })
+
+  for (const [index, current] of ranges.entries()) {
+    for (const candidate of ranges.slice(index + 1)) {
+      if (current.start <= candidate.end && candidate.start <= current.end) {
+        issues.push(
+          `${current.key} port range ${current.start}-${current.end} overlaps ${candidate.key} port range ${candidate.start}-${candidate.end}.`
+        )
+      }
+    }
+  }
+}
+
+function validatePostgresUrl(label: string, value: string, issues: string[]): void {
+  try {
+    const url = new URL(value)
+
+    if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
+      issues.push(`${label} must use postgres:// or postgresql://.`)
+    }
+  } catch {
+    issues.push(`${label} must be a valid Postgres URL.`)
+  }
+}
+
+function validateEnvVarName(label: string, value: string, issues: string[]): void {
+  validateRequiredString(label, value, issues)
+
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+    issues.push(`${label} must be a valid environment variable name.`)
+  }
+}
+
+function validateName(label: string, value: string, issues: string[]): void {
+  validateRequiredString(label, value, issues)
+
+  if (!/[A-Za-z0-9]/.test(value)) {
+    issues.push(`${label} must contain at least one alphanumeric character.`)
+  }
+}
+
+function validateRequiredString(label: string, value: string, issues: string[]): void {
+  if (typeof value !== "string" || value.trim() === "") {
+    issues.push(`${label} must be a non-empty string.`)
+  }
 }
