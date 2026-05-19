@@ -1,0 +1,776 @@
+{
+  "info": {
+    "description": "Internal API for harness-built applications.",
+    "title": "Harness Template API",
+    "version": "0.0.0"
+  },
+  "openapi": "3.0.0",
+  "servers": [
+    {
+      "description": "Current API origin.",
+      "url": "/"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "in": "header",
+        "name": "x-api-key",
+        "type": "apiKey"
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [true],
+            "example": true
+          },
+          "service": {
+            "type": "string",
+            "enum": ["api"],
+            "example": "api"
+          }
+        },
+        "required": ["ok", "service"]
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/ReadinessDependency"
+          },
+          "ok": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": ["database", "ok"]
+      },
+      "ReadinessDependency": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "database unavailable"
+          },
+          "ok": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": ["ok"]
+      },
+      "IdentityOverviewResponse": {
+        "type": "object",
+        "properties": {
+          "authBasePath": {
+            "type": "string",
+            "example": "/api/auth"
+          },
+          "module": {
+            "type": "string",
+            "enum": ["identity"],
+            "example": "identity"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["better-auth"],
+            "example": "better-auth"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityResource"
+            },
+            "example": ["user", "organization", "member", "apikey"]
+          }
+        },
+        "required": ["authBasePath", "module", "provider", "resources"]
+      },
+      "IdentityResource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "account",
+          "session",
+          "verification",
+          "organization",
+          "member",
+          "invitation",
+          "apikey"
+        ]
+      },
+      "ApiActorContextResponse": {
+        "type": "object",
+        "properties": {
+          "actorType": {
+            "type": "string",
+            "enum": ["api_key"],
+            "example": "api_key"
+          },
+          "apiKeyId": {
+            "type": "string",
+            "example": "api-key-id"
+          },
+          "configId": {
+            "type": "string",
+            "example": "org_test"
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["live", "test", "dev", "internal"],
+            "example": "test"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "organization-id"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ApiPermissionSet"
+          }
+        },
+        "required": [
+          "actorType",
+          "apiKeyId",
+          "configId",
+          "environment",
+          "organizationId",
+          "permissions"
+        ]
+      },
+      "ApiPermissionSet": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "member": ["read"],
+          "organization": ["read"]
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            }
+          },
+          "error": {
+            "type": "string",
+            "example": "Not found"
+          }
+        },
+        "required": ["error"]
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Expected a valid email address."
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "example": ["email"]
+          }
+        },
+        "required": ["message", "path"]
+      },
+      "ProjectListResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["projects", "total"]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "example": "2026-05-19T00:00:00.000Z"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Internal control plane work."
+          },
+          "id": {
+            "type": "string",
+            "example": "project_123"
+          },
+          "name": {
+            "type": "string",
+            "example": "Control Plane"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "example": "control-plane"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-05-19T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "createdAt",
+          "description",
+          "id",
+          "name",
+          "organizationId",
+          "slug",
+          "updatedAt"
+        ]
+      },
+      "CreateProjectRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Internal control plane work."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Control Plane"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "example": "control-plane"
+          }
+        },
+        "required": ["name", "organizationId", "slug"]
+      },
+      "UpdateProjectRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Updated project description."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Control Plane"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "example": "control-plane"
+          }
+        }
+      },
+      "DeleteProjectResponse": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "enum": [true],
+            "example": true
+          },
+          "projectId": {
+            "type": "string",
+            "example": "project_123"
+          }
+        },
+        "required": ["deleted", "projectId"]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check whether the API process is running.",
+        "tags": ["System"],
+        "responses": {
+          "200": {
+            "description": "The API process is healthy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "getReady",
+        "summary": "Check whether the API can reach required dependencies.",
+        "tags": ["System"],
+        "responses": {
+          "200": {
+            "description": "The API is ready to serve requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The API process is running but a dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity": {
+      "get": {
+        "operationId": "getIdentity",
+        "summary": "Describe the identity domain module.",
+        "tags": ["Identity"],
+        "responses": {
+          "200": {
+            "description": "Identity module metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/api-key/context": {
+      "get": {
+        "operationId": "getApiKeyContext",
+        "summary": "Return the normalized actor context for the current API key.",
+        "tags": ["Identity"],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The verified API key actor context.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiActorContextResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key is valid but lacks required permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List projects for an organization.",
+        "tags": ["Projects"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projects for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a project for an organization.",
+        "tags": ["Projects"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot create projects for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}": {
+      "get": {
+        "operationId": "getProject",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get a project by id.",
+        "tags": ["Projects"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "projectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The project does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProject",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Update a project.",
+        "tags": ["Projects"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "projectId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot update projects for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The project does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteProject",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Delete a project.",
+        "tags": ["Projects"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "projectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteProjectResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot delete projects for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The project does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

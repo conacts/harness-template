@@ -119,6 +119,8 @@ paths, query strings, cookies, or request bodies.
 When adding a command:
 
 - Put shared HTTP behavior in `apps/cli/src/api-client.ts`.
+- Reuse request and response contract types from `@repo/api-client`; do not
+  hand-maintain API response shapes in CLI code.
 - Put the command handler in `apps/cli/src/commands.ts` and return a
   `CliResult`.
 - Register the public command in `apps/cli/src/index.ts`.

@@ -48,8 +48,36 @@ should use `createApiApp` with injected dependencies.
 
 ## OpenAPI
 
-Generated API documentation is available at `/openapi.json`. Future typed
-clients for first-party routes should be generated from that document or share
-the Zod schemas exposed by `@repo/api`; do not hand-maintain a separate request
-contract. Protected first-party routes use the `ApiKeyAuth` OpenAPI security
-scheme. Better Auth routes are mounted separately at `/api/auth/*`.
+Generated API documentation is available at `/openapi.json`.
+
+`packages/api-client` owns the generated first-party API contract:
+
+- `packages/api-client/src/openapi.json`: generated OpenAPI document.
+- `packages/api-client/src/openapi.generated.ts`: generated TypeScript
+  contract from `openapi-typescript`.
+- `packages/api-client/src/index.ts`: small type helpers for operation
+  responses, request bodies, query params, and path params.
+
+Regenerate the contract after API route/schema changes:
+
+```bash
+pnpm openapi:generate
+```
+
+Check committed generated files are current:
+
+```bash
+pnpm openapi:check
+```
+
+`pnpm ready` includes `pnpm openapi:check` so drift fails before broader
+verification.
+
+Runtime clients should stay small and explicit. `apps/cli` uses the generated
+operation types from `@repo/api-client`, but it keeps its own straightforward
+fetch wrapper in `apps/cli/src/api-client.ts`. Do not introduce a large
+generated runtime SDK unless the API surface becomes too broad to maintain
+with a typed fetch helper.
+
+Protected first-party routes use the `ApiKeyAuth` OpenAPI security scheme.
+Better Auth routes are mounted separately at `/api/auth/*`.

@@ -29,6 +29,9 @@ through `packages/auth`.
 Use `@hono/zod-openapi` for API route definitions. This keeps validation,
 runtime route behavior, and generated OpenAPI documentation tied to the same
 schemas. The generated OpenAPI document is served from `/openapi.json`.
+Every first-party route must define a stable `operationId`; `@repo/api-client`
+uses those names to generate operation types consumed by clients such as
+`apps/cli`.
 
 All API errors must return JSON. Use the shared error handler in
 `packages/api/src/middleware/error-handler.ts` rather than returning redirects

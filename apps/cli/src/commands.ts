@@ -3,7 +3,13 @@ import {
   resolveHarnessContext,
   type HarnessDoctorReport,
 } from "@repo/harness"
-import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import type { ApiPermissionSet } from "@repo/auth"
+import type {
+  OperationPathParams,
+  OperationQuery,
+  OperationRequestBody,
+  OperationResponse,
+} from "@repo/api-client"
 import type {
   CreatedManagedApiKey,
   ManagedApiKey,
@@ -53,40 +59,19 @@ export type ApiKeyManager = {
   }) => Promise<ManagedApiKey>
 }
 
-export type HealthResponse = {
-  ok: true
-  service: "api"
-}
+export type HealthResponse = OperationResponse<"getHealth", 200>
 
-export type ReadinessResponse = {
-  database: {
-    error?: string
-    ok: boolean
-  }
-  ok: boolean
-}
+export type ReadinessResponse = OperationResponse<"getReady", 200>
 
-export type IdentityResponse = {
-  authBasePath: string
-  module: "identity"
-  provider: "better-auth"
-  resources: string[]
-}
+export type IdentityResponse = OperationResponse<"getIdentity", 200>
 
-export type ProjectResponse = {
-  createdAt: string
-  description: string | null
-  id: string
-  name: string
-  organizationId: string
-  slug: string
-  updatedAt: string
-}
+export type ApiKeyContextResponse = OperationResponse<"getApiKeyContext", 200>
 
-export type ProjectListResponse = {
-  projects: ProjectResponse[]
-  total: number
-}
+export type ProjectResponse = OperationResponse<"getProject", 200>
+
+export type ProjectListResponse = OperationResponse<"listProjects", 200>
+
+export type DeleteProjectResponse = OperationResponse<"deleteProject", 200>
 
 export type ApiProbe<T> =
   | {
@@ -138,32 +123,21 @@ export type ApiKeyContextOptions = CommandOptions & {
   key?: string
 }
 
-export type ProjectListOptions = CommandOptions & {
-  organizationId?: string
-}
+export type ProjectListOptions = CommandOptions & OperationQuery<"listProjects">
 
-export type ProjectCreateOptions = CommandOptions & {
-  description?: string
-  name: string
-  organizationId: string
-  slug: string
-}
+export type ProjectCreateOptions = CommandOptions &
+  OperationRequestBody<"createProject">
 
-export type ProjectGetOptions = CommandOptions & {
-  projectId: string
-}
+export type ProjectGetOptions = CommandOptions &
+  OperationPathParams<"getProject">
 
 export type ProjectUpdateOptions = CommandOptions & {
   clearDescription?: boolean
-  description?: string
-  name?: string
-  projectId: string
-  slug?: string
-}
+} & OperationPathParams<"updateProject"> &
+  OperationRequestBody<"updateProject">
 
-export type ProjectDeleteOptions = CommandOptions & {
-  projectId: string
-}
+export type ProjectDeleteOptions = CommandOptions &
+  OperationPathParams<"deleteProject">
 
 export async function runHealth(
   options: CommandOptions = {}
@@ -264,7 +238,7 @@ export async function runApiKeyRevoke(
 
 export async function runApiKeyContext(
   options: ApiKeyContextOptions = {}
-): Promise<CliResult<ApiActorContext>> {
+): Promise<CliResult<ApiKeyContextResponse>> {
   const apiKey = options.key ?? options.apiKey
 
   if (!apiKey) {
@@ -339,7 +313,7 @@ export async function runProjectUpdate(
 
 export async function runProjectDelete(
   options: ProjectDeleteOptions
-): Promise<CliResult<{ deleted: true; projectId: string }>> {
+): Promise<CliResult<DeleteProjectResponse>> {
   return runApiCommand(
     "projects delete",
     buildProjectPath(options.projectId),

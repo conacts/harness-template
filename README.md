@@ -13,6 +13,7 @@ debug in parallel without sharing mutable application state.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/api`: shared Hono app and API domain modules.
+- `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
@@ -48,6 +49,8 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 pnpm lint
+pnpm openapi:generate
+pnpm openapi:check
 pnpm format:staged
 pnpm format:check
 pnpm typecheck

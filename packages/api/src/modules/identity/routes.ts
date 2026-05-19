@@ -23,6 +23,7 @@ const json = "application/json"
 
 const identityOverviewRoute = createRoute({
   method: "get",
+  operationId: "getIdentity",
   path: "/",
   summary: "Describe the identity domain module.",
   tags: ["Identity"],
@@ -40,6 +41,7 @@ const identityOverviewRoute = createRoute({
 
 const apiKeyContextRoute = createRoute({
   method: "get",
+  operationId: "getApiKeyContext",
   path: "/api-key/context",
   summary: "Return the normalized actor context for the current API key.",
   tags: ["Identity"],

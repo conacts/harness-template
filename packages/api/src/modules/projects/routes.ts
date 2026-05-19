@@ -40,6 +40,7 @@ const writeProjectPermissions = {
 
 const listProjectsRoute = createRoute({
   method: "get",
+  operationId: "listProjects",
   path: "/",
   request: {
     query: projectListQuerySchema,
@@ -77,6 +78,7 @@ const listProjectsRoute = createRoute({
 
 const createProjectRoute = createRoute({
   method: "post",
+  operationId: "createProject",
   path: "/",
   request: {
     body: {
@@ -129,6 +131,7 @@ const createProjectRoute = createRoute({
 
 const getProjectRoute = createRoute({
   method: "get",
+  operationId: "getProject",
   path: "/{projectId}",
   request: {
     params: projectParamsSchema,
@@ -174,6 +177,7 @@ const getProjectRoute = createRoute({
 
 const updateProjectRoute = createRoute({
   method: "patch",
+  operationId: "updateProject",
   path: "/{projectId}",
   request: {
     body: {
@@ -235,6 +239,7 @@ const updateProjectRoute = createRoute({
 
 const deleteProjectRoute = createRoute({
   method: "delete",
+  operationId: "deleteProject",
   path: "/{projectId}",
   request: {
     params: projectParamsSchema,

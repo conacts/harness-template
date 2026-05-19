@@ -44,6 +44,7 @@ const readinessResponseSchema = z
 
 const healthRoute = createRoute({
   method: "get",
+  operationId: "getHealth",
   path: "/health",
   summary: "Check whether the API process is running.",
   tags: ["System"],
@@ -61,6 +62,7 @@ const healthRoute = createRoute({
 
 const readinessRoute = createRoute({
   method: "get",
+  operationId: "getReady",
   path: "/ready",
   summary: "Check whether the API can reach required dependencies.",
   tags: ["System"],
