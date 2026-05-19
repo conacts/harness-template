@@ -12,9 +12,18 @@ export {
   createDoctorReport,
 } from "./doctor.js"
 export type {
+  DirectServiceDoctorReport,
+  DirectServiceStatus,
   HarnessDoctorReport,
+  PostgresChecker,
   PostgresConnectionReport,
   PostgresDoctorStatus,
+  TcpPortChecker,
+  TcpPortReport,
+  ToolChecker,
+  ToolDoctorReport,
+  ToolName,
+  ToolSpec,
 } from "./doctor.js"
 export {
   buildHarnessResources,

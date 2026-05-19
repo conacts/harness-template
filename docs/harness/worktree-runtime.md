@@ -49,6 +49,13 @@ manager or ecosystem expectations.
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
+`pnpm runtime:doctor` is the first place to look when a worktree behaves
+strangely. It should fail loudly for missing or stale generated runtime files,
+invalid resolved env, unavailable required local tools, and unreachable
+Postgres. Direct API, web, and Studio ports are reported as diagnostics so an
+agent can tell whether services are already listening without requiring dev
+servers to be running.
+
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, and Studio through portless without
 the d3k wrapper. `pnpm dev:direct` starts the same services on deterministic
