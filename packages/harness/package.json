@@ -31,6 +31,14 @@
       },
       "types": "./src/config.ts",
       "default": "./src/config.ts"
+    },
+    "./testing/env": {
+      "production": {
+        "types": "./dist/testing/env.d.ts",
+        "default": "./dist/testing/env.js"
+      },
+      "types": "./src/testing/env.ts",
+      "default": "./src/testing/env.ts"
     }
   },
   "devDependencies": {

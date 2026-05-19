@@ -7,6 +7,7 @@ import {
   requireApiKey,
 } from "../../middleware/api-key-auth.js"
 import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
 import { apiActorContextResponseSchema, identityOverviewResponseSchema } from "./schemas.js"
@@ -16,8 +17,6 @@ type CreateIdentityRoutesOptions = {
   verifyApiKey: ApiKeyVerifier
 }
 
-const json = "application/json"
-
 const identityOverviewRoute = createRoute({
   method: "get",
   operationId: "getIdentity",
@@ -25,14 +24,7 @@ const identityOverviewRoute = createRoute({
   summary: "Describe the identity domain module.",
   tags: ["Identity"],
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: identityOverviewResponseSchema,
-        },
-      },
-      description: "Identity module metadata.",
-    },
+    200: jsonResponse("Identity module metadata.", identityOverviewResponseSchema),
   },
 })
 
@@ -48,30 +40,8 @@ const apiKeyContextRoute = createRoute({
     },
   ],
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: apiActorContextResponseSchema,
-        },
-      },
-      description: "The verified API key actor context.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key is valid but lacks required permissions.",
-    },
+    200: jsonResponse("The verified API key actor context.", apiActorContextResponseSchema),
+    401: jsonResponse("The request is missing a valid API key.", errorResponseSchema),
   },
 })
 
@@ -105,9 +75,6 @@ export function createIdentityRoutes(options: CreateIdentityRoutesOptions) {
     {
       ...apiKeyContextRoute,
       middleware: requireApiKey({
-        permissions: {
-          organization: ["read"],
-        },
         verifyApiKey: options.verifyApiKey,
       }),
     },

@@ -18,4 +18,9 @@ const lefthook = spawnSync("lefthook", ["install"], {
   stdio: "inherit",
 })
 
+if (lefthook.error?.code === "ENOENT") {
+  process.stdout.write("Skipping lefthook install: lefthook binary is not available.\n")
+  process.exit(0)
+}
+
 process.exit(lefthook.status ?? 1)

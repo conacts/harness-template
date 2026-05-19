@@ -1,6 +1,6 @@
 import "./env"
 
-import { createPostHogProxyRewrites, getPostHogRegionForHost } from "@repo/analytics/next-config"
+import { createPostHogProxyRewrites } from "@repo/analytics/next-config"
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return createPostHogProxyRewrites({
       path: process.env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
-      region: getPostHogRegionForHost(process.env.NEXT_PUBLIC_POSTHOG_HOST),
     })
   },
   skipTrailingSlashRedirect: true,

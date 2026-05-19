@@ -1,9 +1,10 @@
 import type { Context, NotFoundHandler } from "hono"
 import { HTTPException } from "hono/http-exception"
 
-import { ApiError } from "../errors.js"
+import { ApiError, type ApiErrorCode } from "../errors.js"
 
 type JsonError = {
+  code: ApiErrorCode
   details?: unknown
   error: string
 }
@@ -11,6 +12,7 @@ type JsonError = {
 export function errorHandler(error: Error, c: Context) {
   if (error instanceof ApiError) {
     const body: JsonError = {
+      code: error.code,
       error: error.message,
     }
 
@@ -22,12 +24,31 @@ export function errorHandler(error: Error, c: Context) {
   }
 
   if (error instanceof HTTPException) {
-    return c.json({ error: error.message }, error.status)
+    return c.json(
+      {
+        code: "HTTP_ERROR",
+        error: error.message,
+      } satisfies JsonError,
+      error.status
+    )
   }
 
   console.error("Unhandled API error:", error)
 
-  return c.json({ error: "Internal server error" }, 500)
+  return c.json(
+    {
+      code: "INTERNAL_SERVER_ERROR",
+      error: "Internal server error",
+    } satisfies JsonError,
+    500
+  )
 }
 
-export const notFoundHandler: NotFoundHandler = (c) => c.json({ error: "Not found" }, 404)
+export const notFoundHandler: NotFoundHandler = (c) =>
+  c.json(
+    {
+      code: "NOT_FOUND",
+      error: "Not found",
+    } satisfies JsonError,
+    404
+  )

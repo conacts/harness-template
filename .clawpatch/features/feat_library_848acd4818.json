@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_848acd4818",
+  "title": "Node source packages/deployment/src",
+  "summary": "Node/TypeScript source group packages/deployment/src with 2 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/deployment/package.json",
+      "symbol": "packages/deployment/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/deployment/src/index.ts",
+      "reason": "source group packages/deployment/src"
+    },
+    {
+      "path": "packages/deployment/src/vercel.ts",
+      "reason": "source group packages/deployment/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/deployment/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/deployment/src/vercel.unit.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/deployment/src/vercel.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/deployment"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/deployment",
+    "project-root:packages/deployment"
+  ],
+  "trustBoundaries": [],
+  "status": "needs-fix",
+  "lock": null,
+  "findingIds": [
+    "fnd_sig-feat-library-848acd4818-eff8_9b28deafba"
+  ],
+  "patchAttemptIds": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T200024-216366",
+      "kind": "review",
+      "summary": "1 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T20:02:59.171Z"
+    }
+  ],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:02:59.171Z"
+}

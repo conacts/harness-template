@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_42b202c73a",
+  "title": "Node package @repo/analytics",
+  "summary": "Node package @repo/analytics with package metadata and review context rooted at packages/analytics.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/analytics/package.json",
+      "symbol": "@repo/analytics",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/analytics/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/analytics/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "packages/analytics/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/analytics/vitest.config.ts",
+      "reason": "test configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/analytics/src/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/env.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/instrumentation-client.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/next-config.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/provider.tsx",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/server.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/analytics/src/next-config.unit.test.ts",
+      "reason": "package test"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/analytics",
+    "project-root:packages/analytics",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "needs-fix",
+  "lock": null,
+  "findingIds": [
+    "fnd_sig-feat-library-42b202c73a-c6ba_7ffbf05d15"
+  ],
+  "patchAttemptIds": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T200024-216366",
+      "kind": "review",
+      "summary": "1 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T20:06:33.289Z"
+    }
+  ],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:06:33.289Z"
+}

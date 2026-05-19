@@ -11,7 +11,7 @@ export const projectSlugSchema = z
 
 export const projectResponseSchema = z
   .object({
-    createdAt: z.string().openapi({
+    createdAt: z.iso.datetime().openapi({
       example: "2026-05-19T00:00:00.000Z",
     }),
     description: z.string().nullable().openapi({
@@ -27,7 +27,7 @@ export const projectResponseSchema = z
       example: "org_123",
     }),
     slug: projectSlugSchema,
-    updatedAt: z.string().openapi({
+    updatedAt: z.iso.datetime().openapi({
       example: "2026-05-19T00:00:00.000Z",
     }),
   })

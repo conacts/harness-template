@@ -1,7 +1,5 @@
-import fs from "node:fs"
-import { fileURLToPath } from "node:url"
-
 import { memberBuilder, organizationBuilder, userBuilder } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./policy.js"
@@ -16,7 +14,7 @@ const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
 
 beforeAll(async () => {
-  loadHarnessEnv()
+  loadResolvedHarnessEnv()
   assertHarnessEnv()
   ;[authServer, dbClient] = await Promise.all([import("./server.js"), import("@repo/db/client")])
 
@@ -180,6 +178,74 @@ describe("Better Auth API keys", () => {
       consoleError.mockRestore()
     }
   })
+
+  it("rejects invalid managed API key inputs before touching Better Auth", async () => {
+    await expect(
+      authServer.verifyApiKey({
+        configId: "unknown",
+        key: "unknown_key",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_CONFIG_UNKNOWN",
+    })
+
+    await expect(
+      authServer.createManagedApiKey({
+        configId: "unknown",
+        name: "Invalid config key",
+        organizationId: "org_test",
+        userId: "user_test",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_CONFIG_UNKNOWN",
+    })
+
+    await expect(
+      authServer.createManagedApiKey({
+        configId: apiKeyConfigIds.orgTest,
+        name: "Missing owner key",
+        userId: "user_test",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_OWNER_REQUIRED",
+    })
+
+    await expect(
+      authServer.createManagedApiKey({
+        configId: apiKeyConfigIds.userDev,
+        name: "Conflicting owner key",
+        organizationId: "org_test",
+        userId: "user_test",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_OWNER_CONFLICT",
+    })
+
+    await expect(
+      authServer.listManagedApiKeys({
+        limit: 101,
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_LIMIT_EXCEEDED",
+    })
+
+    await expect(
+      authServer.listManagedApiKeys({
+        offset: -1,
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_PAGINATION_INVALID",
+    })
+
+    await expect(
+      authServer.listManagedApiKeys({
+        organizationId: "org_test",
+        userId: "user_test",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_API_KEY_OWNER_FILTER_CONFLICT",
+    })
+  })
 })
 
 async function createAdminOrganizationFixture(options: {
@@ -211,33 +277,6 @@ async function createAdminOrganizationFixture(options: {
   return {
     testOrganization,
     testUser,
-  }
-}
-
-function loadHarnessEnv(): void {
-  const envPath = fileURLToPath(new URL("../../../.harness/local/resolved.env", import.meta.url))
-
-  if (!fs.existsSync(envPath)) {
-    return
-  }
-
-  for (const line of fs.readFileSync(envPath, "utf8").split("\n")) {
-    const trimmed = line.trim()
-
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue
-    }
-
-    const separator = trimmed.indexOf("=")
-
-    if (separator === -1) {
-      continue
-    }
-
-    const key = trimmed.slice(0, separator)
-    const value = trimmed.slice(separator + 1)
-
-    process.env[key] ??= value
   }
 }
 

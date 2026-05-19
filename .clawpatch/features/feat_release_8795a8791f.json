@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_release_8795a8791f",
   "title": "Package script format (@repo/harness)",
-  "summary": "Package script 'format' in packages/harness/package.json: prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
+  "summary": "Package script 'format' in packages/harness/package.json: oxfmt .",
   "kind": "release",
   "source": "package-json-script",
   "confidence": "medium",
@@ -38,5 +38,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T13:25:33.437Z"
+  "updatedAt": "2026-05-19T20:00:16.001Z"
 }

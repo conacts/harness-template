@@ -93,6 +93,32 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("preserves structured error codes from the injected auth manager", async () => {
+    const apiKeyManager = createApiKeyManagerFixture()
+    const error = Object.assign(new Error("Unknown API key config id: unknown."), {
+      code: "AUTH_API_KEY_CONFIG_UNKNOWN",
+    })
+    const result = await runApiKeyCreate({
+      apiKeyManager: {
+        ...apiKeyManager,
+        createApiKey: async () => {
+          throw error
+        },
+      },
+      configId: "unknown",
+      name: "Invalid key",
+      userId: "user_123",
+    })
+
+    expect(result).toMatchObject({
+      error: {
+        code: "AUTH_API_KEY_CONFIG_UNKNOWN",
+        message: "Unknown API key config id: unknown.",
+      },
+      ok: false,
+    })
+  })
+
   it("lists API keys through the injected auth manager", async () => {
     const result = await runApiKeyList({
       apiKeyManager: createApiKeyManagerFixture(),
@@ -157,6 +183,37 @@ describe("CLI command handlers", () => {
         apiKeyId: "key_123",
       },
       ok: true,
+      target: "https://api.example.test/identity/api-key/context",
+    })
+  })
+
+  it("preserves structured API error codes from HTTP responses", async () => {
+    const result = await runApiKeyContext({
+      env,
+      fetch: async () =>
+        Response.json(
+          {
+            code: "API_KEY_INVALID",
+            error: "Invalid API key.",
+          },
+          {
+            status: 401,
+          }
+        ),
+      key: "invalid-key",
+    })
+
+    expect(result).toMatchObject({
+      error: {
+        body: {
+          code: "API_KEY_INVALID",
+          error: "Invalid API key.",
+        },
+        code: "API_KEY_INVALID",
+        message: "Invalid API key.",
+      },
+      ok: false,
+      status: 401,
       target: "https://api.example.test/identity/api-key/context",
     })
   })

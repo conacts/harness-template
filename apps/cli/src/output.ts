@@ -11,6 +11,7 @@ export type CliFailure<T = unknown> = {
   data?: T
   error: {
     body?: unknown
+    code?: string
     message: string
   }
   ok: false

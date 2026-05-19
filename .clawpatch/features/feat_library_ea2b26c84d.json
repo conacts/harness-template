@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_ea2b26c84d",
+  "title": "Node source packages/analytics/src",
+  "summary": "Node/TypeScript source group packages/analytics/src with 6 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/analytics/package.json",
+      "symbol": "packages/analytics/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/analytics/src/env.ts",
+      "reason": "source group packages/analytics/src"
+    },
+    {
+      "path": "packages/analytics/src/index.ts",
+      "reason": "source group packages/analytics/src"
+    },
+    {
+      "path": "packages/analytics/src/instrumentation-client.ts",
+      "reason": "source group packages/analytics/src"
+    },
+    {
+      "path": "packages/analytics/src/next-config.ts",
+      "reason": "source group packages/analytics/src"
+    },
+    {
+      "path": "packages/analytics/src/provider.tsx",
+      "reason": "source group packages/analytics/src"
+    },
+    {
+      "path": "packages/analytics/src/server.ts",
+      "reason": "source group packages/analytics/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/analytics/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/analytics/src/next-config.unit.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/analytics/src/next-config.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/analytics"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/analytics",
+    "project-root:packages/analytics"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:00:16.001Z"
+}

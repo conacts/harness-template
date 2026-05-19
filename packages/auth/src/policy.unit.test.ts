@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  apiKeyConfigs,
   apiKeyConfigIds,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
+  isApiKeyConfigId,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
@@ -23,6 +25,36 @@ describe("auth policy", () => {
     })
   })
 
+  it("derives policy helpers from canonical api key config definitions", () => {
+    expect(
+      apiKeyConfigs.map((config) => ({
+        configId: config.configId,
+        environment: config.environment,
+        prefix: config.prefix,
+        referenceType: config.referenceType,
+      }))
+    ).toEqual([
+      {
+        configId: "org_live",
+        environment: "live",
+        prefix: "org_live_",
+        referenceType: "organization",
+      },
+      {
+        configId: "org_test",
+        environment: "test",
+        prefix: "org_test_",
+        referenceType: "organization",
+      },
+      {
+        configId: "user_dev",
+        environment: "dev",
+        prefix: "usr_dev_",
+        referenceType: "user",
+      },
+    ])
+  })
+
   it("maps api key configs to runtime environments", () => {
     expect(resolveApiKeyEnvironment("org_live")).toBe("live")
     expect(resolveApiKeyEnvironment("org_test")).toBe("test")
@@ -34,7 +66,14 @@ describe("auth policy", () => {
     expect(resolveApiKeyReferenceType("org_live")).toBe("organization")
     expect(resolveApiKeyReferenceType("org_test")).toBe("organization")
     expect(resolveApiKeyReferenceType("user_dev")).toBe("user")
-    expect(resolveApiKeyReferenceType("unknown")).toBe("organization")
+    expect(resolveApiKeyReferenceType("unknown")).toBeNull()
+  })
+
+  it("identifies known api key config ids", () => {
+    expect(isApiKeyConfigId("org_live")).toBe(true)
+    expect(isApiKeyConfigId("org_test")).toBe(true)
+    expect(isApiKeyConfigId("user_dev")).toBe(true)
+    expect(isApiKeyConfigId("unknown")).toBe(false)
   })
 
   it("infers api key configs from configured prefixes", () => {

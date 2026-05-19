@@ -1,7 +1,11 @@
 import type { ApiActorContext } from "@repo/auth"
 
-import { ApiError } from "../../errors.js"
-
+import {
+  createProjectNotFoundError,
+  createProjectOrganizationForbiddenError,
+  createProjectOrganizationRequiredError,
+  createProjectUpdateEmptyError,
+} from "./errors.js"
 import type {
   CreateProjectRecordInput,
   ProjectRecord,
@@ -64,7 +68,7 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
       })
 
       if (!deleted) {
-        throw new ApiError(404, "Project not found.")
+        throw createProjectNotFoundError()
       }
 
       return {
@@ -82,7 +86,7 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
       })
 
       if (!record) {
-        throw new ApiError(404, "Project not found.")
+        throw createProjectNotFoundError()
       }
 
       return serializeProject(record)
@@ -117,7 +121,7 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
       })
 
       if (!record) {
-        throw new ApiError(404, "Project not found.")
+        throw createProjectNotFoundError()
       }
 
       return serializeProject(record)
@@ -127,16 +131,13 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
 
 function assertProjectUpdateValues(values: UpdateProjectRequest): void {
   if (Object.values(values).every((field) => field === undefined)) {
-    throw new ApiError(400, "At least one project field must be provided.")
+    throw createProjectUpdateEmptyError()
   }
 }
 
 function assertOrganizationAccess(actor: ApiActorContext, organizationId: string): void {
   if (actor.organizationId !== organizationId) {
-    throw new ApiError(
-      403,
-      "Project routes require an organization-scoped API key for the requested organization."
-    )
+    throw createProjectOrganizationForbiddenError()
   }
 }
 
@@ -146,7 +147,7 @@ function createProjectId(): string {
 
 function requireOrganizationActor(actor: ApiActorContext): string {
   if (!actor.organizationId) {
-    throw new ApiError(403, "Project routes require an organization-scoped API key.")
+    throw createProjectOrganizationRequiredError()
   }
 
   return actor.organizationId

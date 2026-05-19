@@ -17,6 +17,7 @@ export function validationErrorHook(result: ValidationResult, c: Context) {
 
   return c.json(
     {
+      code: "VALIDATION_FAILED",
       details: result.error.issues.map((issue) => ({
         message: issue.message,
         path: issue.path,

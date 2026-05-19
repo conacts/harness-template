@@ -1,8 +1,9 @@
 export { app, createApiApp } from "./app.js"
-export { ApiError } from "./errors.js"
+export { ApiError, apiErrorCodes } from "./errors.js"
 export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-key-auth.js"
-export { errorResponseSchema, validationIssueSchema } from "./schemas.js"
+export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createProjectRoutes } from "./modules/projects/index.js"
+export type { ApiErrorCode, ApiErrorOptions } from "./errors.js"
 export type {
   ProjectRepository,
   ProjectResponse,

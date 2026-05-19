@@ -1,8 +1,10 @@
+import type { ApiErrorCode } from "@repo/api"
 import { expect } from "vitest"
 
 import { E2eApiError } from "./api-client.js"
 
 export type ExpectedE2eApiError = {
+  code: ApiErrorCode
   error: string
   status: number
 }
@@ -29,6 +31,7 @@ export async function expectE2eApiError(
 
   expect(apiError.details.status).toBe(expected.status)
   expect(parseErrorBody(apiError.details.body)).toEqual({
+    code: expected.code,
     error: expected.error,
   })
 }

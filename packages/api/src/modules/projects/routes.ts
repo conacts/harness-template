@@ -7,6 +7,7 @@ import {
   requireApiKey,
 } from "../../middleware/api-key-auth.js"
 import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonContentType, jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
 import {
@@ -25,7 +26,6 @@ type CreateProjectRoutesOptions = {
   verifyApiKey: ApiKeyVerifier
 }
 
-const json = "application/json"
 const apiKeySecurity = [
   {
     ApiKeyAuth: [],
@@ -38,6 +38,20 @@ const writeProjectPermissions = {
   organization: ["write"],
 }
 
+const missingApiKeyResponse = jsonResponse(
+  "The request is missing a valid API key.",
+  errorResponseSchema
+)
+const invalidBodyResponse = jsonResponse("The request body is invalid.", errorResponseSchema)
+const projectNotFoundResponse = jsonResponse(
+  "The project does not exist for the current organization.",
+  errorResponseSchema
+)
+
+function forbiddenResponse(description: string) {
+  return jsonResponse(description, errorResponseSchema)
+}
+
 const listProjectsRoute = createRoute({
   method: "get",
   operationId: "listProjects",
@@ -46,30 +60,9 @@ const listProjectsRoute = createRoute({
     query: projectListQuerySchema,
   },
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: projectListResponseSchema,
-        },
-      },
-      description: "Projects for the current organization.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key cannot access the requested organization.",
-    },
+    200: jsonResponse("Projects for the current organization.", projectListResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot access the requested organization."),
   },
   security: apiKeySecurity,
   summary: "List projects for an organization.",
@@ -83,7 +76,7 @@ const createProjectRoute = createRoute({
   request: {
     body: {
       content: {
-        [json]: {
+        [jsonContentType]: {
           schema: createProjectRequestSchema,
         },
       },
@@ -91,38 +84,10 @@ const createProjectRoute = createRoute({
     },
   },
   responses: {
-    201: {
-      content: {
-        [json]: {
-          schema: projectResponseSchema,
-        },
-      },
-      description: "The created project.",
-    },
-    400: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request body is invalid.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key cannot create projects for the organization.",
-    },
+    201: jsonResponse("The created project.", projectResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot create projects for the organization."),
   },
   security: apiKeySecurity,
   summary: "Create a project for an organization.",
@@ -137,38 +102,10 @@ const getProjectRoute = createRoute({
     params: projectParamsSchema,
   },
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: projectResponseSchema,
-        },
-      },
-      description: "The requested project.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key cannot access the requested organization.",
-    },
-    404: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The project does not exist for the current organization.",
-    },
+    200: jsonResponse("The requested project.", projectResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot access the requested organization."),
+    404: projectNotFoundResponse,
   },
   security: apiKeySecurity,
   summary: "Get a project by id.",
@@ -182,7 +119,7 @@ const updateProjectRoute = createRoute({
   request: {
     body: {
       content: {
-        [json]: {
+        [jsonContentType]: {
           schema: updateProjectRequestSchema,
         },
       },
@@ -191,46 +128,11 @@ const updateProjectRoute = createRoute({
     params: projectParamsSchema,
   },
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: projectResponseSchema,
-        },
-      },
-      description: "The updated project.",
-    },
-    400: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request body is invalid.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key cannot update projects for the organization.",
-    },
-    404: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The project does not exist for the current organization.",
-    },
+    200: jsonResponse("The updated project.", projectResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot update projects for the organization."),
+    404: projectNotFoundResponse,
   },
   security: apiKeySecurity,
   summary: "Update a project.",
@@ -245,38 +147,10 @@ const deleteProjectRoute = createRoute({
     params: projectParamsSchema,
   },
   responses: {
-    200: {
-      content: {
-        [json]: {
-          schema: deleteProjectResponseSchema,
-        },
-      },
-      description: "The project was deleted.",
-    },
-    401: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The request is missing a valid API key.",
-    },
-    403: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The API key cannot delete projects for the organization.",
-    },
-    404: {
-      content: {
-        [json]: {
-          schema: errorResponseSchema,
-        },
-      },
-      description: "The project does not exist for the current organization.",
-    },
+    200: jsonResponse("The project was deleted.", deleteProjectResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot delete projects for the organization."),
+    404: projectNotFoundResponse,
   },
   security: apiKeySecurity,
   summary: "Delete a project.",

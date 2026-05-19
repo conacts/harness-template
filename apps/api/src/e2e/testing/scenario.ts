@@ -1,5 +1,4 @@
 import crypto from "node:crypto"
-import fs from "node:fs"
 
 import { apiKeyConfigIds, type ApiPermissionSet } from "@repo/auth"
 import {
@@ -8,6 +7,7 @@ import {
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { z } from "zod"
 
 const e2eEnvSchema = z.object({
@@ -134,7 +134,7 @@ export async function createApiE2eScenario(
 }
 
 function readApiE2eEnv(env: NodeJS.ProcessEnv = process.env) {
-  loadHarnessEnv(env)
+  loadResolvedHarnessEnv({ env })
   const result = e2eEnvSchema.safeParse(env)
 
   if (result.success) {
@@ -171,31 +171,4 @@ async function cleanupApiE2eScenario(
   )
   await pool.query('delete from "organization" where "id" = any($1::text[])', [ids.organizationIds])
   await pool.query('delete from "user" where "id" = $1', [ids.userId])
-}
-
-function loadHarnessEnv(env: NodeJS.ProcessEnv): void {
-  const envUrl = new URL("../../../../../.harness/local/resolved.env", import.meta.url)
-
-  if (!fs.existsSync(envUrl)) {
-    return
-  }
-
-  for (const line of fs.readFileSync(envUrl, "utf8").split("\n")) {
-    const trimmed = line.trim()
-
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue
-    }
-
-    const separator = trimmed.indexOf("=")
-
-    if (separator === -1) {
-      continue
-    }
-
-    const key = trimmed.slice(0, separator)
-    const value = trimmed.slice(separator + 1)
-
-    env[key] ??= value
-  }
 }

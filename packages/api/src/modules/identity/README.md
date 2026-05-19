@@ -13,3 +13,4 @@ to manage users, organizations, members, or API keys, call Better Auth through
 The module currently exposes:
 
 - `GET /identity`: Better Auth identity metadata.
+- `GET /identity/api-key/context`: normalized context for any valid API key.

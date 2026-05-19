@@ -40,16 +40,13 @@ The package also accepts advanced optional overrides:
 
 ```env
 NEXT_PUBLIC_POSTHOG_PROXY_PATH=/ingest
-NEXT_PUBLIC_POSTHOG_UI_HOST=https://us.posthog.com
 NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
 The web app uses `/ingest` as a PostHog reverse proxy path. The client SDK sends
 browser traffic to that relative path, and `apps/web/next.config.ts` rewrites it
-to the correct PostHog region. The rewrite region is inferred from
-`NEXT_PUBLIC_POSTHOG_HOST`; set `NEXT_PUBLIC_POSTHOG_UI_HOST` only when the
-default `https://us.posthog.com` or `https://eu.posthog.com` app URL is not
-correct.
+to PostHog's US ingestion endpoints. The client SDK uses
+`NEXT_PUBLIC_POSTHOG_HOST` as the PostHog UI host.
 
 Server-side analytics uses `NEXT_PUBLIC_POSTHOG_HOST` directly and configures
 `flushAt: 1` and `flushInterval: 0` so short-lived server processes do not leave

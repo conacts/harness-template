@@ -1,5 +1,5 @@
 import { createE2eApiClient, type E2eApiClient } from "./testing/api-client.js"
-import { expectE2eApiError } from "./testing/assertions.js"
+import { expectE2eApiError, type ExpectedE2eApiError } from "./testing/assertions.js"
 import { createApiE2eScenario } from "./testing/scenario.js"
 import { describe, test } from "./testing/test.js"
 
@@ -11,6 +11,7 @@ describe("API key authorization e2e", () => {
     })
 
     await expectE2eApiError(invalidApi.getApiKeyContext(), {
+      code: "API_KEY_INVALID",
       error: "Invalid API key.",
       status: 401,
     })
@@ -20,6 +21,7 @@ describe("API key authorization e2e", () => {
     await scenario.revokeApiKey()
 
     await expectE2eApiError(api.getApiKeyContext(), {
+      code: "API_KEY_INVALID",
       error: "Invalid API key.",
       status: 401,
     })
@@ -38,6 +40,7 @@ describe("API key authorization e2e", () => {
 
     try {
       await expectProjectCreateRejected(readOnlyApi, scenario.organizationId, {
+        code: "API_KEY_FORBIDDEN",
         error: "API key is missing required permissions.",
         status: 403,
       })
@@ -54,6 +57,7 @@ describe("API key authorization e2e", () => {
         organizationId: otherOrganization.id,
       }),
       {
+        code: "PROJECT_ORGANIZATION_FORBIDDEN",
         error:
           "Project routes require an organization-scoped API key for the requested organization.",
         status: 403,
@@ -61,6 +65,7 @@ describe("API key authorization e2e", () => {
     )
 
     await expectProjectCreateRejected(api, otherOrganization.id, {
+      code: "PROJECT_ORGANIZATION_FORBIDDEN",
       error:
         "Project routes require an organization-scoped API key for the requested organization.",
       status: 403,
@@ -71,10 +76,7 @@ describe("API key authorization e2e", () => {
 async function expectProjectCreateRejected(
   api: E2eApiClient,
   organizationId: string,
-  expected: {
-    error: string
-    status: number
-  }
+  expected: ExpectedE2eApiError
 ): Promise<void> {
   await expectE2eApiError(
     api.createProject({

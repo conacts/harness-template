@@ -151,7 +151,8 @@ describe("projects service", () => {
         projectId: "project_1",
         values: {},
       }),
-      400
+      400,
+      "PROJECT_UPDATE_EMPTY"
     )
     expect(calls.updateProject).toHaveLength(0)
   })
@@ -168,19 +169,22 @@ describe("projects service", () => {
         organizationId: "org_other",
         slug: "control-plane",
       }),
-      403
+      403,
+      "PROJECT_ORGANIZATION_FORBIDDEN"
     )
     await expectApiError(
       service.listProjects(organizationActor, {
         organizationId: "org_other",
       }),
-      403
+      403,
+      "PROJECT_ORGANIZATION_FORBIDDEN"
     )
     await expectApiError(
       service.getProject(userActor, {
         projectId: "project_1",
       }),
-      403
+      403,
+      "PROJECT_ORGANIZATION_REQUIRED"
     )
     expect(calls.createProject).toHaveLength(0)
   })
@@ -200,7 +204,8 @@ describe("projects service", () => {
       service.getProject(organizationActor, {
         projectId: "project_1",
       }),
-      404
+      404,
+      "PROJECT_NOT_FOUND"
     )
     await expectApiError(
       service.updateProject(organizationActor, {
@@ -209,13 +214,15 @@ describe("projects service", () => {
           name: "Updated Project",
         },
       }),
-      404
+      404,
+      "PROJECT_NOT_FOUND"
     )
     await expectApiError(
       service.deleteProject(organizationActor, {
         projectId: "project_1",
       }),
-      404
+      404,
+      "PROJECT_NOT_FOUND"
     )
   })
 })
@@ -316,9 +323,14 @@ function projectRecord(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
   }
 }
 
-async function expectApiError(promise: Promise<unknown>, status: number): Promise<void> {
+async function expectApiError(
+  promise: Promise<unknown>,
+  status: number,
+  code: string
+): Promise<void> {
   await expect(promise).rejects.toBeInstanceOf(ApiError)
   await expect(promise).rejects.toMatchObject({
+    code,
     status,
   })
 }

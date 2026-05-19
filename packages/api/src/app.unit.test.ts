@@ -85,19 +85,18 @@ describe("api app", () => {
     expect(response.status).toBe(200)
   })
 
-  it("returns API key actor context for protected identity routes", async () => {
+  it("returns API key actor context for any valid API key", async () => {
     const app = createApiApp({
       verifyApiKey: async ({ key }) =>
         key === "valid-key"
           ? {
               actorType: "api_key",
               apiKeyId: "key_123",
-              configId: "org_test",
-              environment: "test",
-              organizationId: "org_123",
+              configId: "user_dev",
+              environment: "dev",
+              organizationId: null,
               permissions: {
                 member: ["read"],
-                organization: ["read"],
               },
             }
           : null,
@@ -111,35 +110,19 @@ describe("api app", () => {
     await expect(response.json()).resolves.toEqual({
       actorType: "api_key",
       apiKeyId: "key_123",
-      configId: "org_test",
-      environment: "test",
-      organizationId: "org_123",
+      configId: "user_dev",
+      environment: "dev",
+      organizationId: null,
       permissions: {
         member: ["read"],
-        organization: ["read"],
       },
     })
     expect(response.status).toBe(200)
   })
 
-  it("rejects missing, invalid, and under-permissioned API keys", async () => {
+  it("rejects missing and invalid API keys for API key context", async () => {
     const app = createApiApp({
-      verifyApiKey: async ({ key }) => {
-        if (key === "read-only-key") {
-          return {
-            actorType: "api_key",
-            apiKeyId: "key_123",
-            configId: "user_dev",
-            environment: "dev",
-            organizationId: null,
-            permissions: {
-              member: ["read"],
-            },
-          }
-        }
-
-        return null
-      },
+      verifyApiKey: async () => null,
     })
     const missingResponse = await app.request("/identity/api-key/context")
     const invalidResponse = await app.request("/identity/api-key/context", {
@@ -147,24 +130,17 @@ describe("api app", () => {
         [apiKeyHeaderName]: "invalid-key",
       },
     })
-    const underPermissionedResponse = await app.request("/identity/api-key/context", {
-      headers: {
-        [apiKeyHeaderName]: "read-only-key",
-      },
-    })
 
     await expect(missingResponse.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
       error: "Missing API key.",
     })
     expect(missingResponse.status).toBe(401)
     await expect(invalidResponse.json()).resolves.toEqual({
+      code: "API_KEY_INVALID",
       error: "Invalid API key.",
     })
     expect(invalidResponse.status).toBe(401)
-    await expect(underPermissionedResponse.json()).resolves.toEqual({
-      error: "API key is missing required permissions.",
-    })
-    expect(underPermissionedResponse.status).toBe(403)
   })
 
   it("routes project requests through API key auth and the injected service", async () => {
@@ -233,6 +209,7 @@ describe("api app", () => {
     })
 
     await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
       error: "API key is missing required permissions.",
     })
     expect(response.status).toBe(403)
@@ -255,6 +232,7 @@ describe("api app", () => {
     })
 
     await expect(response.json()).resolves.toEqual({
+      code: "VALIDATION_FAILED",
       details: [
         {
           message: "At least one project field must be provided.",
@@ -303,6 +281,7 @@ describe("api app", () => {
     const response = await app.request("/missing")
 
     await expect(response.json()).resolves.toEqual({
+      code: "NOT_FOUND",
       error: "Not found",
     })
     expect(response.status).toBe(404)
@@ -341,6 +320,8 @@ describe("api app", () => {
       name: "x-api-key",
       type: "apiKey",
     })
+    expect(document.components.schemas.ApiErrorCode.enum).toContain("API_KEY_INVALID")
+    expect(document.components.schemas.ErrorResponse.required).toEqual(["code", "error"])
     expect(document.paths["/identity/api-key/context"].get.security).toEqual([
       {
         ApiKeyAuth: [],

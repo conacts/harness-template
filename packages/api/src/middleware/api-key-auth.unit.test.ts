@@ -10,6 +10,8 @@ import {
   requireApiKey,
 } from "./api-key-auth.js"
 
+const testRoutePath = "/test/requires-api-key"
+
 const validActor = {
   actorType: "api_key",
   apiKeyId: "key_123",
@@ -28,7 +30,7 @@ describe("requireApiKey", () => {
 
     app.onError(errorHandler)
     app.get(
-      "/protected",
+      testRoutePath,
       requireApiKey({
         configId: "org_test",
         permissions: {
@@ -39,7 +41,7 @@ describe("requireApiKey", () => {
       (c) => c.json(getApiActor(c))
     )
 
-    const response = await app.request("/protected", {
+    const response = await app.request(testRoutePath, {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
@@ -61,7 +63,7 @@ describe("requireApiKey", () => {
 
     app.onError(errorHandler)
     app.get(
-      "/protected",
+      testRoutePath,
       requireApiKey({
         permissions: {
           organization: ["write"],
@@ -71,19 +73,20 @@ describe("requireApiKey", () => {
       (c) => c.json(getApiActor(c))
     )
 
-    const missingResponse = await app.request("/protected")
-    const invalidResponse = await app.request("/protected", {
+    const missingResponse = await app.request(testRoutePath)
+    const invalidResponse = await app.request(testRoutePath, {
       headers: {
         [apiKeyHeaderName]: "invalid-key",
       },
     })
-    const underPermissionedResponse = await app.request("/protected", {
+    const underPermissionedResponse = await app.request(testRoutePath, {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
     })
 
     await expect(missingResponse.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
       error: "Missing API key.",
     })
     expect(missingResponse.status).toBe(401)
@@ -94,11 +97,13 @@ describe("requireApiKey", () => {
     )
 
     await expect(invalidResponse.json()).resolves.toEqual({
+      code: "API_KEY_INVALID",
       error: "Invalid API key.",
     })
     expect(invalidResponse.status).toBe(401)
 
     await expect(underPermissionedResponse.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
       error: "API key is missing required permissions.",
     })
     expect(underPermissionedResponse.status).toBe(403)

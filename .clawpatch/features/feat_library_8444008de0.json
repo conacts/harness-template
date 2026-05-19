@@ -32,6 +32,10 @@
     {
       "path": "AGENTS.md",
       "reason": "package context"
+    },
+    {
+      "path": "scripts/install-lefthook.mjs",
+      "reason": "package source overview"
     }
   ],
   "tests": [],
@@ -55,8 +59,17 @@
       "model": null,
       "reasoningEffort": null,
       "createdAt": "2026-05-19T13:26:08.102Z"
+    },
+    {
+      "runId": "20260519T200024-216366",
+      "kind": "review",
+      "summary": "0 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T20:00:46.524Z"
     }
   ],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T13:26:08.102Z"
+  "updatedAt": "2026-05-19T20:00:46.524Z"
 }

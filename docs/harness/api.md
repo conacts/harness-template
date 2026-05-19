@@ -37,6 +37,26 @@ All API errors must return JSON. Use the shared error handler in
 `packages/api/src/middleware/error-handler.ts` rather than returning redirects
 or framework-generated HTML errors.
 
+API error responses use the shared `ErrorResponse` shape:
+
+```json
+{
+  "code": "PROJECT_NOT_FOUND",
+  "error": "Project not found."
+}
+```
+
+`code` is the stable client-facing value and belongs to the `ApiErrorCode`
+union in `packages/api/src/errors.ts`. `error` is a human-readable message.
+Validation-style responses may also include `details`.
+
+Keep error ownership local. API wire errors live in `packages/api`, and
+domain-specific error factories should be co-located with the domain module in
+`src/modules/*/errors.ts`. Package-specific errors in other packages should live
+in that package's own `src/errors.ts` or module-level `errors.ts`. Do not create
+a centralized error package unless duplication proves a small shared primitive is
+needed.
+
 ## Domain Modules
 
 Group modules around product concepts, not individual tables. For example,
@@ -50,12 +70,17 @@ live in `packages/db`.
 
 The expected module shape is:
 
+- `errors.ts`: domain-specific error factories that map to API wire codes.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
 - `service.ts`: use cases, authorization checks, and transactions.
 - `repository.ts`: Drizzle persistence functions for this domain.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.
 - `*.int.test.ts`: tests that require real harness resources.
+
+System endpoints such as `/health` and `/ready` live in
+`packages/api/src/modules/system`. Keep them separate from product domain
+modules so `app.ts` remains a composition root.
 
 ## CLI Contract
 

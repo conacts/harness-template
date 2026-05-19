@@ -420,7 +420,8 @@ function apiFailure<T>(command: string, error: unknown): CliFailure<T> {
       command,
       error: {
         body: error.body,
-        message: error.message,
+        code: readErrorCode(error, error.body),
+        message: readErrorMessage(error, error.body),
       },
       status: error.status,
       target: error.target,
@@ -430,6 +431,7 @@ function apiFailure<T>(command: string, error: unknown): CliFailure<T> {
   return failure({
     command,
     error: {
+      code: readErrorCode(error),
       message: error instanceof Error ? error.message : String(error),
     },
   })
@@ -446,6 +448,7 @@ function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
     command,
     error: {
       body: errorBody,
+      code: readErrorCode(error, errorBody),
       message: readErrorMessage(error, errorBody),
     },
     status: readErrorStatus(error),
@@ -465,7 +468,23 @@ function readErrorMessage(error: unknown, body: unknown): string {
     return body.message
   }
 
+  if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+    return body.error
+  }
+
   return error instanceof Error ? error.message : String(error)
+}
+
+function readErrorCode(error: unknown, body?: unknown): string | undefined {
+  if (body && typeof body === "object" && "code" in body && typeof body.code === "string") {
+    return body.code
+  }
+
+  if (error && typeof error === "object" && "code" in error && typeof error.code === "string") {
+    return error.code
+  }
+
+  return undefined
 }
 
 function readErrorStatus(error: unknown): number | undefined {

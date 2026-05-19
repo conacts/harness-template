@@ -13,7 +13,6 @@ export type ApiAuthVariables = {
 export type ApiKeyVerifier = (options: {
   configId?: string
   key: string
-  permissions?: ApiPermissionSet
 }) => Promise<ApiActorContext | null>
 
 export type RequireApiKeyOptions = {
@@ -29,7 +28,7 @@ export function requireApiKey(
     const key = c.req.header(apiKeyHeaderName)
 
     if (!key) {
-      throw new ApiError(401, "Missing API key.")
+      throw new ApiError(401, "API_KEY_MISSING", "Missing API key.")
     }
 
     const actor = await options.verifyApiKey({
@@ -38,11 +37,11 @@ export function requireApiKey(
     })
 
     if (!actor) {
-      throw new ApiError(401, "Invalid API key.")
+      throw new ApiError(401, "API_KEY_INVALID", "Invalid API key.")
     }
 
     if (options.permissions && !hasApiPermission(actor, options.permissions)) {
-      throw new ApiError(403, "API key is missing required permissions.")
+      throw new ApiError(403, "API_KEY_FORBIDDEN", "API key is missing required permissions.")
     }
 
     c.set("apiActor", actor)

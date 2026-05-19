@@ -3,21 +3,35 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { db } from "@repo/db/client"
 import * as schema from "@repo/db/schema"
 import { betterAuth } from "better-auth"
-import { admin, organization } from "better-auth/plugins"
+import { admin } from "better-auth/plugins/admin"
+import { organization } from "better-auth/plugins/organization"
 import { and, count, desc, eq, type SQL } from "drizzle-orm"
 
 import { createApiActorContext } from "./context.js"
 import { env } from "./env.js"
+import {
+  createApiKeyLimitExceededError,
+  createApiKeyOwnerConflictError,
+  createApiKeyOwnerFilterConflictError,
+  createApiKeyOwnerRequiredError,
+  createApiKeyPaginationInvalidError,
+  createApiKeyRawKeyMissingError,
+  createUnknownApiKeyConfigError,
+} from "./errors.js"
 import { organizationAccessControl, organizationRoles } from "./permissions.js"
 import {
-  apiKeyConfigIds,
-  apiKeyPrefixes,
-  defaultApiKeyPermissions,
+  apiKeyConfigs,
+  isApiKeyConfigId,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyReferenceType,
   type ApiActorContext,
+  type ApiKeyConfigId,
+  type ApiKeyReferenceType,
   type ApiPermissionSet,
 } from "./policy.js"
+
+const defaultManagedApiKeyListLimit = 50
+const maximumManagedApiKeyListLimit = 100
 
 export const auth = betterAuth({
   appName: "Harness Template",
@@ -39,59 +53,7 @@ export const auth = betterAuth({
       },
     }),
     admin(),
-    apiKey([
-      {
-        configId: apiKeyConfigIds.orgLive,
-        defaultPrefix: apiKeyPrefixes[apiKeyConfigIds.orgLive],
-        enableMetadata: true,
-        permissions: {
-          defaultPermissions: defaultApiKeyPermissions,
-        },
-        rateLimit: {
-          enabled: true,
-          maxRequests: 600,
-          timeWindow: 60_000,
-        },
-        references: "organization",
-        requireName: true,
-      },
-      {
-        configId: apiKeyConfigIds.orgTest,
-        defaultPrefix: apiKeyPrefixes[apiKeyConfigIds.orgTest],
-        enableMetadata: true,
-        keyExpiration: {
-          defaultExpiresIn: 60 * 60 * 24 * 30,
-        },
-        permissions: {
-          defaultPermissions: defaultApiKeyPermissions,
-        },
-        rateLimit: {
-          enabled: true,
-          maxRequests: 300,
-          timeWindow: 60_000,
-        },
-        references: "organization",
-        requireName: true,
-      },
-      {
-        configId: apiKeyConfigIds.userDev,
-        defaultPrefix: apiKeyPrefixes[apiKeyConfigIds.userDev],
-        enableMetadata: true,
-        keyExpiration: {
-          defaultExpiresIn: 60 * 60 * 24 * 14,
-        },
-        permissions: {
-          defaultPermissions: defaultApiKeyPermissions,
-        },
-        rateLimit: {
-          enabled: true,
-          maxRequests: 120,
-          timeWindow: 60_000,
-        },
-        references: "user",
-        requireName: true,
-      },
-    ]),
+    apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),
   ],
 })
 
@@ -103,7 +65,9 @@ export async function verifyApiKey(options: {
   key: string
   permissions?: ApiPermissionSet
 }): Promise<ApiActorContext | null> {
-  const configId = options.configId ?? resolveApiKeyConfigIdFromKey(options.key)
+  const configId = options.configId
+    ? parseOptionalApiKeyConfigId(options.configId)
+    : resolveApiKeyConfigIdFromKey(options.key)
 
   if (!configId) {
     return null
@@ -138,7 +102,7 @@ export type ManagedApiKey = {
   rateLimitMax: number | null
   rateLimitTimeWindow: number | null
   referenceId: string
-  referenceType: "organization" | "user"
+  referenceType: ApiKeyReferenceType
   remaining: number | null
   requestCount: number | null
   start: string | null
@@ -201,14 +165,41 @@ type BetterAuthApiKey = {
   updatedAt: Date | string
 }
 
+function createBetterAuthApiKeyConfig(config: (typeof apiKeyConfigs)[number]) {
+  const baseConfig = {
+    configId: config.configId,
+    defaultPrefix: config.prefix,
+    enableMetadata: true,
+    permissions: {
+      defaultPermissions: config.defaultPermissions,
+    },
+    rateLimit: config.rateLimit,
+    references: config.referenceType,
+    requireName: true,
+  }
+
+  if (!("keyExpirationSeconds" in config)) {
+    return baseConfig
+  }
+
+  return {
+    ...baseConfig,
+    keyExpiration: {
+      defaultExpiresIn: config.keyExpirationSeconds,
+    },
+  }
+}
+
 export async function createManagedApiKey(
   input: CreateManagedApiKeyInput
 ): Promise<CreatedManagedApiKey> {
-  assertApiKeyOwner(input)
+  const configId = parseRequiredApiKeyConfigId(input.configId)
+
+  assertApiKeyOwner(input, configId)
 
   const created = await auth.api.createApiKey({
     body: {
-      configId: input.configId,
+      configId,
       expiresIn: input.expiresIn,
       metadata: input.metadata,
       name: input.name,
@@ -226,9 +217,12 @@ export async function createManagedApiKey(
 export async function listManagedApiKeys(
   input: ListManagedApiKeysInput
 ): Promise<ManagedApiKeyList> {
-  const limit = input.limit ?? 50
-  const offset = input.offset ?? 0
-  const filters = createApiKeyFilters(input)
+  const limit = normalizeListLimit(input.limit)
+  const offset = normalizeListOffset(input.offset)
+  const filters = createApiKeyFilters({
+    ...input,
+    configId: parseOptionalApiKeyConfigId(input.configId),
+  })
   const where = filters.length > 0 ? and(...filters) : undefined
   const [rows, totalRows] = await Promise.all([
     db
@@ -255,9 +249,10 @@ export async function listManagedApiKeys(
 }
 
 export async function revokeManagedApiKey(input: RevokeManagedApiKeyInput): Promise<ManagedApiKey> {
+  const configId = parseOptionalApiKeyConfigId(input.configId)
   const updated = await auth.api.updateApiKey({
     body: {
-      configId: input.configId,
+      configId,
       enabled: false,
       keyId: input.keyId,
       userId: input.userId,
@@ -267,15 +262,21 @@ export async function revokeManagedApiKey(input: RevokeManagedApiKeyInput): Prom
   return serializeApiKey(updated)
 }
 
-function assertApiKeyOwner(input: CreateManagedApiKeyInput): void {
-  const referenceType = resolveApiKeyReferenceType(input.configId)
+function assertApiKeyOwner(input: CreateManagedApiKeyInput, configId: ApiKeyConfigId): void {
+  const referenceType = readApiKeyReferenceType(configId)
 
   if (referenceType === "organization" && !input.organizationId) {
-    throw new Error(`organizationId is required when creating ${input.configId} API keys.`)
+    throw createApiKeyOwnerRequiredError(configId)
+  }
+
+  if (referenceType === "user" && input.organizationId) {
+    throw createApiKeyOwnerConflictError(configId)
   }
 }
 
-function createApiKeyFilters(input: ListManagedApiKeysInput): SQL[] {
+function createApiKeyFilters(
+  input: ListManagedApiKeysInput & { configId?: ApiKeyConfigId }
+): SQL[] {
   const filters: SQL[] = []
 
   if (input.configId) {
@@ -283,7 +284,7 @@ function createApiKeyFilters(input: ListManagedApiKeysInput): SQL[] {
   }
 
   if (input.organizationId && input.userId) {
-    throw new Error("List by organizationId or userId, not both.")
+    throw createApiKeyOwnerFilterConflictError()
   }
 
   if (input.organizationId) {
@@ -324,7 +325,7 @@ function serializeApiKey(
     rateLimitMax: apiKey.rateLimitMax,
     rateLimitTimeWindow: apiKey.rateLimitTimeWindow,
     referenceId: apiKey.referenceId,
-    referenceType: resolveApiKeyReferenceType(apiKey.configId),
+    referenceType: readApiKeyReferenceType(apiKey.configId),
     remaining: apiKey.remaining,
     requestCount: apiKey.requestCount,
     start: apiKey.start,
@@ -336,12 +337,60 @@ function serializeApiKey(
   }
 
   if (!apiKey.key) {
-    throw new Error("Created API key response did not include the raw key.")
+    throw createApiKeyRawKeyMissingError()
   }
 
   return {
     ...serialized,
     key: apiKey.key,
+  }
+}
+
+function parseRequiredApiKeyConfigId(configId: string): ApiKeyConfigId {
+  if (isApiKeyConfigId(configId)) {
+    return configId
+  }
+
+  throw createUnknownApiKeyConfigError(configId)
+}
+
+function parseOptionalApiKeyConfigId(configId: string | undefined): ApiKeyConfigId | undefined {
+  if (!configId) {
+    return undefined
+  }
+
+  return parseRequiredApiKeyConfigId(configId)
+}
+
+function readApiKeyReferenceType(configId: string): ApiKeyReferenceType {
+  const referenceType = resolveApiKeyReferenceType(configId)
+
+  if (!referenceType) {
+    throw createUnknownApiKeyConfigError(configId)
+  }
+
+  return referenceType
+}
+
+function normalizeListLimit(limit = defaultManagedApiKeyListLimit): number {
+  assertNonNegativeInteger("limit", limit)
+
+  if (limit > maximumManagedApiKeyListLimit) {
+    throw createApiKeyLimitExceededError(limit, maximumManagedApiKeyListLimit)
+  }
+
+  return limit
+}
+
+function normalizeListOffset(offset = 0): number {
+  assertNonNegativeInteger("offset", offset)
+
+  return offset
+}
+
+function assertNonNegativeInteger(field: string, value: number): void {
+  if (!Number.isInteger(value) || value < 0) {
+    throw createApiKeyPaginationInvalidError(field, value)
   }
 }
 

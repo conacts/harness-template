@@ -1,4 +1,9 @@
-import { type ApiActorContext, type ApiPermissionSet, resolveApiKeyEnvironment } from "./policy.js"
+import {
+  type ApiActorContext,
+  type ApiPermissionSet,
+  resolveApiKeyEnvironment,
+  resolveApiKeyReferenceType,
+} from "./policy.js"
 
 type VerifiedApiKey = {
   configId: string
@@ -9,13 +14,14 @@ type VerifiedApiKey = {
 
 export function createApiActorContext(apiKey: VerifiedApiKey): ApiActorContext {
   const environment = resolveApiKeyEnvironment(apiKey.configId)
+  const referenceType = resolveApiKeyReferenceType(apiKey.configId)
 
   return {
     actorType: "api_key",
     apiKeyId: apiKey.id,
     configId: apiKey.configId,
     environment,
-    organizationId: environment === "live" || environment === "test" ? apiKey.referenceId : null,
+    organizationId: referenceType === "organization" ? apiKey.referenceId : null,
     permissions: normalizePermissions(apiKey.permissions),
   }
 }

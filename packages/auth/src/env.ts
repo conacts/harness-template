@@ -2,7 +2,6 @@ import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "DATABASE_URL must be a Postgres connection string.",
@@ -11,7 +10,7 @@ const postgresUrlSchema = z
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.string().url(),
+    BETTER_AUTH_URL: z.url(),
     DATABASE_URL: postgresUrlSchema,
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   },

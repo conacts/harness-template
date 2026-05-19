@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_release_734b842583",
   "title": "Package script format",
-  "summary": "Package script 'format': prettier --write . --ignore-unknown",
+  "summary": "Package script 'format': oxfmt",
   "kind": "release",
   "source": "package-json-script",
   "confidence": "medium",
@@ -38,5 +38,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T13:25:33.437Z"
+  "updatedAt": "2026-05-19T20:00:16.001Z"
 }

@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_c55bf9c097",
+  "title": "Node source packages/harness/src/:setup",
+  "summary": "Node/TypeScript source group packages/harness/src/:setup with 2 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/harness/package.json",
+      "symbol": "packages/harness/src/:setup",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/harness/src/codex-setup.ts",
+      "reason": "source group packages/harness/src/:setup"
+    },
+    {
+      "path": "packages/harness/src/setup.ts",
+      "reason": "source group packages/harness/src/:setup"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/harness/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/harness/src/codex-setup.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/dev-cleanup.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/doctor.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/mcp.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/resources.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/runtime-env.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/setup.unit.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/harness/src/workspace.unit.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/harness/src/codex-setup.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/dev-cleanup.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/doctor.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/mcp.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/resources.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/runtime-env.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/setup.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    },
+    {
+      "path": "packages/harness/src/workspace.unit.test.ts",
+      "command": "pnpm turbo run test --filter @repo/harness"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/harness",
+    "project-root:packages/harness"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:00:16.001Z"
+}

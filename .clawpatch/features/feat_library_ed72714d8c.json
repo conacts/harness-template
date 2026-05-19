@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_ed72714d8c",
+  "title": "Node source packages/storage/src",
+  "summary": "Node/TypeScript source group packages/storage/src with 3 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/storage/package.json",
+      "symbol": "packages/storage/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/storage/src/client.ts",
+      "reason": "source group packages/storage/src"
+    },
+    {
+      "path": "packages/storage/src/env.ts",
+      "reason": "source group packages/storage/src"
+    },
+    {
+      "path": "packages/storage/src/index.ts",
+      "reason": "source group packages/storage/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/storage/package.json",
+      "reason": "package manifest"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/storage",
+    "project-root:packages/storage"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:00:16.001Z"
+}

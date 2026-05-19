@@ -86,6 +86,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   parse API key headers or session cookies in downstream packages.
 - Keep Drizzle schema, migrations, and database client code inside
   `packages/db`.
+- Keep domain and package-specific errors co-located with their owner. API wire
+  errors live in `packages/api`; package errors belong in that package's
+  `src/errors.ts` or the relevant `src/modules/*/errors.ts`. Do not create a
+  centralized error package until duplication proves a small shared primitive is
+  needed.
 - Treat `../coldets-v2` as a reference implementation, not as the template
   contract. Generalize useful ideas before porting them here.
 

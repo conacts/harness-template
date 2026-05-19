@@ -46,6 +46,10 @@
       "reason": "package source overview"
     },
     {
+      "path": "packages/harness/src/codex-setup.ts",
+      "reason": "package source overview"
+    },
+    {
       "path": "packages/harness/src/context.ts",
       "reason": "package source overview"
     },
@@ -59,6 +63,10 @@
     },
     {
       "path": "packages/harness/src/env.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/mcp.ts",
       "reason": "package source overview"
     },
     {
@@ -78,11 +86,19 @@
       "reason": "package source overview"
     },
     {
+      "path": "packages/harness/src/codex-setup.unit.test.ts",
+      "reason": "package test"
+    },
+    {
       "path": "packages/harness/src/dev-cleanup.unit.test.ts",
       "reason": "package test"
     },
     {
       "path": "packages/harness/src/doctor.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/mcp.unit.test.ts",
       "reason": "package test"
     },
     {
@@ -131,5 +147,5 @@
     }
   ],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T13:25:33.437Z"
+  "updatedAt": "2026-05-19T20:00:16.001Z"
 }

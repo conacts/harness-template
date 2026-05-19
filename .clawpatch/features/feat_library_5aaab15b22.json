@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_5aaab15b22",
+  "title": "Node package @repo/seo",
+  "summary": "Node package @repo/seo with package metadata and review context rooted at packages/seo.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/seo/package.json",
+      "symbol": "@repo/seo",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/seo/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/seo/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "packages/seo/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    },
+    {
+      "path": "packages/seo/vitest.config.ts",
+      "reason": "test configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/seo/src/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/seo/src/json-ld.tsx",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/seo/src/metadata.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/seo/src/json-ld.unit.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/seo/src/metadata.unit.test.ts",
+      "reason": "package test"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/seo",
+    "project-root:packages/seo",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "needs-fix",
+  "lock": null,
+  "findingIds": [
+    "fnd_sig-feat-library-5aaab15b22-b3eb_a421e0e652",
+    "fnd_sig-feat-library-5aaab15b22-7fc6_d5fc4f5460"
+  ],
+  "patchAttemptIds": [],
+  "analysisHistory": [
+    {
+      "runId": "20260519T200024-216366",
+      "kind": "review",
+      "summary": "2 finding(s)",
+      "provider": "codex",
+      "model": null,
+      "reasoningEffort": null,
+      "createdAt": "2026-05-19T20:03:05.194Z"
+    }
+  ],
+  "createdAt": "2026-05-19T20:00:16.001Z",
+  "updatedAt": "2026-05-19T20:03:05.194Z"
+}

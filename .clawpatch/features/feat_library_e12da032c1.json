@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "featureId": "feat_library_e12da032c1",
   "title": "Node source apps/api/src",
-  "summary": "Node/TypeScript source group apps/api/src with 7 files.",
+  "summary": "Node/TypeScript source group apps/api/src with 8 files.",
   "kind": "library",
   "source": "node-source-group",
   "confidence": "medium",
@@ -37,6 +37,10 @@
     },
     {
       "path": "apps/api/src/env.ts",
+      "reason": "source group apps/api/src"
+    },
+    {
+      "path": "apps/api/src/local-server.ts",
       "reason": "source group apps/api/src"
     },
     {
@@ -82,5 +86,5 @@
   "patchAttemptIds": [],
   "analysisHistory": [],
   "createdAt": "2026-05-19T02:01:01.213Z",
-  "updatedAt": "2026-05-19T13:25:33.437Z"
+  "updatedAt": "2026-05-19T20:00:16.001Z"
 }

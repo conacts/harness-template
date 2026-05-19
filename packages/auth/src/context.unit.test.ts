@@ -35,6 +35,19 @@ describe("auth context", () => {
     ).toBeNull()
   })
 
+  it("does not treat unknown API key configs as organization actors", () => {
+    expect(
+      createApiActorContext({
+        configId: "unknown",
+        id: "key_123",
+        referenceId: "org_123",
+      })
+    ).toMatchObject({
+      environment: "internal",
+      organizationId: null,
+    })
+  })
+
   it("fails closed for malformed API key permissions", () => {
     expect(
       createApiActorContext({

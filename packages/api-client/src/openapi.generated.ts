@@ -197,10 +197,27 @@ export interface components {
       [key: string]: string[]
     }
     ErrorResponse: {
+      code: components["schemas"]["ApiErrorCode"]
       details?: components["schemas"]["ValidationIssue"][]
       /** @example Not found */
       error: string
     }
+    /**
+     * @example NOT_FOUND
+     * @enum {string}
+     */
+    ApiErrorCode:
+      | "API_KEY_FORBIDDEN"
+      | "API_KEY_INVALID"
+      | "API_KEY_MISSING"
+      | "HTTP_ERROR"
+      | "INTERNAL_SERVER_ERROR"
+      | "NOT_FOUND"
+      | "PROJECT_NOT_FOUND"
+      | "PROJECT_ORGANIZATION_FORBIDDEN"
+      | "PROJECT_ORGANIZATION_REQUIRED"
+      | "PROJECT_UPDATE_EMPTY"
+      | "VALIDATION_FAILED"
     ValidationIssue: {
       /** @example Expected a valid email address. */
       message: string
@@ -217,7 +234,10 @@ export interface components {
       total: number
     }
     Project: {
-      /** @example 2026-05-19T00:00:00.000Z */
+      /**
+       * Format: date-time
+       * @example 2026-05-19T00:00:00.000Z
+       */
       createdAt: string
       /** @example Internal control plane work. */
       description: string | null
@@ -229,7 +249,10 @@ export interface components {
       organizationId: string
       /** @example control-plane */
       slug: string
-      /** @example 2026-05-19T00:00:00.000Z */
+      /**
+       * Format: date-time
+       * @example 2026-05-19T00:00:00.000Z
+       */
       updatedAt: string
     }
     CreateProjectRequest: {
@@ -357,15 +380,6 @@ export interface operations {
       }
       /** @description The request is missing a valid API key. */
       401: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description The API key is valid but lacks required permissions. */
-      403: {
         headers: {
           [name: string]: unknown
         }
