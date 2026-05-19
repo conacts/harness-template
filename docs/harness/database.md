@@ -19,9 +19,9 @@ portless. `pnpm dev:services` starts the same services without the d3k wrapper.
 These commands load `.harness/local/resolved.env` and fail loudly when that file
 is missing.
 
-Use `pnpm runtime:doctor` to check whether the selected Postgres server and
-derived worktree database are reachable. The harness does not discover or choose
-a Postgres port for the developer.
+Use `pnpm runtime:doctor` to check whether the selected Postgres server,
+derived worktree database, and Drizzle migration state are ready. The harness
+does not discover or choose a Postgres port for the developer.
 
 `packages/db/src/env.ts` owns the database environment contract through T3 Env.
 Database scripts should import that file instead of reading `process.env`

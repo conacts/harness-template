@@ -79,7 +79,7 @@ The target local lifecycle is:
 5. `pnpm dev:cleanup`: stop current-worktree portless service processes after
    an interrupted dev session.
 6. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
-   Postgres, app, and browser-readiness checks.
+   Postgres, migration, portless, app, and browser-readiness checks.
 7. `pnpm ready`: compose setup plus verification into a one-command confidence
    path.
 

@@ -7,6 +7,7 @@ export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
 export { resolveHarnessContext } from "./context.js"
 export type { HarnessContext } from "./context.js"
 export {
+  checkDrizzleMigrations,
   checkPostgresConnection,
   classifyPostgresError,
   createDoctorReport,
@@ -15,9 +16,19 @@ export type {
   DirectServiceDoctorReport,
   DirectServiceStatus,
   HarnessDoctorReport,
+  MigrationDoctorReport,
+  MigrationDoctorStatus,
+  MigrationsChecker,
+  PortlessChecker,
+  PortlessDoctorReport,
+  PortlessProxyStatus,
+  PortlessRouteDoctorReport,
+  PortlessRouteStatus,
   PostgresChecker,
   PostgresConnectionReport,
   PostgresDoctorStatus,
+  ServiceUrlDoctorReport,
+  ServiceUrlStatus,
   TcpPortChecker,
   TcpPortReport,
   ToolChecker,

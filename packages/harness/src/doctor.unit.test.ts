@@ -8,6 +8,7 @@ import { resolveHarnessContext } from "./context.js"
 import {
   classifyPostgresError,
   createDoctorReport,
+  type MigrationDoctorReport,
   type PostgresConnectionReport,
   type TcpPortReport,
   type ToolChecker,
@@ -24,6 +25,22 @@ const closedPort: TcpPortReport = {
   error: null,
   listening: false,
   status: "closed",
+}
+
+const listeningPort: TcpPortReport = {
+  error: null,
+  listening: true,
+  status: "listening",
+}
+
+const currentMigrations: MigrationDoctorReport = {
+  appliedCount: 2,
+  current: true,
+  error: null,
+  expectedCount: 2,
+  latestAppliedAt: 1779160557986,
+  latestExpectedAt: 1779160557986,
+  status: "current",
 }
 
 const checkTool: ToolChecker = (spec) => ({
@@ -56,6 +73,11 @@ describe("createDoctorReport", () => {
         reachable: false,
         status: "missing-database",
       }),
+      checkMigrations: async () => ({
+        ...currentMigrations,
+        current: false,
+        status: "unreachable",
+      }),
       checkTool,
     })
 
@@ -76,6 +98,10 @@ describe("createDoctorReport", () => {
       reachable: false,
       status: "missing-database",
       urlValid: true,
+    })
+    expect(report.migrations).toMatchObject({
+      current: false,
+      status: "unreachable",
     })
     expect(report.services.api).toMatchObject({
       listening: false,
@@ -117,12 +143,130 @@ describe("createDoctorReport", () => {
     const report = await createDoctorReport(context, {
       checkTcpPort: async () => closedPort,
       checkPostgres: async () => connectedPostgres,
+      checkMigrations: async () => currentMigrations,
       checkTool,
     })
 
     expect(report.ok).toBe(false)
     expect(report.runtimeEnv.mismatchedKeys).toContain("HARNESS_WORKSPACE")
     expect(report.manifest.mismatchedKeys).toContain("workspace.slug")
+  })
+
+  it("includes migration readiness in the top-level status", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {
+        HARNESS_WORKSPACE: "agent-one",
+      },
+    })
+
+    writeHarnessRuntimeFiles(context)
+
+    const report = await createDoctorReport(context, {
+      checkTcpPort: async () => closedPort,
+      checkPostgres: async () => connectedPostgres,
+      checkMigrations: async () => ({
+        appliedCount: 1,
+        current: false,
+        error: null,
+        expectedCount: 2,
+        latestAppliedAt: 1779150349603,
+        latestExpectedAt: 1779160557986,
+        status: "pending",
+      }),
+      checkTool,
+    })
+
+    expect(report.ok).toBe(false)
+    expect(report.migrations).toMatchObject({
+      appliedCount: 1,
+      current: false,
+      expectedCount: 2,
+      status: "pending",
+    })
+  })
+
+  it("reports portless proxy and stale current-worktree routes", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
+    const portlessStateDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "harness-portless-")
+    )
+    const previousPortlessStateDir = process.env.PORTLESS_STATE_DIR
+
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {
+        HARNESS_WORKSPACE: "agent-one",
+      },
+    })
+
+    writeHarnessRuntimeFiles(context)
+    fs.writeFileSync(path.join(portlessStateDir, "proxy.pid"), `${process.pid}`)
+    fs.writeFileSync(path.join(portlessStateDir, "proxy.port"), "443")
+    fs.writeFileSync(path.join(portlessStateDir, "proxy.tls"), "1")
+    fs.writeFileSync(
+      path.join(portlessStateDir, "routes.json"),
+      `${JSON.stringify(
+        [
+          {
+            hostname: context.resources.apiHost,
+            pid: process.pid,
+            port: 4444,
+          },
+        ],
+        null,
+        2
+      )}\n`
+    )
+
+    try {
+      process.env.PORTLESS_STATE_DIR = portlessStateDir
+      const report = await createDoctorReport(context, {
+        checkTcpPort: async ({ port }) =>
+          port === 443 ? listeningPort : closedPort,
+        checkPostgres: async () => connectedPostgres,
+        checkMigrations: async () => currentMigrations,
+        checkTool,
+      })
+
+      expect(report.ok).toBe(true)
+      expect(report.portless.proxy).toMatchObject({
+        port: 443,
+        running: true,
+        status: "running",
+        tls: true,
+      })
+      expect(report.portless.routes.api).toMatchObject({
+        hostname: context.resources.apiHost,
+        port: 4444,
+        registered: true,
+        stale: true,
+        status: "stale",
+      })
+      expect(report.portless.routes.app).toMatchObject({
+        registered: false,
+        status: "not-registered",
+      })
+      expect(report.portless.serviceUrls.api).toMatchObject({
+        reachable: false,
+        status: "stale-route",
+      })
+    } finally {
+      if (previousPortlessStateDir === undefined) {
+        delete process.env.PORTLESS_STATE_DIR
+      } else {
+        process.env.PORTLESS_STATE_DIR = previousPortlessStateDir
+      }
+    }
   })
 })
 

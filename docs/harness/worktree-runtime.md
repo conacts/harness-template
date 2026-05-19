@@ -52,9 +52,10 @@ agents can inspect or repair the runtime contract before starting services.
 `pnpm runtime:doctor` is the first place to look when a worktree behaves
 strangely. It should fail loudly for missing or stale generated runtime files,
 invalid resolved env, unavailable required local tools, and unreachable
-Postgres. Direct API, web, and Studio ports are reported as diagnostics so an
-agent can tell whether services are already listening without requiring dev
-servers to be running.
+Postgres or pending Drizzle migrations. Direct API, web, Studio ports, portless
+proxy state, current-worktree portless registrations, and canonical service URL
+reachability are reported as diagnostics so an agent can tell whether services
+are already listening without requiring dev servers to be running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, and Studio through portless without

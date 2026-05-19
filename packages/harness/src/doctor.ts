@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
+import http from "node:http"
+import https from "node:https"
 import net from "node:net"
+import os from "node:os"
+import path from "node:path"
 
 import pg from "pg"
 
@@ -68,6 +72,35 @@ export type PostgresDoctorStatus =
   | "unreachable"
   | "unknown-error"
 
+export type MigrationDoctorStatus =
+  | "ahead"
+  | "current"
+  | "missing-journal"
+  | "missing-table"
+  | "pending"
+  | "unreachable"
+  | "unknown-error"
+
+export type PortlessProxyStatus =
+  | "invalid-state"
+  | "running"
+  | "stale-pid"
+  | "stopped"
+  | "unreachable"
+
+export type PortlessRouteStatus =
+  | "invalid-route"
+  | "not-registered"
+  | "registered"
+  | "stale"
+
+export type ServiceUrlStatus =
+  | "error"
+  | "not-registered"
+  | "reachable"
+  | "stale-route"
+  | "timeout"
+
 export type HarnessDoctorReport = {
   ok: boolean
   config: {
@@ -87,6 +120,8 @@ export type HarnessDoctorReport = {
     mismatchedKeys: string[]
     validJson: boolean
   }
+  migrations: MigrationDoctorReport
+  portless: PortlessDoctorReport
   postgres: {
     databaseName: string
     databaseUrl: string
@@ -139,6 +174,60 @@ export type PostgresConnectionReport = {
   status: PostgresDoctorStatus
 }
 
+export type MigrationDoctorReport = {
+  appliedCount: number | null
+  current: boolean
+  error: string | null
+  expectedCount: number | null
+  latestAppliedAt: number | null
+  latestExpectedAt: number | null
+  status: MigrationDoctorStatus
+}
+
+export type PortlessDoctorReport = {
+  proxy: {
+    error: string | null
+    pid: number | null
+    port: number | null
+    running: boolean
+    stateDir: string
+    status: PortlessProxyStatus
+    tls: boolean | null
+  }
+  routes: {
+    api: PortlessRouteDoctorReport
+    app: PortlessRouteDoctorReport
+    error: string | null
+    exists: boolean
+    studio: PortlessRouteDoctorReport
+    validJson: boolean
+  }
+  serviceUrls: {
+    api: ServiceUrlDoctorReport
+    app: ServiceUrlDoctorReport
+    studio: ServiceUrlDoctorReport
+  }
+}
+
+export type PortlessRouteDoctorReport = {
+  hostname: string
+  pid: number | null
+  port: number | null
+  portListening: boolean | null
+  processAlive: boolean | null
+  registered: boolean
+  stale: boolean
+  status: PortlessRouteStatus
+}
+
+export type ServiceUrlDoctorReport = {
+  error: string | null
+  reachable: boolean
+  status: ServiceUrlStatus
+  statusCode: number | null
+  url: string
+}
+
 export type DirectServiceDoctorReport = {
   directUrl: string
   error: string | null
@@ -166,6 +255,15 @@ export type PostgresChecker = (
   databaseUrl: string
 ) => Promise<PostgresConnectionReport>
 
+export type MigrationsChecker = (options: {
+  databaseUrl: string
+  repoRoot: string
+}) => Promise<MigrationDoctorReport>
+
+export type PortlessChecker = (
+  context: HarnessContext
+) => Promise<PortlessDoctorReport>
+
 export type TcpPortChecker = (options: {
   host: string
   port: number
@@ -177,10 +275,17 @@ export type ToolChecker = (
   context: HarnessContext
 ) => ToolDoctorReport
 
+type ServiceUrlChecker = (options: {
+  timeoutMs: number
+  url: string
+}) => Promise<ServiceUrlDoctorReport>
+
 export async function createDoctorReport(
   context: HarnessContext,
   options: {
+    checkMigrations?: MigrationsChecker
     checkPostgres?: PostgresChecker
+    checkPortless?: PortlessChecker
     checkTcpPort?: TcpPortChecker
     checkTool?: ToolChecker
   } = {}
@@ -202,6 +307,18 @@ export async function createDoctorReport(
   const postgresConnection = await (
     options.checkPostgres ?? checkPostgresConnection
   )(context.resources.databaseUrl)
+  const [migrations, portless] = await Promise.all([
+    (options.checkMigrations ?? checkDrizzleMigrations)({
+      databaseUrl: context.resources.databaseUrl,
+      repoRoot: context.repoRoot,
+    }),
+    options.checkPortless
+      ? options.checkPortless(context)
+      : checkPortlessState(context, {
+          checkPort: options.checkTcpPort ?? checkTcpPort,
+          checkUrl: checkServiceUrl,
+        }),
+  ])
 
   return {
     ok:
@@ -212,13 +329,16 @@ export async function createDoctorReport(
       manifest.matchesCurrentContext &&
       Object.values(tools).every((tool) => tool.available) &&
       urlValid &&
-      postgresConnection.reachable,
+      postgresConnection.reachable &&
+      migrations.current,
     config: {
       projectName: context.config.projectName,
       stateDir: context.paths.stateDir,
     },
     files,
     manifest,
+    migrations,
+    portless,
     postgres: {
       databaseName: context.resources.databaseName,
       databaseUrl: redactUrl(context.resources.databaseUrl),
@@ -299,6 +419,240 @@ async function checkDirectServices(
       status: result.status,
     }
   }
+}
+
+async function checkPortlessState(
+  context: HarnessContext,
+  options: {
+    checkPort: TcpPortChecker
+    checkUrl: ServiceUrlChecker
+  }
+): Promise<PortlessDoctorReport> {
+  const stateDir =
+    process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const proxy = await inspectPortlessProxy(stateDir, options.checkPort)
+  const routes = await inspectPortlessRoutes(
+    context,
+    stateDir,
+    options.checkPort
+  )
+  const [api, app, studio] = await Promise.all([
+    checkCanonicalServiceUrl(context.resources.apiUrl, routes.api, options),
+    checkCanonicalServiceUrl(context.resources.appUrl, routes.app, options),
+    checkCanonicalServiceUrl(
+      context.resources.studioUrl,
+      routes.studio,
+      options
+    ),
+  ])
+
+  return {
+    proxy,
+    routes,
+    serviceUrls: {
+      api,
+      app,
+      studio,
+    },
+  }
+}
+
+async function inspectPortlessProxy(
+  stateDir: string,
+  checkPort: TcpPortChecker
+): Promise<PortlessDoctorReport["proxy"]> {
+  const pidPath = path.join(stateDir, "proxy.pid")
+  const portPath = path.join(stateDir, "proxy.port")
+  const tlsPath = path.join(stateDir, "proxy.tls")
+  const pid = readIntegerFile(pidPath)
+  const port = readIntegerFile(portPath)
+  const tls = readBooleanFlagFile(tlsPath)
+
+  if (pid === null && port === null) {
+    return {
+      error: `Portless proxy state is missing at ${stateDir}.`,
+      pid: null,
+      port: null,
+      running: false,
+      stateDir,
+      status: "stopped",
+      tls,
+    }
+  }
+
+  if (pid === null || port === null) {
+    return {
+      error: "Portless proxy state is incomplete.",
+      pid,
+      port,
+      running: false,
+      stateDir,
+      status: "invalid-state",
+      tls,
+    }
+  }
+
+  const pidAlive = processExists(pid)
+  const portReport = await checkPort({
+    host: "127.0.0.1",
+    port,
+    timeoutMs: 250,
+  })
+  const running = pidAlive && portReport.listening
+
+  return {
+    error: running
+      ? null
+      : !pidAlive
+        ? `Portless proxy PID ${pid} is not running.`
+        : portReport.error,
+    pid,
+    port,
+    running,
+    stateDir,
+    status: running ? "running" : pidAlive ? "unreachable" : "stale-pid",
+    tls,
+  }
+}
+
+async function inspectPortlessRoutes(
+  context: HarnessContext,
+  stateDir: string,
+  checkPort: TcpPortChecker
+): Promise<PortlessDoctorReport["routes"]> {
+  const routesPath = path.join(stateDir, "routes.json")
+
+  if (!fs.existsSync(routesPath)) {
+    return {
+      api: createMissingPortlessRoute(context.resources.apiHost),
+      app: createMissingPortlessRoute(context.resources.appHost),
+      error: `Portless routes are missing at ${routesPath}.`,
+      exists: false,
+      studio: createMissingPortlessRoute(context.resources.studioHost),
+      validJson: false,
+    }
+  }
+
+  try {
+    const routes = parsePortlessRoutes(
+      JSON.parse(fs.readFileSync(routesPath, "utf8"))
+    )
+    const [api, app, studio] = await Promise.all([
+      inspectPortlessRoute(context.resources.apiHost, routes, checkPort),
+      inspectPortlessRoute(context.resources.appHost, routes, checkPort),
+      inspectPortlessRoute(context.resources.studioHost, routes, checkPort),
+    ])
+
+    return {
+      api,
+      app,
+      error: null,
+      exists: true,
+      studio,
+      validJson: true,
+    }
+  } catch (error) {
+    return {
+      api: createMissingPortlessRoute(context.resources.apiHost),
+      app: createMissingPortlessRoute(context.resources.appHost),
+      error: error instanceof Error ? error.message : String(error),
+      exists: true,
+      studio: createMissingPortlessRoute(context.resources.studioHost),
+      validJson: false,
+    }
+  }
+}
+
+async function inspectPortlessRoute(
+  hostname: string,
+  routes: PortlessRouteRecord[],
+  checkPort: TcpPortChecker
+): Promise<PortlessRouteDoctorReport> {
+  const route = routes.find((candidate) => candidate.hostname === hostname)
+
+  if (!route) {
+    return createMissingPortlessRoute(hostname)
+  }
+
+  if (route.pid === null || route.port === null) {
+    return {
+      hostname,
+      pid: route.pid,
+      port: route.port,
+      portListening: null,
+      processAlive: null,
+      registered: true,
+      stale: true,
+      status: "invalid-route",
+    }
+  }
+
+  const processAlive = route.pid > 0 ? processExists(route.pid) : true
+  const portReport = await checkPort({
+    host: "127.0.0.1",
+    port: route.port,
+    timeoutMs: 250,
+  })
+  const stale = !processAlive || !portReport.listening
+
+  return {
+    hostname,
+    pid: route.pid,
+    port: route.port,
+    portListening: portReport.listening,
+    processAlive,
+    registered: true,
+    stale,
+    status: stale ? "stale" : "registered",
+  }
+}
+
+function createMissingPortlessRoute(
+  hostname: string
+): PortlessRouteDoctorReport {
+  return {
+    hostname,
+    pid: null,
+    port: null,
+    portListening: null,
+    processAlive: null,
+    registered: false,
+    stale: false,
+    status: "not-registered",
+  }
+}
+
+async function checkCanonicalServiceUrl(
+  url: string,
+  route: PortlessRouteDoctorReport,
+  options: {
+    checkUrl: ServiceUrlChecker
+  }
+): Promise<ServiceUrlDoctorReport> {
+  if (!route.registered) {
+    return {
+      error: "Portless route is not registered.",
+      reachable: false,
+      status: "not-registered",
+      statusCode: null,
+      url,
+    }
+  }
+
+  if (route.stale) {
+    return {
+      error: "Portless route is stale.",
+      reachable: false,
+      status: "stale-route",
+      statusCode: null,
+      url,
+    }
+  }
+
+  return options.checkUrl({
+    timeoutMs: 1000,
+    url,
+  })
 }
 
 function checkRequiredTools(
@@ -494,6 +848,157 @@ function checkTcpPort(options: {
   })
 }
 
+async function checkServiceUrl(options: {
+  timeoutMs: number
+  url: string
+}): Promise<ServiceUrlDoctorReport> {
+  let parsedUrl: URL
+
+  try {
+    parsedUrl = new URL(options.url)
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      reachable: false,
+      status: "error",
+      statusCode: null,
+      url: options.url,
+    }
+  }
+
+  const requestModule = parsedUrl.protocol === "https:" ? https : http
+
+  return new Promise((resolve) => {
+    const request = requestModule.request(
+      parsedUrl,
+      {
+        method: "HEAD",
+        rejectUnauthorized: false,
+        timeout: options.timeoutMs,
+      },
+      (response) => {
+        response.resume()
+        resolve({
+          error: null,
+          reachable: true,
+          status: "reachable",
+          statusCode: response.statusCode ?? null,
+          url: options.url,
+        })
+      }
+    )
+
+    request.once("timeout", () => {
+      request.destroy()
+      resolve({
+        error: `Timed out after ${options.timeoutMs}ms.`,
+        reachable: false,
+        status: "timeout",
+        statusCode: null,
+        url: options.url,
+      })
+    })
+    request.once("error", (error) => {
+      resolve({
+        error: error.message,
+        reachable: false,
+        status: "error",
+        statusCode: null,
+        url: options.url,
+      })
+    })
+    request.end()
+  })
+}
+
+export async function checkDrizzleMigrations(options: {
+  databaseUrl: string
+  repoRoot: string
+}): Promise<MigrationDoctorReport> {
+  const expected = readExpectedDrizzleMigrations(options.repoRoot)
+
+  if (!expected.ok) {
+    return {
+      appliedCount: null,
+      current: false,
+      error: expected.error,
+      expectedCount: null,
+      latestAppliedAt: null,
+      latestExpectedAt: null,
+      status: "missing-journal",
+    }
+  }
+
+  if (!isPostgresUrl(options.databaseUrl)) {
+    return {
+      appliedCount: null,
+      current: false,
+      error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
+      expectedCount: expected.count,
+      latestAppliedAt: null,
+      latestExpectedAt: expected.latestCreatedAt,
+      status: "unreachable",
+    }
+  }
+
+  const client = new Client({
+    connectionString: options.databaseUrl,
+    connectionTimeoutMillis: 2000,
+  })
+
+  try {
+    await client.connect()
+    const result = await client.query<{
+      applied_count: string
+      latest_applied_at: string | null
+    }>(
+      [
+        "select",
+        "count(*)::text as applied_count,",
+        "max(created_at)::text as latest_applied_at",
+        "from public.__drizzle_migrations",
+      ].join(" ")
+    )
+    const row = result.rows[0]
+    const appliedCount = row ? Number(row.applied_count) : 0
+    const latestAppliedAt = row?.latest_applied_at
+      ? Number(row.latest_applied_at)
+      : null
+    const current =
+      appliedCount === expected.count &&
+      latestAppliedAt === expected.latestCreatedAt
+
+    return {
+      appliedCount,
+      current,
+      error: null,
+      expectedCount: expected.count,
+      latestAppliedAt,
+      latestExpectedAt: expected.latestCreatedAt,
+      status: current
+        ? "current"
+        : appliedCount > expected.count
+          ? "ahead"
+          : "pending",
+    }
+  } catch (error) {
+    const code = getErrorCode(error)
+
+    return {
+      appliedCount: null,
+      current: false,
+      error: formatPostgresError(error, options.databaseUrl),
+      expectedCount: expected.count,
+      latestAppliedAt: null,
+      latestExpectedAt: expected.latestCreatedAt,
+      status:
+        code === "42P01" ? "missing-table" : classifyMigrationError(error),
+    }
+  } finally {
+    await client.end().catch(() => undefined)
+  }
+}
+
 export async function checkPostgresConnection(
   databaseUrl: string
 ): Promise<PostgresConnectionReport> {
@@ -549,6 +1054,16 @@ export function classifyPostgresError(error: unknown): PostgresDoctorStatus {
   return "unknown-error"
 }
 
+function classifyMigrationError(error: unknown): MigrationDoctorStatus {
+  const postgresStatus = classifyPostgresError(error)
+
+  return postgresStatus === "unreachable" ||
+    postgresStatus === "missing-database" ||
+    postgresStatus === "invalid-url"
+    ? "unreachable"
+    : "unknown-error"
+}
+
 function formatPostgresError(error: unknown, databaseUrl: string): string {
   const message = error instanceof Error ? error.message : String(error)
 
@@ -572,5 +1087,147 @@ function isPostgresUrl(value: string): boolean {
     return url.protocol === "postgres:" || url.protocol === "postgresql:"
   } catch {
     return false
+  }
+}
+
+type ExpectedDrizzleMigrationsResult =
+  | {
+      count: number
+      latestCreatedAt: number | null
+      ok: true
+    }
+  | {
+      error: string
+      ok: false
+    }
+
+function readExpectedDrizzleMigrations(
+  repoRoot: string
+): ExpectedDrizzleMigrationsResult {
+  const journalPath = path.join(
+    repoRoot,
+    "packages",
+    "db",
+    "migrations",
+    "meta",
+    "_journal.json"
+  )
+
+  try {
+    const journal = JSON.parse(fs.readFileSync(journalPath, "utf8")) as unknown
+
+    if (
+      typeof journal !== "object" ||
+      journal === null ||
+      !Array.isArray((journal as { entries?: unknown }).entries)
+    ) {
+      return {
+        error: `Drizzle migration journal is invalid at ${journalPath}.`,
+        ok: false,
+      }
+    }
+
+    const entries = (journal as { entries: unknown[] }).entries
+    const createdAtValues = entries.map((entry) => {
+      if (
+        typeof entry !== "object" ||
+        entry === null ||
+        typeof (entry as { when?: unknown }).when !== "number"
+      ) {
+        throw new Error(
+          `Drizzle migration journal is invalid at ${journalPath}.`
+        )
+      }
+
+      return (entry as { when: number }).when
+    })
+
+    return {
+      count: entries.length,
+      latestCreatedAt:
+        createdAtValues.length > 0 ? Math.max(...createdAtValues) : null,
+      ok: true,
+    }
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      ok: false,
+    }
+  }
+}
+
+type PortlessRouteRecord = {
+  hostname: string
+  pid: number | null
+  port: number | null
+}
+
+function parsePortlessRoutes(value: unknown): PortlessRouteRecord[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Portless routes file must contain an array.")
+  }
+
+  return value.flatMap((route) => {
+    if (typeof route !== "object" || route === null) {
+      return []
+    }
+
+    const hostname = (route as { hostname?: unknown }).hostname
+    const pid = (route as { pid?: unknown }).pid
+    const port = (route as { port?: unknown }).port
+
+    if (typeof hostname !== "string") {
+      return []
+    }
+
+    return [
+      {
+        hostname,
+        pid: typeof pid === "number" && Number.isInteger(pid) ? pid : null,
+        port: typeof port === "number" && Number.isInteger(port) ? port : null,
+      },
+    ]
+  })
+}
+
+function readIntegerFile(filePath: string): number | null {
+  if (!fs.existsSync(filePath)) {
+    return null
+  }
+
+  const value = Number(fs.readFileSync(filePath, "utf8").trim())
+
+  return Number.isInteger(value) ? value : null
+}
+
+function readBooleanFlagFile(filePath: string): boolean | null {
+  if (!fs.existsSync(filePath)) {
+    return null
+  }
+
+  const value = fs.readFileSync(filePath, "utf8").trim()
+
+  if (value === "1") {
+    return true
+  }
+
+  if (value === "0") {
+    return false
+  }
+
+  return null
+}
+
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined
+
+    return code === "EPERM"
   }
 }
