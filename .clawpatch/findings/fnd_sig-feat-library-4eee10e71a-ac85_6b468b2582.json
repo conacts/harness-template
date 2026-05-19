@@ -22,11 +22,13 @@
   "whyTestsDoNotAlreadyCoverThis": "No tests are linked for this feature, and unit tests would not normally exercise package-manager resolution with a consuming app using a different React version.",
   "suggestedRegressionTest": "Add a package contract check that asserts React and React DOM are peer dependencies for React component libraries, or add a fixture consumer install/build test that fails on duplicate React resolution.",
   "minimumFixScope": "packages/ui/package.json dependency metadata",
-  "status": "open",
+  "status": "uncertain",
   "history": [],
   "signature": "sig_feat-library-4eee10e71a_ac852cfef4",
-  "linkedPatchAttemptIds": [],
+  "linkedPatchAttemptIds": [
+    "pat_fnd-sig-feat-library-4eee10e71a-_b2225f70ec"
+  ],
   "createdByRunId": "20260519T132549-596942",
   "createdAt": "2026-05-19T13:26:12.114Z",
-  "updatedAt": "2026-05-19T13:26:12.114Z"
+  "updatedAt": "2026-05-19T13:35:51.511Z"
 }
