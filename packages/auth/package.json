@@ -12,9 +12,30 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./env": "./src/env.ts",
-    "./server": "./src/server.ts"
+    ".": {
+      "production": {
+        "types": "./dist/src/index.d.ts",
+        "default": "./dist/src/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./env": {
+      "production": {
+        "types": "./dist/src/env.d.ts",
+        "default": "./dist/src/env.js"
+      },
+      "types": "./src/env.ts",
+      "default": "./src/env.ts"
+    },
+    "./server": {
+      "production": {
+        "types": "./dist/src/server.d.ts",
+        "default": "./dist/src/server.js"
+      },
+      "types": "./src/server.ts",
+      "default": "./src/server.ts"
+    }
   },
   "dependencies": {
     "@better-auth/api-key": "^1.6.11",

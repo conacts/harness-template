@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 
 import { resolveHarnessContext } from "./context.js"
+import { cleanupHarnessDevProcesses } from "./dev-cleanup.js"
 import { createDoctorReport } from "./doctor.js"
 import { readHarnessRuntimeEnv } from "./runtime-env.js"
 import { writeHarnessRuntimeFiles } from "./setup.js"
@@ -40,6 +41,26 @@ async function main(): Promise<void> {
 
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
     process.exitCode = report.ok ? 0 : 1
+    return
+  }
+
+  if (command === "cleanup-dev") {
+    const context = await resolveHarnessContext({
+      cwd: process.cwd(),
+    })
+    const result = cleanupHarnessDevProcesses(context)
+
+    if (result.killed.length === 0) {
+      process.stdout.write("No harness dev service processes found.\n")
+      return
+    }
+
+    process.stdout.write(
+      [
+        `Stopped ${result.killed.length} harness dev service process(es):`,
+        ...result.killed.map((processMatch) => `- ${processMatch.pid}`),
+      ].join("\n") + "\n"
+    )
     return
   }
 
@@ -92,6 +113,7 @@ async function main(): Promise<void> {
       "Commands:",
       "  setup            Derive and write worktree runtime files",
       "  doctor           Print a redacted JSON harness readiness report",
+      "  cleanup-dev      Stop current worktree portless dev service processes",
       "  exec [--] <command> Run a command with the resolved worktree runtime env",
     ].join("\n") + "\n"
   )

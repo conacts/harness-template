@@ -44,7 +44,8 @@ loopback URLs:
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or
-cookie defaults.
+cookie defaults. `pnpm dev` and `pnpm dev:services` both target the canonical
+portless URL path.
 
 ## Adding Variables
 

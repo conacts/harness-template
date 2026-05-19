@@ -29,9 +29,11 @@ debug in parallel without sharing mutable application state.
 ```bash
 pnpm install
 pnpm dev
+pnpm dev:services
+pnpm dev:cleanup
 pnpm dev:direct
-pnpm dev:d3k
 pnpm build
+pnpm start
 pnpm d3k:errors
 pnpm d3k:logs
 pnpm db:generate
@@ -55,20 +57,28 @@ The target local lifecycle is:
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 2. `pnpm runtime:setup`: derive worktree-specific resources and write local
    runtime files.
-3. `pnpm dev`: start the API, web app, and Drizzle Studio behind harness-named
-   portless URLs such as `https://web.<workspace>.localhost`.
-4. `pnpm dev:d3k`: start the same local services through dev3000 when agents
-   need unified server, browser, network, and screenshot telemetry.
-5. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
+3. `pnpm dev`: start one d3k supervisor that launches the API, web app, and
+   Drizzle Studio behind harness-named portless URLs such as
+   `https://web.<workspace>.localhost`.
+4. `pnpm dev:services`: start the same portless service set without the d3k
+   wrapper when debugging the supervisor itself.
+5. `pnpm dev:cleanup`: stop current-worktree portless service processes after
+   an interrupted dev session.
+6. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
    Postgres, app, and browser-readiness checks.
-6. `pnpm ready`: compose setup plus verification into a one-command confidence
+7. `pnpm ready`: compose setup plus verification into a one-command confidence
    path.
 
 These commands form the initial contract and will deepen as the harness grows.
 
-`pnpm dev:direct` starts the same services on the deterministic direct loopback
-ports from `.harness/workspace.json`. Prefer the portless URLs for browser,
-auth, cookie, and agent workflows; use direct URLs only for fallback diagnostics.
+`pnpm start` builds the workspace, then starts only the API and web app in a
+production-style local run on deterministic direct loopback ports. It does not
+start d3k, portless, or Drizzle Studio.
+
+`pnpm dev:direct` starts the same services on deterministic direct loopback
+ports from `.harness/workspace.json`, without d3k or portless. Prefer the d3k
+and portless path for normal browser, auth, cookie, and agent workflows; use
+direct URLs only for fallback diagnostics.
 
 Start with [AGENTS.md](AGENTS.md), then read
 [docs/harness/vision.md](docs/harness/vision.md) and

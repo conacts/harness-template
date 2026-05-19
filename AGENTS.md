@@ -41,9 +41,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs
   `pnpm build`; keep hooks simple and deterministic.
 - Use d3k/dev3000 when debugging local app behavior that benefits from unified
-  server logs, browser console output, network events, and screenshots. Prefer
-  `pnpm dev:d3k`, then inspect `pnpm d3k:errors` or `pnpm d3k:logs` before
-  scraping ad hoc logs.
+  server logs, browser console output, network events, and screenshots. Root
+  `pnpm dev` is the standard d3k entrypoint. Use `pnpm dev:services` only when
+  debugging the d3k wrapper itself, then inspect `pnpm d3k:errors` or
+  `pnpm d3k:logs` before scraping ad hoc logs. Use `pnpm dev:cleanup` if an
+  interrupted dev session leaves current-worktree service processes running.
+- Use `pnpm start` for production-style local runs. It builds first, then starts
+  only the API and web app on deterministic direct ports without d3k, portless,
+  or Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
   `.oxlintrc.json` configuration.
 - Use Prettier through `pnpm format` and `pnpm format:check`; package scripts

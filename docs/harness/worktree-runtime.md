@@ -36,6 +36,10 @@ should not invent competing generated env locations.
 - `pnpm runtime:setup`: derive resources and write generated runtime files.
 - `pnpm runtime:doctor`: emit redacted JSON for env, resource, Postgres
   connectivity, app, browser, and auth readiness.
+- `pnpm dev:cleanup`: stop current-worktree portless service processes after an
+  interrupted dev session.
+- `pnpm start`: build, then start the API and web app on deterministic direct
+  ports without d3k, portless, or Studio.
 - `pnpm ready`: run setup plus the default verification path.
 - `pnpm cleanup`: remove resources that belong only to this worktree.
 
@@ -45,8 +49,19 @@ manager or ecosystem expectations.
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
-`pnpm dev` starts services through portless. `pnpm dev:direct` starts the same
-services on deterministic direct loopback ports for fallback diagnostics.
+`pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
+`pnpm dev:services` starts the API, web app, and Studio through portless without
+the d3k wrapper. `pnpm dev:direct` starts the same services on deterministic
+direct loopback ports for fallback diagnostics.
+
+Package-level `dev` scripts are intentionally service runners, not d3k
+wrappers. The root is the only place that owns d3k so Turbo does not start
+multiple supervisors in parallel.
+
+`pnpm start` is intentionally separate from the dev contract. It starts built
+artifacts for the API and web app on direct loopback ports, so it should be used
+for production-style local checks instead of browser, auth, cookie, or
+portless-routing workflows.
 
 ## Package Boundary
 
@@ -96,6 +111,24 @@ The root `pnpm dev` path starts the portless proxy with HTTPS on port `443`.
 If the machine cannot bind that port or trust the local certificate authority,
 the command should fail loudly. Do not let the harness silently switch canonical
 URLs to fallback proxy ports.
+
+Each package `dev:services` command registers its current worktree route with
+`portless --force`. A second `pnpm dev` in the same worktree should reclaim the
+same API, web, and Studio routes instead of failing on stale route ownership.
+Sibling worktrees still get different route names from their workspace slug.
+
+## Process Lifecycle
+
+`pnpm dev` should have a single process supervisor: d3k. Stopping d3k with
+Ctrl-C should stop its child `pnpm dev:services` command, Turbo, each package
+dev task, and the app processes those tasks started. Service scripts should use
+`exec` when they introduce a shell wrapper so termination signals have a direct
+path to the long-running process.
+
+If a dev session exits poorly, verify that no repo-owned `next`, `tsx`,
+`drizzle-kit`, or `turbo dev` processes remain before starting the next session.
+Run `pnpm dev:cleanup` to stop the current worktree's portless service
+processes without stopping the shared portless proxy.
 
 Future resource classes should use the same pattern:
 

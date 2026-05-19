@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
-    "db:studio": "sh -c 'drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
+    "db:studio": "sh -c 'exec drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
     "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore",
     "test": "vitest run --passWithNoTests",
@@ -15,11 +15,46 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./client": "./src/client.ts",
-    "./env": "./src/env.ts",
-    "./schema": "./src/schema/index.ts",
-    "./testing": "./src/testing/index.ts"
+    ".": {
+      "production": {
+        "types": "./dist/src/index.d.ts",
+        "default": "./dist/src/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./client": {
+      "production": {
+        "types": "./dist/src/client.d.ts",
+        "default": "./dist/src/client.js"
+      },
+      "types": "./src/client.ts",
+      "default": "./src/client.ts"
+    },
+    "./env": {
+      "production": {
+        "types": "./dist/src/env.d.ts",
+        "default": "./dist/src/env.js"
+      },
+      "types": "./src/env.ts",
+      "default": "./src/env.ts"
+    },
+    "./schema": {
+      "production": {
+        "types": "./dist/src/schema/index.d.ts",
+        "default": "./dist/src/schema/index.js"
+      },
+      "types": "./src/schema/index.ts",
+      "default": "./src/schema/index.ts"
+    },
+    "./testing": {
+      "production": {
+        "types": "./dist/src/testing/index.d.ts",
+        "default": "./dist/src/testing/index.js"
+      },
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    }
   },
   "dependencies": {
     "@t3-oss/env-core": "^0.13.11",

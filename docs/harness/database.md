@@ -14,9 +14,10 @@ pnpm db:migrate
 pnpm db:studio
 ```
 
-`pnpm dev` starts the API, web app, and Drizzle Studio through Turbo and
-portless. These commands load `.harness/local/resolved.env` and fail loudly when
-that file is missing.
+`pnpm dev` starts the API, web app, and Drizzle Studio through d3k, Turbo, and
+portless. `pnpm dev:services` starts the same services without the d3k wrapper.
+These commands load `.harness/local/resolved.env` and fail loudly when that file
+is missing.
 
 Use `pnpm runtime:doctor` to check whether the selected Postgres server and
 derived worktree database are reachable. The harness does not discover or choose
