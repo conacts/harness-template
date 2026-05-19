@@ -131,7 +131,6 @@ async function main(): Promise<void> {
     const context = await resolveHarnessContext({
       cwd: process.cwd(),
     })
-    const runtimeEnv = readHarnessRuntimeEnv(context)
     const isVercelRuntime = Boolean(
       process.env.VERCEL ||
       process.env.VERCEL_ENV ||
@@ -139,13 +138,10 @@ async function main(): Promise<void> {
       process.env.VERCEL_URL
     )
     const childEnv = isVercelRuntime
-      ? {
-          ...runtimeEnv,
-          ...process.env,
-        }
+      ? process.env
       : {
           ...process.env,
-          ...runtimeEnv,
+          ...readHarnessRuntimeEnv(context),
         }
     const binary = commandArgs[0]
     const binaryArgs = commandArgs.slice(1)

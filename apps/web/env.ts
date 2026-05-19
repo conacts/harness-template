@@ -21,6 +21,12 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
+const isVercelRuntime = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL
+)
+const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
+  isVercelRuntime ? schema.optional() : schema
+
 const apiUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL,
   projectName: process.env.VERCEL_API_PROJECT_NAME ?? "harness-template-api",
@@ -33,21 +39,21 @@ const webUrl = resolveVercelSelfUrl({
 export const env = createEnv({
   extends: [createAnalyticsEnv()],
   server: {
-    DATABASE_URL: postgresUrlSchema,
-    HARNESS_API_DIRECT_URL: z.string().url(),
-    HARNESS_API_HOST: z.string().min(1),
-    HARNESS_API_PORT: portSchema,
-    HARNESS_API_SERVICE_NAME: z.string().min(1),
-    HARNESS_API_URL: z.string().url(),
-    HARNESS_APP_DIRECT_URL: z.string().url(),
-    HARNESS_APP_HOST: z.string().min(1),
-    HARNESS_APP_PORT: portSchema,
-    HARNESS_APP_SERVICE_NAME: z.string().min(1),
-    HARNESS_APP_URL: z.string().url(),
-    HARNESS_BROWSER_PROFILE: z.string().min(1),
-    HARNESS_DATABASE_NAME: z.string().min(1),
-    HARNESS_STATE_DIR: z.string().min(1),
-    HARNESS_WORKSPACE: z.string().min(1),
+    DATABASE_URL: localOnly(postgresUrlSchema),
+    HARNESS_API_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_API_HOST: localOnly(z.string().min(1)),
+    HARNESS_API_PORT: localOnly(portSchema),
+    HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
+    HARNESS_API_URL: localOnly(z.string().url()),
+    HARNESS_APP_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_APP_HOST: localOnly(z.string().min(1)),
+    HARNESS_APP_PORT: localOnly(portSchema),
+    HARNESS_APP_SERVICE_NAME: localOnly(z.string().min(1)),
+    HARNESS_APP_URL: localOnly(z.string().url()),
+    HARNESS_BROWSER_PROFILE: localOnly(z.string().min(1)),
+    HARNESS_DATABASE_NAME: localOnly(z.string().min(1)),
+    HARNESS_STATE_DIR: localOnly(z.string().min(1)),
+    HARNESS_WORKSPACE: localOnly(z.string().min(1)),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },

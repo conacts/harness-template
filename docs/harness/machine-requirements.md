@@ -7,7 +7,7 @@ tools automatically.
 ## Required Baseline
 
 - Git
-- Node.js 20 or newer
+- Node.js 24.x
 - Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
 - Docker or another reachable Postgres-compatible database host

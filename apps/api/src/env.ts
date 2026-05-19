@@ -20,6 +20,12 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
+const isVercelRuntime = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL
+)
+const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
+  isVercelRuntime ? schema.optional() : schema
+
 const apiUrl = resolveVercelSelfUrl({
   env: process.env,
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL ?? process.env.BETTER_AUTH_URL,
@@ -34,12 +40,12 @@ export const env = createEnv({
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.string().url(),
     DATABASE_URL: postgresUrlSchema,
-    HARNESS_API_DIRECT_URL: z.string().url(),
-    HARNESS_API_HOST: z.string().min(1),
-    HARNESS_API_PORT: portSchema,
-    HARNESS_API_SERVICE_NAME: z.string().min(1),
-    HARNESS_API_URL: z.string().url(),
-    HARNESS_WORKSPACE: z.string().min(1),
+    HARNESS_API_DIRECT_URL: localOnly(z.string().url()),
+    HARNESS_API_HOST: localOnly(z.string().min(1)),
+    HARNESS_API_PORT: localOnly(portSchema),
+    HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
+    HARNESS_API_URL: localOnly(z.string().url()),
+    HARNESS_WORKSPACE: localOnly(z.string().min(1)),
     NEXT_PUBLIC_API_URL: z.string().url(),
     NEXT_PUBLIC_WEB_URL: z.string().url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),

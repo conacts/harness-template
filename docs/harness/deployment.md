@@ -14,7 +14,15 @@ Create one Vercel project per deployable app:
 | `apps/web` | `apps/web`          | Browser-facing Next.js app.    |
 | `apps/api` | `apps/api`          | Server-side API and providers. |
 
-Both projects should keep source files outside the root directory available so
+In each Vercel project's Settings -> General:
+
+```txt
+harness-template-web Root Directory -> apps/web
+harness-template-api Root Directory -> apps/api
+Include source files outside Root Directory -> enabled
+```
+
+Both projects must keep source files outside the root directory available so
 workspace packages can build. Vercel can infer the Turborepo filter from each
 project root, so the project build command can stay:
 
