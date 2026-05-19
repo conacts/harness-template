@@ -7,14 +7,11 @@ import type {
   OperationResponse,
 } from "@repo/api-client"
 import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
+import { Result, type Result as ResultType } from "better-result"
 
-import {
-  ApiRequestError,
-  createApiClient,
-  type ApiClientResponse,
-  type FetchLike,
-} from "./api-client.js"
+import { createApiClient, type ApiClientResponse, type FetchLike } from "./api-client.js"
 import { createCliEnv, resolveApiBaseUrl } from "./env.js"
+import { ApiRequestConfigError, type ApiCommandError } from "./errors.js"
 import { failure, success, type CliFailure, type CliResult } from "./output.js"
 
 export type CommandOptions = {
@@ -315,32 +312,25 @@ async function runApiCommand<T>(
     method: "GET",
   }
 ): Promise<CliResult<T>> {
-  try {
-    const response = await requestApi<T>(path, options, request)
+  const response = await requestApi<T>(path, options, request)
 
-    return success({
-      command,
-      data: response.data,
-      status: response.status,
-      target: response.target,
-    })
-  } catch (error) {
-    return apiFailure(command, error)
+  if (Result.isError(response)) {
+    return commandFailure(command, response.error)
   }
+
+  return success({
+    command,
+    data: response.value.data,
+    status: response.value.status,
+    target: response.value.target,
+  })
 }
 
 async function runApiProbe<T>(path: string, options: CommandOptions): Promise<ApiProbe<T>> {
-  try {
-    const response = await requestApi<T>(path, options)
+  const response = await requestApi<T>(path, options)
 
-    return {
-      data: response.data,
-      ok: true,
-      status: response.status,
-      target: response.target,
-    }
-  } catch (error) {
-    const result = apiFailure<T>("probe", error)
+  if (Result.isError(response)) {
+    const result = commandFailure<T>("probe", response.error)
 
     return {
       error: result.error,
@@ -348,6 +338,13 @@ async function runApiProbe<T>(path: string, options: CommandOptions): Promise<Ap
       status: result.status,
       target: result.target,
     }
+  }
+
+  return {
+    data: response.value.data,
+    ok: true,
+    status: response.value.status,
+    target: response.value.target,
   }
 }
 
@@ -389,18 +386,34 @@ async function requestApi<T>(
   request: ApiRequestOptions = {
     method: "GET",
   }
-): Promise<ApiClientResponse<T>> {
-  const env = createCliEnv(options.env)
-  const baseUrl = resolveApiBaseUrl({
-    apiUrl: options.apiUrl,
-    direct: options.direct,
-    env,
+): Promise<ResultType<ApiClientResponse<T>, ApiCommandError>> {
+  const clientResult = Result.try({
+    try: () => {
+      const env = createCliEnv(options.env)
+      const baseUrl = resolveApiBaseUrl({
+        apiUrl: options.apiUrl,
+        direct: options.direct,
+        env,
+      })
+
+      return createApiClient({
+        apiKey: options.apiKey,
+        baseUrl,
+        fetch: options.fetch,
+      })
+    },
+    catch: (cause) =>
+      new ApiRequestConfigError({
+        cause,
+        message: cause instanceof Error ? cause.message : String(cause),
+      }),
   })
-  const client = createApiClient({
-    apiKey: options.apiKey,
-    baseUrl,
-    fetch: options.fetch,
-  })
+
+  if (Result.isError(clientResult)) {
+    return clientResult
+  }
+
+  const client = clientResult.value
 
   switch (request.method) {
     case "DELETE":
@@ -414,34 +427,7 @@ async function requestApi<T>(
   }
 }
 
-function apiFailure<T>(command: string, error: unknown): CliFailure<T> {
-  if (error instanceof ApiRequestError) {
-    return failure({
-      command,
-      error: {
-        body: error.body,
-        code: readErrorCode(error, error.body),
-        message: readErrorMessage(error, error.body),
-      },
-      status: error.status,
-      target: error.target,
-    })
-  }
-
-  return failure({
-    command,
-    error: {
-      code: readErrorCode(error),
-      message: error instanceof Error ? error.message : String(error),
-    },
-  })
-}
-
 function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
-  if (error instanceof ApiRequestError) {
-    return apiFailure(command, error)
-  }
-
   const errorBody = readErrorBody(error)
 
   return failure({
@@ -452,6 +438,7 @@ function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
       message: readErrorMessage(error, errorBody),
     },
     status: readErrorStatus(error),
+    target: readErrorTarget(error),
   })
 }
 
@@ -501,6 +488,14 @@ function readErrorStatus(error: unknown): number | undefined {
   }
 
   return undefined
+}
+
+function readErrorTarget(error: unknown): string | undefined {
+  if (!error || typeof error !== "object" || !("target" in error)) {
+    return undefined
+  }
+
+  return typeof error.target === "string" ? error.target : undefined
 }
 
 function buildProjectPath(projectId: string): string {

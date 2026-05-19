@@ -1,6 +1,19 @@
+import { Result } from "better-result"
 import { describe, expect, it } from "vitest"
 
-import { ApiRequestError, buildApiUrl, createApiClient } from "./api-client.js"
+import {
+  buildApiUrl,
+  createApiClient,
+  type ApiClientResponse,
+  type ApiClientResult,
+} from "./api-client.js"
+import {
+  ApiFetchError,
+  ApiInvalidJsonResponseError,
+  ApiResponseReadError,
+  ApiResponseStatusError,
+  type ApiClientError,
+} from "./errors.js"
 
 describe("buildApiUrl", () => {
   it("joins API base URLs and paths", () => {
@@ -31,7 +44,9 @@ describe("createApiClient", () => {
       fetch,
     })
 
-    await expect(client.getJson("/health")).resolves.toEqual({
+    const response = await unwrapOk(client.getJson<{ ok: true }>("/health"))
+
+    expect(response).toEqual({
       data: {
         ok: true,
       },
@@ -72,13 +87,17 @@ describe("createApiClient", () => {
       },
     })
 
-    await client.postJson("/projects", {
-      name: "Control Plane",
-    })
-    await client.patchJson("/projects/project_123", {
-      name: "Updated Project",
-    })
-    await client.deleteJson("/projects/project_123")
+    await unwrapOk(
+      client.postJson("/projects", {
+        name: "Control Plane",
+      })
+    )
+    await unwrapOk(
+      client.patchJson("/projects/project_123", {
+        name: "Updated Project",
+      })
+    )
+    await unwrapOk(client.deleteJson("/projects/project_123"))
 
     expect(requests).toEqual([
       {
@@ -117,16 +136,19 @@ describe("createApiClient", () => {
         ),
     })
 
-    await expect(client.getJson("/ready")).rejects.toMatchObject({
+    const error = await unwrapErr(client.getJson("/ready"))
+
+    expect(error).toBeInstanceOf(ApiResponseStatusError)
+    expect(error).toMatchObject({
       body: {
         error: "Nope",
       },
       status: 503,
       target: "https://api.example.test/ready",
-    } satisfies Partial<ApiRequestError>)
+    })
   })
 
-  it("rejects malformed JSON success responses", async () => {
+  it("returns malformed JSON success responses as typed errors", async () => {
     const client = createApiClient({
       baseUrl: "https://api.example.test",
       fetch: async () =>
@@ -138,11 +160,78 @@ describe("createApiClient", () => {
         }),
     })
 
-    await expect(client.getJson("/health")).rejects.toMatchObject({
+    const error = await unwrapErr(client.getJson("/health"))
+
+    expect(error).toBeInstanceOf(ApiInvalidJsonResponseError)
+    expect(error).toMatchObject({
       body: "{",
       message: "Invalid JSON response.",
       status: 200,
       target: "https://api.example.test/health",
-    } satisfies Partial<ApiRequestError>)
+    })
+  })
+
+  it("returns fetch failures as typed errors", async () => {
+    const client = createApiClient({
+      baseUrl: "https://api.example.test",
+      fetch: async () => {
+        throw new Error("connect ECONNREFUSED")
+      },
+    })
+
+    const error = await unwrapErr(client.getJson("/health"))
+
+    expect(error).toBeInstanceOf(ApiFetchError)
+    expect(error).toMatchObject({
+      message: "connect ECONNREFUSED",
+      target: "https://api.example.test/health",
+    })
+  })
+
+  it("returns response read failures as typed errors", async () => {
+    const client = createApiClient({
+      baseUrl: "https://api.example.test",
+      fetch: async () =>
+        ({
+          headers: new Headers({
+            "content-type": "application/json",
+          }),
+          ok: true,
+          status: 200,
+          text: async () => {
+            throw new Error("read failed")
+          },
+        }) as unknown as Response,
+    })
+
+    const error = await unwrapErr(client.getJson("/health"))
+
+    expect(error).toBeInstanceOf(ApiResponseReadError)
+    expect(error).toMatchObject({
+      message: "Failed to read API response.",
+      target: "https://api.example.test/health",
+    })
   })
 })
+
+async function unwrapOk<T>(
+  resultPromise: Promise<ApiClientResult<T>>
+): Promise<ApiClientResponse<T>> {
+  const result = await resultPromise
+
+  if (Result.isError(result)) {
+    throw result.error
+  }
+
+  return result.value
+}
+
+async function unwrapErr<T>(resultPromise: Promise<ApiClientResult<T>>): Promise<ApiClientError> {
+  const result = await resultPromise
+
+  if (!Result.isError(result)) {
+    throw new Error("Expected API client response to fail.")
+  }
+
+  return result.error
+}

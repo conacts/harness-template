@@ -1,10 +1,20 @@
+import { Result, type Result as ResultType } from "better-result"
+
+import {
+  ApiFetchError,
+  ApiInvalidJsonResponseError,
+  ApiResponseReadError,
+  ApiResponseStatusError,
+  type ApiClientError,
+} from "./errors.js"
+
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
 export type ApiClient = {
-  deleteJson<T>(path: string): Promise<ApiClientResponse<T>>
-  getJson<T>(path: string): Promise<ApiClientResponse<T>>
-  patchJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>>
-  postJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>>
+  deleteJson<T>(path: string): Promise<ApiClientResult<T>>
+  getJson<T>(path: string): Promise<ApiClientResult<T>>
+  patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
+  postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
 }
 
 export type ApiClientResponse<T> = {
@@ -13,19 +23,7 @@ export type ApiClientResponse<T> = {
   target: string
 }
 
-export class ApiRequestError extends Error {
-  readonly body: unknown
-  readonly status?: number
-  readonly target?: string
-
-  constructor(options: { body?: unknown; message: string; status?: number; target?: string }) {
-    super(options.message)
-    this.name = "ApiRequestError"
-    this.body = options.body
-    this.status = options.status
-    this.target = options.target
-  }
-}
+export type ApiClientResult<T> = ResultType<ApiClientResponse<T>, ApiClientError>
 
 export function createApiClient(options: {
   apiKey?: string
@@ -35,7 +33,7 @@ export function createApiClient(options: {
   const fetchImpl = options.fetch ?? fetch
 
   return {
-    deleteJson<T>(path: string): Promise<ApiClientResponse<T>> {
+    deleteJson<T>(path: string): Promise<ApiClientResult<T>> {
       return requestJson<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
@@ -44,7 +42,7 @@ export function createApiClient(options: {
         path,
       })
     },
-    async getJson<T>(path: string): Promise<ApiClientResponse<T>> {
+    getJson<T>(path: string): Promise<ApiClientResult<T>> {
       return requestJson<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
@@ -53,7 +51,7 @@ export function createApiClient(options: {
         path,
       })
     },
-    patchJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>> {
+    patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
       return requestJson<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
@@ -63,7 +61,7 @@ export function createApiClient(options: {
         path,
       })
     },
-    postJson<T>(path: string, body: unknown): Promise<ApiClientResponse<T>> {
+    postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
       return requestJson<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
@@ -132,7 +130,7 @@ async function requestJson<T>(options: {
   fetch: FetchLike
   method: "DELETE" | "GET" | "PATCH" | "POST"
   path: string
-}): Promise<ApiClientResponse<T>> {
+}): Promise<ApiClientResult<T>> {
   const target = buildApiUrl(options.baseUrl, options.path)
   const headers = new Headers({
     accept: "application/json",
@@ -151,40 +149,62 @@ async function requestJson<T>(options: {
     init.body = JSON.stringify(options.body)
   }
 
-  let response: Response
+  const responseResult = await Result.tryPromise({
+    try: () => options.fetch(target, init),
+    catch: (cause) =>
+      new ApiFetchError({
+        cause,
+        message: cause instanceof Error ? cause.message : String(cause),
+        target,
+      }),
+  })
 
-  try {
-    response = await options.fetch(target, init)
-  } catch (error) {
-    throw new ApiRequestError({
-      message: error instanceof Error ? error.message : String(error),
-      target,
-    })
+  if (Result.isError(responseResult)) {
+    return responseResult
   }
 
-  const body = await readResponseBody(response)
+  const response = responseResult.value
+  const bodyResult = await Result.tryPromise({
+    try: () => readResponseBody(response),
+    catch: (cause) =>
+      new ApiResponseReadError({
+        cause,
+        message: "Failed to read API response.",
+        target,
+      }),
+  })
+
+  if (Result.isError(bodyResult)) {
+    return bodyResult
+  }
+
+  const body = bodyResult.value
 
   if (response.ok && !body.ok) {
-    throw new ApiRequestError({
-      body: body.body,
-      message: "Invalid JSON response.",
-      status: response.status,
-      target,
-    })
+    return Result.err(
+      new ApiInvalidJsonResponseError({
+        body: body.body,
+        message: "Invalid JSON response.",
+        status: response.status,
+        target,
+      })
+    )
   }
 
   if (!response.ok) {
-    throw new ApiRequestError({
-      body: body.body,
-      message: "Request failed.",
-      status: response.status,
-      target,
-    })
+    return Result.err(
+      new ApiResponseStatusError({
+        body: body.body,
+        message: "Request failed.",
+        status: response.status,
+        target,
+      })
+    )
   }
 
-  return {
+  return Result.ok({
     data: body.body as T,
     status: response.status,
     target,
-  }
+  })
 }
