@@ -18,6 +18,7 @@ debug in parallel without sharing mutable application state.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
 - `.oxlintrc.json`: root Oxlint configuration.
+- `lefthook.yml`: local git hook configuration.
 - `.agents/skills`: repository-pinned agent skills.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions.
@@ -28,7 +29,10 @@ debug in parallel without sharing mutable application state.
 ```bash
 pnpm install
 pnpm dev
+pnpm dev:d3k
 pnpm build
+pnpm d3k:errors
+pnpm d3k:logs
 pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
@@ -52,9 +56,11 @@ The target local lifecycle is:
    runtime files.
 3. `pnpm dev`: start the API, web app, and Drizzle Studio using the existing
    harness runtime files.
-4. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
+4. `pnpm dev:d3k`: start the same local services through dev3000 when agents
+   need unified server, browser, network, and screenshot telemetry.
+5. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
    Postgres, app, and browser-readiness checks.
-5. `pnpm ready`: compose setup plus verification into a one-command confidence
+6. `pnpm ready`: compose setup plus verification into a one-command confidence
    path.
 
 These commands form the initial contract and will deepen as the harness grows.

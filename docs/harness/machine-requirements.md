@@ -21,6 +21,8 @@ tools automatically.
 
 ## Common Optional Tools
 
+- dev3000/d3k for unified local server, browser, network, and screenshot
+  telemetry
 - Portless for stable local hostnames
 - Vercel CLI for deployment and env inspection
 - Stripe CLI for webhook development
