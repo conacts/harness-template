@@ -11,3 +11,4 @@ pnpm-lock.yaml
 apps/web/next-env.d.ts
 scrap/*
 !scrap/README.md
+turbo/generators/templates/**/*.hbs

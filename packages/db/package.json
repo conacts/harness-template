@@ -8,6 +8,7 @@
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:studio": "sh -c 'exec drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore",
     "test": "vitest run --passWithNoTests",

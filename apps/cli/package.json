@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --silent --dir ../.. harness exec pnpm --silent --filter cli exec tsx src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "pnpm --silent --dir ../.. harness exec pnpm --silent --filter cli start:node",

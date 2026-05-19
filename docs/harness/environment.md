@@ -26,9 +26,23 @@ Use T3 Env for typed environment variable contracts.
   and `BETTER_AUTH_URL` for Better Auth.
 - `packages/email/src/env.ts` validates optional Resend sender configuration
   before sending email.
+- `packages/storage/src/env.ts` validates optional Vercel Blob configuration
+  before storage writes.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
+
+## Example Files
+
+- `.env.example` documents machine-local root overrides. Copy it to
+  `.env.local` before first setup when a machine needs non-default values.
+- Package-level `.env.example` files document provider-specific variables owned
+  by that package.
+- `.env.local` files are ignored at every workspace level. `.env.example` files
+  are explicitly tracked.
+- Do not hand-maintain generated harness variables such as `DATABASE_URL`,
+  `BETTER_AUTH_URL`, or service URLs in examples. They come from
+  `pnpm runtime:setup`.
 
 ## Service URL Variables
 

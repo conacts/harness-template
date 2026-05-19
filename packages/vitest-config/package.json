@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-unknown --ignore-path ../../.prettierignore",
     "typecheck": "tsc --noEmit"

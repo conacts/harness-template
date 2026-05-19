@@ -38,6 +38,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Do not commit local runtime files, generated env bundles, browser state,
   cookies, database dumps, or anything under `scrap/` except `scrap/README.md`.
 - Use `pnpm` and Turbo for workspace commands.
+- Use `pnpm gen package` when adding a new `packages/*` workspace. The
+  generator encodes the repo's package scripts, TypeScript config, Vitest
+  config, exports, and cleanup defaults; modify the generated package only for
+  domain-specific dependencies and source code.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs

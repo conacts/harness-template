@@ -5,6 +5,7 @@
   "scripts": {
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "build": "turbo build",
+    "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "cli": "pnpm --silent --filter cli dev",
     "d3k:errors": "d3k errors --context",
     "d3k:logs": "d3k logs -n 200",
@@ -19,6 +20,7 @@
     "dev:d3k:servers": "pnpm harness exec sh -c 'd3k --no-agent --no-tui --portless --servers-only -t --command \"pnpm dev:services\"; status=$?; pnpm harness cleanup-dev; exit $status'",
     "dev:services": "sh -c 'cleanup() { trap - EXIT INT TERM; pnpm harness cleanup-dev; }; trap cleanup EXIT INT TERM; pnpm harness cleanup-dev; pnpm portless:proxy:start && turbo dev:services'",
     "format": "prettier --write . --ignore-unknown",
+    "gen": "turbo gen",
     "format:check": "prettier --check . --ignore-unknown",
     "format:staged": "lint-staged",
     "harness": "pnpm --filter @repo/harness exec tsx src/cli.ts",
@@ -44,6 +46,7 @@
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
+    "@turbo/gen": "^2.9.14",
     "dev3000": "^0.0.175",
     "lefthook": "^2.1.6",
     "lint-staged": "^17.0.5",

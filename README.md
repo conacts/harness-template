@@ -19,6 +19,7 @@ debug in parallel without sharing mutable application state.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/storage`: Vercel Blob exports and storage environment contract.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
 - `packages/vitest-config`: shared Vitest config presets.
@@ -34,6 +35,7 @@ debug in parallel without sharing mutable application state.
 
 ```bash
 pnpm install
+cp .env.example .env.local
 pnpm cli health
 pnpm cli ready
 pnpm cli identity
@@ -66,6 +68,8 @@ pnpm runtime:doctor
 
 Vitest is the standard test runner for TypeScript and React code in this repo.
 T3 Env is the standard for typed environment variable contracts.
+Tracked `.env.example` files document expected values. Local `.env.local`
+files are private and ignored at every workspace level.
 
 ## Harness Direction
 

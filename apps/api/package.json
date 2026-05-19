@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api dev:server'",
     "dev:server": "tsx watch src/server.ts",
     "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_API_SERVICE_NAME\" --force -- pnpm --filter api dev:server'",
