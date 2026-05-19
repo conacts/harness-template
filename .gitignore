@@ -26,6 +26,13 @@ apps/web/next-env.d.ts
 # Testing
 coverage
 
+# Clawpatch runtime output
+.clawpatch/runs/
+.clawpatch/findings/
+.clawpatch/patches/
+.clawpatch/reports/
+.clawpatch/locks/
+
 # Turbo
 .turbo
 
