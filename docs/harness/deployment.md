@@ -251,6 +251,87 @@ pnpm vercel:env:pull:web
 pnpm vercel:env:pull:api
 ```
 
+## Simulate Deployment Builds
+
+Use this section when a deployment fails and you want to reproduce the Vercel
+shape locally before pushing another commit.
+
+Vercel injects system variables during Git deployments. The most important
+ones for this repository are:
+
+```txt
+VERCEL=1
+VERCEL_ENV=production | preview | development
+VERCEL_URL=<deployment-hostname-without-protocol>
+VERCEL_RELATED_PROJECTS=<JSON metadata for apps/*/vercel.json related projects>
+```
+
+`VERCEL_URL` is intentionally a hostname, not a full URL. When passing it to
+application code that expects a URL, prefix it with `https://`.
+
+To retrieve the latest ready deployment hostname for each Vercel project:
+
+```bash
+read_latest_deployment_url() {
+  pnpm --dir "$1" exec vercel ls "$2" --environment production --status READY --format=json \
+    | node -e 'let input = ""; process.stdin.on("data", (chunk) => input += chunk); process.stdin.on("end", () => { const data = JSON.parse(input); console.log(data.deployments[0].url); });'
+}
+
+WEB_VERCEL_URL="$(read_latest_deployment_url apps/web harness-template-web)"
+API_VERCEL_URL="$(read_latest_deployment_url apps/api harness-template-api)"
+
+printf 'web: %s\napi: %s\n' "$WEB_VERCEL_URL" "$API_VERCEL_URL"
+```
+
+For a Preview deployment, change `--environment production` to
+`--environment preview`. To target a specific branch, add a metadata filter such
+as `-m githubCommitRef=my-branch`.
+
+The quickest web build simulation uses the deployment hostnames directly. This
+does not exercise `VERCEL_RELATED_PROJECTS`; it validates that the app can build
+without local harness files and with Vercel-style URL values:
+
+```bash
+VERCEL=1 \
+VERCEL_ENV=production \
+VERCEL_URL="$WEB_VERCEL_URL" \
+NEXT_PUBLIC_API_URL="https://$API_VERCEL_URL" \
+NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
+pnpm --filter web build
+```
+
+The API deployable entrypoint should import as a Hono app without starting the
+local Node server:
+
+```bash
+VERCEL=1 \
+VERCEL_ENV=production \
+VERCEL_URL="$API_VERCEL_URL" \
+DATABASE_URL="postgresql://user:password@localhost:5433/harness_template" \
+BETTER_AUTH_SECRET="abcdefghijklmnopqrstuvwxyz123456" \
+NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
+pnpm --filter api exec tsx -e 'void import("./src/server.ts").then((mod) => { if (!mod.default?.fetch) throw new Error("API default export is not a Hono app"); console.log("api entrypoint ok"); })'
+```
+
+Use the dummy `DATABASE_URL` only for import/build checks that do not connect to
+Postgres. Use a real local or preview database when testing runtime endpoints
+such as `/ready`.
+
+For the closest local approximation of Vercel's build pipeline, use
+`vercel pull` and `vercel build` from the app directory:
+
+```bash
+pnpm --dir apps/web exec vercel pull --yes --environment=preview
+pnpm --dir apps/web exec vercel build
+
+pnpm --dir apps/api exec vercel pull --yes --environment=preview
+pnpm --dir apps/api exec vercel build
+```
+
+Only pull Production env when intentionally debugging a Production-only issue.
+The preferred loop is Preview env first, because `vercel pull` writes ignored
+local files that contain secrets for the linked project.
+
 Before committing deployment-related code changes:
 
 ```bash
