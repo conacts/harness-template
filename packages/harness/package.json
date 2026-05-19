@@ -13,8 +13,22 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./config": "./src/config.ts"
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./config": {
+      "production": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "types": "./src/config.ts",
+      "default": "./src/config.ts"
+    }
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

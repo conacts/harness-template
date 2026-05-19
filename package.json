@@ -5,6 +5,7 @@
   "scripts": {
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "build": "turbo build",
+    "cli": "pnpm --filter cli dev",
     "d3k:errors": "d3k errors --context",
     "d3k:logs": "d3k logs -n 200",
     "d3k:logs:browser": "d3k logs --type browser -n 200",

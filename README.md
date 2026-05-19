@@ -9,6 +9,7 @@ debug in parallel without sharing mutable application state.
 ## Current Shape
 
 - `apps/api`: Hono API surface.
+- `apps/cli`: agent-friendly smoke-test CLI for the API and harness.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/api`: shared Hono app and API domain modules.
@@ -28,6 +29,10 @@ debug in parallel without sharing mutable application state.
 
 ```bash
 pnpm install
+pnpm cli health
+pnpm cli ready
+pnpm cli identity
+pnpm cli doctor
 pnpm dev
 pnpm dev:services
 pnpm dev:cleanup

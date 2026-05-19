@@ -22,6 +22,17 @@ clients, and `apps/cli`.
 repositories. This keeps validation, authorization, and domain behavior on the
 same path used by HTTP clients.
 
+The initial CLI commands are:
+
+- `pnpm cli health`: call `GET /health`.
+- `pnpm cli ready`: call `GET /ready`.
+- `pnpm cli identity`: call `GET /identity`.
+- `pnpm cli doctor`: combine harness doctor output with API health and
+  readiness probes.
+
+CLI output should be JSON by default so agents can parse smoke-test results
+without scraping prose.
+
 Direct in-process use of `@repo/api` is acceptable for tests and harness tools
 that intentionally exercise the Hono app without a network hop. Those callers
 should use `createApiApp` with injected dependencies.
