@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_e9bf3f8aeb",
+  "title": "Node source packages/ui/src",
+  "summary": "Node/TypeScript source group packages/ui/src with 2 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/ui/package.json",
+      "symbol": "packages/ui/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/ui/src/components/button.tsx",
+      "reason": "source group packages/ui/src"
+    },
+    {
+      "path": "packages/ui/src/lib/utils.ts",
+      "reason": "source group packages/ui/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/ui/package.json",
+      "reason": "package manifest"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/ui",
+    "project-root:packages/ui"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

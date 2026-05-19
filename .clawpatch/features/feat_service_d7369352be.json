@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_service_d7369352be",
+  "title": "Node source packages/db/src",
+  "summary": "Node/TypeScript source group packages/db/src with 2 files.",
+  "kind": "service",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/db/package.json",
+      "symbol": "packages/db/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/db/src/env.ts",
+      "reason": "source group packages/db/src"
+    },
+    {
+      "path": "packages/db/src/index.ts",
+      "reason": "source group packages/db/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/db/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/db/src/testing/builders.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/db/src/testing/factories.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/db/src/testing/builders.test.ts",
+      "command": "pnpm turbo run test --filter @repo/db"
+    },
+    {
+      "path": "packages/db/src/testing/factories.test.ts",
+      "command": "pnpm turbo run test --filter @repo/db"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/db",
+    "project-root:packages/db"
+  ],
+  "trustBoundaries": [
+    "filesystem",
+    "database"
+  ],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

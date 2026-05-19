@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_740c7f8c2e",
+  "title": "Node source packages/api/src",
+  "summary": "Node/TypeScript source group packages/api/src with 10 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/api/package.json",
+      "symbol": "packages/api/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/api/src/app.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/errors.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/index.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/middleware/api-key-auth.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/middleware/error-handler.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/middleware/validation.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/modules/identity/index.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/modules/identity/routes.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/modules/identity/schemas.ts",
+      "reason": "source group packages/api/src"
+    },
+    {
+      "path": "packages/api/src/schemas.ts",
+      "reason": "source group packages/api/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/api/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/api/src/app.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/api/src/middleware/api-key-auth.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/api/src/app.test.ts",
+      "command": "pnpm turbo run test --filter @repo/api"
+    },
+    {
+      "path": "packages/api/src/middleware/api-key-auth.test.ts",
+      "command": "pnpm turbo run test --filter @repo/api"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/api",
+    "project-root:packages/api"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

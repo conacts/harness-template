@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_release_ef9f518345",
+  "title": "Package script format (studio)",
+  "summary": "Package script 'format' in apps/studio/package.json: prettier --write . --ignore-unknown --ignore-path ../../.prettierignore",
+  "kind": "release",
+  "source": "package-json-script",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "apps/studio/package.json",
+      "symbol": "format",
+      "route": null,
+      "command": "format"
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "apps/studio/package.json",
+      "reason": "entrypoint"
+    }
+  ],
+  "contextFiles": [],
+  "tests": [],
+  "tags": [
+    "node",
+    "package-script",
+    "project:studio",
+    "project-root:apps/studio"
+  ],
+  "trustBoundaries": [
+    "process-exec",
+    "filesystem"
+  ],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

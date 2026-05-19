@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_4eee10e71a",
+  "title": "Node package @repo/ui",
+  "summary": "Node package @repo/ui with package metadata and review context rooted at packages/ui.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/ui/package.json",
+      "symbol": "@repo/ui",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/ui/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/ui/tsconfig.json",
+      "reason": "typescript configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/ui/src/styles/globals.css",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/ui/postcss.config.mjs",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/ui/src/components/button.tsx",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/ui/src/lib/utils.ts",
+      "reason": "package source overview"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/ui",
+    "project-root:packages/ui",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

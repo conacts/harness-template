@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_dc5a8e878d",
+  "title": "Node source packages/auth/src",
+  "summary": "Node/TypeScript source group packages/auth/src with 6 files.",
+  "kind": "library",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/auth/package.json",
+      "symbol": "packages/auth/src",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/auth/src/context.ts",
+      "reason": "source group packages/auth/src"
+    },
+    {
+      "path": "packages/auth/src/env.ts",
+      "reason": "source group packages/auth/src"
+    },
+    {
+      "path": "packages/auth/src/index.ts",
+      "reason": "source group packages/auth/src"
+    },
+    {
+      "path": "packages/auth/src/permissions.ts",
+      "reason": "source group packages/auth/src"
+    },
+    {
+      "path": "packages/auth/src/policy.ts",
+      "reason": "source group packages/auth/src"
+    },
+    {
+      "path": "packages/auth/src/server.ts",
+      "reason": "source group packages/auth/src"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/auth/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/auth/src/context.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/auth/src/policy.test.ts",
+      "reason": "associated test"
+    },
+    {
+      "path": "packages/auth/src/server.integration.test.ts",
+      "reason": "associated test"
+    }
+  ],
+  "tests": [
+    {
+      "path": "packages/auth/src/context.test.ts",
+      "command": "pnpm turbo run test --filter @repo/auth"
+    },
+    {
+      "path": "packages/auth/src/policy.test.ts",
+      "command": "pnpm turbo run test --filter @repo/auth"
+    },
+    {
+      "path": "packages/auth/src/server.integration.test.ts",
+      "command": "pnpm turbo run test --filter @repo/auth"
+    }
+  ],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/auth",
+    "project-root:packages/auth"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

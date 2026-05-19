@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "projectId": "prj_users-connorsheehan-junction-har_c968350916",
+  "name": "harness-template",
+  "rootPath": "/Users/connorsheehan/junction/harness-template",
+  "git": {
+    "remoteUrl": null,
+    "defaultBranch": null,
+    "currentBranch": "main",
+    "headSha": "9ac8ca319330d28fedf16af5ec1efaccf45d6127"
+  },
+  "detected": {
+    "languages": [
+      "typescript",
+      "javascript"
+    ],
+    "frameworks": [
+      "vitest"
+    ],
+    "packageManagers": [
+      "pnpm"
+    ],
+    "commands": {
+      "typecheck": "pnpm typecheck",
+      "lint": "pnpm lint",
+      "format": "pnpm format",
+      "test": "pnpm test"
+    }
+  },
+  "createdAt": "2026-05-19T02:00:57.205Z",
+  "updatedAt": "2026-05-19T02:00:57.205Z"
+}

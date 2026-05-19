@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_013869ee76",
+  "title": "Node package @repo/harness",
+  "summary": "Node package @repo/harness with package metadata and review context rooted at packages/harness.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/harness/package.json",
+      "symbol": "@repo/harness",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/harness/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "packages/harness/tsconfig.json",
+      "reason": "typescript configuration"
+    },
+    {
+      "path": "packages/harness/tsconfig.build.json",
+      "reason": "typescript build configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/harness/src/index.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/harness/src/config.ts",
+      "reason": "package entrypoint"
+    },
+    {
+      "path": "packages/harness/src/cli.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/context.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/dev-cleanup.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/doctor.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/env.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/resources.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/runtime-env.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/setup.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/workspace.ts",
+      "reason": "package source overview"
+    },
+    {
+      "path": "packages/harness/src/dev-cleanup.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/doctor.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/resources.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/runtime-env.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/setup.test.ts",
+      "reason": "package test"
+    },
+    {
+      "path": "packages/harness/src/workspace.test.ts",
+      "reason": "package test"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:@repo/harness",
+    "project-root:packages/harness",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

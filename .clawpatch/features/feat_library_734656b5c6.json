@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_library_734656b5c6",
+  "title": "Node package web",
+  "summary": "Node package web with package metadata and review context rooted at apps/web.",
+  "kind": "library",
+  "source": "node-package",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "apps/web/package.json",
+      "symbol": "web",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "apps/web/package.json",
+      "reason": "package manifest"
+    },
+    {
+      "path": "apps/web/tsconfig.json",
+      "reason": "typescript configuration"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "apps/web/next.config.ts",
+      "reason": "project context"
+    },
+    {
+      "path": "apps/web/app/layout.tsx",
+      "reason": "package source overview"
+    },
+    {
+      "path": "apps/web/app/page.tsx",
+      "reason": "package source overview"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "package",
+    "project:web",
+    "project-root:apps/web",
+    "workspace"
+  ],
+  "trustBoundaries": [],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}

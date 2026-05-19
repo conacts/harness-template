@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feat_service_fee42fc411",
+  "title": "Node source packages/db/src/schema",
+  "summary": "Node/TypeScript source group packages/db/src/schema with 10 files.",
+  "kind": "service",
+  "source": "node-source-group",
+  "confidence": "medium",
+  "entrypoints": [
+    {
+      "path": "packages/db/package.json",
+      "symbol": "packages/db/src/schema",
+      "route": null,
+      "command": null
+    }
+  ],
+  "ownedFiles": [
+    {
+      "path": "packages/db/src/schema/accounts.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/api-keys.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/invitations.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/memberships.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/organizations.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/relations.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/sessions.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/users.ts",
+      "reason": "source group packages/db/src/schema"
+    },
+    {
+      "path": "packages/db/src/schema/verifications.ts",
+      "reason": "source group packages/db/src/schema"
+    }
+  ],
+  "contextFiles": [
+    {
+      "path": "packages/db/package.json",
+      "reason": "package manifest"
+    }
+  ],
+  "tests": [],
+  "tags": [
+    "node",
+    "typescript",
+    "source-group",
+    "project:@repo/db",
+    "project-root:packages/db"
+  ],
+  "trustBoundaries": [
+    "filesystem",
+    "database"
+  ],
+  "status": "pending",
+  "lock": null,
+  "findingIds": [],
+  "patchAttemptIds": [],
+  "analysisHistory": [],
+  "createdAt": "2026-05-19T02:01:01.213Z",
+  "updatedAt": "2026-05-19T02:01:01.213Z"
+}
