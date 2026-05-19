@@ -1,3 +1,4 @@
+import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import { index, text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
 import { user } from "./users.js"
@@ -27,3 +28,6 @@ export const account = pgTable(
   },
   (table) => [index("account_user_id_idx").on(table.userId)]
 )
+
+export type Account = InferSelectModel<typeof account>
+export type AccountInsert = InferInsertModel<typeof account>

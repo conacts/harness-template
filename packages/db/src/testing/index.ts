@@ -1,3 +1,4 @@
+export { cleanupTestDatabaseResources } from "./cleanup.js"
 export {
   MemberBuilder,
   OrganizationBuilder,
@@ -15,7 +16,9 @@ export {
   buildUser,
   nextFactoryId,
   resetFactorySequence,
+  slugFromFactoryId,
 } from "./factories/index.js"
+export type { CleanupTestDatabaseResourcesInput } from "./cleanup.js"
 export type {
   MemberInsert,
   OrganizationInsert,

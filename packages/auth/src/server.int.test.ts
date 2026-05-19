@@ -1,4 +1,9 @@
-import { memberBuilder, organizationBuilder, userBuilder } from "@repo/db/testing"
+import {
+  cleanupTestDatabaseResources,
+  memberBuilder,
+  organizationBuilder,
+  userBuilder,
+} from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -22,27 +27,10 @@ beforeAll(async () => {
 })
 
 afterEach(async () => {
-  if (createdOrganizationIds.length > 0) {
-    await dbClient.pool.query('delete from "apikey" where "reference_id" = any($1::text[])', [
-      createdOrganizationIds,
-    ])
-    await dbClient.pool.query('delete from "member" where "organization_id" = any($1::text[])', [
-      createdOrganizationIds,
-    ])
-    await dbClient.pool.query('delete from "organization" where "id" = any($1::text[])', [
-      createdOrganizationIds,
-    ])
-  }
-
-  if (createdUserIds.length > 0) {
-    await dbClient.pool.query('delete from "apikey" where "reference_id" = any($1::text[])', [
-      createdUserIds,
-    ])
-    await dbClient.pool.query('delete from "member" where "user_id" = any($1::text[])', [
-      createdUserIds,
-    ])
-    await dbClient.pool.query('delete from "user" where "id" = any($1::text[])', [createdUserIds])
-  }
+  await cleanupTestDatabaseResources(dbClient.pool, {
+    organizationIds: createdOrganizationIds,
+    userIds: createdUserIds,
+  })
 
   createdOrganizationIds.length = 0
   createdUserIds.length = 0

@@ -1,3 +1,4 @@
+import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import { index, text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
 import { organization } from "./organizations.js"
@@ -28,3 +29,6 @@ export const session = pgTable(
     index("session_active_organization_id_idx").on(table.activeOrganizationId),
   ]
 )
+
+export type Session = InferSelectModel<typeof session>
+export type SessionInsert = InferInsertModel<typeof session>

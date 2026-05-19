@@ -1,3 +1,4 @@
+import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import { text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
 export const organization = pgTable("organization", {
@@ -9,3 +10,6 @@ export const organization = pgTable("organization", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })
+
+export type Organization = InferSelectModel<typeof organization>
+export type OrganizationInsert = InferInsertModel<typeof organization>

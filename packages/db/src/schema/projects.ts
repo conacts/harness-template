@@ -1,3 +1,4 @@
+import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import { index, text, timestamp, uniqueIndex, pgTable } from "drizzle-orm/pg-core"
 
 import { organization } from "./organizations.js"
@@ -20,3 +21,6 @@ export const project = pgTable(
     uniqueIndex("project_organization_id_slug_unique").on(table.organizationId, table.slug),
   ]
 )
+
+export type Project = InferSelectModel<typeof project>
+export type ProjectInsert = InferInsertModel<typeof project>

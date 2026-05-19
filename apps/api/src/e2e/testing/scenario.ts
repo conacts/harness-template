@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 
 import { apiKeyConfigIds, type ApiPermissionSet } from "@repo/auth"
 import {
+  cleanupTestDatabaseResources,
   type OrganizationInsert,
   memberBuilder,
   organizationBuilder,
@@ -158,17 +159,9 @@ async function cleanupApiE2eScenario(
   pool: { query: (sql: string, values: unknown[]) => Promise<unknown> },
   ids: ScenarioResourceIds
 ): Promise<void> {
-  await pool.query('delete from "project" where "organization_id" = any($1::text[])', [
-    ids.organizationIds,
-  ])
-  await pool.query('delete from "apikey" where "id" = $1 or "reference_id" = any($2::text[])', [
-    ids.apiKeyId ?? "",
-    [...ids.organizationIds, ids.userId],
-  ])
-  await pool.query(
-    'delete from "member" where "organization_id" = any($1::text[]) or "user_id" = $2',
-    [ids.organizationIds, ids.userId]
-  )
-  await pool.query('delete from "organization" where "id" = any($1::text[])', [ids.organizationIds])
-  await pool.query('delete from "user" where "id" = $1', [ids.userId])
+  await cleanupTestDatabaseResources(pool, {
+    apiKeyIds: ids.apiKeyId ? [ids.apiKeyId] : undefined,
+    organizationIds: ids.organizationIds,
+    userIds: [ids.userId],
+  })
 }

@@ -1,9 +1,7 @@
-import { type InferInsertModel } from "drizzle-orm"
-
-import { member } from "../../schema/index.js"
+import type { MemberInsert } from "../../schema/index.js"
 import { nextFactoryId } from "./ids.js"
 
-export type MemberInsert = InferInsertModel<typeof member>
+export type { MemberInsert } from "../../schema/index.js"
 
 export function buildMember(
   input: Pick<MemberInsert, "organizationId" | "userId"> &

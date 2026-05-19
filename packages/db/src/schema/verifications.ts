@@ -1,3 +1,4 @@
+import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import { index, text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
 export const verification = pgTable(
@@ -12,3 +13,6 @@ export const verification = pgTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 )
+
+export type Verification = InferSelectModel<typeof verification>
+export type VerificationInsert = InferInsertModel<typeof verification>

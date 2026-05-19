@@ -39,11 +39,19 @@ Postgres connection.
 - Avoid importing from the root `@repo/db` package in application code. The root
   export is schema-only and must stay free of runtime environment validation.
 
+`@repo/db/client` uses a small fixed connection pool for local parallel
+development. Do not add environment variables for pool sizing until a real
+deployment or local workflow needs that control.
+
 ## Schema
 
 Keep schema files in `packages/db/src/schema`. Split tables into focused files
 and re-export them from `packages/db/src/schema/index.ts` so Drizzle Kit and
 application code share the same entrypoint.
+
+Each table file should export table-local Drizzle types next to the table
+definition. For example, `projects.ts` exports `Project` and `ProjectInsert`.
+Prefer these exported types over re-inferring models in downstream packages.
 
 The initial identity schema follows Better Auth model names:
 
@@ -63,3 +71,18 @@ creating parallel identity models.
 Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.
+
+Tables with an `updated_at` column are maintained by the database through the
+shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
+every repository update unless a specific write path intentionally needs to
+override the database-managed value.
+
+## Testing
+
+Use `@repo/db/testing` for deterministic factories, fluent builders, and shared
+cleanup helpers. Default factory IDs should mirror production ID shape, while
+slugs should remain URL-safe.
+
+When a test creates users, organizations, projects, API keys, sessions, or
+related Better Auth records, prefer `cleanupTestDatabaseResources` over custom
+ad hoc delete sequences.

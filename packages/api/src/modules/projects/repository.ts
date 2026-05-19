@@ -79,10 +79,7 @@ export function createDrizzleProjectRepository(database: ProjectDatabase): Proje
     async updateProject(input) {
       const rows = await database
         .update(project)
-        .set({
-          ...input.values,
-          updatedAt: new Date(),
-        })
+        .set(input.values)
         .where(
           and(eq(project.id, input.projectId), eq(project.organizationId, input.organizationId))
         )

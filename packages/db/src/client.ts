@@ -5,6 +5,9 @@ import { env } from "./env.js"
 import * as schema from "./schema/index.js"
 
 const { Pool } = pg
+const databasePoolMax = 5
+const databaseConnectionTimeoutMillis = 10_000
+const databaseIdleTimeoutMillis = 60_000
 
 type DatabaseGlobal = {
   db?: ReturnType<typeof drizzle<typeof schema>>
@@ -20,7 +23,10 @@ const databaseGlobal = (globalForDatabase.__harnessDatabase ??= {})
 export const pool =
   databaseGlobal.pool ??
   new Pool({
+    connectionTimeoutMillis: databaseConnectionTimeoutMillis,
     connectionString: env.DATABASE_URL,
+    idleTimeoutMillis: databaseIdleTimeoutMillis,
+    max: databasePoolMax,
   })
 
 export const db =
