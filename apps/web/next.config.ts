@@ -4,7 +4,7 @@ import { createPostHogProxyRewrites, getPostHogRegionForHost } from "@repo/analy
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@repo/analytics", "@repo/ui"],
+  transpilePackages: ["@repo/analytics", "@repo/seo", "@repo/ui"],
   async rewrites() {
     return createPostHogProxyRewrites({
       path: process.env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,

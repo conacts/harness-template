@@ -20,6 +20,7 @@ debug in parallel without sharing mutable application state.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/seo`: Next metadata and JSON-LD helpers.
 - `packages/storage`: Vercel Blob exports and storage environment contract.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.

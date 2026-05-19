@@ -16,16 +16,16 @@ export const createAnalyticsEnv = () =>
   createEnv({
     client: {
       NEXT_PUBLIC_GA_MEASUREMENT_ID: z.string().startsWith("G-").optional(),
-      NEXT_PUBLIC_POSTHOG_HOST: z.string().url().default("https://us.i.posthog.com"),
+      NEXT_PUBLIC_POSTHOG_HOST: z.string().url().default("https://us.posthog.com"),
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: postHogProjectTokenSchema.optional(),
       NEXT_PUBLIC_POSTHOG_PROXY_PATH: postHogProxyPathSchema.default("/ingest"),
-      NEXT_PUBLIC_POSTHOG_TOKEN: postHogProjectTokenSchema.optional(),
       NEXT_PUBLIC_POSTHOG_UI_HOST: z.string().url().optional(),
     },
     runtimeEnv: {
       NEXT_PUBLIC_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
       NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
       NEXT_PUBLIC_POSTHOG_PROXY_PATH: process.env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
-      NEXT_PUBLIC_POSTHOG_TOKEN: process.env.NEXT_PUBLIC_POSTHOG_TOKEN,
       NEXT_PUBLIC_POSTHOG_UI_HOST: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST,
     },
     emptyStringAsUndefined: true,

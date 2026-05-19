@@ -38,8 +38,8 @@ describe("createPostHogProxyRewrites", () => {
   })
 
   it("infers the PostHog region from the configured host", () => {
-    expect(getPostHogRegionForHost("https://eu.i.posthog.com")).toBe("eu")
-    expect(getPostHogRegionForHost("https://us.i.posthog.com")).toBe("us")
+    expect(getPostHogRegionForHost("https://eu.posthog.com")).toBe("eu")
+    expect(getPostHogRegionForHost("https://us.posthog.com")).toBe("us")
     expect(getPostHogRegionForHost()).toBe("us")
   })
 })

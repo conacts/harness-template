@@ -19,10 +19,6 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
-const postHogApiKeySchema = z.string().startsWith("phx_", {
-  message: "Expected a PostHog personal API key starting with phx_.",
-})
-
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
@@ -35,7 +31,6 @@ export const env = createEnv({
     HARNESS_API_URL: z.string().url(),
     HARNESS_WORKSPACE: z.string().min(1),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    POSTHOG_API_KEY: postHogApiKeySchema.optional(),
     PORT: portSchema.optional(),
   },
   runtimeEnvStrict: {
@@ -49,7 +44,6 @@ export const env = createEnv({
     HARNESS_API_URL: process.env.HARNESS_API_URL,
     HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
     NODE_ENV: process.env.NODE_ENV,
-    POSTHOG_API_KEY: process.env.POSTHOG_API_KEY,
     PORT: process.env.PORT,
   },
   emptyStringAsUndefined: true,

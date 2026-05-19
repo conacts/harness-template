@@ -37,19 +37,19 @@ worktree.
 
 ## Current Value Locations
 
-| Variable                                | Owner                   | Example location             | Notes                                                                                                       |
-| --------------------------------------- | ----------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `HARNESS_POSTGRES_URL`                  | Root harness bootstrap  | `.env.example`               | Base server URL used to derive per-worktree databases.                                                      |
-| `HARNESS_WORKSPACE`                     | Root harness bootstrap  | `.env.example`               | Optional override; otherwise derived from the worktree path.                                                |
-| `DATABASE_URL`                          | Harness generated       | none                         | Per-worktree Postgres database URL.                                                                         |
-| `BETTER_AUTH_URL`                       | Harness generated       | none                         | Derived from the app/API service URL.                                                                       |
-| `BETTER_AUTH_SECRET`                    | Harness generated       | none                         | Generated stable secret for the worktree.                                                                   |
-| `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated       | none                         | Canonical portless and direct service URLs.                                                                 |
-| `NEXT_PUBLIC_POSTHOG_*`                 | Web app                 | `apps/web/.env.example`      | Public PostHog client/proxy config composed through `@repo/analytics`; token values must start with `phc_`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                 | `apps/web/.env.example`      | Optional Google Analytics integration.                                                                      |
-| `POSTHOG_API_KEY`                       | API app                 | `apps/api/.env.example`      | Reserved for server-side PostHog API usage; values must start with `phx_`.                                  |
-| `RESEND_FROM`, `RESEND_TOKEN`           | App that sends email    | package reference only today | `@repo/email` validates these when sending email.                                                           |
-| `BLOB_READ_WRITE_TOKEN`                 | App that writes storage | package reference only today | `@repo/storage` validates this before writes.                                                               |
+| Variable                                | Owner                   | Example location             | Notes                                                                         |
+| --------------------------------------- | ----------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| `HARNESS_POSTGRES_URL`                  | Root harness bootstrap  | `.env.example`               | Base server URL used to derive per-worktree databases.                        |
+| `HARNESS_WORKSPACE`                     | Root harness bootstrap  | `.env.example`               | Optional override; otherwise derived from the worktree path.                  |
+| `DATABASE_URL`                          | Harness generated       | none                         | Per-worktree Postgres database URL.                                           |
+| `BETTER_AUTH_URL`                       | Harness generated       | none                         | Derived from the app/API service URL.                                         |
+| `BETTER_AUTH_SECRET`                    | Harness generated       | none                         | Generated stable secret for the worktree.                                     |
+| `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated       | none                         | Canonical portless and direct service URLs.                                   |
+| `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                 | `apps/web/.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                 | `apps/web/.env.example`      | Vercel-populated public PostHog project token. Values must start with `phc_`. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                 | `apps/web/.env.example`      | Optional Google Analytics integration.                                        |
+| `RESEND_FROM`, `RESEND_TOKEN`           | App that sends email    | package reference only today | `@repo/email` validates these when sending email.                             |
+| `BLOB_READ_WRITE_TOKEN`                 | App that writes storage | package reference only today | `@repo/storage` validates this before writes.                                 |
 
 Package `.env.example` files are reference files only. They document package
 contracts, but they are not the primary place for local runtime values.
