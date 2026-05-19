@@ -1,32 +1,56 @@
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
-export const env = createEnv({
-  server: {
-    BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
-  },
-  runtimeEnvStrict: {
-    BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
-  },
-  emptyStringAsUndefined: true,
-  onValidationError: (issues) => {
-    throw new Error(
-      [
-        "Invalid storage environment.",
-        ...issues.map((issue) => {
-          const path = issue.path?.join(".") || "environment"
+export type BlobReadWriteToken = `vercel_blob_rw_${string}`
 
-          return `- ${path}: ${issue.message}`
-        }),
-      ].join("\n")
-    )
-  },
-})
+export const blobReadWriteTokenSchema = z.custom<BlobReadWriteToken>(
+  (value) =>
+    typeof value === "string" &&
+    value.startsWith("vercel_blob_rw_") &&
+    value.length > "vercel_blob_rw_".length &&
+    !/\s/.test(value) &&
+    !value.includes("*"),
+  {
+    message:
+      "Expected a Vercel Blob read/write token starting with vercel_blob_rw_, with no whitespace or placeholder characters.",
+  }
+)
 
-export function getBlobReadWriteToken() {
-  if (!env.BLOB_READ_WRITE_TOKEN) {
+export type StorageRuntimeEnv = {
+  readonly BLOB_READ_WRITE_TOKEN?: string
+}
+
+export const createStorageEnv = (runtimeEnv: StorageRuntimeEnv = process.env) =>
+  createEnv({
+    server: {
+      BLOB_READ_WRITE_TOKEN: blobReadWriteTokenSchema.optional(),
+    },
+    runtimeEnvStrict: {
+      BLOB_READ_WRITE_TOKEN: runtimeEnv.BLOB_READ_WRITE_TOKEN,
+    },
+    emptyStringAsUndefined: true,
+    onValidationError: (issues) => {
+      throw new Error(
+        [
+          "Invalid storage environment.",
+          ...issues.map((issue) => {
+            const path = issue.path?.join(".") || "environment"
+
+            return `- ${path}: ${issue.message}`
+          }),
+        ].join("\n")
+      )
+    },
+  })
+
+export type StorageEnv = ReturnType<typeof createStorageEnv>
+
+export const env = createStorageEnv()
+
+export function getBlobReadWriteToken(storageEnv: StorageEnv = env): BlobReadWriteToken {
+  if (!storageEnv.BLOB_READ_WRITE_TOKEN) {
     throw new Error("BLOB_READ_WRITE_TOKEN is required for storage writes.")
   }
 
-  return env.BLOB_READ_WRITE_TOKEN
+  return storageEnv.BLOB_READ_WRITE_TOKEN
 }

@@ -1,2 +1,10 @@
 export * from "@vercel/blob"
-export { env as storageEnv, getBlobReadWriteToken } from "./env.js"
+export {
+  blobReadWriteTokenSchema,
+  createStorageEnv,
+  env as storageEnv,
+  getBlobReadWriteToken,
+  type BlobReadWriteToken,
+  type StorageEnv,
+  type StorageRuntimeEnv,
+} from "./env.js"

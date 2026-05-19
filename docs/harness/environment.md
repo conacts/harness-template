@@ -54,8 +54,9 @@ Use T3 Env for typed environment variable contracts.
 - Vercel project env pulls should also target the owning app `.env.local` file,
   for example `pnpm vercel:env:pull:web` writes `apps/web/.env.local` and
   `pnpm vercel:env:pull:api` writes `apps/api/.env.local`.
-- Package-level `.env.example` files are reference-only. They document package
-  contracts, but app runtime values belong in app `.env.local` files.
+- Package-level env examples are intentionally avoided for provider-backed
+  packages. Packages own typed contracts; app examples show where runtime values
+  belong.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,

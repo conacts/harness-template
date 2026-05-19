@@ -60,8 +60,9 @@ worktree.
 | `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | Web app                | `apps/web/.env.example` | Browser-safe Stripe publishable key.                                          |
 
-Package `.env.example` files are reference files only. They document package
-contracts, but they are not the primary place for local runtime values.
+Provider-backed packages should not keep `.env.example` files. They own typed
+contracts, while app `.env.example` files document where developers place local
+runtime values.
 
 Provider-backed deployment values should match the Vercel Marketplace names in
 [`vercel-marketplace.md`](./vercel-marketplace.md).
