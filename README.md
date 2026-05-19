@@ -33,6 +33,7 @@ pnpm cli health
 pnpm cli ready
 pnpm cli identity
 pnpm cli doctor
+pnpm cli api-keys context --key <key>
 pnpm dev
 pnpm dev:services
 pnpm dev:cleanup

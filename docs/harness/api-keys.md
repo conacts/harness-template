@@ -8,10 +8,14 @@ API keys are owned by Better Auth through `packages/auth`.
 - Use `x-api-key` as the primary transport header.
 - Do not accept keys in URLs, request bodies, cookies, or path parameters.
 - Never log raw API keys.
+- Only return the raw API key from creation commands. List, revoke, context,
+  and verification flows must return sanitized key records.
 - Keep `enableSessionForAPIKeys` disabled so API keys do not impersonate users.
 - Downstream packages should receive normalized actor context, not raw headers.
 - First-party Hono routes should use `requireApiKey` from `@repo/api` instead of
   reading auth headers directly.
+- Local bootstrap commands can call `packages/auth/server` directly. Do not add
+  unauthenticated HTTP routes for creating or revoking credentials.
 
 ## Configurations
 
@@ -65,6 +69,33 @@ middleware: requireApiKey({
 The middleware verifies the key through Better Auth, stores a normalized
 `apiActor` context on the request, and returns first-party JSON errors for
 missing, invalid, or under-permissioned keys.
+
+## CLI Workflow
+
+Use the CLI to create a local smoke-test key:
+
+```bash
+pnpm cli api-keys create \
+  --config-id org_test \
+  --user-id user_123 \
+  --organization-id org_123 \
+  --name "Local smoke key" \
+  --permission organization:read \
+  --permission member:read
+```
+
+Then prove the key works against the running API:
+
+```bash
+pnpm cli api-keys context --key org_test_...
+```
+
+Use `list` and `revoke` for local cleanup:
+
+```bash
+pnpm cli api-keys list --config-id org_test --organization-id org_123
+pnpm cli api-keys revoke --config-id org_test --key-id key_123 --user-id user_123
+```
 
 ## Schema
 

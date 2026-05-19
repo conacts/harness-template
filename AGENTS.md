@@ -61,6 +61,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.
+- Keep API key creation, listing, and revocation local to `packages/auth/server`
+  unless a properly authenticated product route exists. Do not add
+  unauthenticated HTTP endpoints for raw credential management.
 - Keep Better Auth configuration and auth policy in `packages/auth`. Do not
   parse API key headers or session cookies in downstream packages.
 - Keep Drizzle schema, migrations, and database client code inside

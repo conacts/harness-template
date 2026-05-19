@@ -148,6 +148,87 @@ describe("Better Auth API keys", () => {
       consoleError.mockRestore()
     }
   })
+
+  it("lists and revokes organization-owned API keys", async () => {
+    const suffix = crypto.randomUUID()
+    const testUser = await userBuilder()
+      .id(`user_${suffix}`)
+      .email(`api-key-revoke-${suffix}@example.test`)
+      .name("API Key Revoke Test User")
+      .insert(dbClient.db)
+    const testOrganization = await organizationBuilder()
+      .id(`org_${suffix}`)
+      .slug(`api-key-revoke-${suffix}`)
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_${suffix}`)
+      .forUser(testUser)
+      .forOrganization(testOrganization)
+      .admin()
+      .insert(dbClient.db)
+
+    createdUserIds.push(testUser.id)
+    createdOrganizationIds.push(testOrganization.id)
+
+    const createdKey = await authServer.createManagedApiKey({
+      configId: apiKeyConfigIds.orgTest,
+      name: "Managed integration test key",
+      organizationId: testOrganization.id,
+      permissions: {
+        member: ["read"],
+        organization: ["read"],
+      },
+      userId: testUser.id,
+    })
+
+    expect(createdKey.key).toMatch(/^org_test_/)
+    expect(createdKey.enabled).toBe(true)
+
+    const listed = await authServer.listManagedApiKeys({
+      configId: apiKeyConfigIds.orgTest,
+      organizationId: testOrganization.id,
+    })
+
+    expect(listed.total).toBe(1)
+    expect(listed.apiKeys[0]).toMatchObject({
+      configId: apiKeyConfigIds.orgTest,
+      enabled: true,
+      id: createdKey.id,
+      referenceId: testOrganization.id,
+      referenceType: "organization",
+    })
+    expect("key" in listed.apiKeys[0]!).toBe(false)
+
+    const revoked = await authServer.revokeManagedApiKey({
+      configId: apiKeyConfigIds.orgTest,
+      keyId: createdKey.id,
+      userId: testUser.id,
+    })
+
+    expect(revoked).toMatchObject({
+      enabled: false,
+      id: createdKey.id,
+    })
+
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined)
+
+    try {
+      await expect(
+        authServer.verifyApiKey({
+          configId: apiKeyConfigIds.orgTest,
+          key: createdKey.key,
+          permissions: {
+            organization: ["read"],
+          },
+        })
+      ).resolves.toBeNull()
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
 })
 
 function loadHarnessEnv(): void {

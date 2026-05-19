@@ -29,9 +29,16 @@ The initial CLI commands are:
 - `pnpm cli identity`: call `GET /identity`.
 - `pnpm cli doctor`: combine harness doctor output with API health and
   readiness probes.
+- `pnpm cli api-keys context --key <key>`: call
+  `GET /identity/api-key/context` with `x-api-key`.
+- `pnpm cli api-keys create|list|revoke`: manage Better Auth keys locally
+  through `packages/auth/server` so key bootstrap does not require an
+  unauthenticated HTTP management route.
 
 CLI output should be JSON by default so agents can parse smoke-test results
-without scraping prose.
+without scraping prose. Use `pnpm --silent cli ...` when stdout is consumed by
+another tool, otherwise pnpm may print script lifecycle banners before the JSON
+envelope.
 
 Direct in-process use of `@repo/api` is acceptable for tests and harness tools
 that intentionally exercise the Hono app without a network hop. Those callers

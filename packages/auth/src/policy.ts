@@ -36,6 +36,8 @@ export type ApiKeyEnvironment =
 
 export type ApiPermissionSet = Record<string, string[]>
 
+export type ApiKeyReferenceType = "organization" | "user"
+
 export type ApiActorContext = {
   actorType: "api_key"
   apiKeyId: string
@@ -51,4 +53,22 @@ export function resolveApiKeyEnvironment(configId: string): ApiKeyEnvironment {
   }
 
   return "internal"
+}
+
+export function resolveApiKeyConfigIdFromKey(
+  key: string
+): ApiKeyConfigId | null {
+  for (const [configId, prefix] of Object.entries(apiKeyPrefixes)) {
+    if (key.startsWith(prefix)) {
+      return configId as ApiKeyConfigId
+    }
+  }
+
+  return null
+}
+
+export function resolveApiKeyReferenceType(
+  configId: string
+): ApiKeyReferenceType {
+  return configId === apiKeyConfigIds.userDev ? "user" : "organization"
 }

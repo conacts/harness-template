@@ -4,7 +4,9 @@ import {
   apiKeyConfigIds,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
+  resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
+  resolveApiKeyReferenceType,
 } from "./policy.js"
 
 describe("auth policy", () => {
@@ -26,6 +28,20 @@ describe("auth policy", () => {
     expect(resolveApiKeyEnvironment("org_test")).toBe("test")
     expect(resolveApiKeyEnvironment("user_dev")).toBe("dev")
     expect(resolveApiKeyEnvironment("unknown")).toBe("internal")
+  })
+
+  it("maps api key configs to owner reference types", () => {
+    expect(resolveApiKeyReferenceType("org_live")).toBe("organization")
+    expect(resolveApiKeyReferenceType("org_test")).toBe("organization")
+    expect(resolveApiKeyReferenceType("user_dev")).toBe("user")
+    expect(resolveApiKeyReferenceType("unknown")).toBe("organization")
+  })
+
+  it("infers api key configs from configured prefixes", () => {
+    expect(resolveApiKeyConfigIdFromKey("org_live_secret")).toBe("org_live")
+    expect(resolveApiKeyConfigIdFromKey("org_test_secret")).toBe("org_test")
+    expect(resolveApiKeyConfigIdFromKey("usr_dev_secret")).toBe("user_dev")
+    expect(resolveApiKeyConfigIdFromKey("unknown_secret")).toBeNull()
   })
 
   it("starts API keys with narrow read permissions", () => {

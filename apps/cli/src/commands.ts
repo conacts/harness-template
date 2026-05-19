@@ -3,6 +3,12 @@ import {
   resolveHarnessContext,
   type HarnessDoctorReport,
 } from "@repo/harness"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import type {
+  CreatedManagedApiKey,
+  ManagedApiKey,
+  ManagedApiKeyList,
+} from "@repo/auth/server"
 
 import {
   ApiRequestError,
@@ -15,11 +21,36 @@ import { failure, success, type CliFailure, type CliResult } from "./output.js"
 
 export type CommandOptions = {
   apiKey?: string
+  apiKeyManager?: ApiKeyManager
   apiUrl?: string
   cwd?: string
   direct?: boolean
   env?: NodeJS.ProcessEnv
   fetch?: FetchLike
+}
+
+export type ApiKeyManager = {
+  createApiKey: (input: {
+    configId: string
+    expiresIn?: number
+    metadata?: unknown
+    name: string
+    organizationId?: string
+    permissions?: ApiPermissionSet
+    userId: string
+  }) => Promise<CreatedManagedApiKey>
+  listApiKeys: (input: {
+    configId?: string
+    limit?: number
+    offset?: number
+    organizationId?: string
+    userId?: string
+  }) => Promise<ManagedApiKeyList>
+  revokeApiKey: (input: {
+    configId?: string
+    keyId: string
+    userId: string
+  }) => Promise<ManagedApiKey>
 }
 
 export type HealthResponse = {
@@ -62,6 +93,34 @@ export type DoctorResponse = {
     ready: ApiProbe<ReadinessResponse>
   }
   harness: HarnessDoctorReport
+}
+
+export type ApiKeyCreateOptions = CommandOptions & {
+  configId: string
+  expiresIn?: number
+  metadata?: unknown
+  name: string
+  organizationId?: string
+  permissions?: ApiPermissionSet
+  userId: string
+}
+
+export type ApiKeyListOptions = CommandOptions & {
+  configId?: string
+  limit?: number
+  offset?: number
+  organizationId?: string
+  userId?: string
+}
+
+export type ApiKeyRevokeOptions = CommandOptions & {
+  configId?: string
+  keyId: string
+  userId: string
+}
+
+export type ApiKeyContextOptions = CommandOptions & {
+  key?: string
 }
 
 export async function runHealth(
@@ -119,6 +178,68 @@ export async function runDoctor(
   })
 }
 
+export async function runApiKeyCreate(
+  options: ApiKeyCreateOptions
+): Promise<CliResult<CreatedManagedApiKey>> {
+  return runApiKeyManagerCommand("api-keys create", options, (manager) =>
+    manager.createApiKey({
+      configId: options.configId,
+      expiresIn: options.expiresIn,
+      metadata: options.metadata,
+      name: options.name,
+      organizationId: options.organizationId,
+      permissions: options.permissions,
+      userId: options.userId,
+    })
+  )
+}
+
+export async function runApiKeyList(
+  options: ApiKeyListOptions = {}
+): Promise<CliResult<ManagedApiKeyList>> {
+  return runApiKeyManagerCommand("api-keys list", options, (manager) =>
+    manager.listApiKeys({
+      configId: options.configId,
+      limit: options.limit,
+      offset: options.offset,
+      organizationId: options.organizationId,
+      userId: options.userId,
+    })
+  )
+}
+
+export async function runApiKeyRevoke(
+  options: ApiKeyRevokeOptions
+): Promise<CliResult<ManagedApiKey>> {
+  return runApiKeyManagerCommand("api-keys revoke", options, (manager) =>
+    manager.revokeApiKey({
+      configId: options.configId,
+      keyId: options.keyId,
+      userId: options.userId,
+    })
+  )
+}
+
+export async function runApiKeyContext(
+  options: ApiKeyContextOptions = {}
+): Promise<CliResult<ApiActorContext>> {
+  const apiKey = options.key ?? options.apiKey
+
+  if (!apiKey) {
+    return failure({
+      command: "api-keys context",
+      error: {
+        message: "API key is required. Pass --key or --api-key.",
+      },
+    })
+  }
+
+  return runApiCommand("api-keys context", "/identity/api-key/context", {
+    ...options,
+    apiKey,
+  })
+}
+
 async function runApiCommand<T>(
   command: string,
   path: string,
@@ -163,6 +284,40 @@ async function runApiProbe<T>(
   }
 }
 
+async function runApiKeyManagerCommand<T>(
+  command: string,
+  options: CommandOptions,
+  action: (manager: ApiKeyManager) => Promise<T>
+): Promise<CliResult<T>> {
+  try {
+    const manager = await resolveApiKeyManager(options)
+    const data = await action(manager)
+
+    return success({
+      command,
+      data,
+    })
+  } catch (error) {
+    return commandFailure(command, error)
+  }
+}
+
+async function resolveApiKeyManager(
+  options: CommandOptions
+): Promise<ApiKeyManager> {
+  if (options.apiKeyManager) {
+    return options.apiKeyManager
+  }
+
+  const authServer = await import("@repo/auth/server")
+
+  return {
+    createApiKey: authServer.createManagedApiKey,
+    listApiKeys: authServer.listManagedApiKeys,
+    revokeApiKey: authServer.revokeManagedApiKey,
+  }
+}
+
 async function requestApi<T>(
   path: string,
   options: CommandOptions
@@ -201,4 +356,58 @@ function apiFailure<T>(command: string, error: unknown): CliFailure<T> {
       message: error instanceof Error ? error.message : String(error),
     },
   })
+}
+
+function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
+  if (error instanceof ApiRequestError) {
+    return apiFailure(command, error)
+  }
+
+  const errorBody = readErrorBody(error)
+
+  return failure({
+    command,
+    error: {
+      body: errorBody,
+      message: readErrorMessage(error, errorBody),
+    },
+    status: readErrorStatus(error),
+  })
+}
+
+function readErrorBody(error: unknown): unknown | undefined {
+  if (!error || typeof error !== "object" || !("body" in error)) {
+    return undefined
+  }
+
+  return (error as { body?: unknown }).body
+}
+
+function readErrorMessage(error: unknown, body: unknown): string {
+  if (
+    body &&
+    typeof body === "object" &&
+    "message" in body &&
+    typeof body.message === "string"
+  ) {
+    return body.message
+  }
+
+  return error instanceof Error ? error.message : String(error)
+}
+
+function readErrorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") {
+    return undefined
+  }
+
+  if ("statusCode" in error && typeof error.statusCode === "number") {
+    return error.statusCode
+  }
+
+  if ("status" in error && typeof error.status === "number") {
+    return error.status
+  }
+
+  return undefined
 }

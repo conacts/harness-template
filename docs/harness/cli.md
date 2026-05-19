@@ -10,6 +10,10 @@ pnpm cli health
 pnpm cli ready
 pnpm cli identity
 pnpm cli doctor
+pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
+pnpm cli api-keys list --config-id org_test --organization-id org_123
+pnpm cli api-keys context --key org_test_...
+pnpm cli api-keys revoke --config-id org_test --key-id key_123 --user-id user_123
 ```
 
 Use `--direct` to target `HARNESS_API_DIRECT_URL` instead of the canonical
@@ -25,6 +29,13 @@ Use `--api-url <url>` only for explicit diagnostics against a known API origin.
 
 Command output is JSON by default. Do not add spinners, progress bars, colorized
 human output, or interactive prompts to the default path.
+
+When another tool needs to parse stdout directly, run the pnpm script in silent
+mode so pnpm does not print lifecycle banners before the JSON:
+
+```bash
+pnpm --silent cli health
+```
 
 Successful commands use:
 
@@ -67,6 +78,12 @@ Exit codes:
 
 The CLI should call the running API by default. Do not import database
 repositories or app domain internals into `apps/cli`.
+
+API key management is the exception: `api-keys create`, `api-keys list`, and
+`api-keys revoke` call `packages/auth/server` locally so raw credential
+management is not exposed as an unauthenticated HTTP surface. `api-keys context`
+does call the running API and should be the first smoke test for a newly created
+key.
 
 Direct in-process API calls are acceptable in tests when the test is explicitly
 covering CLI helper behavior. Runtime command behavior should exercise the same
