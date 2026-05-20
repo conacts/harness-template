@@ -119,6 +119,108 @@ composition, concurrency, scheduling, or cleanup, Effect should be considered
 the default. If a module is just a pure formatter or a thin SDK export, keep it
 plain TypeScript.
 
+## Style Rules
+
+Effect code in this repository should be direct, explicit, and boring to
+operate. The final product should feel stricter than normal TypeScript, not more
+mysterious.
+
+Follow these rules:
+
+- Prefer `Effect.fn("package.module.operation")` for reusable business and
+  runtime operations. The name should be stable enough to appear in logs and
+  traces.
+- Keep Effect programs at the use-case level. A service method may compose many
+  smaller Effects, but each helper should still have a clear domain name and
+  failure type.
+- Keep errors local to the package or module that owns them. Use
+  schema-backed errors when an error crosses a boundary or needs stable
+  serialization. Use local tagged errors for in-memory control flow.
+- Model dependencies as services and layers when the dependency is real:
+  database access, process execution, file-system access, clocks, provider SDKs,
+  or external HTTP clients. Do not create a service that only hides one pure
+  function.
+- Decode or validate external data at the boundary before it enters internal
+  Effect code.
+- Redact secrets at the boundary where data becomes logs, diagnostics, CLI
+  output, spans, or errors.
+- Use Effect schedules, retries, timeouts, and scoped resources instead of
+  hand-rolled loops, ad hoc timers, and manual cleanup when the behavior is
+  operationally meaningful.
+- Keep framework adapters thin. Hono, Commander, Vercel Queues, and Vercel
+  Workflow should translate into and out of Effect programs; they should not
+  become the home for domain behavior.
+- Make tests deterministic. Use test services, controlled clocks, captured
+  output, and explicit dependency injection instead of global mocks when Effect
+  gives us the cleaner tool.
+
+## Runtime Boundary Rule
+
+Effect programs should be run only at framework, process, or compatibility
+boundaries.
+
+Allowed places to call runtime functions such as `Effect.runPromise`,
+`Effect.runSync`, or `Effect.runPromiseExit`:
+
+- Commander command handlers
+- Hono route adapters
+- Vercel Queue handlers
+- Vercel Workflow steps or workflow entrypoints
+- process entrypoints such as package CLI files
+- public compatibility wrappers that deliberately expose `Result`, Promise, or
+  throwing APIs
+- tests
+
+Do not run Effects inside lower-level service functions, repositories, provider
+wrappers, or module internals. Those functions should return Effects and let the
+edge decide how to execute and translate them.
+
+## Anti-Patterns
+
+Avoid these even if they appear to make a migration faster:
+
+- Do not create a global `packages/effect` helper package until repeated,
+  stable cross-package needs prove it is worth the shared abstraction.
+- Do not convert pure helpers just to use Effect.
+- Do not use Effect to hide unclear control flow behind generic helper names.
+- Do not wrap an Effect failure in `Result` and then continue composing inside
+  the same internal module.
+- Do not run Effects deep in the call stack because a caller wants a Promise.
+  Add a deliberate adapter at the package or framework boundary instead.
+- Do not introduce layers for dependencies that are not dependencies.
+- Do not retry operations without proving they are idempotent or explicitly
+  safe to duplicate.
+- Do not catch all failures and collapse them into generic errors. Preserve
+  cause, operation name, relevant identifiers, and retryability.
+- Do not use Effect to replace Vercel Queues, Vercel Workflow, Hono, Commander,
+  Better Auth, Drizzle, T3 Env, or Zod/OpenAPI. Effect structures our internal
+  work behind those tools.
+
+## Final Success Metrics
+
+The Effect migration is successful when the repository consistently satisfies
+these conditions:
+
+- Non-trivial package internals return `Effect<A, E, R>` instead of throwing,
+  returning nullable sentinels, or using untyped Promise rejection for expected
+  failures.
+- Framework and process entrypoints are visibly thin adapters that run Effect
+  programs and translate outcomes into HTTP responses, CLI JSON, queue
+  acknowledgement behavior, workflow step behavior, or compatibility wrappers.
+- Expected failures are typed, local, documented by tests, and serializable when
+  they cross process or network boundaries.
+- Runtime dependencies are explicit through services, layers, or constructor
+  parameters instead of hidden global imports.
+- Operational behavior such as retries, polling, timeout, cleanup, and
+  redaction is expressed once in the owning module and covered by tests.
+- `better-result` remains only where it provides a deliberate plain-value
+  boundary or migration adapter.
+- New generated modules follow the hand-written gold standard after it is
+  proven, rather than creating weaker code than humans would write.
+- A developer can inspect a module and quickly answer: what can fail, what it
+  depends on, where it runs, how it is tested, and how failures leave the
+  boundary.
+
 ## Pre-Integration Work
 
 Complete these before the first production Effect migration:
@@ -202,6 +304,19 @@ Good first candidates:
 
 Avoid migrating the entire harness CLI in one pass. The first slice should be
 small enough to judge the resulting code honestly.
+
+The first slice contract is:
+
+- target `packages/harness/src/mcp.ts`
+- install only `effect@beta` unless the implementation proves another Effect
+  package is necessary
+- preserve current public exports
+- keep existing `better-result` and `...OrThrow` wrappers as adapters
+- expose Effect-native internals clearly enough that later harness code can copy
+  the pattern
+- update tests for both Effect-native internals and wrapper behavior
+- stop and revert the pattern if the result is harder to understand than the
+  current code
 
 ### Phase 2: Harness Runtime Model
 
