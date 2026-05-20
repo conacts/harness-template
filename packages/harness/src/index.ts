@@ -14,6 +14,7 @@ export {
   checkPostgresConnection,
   classifyPostgresError,
   createDoctorReport,
+  createDoctorReportEffect,
 } from "./doctor.js"
 export type {
   DirectServiceDoctorReport,
@@ -97,6 +98,7 @@ export {
   CodexExampleConfigMissingError,
   HarnessChildProcessError,
   HarnessCommandError,
+  HarnessDoctorCheckError,
   HarnessFileSystemError,
   HarnessContextResolveError,
   HarnessProcessKillError,
@@ -111,6 +113,7 @@ export {
 export type {
   CleanupDevProcessesError,
   CodexSetupError,
+  HarnessDoctorError,
   HarnessCliError,
   HarnessRuntimeEnvError,
   HarnessSetupError,

@@ -1,4 +1,4 @@
-export { createDoctorReport } from "./doctor/report.js"
+export { createDoctorReport, createDoctorReportEffect } from "./doctor/report.js"
 export {
   checkDrizzleMigrations,
   checkPostgresConnection,

@@ -10,13 +10,8 @@ import { Effect } from "effect"
 import { setupCodexConfigEffect } from "../codex-setup.js"
 import { resolveHarnessContextEffect } from "../context.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
-import { createDoctorReport } from "../doctor.js"
-import {
-  HarnessChildProcessError,
-  HarnessCommandError,
-  HarnessUsageError,
-  type HarnessCliError,
-} from "../errors.js"
+import { createDoctorReportEffect } from "../doctor.js"
+import { HarnessChildProcessError, HarnessUsageError, type HarnessCliError } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
@@ -157,10 +152,7 @@ const runDoctorEffect = Effect.fn("harness.cli.doctor")(function* (options: Harn
   const context = yield* resolveContextEffect({
     options,
   })
-  const report = yield* Effect.tryPromise({
-    try: () => createDoctorReport(context),
-    catch: (cause) => new HarnessCommandError({ cause, command: "doctor" }),
-  })
+  const report = yield* createDoctorReportEffect(context)
 
   yield* writeStdout(options, `${JSON.stringify(report, null, 2)}\n`)
 

@@ -123,6 +123,19 @@ export class HarnessRuntimeEnvInvalidError extends TaggedError("HarnessRuntimeEn
   }
 }
 
+export class HarnessDoctorCheckError extends TaggedError("HarnessDoctorCheckError")<{
+  cause: unknown
+  check: string
+  message: string
+}>() {
+  constructor(args: { cause: unknown; check: string }) {
+    super({
+      ...args,
+      message: `Harness doctor check failed (${args.check}): ${formatCause(args.cause)}`,
+    })
+  }
+}
+
 export class PostgresMcpDatabaseUrlMissingError extends TaggedError(
   "PostgresMcpDatabaseUrlMissingError"
 )<{
@@ -184,6 +197,8 @@ export type HarnessRuntimeEnvError =
   | HarnessRuntimeEnvInvalidError
   | HarnessRuntimeEnvMissingError
 
+export type HarnessDoctorError = HarnessDoctorCheckError
+
 export type PostgresMcpError =
   | HarnessChildProcessError
   | PostgresMcpDatabaseUrlInvalidError
@@ -196,6 +211,7 @@ export type HarnessCliError =
   | CleanupDevProcessesError
   | HarnessContextResolveError
   | CodexSetupError
+  | HarnessDoctorError
   | HarnessCommandError
   | HarnessRuntimeEnvError
   | HarnessSetupError
