@@ -4,22 +4,23 @@ import os from "node:os"
 import path from "node:path"
 
 import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
-import { Result, type Result as ResultType } from "better-result"
+import { type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
-import { setupCodexConfig } from "../codex-setup.js"
+import { setupCodexConfigEffect } from "../codex-setup.js"
 import { resolveHarnessContext, type HarnessContext } from "../context.js"
-import { cleanupHarnessDevProcesses } from "../dev-cleanup.js"
+import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReport } from "../doctor.js"
-import { type EnvRecord } from "../env.js"
 import {
   HarnessChildProcessError,
   HarnessCommandError,
   HarnessUsageError,
   type HarnessCliError,
 } from "../errors.js"
-import { buildPostgresMcpCommand, runMcpCommand } from "../mcp.js"
+import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { readHarnessRuntimeEnv } from "../runtime-env.js"
-import { writeHarnessRuntimeFiles } from "../setup.js"
+import { writeHarnessRuntimeFilesEffect } from "../setup.js"
+import { runPromiseEffectAsResult } from "./effect-result.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -54,30 +55,36 @@ function usage(): string {
   )
 }
 
-export async function runHarnessCli(options: HarnessCliOptions): Promise<HarnessCliResult> {
+export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
+  options: HarnessCliOptions
+) {
   const command = options.argv[0]
 
   if (!command || command === "--help" || command === "-h") {
-    options.stdout.write(usage())
+    yield* writeStdout(options, usage())
     return ok()
   }
 
   switch (command) {
     case "cleanup-dev":
-      return runCleanupDev(options)
+      return yield* runCleanupDevEffect(options)
     case "codex":
-      return runCodex(options)
+      return yield* runCodexEffect(options)
     case "doctor":
-      return runDoctor(options)
+      return yield* runDoctorEffect(options)
     case "exec":
-      return runExec(options)
+      return yield* runExecEffect(options)
     case "mcp":
-      return runMcp(options)
+      return yield* runMcpEffect(options)
     case "setup":
-      return runSetup(options)
+      return yield* runSetupEffect(options)
     default:
-      return usageError(usage())
+      return yield* usageError(usage())
   }
+})
+
+export async function runHarnessCli(options: HarnessCliOptions): Promise<HarnessCliResult> {
+  return runPromiseEffectAsResult(runHarnessCliEffect(options))
 }
 
 export function formatHarnessCliError(error: HarnessCliError): string {
@@ -92,16 +99,12 @@ export function getHarnessCliErrorExitCode(error: HarnessCliError): number {
   return "exitCode" in error && typeof error.exitCode === "number" ? error.exitCode : 1
 }
 
-function ok(exitCode = 0): HarnessCliResult {
-  return Result.ok({ exitCode })
+function ok(exitCode = 0): HarnessCliRunResult {
+  return { exitCode }
 }
 
-function cliError(error: HarnessCliError): HarnessCliResult {
-  return Result.err(error)
-}
-
-function usageError(output: string): HarnessCliResult {
-  return Result.err(
+function usageError(output: string): Effect.Effect<never, HarnessUsageError> {
+  return Effect.fail(
     new HarnessUsageError({
       exitCode: 1,
       message: output.trim(),
@@ -110,37 +113,38 @@ function usageError(output: string): HarnessCliResult {
   )
 }
 
-async function runSetup(options: HarnessCliOptions): Promise<HarnessCliResult> {
-  const context = await resolveContext("setup", options)
+function writeStdout(options: HarnessCliOptions, output: string): Effect.Effect<void> {
+  return Effect.sync(() => {
+    options.stdout.write(output)
+  })
+}
 
-  if (Result.isError(context)) {
-    return cliError(context.error)
-  }
+const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
+  const context = yield* resolveContextEffect({
+    command: "setup",
+    options,
+  })
+  const result = yield* writeHarnessRuntimeFilesEffect(context)
 
-  const result = writeHarnessRuntimeFiles(context.value)
-
-  if (Result.isError(result)) {
-    return cliError(result.error)
-  }
-
-  options.stdout.write(
+  yield* writeStdout(
+    options,
     [
-      `Prepared harness workspace: ${result.value.workspace.slug}`,
-      `API URL: ${result.value.workspace.apiUrl}`,
-      `API direct URL: ${result.value.workspace.apiDirectUrl}`,
-      `App URL: ${result.value.workspace.appUrl}`,
-      `App direct URL: ${result.value.workspace.appDirectUrl}`,
-      `Email URL: ${result.value.workspace.emailUrl}`,
-      `Email direct URL: ${result.value.workspace.emailDirectUrl}`,
-      `Studio URL: ${result.value.workspace.studioUrl}`,
-      `Studio direct URL: ${result.value.workspace.studioDirectUrl}`,
-      `Database: ${result.value.workspace.databaseName}`,
-      `Resolved env: ${result.value.paths.resolvedEnv}`,
-      `Workspace manifest: ${result.value.paths.workspaceJson}`,
-      `Browser profile: ${result.value.paths.browserProfile}`,
-      ...(result.value.ignoredLocalEnvKeys.length > 0
+      `Prepared harness workspace: ${result.workspace.slug}`,
+      `API URL: ${result.workspace.apiUrl}`,
+      `API direct URL: ${result.workspace.apiDirectUrl}`,
+      `App URL: ${result.workspace.appUrl}`,
+      `App direct URL: ${result.workspace.appDirectUrl}`,
+      `Email URL: ${result.workspace.emailUrl}`,
+      `Email direct URL: ${result.workspace.emailDirectUrl}`,
+      `Studio URL: ${result.workspace.studioUrl}`,
+      `Studio direct URL: ${result.workspace.studioDirectUrl}`,
+      `Database: ${result.workspace.databaseName}`,
+      `Resolved env: ${result.paths.resolvedEnv}`,
+      `Workspace manifest: ${result.paths.workspaceJson}`,
+      `Browser profile: ${result.paths.browserProfile}`,
+      ...(result.ignoredLocalEnvKeys.length > 0
         ? [
-            `Ignored root .env.local keys: ${result.value.ignoredLocalEnvKeys.join(", ")}`,
+            `Ignored root .env.local keys: ${result.ignoredLocalEnvKeys.join(", ")}`,
             "Only harness bootstrap keys are loaded from root .env.local.",
           ]
         : []),
@@ -148,134 +152,107 @@ async function runSetup(options: HarnessCliOptions): Promise<HarnessCliResult> {
   )
 
   return ok()
-}
+})
 
-async function runDoctor(options: HarnessCliOptions): Promise<HarnessCliResult> {
-  const context = await resolveContext("doctor", options)
-
-  if (Result.isError(context)) {
-    return cliError(context.error)
-  }
-
-  const report = await Result.tryPromise({
-    try: () => createDoctorReport(context.value),
+const runDoctorEffect = Effect.fn("harness.cli.doctor")(function* (options: HarnessCliOptions) {
+  const context = yield* resolveContextEffect({
+    command: "doctor",
+    options,
+  })
+  const report = yield* Effect.tryPromise({
+    try: () => createDoctorReport(context),
     catch: (cause) => new HarnessCommandError({ cause, command: "doctor" }),
   })
 
-  if (Result.isError(report)) {
-    return cliError(report.error)
-  }
+  yield* writeStdout(options, `${JSON.stringify(report, null, 2)}\n`)
 
-  options.stdout.write(`${JSON.stringify(report.value, null, 2)}\n`)
+  return ok(report.ok ? 0 : 1)
+})
 
-  return ok(report.value.ok ? 0 : 1)
-}
+const runCleanupDevEffect = Effect.fn("harness.cli.cleanupDev")(function* (
+  options: HarnessCliOptions
+) {
+  const context = yield* resolveContextEffect({
+    command: "cleanup-dev",
+    options,
+  })
+  const result = yield* cleanupHarnessDevProcessesEffect(context)
 
-async function runCleanupDev(options: HarnessCliOptions): Promise<HarnessCliResult> {
-  const context = await resolveContext("cleanup-dev", options)
-
-  if (Result.isError(context)) {
-    return cliError(context.error)
-  }
-
-  const result = cleanupHarnessDevProcesses(context.value)
-
-  if (Result.isError(result)) {
-    return cliError(result.error)
-  }
-
-  if (result.value.killed.length === 0) {
-    options.stdout.write("No harness dev service processes found.\n")
+  if (result.killed.length === 0) {
+    yield* writeStdout(options, "No harness dev service processes found.\n")
     return ok()
   }
 
-  options.stdout.write(
+  yield* writeStdout(
+    options,
     [
-      `Stopped ${result.value.killed.length} harness dev service process(es):`,
-      ...result.value.killed.map((processMatch) => `- ${processMatch.pid}`),
+      `Stopped ${result.killed.length} harness dev service process(es):`,
+      ...result.killed.map((processMatch) => `- ${processMatch.pid}`),
     ].join("\n") + "\n"
   )
 
   return ok()
-}
+})
 
-async function runCodex(options: HarnessCliOptions): Promise<HarnessCliResult> {
+const runCodexEffect = Effect.fn("harness.cli.codex")(function* (options: HarnessCliOptions) {
   const subcommand = options.argv[1]
 
   if (subcommand !== "setup") {
-    return usageError("Usage: pnpm harness codex setup [--force]\n")
+    return yield* usageError("Usage: pnpm harness codex setup [--force]\n")
   }
 
-  const context = await resolveContext("codex setup", options)
-
-  if (Result.isError(context)) {
-    return cliError(context.error)
-  }
-
-  const result = setupCodexConfig({
+  const context = yield* resolveContextEffect({
+    command: "codex setup",
+    options,
+  })
+  const result = yield* setupCodexConfigEffect({
     force: options.argv.includes("--force"),
-    repoRoot: context.value.repoRoot,
+    repoRoot: context.repoRoot,
   })
 
-  if (Result.isError(result)) {
-    return cliError(result.error)
-  }
-
-  options.stdout.write(
-    result.value.created
-      ? `Prepared local Codex config: ${result.value.targetPath}\n`
+  yield* writeStdout(
+    options,
+    result.created
+      ? `Prepared local Codex config: ${result.targetPath}\n`
       : [
-          `Local Codex config already exists: ${result.value.targetPath}`,
+          `Local Codex config already exists: ${result.targetPath}`,
           "Use `pnpm codex:setup -- --force` to overwrite it from the tracked example.",
         ].join("\n") + "\n"
   )
 
   return ok()
-}
+})
 
-async function runMcp(options: HarnessCliOptions): Promise<HarnessCliResult> {
+const runMcpEffect = Effect.fn("harness.cli.mcp")(function* (options: HarnessCliOptions) {
   const subcommand = options.argv[1]
 
   if (subcommand !== "postgres") {
-    return usageError("Usage: pnpm harness mcp postgres\n")
+    return yield* usageError("Usage: pnpm harness mcp postgres\n")
   }
 
-  const context = await resolveContext("mcp postgres", options)
-
-  if (Result.isError(context)) {
-    return cliError(context.error)
-  }
-
-  const runtimeEnv = readRuntimeEnv("mcp postgres", context.value)
-
-  if (Result.isError(runtimeEnv)) {
-    return cliError(runtimeEnv.error)
-  }
-
-  const postgresMcpCommand = buildPostgresMcpCommand(runtimeEnv.value)
-
-  if (Result.isError(postgresMcpCommand)) {
-    return cliError(postgresMcpCommand.error)
-  }
-
-  const processResult = await runMcpCommand({
-    ...postgresMcpCommand.value,
-    cwd: context.value.repoRoot,
+  const context = yield* resolveContextEffect({
+    command: "mcp postgres",
+    options,
+  })
+  const runtimeEnv = yield* readRuntimeEnvEffect({
+    command: "mcp postgres",
+    context,
+  })
+  const postgresMcpCommand = yield* buildPostgresMcpCommandEffect(runtimeEnv)
+  const processResult = yield* runMcpCommandEffect({
+    ...postgresMcpCommand,
+    cwd: context.repoRoot,
   })
 
-  if (Result.isError(processResult)) {
-    return cliError(processResult.error)
-  }
+  return ok(processResult.exitCode)
+})
 
-  return ok(processResult.value.exitCode)
-}
-
-async function runExec(options: HarnessCliOptions): Promise<HarnessCliResult> {
+const runExecEffect = Effect.fn("harness.cli.exec")(function* (options: HarnessCliOptions) {
   const args = options.argv.slice(1)
   const commandArgs = args[0] === "--" ? args.slice(1) : args
 
   if (commandArgs.length === 0 || !commandArgs[0]) {
-    return usageError("Usage: pnpm harness exec [--] <command>\n")
+    return yield* usageError("Usage: pnpm harness exec [--] <command>\n")
   }
 
   const useHarnessRuntime = shouldUseHarnessRuntimeEnv(options.env)
@@ -283,49 +260,44 @@ async function runExec(options: HarnessCliOptions): Promise<HarnessCliResult> {
   let childCwd = options.cwd
 
   if (useHarnessRuntime) {
-    const context = await resolveContext("exec", options)
-
-    if (Result.isError(context)) {
-      return cliError(context.error)
-    }
-
-    const runtimeEnv = readRuntimeEnv("exec", context.value)
-
-    if (Result.isError(runtimeEnv)) {
-      return cliError(runtimeEnv.error)
-    }
-
-    const nodeExtraCaCerts = resolveNodeExtraCaCerts(options.env)
+    const context = yield* resolveContextEffect({
+      command: "exec",
+      options,
+    })
+    const runtimeEnv = yield* readRuntimeEnvEffect({
+      command: "exec",
+      context,
+    })
+    const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
 
     childEnv = {
       ...options.env,
-      ...runtimeEnv.value,
+      ...runtimeEnv,
       ...(nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: nodeExtraCaCerts } : {}),
     }
-    childCwd = context.value.repoRoot
+    childCwd = context.repoRoot
   }
 
   const binary = commandArgs[0]
   const binaryArgs = commandArgs.slice(1)
-  const child = await runInheritedChildProcess({
+  const child = yield* runInheritedChildProcessEffect({
     args: binaryArgs,
     command: binary,
     cwd: childCwd,
     env: childEnv,
   })
 
-  if (Result.isError(child)) {
-    return cliError(child.error)
-  }
+  return ok(child.exitCode)
+})
 
-  return ok(child.value.exitCode)
-}
-
-function resolveContext(
-  command: string,
+const resolveContextEffect = Effect.fn("harness.cli.resolveContext")(function* ({
+  command,
+  options,
+}: {
+  command: string
   options: HarnessCliOptions
-): Promise<ResultType<HarnessContext, HarnessCommandError>> {
-  return Result.tryPromise({
+}) {
+  return yield* Effect.tryPromise({
     try: () =>
       resolveHarnessContext({
         cwd: options.cwd,
@@ -333,60 +305,72 @@ function resolveContext(
       }),
     catch: (cause) => new HarnessCommandError({ cause, command }),
   })
-}
+})
 
-function readRuntimeEnv(
-  command: string,
+const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* ({
+  command,
+  context,
+}: {
+  command: string
   context: HarnessContext
-): ResultType<EnvRecord, HarnessCommandError> {
-  return Result.try({
+}) {
+  return yield* Effect.try({
     try: () => readHarnessRuntimeEnv(context),
     catch: (cause) => new HarnessCommandError({ cause, command }),
   })
-}
+})
 
-function resolveNodeExtraCaCerts(env: NodeJS.ProcessEnv): string | undefined {
-  if (env.NODE_EXTRA_CA_CERTS) {
-    return env.NODE_EXTRA_CA_CERTS
-  }
+function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<string | undefined> {
+  return Effect.sync(() => {
+    if (env.NODE_EXTRA_CA_CERTS) {
+      return env.NODE_EXTRA_CA_CERTS
+    }
 
-  const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+    const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
 
-  return fs.existsSync(portlessCaPath) ? portlessCaPath : undefined
-}
-
-function runInheritedChildProcess(options: {
-  args: string[]
-  command: string
-  cwd: string
-  env: NodeJS.ProcessEnv
-}): Promise<ResultType<HarnessCliRunResult, HarnessChildProcessError>> {
-  return Result.tryPromise({
-    try: () =>
-      new Promise<HarnessCliRunResult>((resolve, reject) => {
-        const child = spawn(options.command, options.args, {
-          cwd: options.cwd,
-          env: options.env,
-          shell: process.platform === "win32",
-          stdio: "inherit",
-        })
-
-        child.on("error", reject)
-        child.on("exit", (code, signal) => {
-          if (signal) {
-            process.kill(process.pid, signal)
-            return
-          }
-
-          resolve({
-            exitCode: code ?? 1,
-          })
-        })
-      }),
-    catch: (cause) =>
-      new HarnessChildProcessError({
-        cause,
-        command: [options.command, ...options.args].join(" "),
-      }),
+    return fs.existsSync(portlessCaPath) ? portlessCaPath : undefined
   })
 }
+
+const runInheritedChildProcessEffect = Effect.fn("harness.cli.runInheritedChildProcess")(
+  function* ({
+    args,
+    command,
+    cwd,
+    env,
+  }: {
+    args: string[]
+    command: string
+    cwd: string
+    env: NodeJS.ProcessEnv
+  }) {
+    return yield* Effect.tryPromise({
+      try: () =>
+        new Promise<HarnessCliRunResult>((resolve, reject) => {
+          const child = spawn(command, args, {
+            cwd,
+            env,
+            shell: process.platform === "win32",
+            stdio: "inherit",
+          })
+
+          child.on("error", reject)
+          child.on("exit", (code, signal) => {
+            if (signal) {
+              process.kill(process.pid, signal)
+              return
+            }
+
+            resolve({
+              exitCode: code ?? 1,
+            })
+          })
+        }),
+      catch: (cause) =>
+        new HarnessChildProcessError({
+          cause,
+          command: [command, ...args].join(" "),
+        }),
+    })
+  }
+)

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
 import { HarnessProcessKillError, type CleanupDevProcessesError } from "./errors.js"
@@ -16,53 +16,58 @@ type CleanupDevProcessesResult = {
   killed: DevProcessMatch[]
 }
 
-export type CleanupDevProcessesOperationResult = ResultType<
-  CleanupDevProcessesResult,
-  CleanupDevProcessesError
->
+export const cleanupHarnessDevProcessesEffect = Effect.fn("harness.cleanup.devProcesses")(
+  function* (context: HarnessContext) {
+    const serviceNames = HARNESS_SERVICE_KEYS.map(
+      (serviceKey) => context.resources.services[serviceKey].serviceName
+    )
+    const psOutput = yield* Effect.sync(() => readProcessList())
+    const portlessProcesses = findPortlessDevProcesses({
+      currentPid: process.pid,
+      psOutput,
+      repoRoot: context.repoRoot,
+      serviceNames,
+    })
+    const portListenerProcesses = findHarnessPortListenerProcesses({
+      currentPid: process.pid,
+      listenersByPort: yield* Effect.sync(() =>
+        readHarnessPortListeners(
+          HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
+        )
+      ),
+      psOutput,
+    })
+    const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
 
-export function cleanupHarnessDevProcesses(
-  context: HarnessContext
-): CleanupDevProcessesOperationResult {
-  const serviceNames = HARNESS_SERVICE_KEYS.map(
-    (serviceKey) => context.resources.services[serviceKey].serviceName
-  )
-  const psOutput = readProcessList()
-  const portlessProcesses = findPortlessDevProcesses({
-    currentPid: process.pid,
-    psOutput,
-    repoRoot: context.repoRoot,
-    serviceNames,
-  })
-  const portListenerProcesses = findHarnessPortListenerProcesses({
-    currentPid: process.pid,
-    listenersByPort: readHarnessPortListeners(
-      HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
-    ),
-    psOutput,
-  })
-  const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
+    for (const processMatch of processes) {
+      yield* killProcessEffect(processMatch.pid)
+    }
 
-  for (const processMatch of processes) {
-    try {
-      process.kill(processMatch.pid, "SIGTERM")
-    } catch (error) {
-      const code =
-        typeof error === "object" && error !== null && "code" in error
-          ? (error as { code?: unknown }).code
-          : undefined
+    yield* Effect.sync(() => prunePortlessState(context.repoRoot))
 
-      if (code !== "ESRCH") {
-        return Result.err(new HarnessProcessKillError({ cause: error, pid: processMatch.pid }))
-      }
+    return {
+      killed: processes,
     }
   }
+)
 
-  prunePortlessState(context.repoRoot)
+const killProcessEffect = Effect.fn("harness.cleanup.killProcess")(function* (pid: number) {
+  return yield* Effect.suspend(() => {
+    try {
+      process.kill(pid, "SIGTERM")
+      return Effect.void
+    } catch (cause) {
+      if (getProcessKillErrorCode(cause) === "ESRCH") {
+        return Effect.void
+      }
 
-  return Result.ok({
-    killed: processes,
+      return Effect.fail(new HarnessProcessKillError({ cause, pid }))
+    }
   })
+})
+
+function getProcessKillErrorCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined
 }
 
 export function findHarnessPortListenerProcesses(options: {

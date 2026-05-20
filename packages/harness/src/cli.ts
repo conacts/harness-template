@@ -1,26 +1,29 @@
-import { Result } from "better-result"
+import { Effect } from "effect"
 
 import {
   formatHarnessCliError,
   getHarnessCliErrorExitCode,
-  runHarnessCli,
+  runHarnessCliEffect,
 } from "./internal/cli-runner.js"
 
 async function main(): Promise<void> {
-  const result = await runHarnessCli({
-    argv: process.argv.slice(2),
-    cwd: process.cwd(),
-    env: process.env,
-    stdout: process.stdout,
-  })
-
-  if (Result.isError(result)) {
-    process.stderr.write(formatHarnessCliError(result.error))
-    process.exitCode = getHarnessCliErrorExitCode(result.error)
-    return
-  }
-
-  process.exitCode = result.value.exitCode
+  process.exitCode = await Effect.runPromise(
+    Effect.match(
+      runHarnessCliEffect({
+        argv: process.argv.slice(2),
+        cwd: process.cwd(),
+        env: process.env,
+        stdout: process.stdout,
+      }),
+      {
+        onFailure: (error) => {
+          process.stderr.write(formatHarnessCliError(error))
+          return getHarnessCliErrorExitCode(error)
+        },
+        onSuccess: (result) => result.exitCode,
+      }
+    )
+  )
 }
 
 void main().catch((error) => {
