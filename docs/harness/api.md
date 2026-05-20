@@ -98,6 +98,11 @@ System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain
 modules so `app.ts` remains a composition root.
 
+Cron endpoints such as `/api/cron/organization-digest` live in
+`packages/api/src/modules/cron`. Keep cron routes infrastructure-facing: verify
+the Vercel cron bearer token, start or enqueue durable work, and return JSON.
+Do not run long agent or workflow logic directly in the route handler.
+
 ## CLI Contract
 
 `apps/cli` should call the running API by default. This keeps CLI behavior on

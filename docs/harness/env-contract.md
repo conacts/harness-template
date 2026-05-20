@@ -53,6 +53,7 @@ worktree.
 | `DATABASE_URL`                          | Harness or API project | `apps/api/.env.example` | Per-worktree local URL from harness; Vercel deployment URL from Neon.         |
 | `BETTER_AUTH_URL`                       | Harness or API project | `apps/api/.env.example` | Derived locally from the API service URL; explicit fallback in deployment.    |
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
+| `CRON_SECRET`                           | API project            | `apps/api/.env.example` | Bearer secret for Vercel Cron routes. Optional locally unless testing cron.   |
 | `NEXT_PUBLIC_API_URL`                   | Harness or apps        | app `.env.example`      | Explicit API origin fallback; related projects can provide deployment URLs.   |
 | `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit web origin fallback; related projects can provide deployment URLs.   |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |

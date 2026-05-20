@@ -133,6 +133,10 @@ Vercel Queues authentication should use the SDK's Vercel OIDC flow. Vercel sets
 characters. Set it in Preview and Production. Keep it out of Development so the
 local harness can generate worktree-specific values.
 
+`CRON_SECRET` should be a strong random value with at least 32 characters. Set
+it in Production before enabling cron execution. Preview and local development
+can omit it unless manually testing cron routes.
+
 `BETTER_AUTH_URL` should point at the deployed API origin for stable
 environments. Keep it out of Development for normal harness work. When
 `BETTER_AUTH_URL` is not provided on Vercel, the API app falls back to its own

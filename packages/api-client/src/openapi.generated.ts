@@ -33,6 +33,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/cron/organization-digest": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Trigger the scheduled organization digest workflow. */
+    get: operations["triggerOrganizationDigestCron"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/identity": {
     parameters: {
       query?: never
@@ -131,6 +148,57 @@ export interface components {
       /** @example true */
       ok: boolean
     }
+    CronJobResponse: {
+      /**
+       * @example organization-digest
+       * @enum {string}
+       */
+      job: "organization-digest"
+      /**
+       * @example true
+       * @enum {boolean}
+       */
+      ok: true
+      /**
+       * @example accepted
+       * @enum {string}
+       */
+      status: "accepted"
+    }
+    ErrorResponse: {
+      code: components["schemas"]["ApiErrorCode"]
+      details?: components["schemas"]["ValidationIssue"][]
+      /** @example Not found */
+      error: string
+    }
+    /**
+     * @example NOT_FOUND
+     * @enum {string}
+     */
+    ApiErrorCode:
+      | "API_KEY_FORBIDDEN"
+      | "API_KEY_INVALID"
+      | "API_KEY_MISSING"
+      | "CRON_SECRET_MISSING"
+      | "CRON_UNAUTHORIZED"
+      | "HTTP_ERROR"
+      | "INTERNAL_SERVER_ERROR"
+      | "NOT_FOUND"
+      | "PROJECT_NOT_FOUND"
+      | "PROJECT_ORGANIZATION_FORBIDDEN"
+      | "PROJECT_ORGANIZATION_REQUIRED"
+      | "PROJECT_UPDATE_EMPTY"
+      | "VALIDATION_FAILED"
+    ValidationIssue: {
+      /** @example Expected a valid email address. */
+      message: string
+      /**
+       * @example [
+       *       "email"
+       *     ]
+       */
+      path: (string | number)[]
+    }
     IdentityOverviewResponse: {
       /** @example /api/auth */
       authBasePath: string
@@ -195,38 +263,6 @@ export interface components {
      */
     ApiPermissionSet: {
       [key: string]: string[]
-    }
-    ErrorResponse: {
-      code: components["schemas"]["ApiErrorCode"]
-      details?: components["schemas"]["ValidationIssue"][]
-      /** @example Not found */
-      error: string
-    }
-    /**
-     * @example NOT_FOUND
-     * @enum {string}
-     */
-    ApiErrorCode:
-      | "API_KEY_FORBIDDEN"
-      | "API_KEY_INVALID"
-      | "API_KEY_MISSING"
-      | "HTTP_ERROR"
-      | "INTERNAL_SERVER_ERROR"
-      | "NOT_FOUND"
-      | "PROJECT_NOT_FOUND"
-      | "PROJECT_ORGANIZATION_FORBIDDEN"
-      | "PROJECT_ORGANIZATION_REQUIRED"
-      | "PROJECT_UPDATE_EMPTY"
-      | "VALIDATION_FAILED"
-    ValidationIssue: {
-      /** @example Expected a valid email address. */
-      message: string
-      /**
-       * @example [
-       *       "email"
-       *     ]
-       */
-      path: (string | number)[]
     }
     ProjectListResponse: {
       projects: components["schemas"]["Project"][]
@@ -336,6 +372,44 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["ReadinessResponse"]
+        }
+      }
+    }
+  }
+  triggerOrganizationDigestCron: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The organization digest cron trigger was accepted. */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["CronJobResponse"]
+        }
+      }
+      /** @description The request is not an authorized cron invocation. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Cron authentication is not configured. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
         }
       }
     }

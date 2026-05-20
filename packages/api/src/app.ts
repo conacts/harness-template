@@ -5,6 +5,7 @@ import { secureHeaders } from "hono/secure-headers"
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
 import { validationErrorHook } from "./middleware/validation.js"
+import { createCronRoutes, type CronService } from "./modules/cron/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
   createProjectRoutes,
@@ -20,6 +21,8 @@ export type AuthRequestHandler = (request: Request) => Promise<Response> | Respo
 export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
+  cronSecret?: string
+  cronService?: CronService
   projectEvents?: ProjectEvents
   projectsService?: ProjectsService
   verifyApiKey?: ApiKeyVerifier
@@ -55,6 +58,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/",
     createSystemRoutes({
       checkDatabase: options.checkDatabase,
+    })
+  )
+  app.route(
+    "/api/cron",
+    createCronRoutes({
+      cronSecret: options.cronSecret,
+      service: options.cronService,
     })
   )
 

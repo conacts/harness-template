@@ -2,6 +2,7 @@ export { app, createApiApp } from "./app.js"
 export { ApiError, apiErrorCodes, createApiErrorBody } from "./errors.js"
 export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-key-auth.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
+export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
   createProjectRoutes,
   createQueueProjectEvents,
@@ -16,6 +17,7 @@ export {
   maxQueueDeliveryAttempts,
 } from "./modules/queues/index.js"
 export type { ApiErrorBody, ApiErrorCode, ApiErrorOptions } from "./errors.js"
+export type { CronJobResponse, CronService } from "./modules/cron/index.js"
 export type {
   ProjectEvents,
   ProjectRepository,

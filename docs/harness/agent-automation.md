@@ -1,0 +1,118 @@
+# Agent Automation
+
+This repository can support scheduled agent work, but the boundary must stay
+small and explicit. Cron, workflow orchestration, and agent execution are
+separate responsibilities.
+
+## Model
+
+Use this shape for scheduled intelligent work:
+
+```txt
+Vercel Cron -> internal API route -> durable workflow -> bounded agent step -> app services
+```
+
+- Vercel Cron owns time-based scheduling only.
+- API cron routes verify `Authorization: Bearer $CRON_SECRET` before doing any
+  work.
+- Workflows own durable orchestration, retries, sleeps, hooks, and long-running
+  state.
+- Flue-style agents run inside constrained workflow steps when the task needs
+  reasoning, tool use, or structured language output.
+- Durable application state lives in Postgres, Blob, queues, email, or other
+  app-owned resources. Do not rely on an agent filesystem as the source of
+  truth.
+
+## First Use Case
+
+The reference use case should be a daily organization intelligence digest.
+
+1. Cron calls an internal API route such as `/api/cron/organization-digest`.
+2. The route verifies `CRON_SECRET`.
+3. The route starts a durable workflow, not the full agent directly.
+4. The workflow loads organization, project, and recent activity context.
+5. The workflow hydrates bounded reference material from Blob or the database.
+6. A Flue agent runs with an allowlisted tool surface.
+7. The workflow persists the digest and optionally sends email or creates a
+   Linear issue.
+
+This proves cron, workflows, storage, queues, and agent tooling without giving
+the agent broad product or provider access.
+
+## Agent Boundaries
+
+Agents are bounded workers, not privileged application runtimes.
+
+- Give each agent a specific task and output schema.
+- Pass only the tools needed for that task.
+- Prefer app service tools such as `readOrganization`, `listProjects`,
+  `readRecentActivity`, and `writeDigestDraft` over raw database access.
+- Scope storage tools to explicit prefixes such as
+  `organizations/{organizationId}/agent-notes/`.
+- Do not give agents broad CMS, database, payment, or provider credentials.
+- Public-writing workflows should create drafts first and require human
+  approval before publication.
+- Every run should record `runId`, `organizationId`, trigger source,
+  idempotency key, model/tool limits, and output validation results.
+
+## Flue Fit
+
+Flue is a strong candidate for the agent harness layer because it is headless,
+programmable, TypeScript-first, and built around harnesses, sessions, tools,
+skills, roles, and sandbox adapters.
+
+Treat Flue as experimental infrastructure. Keep it behind a small package
+boundary until its APIs and our usage pattern are proven.
+
+Flue can use lightweight virtual sandboxes for simple agents. Full coding agents
+or browser-heavy jobs should run in a real sandbox provider. Workflow should
+orchestrate those sandboxes instead of pretending its durable state is a mutable
+filesystem.
+
+## Vercel Cron
+
+Cron jobs live in `apps/api/vercel.json` because the API project owns internal
+background entrypoints. Cron schedules use five-field cron syntax and run in
+UTC. Vercel invokes the configured production deployment path.
+
+Keep cron routes thin:
+
+- Verify `CRON_SECRET`.
+- Validate fixed route inputs.
+- Start or enqueue the durable work.
+- Return JSON.
+
+Do not do long-running agent work directly inside the cron request handler.
+
+## Workflow
+
+Workflow is the right layer for multi-step automation because it can pause,
+resume, retry, sleep, and keep durable event state. Use it for steps like:
+
+- select target organizations
+- collect context
+- call an agent
+- persist the result
+- send notifications
+- wait for approval
+- resume from an external hook
+
+Keep workflow step inputs and outputs serializable and schema-validated.
+
+## Implementation Order
+
+1. Keep the initial cron route as a protected no-op foundation.
+2. Add an automation package boundary before adding Flue or Workflow runtime
+   dependencies.
+3. Implement the daily organization digest workflow with deterministic,
+   testable service functions first.
+4. Add the Flue agent step only after the non-agent workflow path is clear.
+5. Add provider tools one at a time, with tests and docs for each permission
+   surface.
+
+## References
+
+- [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs)
+- [Vercel Workflow](https://vercel.com/docs/workflow)
+- [Workflow SDK](https://workflow-sdk.dev/)
+- [Flue](https://github.com/withastro/flue)

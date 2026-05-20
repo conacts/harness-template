@@ -1,0 +1,52 @@
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+
+import { ApiError } from "../../errors.js"
+import { jsonResponse } from "../../openapi.js"
+import { errorResponseSchema } from "../../schemas.js"
+
+import { cronJobResponseSchema } from "./schemas.js"
+import { createCronService, type CronService } from "./service.js"
+
+export type CreateCronRoutesOptions = {
+  cronSecret?: string
+  service?: CronService
+}
+
+const organizationDigestRoute = createRoute({
+  method: "get",
+  operationId: "triggerOrganizationDigestCron",
+  path: "/organization-digest",
+  responses: {
+    202: jsonResponse("The organization digest cron trigger was accepted.", cronJobResponseSchema),
+    401: jsonResponse("The request is not an authorized cron invocation.", errorResponseSchema),
+    500: jsonResponse("Cron authentication is not configured.", errorResponseSchema),
+  },
+  summary: "Trigger the scheduled organization digest workflow.",
+  tags: ["Cron"],
+})
+
+export function createCronRoutes(options: CreateCronRoutesOptions = {}) {
+  const app = new OpenAPIHono()
+  const service = options.service ?? createCronService()
+
+  app.openapi(organizationDigestRoute, async (c) => {
+    assertCronAuthorized({
+      authorization: c.req.header("authorization"),
+      cronSecret: options.cronSecret,
+    })
+
+    return c.json(await service.triggerOrganizationDigest(), 202)
+  })
+
+  return app
+}
+
+function assertCronAuthorized(options: { authorization: string | undefined; cronSecret?: string }) {
+  if (!options.cronSecret) {
+    throw new ApiError(500, "CRON_SECRET_MISSING", "Cron secret is not configured.")
+  }
+
+  if (options.authorization !== `Bearer ${options.cronSecret}`) {
+    throw new ApiError(401, "CRON_UNAUTHORIZED", "Unauthorized cron request.")
+  }
+}

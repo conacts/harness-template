@@ -43,6 +43,7 @@ export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
+    CRON_SECRET: z.string().min(32).optional(),
     DATABASE_URL: postgresUrlSchema,
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
@@ -59,6 +60,7 @@ export const env = createEnv({
   runtimeEnvStrict: {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? apiUrl,
+    CRON_SECRET: process.env.CRON_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
     HARNESS_API_HOST: process.env.HARNESS_API_HOST,
