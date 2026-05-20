@@ -61,8 +61,8 @@ Use T3 Env for typed environment variable contracts.
   belong.
 - Vercel Queues values also belong to the deployable app project that consumes
   them. Do not set `QUEUE_TOPIC_PREFIX` unless producer and consumer topic
-  names are intentionally changed together. Only set `VERCEL_QUEUE_API_TOKEN`
-  when the SDK cannot use platform auth.
+  names are intentionally changed together. Queue authentication is handled by
+  the Vercel Queues SDK through Vercel OIDC, not a repo-defined API token.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,

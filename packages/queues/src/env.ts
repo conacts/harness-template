@@ -4,22 +4,13 @@ import { z } from "zod"
 
 import { queueTopicPrefixSchema } from "./topics.js"
 
-export type VercelQueueApiToken = string
 export type QueueRegion = VercelRegion
 
 export type QueuesRuntimeEnv = {
   readonly QUEUE_TOPIC_PREFIX?: string
   readonly VERCEL_DEPLOYMENT_ID?: string
-  readonly VERCEL_QUEUE_API_TOKEN?: string
   readonly VERCEL_REGION?: string
 }
-
-export const vercelQueueApiTokenSchema = z
-  .string()
-  .min(1, "Expected a Vercel Queue API token.")
-  .refine((value) => !/\s/.test(value) && !value.includes("*"), {
-    message: "Expected a Vercel Queue API token with no whitespace or placeholder characters.",
-  })
 
 export const vercelDeploymentIdSchema = z
   .string()
@@ -40,13 +31,11 @@ export const createQueuesEnv = (runtimeEnv: QueuesRuntimeEnv = process.env) =>
     server: {
       QUEUE_TOPIC_PREFIX: queueTopicPrefixSchema.optional(),
       VERCEL_DEPLOYMENT_ID: vercelDeploymentIdSchema.optional(),
-      VERCEL_QUEUE_API_TOKEN: vercelQueueApiTokenSchema.optional(),
       VERCEL_REGION: vercelRegionSchema.optional(),
     },
     runtimeEnvStrict: {
       QUEUE_TOPIC_PREFIX: runtimeEnv.QUEUE_TOPIC_PREFIX,
       VERCEL_DEPLOYMENT_ID: runtimeEnv.VERCEL_DEPLOYMENT_ID,
-      VERCEL_QUEUE_API_TOKEN: runtimeEnv.VERCEL_QUEUE_API_TOKEN,
       VERCEL_REGION: runtimeEnv.VERCEL_REGION,
     },
     emptyStringAsUndefined: true,
@@ -76,7 +65,6 @@ export function getVercelQueueClientConfig(queuesEnv: QueuesEnv = env): QueueCli
   return removeUndefinedValues({
     deploymentId: queuesEnv.VERCEL_DEPLOYMENT_ID,
     region: queuesEnv.VERCEL_REGION as QueueRegion | undefined,
-    token: queuesEnv.VERCEL_QUEUE_API_TOKEN,
   })
 }
 

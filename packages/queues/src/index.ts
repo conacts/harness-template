@@ -22,12 +22,10 @@ export {
   getVercelPollingQueueClientConfig,
   getVercelQueueClientConfig,
   vercelDeploymentIdSchema,
-  vercelQueueApiTokenSchema,
   vercelRegionSchema,
   type QueueRegion,
   type QueuesEnv,
   type QueuesRuntimeEnv,
-  type VercelQueueApiToken,
 } from "./env.js"
 export { QueueEventInvalidError, QueueEventUnhandledError, type QueueError } from "./errors.js"
 export {

@@ -105,7 +105,6 @@ Provider values:
 
 ```txt
 BLOB_READ_WRITE_TOKEN
-VERCEL_QUEUE_API_TOKEN
 VERCEL_REGION
 RESEND_API_KEY
 RESEND_FROM
@@ -119,10 +118,8 @@ of Development unless doing an explicit cloud-parity check.
 
 Do not set `QUEUE_TOPIC_PREFIX` in Vercel project env unless the producer topic
 names and `vercel.json` consumer trigger topics are changed together.
-`VERCEL_QUEUE_API_TOKEN` is optional for local/manual provider access or
-non-Vercel runtimes; Vercel deployments should prefer platform auth. Vercel
-sets `VERCEL_REGION` automatically, but local polling tests may provide it
-explicitly.
+Vercel Queues authentication should use the SDK's Vercel OIDC flow. Vercel sets
+`VERCEL_REGION` automatically, but local polling tests may provide it explicitly.
 
 `BETTER_AUTH_SECRET` should be a strong random value with at least 32
 characters. Set it in Preview and Production. Keep it out of Development so the

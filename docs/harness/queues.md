@@ -134,14 +134,14 @@ invoked by Vercel's internal queue infrastructure.
 
 ```txt
 QUEUE_TOPIC_PREFIX
-VERCEL_QUEUE_API_TOKEN
 VERCEL_REGION
 VERCEL_DEPLOYMENT_ID
 ```
 
-On Vercel, the SDK can use platform-provided region, deployment, and auth
-context. `VERCEL_QUEUE_API_TOKEN` is mainly for local/manual provider access or
-non-Vercel runtimes.
+The Vercel Queues SDK authenticates with Vercel OIDC. On Vercel, OIDC is
+provided by the platform. For explicit hosted-queue testing outside Vercel, link
+the API project and pull Development env so the SDK can refresh and use the
+local OIDC token. Do not add a separate queue credential env var.
 
 ## Local Development
 

@@ -5,7 +5,6 @@ import {
   getQueueTopicPrefix,
   getVercelPollingQueueClientConfig,
   getVercelQueueClientConfig,
-  vercelQueueApiTokenSchema,
 } from "./env.js"
 
 describe("createQueuesEnv", () => {
@@ -13,7 +12,6 @@ describe("createQueuesEnv", () => {
     const env = createQueuesEnv({
       QUEUE_TOPIC_PREFIX: "preview",
       VERCEL_DEPLOYMENT_ID: "dpl_123",
-      VERCEL_QUEUE_API_TOKEN: "vqs_token",
       VERCEL_REGION: "iad1",
     })
 
@@ -21,12 +19,10 @@ describe("createQueuesEnv", () => {
     expect(getVercelQueueClientConfig(env)).toEqual({
       deploymentId: "dpl_123",
       region: "iad1",
-      token: "vqs_token",
     })
     expect(getVercelPollingQueueClientConfig(env)).toEqual({
       deploymentId: "dpl_123",
       region: "iad1",
-      token: "vqs_token",
     })
   })
 
@@ -38,7 +34,9 @@ describe("createQueuesEnv", () => {
     expect(() => getVercelPollingQueueClientConfig(createQueuesEnv({}))).toThrow(/VERCEL_REGION/)
   })
 
-  it("rejects placeholder queue API tokens", () => {
-    expect(vercelQueueApiTokenSchema.safeParse("*****").success).toBe(false)
+  it("leaves authentication to the Vercel Queues SDK OIDC flow", () => {
+    expect(getVercelQueueClientConfig(createQueuesEnv({ VERCEL_REGION: "iad1" }))).toEqual({
+      region: "iad1",
+    })
   })
 })
