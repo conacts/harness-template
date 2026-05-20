@@ -3,9 +3,12 @@ import { serve } from "@hono/node-server"
 import app from "./server.js"
 import { env } from "./env.js"
 
-const port = Number(env.PORT ?? env.HARNESS_API_PORT)
-const hostname = env.HARNESS_API_HOST
-const displayUrl = env.PORT ? env.HARNESS_API_URL : env.HARNESS_API_DIRECT_URL
+const directUrl = readRequiredLocalEnv("HARNESS_API_DIRECT_URL", env.HARNESS_API_DIRECT_URL)
+const port = Number(env.PORT ?? readRequiredLocalEnv("HARNESS_API_PORT", env.HARNESS_API_PORT))
+const hostname = env.HOST ?? new URL(directUrl).hostname
+const displayUrl = env.PORT
+  ? readRequiredLocalEnv("HARNESS_API_URL", env.HARNESS_API_URL)
+  : directUrl
 
 serve(
   {
@@ -17,3 +20,11 @@ serve(
     process.stdout.write(`API listening on ${displayUrl} (port ${info.port})\n`)
   }
 )
+
+function readRequiredLocalEnv(key: string, value: string | undefined): string {
+  if (!value) {
+    throw new Error(`Missing ${key}. Run pnpm runtime:setup before API local server commands.`)
+  }
+
+  return value
+}

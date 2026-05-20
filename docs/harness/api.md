@@ -68,15 +68,31 @@ lives in `packages/api/src/modules/projects` because its authorization and use
 cases are application behavior, while its Drizzle table and test data builders
 live in `packages/db`.
 
+Treat `projects` as the golden-standard module shape for future app-owned
+domains. New modules should copy this layering unless the module documents a
+specific reason to differ. If the standard needs to improve, update `projects`
+first, then apply the improved pattern to other modules.
+
 The expected module shape is:
 
-- `errors.ts`: domain-specific error factories that map to API wire codes.
+- `errors.ts`: domain-specific errors used by service `Result` values.
+- `route-errors.ts`: route-side translation from domain errors to API wire
+  errors.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
-- `service.ts`: use cases, authorization checks, and transactions.
+- `service.ts`: use cases, authorization checks, transactions, and typed
+  `Result` returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
+- `testing/*`: module-local actors, records, in-memory repositories, and other
+  helpers once setup starts repeating across tests.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.
 - `*.int.test.ts`: tests that require real harness resources.
+
+Services should not throw HTTP-shaped errors for expected domain failures. Keep
+domain errors in the module's `errors.ts`, return them as typed `Result` values
+from `service.ts`, and let `route-errors.ts` translate those errors into API
+wire responses for `routes.ts`. Infrastructure and programmer defects may still
+throw through the framework error handler.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

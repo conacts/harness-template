@@ -1,25 +1,57 @@
-import { ApiError } from "../../errors.js"
+import { TaggedError } from "better-result"
 
-export function createProjectNotFoundError() {
-  return new ApiError(404, "PROJECT_NOT_FOUND", "Project not found.")
+export class ProjectNotFoundError extends TaggedError("ProjectNotFoundError")<{
+  message: string
+  projectId?: string
+}>() {
+  constructor(args: { projectId?: string } = {}) {
+    super({
+      ...args,
+      message: "Project not found.",
+    })
+  }
 }
 
-export function createProjectOrganizationForbiddenError() {
-  return new ApiError(
-    403,
-    "PROJECT_ORGANIZATION_FORBIDDEN",
-    "Project routes require an organization-scoped API key for the requested organization."
-  )
+export class ProjectOrganizationForbiddenError extends TaggedError(
+  "ProjectOrganizationForbiddenError"
+)<{
+  actorOrganizationId: string | null
+  message: string
+  organizationId: string
+}>() {
+  constructor(args: { actorOrganizationId: string | null; organizationId: string }) {
+    super({
+      ...args,
+      message:
+        "Project routes require an organization-scoped API key for the requested organization.",
+    })
+  }
 }
 
-export function createProjectOrganizationRequiredError() {
-  return new ApiError(
-    403,
-    "PROJECT_ORGANIZATION_REQUIRED",
-    "Project routes require an organization-scoped API key."
-  )
+export class ProjectOrganizationRequiredError extends TaggedError(
+  "ProjectOrganizationRequiredError"
+)<{
+  message: string
+}>() {
+  constructor() {
+    super({
+      message: "Project routes require an organization-scoped API key.",
+    })
+  }
 }
 
-export function createProjectUpdateEmptyError() {
-  return new ApiError(400, "PROJECT_UPDATE_EMPTY", "At least one project field must be provided.")
+export class ProjectUpdateEmptyError extends TaggedError("ProjectUpdateEmptyError")<{
+  message: string
+}>() {
+  constructor() {
+    super({
+      message: "At least one project field must be provided.",
+    })
+  }
 }
+
+export type ProjectServiceError =
+  | ProjectNotFoundError
+  | ProjectOrganizationForbiddenError
+  | ProjectOrganizationRequiredError
+  | ProjectUpdateEmptyError

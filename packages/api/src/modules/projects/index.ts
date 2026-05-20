@@ -2,11 +2,12 @@ export { createProjectRoutes } from "./routes.js"
 export { createDrizzleProjectRepository } from "./repository.js"
 export { createProjectsService } from "./service.js"
 export {
-  createProjectNotFoundError,
-  createProjectOrganizationForbiddenError,
-  createProjectOrganizationRequiredError,
-  createProjectUpdateEmptyError,
+  ProjectNotFoundError,
+  ProjectOrganizationForbiddenError,
+  ProjectOrganizationRequiredError,
+  ProjectUpdateEmptyError,
 } from "./errors.js"
+export type { ProjectServiceError } from "./errors.js"
 export {
   createProjectRequestSchema,
   deleteProjectResponseSchema,
@@ -23,7 +24,11 @@ export type {
   ProjectRepository,
   UpdateProjectRecordInput,
 } from "./repository.js"
-export type { CreateProjectsServiceOptions, ProjectsService } from "./service.js"
+export type {
+  CreateProjectsServiceOptions,
+  ProjectServiceResult,
+  ProjectsService,
+} from "./service.js"
 export type {
   CreateProjectRequest,
   ProjectListQuery,

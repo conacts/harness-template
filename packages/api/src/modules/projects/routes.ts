@@ -20,6 +20,7 @@ import {
   updateProjectRequestSchema,
 } from "./schemas.js"
 import { createProjectsService, type ProjectsService } from "./service.js"
+import { unwrapProjectResult } from "./route-errors.js"
 
 type CreateProjectRoutesOptions = {
   service?: ProjectsService
@@ -175,7 +176,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
       const query = c.req.valid("query")
       const result = await service.listProjects(getApiActor(c), query)
 
-      return c.json(result, 200)
+      return c.json(unwrapProjectResult(result), 200)
     }
   )
 
@@ -191,7 +192,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
       const body = c.req.valid("json")
       const result = await service.createProject(getApiActor(c), body)
 
-      return c.json(result, 201)
+      return c.json(unwrapProjectResult(result), 201)
     }
   )
 
@@ -209,7 +210,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
         projectId,
       })
 
-      return c.json(result, 200)
+      return c.json(unwrapProjectResult(result), 200)
     }
   )
 
@@ -228,7 +229,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
         values: c.req.valid("json"),
       })
 
-      return c.json(result, 200)
+      return c.json(unwrapProjectResult(result), 200)
     }
   )
 
@@ -246,7 +247,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
         projectId,
       })
 
-      return c.json(result, 200)
+      return c.json(unwrapProjectResult(result), 200)
     }
   )
 

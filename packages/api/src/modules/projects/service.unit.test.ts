@@ -1,35 +1,20 @@
-import type { ApiActorContext } from "@repo/auth"
+import { Result } from "better-result"
 import { describe, expect, it } from "vitest"
 
-import { ApiError } from "../../errors.js"
+import { createProjectsService, type ProjectServiceResult } from "./service.js"
+import type { ProjectServiceError } from "./errors.js"
+import {
+  buildProjectActorContext,
+  buildProjectRecord,
+  buildProjectUserActorContext,
+  createInMemoryProjectRepository,
+  projectRecordTimestamp,
+} from "./testing/index.js"
 
-import type {
-  CreateProjectRecordInput,
-  ProjectRecord,
-  ProjectRepository,
-  UpdateProjectRecordInput,
-} from "./repository.js"
-import { createProjectsService } from "./service.js"
+const now = projectRecordTimestamp
 
-const now = new Date("2026-05-19T00:00:00.000Z")
-
-const organizationActor = {
-  actorType: "api_key",
-  apiKeyId: "key_123",
-  configId: "org_test",
-  environment: "test",
-  organizationId: "org_123",
-  permissions: {
-    organization: ["read", "write"],
-  },
-} satisfies ApiActorContext
-
-const userActor = {
-  ...organizationActor,
-  configId: "user_dev",
-  environment: "dev",
-  organizationId: null,
-} satisfies ApiActorContext
+const organizationActor = buildProjectActorContext()
+const userActor = buildProjectUserActorContext()
 
 describe("projects service", () => {
   it("creates projects for the current organization", async () => {
@@ -38,20 +23,14 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    const project = await service.createProject(organizationActor, {
-      name: "Control Plane",
-      organizationId: "org_123",
-      slug: "control-plane",
-    })
+    const project = unwrapProjectResult(
+      await service.createProject(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+    )
 
-    expect(calls.createProject).toHaveLength(1)
-    expect(calls.createProject[0]).toEqual({
-      description: null,
-      id: expect.stringMatching(/^project_/),
-      name: "Control Plane",
-      organizationId: "org_123",
-      slug: "control-plane",
-    })
     expect(project).toEqual({
       createdAt: now.toISOString(),
       description: null,
@@ -61,15 +40,24 @@ describe("projects service", () => {
       slug: "control-plane",
       updatedAt: now.toISOString(),
     })
+    expect(calls.createProject).toHaveLength(1)
+    expect(calls.createProject[0]).toEqual({
+      description: null,
+      id: expect.stringMatching(/^project_/),
+      name: "Control Plane",
+      organizationId: "org_123",
+      slug: "control-plane",
+    })
+    expect(project.updatedAt).toBe(now.toISOString())
   })
 
   it("lists only projects visible to the organization actor", async () => {
     const { repository } = createInMemoryProjectRepository([
-      projectRecord({
+      buildProjectRecord({
         id: "project_1",
         organizationId: "org_123",
       }),
-      projectRecord({
+      buildProjectRecord({
         id: "project_2",
         organizationId: "org_other",
       }),
@@ -78,7 +66,7 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    const result = await service.listProjects(organizationActor, {})
+    const result = unwrapProjectResult(await service.listProjects(organizationActor, {}))
 
     expect(result).toEqual({
       projects: [
@@ -98,7 +86,7 @@ describe("projects service", () => {
 
   it("updates and deletes projects inside the actor organization", async () => {
     const { repository } = createInMemoryProjectRepository([
-      projectRecord({
+      buildProjectRecord({
         id: "project_1",
         organizationId: "org_123",
       }),
@@ -107,15 +95,17 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    await expect(
-      service.updateProject(organizationActor, {
-        projectId: "project_1",
-        values: {
-          description: "Updated description.",
-          name: "Updated Project",
-        },
-      })
-    ).resolves.toEqual({
+    expect(
+      unwrapProjectResult(
+        await service.updateProject(organizationActor, {
+          projectId: "project_1",
+          values: {
+            description: "Updated description.",
+            name: "Updated Project",
+          },
+        })
+      )
+    ).toEqual({
       createdAt: now.toISOString(),
       description: "Updated description.",
       id: "project_1",
@@ -125,11 +115,13 @@ describe("projects service", () => {
       updatedAt: now.toISOString(),
     })
 
-    await expect(
-      service.deleteProject(organizationActor, {
-        projectId: "project_1",
-      })
-    ).resolves.toEqual({
+    expect(
+      unwrapProjectResult(
+        await service.deleteProject(organizationActor, {
+          projectId: "project_1",
+        })
+      )
+    ).toEqual({
       deleted: true,
       projectId: "project_1",
     })
@@ -137,7 +129,7 @@ describe("projects service", () => {
 
   it("rejects empty project updates before persistence", async () => {
     const { calls, repository } = createInMemoryProjectRepository([
-      projectRecord({
+      buildProjectRecord({
         id: "project_1",
         organizationId: "org_123",
       }),
@@ -146,13 +138,12 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    await expectApiError(
+    await expectProjectError(
       service.updateProject(organizationActor, {
         projectId: "project_1",
         values: {},
       }),
-      400,
-      "PROJECT_UPDATE_EMPTY"
+      "ProjectUpdateEmptyError"
     )
     expect(calls.updateProject).toHaveLength(0)
   })
@@ -163,35 +154,32 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    await expectApiError(
+    await expectProjectError(
       service.createProject(organizationActor, {
         name: "Control Plane",
         organizationId: "org_other",
         slug: "control-plane",
       }),
-      403,
-      "PROJECT_ORGANIZATION_FORBIDDEN"
+      "ProjectOrganizationForbiddenError"
     )
-    await expectApiError(
+    await expectProjectError(
       service.listProjects(organizationActor, {
         organizationId: "org_other",
       }),
-      403,
-      "PROJECT_ORGANIZATION_FORBIDDEN"
+      "ProjectOrganizationForbiddenError"
     )
-    await expectApiError(
+    await expectProjectError(
       service.getProject(userActor, {
         projectId: "project_1",
       }),
-      403,
-      "PROJECT_ORGANIZATION_REQUIRED"
+      "ProjectOrganizationRequiredError"
     )
     expect(calls.createProject).toHaveLength(0)
   })
 
   it("returns not found when a project is outside the actor organization", async () => {
     const { repository } = createInMemoryProjectRepository([
-      projectRecord({
+      buildProjectRecord({
         id: "project_1",
         organizationId: "org_other",
       }),
@@ -200,137 +188,51 @@ describe("projects service", () => {
       getRepository: () => repository,
     })
 
-    await expectApiError(
+    await expectProjectError(
       service.getProject(organizationActor, {
         projectId: "project_1",
       }),
-      404,
-      "PROJECT_NOT_FOUND"
+      "ProjectNotFoundError"
     )
-    await expectApiError(
+    await expectProjectError(
       service.updateProject(organizationActor, {
         projectId: "project_1",
         values: {
           name: "Updated Project",
         },
       }),
-      404,
-      "PROJECT_NOT_FOUND"
+      "ProjectNotFoundError"
     )
-    await expectApiError(
+    await expectProjectError(
       service.deleteProject(organizationActor, {
         projectId: "project_1",
       }),
-      404,
-      "PROJECT_NOT_FOUND"
+      "ProjectNotFoundError"
     )
   })
 })
 
-function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
-  let projects = [...records]
-  const calls: {
-    createProject: CreateProjectRecordInput[]
-    updateProject: Array<{
-      projectId: string
-      values: UpdateProjectRecordInput
-    }>
-  } = {
-    createProject: [],
-    updateProject: [],
-  }
-  const repository: ProjectRepository = {
-    async createProject(input) {
-      calls.createProject.push(input)
-      const record = projectRecord({
-        ...input,
-        description: input.description ?? null,
-      })
+function unwrapProjectResult<T>(result: ProjectServiceResult<T>): T {
+  expect(Result.isOk(result)).toBe(true)
 
-      projects = [record, ...projects]
-
-      return record
-    },
-    async deleteProject(input) {
-      const before = projects.length
-
-      projects = projects.filter(
-        (project) =>
-          project.id !== input.projectId || project.organizationId !== input.organizationId
-      )
-
-      return projects.length !== before
-    },
-    async findProjectById(input) {
-      return (
-        projects.find(
-          (project) =>
-            project.id === input.projectId && project.organizationId === input.organizationId
-        ) ?? null
-      )
-    },
-    async listProjects(input) {
-      return projects.filter((project) => project.organizationId === input.organizationId)
-    },
-    async updateProject(input) {
-      calls.updateProject.push({
-        projectId: input.projectId,
-        values: input.values,
-      })
-      const index = projects.findIndex(
-        (project) =>
-          project.id === input.projectId && project.organizationId === input.organizationId
-      )
-
-      if (index === -1) {
-        return null
-      }
-
-      const currentProject = projects[index]
-
-      if (!currentProject) {
-        return null
-      }
-
-      const updatedProject = projectRecord({
-        ...currentProject,
-        ...input.values,
-        description: input.values.description ?? currentProject.description,
-      })
-
-      projects = [...projects.slice(0, index), updatedProject, ...projects.slice(index + 1)]
-
-      return updatedProject
-    },
+  if (!Result.isOk(result)) {
+    throw result.error
   }
 
-  return {
-    calls,
-    repository,
-  }
+  return result.value
 }
 
-function projectRecord(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
-  return {
-    createdAt: now,
-    description: null,
-    id: "project_123",
-    name: "Control Plane",
-    organizationId: "org_123",
-    slug: "control-plane",
-    updatedAt: now,
-    ...overrides,
-  }
-}
-
-async function expectApiError(
-  promise: Promise<unknown>,
-  status: number,
-  code: string
+async function expectProjectError(
+  promise: Promise<ProjectServiceResult<unknown>>,
+  tag: ProjectServiceError["_tag"]
 ): Promise<void> {
-  await expect(promise).rejects.toBeInstanceOf(ApiError)
-  await expect(promise).rejects.toMatchObject({
-    code,
-    status,
-  })
+  const result = await promise
+
+  expect(Result.isError(result)).toBe(true)
+
+  if (!Result.isError(result)) {
+    throw new Error(`Expected project service to return ${tag}.`)
+  }
+
+  expect(result.error._tag).toBe(tag)
 }

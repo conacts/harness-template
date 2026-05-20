@@ -295,6 +295,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      better-result:
+        specifier: ^2.9.2
+        version: 2.9.2
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(kysely@0.28.17)(pg@8.21.0)
@@ -305,6 +308,9 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@repo/harness':
+        specifier: workspace:*
+        version: link:../harness
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

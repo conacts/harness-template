@@ -28,11 +28,13 @@
     "@hono/zod-openapi": "^1.4.0",
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
+    "better-result": "^2.9.2",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.21",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "typescript": "^5.9.3",

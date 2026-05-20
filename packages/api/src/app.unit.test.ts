@@ -1,9 +1,14 @@
 import type { ApiActorContext } from "@repo/auth"
+import { Result } from "better-result"
 import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
-import type { ProjectResponse, ProjectsService } from "./modules/projects/index.js"
+import {
+  ProjectNotFoundError,
+  type ProjectResponse,
+  type ProjectsService,
+} from "./modules/projects/index.js"
 
 const projectActor = {
   actorType: "api_key",
@@ -216,6 +221,29 @@ describe("api app", () => {
     expect(projectsService.createProject).not.toHaveBeenCalled()
   })
 
+  it("maps project service errors to API error responses", async () => {
+    const projectsService = createProjectsServiceStub({
+      getProject: vi.fn<ProjectsService["getProject"]>(async () =>
+        Result.err(new ProjectNotFoundError({ projectId: "project_missing" }))
+      ),
+    })
+    const app = createApiApp({
+      projectsService,
+      verifyApiKey: async () => projectActor,
+    })
+    const response = await app.request("/projects/project_missing", {
+      headers: {
+        [apiKeyHeaderName]: "read-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "PROJECT_NOT_FOUND",
+      error: "Project not found.",
+    })
+    expect(response.status).toBe(404)
+  })
+
   it("rejects empty project update requests before service dispatch", async () => {
     const projectsService = createProjectsServiceStub()
     const app = createApiApp({
@@ -330,18 +358,23 @@ describe("api app", () => {
   })
 })
 
-function createProjectsServiceStub(): ProjectsService {
+function createProjectsServiceStub(overrides: Partial<ProjectsService> = {}): ProjectsService {
   return {
-    createProject: vi.fn<ProjectsService["createProject"]>(async () => projectResponse),
-    deleteProject: vi.fn<ProjectsService["deleteProject"]>(async () => ({
-      deleted: true,
-      projectId: "project_123",
-    })),
-    getProject: vi.fn<ProjectsService["getProject"]>(async () => projectResponse),
-    listProjects: vi.fn<ProjectsService["listProjects"]>(async () => ({
-      projects: [projectResponse],
-      total: 1,
-    })),
-    updateProject: vi.fn<ProjectsService["updateProject"]>(async () => projectResponse),
+    createProject: vi.fn<ProjectsService["createProject"]>(async () => Result.ok(projectResponse)),
+    deleteProject: vi.fn<ProjectsService["deleteProject"]>(async () =>
+      Result.ok({
+        deleted: true,
+        projectId: "project_123",
+      })
+    ),
+    getProject: vi.fn<ProjectsService["getProject"]>(async () => Result.ok(projectResponse)),
+    listProjects: vi.fn<ProjectsService["listProjects"]>(async () =>
+      Result.ok({
+        projects: [projectResponse],
+        total: 1,
+      })
+    ),
+    updateProject: vi.fn<ProjectsService["updateProject"]>(async () => Result.ok(projectResponse)),
+    ...overrides,
   }
 }

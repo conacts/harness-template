@@ -80,6 +80,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   unit test runner without first documenting the reason.
 - Keep API domain behavior in `packages/api`. `apps/api` should stay a thin
   process shell for environment validation and server startup.
+- Treat `packages/api/src/modules/projects` as the golden-standard app-owned
+  domain module. Future app-owned modules should follow its errors, schemas,
+  service, repository, route-error mapping, testing helpers, unit tests, and
+  integration test structure unless a repo doc explains the exception.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.

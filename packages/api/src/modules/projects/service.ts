@@ -1,10 +1,12 @@
 import type { ApiActorContext } from "@repo/auth"
+import { Result, type Result as ResultType } from "better-result"
 
 import {
-  createProjectNotFoundError,
-  createProjectOrganizationForbiddenError,
-  createProjectOrganizationRequiredError,
-  createProjectUpdateEmptyError,
+  ProjectNotFoundError,
+  ProjectOrganizationForbiddenError,
+  ProjectOrganizationRequiredError,
+  ProjectUpdateEmptyError,
+  type ProjectServiceError,
 } from "./errors.js"
 import type {
   CreateProjectRecordInput,
@@ -20,21 +22,29 @@ import type {
   UpdateProjectRequest,
 } from "./schemas.js"
 
+export type ProjectServiceResult<T> = ResultType<T, ProjectServiceError>
+
 export type ProjectsService = {
-  createProject: (actor: ApiActorContext, input: CreateProjectRequest) => Promise<ProjectResponse>
+  createProject: (
+    actor: ApiActorContext,
+    input: CreateProjectRequest
+  ) => Promise<ProjectServiceResult<ProjectResponse>>
   deleteProject: (
     actor: ApiActorContext,
     input: { projectId: string }
-  ) => Promise<{ deleted: true; projectId: string }>
-  getProject: (actor: ApiActorContext, input: { projectId: string }) => Promise<ProjectResponse>
+  ) => Promise<ProjectServiceResult<{ deleted: true; projectId: string }>>
+  getProject: (
+    actor: ApiActorContext,
+    input: { projectId: string }
+  ) => Promise<ProjectServiceResult<ProjectResponse>>
   listProjects: (
     actor: ApiActorContext,
     input: ProjectListQuery
-  ) => Promise<{ projects: ProjectResponse[]; total: number }>
+  ) => Promise<ProjectServiceResult<{ projects: ProjectResponse[]; total: number }>>
   updateProject: (
     actor: ApiActorContext,
     input: { projectId: string; values: UpdateProjectRequest }
-  ) => Promise<ProjectResponse>
+  ) => Promise<ProjectServiceResult<ProjectResponse>>
 }
 
 export type CreateProjectsServiceOptions = {
@@ -46,7 +56,12 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
 
   return {
     async createProject(actor, input) {
-      assertOrganizationAccess(actor, input.organizationId)
+      const access = assertOrganizationAccess(actor, input.organizationId)
+
+      if (Result.isError(access)) {
+        return Result.err(access.error)
+      }
+
       const repository = await getRepository()
       const record = await repository.createProject({
         description: input.description ?? null,
@@ -56,101 +71,148 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
         slug: input.slug,
       } satisfies CreateProjectRecordInput)
 
-      return serializeProject(record)
+      return Result.ok(serializeProject(record))
     },
 
     async deleteProject(actor, input) {
-      const organizationId = requireOrganizationActor(actor)
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
       const repository = await getRepository()
       const deleted = await repository.deleteProject({
-        organizationId,
+        organizationId: organization.value,
         projectId: input.projectId,
       })
 
       if (!deleted) {
-        throw createProjectNotFoundError()
+        return Result.err(new ProjectNotFoundError({ projectId: input.projectId }))
       }
 
-      return {
+      return Result.ok({
         deleted: true,
         projectId: input.projectId,
-      }
+      })
     },
 
     async getProject(actor, input) {
-      const organizationId = requireOrganizationActor(actor)
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
       const repository = await getRepository()
       const record = await repository.findProjectById({
-        organizationId,
+        organizationId: organization.value,
         projectId: input.projectId,
       })
 
       if (!record) {
-        throw createProjectNotFoundError()
+        return Result.err(new ProjectNotFoundError({ projectId: input.projectId }))
       }
 
-      return serializeProject(record)
+      return Result.ok(serializeProject(record))
     },
 
     async listProjects(actor, input) {
-      const organizationId = input.organizationId ?? requireOrganizationActor(actor)
+      const organization = input.organizationId
+        ? Result.ok(input.organizationId)
+        : requireOrganizationActor(actor)
 
-      assertOrganizationAccess(actor, organizationId)
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
+      const access = assertOrganizationAccess(actor, organization.value)
+
+      if (Result.isError(access)) {
+        return Result.err(access.error)
+      }
+
       const repository = await getRepository()
       const projects = await repository.listProjects({
-        organizationId,
+        organizationId: organization.value,
       })
 
-      return {
+      return Result.ok({
         projects: projects.map(serializeProject),
         total: projects.length,
-      }
+      })
     },
 
     async updateProject(actor, input) {
-      assertProjectUpdateValues(input.values)
-      const organizationId = requireOrganizationActor(actor)
+      const updateValues = assertProjectUpdateValues(input.values)
+
+      if (Result.isError(updateValues)) {
+        return Result.err(updateValues.error)
+      }
+
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
       const repository = await getRepository()
       const values = {
         ...input.values,
       } satisfies UpdateProjectRecordInput
       const record = await repository.updateProject({
-        organizationId,
+        organizationId: organization.value,
         projectId: input.projectId,
         values,
       })
 
       if (!record) {
-        throw createProjectNotFoundError()
+        return Result.err(new ProjectNotFoundError({ projectId: input.projectId }))
       }
 
-      return serializeProject(record)
+      return Result.ok(serializeProject(record))
     },
   }
 }
 
-function assertProjectUpdateValues(values: UpdateProjectRequest): void {
+function assertProjectUpdateValues(
+  values: UpdateProjectRequest
+): ResultType<void, ProjectUpdateEmptyError> {
   if (Object.values(values).every((field) => field === undefined)) {
-    throw createProjectUpdateEmptyError()
+    return Result.err(new ProjectUpdateEmptyError())
   }
+
+  return Result.ok(undefined)
 }
 
-function assertOrganizationAccess(actor: ApiActorContext, organizationId: string): void {
+function assertOrganizationAccess(
+  actor: ApiActorContext,
+  organizationId: string
+): ResultType<void, ProjectOrganizationForbiddenError> {
   if (actor.organizationId !== organizationId) {
-    throw createProjectOrganizationForbiddenError()
+    return Result.err(
+      new ProjectOrganizationForbiddenError({
+        actorOrganizationId: actor.organizationId,
+        organizationId,
+      })
+    )
   }
+
+  return Result.ok(undefined)
 }
 
 function createProjectId(): string {
   return `project_${crypto.randomUUID()}`
 }
 
-function requireOrganizationActor(actor: ApiActorContext): string {
+function requireOrganizationActor(
+  actor: ApiActorContext
+): ResultType<string, ProjectOrganizationRequiredError> {
   if (!actor.organizationId) {
-    throw createProjectOrganizationRequiredError()
+    return Result.err(new ProjectOrganizationRequiredError())
   }
 
-  return actor.organizationId
+  return Result.ok(actor.organizationId)
 }
 
 function serializeProject(project: ProjectRecord): ProjectResponse {
