@@ -55,7 +55,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   `process.env` reads inside the relevant `env.ts` file unless wiring the
   `runtimeEnvStrict`/`runtimeEnv` object for that contract.
 - Do not commit local runtime files, generated env bundles, browser state,
-  cookies, database dumps, or anything under `scrap/` except `scrap/README.md`.
+  cookies, database dumps, or anything under `.repos/` except
+  `.repos/README.md`.
 - Use `pnpm` and Turbo for workspace commands.
 - Keep `.codex.example/config.toml` and local `.codex/config.toml` free of
   secrets. Run `pnpm codex:setup` in each worktree that needs repo-scoped MCP

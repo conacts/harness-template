@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**", "scrap/**"],
+  "ignore": [".agents/**", ".repos/**"],
   "ignoreBinaries": ["harness", "tsx", "vercel"],
   "ignoreWorkspaces": ["packages/typescript-config"],
   "workspaces": {

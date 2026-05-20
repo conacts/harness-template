@@ -38,7 +38,7 @@ debug in parallel without sharing mutable application state.
   assumptions.
 - `docs/production-checklist.md`: production launch checklist adapted from
   Vercel's guidance.
-- `scrap`: gitignored reference clone and experiment area.
+- `.repos`: gitignored reference clone and experiment area.
 
 ## Commands
 

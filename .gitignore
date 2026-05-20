@@ -53,5 +53,5 @@ npm-debug.log*
 *.pem
 
 # Throwaway reference clones and experiments
-/scrap/*
-!/scrap/README.md
+/.repos/*
+!/.repos/README.md

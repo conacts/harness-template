@@ -33,11 +33,11 @@
   "ui": "tui",
   "tasks": {
     "//#lint": {
-      "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!scrap/**", "!**/*.md"]
+      "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!.repos/**", "!**/*.md"]
     },
     "//#lint:fix": {
       "cache": false,
-      "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!scrap/**", "!**/*.md"]
+      "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!.repos/**", "!**/*.md"]
     },
     "build": {
       "dependsOn": ["^build"],
