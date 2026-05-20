@@ -1,6 +1,7 @@
 import { db } from "@repo/db/client"
 import * as schema from "@repo/db/schema"
 import { and, count, desc, eq, type SQL } from "drizzle-orm"
+import { Effect } from "effect"
 
 import {
   parseOptionalApiKeyConfigId,
@@ -9,7 +10,9 @@ import {
 } from "./api-key-config-validation.js"
 import { auth } from "./better-auth.js"
 import {
+  AuthError,
   createApiKeyLimitExceededError,
+  createApiKeyOperationFailedError,
   createApiKeyOwnerConflictError,
   createApiKeyOwnerFilterConflictError,
   createApiKeyOwnerRequiredError,
@@ -102,73 +105,189 @@ type BetterAuthApiKey = {
 export async function createManagedApiKey(
   input: CreateManagedApiKeyInput
 ): Promise<CreatedManagedApiKey> {
-  const configId = parseRequiredApiKeyConfigId(input.configId)
-
-  assertApiKeyOwner(input, configId)
-
-  const created = await auth.api.createApiKey({
-    body: {
-      configId,
-      expiresIn: input.expiresIn,
-      metadata: input.metadata,
-      name: input.name,
-      organizationId: input.organizationId,
-      permissions: input.permissions,
-      userId: input.userId,
-    },
-  })
-
-  return serializeApiKey(created, {
-    includeKey: true,
-  })
+  return Effect.runPromise(createManagedApiKeyEffect(input))
 }
+
+export const createManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.create")(function* (
+  input: CreateManagedApiKeyInput
+) {
+  const configId = yield* Effect.try({
+    try: () => parseRequiredApiKeyConfigId(input.configId),
+    catch: (cause) => toAuthOperationError(cause, "parseApiKeyConfig"),
+  })
+
+  yield* assertApiKeyOwnerEffect(input, configId)
+
+  const created = yield* Effect.tryPromise({
+    try: () =>
+      auth.api.createApiKey({
+        body: {
+          configId,
+          expiresIn: input.expiresIn,
+          metadata: input.metadata,
+          name: input.name,
+          organizationId: input.organizationId,
+          permissions: input.permissions,
+          userId: input.userId,
+        },
+      }),
+    catch: (cause) => createApiKeyOperationFailedError("createApiKey", cause),
+  })
+
+  return yield* serializeCreatedApiKeyEffect(created)
+})
 
 export async function listManagedApiKeys(
   input: ListManagedApiKeysInput
 ): Promise<ManagedApiKeyList> {
-  const limit = normalizeListLimit(input.limit)
-  const offset = normalizeListOffset(input.offset)
-  const filters = createApiKeyFilters({
+  return Effect.runPromise(listManagedApiKeysEffect(input))
+}
+
+export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(function* (
+  input: ListManagedApiKeysInput
+) {
+  const limit = yield* normalizeListLimitEffect(input.limit)
+  const offset = yield* normalizeListOffsetEffect(input.offset)
+  const filters = yield* createApiKeyFiltersEffect({
     ...input,
-    configId: parseOptionalApiKeyConfigId(input.configId),
+    configId: yield* parseOptionalApiKeyConfigIdEffect(input.configId),
   })
   const where = filters.length > 0 ? and(...filters) : undefined
-  const [rows, totalRows] = await Promise.all([
-    db
-      .select()
-      .from(schema.apikey)
-      .where(where)
-      .orderBy(desc(schema.apikey.createdAt))
-      .limit(limit)
-      .offset(offset),
-    db
-      .select({
-        value: count(),
-      })
-      .from(schema.apikey)
-      .where(where),
-  ])
+  const [rows, totalRows] = yield* Effect.tryPromise({
+    try: () =>
+      Promise.all([
+        db
+          .select()
+          .from(schema.apikey)
+          .where(where)
+          .orderBy(desc(schema.apikey.createdAt))
+          .limit(limit)
+          .offset(offset),
+        db
+          .select({
+            value: count(),
+          })
+          .from(schema.apikey)
+          .where(where),
+      ]),
+    catch: (cause) => createApiKeyOperationFailedError("listApiKeys", cause),
+  })
+  const apiKeys = yield* serializeApiKeysEffect(rows)
 
   return {
-    apiKeys: rows.map((row) => serializeApiKey(row)),
+    apiKeys,
     limit,
     offset,
     total: totalRows[0]?.value ?? 0,
   }
-}
+})
 
 export async function revokeManagedApiKey(input: RevokeManagedApiKeyInput): Promise<ManagedApiKey> {
-  const configId = parseOptionalApiKeyConfigId(input.configId)
-  const updated = await auth.api.updateApiKey({
-    body: {
-      configId,
-      enabled: false,
-      keyId: input.keyId,
-      userId: input.userId,
-    },
+  return Effect.runPromise(revokeManagedApiKeyEffect(input))
+}
+
+export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")(function* (
+  input: RevokeManagedApiKeyInput
+) {
+  const configId = yield* parseOptionalApiKeyConfigIdEffect(input.configId)
+  const updated = yield* Effect.tryPromise({
+    try: () =>
+      auth.api.updateApiKey({
+        body: {
+          configId,
+          enabled: false,
+          keyId: input.keyId,
+          userId: input.userId,
+        },
+      }),
+    catch: (cause) => createApiKeyOperationFailedError("revokeApiKey", cause),
   })
 
-  return serializeApiKey(updated)
+  return yield* serializeManagedApiKeyEffect(updated)
+})
+
+const parseOptionalApiKeyConfigIdEffect = Effect.fn("auth.managedApiKeys.parseOptionalConfigId")(
+  function* (configId: string | undefined) {
+    return yield* Effect.try({
+      try: () => parseOptionalApiKeyConfigId(configId),
+      catch: (cause) => toAuthOperationError(cause, "parseApiKeyConfig"),
+    })
+  }
+)
+
+const assertApiKeyOwnerEffect = Effect.fn("auth.managedApiKeys.assertOwner")(function* (
+  input: CreateManagedApiKeyInput,
+  configId: ApiKeyConfigId
+) {
+  yield* Effect.try({
+    try: () => assertApiKeyOwner(input, configId),
+    catch: (cause) => toAuthOperationError(cause, "assertApiKeyOwner"),
+  })
+})
+
+const createApiKeyFiltersEffect = Effect.fn("auth.managedApiKeys.createFilters")(function* (
+  input: ListManagedApiKeysInput & { configId?: ApiKeyConfigId }
+) {
+  return yield* Effect.try({
+    try: () => createApiKeyFilters(input),
+    catch: (cause) => toAuthOperationError(cause, "createApiKeyFilters"),
+  })
+})
+
+const serializeCreatedApiKeyEffect = Effect.fn("auth.managedApiKeys.serializeCreated")(function* (
+  apiKey: BetterAuthApiKey
+) {
+  return yield* Effect.try({
+    try: () =>
+      serializeApiKey(apiKey, {
+        includeKey: true,
+      }),
+    catch: (cause) => toAuthOperationError(cause, "serializeCreatedApiKey"),
+  })
+})
+
+const serializeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.serialize")(function* (
+  apiKey: BetterAuthApiKey
+) {
+  return yield* Effect.try({
+    try: () => serializeApiKey(apiKey),
+    catch: (cause) => toAuthOperationError(cause, "serializeApiKey"),
+  })
+})
+
+const serializeApiKeysEffect = Effect.fn("auth.managedApiKeys.serializeList")(function* (
+  apiKeys: BetterAuthApiKey[]
+) {
+  return yield* Effect.try({
+    try: () => apiKeys.map((apiKey) => serializeApiKey(apiKey)),
+    catch: (cause) => toAuthOperationError(cause, "serializeApiKeys"),
+  })
+})
+
+const normalizeListLimitEffect = Effect.fn("auth.managedApiKeys.normalizeLimit")(function* (
+  limit?: number
+) {
+  return yield* Effect.try({
+    try: () => normalizeListLimit(limit),
+    catch: (cause) => toAuthOperationError(cause, "normalizeListLimit"),
+  })
+})
+
+const normalizeListOffsetEffect = Effect.fn("auth.managedApiKeys.normalizeOffset")(function* (
+  offset?: number
+) {
+  return yield* Effect.try({
+    try: () => normalizeListOffset(offset),
+    catch: (cause) => toAuthOperationError(cause, "normalizeListOffset"),
+  })
+})
+
+function toAuthOperationError(cause: unknown, operation: string): AuthError {
+  if (cause instanceof AuthError) {
+    return cause
+  }
+
+  return createApiKeyOperationFailedError(operation, cause)
 }
 
 function assertApiKeyOwner(input: CreateManagedApiKeyInput, configId: ApiKeyConfigId): void {
