@@ -1,5 +1,6 @@
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
+import type { RequestIdVariables } from "hono/request-id"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "../errors.js"
@@ -60,7 +61,9 @@ describe("errorHandler", () => {
 
   it("serializes unexpected errors as internal server errors", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
-    const app = createErrorTestApp()
+    const app = createErrorTestApp({
+      requestId: "req_test",
+    })
 
     app.get("/unexpected-error", () => {
       throw new Error("Database password should not leak.")
@@ -73,7 +76,13 @@ describe("errorHandler", () => {
       error: "Internal server error",
     })
     expect(response.status).toBe(500)
-    expect(consoleError).toHaveBeenCalledOnce()
+    expect(consoleError).toHaveBeenCalledWith(
+      "Unhandled API error:",
+      {
+        requestId: "req_test",
+      },
+      expect.any(Error)
+    )
   })
 
   it("serializes missing routes as not found errors", async () => {
@@ -88,8 +97,15 @@ describe("errorHandler", () => {
   })
 })
 
-function createErrorTestApp() {
-  const app = new Hono()
+function createErrorTestApp(options: { requestId?: string } = {}) {
+  const app = new Hono<{ Variables: RequestIdVariables }>()
+
+  if (options.requestId) {
+    app.use("*", async (c, next) => {
+      c.set("requestId", options.requestId!)
+      await next()
+    })
+  }
 
   app.onError(errorHandler)
   app.notFound(notFoundHandler)

@@ -17,6 +17,12 @@ export const apiErrorCodes = [
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number]
 
+export type ApiErrorBody = {
+  code: ApiErrorCode
+  details?: unknown
+  error: string
+}
+
 export type ApiErrorOptions = {
   details?: unknown
 }
@@ -35,4 +41,21 @@ export class ApiError extends HTTPException {
     this.code = code
     this.details = options.details
   }
+}
+
+export function createApiErrorBody(
+  code: ApiErrorCode,
+  error: string,
+  options: ApiErrorOptions = {}
+): ApiErrorBody {
+  const body: ApiErrorBody = {
+    code,
+    error,
+  }
+
+  if (options.details !== undefined) {
+    body.details = options.details
+  }
+
+  return body
 }

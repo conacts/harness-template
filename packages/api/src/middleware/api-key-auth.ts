@@ -25,7 +25,7 @@ export function requireApiKey(
   options: RequireApiKeyOptions
 ): MiddlewareHandler<{ Variables: ApiAuthVariables }> {
   return async (c, next) => {
-    const key = c.req.header(apiKeyHeaderName)
+    const key = readApiKeyHeader(c)
 
     if (!key) {
       throw new ApiError(401, "API_KEY_MISSING", "Missing API key.")
@@ -50,5 +50,17 @@ export function requireApiKey(
 }
 
 export function getApiActor(c: Context<{ Variables: ApiAuthVariables }>): ApiActorContext {
-  return c.get("apiActor")
+  const actor = c.get("apiActor")
+
+  if (!actor) {
+    throw new Error("API actor context is missing. Did this route run requireApiKey middleware?")
+  }
+
+  return actor
+}
+
+function readApiKeyHeader(c: Context): string | null {
+  const key = c.req.header(apiKeyHeaderName)?.trim()
+
+  return key ? key : null
 }

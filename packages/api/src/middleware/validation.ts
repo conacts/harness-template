@@ -1,6 +1,8 @@
 import type { Context } from "hono"
 import type { ZodError } from "zod"
 
+import { createApiErrorBody } from "../errors.js"
+
 type ValidationResult =
   | {
       success: true
@@ -16,14 +18,12 @@ export function validationErrorHook(result: ValidationResult, c: Context) {
   }
 
   return c.json(
-    {
-      code: "VALIDATION_FAILED",
+    createApiErrorBody("VALIDATION_FAILED", "Validation failed", {
       details: result.error.issues.map((issue) => ({
         message: issue.message,
         path: issue.path,
       })),
-      error: "Validation failed",
-    },
+    }),
     400
   )
 }

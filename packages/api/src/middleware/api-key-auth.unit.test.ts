@@ -1,9 +1,10 @@
 import type { ApiActorContext } from "@repo/auth"
 import { Hono } from "hono"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { errorHandler } from "./error-handler.js"
 import {
+  type ApiAuthVariables,
   type ApiKeyVerifier,
   apiKeyHeaderName,
   getApiActor,
@@ -24,6 +25,10 @@ const validActor = {
 } satisfies ApiActorContext
 
 describe("requireApiKey", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("reads x-api-key, forwards configId, and stores actor context", async () => {
     const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validActor)
     const app = new Hono()
@@ -51,6 +56,48 @@ describe("requireApiKey", () => {
     expect(response.status).toBe(200)
     expect(verifyApiKey).toHaveBeenCalledWith({
       configId: "org_test",
+      key: "valid-key",
+    })
+  })
+
+  it("normalizes blank and padded API key headers", async () => {
+    const verifyApiKey = vi.fn<ApiKeyVerifier>(async ({ key }) =>
+      key === "valid-key" ? validActor : null
+    )
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.get(
+      testRoutePath,
+      requireApiKey({
+        verifyApiKey,
+      }),
+      (c) => c.json(getApiActor(c))
+    )
+
+    const blankResponse = await app.request(testRoutePath, {
+      headers: {
+        [apiKeyHeaderName]: "   ",
+      },
+    })
+
+    await expect(blankResponse.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
+      error: "Missing API key.",
+    })
+    expect(blankResponse.status).toBe(401)
+    expect(verifyApiKey).not.toHaveBeenCalled()
+
+    const paddedResponse = await app.request(testRoutePath, {
+      headers: {
+        [apiKeyHeaderName]: " valid-key ",
+      },
+    })
+
+    await expect(paddedResponse.json()).resolves.toEqual(validActor)
+    expect(paddedResponse.status).toBe(200)
+    expect(verifyApiKey).toHaveBeenCalledWith({
+      configId: undefined,
       key: "valid-key",
     })
   })
@@ -107,5 +154,28 @@ describe("requireApiKey", () => {
       error: "API key is missing required permissions.",
     })
     expect(underPermissionedResponse.status).toBe(403)
+  })
+
+  it("fails loudly when actor context is read without API key middleware", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const app = new Hono<{ Variables: ApiAuthVariables }>()
+
+    app.onError(errorHandler)
+    app.get(testRoutePath, (c) => c.json(getApiActor(c)))
+
+    const response = await app.request(testRoutePath)
+
+    await expect(response.json()).resolves.toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      error: "Internal server error",
+    })
+    expect(response.status).toBe(500)
+    expect(consoleError).toHaveBeenCalledWith(
+      "Unhandled API error:",
+      {
+        requestId: null,
+      },
+      expect.any(Error)
+    )
   })
 })
