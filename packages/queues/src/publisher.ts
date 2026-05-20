@@ -1,8 +1,10 @@
 import type { SendOptions, SendResult } from "@vercel/queue"
-import { z } from "zod"
+import { Effect } from "effect"
+import { z, ZodError } from "zod"
 
 import { createVercelQueueClient } from "./client.js"
 import { env, getQueueTopicPrefix, type QueuesEnv } from "./env.js"
+import { QueuePublishError, QueuePublishRequestInvalidError } from "./errors.js"
 import {
   createQueueEventEnvelope,
   type CreateQueueEventEnvelopeOptions,
@@ -47,6 +49,8 @@ export type PublishQueueEventResult = SendResult & {
   readonly topicName: string
 }
 
+export type PublishQueueEventError = QueuePublishError | QueuePublishRequestInvalidError
+
 const maxQueueMessageRetentionSeconds = 86_400
 
 export const queueSendOptionsSchema = z
@@ -79,16 +83,30 @@ export async function publishQueueEvent(
   input: PublishQueueEventInput,
   options: PublishQueueEventOptions = {}
 ): Promise<PublishQueueEventResult> {
-  const request = createPublishQueueEventRequest(input, options)
+  return Effect.runPromise(publishQueueEventEffect(input, options))
+}
+
+export const publishQueueEventEffect = Effect.fn("queues.publisher.publishEvent")(function* (
+  input: PublishQueueEventInput,
+  options: PublishQueueEventOptions = {}
+) {
+  const request = yield* createPublishQueueEventRequestEffect(input, options)
   const publisher = options.publisher ?? createVercelQueuePublisher(options.queuesEnv)
-  const result = await publisher.send(request.topicName, request.body, request.options)
+  const result = yield* Effect.tryPromise({
+    try: () => publisher.send(request.topicName, request.body, request.options),
+    catch: (cause) =>
+      new QueuePublishError({
+        cause,
+        topicName: request.topicName,
+      }),
+  })
 
   return {
     ...result,
     event: request.body,
     topicName: request.topicName,
   }
-}
+})
 
 export function createPublishQueueEventRequest(
   input: PublishQueueEventInput,
@@ -118,6 +136,19 @@ export function createPublishQueueEventRequest(
   }
 }
 
+const createPublishQueueEventRequestEffect = Effect.fn("queues.publisher.createPublishRequest")(
+  function* (input: PublishQueueEventInput, options: PublishQueueEventOptions = {}) {
+    return yield* Effect.try({
+      try: () => createPublishQueueEventRequest(input, options),
+      catch: (cause) =>
+        new QueuePublishRequestInvalidError({
+          cause,
+          issues: createValidationIssues(cause),
+        }),
+    })
+  }
+)
+
 export function createQueueSendOptions(input: PublishQueueEventInput): SendOptions | undefined {
   const parsed = queueSendOptionsSchema.parse({
     delaySeconds: input.delaySeconds,
@@ -131,7 +162,25 @@ export function createQueueSendOptions(input: PublishQueueEventInput): SendOptio
     return undefined
   }
 
-  return Object.fromEntries(entries) as SendOptions
+  const options: SendOptions = {}
+
+  if (parsed.delaySeconds !== undefined) {
+    options.delaySeconds = parsed.delaySeconds
+  }
+
+  if (parsed.headers !== undefined) {
+    options.headers = parsed.headers
+  }
+
+  if (parsed.idempotencyKey !== undefined) {
+    options.idempotencyKey = parsed.idempotencyKey
+  }
+
+  if (parsed.retentionSeconds !== undefined) {
+    options.retentionSeconds = parsed.retentionSeconds
+  }
+
+  return options
 }
 
 function resolveTopicPrefix(
@@ -143,4 +192,20 @@ function resolveTopicPrefix(
   }
 
   return getQueueTopicPrefix(queuesEnv)
+}
+
+function createValidationIssues(cause: unknown): QueuePublishRequestInvalidError["issues"] {
+  if (cause instanceof ZodError) {
+    return cause.issues.map((issue) => ({
+      message: issue.message,
+      path: issue.path.map((path) => (typeof path === "symbol" ? path.toString() : path)),
+    }))
+  }
+
+  return [
+    {
+      message: cause instanceof Error ? cause.message : String(cause),
+      path: [],
+    },
+  ]
 }

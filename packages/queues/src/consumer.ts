@@ -1,4 +1,5 @@
 import type { MessageHandler, MessageMetadata, RetryHandler } from "@vercel/queue"
+import { Effect } from "effect"
 import { ZodError } from "zod"
 
 import { createVercelQueueClient } from "./client.js"
@@ -90,29 +91,38 @@ export type CreateVercelQueueNodeHandlerOptions = Omit<
 export function createQueueEventDispatcher(
   options: CreateQueueEventDispatcherOptions = {}
 ): QueueEventDispatcher {
-  const unknownEventPolicy = options.unknownEventPolicy ?? "accept"
-
   return {
-    async dispatchQueueEvent(input) {
-      const handler = options.handlers?.[input.envelope.event]
-
-      if (!handler && unknownEventPolicy === "reject") {
-        throw new QueueEventUnhandledError({ event: input.envelope.event })
-      }
-
-      if (handler) {
-        await handler(input)
-      }
-
-      return {
-        accepted: true,
-        event: input.envelope.event,
-        messageId: input.metadata.messageId,
-        topicName: input.metadata.topicName,
-      }
-    },
+    dispatchQueueEvent: (input) => Effect.runPromise(dispatchQueueEventEffect(input, options)),
   }
 }
+
+export const dispatchQueueEventEffect = Effect.fn("queues.consumer.dispatchEvent")(function* (
+  input: DispatchQueueEventInput,
+  options: CreateQueueEventDispatcherOptions = {}
+) {
+  const unknownEventPolicy = options.unknownEventPolicy ?? "accept"
+  const handler = options.handlers?.[input.envelope.event]
+
+  if (!handler && unknownEventPolicy === "reject") {
+    return yield* Effect.fail(new QueueEventUnhandledError({ event: input.envelope.event }))
+  }
+
+  if (handler) {
+    yield* Effect.tryPromise({
+      try: async () => handler(input),
+      catch: (cause) => cause,
+    })
+  }
+
+  const result: DispatchQueueEventResult = {
+    accepted: true,
+    event: input.envelope.event,
+    messageId: input.metadata.messageId,
+    topicName: input.metadata.topicName,
+  }
+
+  return result
+})
 
 export function createVercelQueueHandler(
   options: CreateVercelQueueHandlerOptions = {}
@@ -126,13 +136,8 @@ export function createVercelQueueHandler(
   const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
 
   return client.handleCallback<unknown>(
-    async (message, metadata) => {
-      await dispatcher.dispatchQueueEvent({
-        envelope: parseVercelQueueMessage(message),
-        metadata: normalizeVercelQueueMetadata(metadata),
-        receivedAt: options.now?.() ?? new Date(),
-      })
-    },
+    (message, metadata) =>
+      Effect.runPromise(dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)),
     {
       retry: options.retry,
       visibilityTimeoutSeconds: options.visibilityTimeoutSeconds,
@@ -152,13 +157,8 @@ export function createVercelQueueNodeHandler(
   const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
 
   return client.handleNodeCallback<unknown>(
-    async (message, metadata) => {
-      await dispatcher.dispatchQueueEvent({
-        envelope: parseVercelQueueMessage(message),
-        metadata: normalizeVercelQueueMetadata(metadata),
-        receivedAt: options.now?.() ?? new Date(),
-      })
-    },
+    (message, metadata) =>
+      Effect.runPromise(dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)),
     {
       retry: options.retry,
       visibilityTimeoutSeconds: options.visibilityTimeoutSeconds,
@@ -177,6 +177,30 @@ export function normalizeVercelQueueMetadata(metadata: MessageMetadata): QueueMe
     topicName: metadata.topicName,
   }
 }
+
+const dispatchVercelQueueMessageEffect = Effect.fn("queues.consumer.dispatchVercelMessage")(
+  function* (
+    message: unknown,
+    metadata: MessageMetadata,
+    dispatcher: QueueEventDispatcher,
+    options: { readonly now?: () => Date } = {}
+  ) {
+    const envelope = yield* Effect.try({
+      try: () => parseVercelQueueMessage(message),
+      catch: (cause) => cause,
+    })
+
+    yield* Effect.tryPromise({
+      try: () =>
+        dispatcher.dispatchQueueEvent({
+          envelope,
+          metadata: normalizeVercelQueueMetadata(metadata),
+          receivedAt: options.now?.() ?? new Date(),
+        }),
+      catch: (cause) => cause,
+    })
+  }
+)
 
 function parseVercelQueueMessage(message: unknown): QueueEventEnvelope {
   try {

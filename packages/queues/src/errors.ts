@@ -32,4 +32,45 @@ export class QueueEventUnhandledError extends TaggedError("QueueEventUnhandledEr
   }
 }
 
-export type QueueError = QueueEventInvalidError | QueueEventUnhandledError
+export class QueuePublishRequestInvalidError extends TaggedError(
+  "QueuePublishRequestInvalidError"
+)<{
+  cause: unknown
+  issues: Array<{
+    message: string
+    path: Array<number | string>
+  }>
+  message: string
+}>() {
+  constructor(args: {
+    cause: unknown
+    issues: Array<{
+      message: string
+      path: Array<number | string>
+    }>
+  }) {
+    super({
+      ...args,
+      message: "Queue publish request does not match the shared queue contract.",
+    })
+  }
+}
+
+export class QueuePublishError extends TaggedError("QueuePublishError")<{
+  cause: unknown
+  message: string
+  topicName: string
+}>() {
+  constructor(args: { cause: unknown; topicName: string }) {
+    super({
+      ...args,
+      message: `Failed to publish queue event to ${args.topicName}.`,
+    })
+  }
+}
+
+export type QueueError =
+  | QueueEventInvalidError
+  | QueueEventUnhandledError
+  | QueuePublishError
+  | QueuePublishRequestInvalidError

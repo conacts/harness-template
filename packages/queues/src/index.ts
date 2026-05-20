@@ -3,6 +3,7 @@ export {
   createQueueEventDispatcher,
   createVercelQueueHandler,
   createVercelQueueNodeHandler,
+  dispatchQueueEventEffect,
   normalizeVercelQueueMetadata,
   type CreateQueueEventDispatcherOptions,
   type CreateVercelQueueHandlerOptions,
@@ -31,7 +32,13 @@ export {
   type QueuesEnv,
   type QueuesRuntimeEnv,
 } from "./env.js"
-export { QueueEventInvalidError, QueueEventUnhandledError, type QueueError } from "./errors.js"
+export {
+  QueueEventInvalidError,
+  QueueEventUnhandledError,
+  QueuePublishError,
+  QueuePublishRequestInvalidError,
+  type QueueError,
+} from "./errors.js"
 export {
   createQueueEventEnvelope,
   createQueueEventId,
@@ -54,8 +61,10 @@ export {
   createQueueSendOptions,
   createVercelQueuePublisher,
   publishQueueEvent,
+  publishQueueEventEffect,
   queueSendOptionsSchema,
   type PublishQueueEventInput,
+  type PublishQueueEventError,
   type PublishQueueEventOptions,
   type PublishQueueEventRequest,
   type PublishQueueEventResult,
