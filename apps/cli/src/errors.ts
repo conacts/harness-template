@@ -36,5 +36,3 @@ export type ApiClientError =
   | ApiInvalidJsonResponseError
   | ApiResponseReadError
   | ApiResponseStatusError
-
-export type ApiCommandError = ApiClientError | ApiRequestConfigError

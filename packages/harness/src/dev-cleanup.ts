@@ -3,17 +3,13 @@ import { execFileSync } from "node:child_process"
 import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
-import { HarnessProcessKillError, type CleanupDevProcessesError } from "./errors.js"
+import { HarnessProcessKillError } from "./errors.js"
 import { HARNESS_SERVICE_KEYS } from "./resources.js"
 
 export type DevProcessMatch = {
   command: string
   pid: number
   port?: number
-}
-
-type CleanupDevProcessesResult = {
-  killed: DevProcessMatch[]
 }
 
 export const cleanupHarnessDevProcessesEffect = Effect.fn("harness.cleanup.devProcesses")(

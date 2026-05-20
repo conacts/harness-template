@@ -15,14 +15,12 @@ export type CreateSystemServiceOptions = {
 
 export function createSystemService(options: CreateSystemServiceOptions = {}): SystemService {
   const checkDatabase = options.checkDatabase ?? defaultCheckDatabase
-  const getHealthEffect = Effect.fn("api.system.service.health")(function* () {
-    const health: HealthResponse = {
+  const getHealthEffect = Effect.fn("api.system.service.health")(() =>
+    Effect.succeed({
       ok: true,
       service: "api",
-    }
-
-    return health
-  })
+    } satisfies HealthResponse)
+  )
   const getReadinessEffect = Effect.fn("api.system.service.readiness")(function* () {
     const database = yield* Effect.tryPromise({
       try: () => checkDatabase(),

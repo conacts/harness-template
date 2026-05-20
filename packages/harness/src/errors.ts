@@ -51,6 +51,23 @@ export class HarnessFileSystemError extends TaggedError("HarnessFileSystemError"
   }
 }
 
+export class HarnessConfigLoadError extends TaggedError("HarnessConfigLoadError")<{
+  cause: unknown
+  configPath: string | null
+  message: string
+}>() {
+  constructor(args: { cause: unknown; configPath: string | null }) {
+    super({
+      ...args,
+      message: [
+        "Loading harness config failed.",
+        ...(args.configPath ? [`Config: ${args.configPath}`] : []),
+        formatCause(args.cause),
+      ].join("\n"),
+    })
+  }
+}
+
 export class HarnessContextResolveError extends TaggedError("HarnessContextResolveError")<{
   cause: unknown
   message: string
@@ -188,6 +205,8 @@ export class HarnessProcessKillError extends TaggedError("HarnessProcessKillErro
 }
 
 export type CodexSetupError = CodexExampleConfigMissingError | HarnessFileSystemError
+
+export type HarnessConfigError = HarnessConfigLoadError
 
 export type HarnessSetupError = HarnessFileSystemError
 

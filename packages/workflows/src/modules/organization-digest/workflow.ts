@@ -41,13 +41,13 @@ async function collectOrganizationDigestContext(
 
 export const collectOrganizationDigestContextEffect = Effect.fn(
   "workflows.organizationDigest.collectContext"
-)(function* (input: OrganizationDigestWorkflowInput) {
-  return {
+)((input: OrganizationDigestWorkflowInput) =>
+  Effect.succeed({
     organizationsScanned: 0,
     requestedAt: input.requestedAt,
     trigger: input.trigger,
-  }
-})
+  })
+)
 
 async function completeOrganizationDigest(
   context: OrganizationDigestContext
@@ -58,15 +58,12 @@ async function completeOrganizationDigest(
 }
 
 export const completeOrganizationDigestEffect = Effect.fn("workflows.organizationDigest.complete")(
-  function* (context: OrganizationDigestContext) {
-    const result: OrganizationDigestWorkflowResult = {
+  (context: OrganizationDigestContext) =>
+    Effect.succeed({
       digestId: null,
       organizationsScanned: context.organizationsScanned,
       status: "completed",
-    }
-
-    return result
-  }
+    } satisfies OrganizationDigestWorkflowResult)
 )
 
 const parseOrganizationDigestWorkflowInputEffect = Effect.fn(

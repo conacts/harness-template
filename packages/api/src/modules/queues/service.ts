@@ -1,5 +1,4 @@
 import {
-  type CreateQueueEventDispatcherOptions,
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
   dispatchQueueEventEffect,

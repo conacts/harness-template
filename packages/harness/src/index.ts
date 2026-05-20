@@ -1,5 +1,10 @@
-export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
-export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
+export {
+  defineHarnessConfig,
+  loadHarnessConfig,
+  loadHarnessConfigEffect,
+  resolveHarnessConfig,
+} from "./config.js"
+export type { HarnessConfig, HarnessConfigEffect, ResolvedHarnessConfig } from "./config.js"
 export { setupCodexConfig, setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
 export type {
   CodexSetupEffect,
@@ -98,6 +103,7 @@ export {
   CodexExampleConfigMissingError,
   HarnessChildProcessError,
   HarnessCommandError,
+  HarnessConfigLoadError,
   HarnessDoctorCheckError,
   HarnessFileSystemError,
   HarnessContextResolveError,
@@ -112,6 +118,7 @@ export {
 } from "./errors.js"
 export type {
   CleanupDevProcessesError,
+  HarnessConfigError,
   CodexSetupError,
   HarnessDoctorError,
   HarnessCliError,

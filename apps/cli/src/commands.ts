@@ -13,9 +13,9 @@ import type {
 import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
 import { Effect } from "effect"
 
-import { createApiClient, type ApiClientResponse, type FetchLike } from "./api-client.js"
+import { createApiClient, type FetchLike } from "./api-client.js"
 import { createCliEnv, resolveApiBaseUrl } from "./env.js"
-import { ApiRequestConfigError, type ApiCommandError } from "./errors.js"
+import { ApiRequestConfigError } from "./errors.js"
 import { failure, success, type CliFailure, type CliResult } from "./output.js"
 
 export type CommandOptions = {

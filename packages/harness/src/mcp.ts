@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 
-import { Result, type Result as ResultType } from "better-result"
+import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import {
