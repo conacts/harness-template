@@ -2,7 +2,7 @@ import type { CreatedManagedApiKey, ManagedApiKey } from "@repo/auth/server"
 
 import type { ApiKeyManager } from "../commands.js"
 
-export function createApiKeyRecordFixture(overrides: Partial<ManagedApiKey> = {}): ManagedApiKey {
+function createApiKeyRecordFixture(overrides: Partial<ManagedApiKey> = {}): ManagedApiKey {
   return {
     configId: "org_test",
     createdAt: "2026-05-19T00:00:00.000Z",

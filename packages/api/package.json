@@ -28,6 +28,7 @@
     "@hono/zod-openapi": "^1.4.0",
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/queues": "workspace:*",
     "better-result": "^2.9.2",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.21",

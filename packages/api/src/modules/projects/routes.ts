@@ -19,10 +19,12 @@ import {
   projectResponseSchema,
   updateProjectRequestSchema,
 } from "./schemas.js"
+import type { ProjectEvents } from "./events.js"
 import { createProjectsService, type ProjectsService } from "./service.js"
 import { unwrapProjectResult } from "./route-errors.js"
 
 type CreateProjectRoutesOptions = {
+  events?: ProjectEvents
   service?: ProjectsService
   verifyApiKey: ApiKeyVerifier
 }
@@ -162,7 +164,11 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
   const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
     defaultHook: validationErrorHook,
   })
-  const service = options.service ?? createProjectsService()
+  const service =
+    options.service ??
+    createProjectsService({
+      events: options.events,
+    })
 
   app.openapi(
     {

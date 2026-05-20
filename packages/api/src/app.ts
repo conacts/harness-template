@@ -6,7 +6,11 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
 import { validationErrorHook } from "./middleware/validation.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
-import { createProjectRoutes, type ProjectsService } from "./modules/projects/index.js"
+import {
+  createProjectRoutes,
+  type ProjectEvents,
+  type ProjectsService,
+} from "./modules/projects/index.js"
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 
 export type { ReadinessCheck } from "./modules/system/index.js"
@@ -16,6 +20,7 @@ export type AuthRequestHandler = (request: Request) => Promise<Response> | Respo
 export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
+  projectEvents?: ProjectEvents
   projectsService?: ProjectsService
   verifyApiKey?: ApiKeyVerifier
 }
@@ -63,6 +68,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.route(
     "/projects",
     createProjectRoutes({
+      events: options.projectEvents,
       service: options.projectsService,
       verifyApiKey,
     })

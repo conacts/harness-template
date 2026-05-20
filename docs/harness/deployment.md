@@ -37,6 +37,10 @@ apps/api/src/server.ts       Vercel Hono entrypoint; default-exports the Hono ap
 apps/api/src/local-server.ts Local Node runner for pnpm dev and pnpm start.
 ```
 
+`apps/api/src/server.ts` wires API project events to Vercel Queues. The local
+Node runner keeps those event seams no-op by default so local worktree and e2e
+runs stay isolated from hosted queue credentials.
+
 Remote Turbo cache is linked from the repository root:
 
 ```bash
@@ -101,6 +105,8 @@ Provider values:
 
 ```txt
 BLOB_READ_WRITE_TOKEN
+VERCEL_QUEUE_API_TOKEN
+VERCEL_REGION
 RESEND_API_KEY
 RESEND_FROM
 STRIPE_SECRET_KEY
@@ -110,6 +116,13 @@ STRIPE_MCP_KEY
 
 `DATABASE_URL` should come from Neon for Preview and Production. Keep Neon out
 of Development unless doing an explicit cloud-parity check.
+
+Do not set `QUEUE_TOPIC_PREFIX` in Vercel project env unless the producer topic
+names and `vercel.json` consumer trigger topics are changed together.
+`VERCEL_QUEUE_API_TOKEN` is optional for local/manual provider access or
+non-Vercel runtimes; Vercel deployments should prefer platform auth. Vercel
+sets `VERCEL_REGION` automatically, but local polling tests may provide it
+explicitly.
 
 `BETTER_AUTH_SECRET` should be a strong random value with at least 32
 characters. Set it in Preview and Production. Keep it out of Development so the

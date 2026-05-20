@@ -20,12 +20,16 @@ debug in parallel without sharing mutable application state.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/next-config`: shared Next.js configuration defaults.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
+- `packages/queues`: Vercel Queues event envelope, topic, publisher, and
+  consumer helpers.
 - `packages/seo`: Next metadata and JSON-LD helpers.
 - `packages/storage`: Vercel Blob exports and storage environment contract.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
 - `packages/vitest-config`: shared Vitest config presets.
+- `knip.json`: unused-file, unused-export, and dependency hygiene checks.
 - `.oxlintrc.json`: root Oxlint configuration.
 - `lefthook.yml`: local git hook configuration.
 - `lint-staged.config.mjs`: staged-file formatting configuration.
@@ -57,6 +61,7 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 pnpm lint
+pnpm knip
 pnpm openapi:generate
 pnpm openapi:check
 pnpm format:staged

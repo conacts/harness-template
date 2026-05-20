@@ -1,0 +1,124 @@
+import { describe, expect, it, vi } from "vitest"
+
+import {
+  createApiQueueConsumer,
+  defaultQueueRetry,
+  defaultQueueVisibilityTimeoutSeconds,
+  maxQueueDeliveryAttempts,
+} from "./consumer.js"
+import type { ApiQueueEventDispatcher } from "./service.js"
+import type { QueueMessageMetadata, VercelQueueHandlerClient } from "@repo/queues"
+
+type QueueMessageHandler = Parameters<VercelQueueHandlerClient["handleCallback"]>[0]
+
+const metadata = {
+  consumerGroup: "project-events",
+  createdAt: new Date("2026-05-19T00:00:00.000Z"),
+  deliveryCount: 1,
+  expiresAt: new Date("2026-05-20T00:00:00.000Z"),
+  messageId: "msg_123",
+  region: "iad1",
+  topicName: "project-events",
+} satisfies QueueMessageMetadata
+
+describe("api queue consumer", () => {
+  it("wires the Vercel queue callback with API dispatcher defaults", async () => {
+    const dispatcher = createDispatcherStub()
+    const queueClient = createQueueClientStub()
+
+    const callback = createApiQueueConsumer({
+      dispatcher,
+      queueClient,
+    })
+
+    expect(callback).toBe(queueClient.callback)
+    expect(queueClient.handleCallback).toHaveBeenCalledWith(expect.any(Function), {
+      retry: defaultQueueRetry,
+      visibilityTimeoutSeconds: defaultQueueVisibilityTimeoutSeconds,
+    })
+
+    await queueClient.invoke(
+      {
+        id: "evt_00000000-0000-4000-8000-000000000000",
+        event: "project.created",
+        occurredAt: "2026-05-19T00:00:00.000Z",
+        payload: {
+          projectId: "project_123",
+        },
+        version: 1,
+      },
+      metadata
+    )
+
+    expect(dispatcher.dispatchQueueEvent).toHaveBeenCalledWith({
+      envelope: {
+        id: "evt_00000000-0000-4000-8000-000000000000",
+        event: "project.created",
+        occurredAt: "2026-05-19T00:00:00.000Z",
+        payload: {
+          projectId: "project_123",
+        },
+        version: 1,
+      },
+      metadata,
+      receivedAt: expect.any(Date),
+    })
+  })
+
+  it("acknowledges messages after the max delivery attempt", () => {
+    expect(
+      defaultQueueRetry(new Error("failed"), {
+        ...metadata,
+        deliveryCount: maxQueueDeliveryAttempts,
+      })
+    ).toEqual({
+      acknowledge: true,
+    })
+  })
+
+  it("uses bounded exponential retry delays before the max delivery attempt", () => {
+    expect(defaultQueueRetry(new Error("failed"), metadata)).toEqual({
+      afterSeconds: 10,
+    })
+  })
+})
+
+function createDispatcherStub(): ApiQueueEventDispatcher {
+  return {
+    dispatchQueueEvent: vi.fn<ApiQueueEventDispatcher["dispatchQueueEvent"]>(async (input) => ({
+      accepted: true,
+      event: input.envelope.event,
+      messageId: input.metadata.messageId,
+      topicName: input.metadata.topicName,
+    })),
+  }
+}
+
+function createQueueClientStub(): VercelQueueHandlerClient & {
+  callback: ReturnType<VercelQueueHandlerClient["handleCallback"]>
+  invoke: QueueMessageHandler
+} {
+  let capturedHandler: QueueMessageHandler | undefined
+  const callback = async () => new Response(null, { status: 204 })
+
+  return {
+    callback,
+    handleCallback: vi.fn<
+      (
+        handler: QueueMessageHandler,
+        options?: unknown
+      ) => ReturnType<VercelQueueHandlerClient["handleCallback"]>
+    >((handler) => {
+      capturedHandler = handler
+
+      return callback
+    }) as unknown as VercelQueueHandlerClient["handleCallback"],
+    invoke: async (message, callbackMetadata) => {
+      if (!capturedHandler) {
+        throw new Error("Expected handleCallback to capture a message handler.")
+      }
+
+      await capturedHandler(message, callbackMetadata)
+    },
+  }
+}

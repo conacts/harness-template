@@ -1,0 +1,165 @@
+# Queues
+
+This repository uses Vercel Queues as the internal async event primitive.
+
+The API owns both sides of the flow: product routes publish queue events, and
+Vercel invokes API-owned consumer functions. Frontend applications call the API;
+they do not publish directly to queues or hold queue credentials.
+
+Vercel Queues is not a public webhook relay. It is the right default for
+app-owned asynchronous work where the producer and consumer both live in our API
+deployment boundary. If an external provider needs to call us, model that as a
+normal authenticated API webhook endpoint first. If we later need
+queue-to-public-HTTP fanout, add that as an explicit provider-specific
+integration instead of hiding it inside the queue package.
+
+## Boundaries
+
+- `packages/queues` owns provider-facing Vercel Queues helpers: env validation,
+  topic naming, event envelopes, publisher helpers, callback consumer helpers,
+  and focused tests.
+- `packages/api/src/modules/queues` owns API handler registration and maps
+  module validation failures into queue event errors.
+- Feature modules own their business handlers. For example, project queue
+  handlers live in `packages/api/src/modules/projects/queues.ts`.
+- `apps/api/src/queues/*` owns Vercel consumer function entrypoints. These files
+  should stay thin and delegate to `@repo/api`.
+- `apps/api/vercel.json` owns push-mode consumer trigger wiring.
+
+Do not add a local queue service app. Vercel Queues local development uses the
+Vercel Queue Service and SDK callback wiring; it does not need a separate local
+daemon.
+
+Do not route external provider callbacks through Vercel Queues by default.
+Stripe, Resend, GitHub, Linear, or other provider webhooks should terminate at
+API routes that verify provider signatures and then publish internal queue
+events only after the inbound request has been accepted.
+
+## Event Envelope
+
+Vercel Queues transports a shared event envelope:
+
+```ts
+{
+  id: "evt_...",
+  event: "project.created",
+  version: 1,
+  occurredAt: "2026-05-19T00:00:00.000Z",
+  payload: {},
+}
+```
+
+The package validates this shape before publishing and before dispatching
+callbacks. Keep event names dot-delimited, lowercase, and action-oriented.
+
+## Topics
+
+The package defines stable topic names:
+
+```txt
+events
+project-events
+email-events
+```
+
+Vercel topic names must use letters, numbers, underscores, or hyphens. The
+package validates that contract before sending.
+
+Topic prefixes are explicit. Set `QUEUE_TOPIC_PREFIX` only when a deployment or
+manual test intentionally needs a prefixed topic name such as
+`preview-project-events`. Do not silently derive prefixes from worktree names:
+Vercel push-mode consumers are configured in `vercel.json`, so producer topic
+names and consumer trigger topics must stay aligned.
+
+## Publishing
+
+Use `publishQueueEvent` from `@repo/queues` for provider-facing sends:
+
+```ts
+await publishQueueEvent({
+  event: queueEventNames.project.created,
+  payload: {
+    projectId,
+  },
+})
+```
+
+The helper chooses a default topic from the event family, creates the envelope,
+validates send options, and delegates to `@vercel/queue`.
+
+Application code should usually stay one layer higher than this. Feature
+services publish through their module-local event seam, for example
+`ProjectEvents.publishProjectCreated`. The Vercel API entrypoint
+`apps/api/src/server.ts` wires that seam to Vercel Queues with
+`createQueueProjectEvents()`.
+
+The local Node runner `apps/api/src/local-server.ts` intentionally uses the
+default no-op project event publisher. Normal `pnpm dev`, `pnpm start`, and
+`pnpm test:e2e` runs should not require hosted queue credentials or publish
+remote queue messages. Use package/API unit tests for the contract, and use
+Vercel Development env only when explicitly testing hosted queue behavior.
+
+## Consuming
+
+Use the API module consumer wrapper for product handlers:
+
+```ts
+export const POST = createApiQueueConsumer()
+```
+
+The default consumer registers `createDefaultQueueHandlers()` and uses a bounded
+retry policy. Push-mode consumers are configured in `apps/api/vercel.json`:
+
+```json
+{
+  "functions": {
+    "src/queues/project-events.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "project-events"
+        }
+      ]
+    }
+  }
+}
+```
+
+Vercel Queue consumer functions are air-gapped from public HTTP traffic and are
+invoked by Vercel's internal queue infrastructure.
+
+## Environment
+
+`packages/queues/src/env.ts` validates optional provider values:
+
+```txt
+QUEUE_TOPIC_PREFIX
+VERCEL_QUEUE_API_TOKEN
+VERCEL_REGION
+VERCEL_DEPLOYMENT_ID
+```
+
+On Vercel, the SDK can use platform-provided region, deployment, and auth
+context. `VERCEL_QUEUE_API_TOKEN` is mainly for local/manual provider access or
+non-Vercel runtimes.
+
+## Local Development
+
+For local queue publishing against Vercel Queues, link the API project and pull
+Development env:
+
+```bash
+pnpm vercel:link:api
+pnpm vercel:env:pull:api
+```
+
+The normal harness dev process still starts only local application services:
+API, web, React Email preview, and Drizzle Studio. Queue callback behavior should
+be tested with package/API unit tests unless a workflow explicitly needs hosted
+provider access.
+
+## References
+
+- [Vercel Queues](https://vercel.com/docs/queues)
+- [Vercel Queues Quickstart](https://vercel.com/docs/queues/quickstart)
+- [Vercel Queues SDK](https://vercel.com/docs/queues/sdk)

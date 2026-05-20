@@ -69,7 +69,6 @@
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",
     "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
   },

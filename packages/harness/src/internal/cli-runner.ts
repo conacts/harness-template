@@ -32,13 +32,13 @@ export type HarnessCliOptions = {
   stdout: Writable
 }
 
-export type HarnessCliRunResult = {
+type HarnessCliRunResult = {
   exitCode: number
 }
 
 export type HarnessCliResult = ResultType<HarnessCliRunResult, HarnessCliError>
 
-export function usage(): string {
+function usage(): string {
   return (
     [
       "Usage: pnpm harness <command>",

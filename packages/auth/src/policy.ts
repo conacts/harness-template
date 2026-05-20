@@ -14,15 +14,12 @@ export {
   apiKeyPermissions,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
-  findApiKeyConfig,
 } from "./api-key-configs.js"
 
 export type {
-  ApiKeyConfig,
   ApiKeyConfigId,
   ApiKeyEnvironment,
   ApiKeyReferenceType,
-  ApiKeyRateLimitConfig,
   ApiPermissionSet,
 } from "./api-key-configs.js"
 

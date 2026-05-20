@@ -1,0 +1,82 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [".agents/**", "scrap/**"],
+  "ignoreBinaries": ["harness", "tsx", "vercel"],
+  "ignoreWorkspaces": ["packages/typescript-config"],
+  "workspaces": {
+    ".": {
+      "entry": ["harness.config.ts", "scripts/*.mjs", "turbo/generators/config.ts"],
+      "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"]
+    },
+    "apps/api": {
+      "entry": [
+        "src/server.ts",
+        "src/queues/**/*.ts",
+        "src/e2e/**/*.e2e.test.ts",
+        "src/e2e/testing/run-e2e.ts",
+        "vitest.e2e.config.ts"
+      ],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/cli": {
+      "entry": ["src/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"],
+      "ignoreDependencies": ["tsx"]
+    },
+    "apps/email": {
+      "ignoreDependencies": ["@repo/email", "next"]
+    },
+    "apps/studio": {
+      "ignoreDependencies": ["@repo/db"]
+    },
+    "apps/web": {
+      "entry": ["env.ts"],
+      "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
+      "ignoreDependencies": ["@tailwindcss/postcss"]
+    },
+    "packages/*": {
+      "entry": ["src/**/index.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/api": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/auth": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/db": {
+      "entry": ["drizzle.config.ts", "src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"],
+      "drizzle": false
+    },
+    "packages/deployment": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/harness": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/payments": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/queues": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/seo": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/storage": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/ui": {
+      "ignoreDependencies": ["lucide-react"]
+    }
+  }
+}

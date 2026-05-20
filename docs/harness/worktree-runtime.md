@@ -60,8 +60,9 @@ running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, React Email preview, and Studio
-through portless without the d3k wrapper. `pnpm dev:direct` starts the same
-services on deterministic direct loopback ports for fallback diagnostics.
+through portless without the d3k wrapper.
+`pnpm dev:direct` starts the same services on deterministic direct loopback
+ports for fallback diagnostics.
 
 Package-level `dev` scripts are intentionally service runners, not d3k
 wrappers. The root is the only place that owns d3k so Turbo does not start
@@ -104,7 +105,6 @@ The first implementation should support an existing Postgres host and derive:
 - Studio service name
 - Studio URL
 - Studio direct URL
-- webhook callback URL
 
 The canonical service names are service-first subdomains:
 
@@ -119,6 +119,11 @@ For example, `HARNESS_APP_URL` resolves to
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
+
+Provider-backed local services should follow
+[`provider-services.md`](./provider-services.md) so local process ownership,
+package boundaries, generated env, and portless routes stay consistent as new
+services are added.
 
 The root `pnpm dev` path starts the portless proxy with HTTPS on port `443`.
 If the machine cannot bind that port or trust the local certificate authority,

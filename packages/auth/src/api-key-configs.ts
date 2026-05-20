@@ -13,7 +13,7 @@ export const defaultApiKeyPermissions = {
   organization: ["read"],
 } satisfies ApiPermissionSet
 
-export type ApiKeyRateLimitConfig = {
+type ApiKeyRateLimitConfig = {
   enabled: true
   maxRequests: number
   timeWindow: number

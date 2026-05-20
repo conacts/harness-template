@@ -1,6 +1,7 @@
 import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
+import type { ProjectEvents } from "./events.js"
 import { createProjectsService, type ProjectServiceResult } from "./service.js"
 import type { ProjectServiceError } from "./errors.js"
 import {
@@ -19,7 +20,9 @@ const userActor = buildProjectUserActorContext()
 describe("projects service", () => {
   it("creates projects for the current organization", async () => {
     const { calls, repository } = createInMemoryProjectRepository()
+    const events = createProjectEventsStub()
     const service = createProjectsService({
+      events,
       getRepository: () => repository,
     })
 
@@ -49,6 +52,52 @@ describe("projects service", () => {
       slug: "control-plane",
     })
     expect(project.updatedAt).toBe(now.toISOString())
+    expect(events.publishProjectCreated).toHaveBeenCalledWith({
+      projectId: project.id,
+    })
+  })
+
+  it("does not publish project.created when project creation is rejected", async () => {
+    const { calls, repository } = createInMemoryProjectRepository()
+    const events = createProjectEventsStub()
+    const service = createProjectsService({
+      events,
+      getRepository: () => repository,
+    })
+
+    await expectProjectError(
+      service.createProject(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_other",
+        slug: "control-plane",
+      }),
+      "ProjectOrganizationForbiddenError"
+    )
+    expect(calls.createProject).toHaveLength(0)
+    expect(events.publishProjectCreated).not.toHaveBeenCalled()
+  })
+
+  it("fails loudly when project.created publishing fails after persistence", async () => {
+    const { calls, repository } = createInMemoryProjectRepository()
+    const publishError = new Error("queue unavailable")
+    const events = {
+      publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(async () => {
+        throw publishError
+      }),
+    }
+    const service = createProjectsService({
+      events,
+      getRepository: () => repository,
+    })
+
+    await expect(
+      service.createProject(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+    ).rejects.toBe(publishError)
+    expect(calls.createProject).toHaveLength(1)
   })
 
   it("lists only projects visible to the organization actor", async () => {
@@ -235,4 +284,10 @@ async function expectProjectError(
   }
 
   expect(result.error._tag).toBe(tag)
+}
+
+function createProjectEventsStub(): ProjectEvents {
+  return {
+    publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(),
+  }
 }

@@ -8,6 +8,7 @@ import {
   ProjectUpdateEmptyError,
   type ProjectServiceError,
 } from "./errors.js"
+import { createNoopProjectEvents, type ProjectEvents } from "./events.js"
 import type {
   CreateProjectRecordInput,
   ProjectRecord,
@@ -48,10 +49,12 @@ export type ProjectsService = {
 }
 
 export type CreateProjectsServiceOptions = {
+  events?: ProjectEvents
   getRepository?: () => Promise<ProjectRepository> | ProjectRepository
 }
 
 export function createProjectsService(options: CreateProjectsServiceOptions = {}): ProjectsService {
+  const events = options.events ?? createNoopProjectEvents()
   const getRepository = options.getRepository ?? createDefaultProjectRepository
 
   return {
@@ -70,6 +73,10 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
         organizationId: input.organizationId,
         slug: input.slug,
       } satisfies CreateProjectRecordInput)
+
+      await events.publishProjectCreated({
+        projectId: record.id,
+      })
 
       return Result.ok(serializeProject(record))
     },

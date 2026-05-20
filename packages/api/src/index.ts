@@ -2,13 +2,31 @@ export { app, createApiApp } from "./app.js"
 export { ApiError, apiErrorCodes, createApiErrorBody } from "./errors.js"
 export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-key-auth.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
-export { createProjectRoutes } from "./modules/projects/index.js"
+export {
+  createProjectRoutes,
+  createQueueProjectEvents,
+  publishProjectCreatedQueueEvent,
+} from "./modules/projects/index.js"
+export {
+  createApiQueueConsumer,
+  createApiQueueEventDispatcher,
+  createDefaultQueueHandlers,
+  defaultQueueRetry,
+  defaultQueueVisibilityTimeoutSeconds,
+  maxQueueDeliveryAttempts,
+} from "./modules/queues/index.js"
 export type { ApiErrorBody, ApiErrorCode, ApiErrorOptions } from "./errors.js"
 export type {
+  ProjectEvents,
   ProjectRepository,
   ProjectResponse,
   ProjectsService,
 } from "./modules/projects/index.js"
+export type {
+  ApiQueueEventDispatcher,
+  CreateApiQueueConsumerOptions,
+  CreateApiQueueEventDispatcherOptions,
+} from "./modules/queues/index.js"
 export type {
   ApiApp,
   AppType,

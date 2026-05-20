@@ -50,15 +50,6 @@ export function mergeEnvRecords(...records: EnvRecord[]): EnvRecord {
   return merged
 }
 
-export function redactEnvRecord(env: EnvRecord): EnvRecord {
-  return Object.fromEntries(
-    Object.entries(env).map(([key, value]) => [
-      key,
-      SECRET_KEY_PATTERN.test(key) ? "redacted" : redactUrl(value),
-    ])
-  )
-}
-
 export function redactUrl(value: string): string {
   try {
     const url = new URL(value)

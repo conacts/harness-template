@@ -22,10 +22,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 11. `docs/harness/email.md` before changing email templates or delivery code.
 12. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-13. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-14. `docs/harness/deployment.md` before changing Vercel deployment, project
+13. `docs/harness/provider-services.md` before adding provider-backed local
+    services.
+14. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+    or consumer behavior.
+15. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+16. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-15. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+17. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 
@@ -39,9 +43,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Never connect MCP servers to production databases. Postgres MCP access is
   local-worktree only and must use the harness-generated `DATABASE_URL`.
 - Use harness-generated portless URLs for local browser and API workflows.
-  Treat `HARNESS_APP_URL`, `HARNESS_API_URL`, `HARNESS_EMAIL_URL`, and
-  `HARNESS_STUDIO_URL` as the canonical service URLs. Direct loopback URLs are
-  fallback diagnostics, not the app contract.
+  Treat `HARNESS_APP_URL` and `HARNESS_API_URL` as canonical application service
+  URLs. Treat `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` as canonical local
+  tooling URLs. Direct loopback URLs are fallback diagnostics, not the app
+  contract.
 - Fail loudly when required local runtime state or environment variables are
   missing. Do not silently fall back to shared resources.
 - Use T3 Env for application and package environment contracts. Keep raw
@@ -74,6 +79,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   or Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
   `.oxlintrc.json` configuration.
+- Use Knip through `pnpm knip` when doing dependency, export, or dead-file
+  cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
+  documented false positives.
 - Use Oxfmt through `pnpm format` and `pnpm format:check`; keep formatter
   ignores centralized in the root `.oxfmtrc.json`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another

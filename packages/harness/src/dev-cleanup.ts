@@ -12,7 +12,7 @@ export type DevProcessMatch = {
   port?: number
 }
 
-export type CleanupDevProcessesResult = {
+type CleanupDevProcessesResult = {
   killed: DevProcessMatch[]
 }
 
@@ -63,18 +63,6 @@ export function cleanupHarnessDevProcesses(
   return Result.ok({
     killed: processes,
   })
-}
-
-export function cleanupHarnessDevProcessesOrThrow(
-  context: HarnessContext
-): CleanupDevProcessesResult {
-  const result = cleanupHarnessDevProcesses(context)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
 }
 
 export function findHarnessPortListenerProcesses(options: {

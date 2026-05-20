@@ -62,7 +62,7 @@ export type ProjectListResponse = OperationResponse<"listProjects", 200>
 
 export type DeleteProjectResponse = OperationResponse<"deleteProject", 200>
 
-export type ApiProbe<T> =
+type ApiProbe<T> =
   | {
       data: T
       ok: true

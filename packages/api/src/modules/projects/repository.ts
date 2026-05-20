@@ -4,7 +4,7 @@ import type { db as databaseClient } from "@repo/db/client"
 import { project } from "@repo/db/schema"
 
 export type ProjectRecord = InferSelectModel<typeof project>
-export type ProjectDatabase = typeof databaseClient
+type ProjectDatabase = typeof databaseClient
 
 export type CreateProjectRecordInput = {
   description?: string | null

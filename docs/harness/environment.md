@@ -36,6 +36,8 @@ Use T3 Env for typed environment variable contracts.
   Analytics configuration before analytics initialization.
 - `packages/payments/src/env.ts` validates optional Stripe configuration before
   payment workflows use it.
+- `packages/queues/src/env.ts` validates optional Vercel Queues configuration
+  before queue publishing, polling, or callback workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
@@ -57,6 +59,10 @@ Use T3 Env for typed environment variable contracts.
 - Package-level env examples are intentionally avoided for provider-backed
   packages. Packages own typed contracts; app examples show where runtime values
   belong.
+- Vercel Queues values also belong to the deployable app project that consumes
+  them. Do not set `QUEUE_TOPIC_PREFIX` unless producer and consumer topic
+  names are intentionally changed together. Only set `VERCEL_QUEUE_API_TOKEN`
+  when the SDK cannot use platform auth.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,
@@ -68,8 +74,9 @@ Use T3 Env for typed environment variable contracts.
 The harness generates both canonical portless URLs and deterministic direct
 loopback URLs:
 
-- `HARNESS_APP_URL`, `HARNESS_API_URL`, `HARNESS_EMAIL_URL`, and
-  `HARNESS_STUDIO_URL` are the canonical service URLs.
+- `HARNESS_APP_URL` and `HARNESS_API_URL` are the canonical application service
+  URLs.
+- `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` are canonical local tooling URLs.
 - `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`,
   `HARNESS_EMAIL_DIRECT_URL`, and `HARNESS_STUDIO_DIRECT_URL` point at direct
   `127.0.0.1:<port>` fallback targets.

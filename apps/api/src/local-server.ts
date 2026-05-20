@@ -1,8 +1,9 @@
 import { serve } from "@hono/node-server"
+import { createApiApp } from "@repo/api"
 
-import app from "./server.js"
 import { env } from "./env.js"
 
+const app = createApiApp()
 const directUrl = readRequiredLocalEnv("HARNESS_API_DIRECT_URL", env.HARNESS_API_DIRECT_URL)
 const port = Number(env.PORT ?? readRequiredLocalEnv("HARNESS_API_PORT", env.HARNESS_API_PORT))
 const hostname = env.HOST ?? new URL(directUrl).hostname
