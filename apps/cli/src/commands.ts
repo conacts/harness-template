@@ -410,7 +410,7 @@ async function requestApi<T>(
   })
 
   if (Result.isError(clientResult)) {
-    return clientResult
+    return Result.err(clientResult.error)
   }
 
   const client = clientResult.value

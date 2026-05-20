@@ -1,4 +1,5 @@
-import { Result, type Result as ResultType } from "better-result"
+import { type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import {
   ApiFetchError,
@@ -7,14 +8,25 @@ import {
   ApiResponseStatusError,
   type ApiClientError,
 } from "./errors.js"
+import { runPromiseEffectAsResult } from "./effect-result.js"
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
 export type ApiClient = {
   deleteJson<T>(path: string): Promise<ApiClientResult<T>>
+  deleteJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError>
   getJson<T>(path: string): Promise<ApiClientResult<T>>
+  getJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError>
   patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
+  patchJsonEffect<T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError>
   postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
+  postJsonEffect<T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError>
 }
 
 export type ApiClientResponse<T> = {
@@ -34,7 +46,10 @@ export function createApiClient(options: {
 
   return {
     deleteJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
+      return runPromiseEffectAsResult(this.deleteJsonEffect<T>(path))
+    },
+    deleteJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
+      return requestJsonEffect<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
         fetch: fetchImpl,
@@ -43,7 +58,10 @@ export function createApiClient(options: {
       })
     },
     getJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
+      return runPromiseEffectAsResult(this.getJsonEffect<T>(path))
+    },
+    getJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
+      return requestJsonEffect<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
         fetch: fetchImpl,
@@ -52,7 +70,13 @@ export function createApiClient(options: {
       })
     },
     patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
+      return runPromiseEffectAsResult(this.patchJsonEffect<T>(path, body))
+    },
+    patchJsonEffect<T>(
+      path: string,
+      body: unknown
+    ): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
+      return requestJsonEffect<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
         body,
@@ -62,7 +86,13 @@ export function createApiClient(options: {
       })
     },
     postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
+      return runPromiseEffectAsResult(this.postJsonEffect<T>(path, body))
+    },
+    postJsonEffect<T>(
+      path: string,
+      body: unknown
+    ): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
+      return requestJsonEffect<T>({
         apiKey: options.apiKey,
         baseUrl: options.baseUrl,
         body,
@@ -123,14 +153,14 @@ async function readResponseBody(response: Response): Promise<ResponseBody> {
   }
 }
 
-async function requestJson<T>(options: {
+const requestJsonEffect = Effect.fn("cli.apiClient.requestJson")(function* <T>(options: {
   apiKey?: string
   baseUrl: string
   body?: unknown
   fetch: FetchLike
   method: "DELETE" | "GET" | "PATCH" | "POST"
   path: string
-}): Promise<ApiClientResult<T>> {
+}) {
   const target = buildApiUrl(options.baseUrl, options.path)
   const headers = new Headers({
     accept: "application/json",
@@ -149,7 +179,7 @@ async function requestJson<T>(options: {
     init.body = JSON.stringify(options.body)
   }
 
-  const responseResult = await Result.tryPromise({
+  const response = yield* Effect.tryPromise({
     try: () => options.fetch(target, init),
     catch: (cause) =>
       new ApiFetchError({
@@ -158,13 +188,7 @@ async function requestJson<T>(options: {
         target,
       }),
   })
-
-  if (Result.isError(responseResult)) {
-    return responseResult
-  }
-
-  const response = responseResult.value
-  const bodyResult = await Result.tryPromise({
+  const body = yield* Effect.tryPromise({
     try: () => readResponseBody(response),
     catch: (cause) =>
       new ApiResponseReadError({
@@ -174,14 +198,8 @@ async function requestJson<T>(options: {
       }),
   })
 
-  if (Result.isError(bodyResult)) {
-    return bodyResult
-  }
-
-  const body = bodyResult.value
-
   if (response.ok && !body.ok) {
-    return Result.err(
+    return yield* Effect.fail(
       new ApiInvalidJsonResponseError({
         body: body.body,
         message: "Invalid JSON response.",
@@ -192,7 +210,7 @@ async function requestJson<T>(options: {
   }
 
   if (!response.ok) {
-    return Result.err(
+    return yield* Effect.fail(
       new ApiResponseStatusError({
         body: body.body,
         message: "Request failed.",
@@ -202,9 +220,9 @@ async function requestJson<T>(options: {
     )
   }
 
-  return Result.ok({
+  return {
     data: body.body as T,
     status: response.status,
     target,
-  })
-}
+  }
+})

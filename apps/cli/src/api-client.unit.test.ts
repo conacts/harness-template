@@ -1,5 +1,6 @@
+import { assert, describe, expect, it } from "@effect/vitest"
 import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { Effect } from "effect"
 
 import {
   buildApiUrl,
@@ -24,41 +25,43 @@ describe("buildApiUrl", () => {
 })
 
 describe("createApiClient", () => {
-  it("returns JSON responses with request metadata", async () => {
-    let requestInit: RequestInit | undefined
-    const fetch = async (_input: string | URL | Request, init?: RequestInit) => {
-      requestInit = init
+  it.effect("returns JSON responses with request metadata", () =>
+    Effect.gen(function* () {
+      let requestInit: RequestInit | undefined
+      const fetch = async (_input: string | URL | Request, init?: RequestInit) => {
+        requestInit = init
 
-      return Response.json(
-        {
+        return Response.json(
+          {
+            ok: true,
+          },
+          {
+            status: 200,
+          }
+        )
+      }
+      const client = createApiClient({
+        apiKey: "test-key",
+        baseUrl: "https://api.example.test",
+        fetch,
+      })
+
+      const response = yield* client.getJsonEffect<{ ok: true }>("/health")
+
+      assert.deepStrictEqual(response, {
+        data: {
           ok: true,
         },
-        {
-          status: 200,
-        }
-      )
-    }
-    const client = createApiClient({
-      apiKey: "test-key",
-      baseUrl: "https://api.example.test",
-      fetch,
+        status: 200,
+        target: "https://api.example.test/health",
+      })
+
+      const headers = requestInit?.headers
+
+      expect(headers).toBeInstanceOf(Headers)
+      expect((headers as Headers).get("x-api-key")).toBe("test-key")
     })
-
-    const response = await unwrapOk(client.getJson<{ ok: true }>("/health"))
-
-    expect(response).toEqual({
-      data: {
-        ok: true,
-      },
-      status: 200,
-      target: "https://api.example.test/health",
-    })
-
-    const headers = requestInit?.headers
-
-    expect(headers).toBeInstanceOf(Headers)
-    expect((headers as Headers).get("x-api-key")).toBe("test-key")
-  })
+  )
 
   it("sends JSON bodies for write requests", async () => {
     const requests: Array<{
