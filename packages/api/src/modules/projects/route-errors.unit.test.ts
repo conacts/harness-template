@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest"
 import { ApiError } from "../../errors.js"
 
 import {
+  ProjectEventPublishError,
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
   ProjectOrganizationRequiredError,
+  ProjectRepositoryError,
   ProjectUpdateEmptyError,
   type ProjectServiceError,
 } from "./errors.js"
@@ -14,6 +16,15 @@ import { toProjectApiError, unwrapProjectResult } from "./route-errors.js"
 
 describe("project route errors", () => {
   it.each([
+    {
+      domainError: new ProjectEventPublishError({ cause: new Error("queue unavailable") }),
+      expected: {
+        code: "PROJECT_EVENT_PUBLISH_FAILED",
+        message: "Project event publishing failed.",
+        status: 500,
+      },
+      tag: "ProjectEventPublishError",
+    },
     {
       domainError: new ProjectNotFoundError({ projectId: "project_123" }),
       expected: {
@@ -44,6 +55,18 @@ describe("project route errors", () => {
         status: 403,
       },
       tag: "ProjectOrganizationRequiredError",
+    },
+    {
+      domainError: new ProjectRepositoryError({
+        cause: new Error("database unavailable"),
+        operation: "listProjects",
+      }),
+      expected: {
+        code: "PROJECT_REPOSITORY_FAILED",
+        message: "Project repository operation failed: listProjects.",
+        status: 500,
+      },
+      tag: "ProjectRepositoryError",
     },
     {
       domainError: new ProjectUpdateEmptyError(),

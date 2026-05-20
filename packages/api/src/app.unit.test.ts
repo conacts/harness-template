@@ -1,5 +1,6 @@
 import type { ApiActorContext } from "@repo/auth"
 import { Result } from "better-result"
+import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
@@ -7,6 +8,8 @@ import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import {
   ProjectNotFoundError,
   type ProjectResponse,
+  type ProjectServiceEffect,
+  type ProjectServiceResult,
   type ProjectsService,
 } from "./modules/projects/index.js"
 
@@ -238,22 +241,62 @@ describe("api app", () => {
 })
 
 function createProjectsServiceStub(overrides: Partial<ProjectsService> = {}): ProjectsService {
-  return {
-    createProject: vi.fn<ProjectsService["createProject"]>(async () => Result.ok(projectResponse)),
-    deleteProject: vi.fn<ProjectsService["deleteProject"]>(async () =>
+  const createProject =
+    overrides.createProject ??
+    vi.fn<ProjectsService["createProject"]>(async () => Result.ok(projectResponse))
+  const deleteProject =
+    overrides.deleteProject ??
+    vi.fn<ProjectsService["deleteProject"]>(async () =>
       Result.ok({
         deleted: true,
         projectId: "project_123",
       })
-    ),
-    getProject: vi.fn<ProjectsService["getProject"]>(async () => Result.ok(projectResponse)),
-    listProjects: vi.fn<ProjectsService["listProjects"]>(async () =>
+    )
+  const getProject =
+    overrides.getProject ??
+    vi.fn<ProjectsService["getProject"]>(async () => Result.ok(projectResponse))
+  const listProjects =
+    overrides.listProjects ??
+    vi.fn<ProjectsService["listProjects"]>(async () =>
       Result.ok({
         projects: [projectResponse],
         total: 1,
       })
-    ),
-    updateProject: vi.fn<ProjectsService["updateProject"]>(async () => Result.ok(projectResponse)),
-    ...overrides,
+    )
+  const updateProject =
+    overrides.updateProject ??
+    vi.fn<ProjectsService["updateProject"]>(async () => Result.ok(projectResponse))
+
+  return {
+    createProject,
+    createProjectEffect:
+      overrides.createProjectEffect ??
+      ((actor, input) => projectResultToEffect(createProject(actor, input))),
+    deleteProject,
+    deleteProjectEffect:
+      overrides.deleteProjectEffect ??
+      ((actor, input) => projectResultToEffect(deleteProject(actor, input))),
+    getProject,
+    getProjectEffect:
+      overrides.getProjectEffect ??
+      ((actor, input) => projectResultToEffect(getProject(actor, input))),
+    listProjects,
+    listProjectsEffect:
+      overrides.listProjectsEffect ??
+      ((actor, input) => projectResultToEffect(listProjects(actor, input))),
+    updateProject,
+    updateProjectEffect:
+      overrides.updateProjectEffect ??
+      ((actor, input) => projectResultToEffect(updateProject(actor, input))),
   }
+}
+
+function projectResultToEffect<T>(
+  promise: Promise<ProjectServiceResult<T>>
+): ProjectServiceEffect<T> {
+  return Effect.promise(() => promise).pipe(
+    Effect.flatMap((result) =>
+      Result.isError(result) ? Effect.fail(result.error) : Effect.succeed(result.value)
+    )
+  )
 }

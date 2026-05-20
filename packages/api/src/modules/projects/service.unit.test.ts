@@ -1,9 +1,11 @@
+import { assert, describe, expect, it } from "@effect/vitest"
 import { Result } from "better-result"
-import { describe, expect, it, vi } from "vitest"
+import { Effect } from "effect"
+import { vi } from "vitest"
 
 import type { ProjectEvents } from "./events.js"
 import { createProjectsService, type ProjectServiceResult } from "./service.js"
-import type { ProjectServiceError } from "./errors.js"
+import { ProjectEventPublishError, type ProjectServiceError } from "./errors.js"
 import {
   buildProjectActorContext,
   buildProjectRecord,
@@ -57,6 +59,38 @@ describe("projects service", () => {
     })
   })
 
+  it.effect("creates projects through the Effect service API", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const events = createProjectEventsStub()
+      const service = createProjectsService({
+        events,
+        getRepository: () => repository,
+      })
+
+      const project = yield* service.createProjectEffect(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+      const createdProjectInput = calls.createProject[0]
+
+      if (!createdProjectInput) {
+        return yield* Effect.die(new Error("Expected project creation to be recorded."))
+      }
+
+      assert.deepStrictEqual(project, {
+        createdAt: now.toISOString(),
+        description: null,
+        id: createdProjectInput.id,
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+        updatedAt: now.toISOString(),
+      })
+    })
+  )
+
   it("does not publish project.created when project creation is rejected", async () => {
     const { calls, repository } = createInMemoryProjectRepository()
     const events = createProjectEventsStub()
@@ -80,23 +114,31 @@ describe("projects service", () => {
   it("fails loudly when project.created publishing fails after persistence", async () => {
     const { calls, repository } = createInMemoryProjectRepository()
     const publishError = new Error("queue unavailable")
+    const publishProjectCreated = vi.fn<ProjectEvents["publishProjectCreated"]>(async () => {
+      throw publishError
+    })
     const events = {
-      publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(async () => {
-        throw publishError
-      }),
-    }
+      publishProjectCreated,
+      publishProjectCreatedEffect: vi.fn<ProjectEvents["publishProjectCreatedEffect"]>((input) =>
+        Effect.tryPromise({
+          try: () => publishProjectCreated(input),
+          catch: (cause) => new ProjectEventPublishError({ cause }),
+        })
+      ),
+    } satisfies ProjectEvents
     const service = createProjectsService({
       events,
       getRepository: () => repository,
     })
 
-    await expect(
+    await expectProjectError(
       service.createProject(organizationActor, {
         name: "Control Plane",
         organizationId: "org_123",
         slug: "control-plane",
-      })
-    ).rejects.toBe(publishError)
+      }),
+      "ProjectEventPublishError"
+    )
     expect(calls.createProject).toHaveLength(1)
   })
 
@@ -287,7 +329,15 @@ async function expectProjectError(
 }
 
 function createProjectEventsStub(): ProjectEvents {
+  const publishProjectCreated = vi.fn<ProjectEvents["publishProjectCreated"]>(async () => undefined)
+
   return {
-    publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(),
+    publishProjectCreated,
+    publishProjectCreatedEffect: vi.fn<ProjectEvents["publishProjectCreatedEffect"]>((input) =>
+      Effect.tryPromise({
+        try: () => publishProjectCreated(input),
+        catch: (cause) => new ProjectEventPublishError({ cause }),
+      })
+    ),
   }
 }

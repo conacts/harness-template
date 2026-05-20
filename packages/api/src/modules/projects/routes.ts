@@ -21,7 +21,7 @@ import {
 } from "./schemas.js"
 import type { ProjectEvents } from "./events.js"
 import { createProjectsService, type ProjectsService } from "./service.js"
-import { unwrapProjectResult } from "./route-errors.js"
+import { runProjectRouteEffect } from "./route-errors.js"
 
 type CreateProjectRoutesOptions = {
   events?: ProjectEvents
@@ -180,9 +180,11 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
     },
     async (c) => {
       const query = c.req.valid("query")
-      const result = await service.listProjects(getApiActor(c), query)
 
-      return c.json(unwrapProjectResult(result), 200)
+      return c.json(
+        await runProjectRouteEffect(service.listProjectsEffect(getApiActor(c), query)),
+        200
+      )
     }
   )
 
@@ -196,9 +198,11 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
     },
     async (c) => {
       const body = c.req.valid("json")
-      const result = await service.createProject(getApiActor(c), body)
 
-      return c.json(unwrapProjectResult(result), 201)
+      return c.json(
+        await runProjectRouteEffect(service.createProjectEffect(getApiActor(c), body)),
+        201
+      )
     }
   )
 
@@ -212,11 +216,15 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
     },
     async (c) => {
       const { projectId } = c.req.valid("param")
-      const result = await service.getProject(getApiActor(c), {
-        projectId,
-      })
 
-      return c.json(unwrapProjectResult(result), 200)
+      return c.json(
+        await runProjectRouteEffect(
+          service.getProjectEffect(getApiActor(c), {
+            projectId,
+          })
+        ),
+        200
+      )
     }
   )
 
@@ -230,12 +238,16 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
     },
     async (c) => {
       const { projectId } = c.req.valid("param")
-      const result = await service.updateProject(getApiActor(c), {
-        projectId,
-        values: c.req.valid("json"),
-      })
 
-      return c.json(unwrapProjectResult(result), 200)
+      return c.json(
+        await runProjectRouteEffect(
+          service.updateProjectEffect(getApiActor(c), {
+            projectId,
+            values: c.req.valid("json"),
+          })
+        ),
+        200
+      )
     }
   )
 
@@ -249,11 +261,15 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
     },
     async (c) => {
       const { projectId } = c.req.valid("param")
-      const result = await service.deleteProject(getApiActor(c), {
-        projectId,
-      })
 
-      return c.json(unwrapProjectResult(result), 200)
+      return c.json(
+        await runProjectRouteEffect(
+          service.deleteProjectEffect(getApiActor(c), {
+            projectId,
+          })
+        ),
+        200
+      )
     }
   )
 

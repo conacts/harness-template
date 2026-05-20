@@ -50,8 +50,35 @@ export class ProjectUpdateEmptyError extends TaggedError("ProjectUpdateEmptyErro
   }
 }
 
+export class ProjectRepositoryError extends TaggedError("ProjectRepositoryError")<{
+  cause: unknown
+  message: string
+  operation: string
+}>() {
+  constructor(args: { cause: unknown; operation: string }) {
+    super({
+      ...args,
+      message: `Project repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class ProjectEventPublishError extends TaggedError("ProjectEventPublishError")<{
+  cause: unknown
+  message: string
+}>() {
+  constructor(args: { cause: unknown }) {
+    super({
+      ...args,
+      message: "Project event publishing failed.",
+    })
+  }
+}
+
 export type ProjectServiceError =
+  | ProjectEventPublishError
   | ProjectNotFoundError
   | ProjectOrganizationForbiddenError
   | ProjectOrganizationRequiredError
+  | ProjectRepositoryError
   | ProjectUpdateEmptyError
