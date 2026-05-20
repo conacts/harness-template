@@ -5,6 +5,10 @@ deployment second. Local agent work should keep using `pnpm runtime:setup` and
 the machine-local Postgres harness. Vercel projects own Preview and Production
 provider configuration.
 
+Use [`../production-checklist.md`](../production-checklist.md) before launch to
+review operational excellence, security, reliability, performance, and cost
+readiness.
+
 ## Projects
 
 Create one Vercel project per deployable app:
@@ -47,6 +51,10 @@ Remote Turbo cache is linked from the repository root:
 turbo login
 turbo link
 ```
+
+If Turbo reports remote cache write-permission warnings, verify the active
+Vercel team role has Remote Cache Artifact write access or configure the correct
+`TURBO_TOKEN` for the team before treating it as a repository issue.
 
 ## GitHub
 

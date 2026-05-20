@@ -36,6 +36,8 @@ debug in parallel without sharing mutable application state.
 - `.agents/skills`: repository-pinned agent skills.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions.
+- `docs/production-checklist.md`: production launch checklist adapted from
+  Vercel's guidance.
 - `scrap`: gitignored reference clone and experiment area.
 
 ## Commands
