@@ -32,3 +32,5 @@ export const readinessResponseSchema = z
   .openapi("ReadinessResponse")
 
 export type ReadinessCheck = z.infer<typeof readinessDependencySchema>
+export type HealthResponse = z.infer<typeof healthResponseSchema>
+export type ReadinessResponse = z.infer<typeof readinessResponseSchema>

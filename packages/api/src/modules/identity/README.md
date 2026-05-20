@@ -14,3 +14,7 @@ The module currently exposes:
 
 - `GET /identity`: Better Auth identity metadata.
 - `GET /identity/api-key/context`: normalized context for any valid API key.
+
+This module intentionally has no repository layer or integration test suite.
+Persistence belongs to Better Auth through `packages/auth`; this API module owns
+only the agent-facing HTTP boundary and its metadata contract.

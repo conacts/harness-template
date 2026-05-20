@@ -1,0 +1,63 @@
+import { apiKey } from "@better-auth/api-key"
+import { drizzleAdapter } from "@better-auth/drizzle-adapter"
+import { db } from "@repo/db/client"
+import * as schema from "@repo/db/schema"
+import { betterAuth } from "better-auth"
+import { admin } from "better-auth/plugins/admin"
+import { organization } from "better-auth/plugins/organization"
+
+import { organizationAccessControl, organizationRoles } from "./access-control.js"
+import { env } from "./env.js"
+import { apiKeyConfigs } from "./policy.js"
+
+export const auth = betterAuth({
+  appName: "Harness Template",
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema,
+  }),
+  experimental: {
+    joins: true,
+  },
+  plugins: [
+    organization({
+      ac: organizationAccessControl,
+      roles: organizationRoles,
+      async sendInvitationEmail() {
+        // Email transport is intentionally app-specific and not part of the template yet.
+      },
+    }),
+    admin(),
+    apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),
+  ],
+})
+
+export type Auth = typeof auth
+export type AuthSession = typeof auth.$Infer.Session
+
+function createBetterAuthApiKeyConfig(config: (typeof apiKeyConfigs)[number]) {
+  const baseConfig = {
+    configId: config.configId,
+    defaultPrefix: config.prefix,
+    enableMetadata: true,
+    permissions: {
+      defaultPermissions: config.defaultPermissions,
+    },
+    rateLimit: config.rateLimit,
+    references: config.referenceType,
+    requireName: true,
+  }
+
+  if (!("keyExpirationSeconds" in config)) {
+    return baseConfig
+  }
+
+  return {
+    ...baseConfig,
+    keyExpiration: {
+      defaultExpiresIn: config.keyExpirationSeconds,
+    },
+  }
+}

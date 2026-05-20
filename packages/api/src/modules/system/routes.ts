@@ -3,9 +3,11 @@ import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import { jsonResponse } from "../../openapi.js"
 
 import { healthResponseSchema, readinessResponseSchema, type ReadinessCheck } from "./schemas.js"
+import { createSystemService, type SystemService } from "./service.js"
 
 export type CreateSystemRoutesOptions = {
   checkDatabase?: () => Promise<ReadinessCheck>
+  service?: SystemService
 }
 
 const healthRoute = createRoute({
@@ -35,69 +37,20 @@ const readinessRoute = createRoute({
 })
 
 export function createSystemRoutes(options: CreateSystemRoutesOptions = {}) {
-  const checkDatabase = options.checkDatabase ?? defaultCheckDatabase
+  const service =
+    options.service ??
+    createSystemService({
+      checkDatabase: options.checkDatabase,
+    })
   const app = new OpenAPIHono()
 
-  app.openapi(healthRoute, (c) =>
-    c.json(
-      {
-        ok: true,
-        service: "api",
-      },
-      200
-    )
-  )
+  app.openapi(healthRoute, (c) => c.json(service.getHealth(), 200))
 
   app.openapi(readinessRoute, async (c) => {
-    try {
-      const database = await checkDatabase()
+    const readiness = await service.getReadiness()
 
-      if (!database.ok) {
-        return c.json(
-          {
-            database,
-            ok: false,
-          },
-          503
-        )
-      }
-
-      return c.json(
-        {
-          database,
-          ok: true,
-        },
-        200
-      )
-    } catch (error) {
-      return c.json(
-        {
-          database: {
-            error: getErrorMessage(error),
-            ok: false,
-          },
-          ok: false,
-        },
-        503
-      )
-    }
+    return c.json(readiness, readiness.ok ? 200 : 503)
   })
 
   return app
-}
-
-async function defaultCheckDatabase(): Promise<ReadinessCheck> {
-  const { pool } = await import("@repo/db/client")
-
-  await pool.query("select 1")
-
-  return { ok: true }
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return "Unknown readiness error."
 }

@@ -11,9 +11,11 @@ import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
 import { apiActorContextResponseSchema, identityOverviewResponseSchema } from "./schemas.js"
+import { createIdentityService, type IdentityService } from "./service.js"
 
 type CreateIdentityRoutesOptions = {
   authBasePath: string
+  service?: IdentityService
   verifyApiKey: ApiKeyVerifier
 }
 
@@ -46,30 +48,16 @@ const apiKeyContextRoute = createRoute({
 })
 
 export function createIdentityRoutes(options: CreateIdentityRoutesOptions) {
+  const service =
+    options.service ??
+    createIdentityService({
+      authBasePath: options.authBasePath,
+    })
   const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
     defaultHook: validationErrorHook,
   })
 
-  app.openapi(identityOverviewRoute, (c) =>
-    c.json(
-      {
-        authBasePath: options.authBasePath,
-        module: "identity",
-        provider: "better-auth",
-        resources: [
-          "user",
-          "account",
-          "session",
-          "verification",
-          "organization",
-          "member",
-          "invitation",
-          "apikey",
-        ],
-      },
-      200
-    )
-  )
+  app.openapi(identityOverviewRoute, (c) => c.json(service.getOverview(), 200))
 
   app.openapi(
     {

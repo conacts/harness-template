@@ -1,5 +1,7 @@
 import { z } from "@hono/zod-openapi"
 
+import { identityResources } from "./service.js"
+
 export const apiPermissionSetSchema = z
   .record(z.string(), z.array(z.string()))
   .openapi("ApiPermissionSet", {
@@ -30,18 +32,7 @@ export const apiActorContextResponseSchema = z
   })
   .openapi("ApiActorContextResponse")
 
-export const identityResourceSchema = z
-  .enum([
-    "user",
-    "account",
-    "session",
-    "verification",
-    "organization",
-    "member",
-    "invitation",
-    "apikey",
-  ])
-  .openapi("IdentityResource")
+export const identityResourceSchema = z.enum(identityResources).openapi("IdentityResource")
 
 export const identityOverviewResponseSchema = z
   .object({

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  apiKeyConfigDefinitions,
   apiKeyConfigs,
   apiKeyConfigIds,
+  apiKeyEnvironments,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
   isApiKeyConfigId,
@@ -26,6 +28,7 @@ describe("auth policy", () => {
   })
 
   it("derives policy helpers from canonical api key config definitions", () => {
+    expect(apiKeyConfigs).toEqual(Object.values(apiKeyConfigDefinitions))
     expect(
       apiKeyConfigs.map((config) => ({
         configId: config.configId,
@@ -55,6 +58,20 @@ describe("auth policy", () => {
     ])
   })
 
+  it("keeps config ids, prefixes, and environments aligned", () => {
+    const configIds = apiKeyConfigs.map((config) => config.configId)
+
+    expect(new Set(configIds).size).toBe(configIds.length)
+    expect(Object.values(apiKeyConfigIds)).toEqual(configIds)
+    expect(Object.keys(apiKeyPrefixes)).toEqual(configIds)
+    expect(Object.keys(apiKeyEnvironments)).toEqual(configIds)
+
+    for (const config of apiKeyConfigs) {
+      expect(apiKeyPrefixes[config.configId]).toBe(config.prefix)
+      expect(apiKeyEnvironments[config.configId]).toBe(config.environment)
+    }
+  })
+
   it("maps api key configs to runtime environments", () => {
     expect(resolveApiKeyEnvironment("org_live")).toBe("live")
     expect(resolveApiKeyEnvironment("org_test")).toBe("test")
@@ -81,6 +98,9 @@ describe("auth policy", () => {
     expect(resolveApiKeyConfigIdFromKey("org_test_secret")).toBe("org_test")
     expect(resolveApiKeyConfigIdFromKey("usr_dev_secret")).toBe("user_dev")
     expect(resolveApiKeyConfigIdFromKey("unknown_secret")).toBeNull()
+    expect(resolveApiKeyConfigIdFromKey("org_live")).toBeNull()
+    expect(resolveApiKeyConfigIdFromKey("org_test")).toBeNull()
+    expect(resolveApiKeyConfigIdFromKey("usr_dev")).toBeNull()
   })
 
   it("starts API keys with narrow read permissions", () => {

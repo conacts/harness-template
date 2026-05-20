@@ -1,5 +1,6 @@
 export { createApiActorContext, hasApiPermission } from "./context.js"
 export { AuthError, authErrorCodes } from "./errors.js"
+export { isApiPermissionSet, normalizeApiPermissionSet } from "./permission-set.js"
 export {
   apiKeyConfigDefinitions,
   apiKeyConfigIds,
