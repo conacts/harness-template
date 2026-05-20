@@ -83,10 +83,11 @@
           },
           "workflowRunId": {
             "type": "string",
+            "minLength": 1,
             "example": "run_123"
           }
         },
-        "required": ["job", "ok", "status"]
+        "required": ["job", "ok", "status", "workflowRunId"]
       },
       "ErrorResponse": {
         "type": "object",

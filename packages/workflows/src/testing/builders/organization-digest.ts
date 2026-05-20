@@ -1,4 +1,4 @@
-import { buildOrganizationDigestWorkflowInput } from "../factories/workflows.js"
+import { buildOrganizationDigestWorkflowInput } from "../factories/organization-digest.js"
 import type { OrganizationDigestWorkflowInputRecord } from "../types.js"
 
 export type OrganizationDigestWorkflowInputBuilder = {

@@ -99,10 +99,13 @@ resume, retry, sleep, and keep durable event state. Use it for steps like:
 
 Keep workflow step inputs and outputs serializable and schema-validated.
 
-`packages/workflows` owns workflow definitions and starter helpers. API routes
-should call a small starter interface rather than importing `workflow/api`
-directly throughout the route layer. `apps/api` wires the real starter into the
-Hono app composition root.
+`packages/workflows` owns workflow definitions and starter helpers. Each
+workflow belongs in `packages/workflows/src/modules/<workflow-name>/`, with
+`schemas.ts` for input/result contracts, `workflow.ts` for `"use workflow"` and
+`"use step"` functions, and `service.ts` for the starter that calls
+`workflow/api`. API routes should call a small starter interface rather than
+importing `workflow/api` directly throughout the route layer. `apps/api` wires
+the real starter into the Hono app composition root.
 
 The API app uses Nitro with `workflow/nitro` so Hono routes and Workflow DevKit
 directives compile together. Keep `apps/api/nitro.config.ts` small and route all

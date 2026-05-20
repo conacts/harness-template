@@ -1,15 +1,10 @@
-export type OrganizationDigestWorkflowTrigger = "cron" | "manual"
-
-export type OrganizationDigestWorkflowInput = {
-  readonly requestedAt: string
-  readonly trigger: OrganizationDigestWorkflowTrigger
-}
-
-export type OrganizationDigestWorkflowResult = {
-  readonly digestId: string | null
-  readonly organizationsScanned: number
-  readonly status: "completed"
-}
+import {
+  organizationDigestWorkflowInputSchema,
+  organizationDigestWorkflowResultSchema,
+  type OrganizationDigestWorkflowInput,
+  type OrganizationDigestWorkflowResult,
+  type OrganizationDigestWorkflowTrigger,
+} from "./schemas.js"
 
 type OrganizationDigestContext = {
   readonly organizationsScanned: number
@@ -22,9 +17,11 @@ export async function organizationDigestWorkflow(
 ): Promise<OrganizationDigestWorkflowResult> {
   "use workflow"
 
-  const context = await collectOrganizationDigestContext(input)
+  const workflowInput = organizationDigestWorkflowInputSchema.parse(input)
+  const context = await collectOrganizationDigestContext(workflowInput)
+  const result = await completeOrganizationDigest(context)
 
-  return completeOrganizationDigest(context)
+  return organizationDigestWorkflowResultSchema.parse(result)
 }
 
 async function collectOrganizationDigestContext(

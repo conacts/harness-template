@@ -11,7 +11,7 @@ export const cronJobResponseSchema = z
     status: z.literal("started").openapi({
       example: "started",
     }),
-    workflowRunId: z.string().optional().openapi({
+    workflowRunId: z.string().min(1).openapi({
       example: "run_123",
     }),
   })

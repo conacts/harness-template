@@ -1,2 +1,2 @@
-export * from "./organization-digest.js"
+export * from "./modules/organization-digest/index.js"
 export * from "./service.js"

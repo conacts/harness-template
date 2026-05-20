@@ -12,9 +12,9 @@ import {
 } from "./service.js"
 
 export type CreateCronRoutesOptions = {
-  cronSecret?: string
-  service?: CronService
-  workflows?: OrganizationDigestWorkflowStarter
+  readonly cronSecret?: string
+  readonly service?: CronService
+  readonly workflows?: OrganizationDigestWorkflowStarter
 }
 
 const organizationDigestRoute = createRoute({
@@ -50,7 +50,10 @@ export function createCronRoutes(options: CreateCronRoutesOptions = {}) {
   return app
 }
 
-function assertCronAuthorized(options: { authorization: string | undefined; cronSecret?: string }) {
+function assertCronAuthorized(options: {
+  readonly authorization: string | undefined
+  readonly cronSecret?: string
+}) {
   if (!options.cronSecret) {
     throw new ApiError(500, "CRON_SECRET_MISSING", "Cron secret is not configured.")
   }

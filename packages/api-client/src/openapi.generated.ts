@@ -165,7 +165,7 @@ export interface components {
        */
       status: "started"
       /** @example run_123 */
-      workflowRunId?: string
+      workflowRunId: string
     }
     ErrorResponse: {
       code: components["schemas"]["ApiErrorCode"]
