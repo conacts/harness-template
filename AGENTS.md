@@ -32,6 +32,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 17. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
 18. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+19. `docs/harness/effect.md` before introducing or migrating Effect-based
+    internals.
 
 ## Operating Rules
 

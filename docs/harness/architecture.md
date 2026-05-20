@@ -16,8 +16,8 @@ shape decisions in the route layer and reusable API wire helpers in
 `packages/api`.
 
 Services are use-case boundaries. Services coordinate authorization, repository
-calls, transactions, and domain rules. Expected failures should be returned as
-typed `Result` values.
+calls, transactions, and domain rules. Expected failures should be typed and
+returned through the package's chosen internal model.
 
 Repositories are persistence adapters. They should know Drizzle and database
 shape, but they should not own transport policy or framework response codes.
@@ -42,9 +42,15 @@ Keep domain and package-specific errors co-located with their owner:
 - Do not create a shared error package until duplication proves a small shared
   primitive is needed.
 
-Use `better-result` for expected failures inside the typed core. Unsuffixed
-functions should return `Result` when a caller can reasonably handle failure.
-Throwing compatibility helpers must use the `...OrThrow` suffix.
+Effect is the preferred long-term model for expected failures inside typed
+internals when the code involves IO, dependencies, resource ownership,
+concurrency, retries, scheduling, or deterministic tests. `better-result` may
+remain at compatibility surfaces, simple value boundaries, and package APIs that
+have not migrated to Effect yet.
+
+Unsuffixed functions should use the package's typed error model when a caller
+can reasonably handle failure. Throwing compatibility helpers must use the
+`...OrThrow` suffix.
 
 Throw only at framework seams, compatibility wrappers, or hard programmer
 invariants. Prefer returning typed errors everywhere else.

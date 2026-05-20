@@ -125,6 +125,8 @@ Then read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read
+[docs/harness/effect.md](docs/harness/effect.md) before introducing or
+migrating Effect-based internals. Read
 [docs/harness/vercel-marketplace.md](docs/harness/vercel-marketplace.md) before
 adding or renaming provider-backed environment variables. Read
 [docs/harness/deployment.md](docs/harness/deployment.md) before changing
