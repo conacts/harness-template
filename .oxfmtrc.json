@@ -21,6 +21,7 @@
     ".harness/",
     "coverage/",
     "pnpm-lock.yaml",
+    "**/*.md",
     ".pnpm-store/",
     "apps/web/next-env.d.ts",
     "scrap/*",
