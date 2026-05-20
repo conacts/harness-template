@@ -120,6 +120,11 @@ workflow belongs in `packages/workflows/src/modules/<workflow-name>/`, with
 importing `workflow/api` directly throughout the route layer. `apps/api` wires
 the real starter into the Hono app composition root.
 
+Use `pnpm gen workflow-module --args name=<workflow-name>` when adding a new
+workflow module. The generator creates the module-local contract, workflow,
+starter service, unit tests, and starter composition wiring. Treat the generated
+workflow as the minimum structure every future workflow module should preserve.
+
 The API app uses Nitro with `workflow/nitro` so Hono routes and Workflow DevKit
 directives compile together. Keep `apps/api/nitro.config.ts` small and route all
 requests through `src/server.ts`. Vercel cron definitions remain visible in

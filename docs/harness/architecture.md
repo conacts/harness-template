@@ -57,3 +57,11 @@ The package generator creates the baseline source layout, local error file,
 service file, Vitest configs, and scalable testing folders. Domain-specific code
 can replace the starter service, but keep the same package shape unless there is
 a documented reason to diverge.
+
+Use `pnpm gen workflow-module` for interactive workflow module creation or
+`pnpm gen workflow-module --args name=<workflow-name>` for non-interactive
+agent work. The workflow module generator creates the module-local schema,
+workflow, starter service, and unit tests, then wires the module into the
+`packages/workflows` starter composition. Generated workflows are starter
+contracts, not finished product behavior; replace the stub steps with
+domain-specific work before calling them from API routes or cron handlers.

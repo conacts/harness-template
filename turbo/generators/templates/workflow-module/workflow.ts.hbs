@@ -1,0 +1,47 @@
+import {
+  {{ workflowCamelName }}WorkflowInputSchema,
+  {{ workflowCamelName }}WorkflowResultSchema,
+  type {{ workflowPascalName }}WorkflowInput,
+  type {{ workflowPascalName }}WorkflowResult,
+  type {{ workflowPascalName }}WorkflowTrigger,
+} from "./schemas.js"
+
+type {{ workflowPascalName }}WorkflowContext = {
+  readonly requestedAt: string
+  readonly trigger: {{ workflowPascalName }}WorkflowTrigger
+}
+
+export async function {{ workflowCamelName }}Workflow(
+  input: {{ workflowPascalName }}WorkflowInput
+): Promise<{{ workflowPascalName }}WorkflowResult> {
+  "use workflow"
+
+  const workflowInput = {{ workflowCamelName }}WorkflowInputSchema.parse(input)
+  const context = await collect{{ workflowPascalName }}WorkflowContext(workflowInput)
+  const result = await complete{{ workflowPascalName }}Workflow(context)
+
+  return {{ workflowCamelName }}WorkflowResultSchema.parse(result)
+}
+
+async function collect{{ workflowPascalName }}WorkflowContext(
+  input: {{ workflowPascalName }}WorkflowInput
+): Promise<{{ workflowPascalName }}WorkflowContext> {
+  "use step"
+
+  return {
+    requestedAt: input.requestedAt,
+    trigger: input.trigger,
+  }
+}
+
+async function complete{{ workflowPascalName }}Workflow(
+  context: {{ workflowPascalName }}WorkflowContext
+): Promise<{{ workflowPascalName }}WorkflowResult> {
+  "use step"
+
+  return {
+    requestedAt: context.requestedAt,
+    status: "completed",
+    trigger: context.trigger,
+  }
+}

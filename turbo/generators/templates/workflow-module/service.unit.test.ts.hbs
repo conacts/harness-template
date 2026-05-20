@@ -1,0 +1,55 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { {{ workflowCamelName }}Workflow } from "./workflow.js"
+import { create{{ workflowPascalName }}WorkflowStarter } from "./service.js"
+
+const start = vi.hoisted(() => vi.fn())
+
+vi.mock("workflow/api", () => ({
+  start,
+}))
+
+describe("create{{ workflowPascalName }}WorkflowStarter", () => {
+  beforeEach(() => {
+    start.mockReset()
+  })
+
+  it("starts the workflow with parsed input", async () => {
+    start.mockResolvedValueOnce({ runId: "run_test" })
+
+    const input = {
+      requestedAt: "2026-05-20T00:00:00.000Z",
+      trigger: "manual" as const,
+    }
+
+    await expect(
+      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}(input)
+    ).resolves.toEqual({
+      runId: "run_test",
+    })
+
+    expect(start).toHaveBeenCalledWith({{ workflowCamelName }}Workflow, [input])
+  })
+
+  it("fails before starting the workflow when input is invalid", async () => {
+    await expect(
+      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}({
+        requestedAt: "not-a-date",
+        trigger: "manual",
+      })
+    ).rejects.toThrow(/Invalid ISO datetime/)
+
+    expect(start).not.toHaveBeenCalled()
+  })
+
+  it("fails when workflow start does not return a valid run", async () => {
+    start.mockResolvedValueOnce({ runId: "" })
+
+    await expect(
+      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}({
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      })
+    ).rejects.toThrow(/Too small/)
+  })
+})

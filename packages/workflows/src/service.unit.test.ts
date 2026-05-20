@@ -6,6 +6,7 @@ describe("createWorkflowStarter", () => {
   it("exposes workflow module starters", () => {
     expect(createWorkflowStarter()).toEqual({
       startOrganizationDigest: expect.any(Function),
+      // Generator insertion point: workflow starter expectations.
     })
   })
 })

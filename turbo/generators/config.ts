@@ -13,6 +13,24 @@ function toCamelCase(value: string): string {
   return `${pascalName.charAt(0).toLowerCase()}${pascalName.slice(1)}`
 }
 
+function normalizeDashedName(rawName: string, prefixes: Array<string>): string {
+  let name = rawName.trim().replace(/^name=/, "")
+
+  for (const prefix of prefixes) {
+    if (name.startsWith(prefix)) {
+      name = name.slice(prefix.length)
+    }
+  }
+
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
+    throw new Error(
+      "Name must start with a lowercase letter and use lowercase letters, numbers, and single dashes."
+    )
+  }
+
+  return name
+}
+
 export default function generator(plop: PlopTypes.NodePlopAPI): void {
   plop.setGenerator("package", {
     description: "Generate a standards-ready @repo package",
@@ -29,17 +47,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
           throw new Error("Package name is required.")
         }
 
-        const name = answers.name
-          .trim()
-          .replace(/^name=/, "")
-          .replace(/^@repo\//, "")
-          .replace(/^packages\//, "")
-
-        if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
-          throw new Error(
-            "Package name must start with a lowercase letter and use lowercase letters, numbers, and single dashes."
-          )
-        }
+        const name = normalizeDashedName(answers.name, ["@repo/", "packages/"])
 
         answers.name = name
         answers.camelName = toCamelCase(name)
@@ -126,6 +134,96 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/{{ name }}/vitest.unit.config.ts",
         templateFile: "templates/package/vitest.unit.config.ts.hbs",
+      },
+    ],
+  })
+
+  plop.setGenerator("workflow-module", {
+    description: "Generate a packages/workflows module and wire it into the starter",
+    prompts: [
+      {
+        type: "input",
+        name: "name",
+        message:
+          "What is the workflow module name? You can omit the packages/workflows/src/modules/ prefix.",
+      },
+    ],
+    actions: [
+      (answers) => {
+        if (!("name" in answers) || typeof answers.name !== "string") {
+          throw new Error("Workflow module name is required.")
+        }
+
+        const name = normalizeDashedName(answers.name, [
+          "packages/workflows/src/modules/",
+          "workflows/",
+          "modules/",
+        ])
+        const symbolName = name.endsWith("-workflow") ? name.slice(0, -"-workflow".length) : name
+
+        answers.name = name
+        answers.workflowCamelName = toCamelCase(symbolName || name)
+        answers.workflowPascalName = toPascalCase(symbolName || name)
+
+        return `Configured workflow module ${name}`
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/index.ts",
+        templateFile: "templates/workflow-module/index.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/schemas.ts",
+        templateFile: "templates/workflow-module/schemas.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/workflow.ts",
+        templateFile: "templates/workflow-module/workflow.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/service.ts",
+        templateFile: "templates/workflow-module/service.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/workflow.unit.test.ts",
+        templateFile: "templates/workflow-module/workflow.unit.test.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/service.unit.test.ts",
+        templateFile: "templates/workflow-module/service.unit.test.ts.hbs",
+      },
+      {
+        type: "modify",
+        path: "packages/workflows/src/index.ts",
+        pattern: /\/\/ Generator insertion point: workflow module exports\./,
+        template:
+          'export * from "./modules/{{ name }}/index.js"\n// Generator insertion point: workflow module exports.',
+      },
+      {
+        type: "modify",
+        path: "packages/workflows/src/service.ts",
+        pattern: /\/\/ Generator insertion point: workflow module imports\./,
+        template:
+          'import { create{{ workflowPascalName }}WorkflowStarter } from "./modules/{{ name }}/index.js"\n// Generator insertion point: workflow module imports.',
+      },
+      {
+        type: "modify",
+        path: "packages/workflows/src/service.ts",
+        pattern: /\/\/ Generator insertion point: workflow starter factories\./,
+        template:
+          "...create{{ workflowPascalName }}WorkflowStarter(),\n    // Generator insertion point: workflow starter factories.",
+      },
+      {
+        type: "modify",
+        path: "packages/workflows/src/service.unit.test.ts",
+        pattern: /\/\/ Generator insertion point: workflow starter expectations\./,
+        template:
+          "start{{ workflowPascalName }}: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
       },
     ],
   })

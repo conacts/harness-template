@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest"
+
+import { {{ workflowCamelName }}Workflow } from "./workflow.js"
+
+describe("{{ workflowCamelName }}Workflow", () => {
+  it("returns a validated workflow result", async () => {
+    await expect(
+      {{ workflowCamelName }}Workflow({
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "manual",
+      })
+    ).resolves.toEqual({
+      requestedAt: "2026-05-20T00:00:00.000Z",
+      status: "completed",
+      trigger: "manual",
+    })
+  })
+})

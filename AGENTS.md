@@ -66,6 +66,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   config, exports, typed error/service files, testing folders, and cleanup
   defaults; modify the generated package only for domain-specific dependencies
   and source code.
+- Use `pnpm gen workflow-module` when adding a new
+  `packages/workflows/src/modules/*` workflow. The generated shape is the
+  workflow module standard: schemas, workflow steps, starter service, tests, and
+  root starter wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs

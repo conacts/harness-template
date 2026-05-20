@@ -1,0 +1,31 @@
+import { z } from "zod"
+
+export const {{ workflowCamelName }}WorkflowTriggerSchema = z.enum(["cron", "manual"])
+
+export const {{ workflowCamelName }}WorkflowInputSchema = z.object({
+  requestedAt: z.iso.datetime(),
+  trigger: {{ workflowCamelName }}WorkflowTriggerSchema,
+})
+
+export const {{ workflowCamelName }}WorkflowResultSchema = z.object({
+  requestedAt: z.iso.datetime(),
+  status: z.literal("completed"),
+  trigger: {{ workflowCamelName }}WorkflowTriggerSchema,
+})
+
+export const {{ workflowCamelName }}WorkflowRunSchema = z.object({
+  runId: z.string().min(1),
+})
+
+export type {{ workflowPascalName }}WorkflowTrigger = z.infer<
+  typeof {{ workflowCamelName }}WorkflowTriggerSchema
+>
+export type {{ workflowPascalName }}WorkflowInput = z.infer<
+  typeof {{ workflowCamelName }}WorkflowInputSchema
+>
+export type {{ workflowPascalName }}WorkflowResult = z.infer<
+  typeof {{ workflowCamelName }}WorkflowResultSchema
+>
+export type {{ workflowPascalName }}WorkflowRun = z.infer<
+  typeof {{ workflowCamelName }}WorkflowRunSchema
+>
