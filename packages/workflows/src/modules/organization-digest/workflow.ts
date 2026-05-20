@@ -1,3 +1,10 @@
+import { Effect } from "effect"
+
+import {
+  createWorkflowValidationIssues,
+  WorkflowInputInvalidError,
+  WorkflowResultInvalidError,
+} from "../../errors.js"
 import {
   organizationDigestWorkflowInputSchema,
   organizationDigestWorkflowResultSchema,
@@ -17,11 +24,11 @@ export async function organizationDigestWorkflow(
 ): Promise<OrganizationDigestWorkflowResult> {
   "use workflow"
 
-  const workflowInput = organizationDigestWorkflowInputSchema.parse(input)
+  const workflowInput = await Effect.runPromise(parseOrganizationDigestWorkflowInputEffect(input))
   const context = await collectOrganizationDigestContext(workflowInput)
   const result = await completeOrganizationDigest(context)
 
-  return organizationDigestWorkflowResultSchema.parse(result)
+  return Effect.runPromise(parseOrganizationDigestWorkflowResultEffect(result))
 }
 
 async function collectOrganizationDigestContext(
@@ -29,21 +36,65 @@ async function collectOrganizationDigestContext(
 ): Promise<OrganizationDigestContext> {
   "use step"
 
+  return Effect.runPromise(collectOrganizationDigestContextEffect(input))
+}
+
+export const collectOrganizationDigestContextEffect = Effect.fn(
+  "workflows.organizationDigest.collectContext"
+)(function* (input: OrganizationDigestWorkflowInput) {
   return {
     organizationsScanned: 0,
     requestedAt: input.requestedAt,
     trigger: input.trigger,
   }
-}
+})
 
 async function completeOrganizationDigest(
   context: OrganizationDigestContext
 ): Promise<OrganizationDigestWorkflowResult> {
   "use step"
 
-  return {
-    digestId: null,
-    organizationsScanned: context.organizationsScanned,
-    status: "completed",
-  }
+  return Effect.runPromise(completeOrganizationDigestEffect(context))
 }
+
+export const completeOrganizationDigestEffect = Effect.fn("workflows.organizationDigest.complete")(
+  function* (context: OrganizationDigestContext) {
+    const result: OrganizationDigestWorkflowResult = {
+      digestId: null,
+      organizationsScanned: context.organizationsScanned,
+      status: "completed",
+    }
+
+    return result
+  }
+)
+
+const parseOrganizationDigestWorkflowInputEffect = Effect.fn(
+  "workflows.organizationDigest.workflow.parseInput"
+)(function* (input: unknown) {
+  return yield* Effect.try({
+    try: () => organizationDigestWorkflowInputSchema.parse(input),
+    catch: (cause) =>
+      new WorkflowInputInvalidError({
+        cause,
+        issues: createWorkflowValidationIssues(cause),
+        message: "Organization digest workflow input is invalid.",
+        workflow: "organization-digest",
+      }),
+  })
+})
+
+const parseOrganizationDigestWorkflowResultEffect = Effect.fn(
+  "workflows.organizationDigest.workflow.parseResult"
+)(function* (input: unknown) {
+  return yield* Effect.try({
+    try: () => organizationDigestWorkflowResultSchema.parse(input),
+    catch: (cause) =>
+      new WorkflowResultInvalidError({
+        cause,
+        issues: createWorkflowValidationIssues(cause),
+        message: "Organization digest workflow result is invalid.",
+        workflow: "organization-digest",
+      }),
+  })
+})

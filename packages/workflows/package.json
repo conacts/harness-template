@@ -34,10 +34,12 @@
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
+    "effect": "4.0.0-beta.69",
     "workflow": "4.2.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "4.0.0-beta.69",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.1.0",

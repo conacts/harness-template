@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { beforeEach, vi } from "vitest"
 
+import { WorkflowInputInvalidError, WorkflowResultInvalidError } from "../../errors.js"
 import { createOrganizationDigestWorkflowStarter } from "./service.js"
+import type { OrganizationDigestWorkflowInput } from "./schemas.js"
 import { organizationDigestWorkflow } from "./workflow.js"
 
 type StartWorkflowMock = (workflow: unknown, args: readonly unknown[]) => Promise<{ runId: string }>
@@ -23,14 +27,34 @@ describe("createOrganizationDigestWorkflowStarter", () => {
     const starter = createOrganizationDigestWorkflowStarter()
     const input = {
       requestedAt: "2026-05-20T00:00:00.000Z",
-      trigger: "cron" as const,
-    }
+      trigger: "cron",
+    } satisfies OrganizationDigestWorkflowInput
 
     await expect(starter.startOrganizationDigest(input)).resolves.toEqual({
       runId: "run_123",
     })
     expect(startMock).toHaveBeenCalledWith(organizationDigestWorkflow, [input])
   })
+
+  it.effect("starts the organization digest workflow through the Effect API", () =>
+    Effect.gen(function* () {
+      startMock.mockResolvedValue({
+        runId: "run_123",
+      })
+      const starter = createOrganizationDigestWorkflowStarter()
+      const input = {
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      } satisfies OrganizationDigestWorkflowInput
+
+      const run = yield* starter.startOrganizationDigestEffect(input)
+
+      assert.deepStrictEqual(run, {
+        runId: "run_123",
+      })
+      expect(startMock).toHaveBeenCalledWith(organizationDigestWorkflow, [input])
+    })
+  )
 
   it("rejects invalid workflow input before starting a run", async () => {
     const starter = createOrganizationDigestWorkflowStarter()
@@ -40,7 +64,7 @@ describe("createOrganizationDigestWorkflowStarter", () => {
         requestedAt: "not-a-date",
         trigger: "cron",
       })
-    ).rejects.toThrow(/Invalid ISO datetime/)
+    ).rejects.toBeInstanceOf(WorkflowInputInvalidError)
     expect(startMock).not.toHaveBeenCalled()
   })
 
@@ -55,6 +79,6 @@ describe("createOrganizationDigestWorkflowStarter", () => {
         requestedAt: "2026-05-20T00:00:00.000Z",
         trigger: "cron",
       })
-    ).rejects.toThrow(/Too small/)
+    ).rejects.toBeInstanceOf(WorkflowResultInvalidError)
   })
 })
