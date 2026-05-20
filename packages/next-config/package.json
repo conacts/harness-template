@@ -1,0 +1,35 @@
+{
+  "name": "@repo/next-config",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.9.0",
+    "next": "16.2.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

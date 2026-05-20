@@ -1,16 +1,13 @@
-import "./env"
-
 import { createPostHogProxyRewrites } from "@repo/analytics/next-config"
-import type { NextConfig } from "next"
+import { createNextConfig } from "@repo/next-config"
 
-const nextConfig: NextConfig = {
-  transpilePackages: ["@repo/analytics", "@repo/seo", "@repo/ui"],
-  async rewrites() {
-    return createPostHogProxyRewrites({
-      path: process.env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
-    })
-  },
-  skipTrailingSlashRedirect: true,
-}
+import { env } from "./env"
+
+const nextConfig = createNextConfig({
+  rewrites: async () =>
+    createPostHogProxyRewrites({
+      path: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
+    }),
+})
 
 export default nextConfig
