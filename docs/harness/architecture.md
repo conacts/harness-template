@@ -65,3 +65,12 @@ workflow, starter service, and unit tests, then wires the module into the
 `packages/workflows` starter composition. Generated workflows are starter
 contracts, not finished product behavior; replace the stub steps with
 domain-specific work before calling them from API routes or cron handlers.
+
+Use `pnpm gen api-module` for interactive API domain creation or
+`pnpm gen api-module --args name=<plural-module-name>` for non-interactive
+agent work. Pass `singular=<singular-resource-name>` when the singular cannot
+be derived cleanly from the plural module name. The API module generator creates
+the projects-style module shape, wires the route into `createApiApp`, exports
+the module from `packages/api`, and inserts the module's API error codes into
+the shared wire-error union. Generated repositories intentionally fail loudly
+until replaced with domain-specific Drizzle persistence.

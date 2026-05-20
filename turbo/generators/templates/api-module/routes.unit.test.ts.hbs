@@ -1,0 +1,118 @@
+import { OpenAPIHono } from "@hono/zod-openapi"
+import { Result } from "better-result"
+import { describe, expect, it, vi } from "vitest"
+
+import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
+import { errorHandler } from "../../middleware/error-handler.js"
+
+import { create{{ singularPascalName }}Routes } from "./routes.js"
+import type { {{ singularPascalName }}Response } from "./schemas.js"
+import type { {{ pluralPascalName }}Service } from "./service.js"
+import {
+  build{{ singularPascalName }}ActorContext,
+  build{{ singularPascalName }}Record,
+} from "./testing/index.js"
+
+const validActor = build{{ singularPascalName }}ActorContext()
+
+describe("{{ pluralLabelName }} routes", () => {
+  it("returns {{ pluralLabelName }} from the service", async () => {
+    const service = create{{ pluralPascalName }}ServiceStub()
+    const app = createTest{{ singularPascalName }}App({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      {{ pluralCamelName }}: [],
+      total: 0,
+    })
+    expect(response.status).toBe(200)
+    expect(service.list{{ pluralPascalName }}).toHaveBeenCalledWith(validActor, {})
+  })
+
+  it("rejects missing API keys before calling the service", async () => {
+    const service = create{{ pluralPascalName }}ServiceStub()
+    const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validActor)
+    const app = createTest{{ singularPascalName }}App({
+      service,
+      verifyApiKey,
+    })
+
+    const response = await app.request("/")
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
+      error: "Missing API key.",
+    })
+    expect(response.status).toBe(401)
+    expect(verifyApiKey).not.toHaveBeenCalled()
+    expect(service.list{{ pluralPascalName }}).not.toHaveBeenCalled()
+  })
+})
+
+function createTest{{ singularPascalName }}App(
+  options: Parameters<typeof create{{ singularPascalName }}Routes>[0]
+) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route("/", create{{ singularPascalName }}Routes(options))
+
+  return app
+}
+
+function create{{ pluralPascalName }}ServiceStub(
+  overrides: Partial<{{ pluralPascalName }}Service> = {}
+): {{ pluralPascalName }}Service {
+  const {{ singularCamelName }} = build{{ singularPascalName }}Response()
+
+  return {
+    create{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["create{{ singularPascalName }}"]>(
+      async () => Result.ok({{ singularCamelName }})
+    ),
+    delete{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["delete{{ singularPascalName }}"]>(
+      async (_actor, input) =>
+        Result.ok({
+          deleted: true,
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        })
+    ),
+    get{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["get{{ singularPascalName }}"]>(
+      async () => Result.ok({{ singularCamelName }})
+    ),
+    list{{ pluralPascalName }}: vi.fn<{{ pluralPascalName }}Service["list{{ pluralPascalName }}"]>(
+      async () =>
+        Result.ok({
+          {{ pluralCamelName }}: [],
+          total: 0,
+        })
+    ),
+    update{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["update{{ singularPascalName }}"]>(
+      async () => Result.ok({{ singularCamelName }})
+    ),
+    ...overrides,
+  }
+}
+
+function build{{ singularPascalName }}Response(
+  overrides: Partial<{{ singularPascalName }}Response> = {}
+): {{ singularPascalName }}Response {
+  const record = build{{ singularPascalName }}Record()
+
+  return {
+    createdAt: record.createdAt.toISOString(),
+    description: record.description,
+    id: record.id,
+    name: record.name,
+    organizationId: record.organizationId,
+    updatedAt: record.updatedAt.toISOString(),
+    ...overrides,
+  }
+}

@@ -1,0 +1,17 @@
+import type { {{ singularPascalName }}Record } from "../repository.js"
+
+export const {{ singularCamelName }}RecordTimestamp = new Date("2026-05-20T00:00:00.000Z")
+
+export function build{{ singularPascalName }}Record(
+  overrides: Partial<{{ singularPascalName }}Record> = {}
+): {{ singularPascalName }}Record {
+  return {
+    createdAt: {{ singularCamelName }}RecordTimestamp,
+    description: null,
+    id: "{{ singularIdPrefix }}_123",
+    name: "{{ singularTitleName }}",
+    organizationId: "org_123",
+    updatedAt: {{ singularCamelName }}RecordTimestamp,
+    ...overrides,
+  }
+}

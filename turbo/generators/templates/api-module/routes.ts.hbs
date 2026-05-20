@@ -1,0 +1,255 @@
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+
+import {
+  type ApiAuthVariables,
+  type ApiKeyVerifier,
+  getApiActor,
+  requireApiKey,
+} from "../../middleware/api-key-auth.js"
+import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonContentType, jsonResponse } from "../../openapi.js"
+import { errorResponseSchema } from "../../schemas.js"
+
+import {
+  create{{ singularPascalName }}RequestSchema,
+  delete{{ singularPascalName }}ResponseSchema,
+  {{ singularCamelName }}ParamsSchema,
+  {{ singularCamelName }}ResponseSchema,
+  {{ pluralCamelName }}ListQuerySchema,
+  {{ pluralCamelName }}ListResponseSchema,
+  update{{ singularPascalName }}RequestSchema,
+} from "./schemas.js"
+import { unwrap{{ singularPascalName }}Result } from "./route-errors.js"
+import { create{{ pluralPascalName }}Service, type {{ pluralPascalName }}Service } from "./service.js"
+
+type Create{{ singularPascalName }}RoutesOptions = {
+  service?: {{ pluralPascalName }}Service
+  verifyApiKey: ApiKeyVerifier
+}
+
+const apiKeySecurity = [
+  {
+    ApiKeyAuth: [],
+  },
+]
+const read{{ singularPascalName }}Permissions = {
+  organization: ["read"],
+}
+const write{{ singularPascalName }}Permissions = {
+  organization: ["write"],
+}
+
+const missingApiKeyResponse = jsonResponse(
+  "The request is missing a valid API key.",
+  errorResponseSchema
+)
+const invalidBodyResponse = jsonResponse("The request body is invalid.", errorResponseSchema)
+const {{ singularCamelName }}NotFoundResponse = jsonResponse(
+  "The {{ singularLabelName }} does not exist for the current organization.",
+  errorResponseSchema
+)
+
+function forbiddenResponse(description: string) {
+  return jsonResponse(description, errorResponseSchema)
+}
+
+const list{{ pluralPascalName }}Route = createRoute({
+  method: "get",
+  operationId: "list{{ pluralPascalName }}",
+  path: "/",
+  request: {
+    query: {{ pluralCamelName }}ListQuerySchema,
+  },
+  responses: {
+    200: jsonResponse("{{ pluralTitleName }} for the current organization.", {{ pluralCamelName }}ListResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot access the requested organization."),
+  },
+  security: apiKeySecurity,
+  summary: "List {{ pluralLabelName }} for an organization.",
+  tags: ["{{ tagName }}"],
+})
+
+const create{{ singularPascalName }}Route = createRoute({
+  method: "post",
+  operationId: "create{{ singularPascalName }}",
+  path: "/",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: create{{ singularPascalName }}RequestSchema,
+        },
+      },
+      required: true,
+    },
+  },
+  responses: {
+    201: jsonResponse("The created {{ singularLabelName }}.", {{ singularCamelName }}ResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot create {{ pluralLabelName }} for the organization."),
+  },
+  security: apiKeySecurity,
+  summary: "Create a {{ singularLabelName }} for an organization.",
+  tags: ["{{ tagName }}"],
+})
+
+const get{{ singularPascalName }}Route = createRoute({
+  method: "get",
+  operationId: "get{{ singularPascalName }}",
+  path: "/{ {{~ singularCamelName ~}}Id}",
+  request: {
+    params: {{ singularCamelName }}ParamsSchema,
+  },
+  responses: {
+    200: jsonResponse("The requested {{ singularLabelName }}.", {{ singularCamelName }}ResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot access the requested organization."),
+    404: {{ singularCamelName }}NotFoundResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Get a {{ singularLabelName }} by id.",
+  tags: ["{{ tagName }}"],
+})
+
+const update{{ singularPascalName }}Route = createRoute({
+  method: "patch",
+  operationId: "update{{ singularPascalName }}",
+  path: "/{ {{~ singularCamelName ~}}Id}",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: update{{ singularPascalName }}RequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: {{ singularCamelName }}ParamsSchema,
+  },
+  responses: {
+    200: jsonResponse("The updated {{ singularLabelName }}.", {{ singularCamelName }}ResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot update {{ pluralLabelName }} for the organization."),
+    404: {{ singularCamelName }}NotFoundResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Update a {{ singularLabelName }}.",
+  tags: ["{{ tagName }}"],
+})
+
+const delete{{ singularPascalName }}Route = createRoute({
+  method: "delete",
+  operationId: "delete{{ singularPascalName }}",
+  path: "/{ {{~ singularCamelName ~}}Id}",
+  request: {
+    params: {{ singularCamelName }}ParamsSchema,
+  },
+  responses: {
+    200: jsonResponse("The {{ singularLabelName }} was deleted.", delete{{ singularPascalName }}ResponseSchema),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot delete {{ pluralLabelName }} for the organization."),
+    404: {{ singularCamelName }}NotFoundResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Delete a {{ singularLabelName }}.",
+  tags: ["{{ tagName }}"],
+})
+
+export function create{{ singularPascalName }}Routes(options: Create{{ singularPascalName }}RoutesOptions) {
+  const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
+    defaultHook: validationErrorHook,
+  })
+  const service = options.service ?? create{{ pluralPascalName }}Service()
+
+  app.openapi(
+    {
+      ...list{{ pluralPascalName }}Route,
+      middleware: requireApiKey({
+        permissions: read{{ singularPascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const query = c.req.valid("query")
+      const result = await service.list{{ pluralPascalName }}(getApiActor(c), query)
+
+      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+    }
+  )
+
+  app.openapi(
+    {
+      ...create{{ singularPascalName }}Route,
+      middleware: requireApiKey({
+        permissions: write{{ singularPascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const body = c.req.valid("json")
+      const result = await service.create{{ singularPascalName }}(getApiActor(c), body)
+
+      return c.json(unwrap{{ singularPascalName }}Result(result), 201)
+    }
+  )
+
+  app.openapi(
+    {
+      ...get{{ singularPascalName }}Route,
+      middleware: requireApiKey({
+        permissions: read{{ singularPascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { {{ singularCamelName }}Id } = c.req.valid("param")
+      const result = await service.get{{ singularPascalName }}(getApiActor(c), {
+        {{ singularCamelName }}Id,
+      })
+
+      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+    }
+  )
+
+  app.openapi(
+    {
+      ...update{{ singularPascalName }}Route,
+      middleware: requireApiKey({
+        permissions: write{{ singularPascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { {{ singularCamelName }}Id } = c.req.valid("param")
+      const result = await service.update{{ singularPascalName }}(getApiActor(c), {
+        {{ singularCamelName }}Id,
+        values: c.req.valid("json"),
+      })
+
+      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+    }
+  )
+
+  app.openapi(
+    {
+      ...delete{{ singularPascalName }}Route,
+      middleware: requireApiKey({
+        permissions: write{{ singularPascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { {{ singularCamelName }}Id } = c.req.valid("param")
+      const result = await service.delete{{ singularPascalName }}(getApiActor(c), {
+        {{ singularCamelName }}Id,
+      })
+
+      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+    }
+  )
+
+  return app
+}

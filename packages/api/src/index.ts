@@ -8,6 +8,7 @@ export {
   createQueueProjectEvents,
   publishProjectCreatedQueueEvent,
 } from "./modules/projects/index.js"
+// Generator insertion point: API module exports.
 export {
   createApiQueueConsumer,
   createApiQueueEventDispatcher,
@@ -31,6 +32,7 @@ export type {
   ProjectResponse,
   ProjectsService,
 } from "./modules/projects/index.js"
+// Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,
   CreateApiQueueConsumerOptions,

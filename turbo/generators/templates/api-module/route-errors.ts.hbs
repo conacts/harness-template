@@ -1,0 +1,33 @@
+import { Result } from "better-result"
+
+import { ApiError } from "../../errors.js"
+
+import type { {{ singularPascalName }}ServiceError } from "./errors.js"
+import type { {{ singularPascalName }}ServiceResult } from "./service.js"
+
+export function unwrap{{ singularPascalName }}Result<T>(
+  result: {{ singularPascalName }}ServiceResult<T>
+): T {
+  if (Result.isError(result)) {
+    throw to{{ singularPascalName }}ApiError(result.error)
+  }
+
+  return result.value
+}
+
+export function to{{ singularPascalName }}ApiError(error: {{ singularPascalName }}ServiceError): ApiError {
+  switch (error._tag) {
+    case "{{ singularPascalName }}NotFoundError":
+      return new ApiError(404, "{{ singularConstantName }}_NOT_FOUND", error.message)
+    case "{{ singularPascalName }}OrganizationForbiddenError":
+      return new ApiError(403, "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN", error.message)
+    case "{{ singularPascalName }}OrganizationRequiredError":
+      return new ApiError(403, "{{ singularConstantName }}_ORGANIZATION_REQUIRED", error.message)
+    case "{{ singularPascalName }}UpdateEmptyError":
+      return new ApiError(400, "{{ singularConstantName }}_UPDATE_EMPTY", error.message)
+  }
+
+  const exhaustive: never = error
+
+  return exhaustive
+}

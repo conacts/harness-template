@@ -1,0 +1,46 @@
+export type {{ singularPascalName }}Record = {
+  createdAt: Date
+  description: string | null
+  id: string
+  name: string
+  organizationId: string
+  updatedAt: Date
+}
+
+export type Create{{ singularPascalName }}RecordInput = {
+  description?: string | null
+  id: string
+  name: string
+  organizationId: string
+}
+
+export type Update{{ singularPascalName }}RecordInput = {
+  description?: string | null
+  name?: string
+}
+
+export type {{ pluralPascalName }}Repository = {
+  create{{ singularPascalName }}: (
+    input: Create{{ singularPascalName }}RecordInput
+  ) => Promise<{{ singularPascalName }}Record>
+  delete{{ singularPascalName }}: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+  }) => Promise<boolean>
+  find{{ singularPascalName }}ById: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+  }) => Promise<{{ singularPascalName }}Record | null>
+  list{{ pluralPascalName }}: (input: { organizationId: string }) => Promise<{{ singularPascalName }}Record[]>
+  update{{ singularPascalName }}: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+    values: Update{{ singularPascalName }}RecordInput
+  }) => Promise<{{ singularPascalName }}Record | null>
+}
+
+export function createDefault{{ singularPascalName }}Repository(): {{ pluralPascalName }}Repository {
+  throw new Error(
+    "{{ pluralTitleName }} repository is not implemented. Add Drizzle persistence before enabling this module."
+  )
+}

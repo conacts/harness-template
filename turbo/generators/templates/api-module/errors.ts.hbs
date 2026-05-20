@@ -1,0 +1,61 @@
+import { TaggedError } from "better-result"
+
+export class {{ singularPascalName }}NotFoundError extends TaggedError(
+  "{{ singularPascalName }}NotFoundError"
+)<{
+  message: string
+  {{ singularCamelName }}Id?: string
+}>() {
+  constructor(args: { {{ singularCamelName }}Id?: string } = {}) {
+    super({
+      ...args,
+      message: "{{ singularTitleName }} not found.",
+    })
+  }
+}
+
+export class {{ singularPascalName }}OrganizationForbiddenError extends TaggedError(
+  "{{ singularPascalName }}OrganizationForbiddenError"
+)<{
+  actorOrganizationId: string | null
+  message: string
+  organizationId: string
+}>() {
+  constructor(args: { actorOrganizationId: string | null; organizationId: string }) {
+    super({
+      ...args,
+      message:
+        "{{ singularTitleName }} routes require an organization-scoped API key for the requested organization.",
+    })
+  }
+}
+
+export class {{ singularPascalName }}OrganizationRequiredError extends TaggedError(
+  "{{ singularPascalName }}OrganizationRequiredError"
+)<{
+  message: string
+}>() {
+  constructor() {
+    super({
+      message: "{{ singularTitleName }} routes require an organization-scoped API key.",
+    })
+  }
+}
+
+export class {{ singularPascalName }}UpdateEmptyError extends TaggedError(
+  "{{ singularPascalName }}UpdateEmptyError"
+)<{
+  message: string
+}>() {
+  constructor() {
+    super({
+      message: "At least one {{ singularLabelName }} field must be provided.",
+    })
+  }
+}
+
+export type {{ singularPascalName }}ServiceError =
+  | {{ singularPascalName }}NotFoundError
+  | {{ singularPascalName }}OrganizationForbiddenError
+  | {{ singularPascalName }}OrganizationRequiredError
+  | {{ singularPascalName }}UpdateEmptyError

@@ -15,6 +15,7 @@ export const apiErrorCodes = [
   "PROJECT_ORGANIZATION_FORBIDDEN",
   "PROJECT_ORGANIZATION_REQUIRED",
   "PROJECT_UPDATE_EMPTY",
+  // Generator insertion point: API error codes.
   "VALIDATION_FAILED",
 ] as const
 

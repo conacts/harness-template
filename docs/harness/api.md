@@ -73,6 +73,12 @@ domains. New modules should copy this layering unless the module documents a
 specific reason to differ. If the standard needs to improve, update `projects`
 first, then apply the improved pattern to other modules.
 
+Use `pnpm gen api-module --args name=<plural-module-name>` to scaffold this
+shape for a new app-owned domain. Add `singular=<singular-resource-name>` when
+the generator cannot derive the singular form cleanly. The generated repository
+boundary compiles but fails loudly until real Drizzle persistence is added; this
+keeps new modules obvious without pretending a database table already exists.
+
 The expected module shape is:
 
 - `errors.ts`: domain-specific errors used by service `Result` values.

@@ -1,0 +1,108 @@
+import { z } from "@hono/zod-openapi"
+
+export const {{ singularCamelName }}ResponseSchema = z
+  .object({
+    createdAt: z.iso.datetime().openapi({
+      example: "2026-05-20T00:00:00.000Z",
+    }),
+    description: z.string().nullable().openapi({
+      example: "{{ singularTitleName }} description.",
+    }),
+    id: z.string().openapi({
+      example: "{{ singularIdPrefix }}_123",
+    }),
+    name: z.string().openapi({
+      example: "{{ singularTitleName }}",
+    }),
+    organizationId: z.string().openapi({
+      example: "org_123",
+    }),
+    updatedAt: z.iso.datetime().openapi({
+      example: "2026-05-20T00:00:00.000Z",
+    }),
+  })
+  .openapi("{{ singularPascalName }}")
+
+export const {{ pluralCamelName }}ListResponseSchema = z
+  .object({
+    {{ pluralCamelName }}: z.array({{ singularCamelName }}ResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("{{ pluralPascalName }}ListResponse")
+
+export const create{{ singularPascalName }}RequestSchema = z
+  .object({
+    description: z.string().nullable().optional().openapi({
+      example: "{{ singularTitleName }} description.",
+    }),
+    name: z.string().min(1).max(120).openapi({
+      example: "{{ singularTitleName }}",
+    }),
+    organizationId: z.string().min(1).openapi({
+      example: "org_123",
+    }),
+  })
+  .openapi("Create{{ singularPascalName }}Request")
+
+export const update{{ singularPascalName }}RequestSchema = z
+  .object({
+    description: z.string().nullable().optional().openapi({
+      example: "Updated {{ singularTitleName }} description.",
+    }),
+    name: z.string().min(1).max(120).optional().openapi({
+      example: "Updated {{ singularTitleName }}",
+    }),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: "At least one {{ singularLabelName }} field must be provided.",
+  })
+  .openapi("Update{{ singularPascalName }}Request")
+
+export const {{ singularCamelName }}ParamsSchema = z.object({
+  {{ singularCamelName }}Id: z
+    .string()
+    .min(1)
+    .openapi({
+      example: "{{ singularIdPrefix }}_123",
+      param: {
+        in: "path",
+        name: "{{ singularCamelName }}Id",
+      },
+    }),
+})
+
+export const {{ pluralCamelName }}ListQuerySchema = z.object({
+  organizationId: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({
+      example: "org_123",
+      param: {
+        in: "query",
+        name: "organizationId",
+      },
+    }),
+})
+
+export const delete{{ singularPascalName }}ResponseSchema = z
+  .object({
+    deleted: z.literal(true).openapi({
+      example: true,
+    }),
+    {{ singularCamelName }}Id: z.string().openapi({
+      example: "{{ singularIdPrefix }}_123",
+    }),
+  })
+  .openapi("Delete{{ singularPascalName }}Response")
+
+export type Create{{ singularPascalName }}Request = z.infer<
+  typeof create{{ singularPascalName }}RequestSchema
+>
+export type {{ pluralPascalName }}ListQuery = z.infer<typeof {{ pluralCamelName }}ListQuerySchema>
+export type {{ singularPascalName }}Response = z.infer<typeof {{ singularCamelName }}ResponseSchema>
+export type Update{{ singularPascalName }}Request = z.infer<
+  typeof update{{ singularPascalName }}RequestSchema
+>

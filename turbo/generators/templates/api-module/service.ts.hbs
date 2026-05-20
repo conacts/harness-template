@@ -1,0 +1,244 @@
+import type { ApiActorContext } from "@repo/auth"
+import { Result, type Result as ResultType } from "better-result"
+
+import {
+  {{ singularPascalName }}NotFoundError,
+  {{ singularPascalName }}OrganizationForbiddenError,
+  {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}UpdateEmptyError,
+  type {{ singularPascalName }}ServiceError,
+} from "./errors.js"
+import type {
+  Create{{ singularPascalName }}RecordInput,
+  {{ singularPascalName }}Record,
+  {{ pluralPascalName }}Repository,
+  Update{{ singularPascalName }}RecordInput,
+} from "./repository.js"
+import { createDefault{{ singularPascalName }}Repository } from "./repository.js"
+import type {
+  Create{{ singularPascalName }}Request,
+  {{ pluralPascalName }}ListQuery,
+  {{ singularPascalName }}Response,
+  Update{{ singularPascalName }}Request,
+} from "./schemas.js"
+
+export type {{ singularPascalName }}ServiceResult<T> = ResultType<T, {{ singularPascalName }}ServiceError>
+
+export type {{ pluralPascalName }}Service = {
+  create{{ singularPascalName }}: (
+    actor: ApiActorContext,
+    input: Create{{ singularPascalName }}Request
+  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
+  delete{{ singularPascalName }}: (
+    actor: ApiActorContext,
+    input: { {{ singularCamelName }}Id: string }
+  ) => Promise<
+    {{ singularPascalName }}ServiceResult<{ deleted: true; {{ singularCamelName }}Id: string }>
+  >
+  get{{ singularPascalName }}: (
+    actor: ApiActorContext,
+    input: { {{ singularCamelName }}Id: string }
+  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
+  list{{ pluralPascalName }}: (
+    actor: ApiActorContext,
+    input: {{ pluralPascalName }}ListQuery
+  ) => Promise<
+    {{ singularPascalName }}ServiceResult<{ {{ pluralCamelName }}: {{ singularPascalName }}Response[]; total: number }>
+  >
+  update{{ singularPascalName }}: (
+    actor: ApiActorContext,
+    input: { {{ singularCamelName }}Id: string; values: Update{{ singularPascalName }}Request }
+  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
+}
+
+export type Create{{ pluralPascalName }}ServiceOptions = {
+  getRepository?: () => Promise<{{ pluralPascalName }}Repository> | {{ pluralPascalName }}Repository
+}
+
+export function create{{ pluralPascalName }}Service(
+  options: Create{{ pluralPascalName }}ServiceOptions = {}
+): {{ pluralPascalName }}Service {
+  const getRepository = options.getRepository ?? createDefault{{ singularPascalName }}Repository
+
+  return {
+    async create{{ singularPascalName }}(actor, input) {
+      const access = assertOrganizationAccess(actor, input.organizationId)
+
+      if (Result.isError(access)) {
+        return Result.err(access.error)
+      }
+
+      const repository = await getRepository()
+      const record = await repository.create{{ singularPascalName }}({
+        description: input.description ?? null,
+        id: create{{ singularPascalName }}Id(),
+        name: input.name,
+        organizationId: input.organizationId,
+      } satisfies Create{{ singularPascalName }}RecordInput)
+
+      return Result.ok(serialize{{ singularPascalName }}(record))
+    },
+
+    async delete{{ singularPascalName }}(actor, input) {
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
+      const repository = await getRepository()
+      const deleted = await repository.delete{{ singularPascalName }}({
+        organizationId: organization.value,
+        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+      })
+
+      if (!deleted) {
+        return Result.err(
+          new {{ singularPascalName }}NotFoundError({
+            {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+          })
+        )
+      }
+
+      return Result.ok({
+        deleted: true,
+        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+      })
+    },
+
+    async get{{ singularPascalName }}(actor, input) {
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
+      const repository = await getRepository()
+      const record = await repository.find{{ singularPascalName }}ById({
+        organizationId: organization.value,
+        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+      })
+
+      if (!record) {
+        return Result.err(
+          new {{ singularPascalName }}NotFoundError({
+            {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+          })
+        )
+      }
+
+      return Result.ok(serialize{{ singularPascalName }}(record))
+    },
+
+    async list{{ pluralPascalName }}(actor, input) {
+      const organization = input.organizationId
+        ? Result.ok(input.organizationId)
+        : requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
+      const access = assertOrganizationAccess(actor, organization.value)
+
+      if (Result.isError(access)) {
+        return Result.err(access.error)
+      }
+
+      const repository = await getRepository()
+      const {{ pluralCamelName }} = await repository.list{{ pluralPascalName }}({
+        organizationId: organization.value,
+      })
+
+      return Result.ok({
+        {{ pluralCamelName }}: {{ pluralCamelName }}.map(serialize{{ singularPascalName }}),
+        total: {{ pluralCamelName }}.length,
+      })
+    },
+
+    async update{{ singularPascalName }}(actor, input) {
+      const updateValues = assert{{ singularPascalName }}UpdateValues(input.values)
+
+      if (Result.isError(updateValues)) {
+        return Result.err(updateValues.error)
+      }
+
+      const organization = requireOrganizationActor(actor)
+
+      if (Result.isError(organization)) {
+        return Result.err(organization.error)
+      }
+
+      const repository = await getRepository()
+      const values = {
+        ...input.values,
+      } satisfies Update{{ singularPascalName }}RecordInput
+      const record = await repository.update{{ singularPascalName }}({
+        organizationId: organization.value,
+        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        values,
+      })
+
+      if (!record) {
+        return Result.err(
+          new {{ singularPascalName }}NotFoundError({
+            {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+          })
+        )
+      }
+
+      return Result.ok(serialize{{ singularPascalName }}(record))
+    },
+  }
+}
+
+function assert{{ singularPascalName }}UpdateValues(
+  values: Update{{ singularPascalName }}Request
+): ResultType<void, {{ singularPascalName }}UpdateEmptyError> {
+  if (Object.values(values).every((field) => field === undefined)) {
+    return Result.err(new {{ singularPascalName }}UpdateEmptyError())
+  }
+
+  return Result.ok(undefined)
+}
+
+function assertOrganizationAccess(
+  actor: ApiActorContext,
+  organizationId: string
+): ResultType<void, {{ singularPascalName }}OrganizationForbiddenError> {
+  if (actor.organizationId !== organizationId) {
+    return Result.err(
+      new {{ singularPascalName }}OrganizationForbiddenError({
+        actorOrganizationId: actor.organizationId,
+        organizationId,
+      })
+    )
+  }
+
+  return Result.ok(undefined)
+}
+
+function create{{ singularPascalName }}Id(): string {
+  return `{{ singularIdPrefix }}_${crypto.randomUUID()}`
+}
+
+function requireOrganizationActor(
+  actor: ApiActorContext
+): ResultType<string, {{ singularPascalName }}OrganizationRequiredError> {
+  if (!actor.organizationId) {
+    return Result.err(new {{ singularPascalName }}OrganizationRequiredError())
+  }
+
+  return Result.ok(actor.organizationId)
+}
+
+function serialize{{ singularPascalName }}({{ singularCamelName }}: {{ singularPascalName }}Record): {{ singularPascalName }}Response {
+  return {
+    createdAt: {{ singularCamelName }}.createdAt.toISOString(),
+    description: {{ singularCamelName }}.description,
+    id: {{ singularCamelName }}.id,
+    name: {{ singularCamelName }}.name,
+    organizationId: {{ singularCamelName }}.organizationId,
+    updatedAt: {{ singularCamelName }}.updatedAt.toISOString(),
+  }
+}

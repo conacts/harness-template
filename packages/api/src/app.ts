@@ -16,6 +16,7 @@ import {
   type ProjectEvents,
   type ProjectsService,
 } from "./modules/projects/index.js"
+// Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 
 export type { ReadinessCheck } from "./modules/system/index.js"
@@ -30,6 +31,7 @@ export type CreateApiAppOptions = {
   workflows?: OrganizationDigestWorkflowStarter
   projectEvents?: ProjectEvents
   projectsService?: ProjectsService
+  // Generator insertion point: API module options.
   verifyApiKey?: ApiKeyVerifier
 }
 
@@ -89,6 +91,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       verifyApiKey,
     })
   )
+  // Generator insertion point: API module routes.
   app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",

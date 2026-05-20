@@ -70,6 +70,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   `packages/workflows/src/modules/*` workflow. The generated shape is the
   workflow module standard: schemas, workflow steps, starter service, tests, and
   root starter wiring.
+- Use `pnpm gen api-module` when adding a new app-owned
+  `packages/api/src/modules/*` domain. The generated shape follows the projects
+  standard: schemas, local errors, repository boundary, Result-returning
+  service, route-error mapping, OpenAPI routes, tests, and app wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs

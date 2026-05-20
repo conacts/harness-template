@@ -1,0 +1,28 @@
+import type { ApiActorContext } from "@repo/auth"
+
+export function build{{ singularPascalName }}ActorContext(
+  overrides: Partial<ApiActorContext> = {}
+): ApiActorContext {
+  return {
+    actorType: "api_key",
+    apiKeyId: "key_123",
+    configId: "org_test",
+    environment: "test",
+    organizationId: "org_123",
+    permissions: {
+      organization: ["read", "write"],
+    },
+    ...overrides,
+  }
+}
+
+export function build{{ singularPascalName }}UserActorContext(
+  overrides: Partial<ApiActorContext> = {}
+): ApiActorContext {
+  return build{{ singularPascalName }}ActorContext({
+    configId: "user_dev",
+    environment: "dev",
+    organizationId: null,
+    ...overrides,
+  })
+}

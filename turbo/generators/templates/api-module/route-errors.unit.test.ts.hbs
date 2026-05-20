@@ -1,0 +1,93 @@
+import { Result } from "better-result"
+import { describe, expect, it } from "vitest"
+
+import { ApiError } from "../../errors.js"
+
+import {
+  {{ singularPascalName }}NotFoundError,
+  {{ singularPascalName }}OrganizationForbiddenError,
+  {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}UpdateEmptyError,
+  type {{ singularPascalName }}ServiceError,
+} from "./errors.js"
+import { to{{ singularPascalName }}ApiError, unwrap{{ singularPascalName }}Result } from "./route-errors.js"
+
+describe("{{ singularLabelName }} route errors", () => {
+  it.each([
+    {
+      domainError: new {{ singularPascalName }}NotFoundError({
+        {{ singularCamelName }}Id: "{{ singularIdPrefix }}_123",
+      }),
+      expected: {
+        code: "{{ singularConstantName }}_NOT_FOUND",
+        message: "{{ singularTitleName }} not found.",
+        status: 404,
+      },
+      tag: "{{ singularPascalName }}NotFoundError",
+    },
+    {
+      domainError: new {{ singularPascalName }}OrganizationForbiddenError({
+        actorOrganizationId: "org_123",
+        organizationId: "org_other",
+      }),
+      expected: {
+        code: "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",
+        message:
+          "{{ singularTitleName }} routes require an organization-scoped API key for the requested organization.",
+        status: 403,
+      },
+      tag: "{{ singularPascalName }}OrganizationForbiddenError",
+    },
+    {
+      domainError: new {{ singularPascalName }}OrganizationRequiredError(),
+      expected: {
+        code: "{{ singularConstantName }}_ORGANIZATION_REQUIRED",
+        message: "{{ singularTitleName }} routes require an organization-scoped API key.",
+        status: 403,
+      },
+      tag: "{{ singularPascalName }}OrganizationRequiredError",
+    },
+    {
+      domainError: new {{ singularPascalName }}UpdateEmptyError(),
+      expected: {
+        code: "{{ singularConstantName }}_UPDATE_EMPTY",
+        message: "At least one {{ singularLabelName }} field must be provided.",
+        status: 400,
+      },
+      tag: "{{ singularPascalName }}UpdateEmptyError",
+    },
+  ] satisfies Array<{
+    domainError: {{ singularPascalName }}ServiceError
+    expected: {
+      code: string
+      message: string
+      status: number
+    }
+    tag: {{ singularPascalName }}ServiceError["_tag"]
+  }>)("maps $tag to an API error", ({ domainError, expected }) => {
+    const apiError = to{{ singularPascalName }}ApiError(domainError)
+
+    expect(apiError).toBeInstanceOf(ApiError)
+    expect(apiError.code).toBe(expected.code)
+    expect(apiError.message).toBe(expected.message)
+    expect(apiError.status).toBe(expected.status)
+  })
+
+  it("unwraps successful {{ singularLabelName }} service results", () => {
+    expect(unwrap{{ singularPascalName }}Result(Result.ok({ id: "{{ singularIdPrefix }}_123" }))).toEqual({
+      id: "{{ singularIdPrefix }}_123",
+    })
+  })
+
+  it("throws mapped API errors for failed {{ singularLabelName }} service results", () => {
+    expect(() =>
+      unwrap{{ singularPascalName }}Result(
+        Result.err(
+          new {{ singularPascalName }}NotFoundError({
+            {{ singularCamelName }}Id: "{{ singularIdPrefix }}_123",
+          })
+        )
+      )
+    ).toThrow(ApiError)
+  })
+})
