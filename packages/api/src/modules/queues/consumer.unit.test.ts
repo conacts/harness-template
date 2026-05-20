@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { Effect } from "effect"
 
 import {
   createApiQueueConsumer,
@@ -107,13 +108,20 @@ describe("api queue node consumer", () => {
 })
 
 function createDispatcherStub(): ApiQueueEventDispatcher {
-  return {
-    dispatchQueueEvent: vi.fn<ApiQueueEventDispatcher["dispatchQueueEvent"]>(async (input) => ({
+  const dispatchQueueEvent = vi.fn<ApiQueueEventDispatcher["dispatchQueueEvent"]>(
+    async (input) => ({
       accepted: true,
       event: input.envelope.event,
       messageId: input.metadata.messageId,
       topicName: input.metadata.topicName,
-    })),
+    })
+  )
+
+  return {
+    dispatchQueueEvent,
+    dispatchQueueEventEffect: vi.fn<ApiQueueEventDispatcher["dispatchQueueEventEffect"]>((input) =>
+      Effect.promise(() => dispatchQueueEvent(input))
+    ),
   }
 }
 

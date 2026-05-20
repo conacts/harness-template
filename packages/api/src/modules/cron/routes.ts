@@ -1,10 +1,12 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import { organizationDigestCronJob } from "@repo/cron"
+import { Effect } from "effect"
 
-import { ApiError } from "../../errors.js"
 import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
+import { CronSecretMissingError, CronUnauthorizedError } from "./errors.js"
+import { runCronRouteEffect } from "./route-errors.js"
 import { cronJobResponseSchema } from "./schemas.js"
 import {
   createCronService,
@@ -40,26 +42,35 @@ export function createCronRoutes(options: CreateCronRoutesOptions = {}) {
     })
 
   app.openapi(organizationDigestRoute, async (c) => {
-    assertCronAuthorized({
-      authorization: c.req.header("authorization"),
-      cronSecret: options.cronSecret,
-    })
+    return c.json(
+      await runCronRouteEffect(
+        Effect.gen(function* () {
+          yield* assertCronAuthorizedEffect({
+            authorization: c.req.header("authorization"),
+            cronSecret: options.cronSecret,
+          })
 
-    return c.json(await service.triggerOrganizationDigest(), 202)
+          return yield* service.triggerOrganizationDigestEffect()
+        })
+      ),
+      202
+    )
   })
 
   return app
 }
 
-function assertCronAuthorized(options: {
+function assertCronAuthorizedEffect(options: {
   readonly authorization: string | undefined
   readonly cronSecret?: string
 }) {
   if (!options.cronSecret) {
-    throw new ApiError(500, "CRON_SECRET_MISSING", "Cron secret is not configured.")
+    return Effect.fail(new CronSecretMissingError())
   }
 
   if (options.authorization !== `Bearer ${options.cronSecret}`) {
-    throw new ApiError(401, "CRON_UNAUTHORIZED", "Unauthorized cron request.")
+    return Effect.fail(new CronUnauthorizedError())
   }
+
+  return Effect.void
 }

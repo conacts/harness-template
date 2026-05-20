@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+import { Effect } from "effect"
 
 import { jsonResponse } from "../../openapi.js"
 
@@ -44,10 +45,12 @@ export function createSystemRoutes(options: CreateSystemRoutesOptions = {}) {
     })
   const app = new OpenAPIHono()
 
-  app.openapi(healthRoute, (c) => c.json(service.getHealth(), 200))
+  app.openapi(healthRoute, async (c) =>
+    c.json(await Effect.runPromise(service.getHealthEffect()), 200)
+  )
 
   app.openapi(readinessRoute, async (c) => {
-    const readiness = await service.getReadiness()
+    const readiness = await Effect.runPromise(service.getReadinessEffect())
 
     return c.json(readiness, readiness.ok ? 200 : 503)
   })

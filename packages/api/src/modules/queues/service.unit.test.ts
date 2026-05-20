@@ -1,6 +1,7 @@
 import { queueEventNames } from "@repo/queues"
-import { QueueEventInvalidError } from "@repo/queues/errors"
-import { describe, expect, it, vi } from "vitest"
+import { QueueEventInvalidError } from "@repo/queues"
+import { assert, describe, expect, it, vi } from "@effect/vitest"
+import { Effect } from "effect"
 import { z } from "zod"
 
 import { createApiQueueEventDispatcher } from "./service.js"
@@ -35,6 +36,28 @@ describe("api queue event dispatcher", () => {
     })
     expect(handler).toHaveBeenCalledWith(input)
   })
+
+  it.effect("dispatches matching events through the Effect API", () =>
+    Effect.gen(function* () {
+      const handler = vi.fn<QueueEventHandler>()
+      const dispatcher = createApiQueueEventDispatcher({
+        handlers: {
+          [queueEventNames.project.created]: handler,
+        },
+      })
+      const input = createDispatchInput()
+
+      const result = yield* dispatcher.dispatchQueueEventEffect(input)
+
+      assert.deepStrictEqual(result, {
+        accepted: true,
+        event: queueEventNames.project.created,
+        messageId: "msg_123",
+        topicName: "project-events",
+      })
+      expect(handler).toHaveBeenCalledWith(input)
+    })
+  )
 
   it("accepts unknown events by default", async () => {
     const dispatcher = createApiQueueEventDispatcher()

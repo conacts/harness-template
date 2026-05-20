@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { Effect } from "effect"
 
 import { createApiApp } from "../../app.js"
 
@@ -116,12 +117,17 @@ describe("cron routes", () => {
 })
 
 function createCronServiceStub(): CronService {
+  const triggerOrganizationDigest = vi.fn<CronService["triggerOrganizationDigest"]>(async () => ({
+    job: "organization-digest",
+    ok: true,
+    status: "started",
+    workflowRunId: "run_123",
+  }))
+
   return {
-    triggerOrganizationDigest: vi.fn<CronService["triggerOrganizationDigest"]>(async () => ({
-      job: "organization-digest",
-      ok: true,
-      status: "started",
-      workflowRunId: "run_123",
-    })),
+    triggerOrganizationDigest,
+    triggerOrganizationDigestEffect: vi.fn<CronService["triggerOrganizationDigestEffect"]>(() =>
+      Effect.promise(() => triggerOrganizationDigest())
+    ),
   }
 }
