@@ -51,6 +51,18 @@ export class HarnessFileSystemError extends TaggedError("HarnessFileSystemError"
   }
 }
 
+export class HarnessContextResolveError extends TaggedError("HarnessContextResolveError")<{
+  cause: unknown
+  message: string
+}>() {
+  constructor(args: { cause: unknown }) {
+    super({
+      ...args,
+      message: `Resolving harness context failed: ${formatCause(args.cause)}`,
+    })
+  }
+}
+
 export class CodexExampleConfigMissingError extends TaggedError("CodexExampleConfigMissingError")<{
   message: string
   sourcePath: string
@@ -59,6 +71,54 @@ export class CodexExampleConfigMissingError extends TaggedError("CodexExampleCon
     super({
       ...args,
       message: `Codex example config is missing: ${args.sourcePath}`,
+    })
+  }
+}
+
+export class HarnessRuntimeEnvMissingError extends TaggedError("HarnessRuntimeEnvMissingError")<{
+  filePath: string
+  message: string
+}>() {
+  constructor(args: { filePath: string }) {
+    super({
+      ...args,
+      message: [
+        "Harness runtime env is missing.",
+        `Expected: ${args.filePath}`,
+        "Run `pnpm runtime:setup` before local runtime commands.",
+      ].join("\n"),
+    })
+  }
+}
+
+export class HarnessRuntimeEnvIncompleteError extends TaggedError(
+  "HarnessRuntimeEnvIncompleteError"
+)<{
+  filePath: string
+  message: string
+  missingKeys: string[]
+}>() {
+  constructor(args: { filePath: string; missingKeys: string[] }) {
+    super({
+      ...args,
+      message: [
+        "Harness runtime env is incomplete.",
+        `Resolved env: ${args.filePath}`,
+        `Missing: ${args.missingKeys.join(", ")}`,
+        "Run `pnpm runtime:setup` to regenerate the per-worktree runtime files.",
+      ].join("\n"),
+    })
+  }
+}
+
+export class HarnessRuntimeEnvInvalidError extends TaggedError("HarnessRuntimeEnvInvalidError")<{
+  cause: unknown
+  message: string
+}>() {
+  constructor(args: { cause: unknown }) {
+    super({
+      ...args,
+      message: formatCause(args.cause),
     })
   }
 }
@@ -118,6 +178,12 @@ export type CodexSetupError = CodexExampleConfigMissingError | HarnessFileSystem
 
 export type HarnessSetupError = HarnessFileSystemError
 
+export type HarnessRuntimeEnvError =
+  | HarnessFileSystemError
+  | HarnessRuntimeEnvIncompleteError
+  | HarnessRuntimeEnvInvalidError
+  | HarnessRuntimeEnvMissingError
+
 export type PostgresMcpError =
   | HarnessChildProcessError
   | PostgresMcpDatabaseUrlInvalidError
@@ -128,8 +194,10 @@ export type CleanupDevProcessesError = HarnessProcessKillError
 
 export type HarnessCliError =
   | CleanupDevProcessesError
+  | HarnessContextResolveError
   | CodexSetupError
   | HarnessCommandError
+  | HarnessRuntimeEnvError
   | HarnessSetupError
   | HarnessUsageError
   | PostgresMcpError

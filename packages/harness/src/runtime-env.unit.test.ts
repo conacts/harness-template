@@ -2,10 +2,16 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
-import { describe, expect, it } from "vitest"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
 
 import { type EnvRecord, stringifyEnvFile } from "./env.js"
-import { readHarnessRuntimeEnv } from "./runtime-env.js"
+import {
+  HarnessRuntimeEnvIncompleteError,
+  HarnessRuntimeEnvInvalidError,
+  HarnessRuntimeEnvMissingError,
+} from "./errors.js"
+import { readHarnessRuntimeEnv, readHarnessRuntimeEnvEffect } from "./runtime-env.js"
 
 const VALID_RUNTIME_ENV: EnvRecord = {
   BETTER_AUTH_SECRET: "00000000000000000000000000000000",
@@ -57,34 +63,61 @@ function writeRuntimeEnv(overrides: EnvRecord = {}): string {
 }
 
 describe("readHarnessRuntimeEnv", () => {
-  it("fails loudly when runtime setup has not been run", () => {
+  it.effect("fails loudly when runtime setup has not been run", () =>
+    Effect.gen(function* () {
+      const filePath = path.join(os.tmpdir(), "missing-harness-runtime.env")
+      const error = yield* Effect.flip(readHarnessRuntimeEnvEffect(contextFor(filePath)))
+
+      assert.instanceOf(error, HarnessRuntimeEnvMissingError)
+      assert.include(error.message, "Run `pnpm runtime:setup`")
+    })
+  )
+
+  it.effect("fails loudly when the runtime env file is incomplete", () =>
+    Effect.gen(function* () {
+      const dir = yield* Effect.sync(() =>
+        fs.mkdtempSync(path.join(os.tmpdir(), "harness-env-test-"))
+      )
+      const filePath = path.join(dir, "resolved.env")
+
+      yield* Effect.sync(() =>
+        fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
+      )
+
+      const error = yield* Effect.flip(readHarnessRuntimeEnvEffect(contextFor(filePath)))
+
+      assert.instanceOf(error, HarnessRuntimeEnvIncompleteError)
+      assert.deepStrictEqual(error.missingKeys.slice(0, 1), ["BETTER_AUTH_SECRET"])
+      assert.include(error.message, "Missing: BETTER_AUTH_SECRET")
+    })
+  )
+
+  it.effect("returns the parsed runtime env when required keys exist", () =>
+    Effect.gen(function* () {
+      const filePath = yield* Effect.sync(() => writeRuntimeEnv())
+      const env = yield* readHarnessRuntimeEnvEffect(contextFor(filePath))
+
+      assert.deepStrictEqual(env, VALID_RUNTIME_ENV)
+    })
+  )
+
+  it.effect("rejects non-postgres database URLs", () =>
+    Effect.gen(function* () {
+      const filePath = yield* Effect.sync(() =>
+        writeRuntimeEnv({
+          DATABASE_URL: "https://example.com",
+        })
+      )
+      const error = yield* Effect.flip(readHarnessRuntimeEnvEffect(contextFor(filePath)))
+
+      assert.instanceOf(error, HarnessRuntimeEnvInvalidError)
+      assert.include(error.message, "Expected a Postgres connection string")
+    })
+  )
+
+  it("keeps throwing compatibility wrappers", () => {
     const filePath = path.join(os.tmpdir(), "missing-harness-runtime.env")
 
-    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(/Run `pnpm runtime:setup`/)
-  })
-
-  it("fails loudly when the runtime env file is incomplete", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-env-test-"))
-    const filePath = path.join(dir, "resolved.env")
-
-    fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
-
-    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(/Missing: BETTER_AUTH_SECRET/)
-  })
-
-  it("returns the parsed runtime env when required keys exist", () => {
-    const filePath = writeRuntimeEnv()
-
-    expect(readHarnessRuntimeEnv(contextFor(filePath))).toEqual(VALID_RUNTIME_ENV)
-  })
-
-  it("rejects non-postgres database URLs", () => {
-    const filePath = writeRuntimeEnv({
-      DATABASE_URL: "https://example.com",
-    })
-
-    expect(() => readHarnessRuntimeEnv(contextFor(filePath))).toThrow(
-      /Expected a Postgres connection string/
-    )
+    assert.throws(() => readHarnessRuntimeEnv(contextFor(filePath)), /Run `pnpm runtime:setup`/)
   })
 })

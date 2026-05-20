@@ -5,21 +5,19 @@ import path from "node:path"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { resolveHarnessContext } from "./context.js"
+import { resolveHarnessContextEffect } from "./context.js"
 import { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 
 describe("writeHarnessRuntimeFiles", () => {
   it.effect("writes ignored runtime files for the derived workspace", () =>
     Effect.gen(function* () {
       const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
-      const context = yield* Effect.promise(() =>
-        resolveHarnessContext({
-          cwd: repoRoot,
-          env: {
-            HARNESS_WORKSPACE: "agent-one",
-          },
-        })
-      )
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+      })
       const result = yield* writeHarnessRuntimeFilesEffect(context)
 
       assert.strictEqual(result.workspace.slug, "agent-one")
@@ -88,12 +86,10 @@ describe("writeHarnessRuntimeFiles", () => {
         return root
       })
 
-      const context = yield* Effect.promise(() =>
-        resolveHarnessContext({
-          cwd: repoRoot,
-          env: {},
-        })
-      )
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {},
+      })
       const result = yield* writeHarnessRuntimeFilesEffect(context)
       const resolvedEnv = fs.readFileSync(result.paths.resolvedEnv, "utf8")
 
@@ -115,14 +111,12 @@ describe("writeHarnessRuntimeFiles", () => {
   it.effect("keeps throwing compatibility wrappers", () =>
     Effect.gen(function* () {
       const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
-      const context = yield* Effect.promise(() =>
-        resolveHarnessContext({
-          cwd: repoRoot,
-          env: {
-            HARNESS_WORKSPACE: "agent-one",
-          },
-        })
-      )
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+      })
       const result = writeHarnessRuntimeFilesOrThrow(context)
 
       assert.strictEqual(result.workspace.slug, "agent-one")

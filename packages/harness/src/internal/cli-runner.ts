@@ -8,7 +8,7 @@ import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import { setupCodexConfigEffect } from "../codex-setup.js"
-import { resolveHarnessContext, type HarnessContext } from "../context.js"
+import { resolveHarnessContextEffect } from "../context.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReport } from "../doctor.js"
 import {
@@ -18,7 +18,7 @@ import {
   type HarnessCliError,
 } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
-import { readHarnessRuntimeEnv } from "../runtime-env.js"
+import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 import { runPromiseEffectAsResult } from "./effect-result.js"
 
@@ -121,7 +121,6 @@ function writeStdout(options: HarnessCliOptions, output: string): Effect.Effect<
 
 const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
   const context = yield* resolveContextEffect({
-    command: "setup",
     options,
   })
   const result = yield* writeHarnessRuntimeFilesEffect(context)
@@ -156,7 +155,6 @@ const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: Harnes
 
 const runDoctorEffect = Effect.fn("harness.cli.doctor")(function* (options: HarnessCliOptions) {
   const context = yield* resolveContextEffect({
-    command: "doctor",
     options,
   })
   const report = yield* Effect.tryPromise({
@@ -173,7 +171,6 @@ const runCleanupDevEffect = Effect.fn("harness.cli.cleanupDev")(function* (
   options: HarnessCliOptions
 ) {
   const context = yield* resolveContextEffect({
-    command: "cleanup-dev",
     options,
   })
   const result = yield* cleanupHarnessDevProcessesEffect(context)
@@ -202,7 +199,6 @@ const runCodexEffect = Effect.fn("harness.cli.codex")(function* (options: Harnes
   }
 
   const context = yield* resolveContextEffect({
-    command: "codex setup",
     options,
   })
   const result = yield* setupCodexConfigEffect({
@@ -231,11 +227,9 @@ const runMcpEffect = Effect.fn("harness.cli.mcp")(function* (options: HarnessCli
   }
 
   const context = yield* resolveContextEffect({
-    command: "mcp postgres",
     options,
   })
   const runtimeEnv = yield* readRuntimeEnvEffect({
-    command: "mcp postgres",
     context,
   })
   const postgresMcpCommand = yield* buildPostgresMcpCommandEffect(runtimeEnv)
@@ -261,11 +255,9 @@ const runExecEffect = Effect.fn("harness.cli.exec")(function* (options: HarnessC
 
   if (useHarnessRuntime) {
     const context = yield* resolveContextEffect({
-      command: "exec",
       options,
     })
     const runtimeEnv = yield* readRuntimeEnvEffect({
-      command: "exec",
       context,
     })
     const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
@@ -291,33 +283,26 @@ const runExecEffect = Effect.fn("harness.cli.exec")(function* (options: HarnessC
 })
 
 const resolveContextEffect = Effect.fn("harness.cli.resolveContext")(function* ({
-  command,
   options,
 }: {
-  command: string
   options: HarnessCliOptions
 }) {
-  return yield* Effect.tryPromise({
-    try: () =>
-      resolveHarnessContext({
-        cwd: options.cwd,
-        env: options.env,
-      }),
-    catch: (cause) => new HarnessCommandError({ cause, command }),
+  return yield* resolveHarnessContextEffect({
+    cwd: options.cwd,
+    env: options.env,
   })
 })
 
 const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* ({
-  command,
   context,
 }: {
-  command: string
-  context: HarnessContext
+  context: {
+    paths: {
+      resolvedEnv: string
+    }
+  }
 }) {
-  return yield* Effect.try({
-    try: () => readHarnessRuntimeEnv(context),
-    catch: (cause) => new HarnessCommandError({ cause, command }),
-  })
+  return yield* readHarnessRuntimeEnvEffect(context)
 })
 
 function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<string | undefined> {

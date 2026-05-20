@@ -2,8 +2,11 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
+import { Effect } from "effect"
+
 import { type ResolvedHarnessConfig, loadHarnessConfig } from "./config.js"
 import { type EnvRecord, mergeEnvRecords, parseEnvFile } from "./env.js"
+import { HarnessContextResolveError } from "./errors.js"
 import { type HarnessResources, buildHarnessResources } from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
 import { resolveWorkspaceSlug } from "./workspace.js"
@@ -33,6 +36,22 @@ export type HarnessContext = {
 }
 
 export async function resolveHarnessContext(options: {
+  cwd: string
+  env?: NodeJS.ProcessEnv
+}): Promise<HarnessContext> {
+  return Effect.runPromise(resolveHarnessContextEffect(options))
+}
+
+export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
+  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
+    return yield* Effect.tryPromise({
+      try: () => resolveHarnessContextUnchecked(options),
+      catch: (cause) => new HarnessContextResolveError({ cause }),
+    })
+  }
+)
+
+async function resolveHarnessContextUnchecked(options: {
   cwd: string
   env?: NodeJS.ProcessEnv
 }): Promise<HarnessContext> {

@@ -7,7 +7,7 @@ export type {
   CodexSetupOptions,
   CodexSetupResult,
 } from "./codex-setup.js"
-export { resolveHarnessContext } from "./context.js"
+export { resolveHarnessContext, resolveHarnessContextEffect } from "./context.js"
 export type { HarnessContext } from "./context.js"
 export {
   checkDrizzleMigrations,
@@ -75,9 +75,11 @@ export type {
 } from "./mcp.js"
 export {
   createHarnessRuntimeEnvRecord,
+  createHarnessRuntimeEnvEffect,
   createHarnessRuntimeEnv,
   createHarnessWorkspaceEnvRecord,
   readHarnessRuntimeEnv,
+  readHarnessRuntimeEnvEffect,
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
@@ -96,7 +98,11 @@ export {
   HarnessChildProcessError,
   HarnessCommandError,
   HarnessFileSystemError,
+  HarnessContextResolveError,
   HarnessProcessKillError,
+  HarnessRuntimeEnvIncompleteError,
+  HarnessRuntimeEnvInvalidError,
+  HarnessRuntimeEnvMissingError,
   HarnessUsageError,
   PostgresMcpDatabaseUrlInvalidError,
   PostgresMcpDatabaseUrlMissingError,
@@ -106,6 +112,7 @@ export type {
   CleanupDevProcessesError,
   CodexSetupError,
   HarnessCliError,
+  HarnessRuntimeEnvError,
   HarnessSetupError,
   PostgresMcpError,
 } from "./errors.js"
