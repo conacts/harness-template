@@ -22,7 +22,7 @@ export type CodexSetupResult = {
 
 export type CodexSetupOperationResult = ResultType<CodexSetupResult, CodexSetupError>
 
-export function setupCodexConfigResult({
+export function setupCodexConfig({
   force = false,
   repoRoot,
 }: CodexSetupOptions): CodexSetupOperationResult {
@@ -61,8 +61,8 @@ export function setupCodexConfigResult({
   })
 }
 
-export function setupCodexConfig(options: CodexSetupOptions): CodexSetupResult {
-  const result = setupCodexConfigResult(options)
+export function setupCodexConfigOrThrow(options: CodexSetupOptions): CodexSetupResult {
+  const result = setupCodexConfig(options)
 
   if (Result.isError(result)) {
     throw result.error

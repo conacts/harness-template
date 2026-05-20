@@ -8,22 +8,24 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 1. `README.md` for the repo shape and command surface.
 2. `docs/harness/fresh-developer-setup.md` for first-checkout setup.
 3. `docs/harness/vision.md` for the product direction.
-4. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+4. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+   error handling, and generator expectations.
+5. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-5. `docs/harness/cli.md` before changing CLI commands or output contracts.
-6. `docs/harness/api.md` before changing API route, service, repository, or CLI
+6. `docs/harness/cli.md` before changing CLI commands or output contracts.
+7. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-7. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+8. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-8. `docs/harness/testing.md` before adding or changing tests.
-9. `docs/harness/environment.md` before adding environment variables.
-10. `docs/harness/email.md` before changing email templates or delivery code.
-11. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+9. `docs/harness/testing.md` before adding or changing tests.
+10. `docs/harness/environment.md` before adding environment variables.
+11. `docs/harness/email.md` before changing email templates or delivery code.
+12. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-12. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-13. `docs/harness/deployment.md` before changing Vercel deployment, project
+13. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+14. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-14. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+15. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 
 ## Operating Rules
 
@@ -54,8 +56,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   prompt-gated unless they are safe for every trusted checkout.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
-  config, exports, and cleanup defaults; modify the generated package only for
-  domain-specific dependencies and source code.
+  config, exports, typed error/service files, testing folders, and cleanup
+  defaults; modify the generated package only for domain-specific dependencies
+  and source code.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs

@@ -1,0 +1,11 @@
+import type { {{ pascalName }}TestRecord } from "../types.js"
+
+export function build{{ pascalName }}Record(
+  overrides: Partial<{{ pascalName }}TestRecord> = {}
+): {{ pascalName }}TestRecord {
+  return {
+    id: "{{ name }}_test",
+    name: "{{ pascalName }} Test",
+    ...overrides,
+  }
+}

@@ -1,0 +1,17 @@
+import { TaggedError } from "better-result"
+
+export class {{ pascalName }}NotImplementedError extends TaggedError(
+  "{{ pascalName }}NotImplementedError"
+)<{
+  feature: string
+  message: string
+}>() {
+  constructor(args: { feature: string }) {
+    super({
+      ...args,
+      message: `{{ pascalName }} has not implemented ${args.feature}.`,
+    })
+  }
+}
+
+export type {{ pascalName }}ServiceError = {{ pascalName }}NotImplementedError

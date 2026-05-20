@@ -6,9 +6,9 @@ import path from "node:path"
 import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
 import { Result, type Result as ResultType } from "better-result"
 
-import { setupCodexConfigResult } from "../codex-setup.js"
+import { setupCodexConfig } from "../codex-setup.js"
 import { resolveHarnessContext, type HarnessContext } from "../context.js"
-import { cleanupHarnessDevProcessesResult } from "../dev-cleanup.js"
+import { cleanupHarnessDevProcesses } from "../dev-cleanup.js"
 import { createDoctorReport } from "../doctor.js"
 import { type EnvRecord } from "../env.js"
 import {
@@ -17,9 +17,9 @@ import {
   HarnessUsageError,
   type HarnessCliError,
 } from "../errors.js"
-import { buildPostgresMcpCommandResult, runMcpCommandResult } from "../mcp.js"
+import { buildPostgresMcpCommand, runMcpCommand } from "../mcp.js"
 import { readHarnessRuntimeEnv } from "../runtime-env.js"
-import { writeHarnessRuntimeFilesResult } from "../setup.js"
+import { writeHarnessRuntimeFiles } from "../setup.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -117,7 +117,7 @@ async function runSetup(options: HarnessCliOptions): Promise<HarnessCliResult> {
     return cliError(context.error)
   }
 
-  const result = writeHarnessRuntimeFilesResult(context.value)
+  const result = writeHarnessRuntimeFiles(context.value)
 
   if (Result.isError(result)) {
     return cliError(result.error)
@@ -178,7 +178,7 @@ async function runCleanupDev(options: HarnessCliOptions): Promise<HarnessCliResu
     return cliError(context.error)
   }
 
-  const result = cleanupHarnessDevProcessesResult(context.value)
+  const result = cleanupHarnessDevProcesses(context.value)
 
   if (Result.isError(result)) {
     return cliError(result.error)
@@ -212,7 +212,7 @@ async function runCodex(options: HarnessCliOptions): Promise<HarnessCliResult> {
     return cliError(context.error)
   }
 
-  const result = setupCodexConfigResult({
+  const result = setupCodexConfig({
     force: options.argv.includes("--force"),
     repoRoot: context.value.repoRoot,
   })
@@ -252,13 +252,13 @@ async function runMcp(options: HarnessCliOptions): Promise<HarnessCliResult> {
     return cliError(runtimeEnv.error)
   }
 
-  const postgresMcpCommand = buildPostgresMcpCommandResult(runtimeEnv.value)
+  const postgresMcpCommand = buildPostgresMcpCommand(runtimeEnv.value)
 
   if (Result.isError(postgresMcpCommand)) {
     return cliError(postgresMcpCommand.error)
   }
 
-  const processResult = await runMcpCommandResult({
+  const processResult = await runMcpCommand({
     ...postgresMcpCommand.value,
     cwd: context.value.repoRoot,
   })

@@ -5,7 +5,7 @@ import path from "node:path"
 import { Result } from "better-result"
 import { describe, expect, it } from "vitest"
 
-import { setupCodexConfig, setupCodexConfigResult } from "./codex-setup.js"
+import { setupCodexConfig, setupCodexConfigOrThrow } from "./codex-setup.js"
 import { CodexExampleConfigMissingError } from "./errors.js"
 
 describe("setupCodexConfig", () => {
@@ -15,7 +15,7 @@ describe("setupCodexConfig", () => {
     fs.mkdirSync(path.join(repoRoot, ".codex.example"))
     fs.writeFileSync(path.join(repoRoot, ".codex.example", "config.toml"), "enabled = false\n")
 
-    const result = setupCodexConfig({ repoRoot })
+    const result = setupCodexConfigOrThrow({ repoRoot })
 
     expect(result.created).toBe(true)
     expect(fs.readFileSync(path.join(repoRoot, ".codex", "config.toml"), "utf8")).toBe(
@@ -33,12 +33,12 @@ describe("setupCodexConfig", () => {
     fs.writeFileSync(examplePath, "example\n")
     fs.writeFileSync(targetPath, "local\n")
 
-    const skipped = setupCodexConfig({ repoRoot })
+    const skipped = setupCodexConfigOrThrow({ repoRoot })
 
     expect(skipped.created).toBe(false)
     expect(fs.readFileSync(targetPath, "utf8")).toBe("local\n")
 
-    const overwritten = setupCodexConfig({ force: true, repoRoot })
+    const overwritten = setupCodexConfigOrThrow({ force: true, repoRoot })
 
     expect(overwritten.created).toBe(true)
     expect(fs.readFileSync(targetPath, "utf8")).toBe("example\n")
@@ -46,12 +46,12 @@ describe("setupCodexConfig", () => {
 
   it("returns a typed error when the tracked example config is missing", () => {
     const repoRoot = createTempRepo()
-    const result = setupCodexConfigResult({ repoRoot })
+    const result = setupCodexConfig({ repoRoot })
 
     expect(Result.isError(result)).toBe(true)
 
     if (!Result.isError(result)) {
-      throw new Error("Expected setupCodexConfigResult to fail.")
+      throw new Error("Expected setupCodexConfig to fail.")
     }
 
     expect(result.error).toBeInstanceOf(CodexExampleConfigMissingError)

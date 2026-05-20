@@ -1,6 +1,6 @@
 export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
 export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
-export { setupCodexConfig, setupCodexConfigResult } from "./codex-setup.js"
+export { setupCodexConfig, setupCodexConfigOrThrow } from "./codex-setup.js"
 export type {
   CodexSetupOperationResult,
   CodexSetupOptions,
@@ -54,11 +54,11 @@ export type {
 } from "./resources.js"
 export {
   assertLocalPostgresUrl,
-  assertLocalPostgresUrlResult,
+  assertLocalPostgresUrlOrThrow,
   buildPostgresMcpCommand,
-  buildPostgresMcpCommandResult,
+  buildPostgresMcpCommandOrThrow,
   runMcpCommand,
-  runMcpCommandResult,
+  runMcpCommandOrThrow,
 } from "./mcp.js"
 export type {
   McpCommand,
@@ -74,7 +74,7 @@ export {
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
-export { writeHarnessRuntimeFiles, writeHarnessRuntimeFilesResult } from "./setup.js"
+export { writeHarnessRuntimeFiles, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 export type { HarnessSetupOperationResult, HarnessSetupResult } from "./setup.js"
 export {
   CodexExampleConfigMissingError,

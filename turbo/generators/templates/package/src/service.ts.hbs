@@ -1,0 +1,29 @@
+import { Result, type Result as ResultType } from "better-result"
+
+import type { {{ pascalName }}ServiceError } from "./errors.js"
+
+export type {{ pascalName }}Health = {
+  readonly ok: true
+  readonly packageName: string
+}
+
+export type {{ pascalName }}ServiceResult<T> = ResultType<T, {{ pascalName }}ServiceError>
+
+export type {{ pascalName }}Service = {
+  readonly checkHealth: () => {{ pascalName }}ServiceResult<{{ pascalName }}Health>
+}
+
+export function create{{ pascalName }}Service(
+  options: { readonly packageName?: string } = {}
+): {{ pascalName }}Service {
+  const packageName = options.packageName ?? "@repo/{{ name }}"
+
+  return {
+    checkHealth() {
+      return Result.ok({
+        ok: true,
+        packageName,
+      })
+    },
+  }
+}

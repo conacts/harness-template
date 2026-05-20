@@ -1,0 +1,59 @@
+# Architecture
+
+This repository uses a framework-edge, typed-core architecture. Frameworks own
+process wiring and transport. Packages own domain behavior, typed errors, tests,
+and reusable contracts.
+
+## Layers
+
+Apps are thin runtime shells. They validate their environment, start framework
+processes, mount package behavior, and translate framework events into package
+calls. Avoid putting domain logic in `apps/*`.
+
+Routes are transport adapters. Hono routes should parse input, attach auth
+context, call package services, and serialize responses. Keep request/response
+shape decisions in the route layer and reusable API wire helpers in
+`packages/api`.
+
+Services are use-case boundaries. Services coordinate authorization, repository
+calls, transactions, and domain rules. Expected failures should be returned as
+typed `Result` values.
+
+Repositories are persistence adapters. They should know Drizzle and database
+shape, but they should not own transport policy or framework response codes.
+`null` is acceptable at the repository boundary for "not found"; services should
+translate that into package errors when the caller needs a typed failure.
+
+Environment contracts live with their owner. Use T3 Env in the app or package
+that consumes the variables. Raw `process.env` reads should stay inside the
+owner's `env.ts` unless wiring the strict runtime object for that contract.
+
+Testing helpers live beside the package they support. Builders, factories, and
+scenario helpers belong in `src/testing/` and should be exported through a
+package `./testing` export when another workspace needs them.
+
+## Error Model
+
+Keep domain and package-specific errors co-located with their owner:
+
+- API wire errors live in `packages/api`.
+- Domain module errors live in `packages/api/src/modules/*/errors.ts`.
+- Package errors live in that package's `src/errors.ts`.
+- Do not create a shared error package until duplication proves a small shared
+  primitive is needed.
+
+Use `better-result` for expected failures inside the typed core. Unsuffixed
+functions should return `Result` when a caller can reasonably handle failure.
+Throwing compatibility helpers must use the `...OrThrow` suffix.
+
+Throw only at framework seams, compatibility wrappers, or hard programmer
+invariants. Prefer returning typed errors everywhere else.
+
+## Generator Contract
+
+Use `pnpm gen package` for interactive package creation or
+`pnpm gen package --args name=<package-name>` for non-interactive agent work.
+The package generator creates the baseline source layout, local error file,
+service file, Vitest configs, and scalable testing folders. Domain-specific code
+can replace the starter service, but keep the same package shape unless there is
+a documented reason to diverge.

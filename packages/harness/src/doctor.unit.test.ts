@@ -13,7 +13,7 @@ import {
   type TcpPortReport,
   type ToolChecker,
 } from "./doctor.js"
-import { writeHarnessRuntimeFiles } from "./setup.js"
+import { writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 
 const connectedPostgres: PostgresConnectionReport = {
   error: null,
@@ -64,7 +64,7 @@ describe("createDoctorReport", () => {
       },
     })
 
-    writeHarnessRuntimeFiles(context)
+    writeHarnessRuntimeFilesOrThrow(context)
 
     const report = await createDoctorReport(context, {
       checkTcpPort: async () => closedPort,
@@ -126,7 +126,7 @@ describe("createDoctorReport", () => {
       },
     })
 
-    writeHarnessRuntimeFiles(context)
+    writeHarnessRuntimeFilesOrThrow(context)
     fs.writeFileSync(
       context.paths.resolvedEnv,
       fs
@@ -167,7 +167,7 @@ describe("createDoctorReport", () => {
       env: {},
     })
 
-    writeHarnessRuntimeFiles(context)
+    writeHarnessRuntimeFilesOrThrow(context)
 
     const report = await createDoctorReport(context, {
       checkTcpPort: async () => closedPort,
@@ -197,7 +197,7 @@ describe("createDoctorReport", () => {
       },
     })
 
-    writeHarnessRuntimeFiles(context)
+    writeHarnessRuntimeFilesOrThrow(context)
 
     const report = await createDoctorReport(context, {
       checkTcpPort: async () => closedPort,
@@ -239,7 +239,7 @@ describe("createDoctorReport", () => {
       },
     })
 
-    writeHarnessRuntimeFiles(context)
+    writeHarnessRuntimeFilesOrThrow(context)
     fs.writeFileSync(path.join(portlessStateDir, "proxy.pid"), `${process.pid}`)
     fs.writeFileSync(path.join(portlessStateDir, "proxy.port"), "443")
     fs.writeFileSync(path.join(portlessStateDir, "proxy.tls"), "1")

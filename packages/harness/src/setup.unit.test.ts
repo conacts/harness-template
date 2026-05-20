@@ -5,7 +5,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { resolveHarnessContext } from "./context.js"
-import { writeHarnessRuntimeFiles } from "./setup.js"
+import { writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 
 describe("writeHarnessRuntimeFiles", () => {
   it("writes ignored runtime files for the derived workspace", async () => {
@@ -21,7 +21,7 @@ describe("writeHarnessRuntimeFiles", () => {
         HARNESS_WORKSPACE: "agent-one",
       },
     })
-    const result = writeHarnessRuntimeFiles(context)
+    const result = writeHarnessRuntimeFilesOrThrow(context)
 
     expect(result.workspace.slug).toBe("agent-one")
     expect(fs.existsSync(result.paths.resolvedEnv)).toBe(true)
@@ -81,7 +81,7 @@ describe("writeHarnessRuntimeFiles", () => {
       cwd: repoRoot,
       env: {},
     })
-    const result = writeHarnessRuntimeFiles(context)
+    const result = writeHarnessRuntimeFilesOrThrow(context)
     const resolvedEnv = fs.readFileSync(result.paths.resolvedEnv, "utf8")
 
     expect(result.ignoredLocalEnvKeys).toEqual(["NEXT_PUBLIC_API_URL", "RESEND_API_KEY"])

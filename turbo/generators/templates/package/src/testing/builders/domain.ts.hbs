@@ -1,0 +1,38 @@
+import { build{{ pascalName }}Record } from "../factories/{{ name }}.js"
+import type { {{ pascalName }}TestRecord } from "../types.js"
+
+export type {{ pascalName }}Builder = {
+  readonly id: (value: string) => {{ pascalName }}Builder
+  readonly name: (value: string) => {{ pascalName }}Builder
+  readonly build: () => {{ pascalName }}TestRecord
+}
+
+export function {{ camelName }}Builder(
+  overrides: Partial<{{ pascalName }}TestRecord> = {}
+): {{ pascalName }}Builder {
+  let values = build{{ pascalName }}Record(overrides)
+
+  const builder: {{ pascalName }}Builder = {
+    id(value) {
+      values = {
+        ...values,
+        id: value,
+      }
+
+      return builder
+    },
+    name(value) {
+      values = {
+        ...values,
+        name: value,
+      }
+
+      return builder
+    },
+    build() {
+      return { ...values }
+    },
+  }
+
+  return builder
+}

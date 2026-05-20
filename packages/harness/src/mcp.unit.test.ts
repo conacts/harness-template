@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest"
 
 import { PostgresMcpDatabaseUrlMissingError, PostgresMcpRemoteDatabaseUrlError } from "./errors.js"
 import {
-  assertLocalPostgresUrl,
+  assertLocalPostgresUrlOrThrow,
   buildPostgresMcpCommand,
-  buildPostgresMcpCommandResult,
+  buildPostgresMcpCommandOrThrow,
 } from "./mcp.js"
 
 describe("buildPostgresMcpCommand", () => {
   it("starts the read-only Postgres MCP server with the local worktree database URL", () => {
-    const command = buildPostgresMcpCommand({
+    const command = buildPostgresMcpCommandOrThrow({
       DATABASE_URL: "postgres://postgres:postgres@localhost:5433/harness_template",
     })
 
@@ -26,12 +26,12 @@ describe("buildPostgresMcpCommand", () => {
 
   it("refuses remote database hosts", () => {
     expect(() =>
-      assertLocalPostgresUrl("postgres://user:password@example.neon.tech:5432/production")
+      assertLocalPostgresUrlOrThrow("postgres://user:password@example.neon.tech:5432/production")
     ).toThrow("Postgres MCP is local-only.")
   })
 
   it("returns typed errors for missing and remote database URLs", () => {
-    const missing = buildPostgresMcpCommandResult({})
+    const missing = buildPostgresMcpCommand({})
 
     expect(Result.isError(missing)).toBe(true)
 
@@ -41,7 +41,7 @@ describe("buildPostgresMcpCommand", () => {
 
     expect(missing.error).toBeInstanceOf(PostgresMcpDatabaseUrlMissingError)
 
-    const remote = buildPostgresMcpCommandResult({
+    const remote = buildPostgresMcpCommand({
       DATABASE_URL: "postgres://user:password@example.neon.tech:5432/production",
     })
 
@@ -55,9 +55,9 @@ describe("buildPostgresMcpCommand", () => {
   })
 
   it("accepts loopback and host Docker database hosts", () => {
-    expect(() => assertLocalPostgresUrl("postgres://localhost/app")).not.toThrow()
-    expect(() => assertLocalPostgresUrl("postgres://127.0.0.1/app")).not.toThrow()
-    expect(() => assertLocalPostgresUrl("postgres://[::1]/app")).not.toThrow()
-    expect(() => assertLocalPostgresUrl("postgres://host.docker.internal/app")).not.toThrow()
+    expect(() => assertLocalPostgresUrlOrThrow("postgres://localhost/app")).not.toThrow()
+    expect(() => assertLocalPostgresUrlOrThrow("postgres://127.0.0.1/app")).not.toThrow()
+    expect(() => assertLocalPostgresUrlOrThrow("postgres://[::1]/app")).not.toThrow()
+    expect(() => assertLocalPostgresUrlOrThrow("postgres://host.docker.internal/app")).not.toThrow()
   })
 })

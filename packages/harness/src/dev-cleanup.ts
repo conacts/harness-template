@@ -21,7 +21,7 @@ export type CleanupDevProcessesOperationResult = ResultType<
   CleanupDevProcessesError
 >
 
-export function cleanupHarnessDevProcessesResult(
+export function cleanupHarnessDevProcesses(
   context: HarnessContext
 ): CleanupDevProcessesOperationResult {
   const serviceNames = HARNESS_SERVICE_KEYS.map(
@@ -65,8 +65,10 @@ export function cleanupHarnessDevProcessesResult(
   })
 }
 
-export function cleanupHarnessDevProcesses(context: HarnessContext): CleanupDevProcessesResult {
-  const result = cleanupHarnessDevProcessesResult(context)
+export function cleanupHarnessDevProcessesOrThrow(
+  context: HarnessContext
+): CleanupDevProcessesResult {
+  const result = cleanupHarnessDevProcesses(context)
 
   if (Result.isError(result)) {
     throw result.error

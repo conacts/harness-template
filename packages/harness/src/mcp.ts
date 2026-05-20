@@ -32,7 +32,7 @@ export type PostgresMcpCommandResult = ResultType<McpCommand, PostgresMcpError>
 
 export type McpProcessRunResult = ResultType<McpProcessResult, HarnessChildProcessError>
 
-export function buildPostgresMcpCommandResult(runtimeEnv: {
+export function buildPostgresMcpCommand(runtimeEnv: {
   readonly DATABASE_URL?: string
 }): PostgresMcpCommandResult {
   const databaseUrl = runtimeEnv.DATABASE_URL
@@ -41,7 +41,7 @@ export function buildPostgresMcpCommandResult(runtimeEnv: {
     return Result.err(new PostgresMcpDatabaseUrlMissingError())
   }
 
-  const localUrl = assertLocalPostgresUrlResult(databaseUrl)
+  const localUrl = assertLocalPostgresUrl(databaseUrl)
 
   if (Result.isError(localUrl)) {
     return Result.err(localUrl.error)
@@ -53,10 +53,10 @@ export function buildPostgresMcpCommandResult(runtimeEnv: {
   })
 }
 
-export function buildPostgresMcpCommand(runtimeEnv: {
+export function buildPostgresMcpCommandOrThrow(runtimeEnv: {
   readonly DATABASE_URL?: string
 }): McpCommand {
-  const result = buildPostgresMcpCommandResult(runtimeEnv)
+  const result = buildPostgresMcpCommand(runtimeEnv)
 
   if (Result.isError(result)) {
     throw result.error
@@ -65,9 +65,7 @@ export function buildPostgresMcpCommand(runtimeEnv: {
   return result.value
 }
 
-export function assertLocalPostgresUrlResult(
-  databaseUrl: string
-): ResultType<URL, PostgresMcpError> {
+export function assertLocalPostgresUrl(databaseUrl: string): ResultType<URL, PostgresMcpError> {
   let url: URL
 
   try {
@@ -98,15 +96,17 @@ export function assertLocalPostgresUrlResult(
   return Result.ok(url)
 }
 
-export function assertLocalPostgresUrl(databaseUrl: string): void {
-  const result = assertLocalPostgresUrlResult(databaseUrl)
+export function assertLocalPostgresUrlOrThrow(databaseUrl: string): URL {
+  const result = assertLocalPostgresUrl(databaseUrl)
 
   if (Result.isError(result)) {
     throw result.error
   }
+
+  return result.value
 }
 
-export async function runMcpCommandResult(command: McpCommand): Promise<McpProcessRunResult> {
+export async function runMcpCommand(command: McpCommand): Promise<McpProcessRunResult> {
   return Result.tryPromise({
     try: () =>
       new Promise<McpProcessResult>((resolve, reject) => {
@@ -137,8 +137,8 @@ export async function runMcpCommandResult(command: McpCommand): Promise<McpProce
   })
 }
 
-export async function runMcpCommand(command: McpCommand): Promise<void> {
-  const result = await runMcpCommandResult(command)
+export async function runMcpCommandOrThrow(command: McpCommand): Promise<void> {
+  const result = await runMcpCommand(command)
 
   if (Result.isError(result)) {
     throw result.error

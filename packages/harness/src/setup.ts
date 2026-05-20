@@ -33,9 +33,7 @@ export type HarnessSetupResult = {
 
 export type HarnessSetupOperationResult = ResultType<HarnessSetupResult, HarnessSetupError>
 
-export function writeHarnessRuntimeFilesResult(
-  context: HarnessContext
-): HarnessSetupOperationResult {
+export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupOperationResult {
   return Result.try({
     try: () => writeHarnessRuntimeFilesUnchecked(context),
     catch: (cause) =>
@@ -46,8 +44,8 @@ export function writeHarnessRuntimeFilesResult(
   })
 }
 
-export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupResult {
-  const result = writeHarnessRuntimeFilesResult(context)
+export function writeHarnessRuntimeFilesOrThrow(context: HarnessContext): HarnessSetupResult {
+  const result = writeHarnessRuntimeFiles(context)
 
   if (Result.isError(result)) {
     throw result.error
