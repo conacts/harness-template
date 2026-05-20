@@ -1,11 +1,13 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { Result, type Result as ResultType } from "better-result"
+import { type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
 import { HarnessFileSystemError, type HarnessSetupError } from "./errors.js"
+import { runSyncEffectAsResult } from "./internal/effect-result.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
@@ -33,25 +35,27 @@ export type HarnessSetupResult = {
 
 export type HarnessSetupOperationResult = ResultType<HarnessSetupResult, HarnessSetupError>
 
+export type HarnessSetupEffect = Effect.Effect<HarnessSetupResult, HarnessSetupError>
+
+export const writeHarnessRuntimeFilesEffect = Effect.fn("harness.setup.writeRuntimeFiles")(
+  function* (context: HarnessContext) {
+    return yield* Effect.try({
+      try: () => writeHarnessRuntimeFilesUnchecked(context),
+      catch: (cause) =>
+        new HarnessFileSystemError({
+          cause,
+          operation: "Writing harness runtime files",
+        }),
+    })
+  }
+)
+
 export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupOperationResult {
-  return Result.try({
-    try: () => writeHarnessRuntimeFilesUnchecked(context),
-    catch: (cause) =>
-      new HarnessFileSystemError({
-        cause,
-        operation: "Writing harness runtime files",
-      }),
-  })
+  return runSyncEffectAsResult(writeHarnessRuntimeFilesEffect(context))
 }
 
 export function writeHarnessRuntimeFilesOrThrow(context: HarnessContext): HarnessSetupResult {
-  const result = writeHarnessRuntimeFiles(context)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return Effect.runSync(writeHarnessRuntimeFilesEffect(context))
 }
 
 function writeHarnessRuntimeFilesUnchecked(context: HarnessContext): HarnessSetupResult {

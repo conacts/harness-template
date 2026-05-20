@@ -2,26 +2,30 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+import { assert, describe, it } from "@effect/vitest"
 import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { Effect } from "effect"
 
-import { setupCodexConfig, setupCodexConfigOrThrow } from "./codex-setup.js"
+import { setupCodexConfig, setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
 import { CodexExampleConfigMissingError } from "./errors.js"
 
 describe("setupCodexConfig", () => {
-  it("copies the tracked example config to a local Codex config", () => {
-    const repoRoot = createTempRepo()
+  it.effect("copies the tracked example config to a local Codex config", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempRepo())
 
-    fs.mkdirSync(path.join(repoRoot, ".codex.example"))
-    fs.writeFileSync(path.join(repoRoot, ".codex.example", "config.toml"), "enabled = false\n")
+      fs.mkdirSync(path.join(repoRoot, ".codex.example"))
+      fs.writeFileSync(path.join(repoRoot, ".codex.example", "config.toml"), "enabled = false\n")
 
-    const result = setupCodexConfigOrThrow({ repoRoot })
+      const result = yield* setupCodexConfigEffect({ repoRoot })
 
-    expect(result.created).toBe(true)
-    expect(fs.readFileSync(path.join(repoRoot, ".codex", "config.toml"), "utf8")).toBe(
-      "enabled = false\n"
-    )
-  })
+      assert.isTrue(result.created)
+      assert.strictEqual(
+        fs.readFileSync(path.join(repoRoot, ".codex", "config.toml"), "utf8"),
+        "enabled = false\n"
+      )
+    })
+  )
 
   it("does not overwrite an existing local Codex config unless forced", () => {
     const repoRoot = createTempRepo()
@@ -35,27 +39,37 @@ describe("setupCodexConfig", () => {
 
     const skipped = setupCodexConfigOrThrow({ repoRoot })
 
-    expect(skipped.created).toBe(false)
-    expect(fs.readFileSync(targetPath, "utf8")).toBe("local\n")
+    assert.isFalse(skipped.created)
+    assert.strictEqual(fs.readFileSync(targetPath, "utf8"), "local\n")
 
     const overwritten = setupCodexConfigOrThrow({ force: true, repoRoot })
 
-    expect(overwritten.created).toBe(true)
-    expect(fs.readFileSync(targetPath, "utf8")).toBe("example\n")
+    assert.isTrue(overwritten.created)
+    assert.strictEqual(fs.readFileSync(targetPath, "utf8"), "example\n")
   })
 
-  it("returns a typed error when the tracked example config is missing", () => {
+  it.effect("returns a typed Effect failure when the tracked example config is missing", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempRepo())
+      const error = yield* Effect.flip(setupCodexConfigEffect({ repoRoot }))
+
+      assert.instanceOf(error, CodexExampleConfigMissingError)
+      assert.include(error.message, "Codex example config is missing:")
+    })
+  )
+
+  it("keeps Result compatibility wrappers for missing example configs", () => {
     const repoRoot = createTempRepo()
     const result = setupCodexConfig({ repoRoot })
 
-    expect(Result.isError(result)).toBe(true)
+    assert.isTrue(Result.isError(result))
 
     if (!Result.isError(result)) {
       throw new Error("Expected setupCodexConfig to fail.")
     }
 
-    expect(result.error).toBeInstanceOf(CodexExampleConfigMissingError)
-    expect(result.error.message).toContain("Codex example config is missing:")
+    assert.instanceOf(result.error, CodexExampleConfigMissingError)
+    assert.include(result.error.message, "Codex example config is missing:")
   })
 })
 

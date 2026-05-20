@@ -1,13 +1,15 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { Result, type Result as ResultType } from "better-result"
+import { type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import {
   CodexExampleConfigMissingError,
   HarnessFileSystemError,
   type CodexSetupError,
 } from "./errors.js"
+import { runSyncEffectAsResult } from "./internal/effect-result.js"
 
 export type CodexSetupOptions = {
   readonly force?: boolean
@@ -22,27 +24,32 @@ export type CodexSetupResult = {
 
 export type CodexSetupOperationResult = ResultType<CodexSetupResult, CodexSetupError>
 
-export function setupCodexConfig({
+export type CodexSetupEffect = Effect.Effect<CodexSetupResult, CodexSetupError>
+
+export const setupCodexConfigEffect = Effect.fn("harness.codex.setupConfig")(function* ({
   force = false,
   repoRoot,
-}: CodexSetupOptions): CodexSetupOperationResult {
+}: CodexSetupOptions) {
   const sourcePath = path.join(repoRoot, ".codex.example", "config.toml")
   const targetDir = path.join(repoRoot, ".codex")
   const targetPath = path.join(targetDir, "config.toml")
+  const sourceExists = yield* Effect.sync(() => fs.existsSync(sourcePath))
 
-  if (!fs.existsSync(sourcePath)) {
-    return Result.err(new CodexExampleConfigMissingError({ sourcePath }))
+  if (!sourceExists) {
+    return yield* Effect.fail(new CodexExampleConfigMissingError({ sourcePath }))
   }
 
-  if (fs.existsSync(targetPath) && !force) {
-    return Result.ok({
+  const targetExists = yield* Effect.sync(() => fs.existsSync(targetPath))
+
+  if (targetExists && !force) {
+    return {
       created: false,
       sourcePath,
       targetPath,
-    })
+    }
   }
 
-  return Result.try({
+  return yield* Effect.try({
     try: () => {
       fs.mkdirSync(targetDir, { recursive: true })
       fs.copyFileSync(sourcePath, targetPath)
@@ -59,14 +66,12 @@ export function setupCodexConfig({
         operation: "Preparing local Codex config",
       }),
   })
+})
+
+export function setupCodexConfig(options: CodexSetupOptions): CodexSetupOperationResult {
+  return runSyncEffectAsResult(setupCodexConfigEffect(options))
 }
 
 export function setupCodexConfigOrThrow(options: CodexSetupOptions): CodexSetupResult {
-  const result = setupCodexConfig(options)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return Effect.runSync(setupCodexConfigEffect(options))
 }

@@ -1,7 +1,8 @@
 export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
 export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
-export { setupCodexConfig, setupCodexConfigOrThrow } from "./codex-setup.js"
+export { setupCodexConfig, setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
 export type {
+  CodexSetupEffect,
   CodexSetupOperationResult,
   CodexSetupOptions,
   CodexSetupResult,
@@ -80,8 +81,16 @@ export {
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
-export { writeHarnessRuntimeFiles, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
-export type { HarnessSetupOperationResult, HarnessSetupResult } from "./setup.js"
+export {
+  writeHarnessRuntimeFiles,
+  writeHarnessRuntimeFilesEffect,
+  writeHarnessRuntimeFilesOrThrow,
+} from "./setup.js"
+export type {
+  HarnessSetupEffect,
+  HarnessSetupOperationResult,
+  HarnessSetupResult,
+} from "./setup.js"
 export {
   CodexExampleConfigMissingError,
   HarnessChildProcessError,
