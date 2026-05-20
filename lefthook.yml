@@ -3,5 +3,7 @@ pre-commit:
   jobs:
     - name: format staged files
       run: pnpm lint-staged
+    - name: knip
+      run: pnpm knip
     - name: build
       run: pnpm build

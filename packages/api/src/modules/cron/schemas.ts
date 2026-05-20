@@ -8,8 +8,11 @@ export const cronJobResponseSchema = z
     ok: z.literal(true).openapi({
       example: true,
     }),
-    status: z.literal("accepted").openapi({
-      example: "accepted",
+    status: z.literal("started").openapi({
+      example: "started",
+    }),
+    workflowRunId: z.string().optional().openapi({
+      example: "run_123",
     }),
   })
   .openapi("CronJobResponse")

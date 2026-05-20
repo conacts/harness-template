@@ -34,16 +34,25 @@ project root, so the project build command can stay:
 turbo build
 ```
 
-The API app keeps two entrypoints:
+The API app keeps a single Hono entrypoint and runs it through Nitro:
 
 ```txt
-apps/api/src/server.ts       Vercel Hono entrypoint; default-exports the Hono app.
-apps/api/src/local-server.ts Local Node runner for pnpm dev and pnpm start.
+apps/api/src/server.ts    Hono entrypoint; default-exports the Hono app.
+apps/api/nitro.config.ts  Workflow-aware Nitro adapter for dev, build, and start.
+apps/api/vercel.json      Vercel crons, queue triggers, and related projects.
 ```
 
-`apps/api/src/server.ts` wires API project events to Vercel Queues. The local
-Node runner keeps those event seams no-op by default so local worktree and e2e
-runs stay isolated from hosted queue credentials.
+`apps/api/src/server.ts` wires workflow starters to Workflow DevKit and wires
+API project events to Vercel Queues only in the Vercel runtime. Local worktree
+and e2e runs should only use hosted provider credentials when that behavior is
+explicitly under test.
+
+`apps/api/vercel.json` is the source of truth for API project cron and queue
+trigger configuration. `apps/api/nitro.config.ts` copies cron definitions into
+Nitro's Vercel Build Output API config, and
+`apps/api/scripts/build-vercel-queue-consumers.mjs` copies queue trigger
+definitions into generated Vercel function configs. This keeps local Nitro
+builds, Vercel prebuilt output, and platform deployment settings aligned.
 
 Remote Turbo cache is linked from the repository root:
 
@@ -136,6 +145,19 @@ local harness can generate worktree-specific values.
 `CRON_SECRET` should be a strong random value with at least 32 characters. Set
 it in Production before enabling cron execution. Preview and local development
 can omit it unless manually testing cron routes.
+
+The API Vercel build output must include the cron entry from
+`apps/api/vercel.json`. Verify it with:
+
+```bash
+VERCEL=1 pnpm --filter api build
+cat apps/api/.vercel/output/config.json
+```
+
+Enable Fluid Compute for the API project before relying on workflows in
+production. Workflow DevKit can run without it, but Fluid Compute reduces
+resume overhead and is the intended Vercel runtime mode for suspended
+workflows.
 
 `BETTER_AUTH_URL` should point at the deployed API origin for stable
 environments. Keep it out of Development for normal harness work. When

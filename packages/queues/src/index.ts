@@ -2,9 +2,11 @@ export { createVercelPollingQueueClient, createVercelQueueClient } from "./clien
 export {
   createQueueEventDispatcher,
   createVercelQueueHandler,
+  createVercelQueueNodeHandler,
   normalizeVercelQueueMetadata,
   type CreateQueueEventDispatcherOptions,
   type CreateVercelQueueHandlerOptions,
+  type CreateVercelQueueNodeHandlerOptions,
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
   type QueueEventDispatcher,
@@ -14,6 +16,8 @@ export {
   type UnknownQueueEventPolicy,
   type VercelQueueCallbackHandler,
   type VercelQueueHandlerClient,
+  type VercelQueueNodeCallbackHandler,
+  type VercelQueueNodeHandlerClient,
 } from "./consumer.js"
 export {
   createQueuesEnv,

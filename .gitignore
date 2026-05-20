@@ -37,6 +37,8 @@ coverage
 
 # Build Outputs
 .next/
+.nitro/
+.output/
 .react-email/
 out/
 build

@@ -5,7 +5,7 @@
   "scripts": {
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "build": "turbo build",
-    "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
     "cli": "pnpm --silent --filter cli dev",
     "codex:setup": "pnpm harness codex setup",
     "d3k:errors": "d3k errors --context",

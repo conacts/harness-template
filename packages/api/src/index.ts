@@ -11,13 +11,20 @@ export {
 export {
   createApiQueueConsumer,
   createApiQueueEventDispatcher,
+  createApiQueueNodeConsumer,
   createDefaultQueueHandlers,
   defaultQueueRetry,
   defaultQueueVisibilityTimeoutSeconds,
   maxQueueDeliveryAttempts,
 } from "./modules/queues/index.js"
 export type { ApiErrorBody, ApiErrorCode, ApiErrorOptions } from "./errors.js"
-export type { CronJobResponse, CronService } from "./modules/cron/index.js"
+export type {
+  CronJobResponse,
+  CronService,
+  OrganizationDigestWorkflowInput,
+  OrganizationDigestWorkflowRun,
+  OrganizationDigestWorkflowStarter,
+} from "./modules/cron/index.js"
 export type {
   ProjectEvents,
   ProjectRepository,
@@ -28,6 +35,7 @@ export type {
   ApiQueueEventDispatcher,
   CreateApiQueueConsumerOptions,
   CreateApiQueueEventDispatcherOptions,
+  CreateApiQueueNodeConsumerOptions,
 } from "./modules/queues/index.js"
 export type {
   ApiApp,

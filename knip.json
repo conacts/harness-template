@@ -75,6 +75,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/workflows": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/ui": {
       "ignoreDependencies": ["lucide-react"]
     }

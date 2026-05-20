@@ -2,12 +2,17 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   createApiQueueConsumer,
+  createApiQueueNodeConsumer,
   defaultQueueRetry,
   defaultQueueVisibilityTimeoutSeconds,
   maxQueueDeliveryAttempts,
 } from "./consumer.js"
 import type { ApiQueueEventDispatcher } from "./service.js"
-import type { QueueMessageMetadata, VercelQueueHandlerClient } from "@repo/queues"
+import type {
+  QueueMessageMetadata,
+  VercelQueueHandlerClient,
+  VercelQueueNodeHandlerClient,
+} from "@repo/queues"
 
 type QueueMessageHandler = Parameters<VercelQueueHandlerClient["handleCallback"]>[0]
 
@@ -83,6 +88,24 @@ describe("api queue consumer", () => {
   })
 })
 
+describe("api queue node consumer", () => {
+  it("wires the node callback for build output API queue functions", () => {
+    const dispatcher = createDispatcherStub()
+    const queueClient = createNodeQueueClientStub()
+
+    const callback = createApiQueueNodeConsumer({
+      dispatcher,
+      queueClient,
+    })
+
+    expect(callback).toBe(queueClient.callback)
+    expect(queueClient.handleNodeCallback).toHaveBeenCalledWith(expect.any(Function), {
+      retry: defaultQueueRetry,
+      visibilityTimeoutSeconds: defaultQueueVisibilityTimeoutSeconds,
+    })
+  })
+})
+
 function createDispatcherStub(): ApiQueueEventDispatcher {
   return {
     dispatchQueueEvent: vi.fn<ApiQueueEventDispatcher["dispatchQueueEvent"]>(async (input) => ({
@@ -91,6 +114,22 @@ function createDispatcherStub(): ApiQueueEventDispatcher {
       messageId: input.metadata.messageId,
       topicName: input.metadata.topicName,
     })),
+  }
+}
+
+function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
+  callback: ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
+} {
+  const callback = async () => undefined
+
+  return {
+    callback,
+    handleNodeCallback: vi.fn<
+      (
+        handler: QueueMessageHandler,
+        options?: unknown
+      ) => ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
+    >(() => callback) as unknown as VercelQueueNodeHandlerClient["handleNodeCallback"],
   }
 }
 

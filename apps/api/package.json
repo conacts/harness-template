@@ -4,13 +4,13 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "clean": "git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api dev:server'",
-    "dev:server": "tsx watch src/local-server.ts",
+    "dev:server": "sh -c 'exec nitro dev --port \"${PORT:-${HARNESS_API_PORT:-3000}}\" --host \"${HOST:-127.0.0.1}\"'",
     "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_API_SERVICE_NAME\" --force --app-port \"$HARNESS_API_PORT\" -- pnpm --filter api dev:server'",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "pnpm typecheck && nitro build && node scripts/build-vercel-queue-consumers.mjs",
     "start": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api start:node'",
-    "start:node": "env NODE_ENV=production node --conditions=production dist/local-server.js",
+    "start:node": "sh -c 'exec env NODE_ENV=production PORT=\"${PORT:-${HARNESS_API_PORT:-3000}}\" HOST=\"${HOST:-127.0.0.1}\" node --conditions=production .output/server/index.mjs'",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
@@ -21,10 +21,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hono/node-server": "^2.0.3",
+    "@opentelemetry/api": "^1.9.1",
     "@repo/api": "workspace:*",
     "@repo/deployment": "workspace:*",
+    "@repo/workflows": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
+    "workflow": "4.2.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -35,8 +37,12 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",
+    "@vercel/ncc": "^0.38.4",
+    "nitro": "3.0.1-alpha.1",
+    "rollup": "^4.60.4",
     "tsx": "^4.22.3",
     "typescript": "^5.9.3",
+    "vite": "^7.3.3",
     "vitest": "^4.1.6"
   }
 }

@@ -4,6 +4,7 @@
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
     "BLOB_READ_WRITE_TOKEN",
+    "CRON_SECRET",
     "DATABASE_URL",
     "HARNESS_API_URL",
     "NEXT_PUBLIC_GA_MEASUREMENT_ID",
@@ -41,7 +42,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", ".output/**", "dist/**"]
     },
     "clean": {
       "cache": false

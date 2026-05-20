@@ -46,14 +46,14 @@ describe("findHarnessPortListenerProcesses", () => {
       ]),
       psOutput: [
         " 10 node current.js",
-        " 11 node /repo/apps/api/src/local-server.ts",
+        " 11 node /repo/apps/api/.output/server/index.mjs",
         " 12 next-server (v16.2.6)",
       ].join("\n"),
     })
 
     expect(matches).toEqual([
       {
-        command: "node /repo/apps/api/src/local-server.ts",
+        command: "node /repo/apps/api/.output/server/index.mjs",
         pid: 11,
         port: 4231,
       },

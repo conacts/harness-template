@@ -160,10 +160,12 @@ export interface components {
        */
       ok: true
       /**
-       * @example accepted
+       * @example started
        * @enum {string}
        */
-      status: "accepted"
+      status: "started"
+      /** @example run_123 */
+      workflowRunId?: string
     }
     ErrorResponse: {
       code: components["schemas"]["ApiErrorCode"]
@@ -181,6 +183,7 @@ export interface components {
       | "API_KEY_MISSING"
       | "CRON_SECRET_MISSING"
       | "CRON_UNAUTHORIZED"
+      | "CRON_WORKFLOW_STARTER_MISSING"
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"

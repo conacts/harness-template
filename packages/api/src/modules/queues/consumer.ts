@@ -1,10 +1,13 @@
 import {
   createVercelQueueHandler,
+  createVercelQueueNodeHandler,
   type CreateVercelQueueHandlerOptions,
+  type CreateVercelQueueNodeHandlerOptions,
   type QueueEventDispatcher,
   type QueueEventHandlers,
   type UnknownQueueEventPolicy,
   type VercelQueueCallbackHandler,
+  type VercelQueueNodeCallbackHandler,
 } from "@repo/queues"
 
 import { createDefaultQueueHandlers } from "./handlers.js"
@@ -33,6 +36,34 @@ export function createApiQueueConsumer(
     })
 
   return createVercelQueueHandler({
+    ...options,
+    dispatcher,
+    retry: options.retry ?? defaultQueueRetry,
+    visibilityTimeoutSeconds:
+      options.visibilityTimeoutSeconds ?? defaultQueueVisibilityTimeoutSeconds,
+  })
+}
+
+export type CreateApiQueueNodeConsumerOptions = Omit<
+  CreateVercelQueueNodeHandlerOptions,
+  "dispatcher" | "handlers" | "unknownEventPolicy"
+> & {
+  dispatcher?: QueueEventDispatcher
+  handlers?: QueueEventHandlers
+  unknownEventPolicy?: UnknownQueueEventPolicy
+}
+
+export function createApiQueueNodeConsumer(
+  options: CreateApiQueueNodeConsumerOptions = {}
+): VercelQueueNodeCallbackHandler {
+  const dispatcher =
+    options.dispatcher ??
+    createApiQueueEventDispatcher({
+      handlers: options.handlers ?? createDefaultQueueHandlers(),
+      unknownEventPolicy: options.unknownEventPolicy,
+    })
+
+  return createVercelQueueNodeHandler({
     ...options,
     dispatcher,
     retry: options.retry ?? defaultQueueRetry,

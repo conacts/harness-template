@@ -5,11 +5,16 @@ import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
 import { cronJobResponseSchema } from "./schemas.js"
-import { createCronService, type CronService } from "./service.js"
+import {
+  createCronService,
+  type CronService,
+  type OrganizationDigestWorkflowStarter,
+} from "./service.js"
 
 export type CreateCronRoutesOptions = {
   cronSecret?: string
   service?: CronService
+  workflows?: OrganizationDigestWorkflowStarter
 }
 
 const organizationDigestRoute = createRoute({
@@ -27,7 +32,11 @@ const organizationDigestRoute = createRoute({
 
 export function createCronRoutes(options: CreateCronRoutesOptions = {}) {
   const app = new OpenAPIHono()
-  const service = options.service ?? createCronService()
+  const service =
+    options.service ??
+    createCronService({
+      workflows: options.workflows,
+    })
 
   app.openapi(organizationDigestRoute, async (c) => {
     assertCronAuthorized({

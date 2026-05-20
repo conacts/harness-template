@@ -1,5 +1,6 @@
 export {
   createApiQueueConsumer,
+  createApiQueueNodeConsumer,
   defaultQueueRetry,
   defaultQueueVisibilityTimeoutSeconds,
   maxQueueDeliveryAttempts,
@@ -7,5 +8,8 @@ export {
 export { createDefaultQueueHandlers } from "./handlers.js"
 export { createQueueEventPayloadInvalidError } from "./errors.js"
 export { createApiQueueEventDispatcher } from "./service.js"
-export type { CreateApiQueueConsumerOptions } from "./consumer.js"
+export type {
+  CreateApiQueueConsumerOptions,
+  CreateApiQueueNodeConsumerOptions,
+} from "./consumer.js"
 export type { ApiQueueEventDispatcher, CreateApiQueueEventDispatcherOptions } from "./service.js"

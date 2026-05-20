@@ -47,6 +47,9 @@ export type CreateQueueEventDispatcherOptions = {
 export type VercelQueueCallbackHandler = ReturnType<
   ReturnType<typeof createVercelQueueClient>["handleCallback"]
 >
+export type VercelQueueNodeCallbackHandler = ReturnType<
+  ReturnType<typeof createVercelQueueClient>["handleNodeCallback"]
+>
 
 export type VercelQueueHandlerClient = {
   readonly handleCallback: <T = unknown>(
@@ -58,6 +61,16 @@ export type VercelQueueHandlerClient = {
   ) => VercelQueueCallbackHandler
 }
 
+export type VercelQueueNodeHandlerClient = {
+  readonly handleNodeCallback: <T = unknown>(
+    handler: MessageHandler<T>,
+    options?: {
+      retry?: RetryHandler
+      visibilityTimeoutSeconds?: number
+    }
+  ) => VercelQueueNodeCallbackHandler
+}
+
 export type CreateVercelQueueHandlerOptions = CreateQueueEventDispatcherOptions & {
   readonly dispatcher?: QueueEventDispatcher
   readonly now?: () => Date
@@ -65,6 +78,13 @@ export type CreateVercelQueueHandlerOptions = CreateQueueEventDispatcherOptions 
   readonly queuesEnv?: QueuesEnv
   readonly retry?: RetryHandler
   readonly visibilityTimeoutSeconds?: number
+}
+
+export type CreateVercelQueueNodeHandlerOptions = Omit<
+  CreateVercelQueueHandlerOptions,
+  "queueClient"
+> & {
+  readonly queueClient?: VercelQueueNodeHandlerClient
 }
 
 export function createQueueEventDispatcher(
@@ -106,6 +126,32 @@ export function createVercelQueueHandler(
   const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
 
   return client.handleCallback<unknown>(
+    async (message, metadata) => {
+      await dispatcher.dispatchQueueEvent({
+        envelope: parseVercelQueueMessage(message),
+        metadata: normalizeVercelQueueMetadata(metadata),
+        receivedAt: options.now?.() ?? new Date(),
+      })
+    },
+    {
+      retry: options.retry,
+      visibilityTimeoutSeconds: options.visibilityTimeoutSeconds,
+    }
+  )
+}
+
+export function createVercelQueueNodeHandler(
+  options: CreateVercelQueueNodeHandlerOptions = {}
+): VercelQueueNodeCallbackHandler {
+  const dispatcher =
+    options.dispatcher ??
+    createQueueEventDispatcher({
+      handlers: options.handlers,
+      unknownEventPolicy: options.unknownEventPolicy,
+    })
+  const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
+
+  return client.handleNodeCallback<unknown>(
     async (message, metadata) => {
       await dispatcher.dispatchQueueEvent({
         envelope: parseVercelQueueMessage(message),

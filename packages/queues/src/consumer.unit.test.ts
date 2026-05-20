@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from "vitest"
 import {
   createQueueEventDispatcher,
   createVercelQueueHandler,
+  createVercelQueueNodeHandler,
   normalizeVercelQueueMetadata,
   type QueueEventDispatcher,
   type QueueEventHandler,
   type VercelQueueHandlerClient,
+  type VercelQueueNodeHandlerClient,
 } from "./consumer.js"
 import { queueEventNames } from "./events.js"
 import { QueueEventInvalidError, QueueEventUnhandledError } from "./errors.js"
@@ -160,6 +162,43 @@ describe("createVercelQueueHandler", () => {
   })
 })
 
+describe("createVercelQueueNodeHandler", () => {
+  it("wires the SDK node callback to the queue event dispatcher", async () => {
+    const dispatcher = createDispatcherStub()
+    const queueClient = createNodeQueueClientStub()
+
+    const callback = createVercelQueueNodeHandler({
+      dispatcher,
+      now: () => receivedAt,
+      queueClient,
+    })
+
+    expect(callback).toBe(queueClient.callback)
+    expect(queueClient.handleNodeCallback).toHaveBeenCalledOnce()
+
+    await queueClient.invoke(
+      {
+        id: "evt_00000000-0000-4000-8000-000000000000",
+        event: queueEventNames.project.created,
+        version: 1,
+        occurredAt: "2026-05-19T00:00:00.000Z",
+      },
+      metadata
+    )
+
+    expect(dispatcher.dispatchQueueEvent).toHaveBeenCalledWith({
+      envelope: {
+        id: "evt_00000000-0000-4000-8000-000000000000",
+        event: queueEventNames.project.created,
+        version: 1,
+        occurredAt: "2026-05-19T00:00:00.000Z",
+      },
+      metadata,
+      receivedAt,
+    })
+  })
+})
+
 function createDispatcherStub(): QueueEventDispatcher {
   return {
     dispatchQueueEvent: vi.fn<QueueEventDispatcher["dispatchQueueEvent"]>(async (input) => ({
@@ -168,6 +207,34 @@ function createDispatcherStub(): QueueEventDispatcher {
       messageId: input.metadata.messageId,
       topicName: input.metadata.topicName,
     })),
+  }
+}
+
+function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
+  callback: ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
+  invoke: MessageHandler<unknown>
+} {
+  let capturedHandler: MessageHandler<unknown> | undefined
+  const callback = async () => undefined
+
+  return {
+    callback,
+    handleNodeCallback: vi.fn<
+      (
+        handler: MessageHandler<unknown>
+      ) => ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
+    >((handler) => {
+      capturedHandler = handler as MessageHandler<unknown>
+
+      return callback
+    }) as unknown as VercelQueueNodeHandlerClient["handleNodeCallback"],
+    invoke: async (message, callbackMetadata) => {
+      if (!capturedHandler) {
+        throw new Error("Expected handleNodeCallback to capture a message handler.")
+      }
+
+      await capturedHandler(message, callbackMetadata)
+    },
   }
 }
 

@@ -93,11 +93,17 @@ services publish through their module-local event seam, for example
 `apps/api/src/server.ts` wires that seam to Vercel Queues with
 `createQueueProjectEvents()`.
 
-The local Node runner `apps/api/src/local-server.ts` intentionally uses the
-default no-op project event publisher. Normal `pnpm dev`, `pnpm start`, and
-`pnpm test:e2e` runs should not require hosted queue credentials or publish
-remote queue messages. Use package/API unit tests for the contract, and use
-Vercel Development env only when explicitly testing hosted queue behavior.
+`apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
+`pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
+queue credentials or publish remote queue messages. Use package/API unit tests
+for the contract, and use Vercel Development env only when explicitly testing
+hosted queue behavior.
+
+The API app builds through Nitro for Workflow DevKit. In Vercel builds, Nitro
+emits Build Output API artifacts, so source `vercel.json` queue triggers are
+copied into generated function configs by
+`apps/api/scripts/build-vercel-queue-consumers.mjs`. Keep the trigger source in
+`apps/api/vercel.json`; do not hand-edit `.vercel/output`.
 
 ## Consuming
 
@@ -105,9 +111,13 @@ Use the API module consumer wrapper for product handlers:
 
 ```ts
 export const POST = createApiQueueConsumer()
+export default createApiQueueNodeConsumer()
 ```
 
-The default consumer registers `createDefaultQueueHandlers()` and uses a bounded
+The `POST` export keeps the source handler compatible with Web API route
+runtimes. The default export is a Node callback used by the generated Build
+Output API queue function. Both register `createDefaultQueueHandlers()` and use
+a bounded
 retry policy. Push-mode consumers are configured in `apps/api/vercel.json`:
 
 ```json

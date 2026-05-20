@@ -99,11 +99,21 @@ resume, retry, sleep, and keep durable event state. Use it for steps like:
 
 Keep workflow step inputs and outputs serializable and schema-validated.
 
+`packages/workflows` owns workflow definitions and starter helpers. API routes
+should call a small starter interface rather than importing `workflow/api`
+directly throughout the route layer. `apps/api` wires the real starter into the
+Hono app composition root.
+
+The API app uses Nitro with `workflow/nitro` so Hono routes and Workflow DevKit
+directives compile together. Keep `apps/api/nitro.config.ts` small and route all
+requests through `src/server.ts`. Vercel cron definitions remain in
+`apps/api/vercel.json`; the Nitro config copies them into Build Output API
+during Vercel builds.
+
 ## Implementation Order
 
-1. Keep the initial cron route as a protected no-op foundation.
-2. Add an automation package boundary before adding Flue or Workflow runtime
-   dependencies.
+1. Keep the initial cron route protected by `CRON_SECRET`.
+2. Keep workflow definitions inside `packages/workflows`.
 3. Implement the daily organization digest workflow with deterministic,
    testable service functions first.
 4. Add the Flue agent step only after the non-agent workflow path is clear.

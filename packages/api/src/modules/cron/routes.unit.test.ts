@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "../../app.js"
 
-import type { CronService } from "./service.js"
+import type { CronService, OrganizationDigestWorkflowStarter } from "./service.js"
 
 describe("cron routes", () => {
   it("rejects requests without the cron secret bearer token", async () => {
@@ -63,11 +63,35 @@ describe("cron routes", () => {
     expect(service.triggerOrganizationDigest).not.toHaveBeenCalled()
   })
 
-  it("accepts authorized organization digest triggers", async () => {
-    const service = createCronServiceStub()
+  it("fails loudly when the workflow starter is not configured", async () => {
     const app = createApiApp({
       cronSecret: "cron_secret_123",
-      cronService: service,
+    })
+
+    const response = await app.request("/api/cron/organization-digest", {
+      headers: {
+        authorization: "Bearer cron_secret_123",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "CRON_WORKFLOW_STARTER_MISSING",
+      error: "Cron workflow starter is not configured.",
+    })
+    expect(response.status).toBe(500)
+  })
+
+  it("accepts authorized organization digest triggers", async () => {
+    const workflows = {
+      startOrganizationDigest: vi.fn<OrganizationDigestWorkflowStarter["startOrganizationDigest"]>(
+        async () => ({
+          runId: "run_123",
+        })
+      ),
+    }
+    const app = createApiApp({
+      cronSecret: "cron_secret_123",
+      workflows,
     })
 
     const response = await app.request("/api/cron/organization-digest", {
@@ -79,10 +103,15 @@ describe("cron routes", () => {
     await expect(response.json()).resolves.toEqual({
       job: "organization-digest",
       ok: true,
-      status: "accepted",
+      status: "started",
+      workflowRunId: "run_123",
     })
     expect(response.status).toBe(202)
-    expect(service.triggerOrganizationDigest).toHaveBeenCalledOnce()
+    expect(workflows.startOrganizationDigest).toHaveBeenCalledOnce()
+    expect(workflows.startOrganizationDigest).toHaveBeenCalledWith({
+      requestedAt: expect.any(String),
+      trigger: "cron",
+    })
   })
 })
 
@@ -91,7 +120,8 @@ function createCronServiceStub(): CronService {
     triggerOrganizationDigest: vi.fn<CronService["triggerOrganizationDigest"]>(async () => ({
       job: "organization-digest",
       ok: true,
-      status: "accepted",
+      status: "started",
+      workflowRunId: "run_123",
     })),
   }
 }
