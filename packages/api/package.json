@@ -27,6 +27,7 @@
   "dependencies": {
     "@hono/zod-openapi": "^1.4.0",
     "@repo/auth": "workspace:*",
+    "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/queues": "workspace:*",
     "better-result": "^2.9.2",

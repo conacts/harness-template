@@ -1,3 +1,5 @@
+import { organizationDigestCronJob } from "@repo/cron"
+
 import { ApiError } from "../../errors.js"
 
 import type { CronJobResponse } from "./schemas.js"
@@ -45,7 +47,7 @@ export function createCronService(options: CreateCronServiceOptions = {}): CronS
       })
 
       return {
-        job: "organization-digest",
+        job: organizationDigestCronJob.id,
         ok: true,
         status: "started",
         workflowRunId: run.runId,

@@ -1,9 +1,10 @@
 import { z } from "@hono/zod-openapi"
+import { organizationDigestCronJob } from "@repo/cron"
 
 export const cronJobResponseSchema = z
   .object({
-    job: z.literal("organization-digest").openapi({
-      example: "organization-digest",
+    job: z.literal(organizationDigestCronJob.id).openapi({
+      example: organizationDigestCronJob.id,
     }),
     ok: z.literal(true).openapi({
       example: true,

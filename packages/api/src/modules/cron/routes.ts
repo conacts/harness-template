@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+import { organizationDigestCronJob } from "@repo/cron"
 
 import { ApiError } from "../../errors.js"
 import { jsonResponse } from "../../openapi.js"
@@ -20,7 +21,7 @@ export type CreateCronRoutesOptions = {
 const organizationDigestRoute = createRoute({
   method: "get",
   operationId: "triggerOrganizationDigestCron",
-  path: "/organization-digest",
+  path: organizationDigestCronJob.routePath,
   responses: {
     202: jsonResponse("The organization digest cron trigger was accepted.", cronJobResponseSchema),
     401: jsonResponse("The request is not an authorized cron invocation.", errorResponseSchema),

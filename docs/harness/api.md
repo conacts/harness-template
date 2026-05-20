@@ -102,6 +102,8 @@ Cron endpoints such as `/api/cron/organization-digest` live in
 `packages/api/src/modules/cron`. Keep cron routes infrastructure-facing: verify
 the Vercel cron bearer token, start or enqueue durable work, and return JSON.
 Do not run long agent or workflow logic directly in the route handler.
+Use `packages/cron` for cron job ids, route paths, schedules, and Vercel cron
+definition checks so API routes and deployment config do not drift.
 
 ## CLI Contract
 
