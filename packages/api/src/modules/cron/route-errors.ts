@@ -1,11 +1,12 @@
 import { Effect } from "effect"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { ApiError } from "../../errors.js"
 
 import type { CronRouteError } from "./errors.js"
 
 export function runCronRouteEffect<T>(effect: Effect.Effect<T, CronRouteError>): Promise<T> {
-  return Effect.runPromise(Effect.mapError(effect, toCronApiError))
+  return runPromiseEffectOrThrow(Effect.mapError(effect, toCronApiError))
 }
 
 export function toCronApiError(error: CronRouteError): ApiError {

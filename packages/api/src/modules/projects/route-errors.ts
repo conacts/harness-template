@@ -1,13 +1,14 @@
 import { Result } from "better-result"
 import { Effect } from "effect"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { ApiError } from "../../errors.js"
 
 import type { ProjectServiceError } from "./errors.js"
 import type { ProjectServiceEffect, ProjectServiceResult } from "./service.js"
 
 export function runProjectRouteEffect<T>(effect: ProjectServiceEffect<T>): Promise<T> {
-  return Effect.runPromise(Effect.mapError(effect, toProjectApiError))
+  return runPromiseEffectOrThrow(Effect.mapError(effect, toProjectApiError))
 }
 
 export function unwrapProjectResult<T>(result: ProjectServiceResult<T>): T {
