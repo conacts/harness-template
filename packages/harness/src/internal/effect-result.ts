@@ -10,6 +10,16 @@ export function runSyncEffectAsResult<A, E>(effect: Effect.Effect<A, E>): Result
   )
 }
 
+export function runSyncEffectOrThrow<A, E>(effect: Effect.Effect<A, E>): A {
+  const result = runSyncEffectAsResult(effect)
+
+  if (Result.isError(result)) {
+    throw result.error
+  }
+
+  return result.value
+}
+
 export async function runPromiseEffectAsResult<A, E>(
   effect: Effect.Effect<A, E>
 ): Promise<ResultType<A, E>> {
@@ -19,4 +29,14 @@ export async function runPromiseEffectAsResult<A, E>(
       onSuccess: (value): ResultType<A, E> => Result.ok(value),
     })
   )
+}
+
+export async function runPromiseEffectOrThrow<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
+  const result = await runPromiseEffectAsResult(effect)
+
+  if (Result.isError(result)) {
+    throw result.error
+  }
+
+  return result.value
 }

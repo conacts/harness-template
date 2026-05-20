@@ -9,7 +9,7 @@ import {
   HarnessFileSystemError,
   type CodexSetupError,
 } from "./errors.js"
-import { runSyncEffectAsResult } from "./internal/effect-result.js"
+import { runSyncEffectAsResult, runSyncEffectOrThrow } from "./internal/effect-result.js"
 
 export type CodexSetupOptions = {
   readonly force?: boolean
@@ -73,5 +73,5 @@ export function setupCodexConfig(options: CodexSetupOptions): CodexSetupOperatio
 }
 
 export function setupCodexConfigOrThrow(options: CodexSetupOptions): CodexSetupResult {
-  return Effect.runSync(setupCodexConfigEffect(options))
+  return runSyncEffectOrThrow(setupCodexConfigEffect(options))
 }

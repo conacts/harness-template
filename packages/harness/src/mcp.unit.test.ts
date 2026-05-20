@@ -92,4 +92,13 @@ describe("buildPostgresMcpCommand", () => {
     assert.strictEqual(command.command, "npx")
     assert.doesNotThrow(() => assertLocalPostgresUrlOrThrow("postgres://localhost/app"))
   })
+
+  it("throws tagged errors from OrThrow compatibility wrappers", () => {
+    assert.throws(() => buildPostgresMcpCommandOrThrow({}), PostgresMcpDatabaseUrlMissingError)
+    assert.throws(
+      () =>
+        assertLocalPostgresUrlOrThrow("postgres://user:password@example.neon.tech:5432/production"),
+      PostgresMcpRemoteDatabaseUrlError
+    )
+  })
 })

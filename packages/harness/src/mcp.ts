@@ -10,7 +10,12 @@ import {
   PostgresMcpRemoteDatabaseUrlError,
   type PostgresMcpError,
 } from "./errors.js"
-import { runPromiseEffectAsResult, runSyncEffectAsResult } from "./internal/effect-result.js"
+import {
+  runPromiseEffectAsResult,
+  runPromiseEffectOrThrow,
+  runSyncEffectAsResult,
+  runSyncEffectOrThrow,
+} from "./internal/effect-result.js"
 
 const LOCAL_POSTGRES_HOSTS = new Set([
   "localhost",
@@ -66,7 +71,7 @@ export function buildPostgresMcpCommand(runtimeEnv: {
 export function buildPostgresMcpCommandOrThrow(runtimeEnv: {
   readonly DATABASE_URL?: string
 }): McpCommand {
-  return Effect.runSync(buildPostgresMcpCommandEffect(runtimeEnv))
+  return runSyncEffectOrThrow(buildPostgresMcpCommandEffect(runtimeEnv))
 }
 
 export const assertLocalPostgresUrlEffect = Effect.fn("harness.mcp.assertLocalPostgresUrl")(
@@ -103,7 +108,7 @@ export function assertLocalPostgresUrl(databaseUrl: string): ResultType<URL, Pos
 }
 
 export function assertLocalPostgresUrlOrThrow(databaseUrl: string): URL {
-  return Effect.runSync(assertLocalPostgresUrlEffect(databaseUrl))
+  return runSyncEffectOrThrow(assertLocalPostgresUrlEffect(databaseUrl))
 }
 
 export const runMcpCommandEffect = Effect.fn("harness.mcp.runMcpCommand")(function* (
@@ -147,7 +152,7 @@ export async function runMcpCommand(command: McpCommand): Promise<McpProcessRunR
 }
 
 export async function runMcpCommandOrThrow(command: McpCommand): Promise<void> {
-  const result = await Effect.runPromise(runMcpCommandEffect(command))
+  const result = await runPromiseEffectOrThrow(runMcpCommandEffect(command))
 
   process.exitCode = result.exitCode
 }

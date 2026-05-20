@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
 import { HarnessFileSystemError, type HarnessSetupError } from "./errors.js"
-import { runSyncEffectAsResult } from "./internal/effect-result.js"
+import { runSyncEffectAsResult, runSyncEffectOrThrow } from "./internal/effect-result.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
@@ -55,7 +55,7 @@ export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupO
 }
 
 export function writeHarnessRuntimeFilesOrThrow(context: HarnessContext): HarnessSetupResult {
-  return Effect.runSync(writeHarnessRuntimeFilesEffect(context))
+  return runSyncEffectOrThrow(writeHarnessRuntimeFilesEffect(context))
 }
 
 function writeHarnessRuntimeFilesUnchecked(context: HarnessContext): HarnessSetupResult {

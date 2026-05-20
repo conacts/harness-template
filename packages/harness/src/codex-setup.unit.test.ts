@@ -71,6 +71,12 @@ describe("setupCodexConfig", () => {
     assert.instanceOf(result.error, CodexExampleConfigMissingError)
     assert.include(result.error.message, "Codex example config is missing:")
   })
+
+  it("throws tagged errors from OrThrow compatibility wrappers", () => {
+    const repoRoot = createTempRepo()
+
+    assert.throws(() => setupCodexConfigOrThrow({ repoRoot }), CodexExampleConfigMissingError)
+  })
 })
 
 function createTempRepo(): string {

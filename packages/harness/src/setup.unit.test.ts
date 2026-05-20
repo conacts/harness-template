@@ -6,6 +6,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { resolveHarnessContextEffect } from "./context.js"
+import { HarnessFileSystemError } from "./errors.js"
 import { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 
 describe("writeHarnessRuntimeFiles", () => {
@@ -121,6 +122,22 @@ describe("writeHarnessRuntimeFiles", () => {
 
       assert.strictEqual(result.workspace.slug, "agent-one")
       assert.isTrue(fs.existsSync(result.paths.workspaceEnv))
+    })
+  )
+
+  it.effect("throws tagged errors from OrThrow compatibility wrappers", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+      })
+
+      fs.writeFileSync(context.paths.stateDir, "not a directory")
+
+      assert.throws(() => writeHarnessRuntimeFilesOrThrow(context), HarnessFileSystemError)
     })
   )
 })
