@@ -125,6 +125,28 @@ describe("createApiClient", () => {
     ])
   })
 
+  it("keeps compatibility methods safe to call unbound", async () => {
+    const { getJson } = createApiClient({
+      baseUrl: "https://api.example.test",
+      fetch: async () =>
+        Response.json(
+          {
+            ok: true,
+          },
+          {
+            status: 200,
+          }
+        ),
+    })
+
+    await expect(unwrapOk(getJson<{ ok: true }>("/health"))).resolves.toMatchObject({
+      data: {
+        ok: true,
+      },
+      target: "https://api.example.test/health",
+    })
+  })
+
   it("preserves error response bodies", async () => {
     const client = createApiClient({
       baseUrl: "https://api.example.test",

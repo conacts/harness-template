@@ -43,64 +43,64 @@ export function createApiClient(options: {
   fetch?: FetchLike
 }): ApiClient {
   const fetchImpl = options.fetch ?? fetch
+  const deleteJsonEffect = <T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      fetch: fetchImpl,
+      method: "DELETE",
+      path,
+    })
+  const getJsonEffect = <T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      fetch: fetchImpl,
+      method: "GET",
+      path,
+    })
+  const patchJsonEffect = <T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      body,
+      fetch: fetchImpl,
+      method: "PATCH",
+      path,
+    })
+  const postJsonEffect = <T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      body,
+      fetch: fetchImpl,
+      method: "POST",
+      path,
+    })
 
   return {
     deleteJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(this.deleteJsonEffect<T>(path))
+      return runPromiseEffectAsResult(deleteJsonEffect<T>(path))
     },
-    deleteJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
-      return requestJsonEffect<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        fetch: fetchImpl,
-        method: "DELETE",
-        path,
-      })
-    },
+    deleteJsonEffect,
     getJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(this.getJsonEffect<T>(path))
+      return runPromiseEffectAsResult(getJsonEffect<T>(path))
     },
-    getJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
-      return requestJsonEffect<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        fetch: fetchImpl,
-        method: "GET",
-        path,
-      })
-    },
+    getJsonEffect,
     patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(this.patchJsonEffect<T>(path, body))
+      return runPromiseEffectAsResult(patchJsonEffect<T>(path, body))
     },
-    patchJsonEffect<T>(
-      path: string,
-      body: unknown
-    ): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
-      return requestJsonEffect<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        body,
-        fetch: fetchImpl,
-        method: "PATCH",
-        path,
-      })
-    },
+    patchJsonEffect,
     postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(this.postJsonEffect<T>(path, body))
+      return runPromiseEffectAsResult(postJsonEffect<T>(path, body))
     },
-    postJsonEffect<T>(
-      path: string,
-      body: unknown
-    ): Effect.Effect<ApiClientResponse<T>, ApiClientError> {
-      return requestJsonEffect<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        body,
-        fetch: fetchImpl,
-        method: "POST",
-        path,
-      })
-    },
+    postJsonEffect,
   }
 }
 
