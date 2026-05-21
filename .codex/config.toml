@@ -1,11 +1,13 @@
-# Copy this file to `.codex/config.toml` with `pnpm codex:setup`.
+# Project-scoped Codex configuration for this repository.
 #
-# Provider MCP servers are disabled by default so cloning the template does not
-# start authenticated tools or prompt for provider login. Enable locally after
-# trusting the project, linking Vercel, and authenticating providers.
+# Keep this file free of secrets. Provider MCP servers must source credentials
+# from OAuth, Codex's process environment, ignored env files, or harness runtime
+# files. Run `pnpm codex:setup` to create `.codex/.env.local`, then start Codex
+# through `pnpm codex:start` when local provider env variables are needed.
 #
-# Keep this file free of secrets. Use OAuth, ignored env files, or harness
-# runtime files for credentials.
+# Provider MCP servers stay disabled by default so cloning the template does not
+# start authenticated tools or prompt for provider login. Enable servers locally
+# only after trusting the project, linking Vercel, and authenticating providers.
 
 [mcp_servers.vercel]
 url = "https://mcp.vercel.com"
@@ -16,6 +18,7 @@ tool_timeout_sec = 60
 
 [mcp_servers.stripe]
 url = "https://mcp.stripe.com"
+bearer_token_env_var = "STRIPE_MCP_KEY"
 enabled = false
 required = false
 default_tools_approval_mode = "prompt"

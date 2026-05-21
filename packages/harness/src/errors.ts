@@ -80,16 +80,30 @@ export class HarnessContextResolveError extends Data.TaggedError("HarnessContext
   }
 }
 
-export class CodexExampleConfigMissingError extends Data.TaggedError(
-  "CodexExampleConfigMissingError"
-)<{
+export class CodexExampleEnvMissingError extends Data.TaggedError("CodexExampleEnvMissingError")<{
   readonly message: string
   readonly sourcePath: string
 }> {
   constructor(args: { readonly sourcePath: string }) {
     super({
       ...args,
-      message: `Codex example config is missing: ${args.sourcePath}`,
+      message: `Codex example env file is missing: ${args.sourcePath}`,
+    })
+  }
+}
+
+export class CodexLocalEnvMissingError extends Data.TaggedError("CodexLocalEnvMissingError")<{
+  readonly envPath: string
+  readonly message: string
+}> {
+  constructor(args: { readonly envPath: string }) {
+    super({
+      ...args,
+      message: [
+        "Local Codex env file is missing.",
+        `Expected: ${args.envPath}`,
+        "Run `pnpm codex:setup` before `pnpm codex:start`.",
+      ].join("\n"),
     })
   }
 }
@@ -261,7 +275,12 @@ export class HarnessPostgresSetupUrlInvalidError extends Data.TaggedError(
   }
 }
 
-export type CodexSetupError = CodexExampleConfigMissingError | HarnessFileSystemError
+export type CodexSetupError = CodexExampleEnvMissingError | HarnessFileSystemError
+
+export type CodexStartError =
+  | CodexLocalEnvMissingError
+  | HarnessChildProcessError
+  | HarnessFileSystemError
 
 export type HarnessConfigError = HarnessConfigLoadError
 
@@ -292,6 +311,7 @@ export type HarnessCliError =
   | CleanupDevProcessesError
   | HarnessContextResolveError
   | CodexSetupError
+  | CodexStartError
   | HarnessDoctorError
   | HarnessDatabaseSetupError
   | HarnessCommandError

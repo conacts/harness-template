@@ -8,6 +8,7 @@
     "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
     "cli": "pnpm --silent --filter cli dev",
     "codex:setup": "pnpm harness codex setup",
+    "codex:start": "pnpm harness codex start",
     "d3k:errors": "d3k errors --context",
     "d3k:logs": "d3k logs -n 200",
     "d3k:logs:browser": "d3k logs --type browser -n 200",

@@ -6,7 +6,11 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { formatHarnessCliError, runHarnessCliEffect } from "./cli-runner.js"
-import { CodexExampleConfigMissingError, HarnessUsageError } from "../errors.js"
+import {
+  CodexExampleEnvMissingError,
+  CodexLocalEnvMissingError,
+  HarnessUsageError,
+} from "../errors.js"
 
 describe("runHarnessCli", () => {
   it.effect("prints usage for help requests", () =>
@@ -55,8 +59,25 @@ describe("runHarnessCli", () => {
         })
       )
 
-      assert.instanceOf(error, CodexExampleConfigMissingError)
-      assert.include(formatHarnessCliError(error), "Codex example config is missing:")
+      assert.instanceOf(error, CodexExampleEnvMissingError)
+      assert.include(formatHarnessCliError(error), "Codex example env file is missing:")
+    })
+  )
+
+  it.effect("returns typed command errors when Codex is started before local env setup", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["codex", "start"],
+          cwd,
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
+
+      assert.instanceOf(error, CodexLocalEnvMissingError)
+      assert.include(formatHarnessCliError(error), "Local Codex env file is missing.")
     })
   )
 })

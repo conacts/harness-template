@@ -13,7 +13,10 @@ node_modules
 apps/web/next-env.d.ts
 
 # Local Codex configuration
-.codex/
+.codex/*
+!.codex/
+!.codex/config.toml
+!.codex/.env.example
 .agents/skills/
 
 # Local harness runtime files

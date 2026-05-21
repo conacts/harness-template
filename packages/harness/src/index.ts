@@ -5,8 +5,15 @@ export {
   resolveHarnessConfig,
 } from "./config.js"
 export type { HarnessConfig, HarnessConfigEffect, ResolvedHarnessConfig } from "./config.js"
-export { setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
-export type { CodexSetupEffect, CodexSetupOptions, CodexSetupResult } from "./codex-setup.js"
+export { setupCodexLocalEnvEffect, setupCodexLocalEnvOrThrow, startCodexEffect } from "./codex.js"
+export type {
+  CodexSetupEffect,
+  CodexSetupOptions,
+  CodexSetupResult,
+  CodexStartEffect,
+  CodexStartOptions,
+  CodexStartResult,
+} from "./codex.js"
 export { resolveHarnessContext, resolveHarnessContextEffect } from "./context.js"
 export type { HarnessContext } from "./context.js"
 export { setupHarnessDatabase, setupHarnessDatabaseEffect } from "./database.js"
@@ -84,7 +91,8 @@ export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
 export { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 export type { HarnessSetupEffect, HarnessSetupResult } from "./setup.js"
 export {
-  CodexExampleConfigMissingError,
+  CodexExampleEnvMissingError,
+  CodexLocalEnvMissingError,
   HarnessChildProcessError,
   HarnessCommandError,
   HarnessConfigLoadError,
@@ -105,6 +113,7 @@ export {
 } from "./errors.js"
 export type {
   CleanupDevProcessesError,
+  CodexStartError,
   HarnessConfigError,
   CodexSetupError,
   HarnessDatabaseSetupError,

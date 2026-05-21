@@ -5,7 +5,7 @@ import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
 import { Effect, Ref } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/unstable/cli"
 
-import { setupCodexConfigEffect } from "../codex-setup.js"
+import { setupCodexLocalEnvEffect, startCodexEffect } from "../codex.js"
 import { resolveHarnessContextEffect } from "../context.js"
 import { setupHarnessDatabaseEffect } from "../database.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
@@ -40,6 +40,10 @@ export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
 ) {
   if (isExecPassthroughRequest(options.argv)) {
     return yield* runExecEffect(options)
+  }
+
+  if (isCodexStartPassthroughRequest(options.argv)) {
+    return yield* runCodexStartPassthroughEffect(options)
   }
 
   const exitCodeRef = yield* Ref.make(0)
@@ -111,15 +115,19 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     "setup",
     {
       force: Flag.boolean("force").pipe(
-        Flag.withDescription("Overwrite an existing local Codex config")
+        Flag.withDescription("Overwrite an existing local Codex env file")
       ),
     },
     (config) => toHandler(runCodexSetupEffect(options, { force: config.force }))
-  ).pipe(Command.withDescription("Copy .codex.example/config.toml to .codex/config.toml"))
+  ).pipe(Command.withDescription("Copy .codex/.env.example to .codex/.env.local"))
+
+  const codexStart = Command.make("start", {}, () =>
+    toHandler(runCodexStartEffect(options, []))
+  ).pipe(Command.withDescription("Start Codex with .codex/.env.local loaded"))
 
   const codex = Command.make("codex").pipe(
     Command.withDescription("Manage repo-scoped Codex setup"),
-    Command.withSubcommands([codexSetup])
+    Command.withSubcommands([codexSetup, codexStart])
   )
 
   const mcpPostgres = Command.make("postgres", {}, () =>
@@ -193,6 +201,10 @@ const runEffectCliCommandEffect = Effect.fn("harness.cli.effect.run")(function* 
 
 function isExecPassthroughRequest(argv: readonly string[]): boolean {
   return argv[0] === "exec" && argv[1] !== undefined && argv[1] !== "--help" && argv[1] !== "-h"
+}
+
+function isCodexStartPassthroughRequest(argv: readonly string[]): boolean {
+  return argv[0] === "codex" && argv[1] === "start" && argv[2] !== "--help" && argv[2] !== "-h"
 }
 
 const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
@@ -289,7 +301,7 @@ const runCodexSetupEffect = Effect.fn("harness.cli.codex.setup")(function* (
   const context = yield* resolveContextEffect({
     options,
   })
-  const result = yield* setupCodexConfigEffect({
+  const result = yield* setupCodexLocalEnvEffect({
     force: config.force,
     repoRoot: context.repoRoot,
   })
@@ -297,14 +309,39 @@ const runCodexSetupEffect = Effect.fn("harness.cli.codex.setup")(function* (
   yield* writeStdout(
     options,
     result.created
-      ? `Prepared local Codex config: ${result.targetPath}\n`
+      ? `Prepared local Codex env: ${result.envPath}\n`
       : [
-          `Local Codex config already exists: ${result.targetPath}`,
-          "Use `pnpm codex:setup -- --force` to overwrite it from the tracked example.",
+          `Local Codex env already exists: ${result.envPath}`,
+          "Use `pnpm codex:setup -- --force` to overwrite it from `.codex/.env.example`.",
         ].join("\n") + "\n"
   )
 
   return ok()
+})
+
+const runCodexStartEffect = Effect.fn("harness.cli.codex.start")(function* (
+  options: HarnessCliOptions,
+  args: readonly string[]
+) {
+  const context = yield* resolveContextEffect({
+    options,
+  })
+  const result = yield* startCodexEffect({
+    args,
+    env: options.env,
+    repoRoot: context.repoRoot,
+  })
+
+  return ok(result.exitCode)
+})
+
+const runCodexStartPassthroughEffect = Effect.fn("harness.cli.codex.start.raw")(function* (
+  options: HarnessCliOptions
+) {
+  const args = options.argv.slice(2)
+  const codexArgs = args[0] === "--" ? args.slice(1) : args
+
+  return yield* runCodexStartEffect(options, codexArgs)
 })
 
 const runMcpPostgresEffect = Effect.fn("harness.cli.mcp.postgres")(function* (

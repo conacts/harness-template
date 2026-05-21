@@ -67,6 +67,8 @@ pnpm install
 pnpm skills:install
 cp .env.example .env.local
 pnpm codex:setup
+# Optional: start Codex with .codex/.env.local loaded for repo MCP servers
+pnpm codex:start
 pnpm runtime:setup
 pnpm run doctor
 pnpm cli health

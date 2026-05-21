@@ -132,16 +132,26 @@ Reference:
 
 ## Codex MCP Setup
 
-Repo-scoped Codex MCP config is intentionally local and ignored. Set it up per
-worktree when agent MCP access is useful:
+Repo-scoped Codex MCP config lives in the tracked `.codex/config.toml`. The
+config stays secret-free and keeps optional provider servers disabled by
+default. Set up the ignored local env file per worktree when agent MCP access
+needs provider credentials:
 
 ```bash
 pnpm codex:setup
 ```
 
-This copies `.codex.example/config.toml` to `.codex/config.toml` only when the
-local config is missing. It does not inject credentials or enable provider MCP
-servers automatically.
+This copies `.codex/.env.example` to `.codex/.env.local` only when the local
+env file is missing. Codex does not automatically load this file. Use
+`pnpm codex:start` when Codex should inherit the local env values before
+starting:
+
+```bash
+pnpm codex:start
+```
+
+The setup command does not inject credentials or enable provider MCP servers
+automatically.
 
 Never connect MCP servers to production databases. Postgres MCP is local
 worktree only and reads the harness-generated `DATABASE_URL`.

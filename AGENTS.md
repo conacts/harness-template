@@ -94,10 +94,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm verify` as the
   canonical first-checkout and handoff commands. Use `pnpm runtime:setup`
   directly because `pnpm setup` is pnpm's own setup command.
-- Keep `.codex.example/config.toml` and local `.codex/config.toml` free of
-  secrets. Run `pnpm codex:setup` in each worktree that needs repo-scoped MCP
-  configuration. Provider MCP servers should default to disabled or
-  prompt-gated unless they are safe for every trusted checkout.
+- Keep `.codex/config.toml` tracked, secret-free, and disabled by default for
+  optional provider MCP servers. Keep `.codex/.env.local` ignored. Run
+  `pnpm codex:setup` in each worktree that needs repo-scoped MCP environment
+  variables, and use `pnpm codex:start` when Codex should inherit those local
+  variables. Provider MCP servers should default to disabled or prompt-gated
+  unless they are safe for every trusted checkout.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
   config, exports, typed error/service files, testing folders, local README,
