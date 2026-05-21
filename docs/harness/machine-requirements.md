@@ -22,6 +22,8 @@ tools automatically.
 
 - Codex CLI (`npm i -g @openai/codex`) or another coding agent that can run
   shell commands in the repo
+- agent-browser (`brew install agent-browser`) for d3k crawl and browser
+  verification workflows
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
 - Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed

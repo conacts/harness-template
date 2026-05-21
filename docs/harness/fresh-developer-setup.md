@@ -24,6 +24,7 @@ Install the baseline tools from
 - GitHub CLI authenticated for repository work
 - Docker or another reachable Postgres-compatible database host
 - Vercel CLI for project linking, env inspection, and deployment checks
+- agent-browser for d3k crawl and browser verification workflows
 - a modern browser
 
 For provider-specific work, install the relevant CLIs from
