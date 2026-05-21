@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { vi } from "vitest"
 
 import { createQueuesEnv } from "./env.js"
 import { queueEventNames } from "./events.js"
@@ -6,6 +8,7 @@ import {
   createPublishQueueEventRequest,
   createQueueSendOptions,
   publishQueueEvent,
+  publishQueueEventEffect,
   type QueuePublisher,
 } from "./publisher.js"
 import { queueTopicNames } from "./topics.js"
@@ -114,6 +117,39 @@ describe("createPublishQueueEventRequest", () => {
 })
 
 describe("publishQueueEvent", () => {
+  it.effect("publishes through the Effect API", () =>
+    Effect.gen(function* () {
+      const publisher = createPublisherStub()
+      const result = yield* publishQueueEventEffect(
+        {
+          event: queueEventNames.project.created,
+          payload: {
+            projectId: "project_123",
+          },
+        },
+        {
+          createId: () => "evt_00000000-0000-4000-8000-000000000000",
+          now: () => new Date("2026-05-19T00:00:00.000Z"),
+          publisher,
+        }
+      )
+
+      assert.deepStrictEqual(result, {
+        messageId: "msg_123",
+        event: {
+          id: "evt_00000000-0000-4000-8000-000000000000",
+          event: "project.created",
+          version: 1,
+          occurredAt: "2026-05-19T00:00:00.000Z",
+          payload: {
+            projectId: "project_123",
+          },
+        },
+        topicName: queueTopicNames.projectEvents,
+      })
+    })
+  )
+
   it("publishes through an injected publisher", async () => {
     const publisher = createPublisherStub()
 

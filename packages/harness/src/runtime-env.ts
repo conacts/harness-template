@@ -1,9 +1,14 @@
-import fs from "node:fs"
-
 import { createEnv } from "@t3-oss/env-core"
+import { Effect } from "effect"
 import { z } from "zod"
 
 import { type EnvRecord, parseEnvFile } from "./env.js"
+import {
+  HarnessRuntimeEnvIncompleteError,
+  HarnessRuntimeEnvInvalidError,
+  HarnessRuntimeEnvMissingError,
+} from "./errors.js"
+import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
 import { type HarnessResources } from "./resources.js"
 
 const portSchema = z.string().refine(
@@ -113,28 +118,38 @@ export function createHarnessWorkspaceEnvRecord(options: {
   return workspaceEnv
 }
 
-export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
+export const createHarnessRuntimeEnvEffect = Effect.fn("harness.runtimeEnv.create")(function* (
+  runtimeEnv: EnvRecord
+) {
   const runtimeEnvStrict = Object.fromEntries(
     REQUIRED_RUNTIME_ENV_KEYS.map((key) => [key, runtimeEnv[key]])
   ) as Record<HarnessRuntimeEnvKey, string | undefined>
 
-  return createEnv<undefined, typeof HARNESS_RUNTIME_ENV_SCHEMA>({
-    server: HARNESS_RUNTIME_ENV_SCHEMA,
-    runtimeEnvStrict,
-    emptyStringAsUndefined: true,
-    onValidationError: (issues) => {
-      throw new Error(
-        [
-          "Harness runtime env is invalid.",
-          ...issues.map((issue) => {
-            const path = issue.path?.join(".") || "environment"
+  return yield* Effect.try({
+    try: () =>
+      createEnv<undefined, typeof HARNESS_RUNTIME_ENV_SCHEMA>({
+        server: HARNESS_RUNTIME_ENV_SCHEMA,
+        runtimeEnvStrict,
+        emptyStringAsUndefined: true,
+        onValidationError: (issues) => {
+          throw new Error(
+            [
+              "Harness runtime env is invalid.",
+              ...issues.map((issue) => {
+                const path = issue.path?.join(".") || "environment"
 
-            return `- ${path}: ${issue.message}`
-          }),
-        ].join("\n")
-      )
-    },
+                return `- ${path}: ${issue.message}`
+              }),
+            ].join("\n")
+          )
+        },
+      }),
+    catch: (cause) => new HarnessRuntimeEnvInvalidError({ cause }),
   })
+})
+
+export function createHarnessRuntimeEnv(runtimeEnv: EnvRecord) {
+  return Effect.runSync(createHarnessRuntimeEnvEffect(runtimeEnv))
 }
 
 export type HarnessRuntimeEnv = ReturnType<typeof createHarnessRuntimeEnv>
@@ -144,33 +159,45 @@ export function readHarnessRuntimeEnv(context: {
     resolvedEnv: string
   }
 }): EnvRecord {
-  const filePath = context.paths.resolvedEnv
-
-  if (!fs.existsSync(filePath)) {
-    throw new Error(
-      [
-        "Harness runtime env is missing.",
-        `Expected: ${filePath}`,
-        "Run `pnpm runtime:setup` before local runtime commands.",
-      ].join("\n")
-    )
-  }
-
-  const env = parseEnvFile(fs.readFileSync(filePath, "utf8"))
-  const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter((key) => !env[key])
-
-  if (missingKeys.length > 0) {
-    throw new Error(
-      [
-        "Harness runtime env is incomplete.",
-        `Resolved env: ${filePath}`,
-        `Missing: ${missingKeys.join(", ")}`,
-        "Run `pnpm runtime:setup` to regenerate the per-worktree runtime files.",
-      ].join("\n")
-    )
-  }
-
-  createHarnessRuntimeEnv(env)
-
-  return env
+  return Effect.runSync(readHarnessRuntimeEnvEffect(context))
 }
+
+export const readHarnessRuntimeEnvEffect = Effect.fn("harness.runtimeEnv.read")(
+  function* (context: {
+    paths: {
+      resolvedEnv: string
+    }
+  }) {
+    return yield* provideHarnessPlatform(readHarnessRuntimeEnvProgram(context))
+  }
+)
+
+const readHarnessRuntimeEnvProgram = Effect.fn("harness.runtimeEnv.read.program")(
+  function* (context: {
+    paths: {
+      resolvedEnv: string
+    }
+  }) {
+    const fs = yield* HarnessFileSystem
+    const filePath = context.paths.resolvedEnv
+    const fileExists = yield* fs.exists(filePath)
+
+    if (!fileExists) {
+      return yield* Effect.fail(new HarnessRuntimeEnvMissingError({ filePath }))
+    }
+
+    const contents = yield* fs.readText(filePath, {
+      operation: `Reading harness runtime env ${filePath}`,
+    })
+    const env = parseEnvFile(contents)
+    const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter((key) => !env[key])
+
+    if (missingKeys.length > 0) {
+      return yield* Effect.fail(new HarnessRuntimeEnvIncompleteError({ filePath, missingKeys }))
+    }
+
+    yield* createHarnessRuntimeEnvEffect(env)
+
+    return env
+  }
+)

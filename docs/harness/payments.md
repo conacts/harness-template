@@ -42,6 +42,19 @@ Use Checkout Sessions for one-time payments and subscriptions unless a specific
 product requirement forces a lower-level API. Start with hosted or embedded
 Checkout before considering custom Payment Element flows.
 
+## Effect Boundary
+
+Do not add `PaymentsService` while this package only owns env validation and
+Stripe client construction. Those helpers should stay plain and fail loudly
+through T3 Env and key prefix checks.
+
+Add an Effect-backed `PaymentsService` when the package owns checkout,
+customer, subscription, refund, webhook verification, or similar Stripe
+operations. Mutating Stripe calls must define their idempotency key strategy
+before adding retries. Typed payment failures should include operation names
+and safe provider codes, but never secrets, card data, full request payloads, or
+raw webhook bodies.
+
 ## Local Tooling
 
 Install the Stripe CLI on machines that work on payments. Use

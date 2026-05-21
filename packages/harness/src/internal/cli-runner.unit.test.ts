@@ -2,68 +2,63 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
-import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
 
-import { formatHarnessCliError, runHarnessCli } from "./cli-runner.js"
+import { formatHarnessCliError, runHarnessCliEffect } from "./cli-runner.js"
 import { CodexExampleConfigMissingError, HarnessUsageError } from "../errors.js"
 
 describe("runHarnessCli", () => {
-  it("prints usage for help requests", async () => {
-    const stdout = createBufferedWriter()
-    const result = await runHarnessCli({
-      argv: ["--help"],
-      cwd: process.cwd(),
-      env: {},
-      stdout,
+  it.effect("prints usage for help requests", () =>
+    Effect.gen(function* () {
+      const stdout = createBufferedWriter()
+      const result = yield* runHarnessCliEffect({
+        argv: ["--help"],
+        cwd: process.cwd(),
+        env: {},
+        stdout,
+      })
+
+      assert.strictEqual(result.exitCode, 0)
+      assert.include(stdout.value(), "USAGE")
+      assert.include(stdout.value(), "harness <subcommand> [flags]")
+      assert.include(stdout.value(), "SUBCOMMANDS")
     })
+  )
 
-    expect(Result.isError(result)).toBe(false)
+  it.effect("returns usage errors for invalid commands", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["missing"],
+          cwd: process.cwd(),
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
 
-    if (Result.isError(result)) {
-      throw result.error
-    }
-
-    expect(result.value.exitCode).toBe(0)
-    expect(stdout.value()).toContain("Usage: pnpm harness <command>")
-  })
-
-  it("returns usage errors for invalid commands", async () => {
-    const result = await runHarnessCli({
-      argv: ["missing"],
-      cwd: process.cwd(),
-      env: {},
-      stdout: createBufferedWriter(),
+      assert.instanceOf(error, HarnessUsageError)
+      assert.include(formatHarnessCliError(error), "harness <subcommand> [flags]")
+      assert.include(formatHarnessCliError(error), 'Unknown subcommand "missing"')
     })
+  )
 
-    expect(Result.isError(result)).toBe(true)
+  it.effect("returns typed command errors from harness command boundaries", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["codex", "setup"],
+          cwd,
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
 
-    if (!Result.isError(result)) {
-      throw new Error("Expected invalid command to fail.")
-    }
-
-    expect(result.error).toBeInstanceOf(HarnessUsageError)
-    expect(formatHarnessCliError(result.error)).toContain("Usage: pnpm harness <command>")
-  })
-
-  it("returns typed command errors from harness command boundaries", async () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-"))
-    const result = await runHarnessCli({
-      argv: ["codex", "setup"],
-      cwd,
-      env: {},
-      stdout: createBufferedWriter(),
+      assert.instanceOf(error, CodexExampleConfigMissingError)
+      assert.include(formatHarnessCliError(error), "Codex example config is missing:")
     })
-
-    expect(Result.isError(result)).toBe(true)
-
-    if (!Result.isError(result)) {
-      throw new Error("Expected codex setup to fail.")
-    }
-
-    expect(result.error).toBeInstanceOf(CodexExampleConfigMissingError)
-    expect(formatHarnessCliError(result.error)).toContain("Codex example config is missing:")
-  })
+  )
 })
 
 function createBufferedWriter() {

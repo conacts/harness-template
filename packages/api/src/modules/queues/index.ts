@@ -7,9 +7,14 @@ export {
 } from "./consumer.js"
 export { createDefaultQueueHandlers } from "./handlers.js"
 export { createQueueEventPayloadInvalidError } from "./errors.js"
-export { createApiQueueEventDispatcher } from "./service.js"
+export { createApiQueueEventDispatcher, dispatchApiQueueEventEffect } from "./service.js"
 export type {
   CreateApiQueueConsumerOptions,
   CreateApiQueueNodeConsumerOptions,
 } from "./consumer.js"
-export type { ApiQueueEventDispatcher, CreateApiQueueEventDispatcherOptions } from "./service.js"
+export type {
+  ApiQueueEventDispatcher,
+  ApiQueueEventDispatchError,
+  ApiQueueEventDispatchEffect,
+  CreateApiQueueEventDispatcherOptions,
+} from "./service.js"

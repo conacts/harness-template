@@ -35,16 +35,20 @@ The harness should make the right path obvious:
   they are meant for agents.
 - Progressive disclosure: keep `AGENTS.md` short and link to deeper docs.
 
-## Near-Term Waves
+## Current Hardening Waves
 
-1. Document the contract and repo standards.
-2. Build `packages/harness` as the single home for runtime derivation and CLI
-   commands.
-3. Add `runtime:setup`, `runtime:doctor`, and `ready` commands.
-4. Add database readiness checks against an existing Postgres host.
-5. Add browser/auth/cookie isolation for local browser work.
-6. Add reference scenario replay and smoke-test surfaces.
-7. Add structural checks that enforce the harness contract.
+Use [`harness-quality.md`](./harness-quality.md) as the durable grading
+standard for these waves.
+
+1. Keep docs and generators aligned with the current golden-standard modules.
+2. Audit Effect adoption package by package so new code naturally follows the
+   typed-core model.
+3. Deepen browser/auth/cookie isolation once the browser surface has real
+   product behavior to test.
+4. Add resource teardown only for resources that outlive deleting a checkout,
+   starting with per-worktree database cleanup.
+5. Keep structural checks focused on contracts that prevent drift: generated
+   modules, OpenAPI output, env ownership, and unused exports.
 
 ## Reference Inputs
 

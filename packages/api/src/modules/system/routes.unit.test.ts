@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { Effect } from "effect"
 
 import { createSystemRoutes } from "./routes.js"
 import type { SystemService } from "./service.js"
@@ -73,17 +74,29 @@ describe("system routes", () => {
 })
 
 function createSystemServiceStub(overrides: Partial<SystemService> = {}): SystemService {
-  return {
-    getHealth: vi.fn<SystemService["getHealth"]>(() => ({
+  const getHealth =
+    overrides.getHealth ??
+    vi.fn<SystemService["getHealth"]>(() => ({
       ok: true,
       service: "api",
-    })),
-    getReadiness: vi.fn<SystemService["getReadiness"]>(async () => ({
+    }))
+  const getReadiness =
+    overrides.getReadiness ??
+    vi.fn<SystemService["getReadiness"]>(async () => ({
       database: {
         ok: true,
       },
       ok: true,
-    })),
-    ...overrides,
+    }))
+
+  return {
+    getHealth,
+    getHealthEffect:
+      overrides.getHealthEffect ??
+      vi.fn<SystemService["getHealthEffect"]>(() => Effect.sync(() => getHealth())),
+    getReadiness,
+    getReadinessEffect:
+      overrides.getReadinessEffect ??
+      vi.fn<SystemService["getReadinessEffect"]>(() => Effect.promise(() => getReadiness())),
   }
 }

@@ -1,5 +1,15 @@
+import { Effect } from "effect"
+
+import {
+  createWorkflowValidationIssues,
+  WorkflowInputInvalidError,
+  WorkflowResultInvalidError,
+} from "../../errors.js"
+import { runPromiseEffectOrThrow } from "../../effect.js"
+import { parseWorkflowSchema } from "../../schemas.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
+  {{ workflowCamelName }}WorkflowName,
   {{ workflowCamelName }}WorkflowResultSchema,
   type {{ workflowPascalName }}WorkflowInput,
   type {{ workflowPascalName }}WorkflowResult,
@@ -16,11 +26,13 @@ export async function {{ workflowCamelName }}Workflow(
 ): Promise<{{ workflowPascalName }}WorkflowResult> {
   "use workflow"
 
-  const workflowInput = {{ workflowCamelName }}WorkflowInputSchema.parse(input)
+  const workflowInput = await runPromiseEffectOrThrow(
+    parse{{ workflowPascalName }}WorkflowInputEffect(input)
+  )
   const context = await collect{{ workflowPascalName }}WorkflowContext(workflowInput)
   const result = await complete{{ workflowPascalName }}Workflow(context)
 
-  return {{ workflowCamelName }}WorkflowResultSchema.parse(result)
+  return runPromiseEffectOrThrow(parse{{ workflowPascalName }}WorkflowResultEffect(result))
 }
 
 async function collect{{ workflowPascalName }}WorkflowContext(
@@ -28,20 +40,61 @@ async function collect{{ workflowPascalName }}WorkflowContext(
 ): Promise<{{ workflowPascalName }}WorkflowContext> {
   "use step"
 
-  return {
+  return runPromiseEffectOrThrow(collect{{ workflowPascalName }}WorkflowContextEffect(input))
+}
+
+export const collect{{ workflowPascalName }}WorkflowContextEffect = Effect.fn(
+  "workflows.{{ workflowCamelName }}.collectContext"
+)((input: {{ workflowPascalName }}WorkflowInput) =>
+  Effect.succeed({
     requestedAt: input.requestedAt,
     trigger: input.trigger,
-  }
-}
+  })
+)
 
 async function complete{{ workflowPascalName }}Workflow(
   context: {{ workflowPascalName }}WorkflowContext
 ): Promise<{{ workflowPascalName }}WorkflowResult> {
   "use step"
 
-  return {
-    requestedAt: context.requestedAt,
-    status: "completed",
-    trigger: context.trigger,
-  }
+  return runPromiseEffectOrThrow(complete{{ workflowPascalName }}WorkflowEffect(context))
 }
+
+export const complete{{ workflowPascalName }}WorkflowEffect = Effect.fn("workflows.{{ workflowCamelName }}.complete")(
+  (context: {{ workflowPascalName }}WorkflowContext) =>
+    Effect.succeed({
+      requestedAt: context.requestedAt,
+      status: "completed",
+      trigger: context.trigger,
+    } satisfies {{ workflowPascalName }}WorkflowResult)
+)
+
+const parse{{ workflowPascalName }}WorkflowInputEffect = Effect.fn(
+  "workflows.{{ workflowCamelName }}.workflow.parseInput"
+)(function* (input: unknown) {
+  return yield* Effect.try({
+    try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowInputSchema, input),
+    catch: (cause) =>
+      new WorkflowInputInvalidError({
+        cause,
+        issues: createWorkflowValidationIssues(cause),
+        message: "{{ workflowTitleName }} workflow input is invalid.",
+        workflow: {{ workflowCamelName }}WorkflowName,
+      }),
+  })
+})
+
+const parse{{ workflowPascalName }}WorkflowResultEffect = Effect.fn(
+  "workflows.{{ workflowCamelName }}.workflow.parseResult"
+)(function* (input: unknown) {
+  return yield* Effect.try({
+    try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowResultSchema, input),
+    catch: (cause) =>
+      new WorkflowResultInvalidError({
+        cause,
+        issues: createWorkflowValidationIssues(cause),
+        message: "{{ workflowTitleName }} workflow result is invalid.",
+        workflow: {{ workflowCamelName }}WorkflowName,
+      }),
+  })
+})

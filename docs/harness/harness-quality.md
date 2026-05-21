@@ -1,0 +1,360 @@
+# Agent Harness Quality Standard
+
+This document defines what "agent-ready" means for this template. It distills
+the scratch harness rubric into the durable repository standard.
+
+The standard is execution-first. A harness is not strong because it has many
+docs; it is strong when a new agent can understand the repo, start it, make a
+bounded change, verify the change, avoid unsafe side effects, and produce a
+reviewable PR without hidden human context.
+
+## Core Acceptance Path
+
+From a clean checkout with the baseline machine requirements installed, this
+path must work:
+
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm runtime:setup
+pnpm db:setup
+pnpm verify
+pnpm dev
+```
+
+`pnpm verify` is the default handoff gate. `pnpm dev` is the normal local
+runtime gate. If either path fails on a correctly prepared machine, the harness
+is not healthy.
+
+The acceptance path must not require production credentials. Local work uses
+Vercel Development env, local Postgres, worktree-derived runtime files, and
+provider sandboxes or emulators only when a feature explicitly needs them.
+
+## Executable Harness Pieces
+
+Each harness artifact has a specific job:
+
+| Artifact | Responsibility |
+| --- | --- |
+| `AGENTS.md` | Root behavior contract and first map for agents. |
+| Nested `AGENTS.md` files | Directory-local boundaries for high-risk apps and packages. |
+| `Dockerfile.agent` | Buildable machine-baseline documentation for disposable agent shells. |
+| `.env.example` and app `.env.example` files | Configuration schema and safe local defaults. |
+| `packages/harness` | Runtime derivation, resource isolation, diagnostics, and operator commands. |
+| `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
+| `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
+| `.github/workflows/ci.yml` | CI parity for the local `pnpm verify` path. |
+| `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
+| `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
+
+Do not duplicate these responsibilities in new ad hoc scripts or docs. Improve
+the owning artifact instead.
+
+## Quality Rubric
+
+Score each area from 0 to 5:
+
+- `5`: excellent; agent-ready.
+- `4`: good; minor friction.
+- `3`: usable; meaningful gaps.
+- `2`: fragile; agent can work only with human help.
+- `1`: mostly missing.
+- `0`: absent or misleading.
+
+Final score:
+
+- `90-100`: world-class agent harness.
+- `75-89`: strong.
+- `60-74`: usable but not agent-native.
+- `40-59`: fragile.
+- `0-39`: hostile to agents.
+
+### 1. Clean Checkout Bootstrap
+
+Expected:
+
+- pinned package manager through `packageManager`;
+- deterministic lockfile;
+- documented global tools or `Dockerfile.agent` coverage;
+- `pnpm runtime:setup`, `pnpm db:setup`, and `pnpm run doctor`;
+- safe `.env.example` files;
+- no production credentials for local development.
+
+Red flags:
+
+- setup depends on production SaaS;
+- bootstrap requires undocumented command order;
+- agents must ask a human for ordinary local env.
+
+### 2. One-Command Verification
+
+Expected:
+
+- `pnpm verify` runs the standard local/CI confidence path;
+- workspace contract check;
+- database setup and migrations;
+- OpenAPI drift check;
+- format, lint, typecheck, build, and tests;
+- no required live third-party side effects.
+
+Red flags:
+
+- CI and local verification disagree;
+- tests pass but the app cannot build;
+- API contracts or generated files drift outside verification.
+
+### 3. Turborepo Task Graph
+
+Expected:
+
+- consistent task names where workspaces own that behavior;
+- correct `dependsOn`, cache, outputs, and persistent settings;
+- package-level commands work independently;
+- agents can run scoped feedback with Turbo filters;
+- `pnpm workspace:check` catches script and task drift.
+
+Red flags:
+
+- behavior exists only at the root;
+- build outputs are not declared;
+- dev or long-running tasks are cacheable.
+
+### 4. Reproducible Runtime
+
+Expected:
+
+- worktree-specific env, database, service URLs, browser paths, and future
+  resource names;
+- local Postgres support through `HARNESS_POSTGRES_URL`;
+- explicit setup, doctor, dev, cleanup, and production-style start commands;
+- no silent fallback to shared resources.
+
+Red flags:
+
+- tests mutate shared developer state;
+- webhook or provider tests require public tunnels by default;
+- database state cannot be recreated or diagnosed.
+
+### 5. Agent Instructions
+
+Expected:
+
+- short root `AGENTS.md` map;
+- local `AGENTS.md` files for high-risk boundaries;
+- clear forbidden shortcuts;
+- clear verification expectations;
+- links to durable docs instead of chat-history assumptions.
+
+Red flags:
+
+- instructions are motivational rather than operational;
+- package boundaries are vague;
+- agents cannot tell where new behavior belongs.
+
+### 6. Documentation Map
+
+Expected:
+
+- `README.md` explains repo shape and command surface;
+- `docs/harness/fresh-developer-setup.md` is the first-checkout path;
+- `docs/harness/architecture.md` explains layers, error model, generators, and
+  local agent rules;
+- package-specific docs exist only where they carry durable guidance.
+
+Red flags:
+
+- docs contradict scripts;
+- retired systems remain in the map;
+- important rules only exist in temporary notes.
+
+### 7. Boundary Enforcement
+
+Expected:
+
+- apps stay thin;
+- domain behavior lives in packages;
+- `packages/api` is the API choke point;
+- `packages/auth` owns Better Auth and API key policy;
+- `packages/db` owns schema and migrations;
+- package exports and Knip reduce accidental deep dependencies.
+
+Red flags:
+
+- UI or CLI imports DB repositories directly;
+- provider-specific logic leaks across unrelated packages;
+- app-owned domains bypass the projects module standard.
+
+### 8. Test Harness Depth
+
+Expected:
+
+- unit, integration, and e2e conventions through Vitest;
+- package-local builders, factories, and scenario helpers where useful;
+- API authorization and provider boundary tests;
+- deterministic local resources for DB-dependent tests.
+
+Red flags:
+
+- only happy paths are tested;
+- tests require production or shared external state;
+- fixtures are copied ad hoc instead of owned by a package.
+
+### 9. Database And Migration Harness
+
+Expected:
+
+- schema and migrations live in `packages/db`;
+- `pnpm db:setup`, `pnpm db:generate`, `pnpm db:migrate`, and `pnpm db:studio`;
+- generated migrations are reviewed;
+- destructive DB helpers are local/test only.
+
+Red flags:
+
+- manual SQL steps are required;
+- app modules own schema changes;
+- test data writes to a shared database.
+
+### 10. External Provider Harness
+
+Expected:
+
+- provider env belongs to the consuming app/package;
+- provider packages stay plain until they own real operations;
+- provider operations get typed failures and tests before they are product
+  paths;
+- local provider work uses development credentials, emulators, or sandboxes.
+
+Red flags:
+
+- tests send real email, payments, or storage mutations unintentionally;
+- provider secrets are required for default verification;
+- public provider IDs leak into internal domain models without purpose.
+
+### 11. CI Parity
+
+Expected:
+
+- CI installs from the lockfile;
+- CI runs the same logical gate as `pnpm verify`;
+- CI has no hidden production-only secrets;
+- local failures reproduce CI failures.
+
+Red flags:
+
+- CI has undocumented extra checks;
+- local passes while CI fails because the setup path is different;
+- CI relies on production env.
+
+### 12. Observability And Debugging
+
+Expected:
+
+- `pnpm run doctor` for structured diagnostics, and
+  `pnpm --silent run doctor` for raw JSON parsing;
+- d3k/dev3000 for unified app logs, browser logs, network events, and
+  screenshots;
+- clear command failures with redacted secrets;
+- Vercel Observability as the hosted baseline.
+
+Red flags:
+
+- scripts swallow underlying failures;
+- logs include secrets;
+- agents must scrape random process output before using documented commands.
+
+### 13. Agent PR Workflow
+
+Expected:
+
+- PR template asks for summary, verification, risk, migrations, env variables,
+  generated changes, and screenshots when relevant;
+- changes stay scoped;
+- generated code and contracts are reviewed by tests;
+- large refactors are split when possible.
+
+Red flags:
+
+- no review template;
+- opportunistic refactors hide feature changes;
+- verification is omitted or vague.
+
+### 14. Security Posture
+
+Expected:
+
+- ignored local secrets;
+- API key hashing and auth boundary tests;
+- webhook or queue callback validation where providers require it;
+- no production env pulls in local worktrees;
+- no production database MCP access.
+
+Red flags:
+
+- plaintext credentials in code, docs, logs, or generated manifests;
+- signature verification disabled for convenience;
+- auth checks are scattered across packages.
+
+## Audit Output Format
+
+When grading the repo, return:
+
+```md
+# Repository Harness Grade
+
+## Final Score
+
+__ / 100
+
+## Verdict
+
+World-class agent harness | Strong | Usable but not agent-native | Fragile | Hostile to agents
+
+## Top Strengths
+
+1.
+2.
+3.
+
+## Top Gaps
+
+1.
+2.
+3.
+
+## Highest-Leverage Fixes
+
+### Fix 1
+
+- Problem:
+- Why it matters:
+- Exact files to change:
+- Acceptance test:
+
+## Clean Checkout Result
+
+- Commands attempted:
+- Result:
+- Missing commands:
+- Stale or contradictory docs:
+- Security risks:
+- Recommended next PR:
+```
+
+## Current Intentional Gaps
+
+These are known gaps, not accidental omissions:
+
+- No devcontainer yet. `Dockerfile.agent` is the current executable machine
+  baseline; add a devcontainer only when we want it to become a supported
+  first-class workflow.
+- No `justfile` or Taskfile. Root `pnpm` scripts are the command surface until
+  the command menu becomes too dense.
+- No Docker Compose app runtime. Local development currently expects host
+  portless, d3k, and a reachable Postgres-compatible database.
+- No broad provider emulation layer. Add emulators only when a provider path
+  owns meaningful behavior that needs local tests.
+- No compliance or policy package. If a future product needs compliance rules,
+  introduce a domain-specific safety harness and wire it into `pnpm verify`.
+
+Any change that closes one of these gaps should update this document and the
+owning harness doc in the same PR.

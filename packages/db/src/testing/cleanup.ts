@@ -6,6 +6,7 @@ export type CleanupTestDatabaseResourcesInput = {
   apiKeyIds?: string[]
   organizationIds?: string[]
   projectIds?: string[]
+  storageObjectIds?: string[]
   userIds?: string[]
 }
 
@@ -16,9 +17,25 @@ export async function cleanupTestDatabaseResources(
   const apiKeyIds = unique(input.apiKeyIds)
   const organizationIds = unique(input.organizationIds)
   const projectIds = unique(input.projectIds)
+  const storageObjectIds = unique(input.storageObjectIds)
   const userIds = unique(input.userIds)
   const apiKeyReferenceIds = [...organizationIds, ...userIds]
 
+  await deleteWhereAny(
+    database,
+    'delete from "storage_object" where "id" = any($1::text[])',
+    storageObjectIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "storage_object" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "storage_object" where "created_by_user_id" = any($1::text[])',
+    userIds
+  )
   await deleteWhereAny(database, 'delete from "project" where "id" = any($1::text[])', projectIds)
   await deleteWhereAny(
     database,

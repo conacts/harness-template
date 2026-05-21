@@ -70,7 +70,7 @@ Check committed generated files are current:
 pnpm openapi:check
 ```
 
-`pnpm ready` includes `pnpm openapi:check` so drift fails before broader
+`pnpm verify` includes `pnpm openapi:check` so drift fails before broader
 verification.
 
 Runtime clients should stay small and explicit. `apps/cli` uses the generated

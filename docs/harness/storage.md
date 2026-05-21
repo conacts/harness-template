@@ -1,0 +1,111 @@
+# Storage Standard
+
+`packages/storage` is the managed object layer for the template.
+
+The package has two responsibilities:
+
+1. expose typed Vercel Blob upload/delete helpers for byte storage;
+2. own the typed metadata contract for storage objects.
+
+Application domains should not write directly to Blob for ordinary product
+files. They should reserve or look up a storage object, then attach that object
+to their own domain record.
+
+## Boundary
+
+Storage owns byte location, ownership, lifecycle, and provider metadata.
+Document, export, eval, or workflow packages own what those bytes mean.
+
+```txt
+storage_object
+  id = obj_123
+  owner_type = organization
+  owner_id = org_1
+  organization_id = org_1
+  object_key = orgs/org_1/documents/obj_123/policy.pdf
+  content_type = application/pdf
+  status = available
+
+document_version
+  id = docver_456
+  document_id = doc_789
+  storage_object_id = obj_123
+  parser_status = parsed
+```
+
+The storage package must not parse PDFs, understand a product-specific artifact,
+or decide document semantics. Product packages must not bypass storage metadata
+for ordinary uploads, generated files, imports, reports, or workflow artifacts.
+
+## Ownership
+
+Storage objects support three owners:
+
+- `organization`: default for B2B product artifacts.
+- `user`: personal imports, drafts, avatars, or onboarding files.
+- `system`: generated artifacts that are not naturally user-owned.
+
+Prefer organization ownership whenever an organization exists. User ownership is
+for genuinely personal files or pre-organization flows.
+
+`organization_id` is a query and authorization accelerator. For organization
+owners it must match `owner_id`; for user or system owners it can scope the
+object to an organization when useful.
+
+## Lifecycle
+
+The initial lifecycle is:
+
+```txt
+pending -> available -> deleted
+        -> failed
+        -> quarantined
+```
+
+`pending` means metadata has been reserved but bytes may not be durable yet.
+`available` means bytes exist and metadata has been verified enough for product
+use. `deleted` means the object should no longer be served. `quarantined` is for
+future security or policy checks. `failed` is for failed upload or generation
+attempts.
+
+The database stores lifecycle metadata in `storage_object`. Future audit events
+should record who transitioned an object and why; do not overload the object row
+with full audit history.
+
+## Blob Writes
+
+Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
+uploads and deletes instead of importing `@vercel/blob` directly in product
+code.
+
+Provider-specific code lives under `packages/storage/src/providers`. Shared
+provider contracts and object-key validation live at the provider root; the
+Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
+product-facing storage behavior at the package root; the provider directory is
+the adapter boundary to external SDKs.
+
+Blob writes must be boring and deterministic:
+
+- object keys must come from reserved storage object metadata or an equivalent
+  deterministic/content-addressed key;
+- uploads pass `addRandomSuffix: false` and `allowOverwrite: false`;
+- provider failures are typed as `StorageBlobProviderError` and must not include
+  Blob tokens, signed URLs, or raw file contents;
+- retries should only be added around idempotent flows where duplicate attempts
+  cannot silently overwrite existing bytes;
+- deletes operate by object key and should be paired with a metadata lifecycle
+  transition.
+
+Signed URL, listing, and read helpers should be added only when a product flow
+needs them. Keep those helpers behind storage-owned typed errors.
+
+## Database
+
+`packages/db` owns the `storage_object` table and migration. The table includes
+database-level checks for storage enums, non-empty object keys/content types,
+non-negative byte sizes, and organization-owner consistency. `packages/storage`
+owns the repository and service that operate on that table.
+
+Application code should call `packages/storage` instead of writing
+`storage_object` rows directly unless a module has a documented reason to own a
+specialized storage transaction.

@@ -1,4 +1,4 @@
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import type { {{ pascalName }}ServiceError } from "./errors.js"
 
@@ -7,23 +7,24 @@ export type {{ pascalName }}Health = {
   readonly packageName: string
 }
 
-export type {{ pascalName }}ServiceResult<T> = ResultType<T, {{ pascalName }}ServiceError>
+export type {{ pascalName }}ServiceEffect<T> = Effect.Effect<T, {{ pascalName }}ServiceError>
 
 export type {{ pascalName }}Service = {
-  readonly checkHealth: () => {{ pascalName }}ServiceResult<{{ pascalName }}Health>
+  readonly checkHealthEffect: () => {{ pascalName }}ServiceEffect<{{ pascalName }}Health>
 }
 
 export function create{{ pascalName }}Service(
   options: { readonly packageName?: string } = {}
 ): {{ pascalName }}Service {
   const packageName = options.packageName ?? "@repo/{{ name }}"
+  const checkHealthEffect = Effect.fn("{{ name }}.service.checkHealth")(function* () {
+    return {
+      ok: true,
+      packageName,
+    } satisfies {{ pascalName }}Health
+  })
 
   return {
-    checkHealth() {
-      return Result.ok({
-        ok: true,
-        packageName,
-      })
-    },
+    checkHealthEffect,
   }
 }

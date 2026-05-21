@@ -23,6 +23,7 @@
   "dependencies": {
     "@repo/analytics": "workspace:*",
     "@repo/deployment": "workspace:*",
+    "@repo/feature-flags": "workspace:*",
     "@repo/next-config": "workspace:*",
     "@repo/seo": "workspace:*",
     "@repo/ui": "workspace:*",

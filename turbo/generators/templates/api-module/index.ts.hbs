@@ -1,10 +1,16 @@
 export { create{{ singularPascalName }}Routes } from "./routes.js"
-export { createDefault{{ singularPascalName }}Repository } from "./repository.js"
+export { createDefault{{ singularPascalName }}RepositoryEffect } from "./repository.js"
+export {
+  create{{ pluralPascalName }}DependenciesLayer,
+  create{{ pluralPascalName }}RepositoryProviderLayer,
+  {{ pluralPascalName }}RepositoryProvider,
+} from "./dependencies.js"
 export { create{{ pluralPascalName }}Service } from "./service.js"
 export {
   {{ singularPascalName }}NotFoundError,
   {{ singularPascalName }}OrganizationForbiddenError,
   {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}RepositoryError,
   {{ singularPascalName }}UpdateEmptyError,
 } from "./errors.js"
 export {
@@ -12,6 +18,7 @@ export {
   delete{{ singularPascalName }}ResponseSchema,
   {{ singularCamelName }}ParamsSchema,
   {{ singularCamelName }}ResponseSchema,
+  {{ singularCamelName }}SlugSchema,
   {{ pluralCamelName }}ListQuerySchema,
   {{ pluralCamelName }}ListResponseSchema,
   update{{ singularPascalName }}RequestSchema,
@@ -24,8 +31,13 @@ export type {
   Update{{ singularPascalName }}RecordInput,
 } from "./repository.js"
 export type {
+  Create{{ pluralPascalName }}DependenciesLayerOptions,
+  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,
+  {{ singularPascalName }}RepositoryResolver,
+} from "./dependencies.js"
+export type {
   Create{{ pluralPascalName }}ServiceOptions,
-  {{ singularPascalName }}ServiceResult,
+  {{ singularPascalName }}ServiceEffect,
   {{ pluralPascalName }}Service,
 } from "./service.js"
 export type {

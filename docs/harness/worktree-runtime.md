@@ -18,45 +18,61 @@ derive unique logical resources from that checkout.
 - Teardown-aware: resources should be reusable during active work and removable
   when a worktree is retired.
 
-## Proposed Generated Files
+## Generated Files
 
 Generated runtime files should live under `.harness/` and stay gitignored.
 
 - `.harness/local/resolved.env`: merged local env for the current worktree.
 - `.harness/workspace.env`: shell-readable workspace metadata.
 - `.harness/workspace.json`: JSON manifest for agents and diagnostics.
-- `.harness/browser/`: future browser profiles, cookie jars, or auth state.
+- `.harness/browser/`: browser profiles, cookie jars, or auth state as those
+  workflows are introduced.
 
-These paths are a target contract. They can change through an ADR, but agents
-should not invent competing generated env locations.
+These paths are the current contract. They can change through an ADR, but
+agents should not invent competing generated env locations.
 
-## Proposed Commands
+The workspace manifest also records Git diagnostics. If the checkout is not a
+Git repository yet, the harness deliberately uses the current working directory
+as the repo root and marks the source as `cwd-fallback`. If the checkout is
+detached, the harness records the branch status as `detached` instead of using
+`HEAD` as a branch name. These fallbacks are diagnostics only; workspace slug
+and resource derivation continue to come from the path or explicit
+`HARNESS_WORKSPACE` override.
+
+## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 - `pnpm runtime:setup`: derive resources and write generated runtime files.
-- `pnpm runtime:doctor`: emit redacted JSON for env, resource, Postgres
+- `pnpm db:setup`: create the current worktree database if missing and apply
+  migrations against local Postgres.
+- `pnpm run doctor`: emit redacted JSON for env, resource, Postgres
   connectivity, app, browser, and auth readiness.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm start`: build, then start the API and web app on deterministic direct
   ports without d3k, portless, or Studio.
-- `pnpm ready`: run setup plus the default verification path.
-- `pnpm cleanup`: remove resources that belong only to this worktree.
+- `pnpm verify`: run database setup plus the default verification path.
+- `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
-Avoid `pnpm setup` and `pnpm doctor`; those names collide with common package
-manager or ecosystem expectations.
+`pnpm runtime:setup` and `pnpm runtime:doctor` are explicit harness-owned
+commands. Agent-facing docs should prefer `pnpm runtime:setup` and
+`pnpm run doctor`. Use `pnpm runtime:setup`, not `pnpm setup`, because
+`pnpm setup` is pnpm's own setup command. Use `pnpm run doctor`, not
+`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
+not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
+needs raw JSON without pnpm script headers.
+`pnpm ready` remains an alias for `pnpm verify`.
 
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
-`pnpm runtime:doctor` is the first place to look when a worktree behaves
-strangely. It should fail loudly for missing or stale generated runtime files,
-invalid resolved env, unavailable required local tools, and unreachable
-Postgres or pending Drizzle migrations. Direct API, web, email, Studio ports,
-portless proxy state, current-worktree portless registrations, and canonical
-service URL reachability are reported as diagnostics so an agent can tell
-whether services are already listening without requiring dev servers to be
-running.
+`pnpm run doctor` is the first place to look when a worktree behaves strangely. It
+should fail loudly for missing or stale generated runtime files, invalid
+resolved env, unavailable required local tools, and unreachable Postgres or
+pending Drizzle migrations. Direct API, web, email, Studio ports, portless proxy
+state, current-worktree portless registrations, and canonical service URL
+reachability are reported as diagnostics so an agent can tell whether services
+are already listening without requiring dev servers to be running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, React Email preview, and Studio
@@ -88,7 +104,7 @@ cannot be kept clear inside this package.
 
 ## Resource Model
 
-The first implementation should support an existing Postgres host and derive:
+The harness supports an existing Postgres host and derives:
 
 - workspace slug
 - database name

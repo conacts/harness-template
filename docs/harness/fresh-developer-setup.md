@@ -24,6 +24,7 @@ Install the baseline tools from
 - GitHub CLI authenticated for repository work
 - Docker or another reachable Postgres-compatible database host
 - Vercel CLI for project linking, env inspection, and deployment checks
+- agent-browser for d3k crawl and browser verification workflows
 - a modern browser
 
 For provider-specific work, install the relevant CLIs from
@@ -47,7 +48,8 @@ pnpm bootstrap
 ```
 
 The `prepare` script installs Lefthook locally when the checkout is a Git
-repository. The pre-commit hook runs staged formatting and `pnpm build`.
+repository. The pre-commit hook runs staged formatting, `pnpm knip`, and
+`pnpm build`.
 
 ## Local Harness Env
 
@@ -84,12 +86,23 @@ Start local Postgres first, then derive this worktree's resources:
 
 ```bash
 pnpm runtime:setup
-pnpm runtime:doctor
+pnpm db:setup
+pnpm run doctor
 ```
 
-`pnpm runtime:setup` writes ignored files under `.harness/`, including the
-resolved env and workspace manifest for this checkout. The same worktree should
-derive the same names on repeated runs.
+`pnpm runtime:setup` writes ignored files under `.harness/`, including the resolved env
+and workspace manifest for this checkout. The same worktree should derive the
+same names on repeated runs.
+
+`pnpm db:setup` creates the derived local worktree database if it is missing and
+applies migrations. It is safe to run repeatedly and refuses remote Postgres
+hosts.
+
+`pnpm runtime:setup` and `pnpm runtime:doctor` are the lower-level harness
+aliases behind these canonical commands. Use `pnpm run doctor`, not
+`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
+not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
+needs raw JSON without pnpm script headers.
 
 The canonical local service URLs are portless HTTPS URLs:
 
@@ -182,16 +195,19 @@ pnpm test:unit
 pnpm test:int
 pnpm test:e2e
 pnpm openapi:check
+pnpm workspace:check
 ```
 
 Run the full confidence path before larger handoffs:
 
 ```bash
-pnpm ready
+pnpm verify
 ```
 
-`pnpm test` runs unit and integration tests. `pnpm test:e2e` is explicit
-because e2e tests may start or reuse live local services.
+`pnpm ready` remains an alias for `pnpm verify`. `pnpm test` runs unit and
+integration tests. `pnpm test:e2e` is explicit because e2e tests may start or
+reuse live local services. Use `pnpm verify:full` when a handoff should include
+API e2e coverage.
 
 Reference:
 
@@ -246,6 +262,7 @@ Install provider integrations on the Vercel project that consumes the values:
 | Email        | Resend      | `apps/api`             |
 | Payments     | Stripe      | `apps/api`, `apps/web` |
 | Analytics    | PostHog     | `apps/web`             |
+| Feature flags | Vercel      | `apps/api`, `apps/web` |
 
 The repository consumes provider variable names directly, such as
 `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`,
@@ -253,8 +270,8 @@ The repository consumes provider variable names directly, such as
 `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
 
 Hand-authored values such as `RESEND_FROM`, `BETTER_AUTH_SECRET`, stable
-`NEXT_PUBLIC_API_URL`, and stable `NEXT_PUBLIC_WEB_URL` can be added in Vercel
-project settings when needed.
+`NEXT_PUBLIC_API_URL`, stable `NEXT_PUBLIC_WEB_URL`, `CRON_SECRET`, and
+`FLAGS_SECRET` can be added in Vercel project settings when needed.
 
 Do not pull Production env into local worktrees. Use Development env only for
 optional provider parity checks:

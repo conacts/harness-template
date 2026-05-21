@@ -25,6 +25,7 @@
     "@repo/api": "workspace:*",
     "@repo/cron": "workspace:*",
     "@repo/deployment": "workspace:*",
+    "@repo/feature-flags": "workspace:*",
     "@repo/workflows": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "workflow": "4.2.4",

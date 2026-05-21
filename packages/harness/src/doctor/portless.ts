@@ -1,32 +1,33 @@
-import fs from "node:fs"
-import http from "node:http"
-import https from "node:https"
 import os from "node:os"
 import path from "node:path"
 
+import { Effect } from "effect"
+
 import { type HarnessContext } from "../context.js"
-import { mapServices, mapServicesAsync } from "./service-map.js"
+import { HarnessFileSystem, HarnessHttpHead, HarnessProcess, HarnessTcpPort } from "../platform.js"
+import { mapServices, mapServicesEffect } from "./service-map.js"
 import {
   type PortlessDoctorReport,
   type PortlessRouteDoctorReport,
+  type PortlessProxyStatus,
   type ServiceUrlChecker,
   type ServiceUrlDoctorReport,
   type TcpPortChecker,
+  type TcpPortReport,
 } from "./types.js"
-import { processExists } from "./utils.js"
 
-export async function checkPortlessState(
+export const checkPortlessStateEffect = Effect.fn("harness.doctor.checkPortlessState")(function* (
   context: HarnessContext,
   options: {
-    checkPort: TcpPortChecker
-    checkUrl: ServiceUrlChecker
-  }
-): Promise<PortlessDoctorReport> {
+    checkPort?: TcpPortChecker
+    checkUrl?: ServiceUrlChecker
+  } = {}
+) {
   const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
-  const proxy = await inspectPortlessProxy(stateDir, options.checkPort)
-  const routes = await inspectPortlessRoutes(context, stateDir, options.checkPort)
-  const serviceUrls = await mapServicesAsync((serviceKey) =>
-    checkCanonicalServiceUrl(
+  const proxy = yield* inspectPortlessProxyEffect(stateDir, options.checkPort)
+  const routes = yield* inspectPortlessRoutesEffect(context, stateDir, options.checkPort)
+  const serviceUrls = yield* mapServicesEffect((serviceKey) =>
+    checkCanonicalServiceUrlEffect(
       context.resources.services[serviceKey].url,
       routes[serviceKey],
       options
@@ -38,84 +39,30 @@ export async function checkPortlessState(
     routes,
     serviceUrls,
   }
-}
+})
 
-export async function checkServiceUrl(options: {
+const checkServiceUrlEffect = Effect.fn("harness.doctor.checkServiceUrl")(function* (options: {
   timeoutMs: number
   url: string
-}): Promise<ServiceUrlDoctorReport> {
-  let parsedUrl: URL
+}) {
+  const httpHead = yield* HarnessHttpHead
 
-  try {
-    parsedUrl = new URL(options.url)
-  } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : String(error),
-      reachable: false,
-      status: "error",
-      statusCode: null,
-      url: options.url,
-    }
-  }
+  return yield* httpHead.check(options)
+})
 
-  const requestModule = parsedUrl.protocol === "https:" ? https : http
-
-  return new Promise((resolve) => {
-    const request = requestModule.request(
-      parsedUrl,
-      {
-        method: "HEAD",
-        rejectUnauthorized: false,
-        timeout: options.timeoutMs,
-      },
-      (response) => {
-        response.resume()
-        resolve({
-          error: null,
-          reachable: true,
-          status: "reachable",
-          statusCode: response.statusCode ?? null,
-          url: options.url,
-        })
-      }
-    )
-
-    request.once("timeout", () => {
-      request.destroy()
-      resolve({
-        error: `Timed out after ${options.timeoutMs}ms.`,
-        reachable: false,
-        status: "timeout",
-        statusCode: null,
-        url: options.url,
-      })
-    })
-    request.once("error", (error) => {
-      resolve({
-        error: error.message,
-        reachable: false,
-        status: "error",
-        statusCode: null,
-        url: options.url,
-      })
-    })
-    request.end()
-  })
-}
-
-async function inspectPortlessProxy(
+const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProxy")(function* (
   stateDir: string,
-  checkPort: TcpPortChecker
-): Promise<PortlessDoctorReport["proxy"]> {
+  checkPort?: TcpPortChecker
+) {
   const pidPath = path.join(stateDir, "proxy.pid")
   const portPath = path.join(stateDir, "proxy.port")
   const tlsPath = path.join(stateDir, "proxy.tls")
-  const pid = readIntegerFile(pidPath)
-  const port = readIntegerFile(portPath)
-  const tls = readBooleanFlagFile(tlsPath)
+  const pid = yield* readIntegerFileEffect(pidPath)
+  const port = yield* readIntegerFileEffect(portPath)
+  const tls = yield* readBooleanFlagFileEffect(tlsPath)
 
   if (pid === null && port === null) {
-    return {
+    const report: PortlessDoctorReport["proxy"] = {
       error: `Portless proxy state is missing at ${stateDir}.`,
       pid: null,
       port: null,
@@ -124,10 +71,12 @@ async function inspectPortlessProxy(
       status: "stopped",
       tls,
     }
+
+    return report
   }
 
   if (pid === null || port === null) {
-    return {
+    const report: PortlessDoctorReport["proxy"] = {
       error: "Portless proxy state is incomplete.",
       pid,
       port,
@@ -136,17 +85,20 @@ async function inspectPortlessProxy(
       status: "invalid-state",
       tls,
     }
+
+    return report
   }
 
-  const pidAlive = processExists(pid)
-  const portReport = await checkPort({
+  const process = yield* HarnessProcess
+  const pidAlive = yield* process.exists(pid)
+  const portReport = yield* runTcpPortCheckEffect(checkPort, {
     host: "127.0.0.1",
     port,
     timeoutMs: 250,
   })
   const running = pidAlive && portReport.listening
-
-  return {
+  const status: PortlessProxyStatus = running ? "running" : pidAlive ? "unreachable" : "stale-pid"
+  const report: PortlessDoctorReport["proxy"] = {
     error: running
       ? null
       : !pidAlive
@@ -156,20 +108,23 @@ async function inspectPortlessProxy(
     port,
     running,
     stateDir,
-    status: running ? "running" : pidAlive ? "unreachable" : "stale-pid",
+    status,
     tls,
   }
-}
 
-async function inspectPortlessRoutes(
+  return report
+})
+
+const inspectPortlessRoutesEffect = Effect.fn("harness.doctor.inspectPortlessRoutes")(function* (
   context: HarnessContext,
   stateDir: string,
-  checkPort: TcpPortChecker
-): Promise<PortlessDoctorReport["routes"]> {
+  checkPort?: TcpPortChecker
+) {
+  const fs = yield* HarnessFileSystem
   const routesPath = path.join(stateDir, "routes.json")
 
-  if (!fs.existsSync(routesPath)) {
-    return {
+  if (!(yield* fs.exists(routesPath))) {
+    const report: PortlessDoctorReport["routes"] = {
       error: `Portless routes are missing at ${routesPath}.`,
       exists: false,
       ...mapServices((serviceKey) =>
@@ -177,22 +132,32 @@ async function inspectPortlessRoutes(
       ),
       validJson: false,
     }
+
+    return report
   }
 
   try {
-    const routes = parsePortlessRoutes(JSON.parse(fs.readFileSync(routesPath, "utf8")))
-    const currentRoutes = await mapServicesAsync((serviceKey) =>
-      inspectPortlessRoute(context.resources.services[serviceKey].host, routes, checkPort)
+    const routes = parsePortlessRoutes(
+      JSON.parse(
+        yield* fs.readText(routesPath, {
+          operation: "Reading portless routes",
+        })
+      )
+    )
+    const currentRoutes = yield* mapServicesEffect((serviceKey) =>
+      inspectPortlessRouteEffect(context.resources.services[serviceKey].host, routes, checkPort)
     )
 
-    return {
+    const report: PortlessDoctorReport["routes"] = {
       error: null,
       exists: true,
       ...currentRoutes,
       validJson: true,
     }
+
+    return report
   } catch (error) {
-    return {
+    const report: PortlessDoctorReport["routes"] = {
       error: error instanceof Error ? error.message : String(error),
       exists: true,
       ...mapServices((serviceKey) =>
@@ -200,14 +165,16 @@ async function inspectPortlessRoutes(
       ),
       validJson: false,
     }
-  }
-}
 
-async function inspectPortlessRoute(
+    return report
+  }
+})
+
+const inspectPortlessRouteEffect = Effect.fn("harness.doctor.inspectPortlessRoute")(function* (
   hostname: string,
   routes: PortlessRouteRecord[],
-  checkPort: TcpPortChecker
-): Promise<PortlessRouteDoctorReport> {
+  checkPort?: TcpPortChecker
+) {
   const route = routes.find((candidate) => candidate.hostname === hostname)
 
   if (!route) {
@@ -215,7 +182,7 @@ async function inspectPortlessRoute(
   }
 
   if (route.pid === null || route.port === null) {
-    return {
+    const report: PortlessRouteDoctorReport = {
       hostname,
       pid: route.pid,
       port: route.port,
@@ -225,17 +192,20 @@ async function inspectPortlessRoute(
       stale: true,
       status: "invalid-route",
     }
+
+    return report
   }
 
-  const processAlive = route.pid > 0 ? processExists(route.pid) : true
-  const portReport = await checkPort({
+  const process = yield* HarnessProcess
+  const processAlive = route.pid > 0 ? yield* process.exists(route.pid) : true
+  const portReport = yield* runTcpPortCheckEffect(checkPort, {
     host: "127.0.0.1",
     port: route.port,
     timeoutMs: 250,
   })
   const stale = !processAlive || !portReport.listening
 
-  return {
+  const report: PortlessRouteDoctorReport = {
     hostname,
     pid: route.pid,
     port: route.port,
@@ -245,7 +215,9 @@ async function inspectPortlessRoute(
     stale,
     status: stale ? "stale" : "registered",
   }
-}
+
+  return report
+})
 
 function createMissingPortlessRoute(hostname: string): PortlessRouteDoctorReport {
   return {
@@ -260,38 +232,44 @@ function createMissingPortlessRoute(hostname: string): PortlessRouteDoctorReport
   }
 }
 
-async function checkCanonicalServiceUrl(
-  url: string,
-  route: PortlessRouteDoctorReport,
-  options: {
-    checkUrl: ServiceUrlChecker
-  }
-): Promise<ServiceUrlDoctorReport> {
-  if (!route.registered) {
-    return {
-      error: "Portless route is not registered.",
-      reachable: false,
-      status: "not-registered",
-      statusCode: null,
-      url,
+const checkCanonicalServiceUrlEffect = Effect.fn("harness.doctor.checkCanonicalServiceUrl")(
+  function* (
+    url: string,
+    route: PortlessRouteDoctorReport,
+    options: {
+      checkUrl?: ServiceUrlChecker
     }
-  }
+  ) {
+    if (!route.registered) {
+      const report: ServiceUrlDoctorReport = {
+        error: "Portless route is not registered.",
+        reachable: false,
+        status: "not-registered",
+        statusCode: null,
+        url,
+      }
 
-  if (route.stale) {
-    return {
-      error: "Portless route is stale.",
-      reachable: false,
-      status: "stale-route",
-      statusCode: null,
-      url,
+      return report
     }
-  }
 
-  return options.checkUrl({
-    timeoutMs: 1000,
-    url,
-  })
-}
+    if (route.stale) {
+      const report: ServiceUrlDoctorReport = {
+        error: "Portless route is stale.",
+        reachable: false,
+        status: "stale-route",
+        statusCode: null,
+        url,
+      }
+
+      return report
+    }
+
+    return yield* runServiceUrlCheckEffect(options.checkUrl, {
+      timeoutMs: 1000,
+      url,
+    })
+  }
+)
 
 type PortlessRouteRecord = {
   hostname: string
@@ -327,22 +305,30 @@ function parsePortlessRoutes(value: unknown): PortlessRouteRecord[] {
   })
 }
 
-function readIntegerFile(filePath: string): number | null {
-  if (!fs.existsSync(filePath)) {
+const readIntegerFileEffect = Effect.fn("harness.doctor.readIntegerFile")(function* (
+  filePath: string
+) {
+  const contents = yield* readTextFileIfExistsEffect(filePath)
+
+  if (contents === null) {
     return null
   }
 
-  const value = Number(fs.readFileSync(filePath, "utf8").trim())
+  const value = Number(contents.trim())
 
   return Number.isInteger(value) ? value : null
-}
+})
 
-function readBooleanFlagFile(filePath: string): boolean | null {
-  if (!fs.existsSync(filePath)) {
+const readBooleanFlagFileEffect = Effect.fn("harness.doctor.readBooleanFlagFile")(function* (
+  filePath: string
+) {
+  const contents = yield* readTextFileIfExistsEffect(filePath)
+
+  if (contents === null) {
     return null
   }
 
-  const value = fs.readFileSync(filePath, "utf8").trim()
+  const value = contents.trim()
 
   if (value === "1") {
     return true
@@ -353,4 +339,58 @@ function readBooleanFlagFile(filePath: string): boolean | null {
   }
 
   return null
+})
+
+const readTextFileIfExistsEffect = Effect.fn("harness.doctor.readTextFileIfExists")(function* (
+  filePath: string
+) {
+  const fs = yield* HarnessFileSystem
+  const exists = yield* fs.exists(filePath)
+
+  if (!exists) {
+    return null
+  }
+
+  return yield* fs.readText(filePath, {
+    operation: `Reading ${filePath}`,
+  })
+})
+
+function runTcpPortCheckEffect(
+  checkPort: TcpPortChecker | undefined,
+  options: {
+    host: string
+    port: number
+    timeoutMs: number
+  }
+): Effect.Effect<TcpPortReport, unknown, HarnessTcpPort> {
+  if (checkPort) {
+    return Effect.tryPromise({
+      try: () => checkPort(options),
+      catch: (cause) => cause,
+    })
+  }
+
+  return Effect.gen(function* () {
+    const tcp = yield* HarnessTcpPort
+
+    return yield* tcp.check(options)
+  })
+}
+
+function runServiceUrlCheckEffect(
+  checkUrl: ServiceUrlChecker | undefined,
+  options: {
+    timeoutMs: number
+    url: string
+  }
+): Effect.Effect<ServiceUrlDoctorReport, unknown, HarnessHttpHead> {
+  if (checkUrl) {
+    return Effect.tryPromise({
+      try: () => checkUrl(options),
+      catch: (cause) => cause,
+    })
+  }
+
+  return checkServiceUrlEffect(options)
 }

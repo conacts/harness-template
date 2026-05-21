@@ -1,31 +1,62 @@
-import { auth } from "./better-auth.js"
 import { createApiActorContext } from "./context.js"
-import { parseOptionalApiKeyConfigId } from "./api-key-config-validation.js"
+import { Effect } from "effect"
+
+import { createApiKeyVerificationFailedError, createUnknownApiKeyConfigError } from "./errors.js"
 import {
+  isApiKeyConfigId,
   resolveApiKeyConfigIdFromKey,
-  type ApiActorContext,
+  type ApiKeyConfigId,
   type ApiPermissionSet,
 } from "./policy.js"
 
-export async function verifyApiKey(options: {
+export type VerifyApiKeyInput = {
   configId?: string
   key: string
   permissions?: ApiPermissionSet
-}): Promise<ApiActorContext | null> {
-  const configId = options.configId
-    ? parseOptionalApiKeyConfigId(options.configId)
-    : resolveApiKeyConfigIdFromKey(options.key)
+}
+
+type VerifiedApiKey = Parameters<typeof createApiActorContext>[0]
+
+export type VerifyApiKeyAuthApi = {
+  readonly verifyApiKey: (input: {
+    readonly body: {
+      readonly configId: ApiKeyConfigId
+      readonly key: string
+      readonly permissions?: ApiPermissionSet
+    }
+  }) => Promise<{
+    readonly key?: VerifiedApiKey | null
+    readonly valid: boolean
+  }>
+}
+
+export type VerifyApiKeyEffectOptions = {
+  readonly authApi?: VerifyApiKeyAuthApi
+}
+
+export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
+  input: VerifyApiKeyInput,
+  options: VerifyApiKeyEffectOptions = {}
+) {
+  const configId = input.configId
+    ? yield* parseExplicitApiKeyConfigIdEffect(input.configId)
+    : resolveApiKeyConfigIdFromKey(input.key)
 
   if (!configId) {
     return null
   }
 
-  const result = await auth.api.verifyApiKey({
-    body: {
-      configId,
-      key: options.key,
-      permissions: options.permissions,
-    },
+  const authApi = yield* resolveVerifyApiKeyAuthApiEffect(options.authApi)
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      authApi.verifyApiKey({
+        body: {
+          configId,
+          key: input.key,
+          permissions: input.permissions,
+        },
+      }),
+    catch: (cause) => createApiKeyVerificationFailedError(cause),
   })
 
   if (!result.valid || !result.key) {
@@ -33,4 +64,28 @@ export async function verifyApiKey(options: {
   }
 
   return createApiActorContext(result.key)
-}
+})
+
+const resolveVerifyApiKeyAuthApiEffect = Effect.fn("auth.verifyApiKey.resolveAuthApi")(function* (
+  authApi: VerifyApiKeyAuthApi | undefined
+) {
+  if (authApi) {
+    return authApi
+  }
+
+  return yield* Effect.fail(
+    createApiKeyVerificationFailedError(
+      new Error("Missing Better Auth API dependency. Use @repo/auth/server or pass authApi.")
+    )
+  )
+})
+
+const parseExplicitApiKeyConfigIdEffect = Effect.fn("auth.verifyApiKey.parseExplicitConfigId")(
+  function* (configId: string) {
+    if (isApiKeyConfigId(configId)) {
+      return configId
+    }
+
+    return yield* Effect.fail(createUnknownApiKeyConfigError(configId))
+  }
+)

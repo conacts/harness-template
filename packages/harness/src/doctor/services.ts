@@ -1,14 +1,14 @@
-import net from "node:net"
+import { Effect } from "effect"
 
 import { type HarnessContext } from "../context.js"
-import { mapServicesAsync } from "./service-map.js"
+import { HarnessTcpPort, provideHarnessPlatform } from "../platform.js"
+import { mapServicesAsync, mapServicesEffect } from "./service-map.js"
 import {
   type DirectServiceDoctorReport,
   type HarnessDoctorReport,
   type TcpPortChecker,
   type TcpPortReport,
 } from "./types.js"
-import { getErrorCode } from "./utils.js"
 
 export async function checkDirectServices(
   context: HarnessContext,
@@ -41,51 +41,50 @@ export async function checkDirectServices(
   }
 }
 
+export const checkDirectServicesEffect = Effect.fn("harness.doctor.checkDirectServices")(function* (
+  context: HarnessContext
+) {
+  return yield* mapServicesEffect((serviceKey) =>
+    checkDirectServiceEffect(
+      context.resources.services[serviceKey].directUrl,
+      context.resources.services[serviceKey].port
+    )
+  )
+})
+
 export function checkTcpPort(options: {
   host: string
   port: number
   timeoutMs: number
 }): Promise<TcpPortReport> {
-  return new Promise((resolve) => {
-    const socket = net.createConnection({
-      host: options.host,
-      port: options.port,
-    })
-    let settled = false
-
-    const finish = (report: TcpPortReport) => {
-      if (settled) {
-        return
-      }
-
-      settled = true
-      socket.destroy()
-      resolve(report)
-    }
-
-    socket.setTimeout(options.timeoutMs)
-    socket.once("connect", () =>
-      finish({
-        error: null,
-        listening: true,
-        status: "listening",
-      })
-    )
-    socket.once("timeout", () =>
-      finish({
-        error: `Timed out after ${options.timeoutMs}ms.`,
-        listening: false,
-        status: "timeout",
-      })
-    )
-    socket.once("error", (error) => {
-      const code = getErrorCode(error)
-
-      finish({
-        error: code === "ECONNREFUSED" ? null : error.message,
-        listening: false,
-        status: code === "ECONNREFUSED" ? "closed" : "error",
-      })
-    })
-  })
+  return Effect.runPromise(provideHarnessPlatform(checkTcpPortEffect(options)))
 }
+
+const checkTcpPortEffect = Effect.fn("harness.doctor.checkTcpPort")(function* (options: {
+  host: string
+  port: number
+  timeoutMs: number
+}) {
+  const port = yield* HarnessTcpPort
+
+  return yield* port.check(options)
+})
+
+const checkDirectServiceEffect = Effect.fn("harness.doctor.checkDirectService")(function* (
+  directUrl: string,
+  port: number
+) {
+  const result = yield* checkTcpPortEffect({
+    host: "127.0.0.1",
+    port,
+    timeoutMs: 250,
+  })
+
+  return {
+    directUrl,
+    error: result.error,
+    listening: result.listening,
+    port,
+    status: result.status,
+  }
+})

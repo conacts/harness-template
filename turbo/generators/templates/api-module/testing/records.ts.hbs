@@ -11,6 +11,7 @@ export function build{{ singularPascalName }}Record(
     id: "{{ singularIdPrefix }}_123",
     name: "{{ singularTitleName }}",
     organizationId: "org_123",
+    slug: "{{ singularName }}",
     updatedAt: {{ singularCamelName }}RecordTimestamp,
     ...overrides,
   }

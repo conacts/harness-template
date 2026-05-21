@@ -1,40 +1,50 @@
+import { Effect } from "effect"
+
 import type { HealthResponse, ReadinessCheck, ReadinessResponse } from "./schemas.js"
 
 export type SystemService = {
-  getHealth: () => HealthResponse
-  getReadiness: () => Promise<ReadinessResponse>
+  readonly getHealth: () => HealthResponse
+  readonly getHealthEffect: () => Effect.Effect<HealthResponse>
+  readonly getReadiness: () => Promise<ReadinessResponse>
+  readonly getReadinessEffect: () => Effect.Effect<ReadinessResponse>
 }
 
 export type CreateSystemServiceOptions = {
-  checkDatabase?: () => Promise<ReadinessCheck>
+  readonly checkDatabase?: () => Promise<ReadinessCheck>
 }
 
 export function createSystemService(options: CreateSystemServiceOptions = {}): SystemService {
   const checkDatabase = options.checkDatabase ?? defaultCheckDatabase
-
-  return {
-    getHealth: () => ({
+  const getHealthEffect = Effect.fn("api.system.service.health")(() =>
+    Effect.succeed({
       ok: true,
       service: "api",
-    }),
-    getReadiness: async () => {
-      try {
-        const database = await checkDatabase()
-
-        return {
-          database,
-          ok: database.ok,
-        }
-      } catch (error) {
-        return {
-          database: {
-            error: getErrorMessage(error),
-            ok: false,
-          },
+    } satisfies HealthResponse)
+  )
+  const getReadinessEffect = Effect.fn("api.system.service.readiness")(function* () {
+    const database = yield* Effect.tryPromise({
+      try: () => checkDatabase(),
+      catch: (cause) => getErrorMessage(cause),
+    }).pipe(
+      Effect.catch((message: string) =>
+        Effect.succeed({
+          error: message,
           ok: false,
-        }
-      }
-    },
+        } satisfies ReadinessCheck)
+      )
+    )
+
+    return {
+      database,
+      ok: database.ok,
+    }
+  })
+
+  return {
+    getHealth: () => Effect.runSync(getHealthEffect()),
+    getHealthEffect,
+    getReadiness: () => Effect.runPromise(getReadinessEffect()),
+    getReadinessEffect,
   }
 }
 

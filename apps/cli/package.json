@@ -22,11 +22,12 @@
     "@repo/auth": "workspace:*",
     "@repo/harness": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "better-result": "^2.9.2",
     "commander": "^14.0.2",
+    "effect": "4.0.0-beta.69",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "4.0.0-beta.69",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",

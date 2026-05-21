@@ -1,11 +1,12 @@
-import fs from "node:fs"
 import path from "node:path"
 
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
-import { HarnessFileSystemError, type HarnessSetupError } from "./errors.js"
+import { type HarnessSetupError } from "./errors.js"
+import { runSyncEffectOrThrow } from "./internal/effect-runtime.js"
+import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
@@ -31,90 +32,103 @@ export type HarnessSetupResult = {
   }
 }
 
-export type HarnessSetupOperationResult = ResultType<HarnessSetupResult, HarnessSetupError>
+export type HarnessSetupEffect = Effect.Effect<HarnessSetupResult, HarnessSetupError>
 
-export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupOperationResult {
-  return Result.try({
-    try: () => writeHarnessRuntimeFilesUnchecked(context),
-    catch: (cause) =>
-      new HarnessFileSystemError({
-        cause,
-        operation: "Writing harness runtime files",
-      }),
-  })
-}
+export const writeHarnessRuntimeFilesEffect = Effect.fn("harness.setup.writeRuntimeFiles")(
+  function* (context: HarnessContext) {
+    return yield* provideHarnessPlatform(writeHarnessRuntimeFilesProgram(context))
+  }
+)
 
 export function writeHarnessRuntimeFilesOrThrow(context: HarnessContext): HarnessSetupResult {
-  const result = writeHarnessRuntimeFiles(context)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return runSyncEffectOrThrow(writeHarnessRuntimeFilesEffect(context))
 }
 
-function writeHarnessRuntimeFilesUnchecked(context: HarnessContext): HarnessSetupResult {
-  fs.mkdirSync(context.paths.stateDir, { recursive: true })
-  fs.mkdirSync(context.paths.browserProfile, { recursive: true })
-  fs.mkdirSync(path.dirname(context.paths.resolvedEnv), { recursive: true })
+const writeHarnessRuntimeFilesProgram = Effect.fn("harness.setup.writeRuntimeFiles.program")(
+  function* (context: HarnessContext) {
+    const fs = yield* HarnessFileSystem
 
-  fs.writeFileSync(context.paths.resolvedEnv, stringifyEnvFile(context.env.resolved))
-  fs.writeFileSync(
-    context.paths.workspaceEnv,
-    stringifyEnvFile(
-      createHarnessWorkspaceEnvRecord({
-        resources: context.resources,
-        stateDir: context.paths.stateDir,
-        workspaceSlug: context.workspace.slug,
-      })
-    )
-  )
-  fs.writeFileSync(
-    context.paths.workspaceJson,
-    `${JSON.stringify(
+    yield* fs.makeDirectory(context.paths.stateDir, {
+      operation: "Creating harness state directory",
+    })
+    yield* fs.makeDirectory(context.paths.browserProfile, {
+      operation: "Creating harness browser profile directory",
+    })
+    yield* fs.makeDirectory(path.dirname(context.paths.resolvedEnv), {
+      operation: "Creating harness resolved env directory",
+    })
+
+    yield* fs.writeText(context.paths.resolvedEnv, stringifyEnvFile(context.env.resolved), {
+      operation: "Writing harness resolved env",
+    })
+    yield* fs.writeText(
+      context.paths.workspaceEnv,
+      stringifyEnvFile(
+        createHarnessWorkspaceEnvRecord({
+          resources: context.resources,
+          stateDir: context.paths.stateDir,
+          workspaceSlug: context.workspace.slug,
+        })
+      ),
       {
-        workspace: {
-          slug: context.workspace.slug,
-          gitBranch: context.workspace.gitBranch ?? null,
-        },
-        resources: {
-          apiDirectUrl: context.resources.apiDirectUrl,
-          apiHost: context.resources.apiHost,
-          apiPort: context.resources.apiPort,
-          apiServiceName: context.resources.apiServiceName,
-          apiUrl: context.resources.apiUrl,
-          appDirectUrl: context.resources.appDirectUrl,
-          appHost: context.resources.appHost,
-          appPort: context.resources.appPort,
-          appServiceName: context.resources.appServiceName,
-          appUrl: context.resources.appUrl,
-          betterAuthSecret: "redacted",
-          betterAuthUrl: context.resources.betterAuthUrl,
-          browserProfilePath: context.resources.browserProfilePath,
-          databaseName: context.resources.databaseName,
-          databaseUrl: redactUrl(context.resources.databaseUrl),
-          emailDirectUrl: context.resources.emailDirectUrl,
-          emailHost: context.resources.emailHost,
-          emailPort: context.resources.emailPort,
-          emailServiceName: context.resources.emailServiceName,
-          emailUrl: context.resources.emailUrl,
-          studioDirectUrl: context.resources.studioDirectUrl,
-          studioHost: context.resources.studioHost,
-          studioPort: context.resources.studioPort,
-          studioServiceName: context.resources.studioServiceName,
-          studioUrl: context.resources.studioUrl,
-        },
-        env: {
-          ignoredLocalKeys: context.env.ignoredLocalKeys,
-        },
-        paths: context.paths,
-      },
-      null,
-      2
-    )}\n`
-  )
+        operation: "Writing harness workspace env",
+      }
+    )
 
+    yield* fs.writeText(context.paths.workspaceJson, `${stringifyWorkspaceManifest(context)}\n`, {
+      operation: "Writing harness workspace manifest",
+    })
+
+    return createHarnessSetupResult(context)
+  }
+)
+
+function stringifyWorkspaceManifest(context: HarnessContext): string {
+  return JSON.stringify(
+    {
+      workspace: {
+        slug: context.workspace.slug,
+        gitBranch: context.workspace.gitBranch ?? null,
+        diagnostics: context.workspace.diagnostics,
+      },
+      resources: {
+        apiDirectUrl: context.resources.apiDirectUrl,
+        apiHost: context.resources.apiHost,
+        apiPort: context.resources.apiPort,
+        apiServiceName: context.resources.apiServiceName,
+        apiUrl: context.resources.apiUrl,
+        appDirectUrl: context.resources.appDirectUrl,
+        appHost: context.resources.appHost,
+        appPort: context.resources.appPort,
+        appServiceName: context.resources.appServiceName,
+        appUrl: context.resources.appUrl,
+        betterAuthSecret: "redacted",
+        betterAuthUrl: context.resources.betterAuthUrl,
+        browserProfilePath: context.resources.browserProfilePath,
+        databaseName: context.resources.databaseName,
+        databaseUrl: redactUrl(context.resources.databaseUrl),
+        emailDirectUrl: context.resources.emailDirectUrl,
+        emailHost: context.resources.emailHost,
+        emailPort: context.resources.emailPort,
+        emailServiceName: context.resources.emailServiceName,
+        emailUrl: context.resources.emailUrl,
+        studioDirectUrl: context.resources.studioDirectUrl,
+        studioHost: context.resources.studioHost,
+        studioPort: context.resources.studioPort,
+        studioServiceName: context.resources.studioServiceName,
+        studioUrl: context.resources.studioUrl,
+      },
+      env: {
+        ignoredLocalKeys: context.env.ignoredLocalKeys,
+      },
+      paths: context.paths,
+    },
+    null,
+    2
+  )
+}
+
+function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
   return {
     ignoredLocalEnvKeys: context.env.ignoredLocalKeys,
     paths: {

@@ -49,3 +49,15 @@ The API Vercel project is the local owner for Marketplace-pulled Resend values.
 Pull Development env with `pnpm vercel:env:pull:api`, which writes
 `apps/api/.env.local`. The React Email preview app does not need Resend
 credentials.
+
+## Effect Boundary
+
+Do not add `EmailService` while this package only owns templates, env
+validation, and the Resend client getter. Those pieces are already clear as
+plain TypeScript.
+
+Add an Effect-backed `EmailService` when the package owns its first real send
+operation. That service must model provider failures as typed email errors,
+redact recipient/template payloads where needed, and define whether the send is
+safe to retry. Retry sends only when there is a provider guarantee or an
+application idempotency key that prevents accidental duplicate delivery.

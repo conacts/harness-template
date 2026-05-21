@@ -10,7 +10,8 @@ This repository intentionally has two command surfaces:
 - `pnpm harness ...` runs the harness runtime CLI from `packages/harness`. It
   owns worktree infrastructure concerns such as runtime env generation,
   doctor checks, process cleanup, and executing commands with resolved harness
-  env.
+  env. This CLI is backed by Effect CLI, so new harness commands should be
+  added as typed `Command` nodes instead of hand-parsing `argv`.
 - `pnpm cli ...` runs the application CLI from `apps/cli`. It owns app behavior
   and smoke-test workflows such as health checks, identity checks, API key
   workflows, and app-owned domain commands.
@@ -113,6 +114,22 @@ HTTP boundary used by browser and agent workflows.
 
 Send API keys with the `x-api-key` header only. Do not accept API keys in URL
 paths, query strings, cookies, or request bodies.
+
+## Harness CLI
+
+The harness CLI uses Effect CLI for command definitions, help output,
+subcommand parsing, flags, completions, and version handling.
+
+Keep command handlers Effect-native and run them only from the CLI boundary.
+Prefer typed flags and arguments from `effect/unstable/cli` over manual
+`argv` parsing.
+
+`pnpm harness exec` is intentionally a passthrough boundary for child
+processes. Use `--` before child commands that contain flags:
+
+```bash
+pnpm harness exec -- pnpm --filter web dev:next
+```
 
 ## Adding Commands
 

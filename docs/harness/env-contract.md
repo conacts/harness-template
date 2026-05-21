@@ -29,8 +29,7 @@ worktree.
   `HARNESS_POSTGRES_URL` or an explicit `HARNESS_WORKSPACE` override.
   `packages/harness` enforces this boundary: root `.env.local` only loads the
   configured Postgres base URL key and workspace override key. Other root keys
-  are ignored and reported by `pnpm runtime:setup` and `pnpm runtime:doctor` by
-  name only.
+  are ignored and reported by `pnpm runtime:setup` and `pnpm run doctor` by name only.
 - Keep harness-only generated values out of `.env.example` files. Service URLs,
   ports, browser profile paths, and derived workspace names come from
   `pnpm runtime:setup`.
@@ -59,15 +58,18 @@ worktree.
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
 | `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
+| `NEXT_PUBLIC_POSTHOG_PROXY_PATH`        | Web app                | `apps/web/.env.example` | Optional web reverse-proxy path for browser capture.                          |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                | `apps/web/.env.example` | Optional Google Analytics integration.                                        |
+| `FLAGS_SECRET`                          | Web/API apps           | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
 | `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |
 | `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
 | `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | Web app                | `apps/web/.env.example` | Browser-safe Stripe publishable key.                                          |
+| `QUEUE_TOPIC_PREFIX`, `VERCEL_REGION`   | API app                | `apps/api/.env.example` | Optional Vercel Queues overrides for explicit hosted-queue tests.             |
 
-Provider-backed packages should not keep `.env.example` files. They own typed
-contracts, while app `.env.example` files document where developers place local
-runtime values.
+Provider-backed package `.env.example` files are reference-only when they exist.
+Packages own typed contracts, while app `.env.example` files document where
+developers place local runtime values.
 
 Provider-backed deployment values should match the Vercel Marketplace names in
 [`vercel-marketplace.md`](./vercel-marketplace.md).

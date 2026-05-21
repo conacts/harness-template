@@ -1,3 +1,5 @@
+import { Effect } from "effect"
+
 import type {
   CreateProjectRecordInput,
   ProjectRecord,
@@ -22,75 +24,80 @@ export function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
     updateProject: [],
   }
   const repository: ProjectRepository = {
-    async createProject(input) {
-      calls.createProject.push(input)
-      const record = buildProjectRecord({
-        ...input,
-        description: input.description ?? null,
-      })
+    createProjectEffect: (input) =>
+      Effect.sync(() => {
+        calls.createProject.push(input)
+        const record = buildProjectRecord({
+          ...input,
+          description: input.description ?? null,
+        })
 
-      projects = [record, ...projects]
+        projects = [record, ...projects]
 
-      return record
-    },
+        return record
+      }),
 
-    async deleteProject(input) {
-      const before = projects.length
+    deleteProjectEffect: (input) =>
+      Effect.sync(() => {
+        const before = projects.length
 
-      projects = projects.filter(
-        (project) =>
-          project.id !== input.projectId || project.organizationId !== input.organizationId
-      )
+        projects = projects.filter(
+          (project) =>
+            project.id !== input.projectId || project.organizationId !== input.organizationId
+        )
 
-      return projects.length !== before
-    },
+        return projects.length !== before
+      }),
 
-    async findProjectById(input) {
-      return (
-        projects.find(
+    findProjectByIdEffect: (input) =>
+      Effect.sync(() => {
+        return (
+          projects.find(
+            (project) =>
+              project.id === input.projectId && project.organizationId === input.organizationId
+          ) ?? null
+        )
+      }),
+
+    listProjectsEffect: (input) =>
+      Effect.sync(() =>
+        projects.filter((project) => project.organizationId === input.organizationId)
+      ),
+
+    updateProjectEffect: (input) =>
+      Effect.sync(() => {
+        calls.updateProject.push({
+          projectId: input.projectId,
+          values: input.values,
+        })
+        const index = projects.findIndex(
           (project) =>
             project.id === input.projectId && project.organizationId === input.organizationId
-        ) ?? null
-      )
-    },
+        )
 
-    async listProjects(input) {
-      return projects.filter((project) => project.organizationId === input.organizationId)
-    },
+        if (index === -1) {
+          return null
+        }
 
-    async updateProject(input) {
-      calls.updateProject.push({
-        projectId: input.projectId,
-        values: input.values,
-      })
-      const index = projects.findIndex(
-        (project) =>
-          project.id === input.projectId && project.organizationId === input.organizationId
-      )
+        const currentProject = projects[index]
 
-      if (index === -1) {
-        return null
-      }
+        if (!currentProject) {
+          return null
+        }
 
-      const currentProject = projects[index]
+        const updatedProject = buildProjectRecord({
+          ...currentProject,
+          ...input.values,
+          description:
+            input.values.description === undefined
+              ? currentProject.description
+              : input.values.description,
+        })
 
-      if (!currentProject) {
-        return null
-      }
+        projects = [...projects.slice(0, index), updatedProject, ...projects.slice(index + 1)]
 
-      const updatedProject = buildProjectRecord({
-        ...currentProject,
-        ...input.values,
-        description:
-          input.values.description === undefined
-            ? currentProject.description
-            : input.values.description,
-      })
-
-      projects = [...projects.slice(0, index), updatedProject, ...projects.slice(index + 1)]
-
-      return updatedProject
-    },
+        return updatedProject
+      }),
   }
 
   return {

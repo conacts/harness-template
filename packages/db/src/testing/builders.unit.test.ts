@@ -5,6 +5,7 @@ import {
   organizationBuilder,
   projectBuilder,
   resetFactorySequence,
+  storageObjectBuilder,
   userBuilder,
 } from "./index.js"
 
@@ -86,6 +87,43 @@ describe("database builders", () => {
   it("fails loudly when a project is missing required fields", () => {
     expect(() => projectBuilder().build()).toThrow(
       "projectBuilder requires name and organizationId before build()."
+    )
+  })
+
+  it("builds storage objects from owner references", () => {
+    const testOrganization = organizationBuilder().id("org_1").build()
+    const testUser = userBuilder().id("user_1").email("owner@example.test").build()
+    const storageObject = storageObjectBuilder()
+      .id("obj_1")
+      .forOrganization(testOrganization)
+      .createdBy(testUser)
+      .file({
+        byteSize: 2048,
+        contentType: "application/pdf",
+        originalFilename: "policy.pdf",
+      })
+      .purpose("document")
+      .status("available")
+      .build()
+
+    expect(storageObject).toEqual({
+      byteSize: 2048,
+      contentType: "application/pdf",
+      createdByUserId: "user_1",
+      id: "obj_1",
+      objectKey: "orgs/org_1/documents/obj_1",
+      organizationId: "org_1",
+      originalFilename: "policy.pdf",
+      ownerId: "org_1",
+      ownerType: "organization",
+      purpose: "document",
+      status: "available",
+    })
+  })
+
+  it("fails loudly when a storage object is missing required fields", () => {
+    expect(() => storageObjectBuilder().build()).toThrow(
+      "storageObjectBuilder requires contentType, ownerId, ownerType, purpose before build()."
     )
   })
 })

@@ -2,6 +2,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { Effect } from "effect"
+
+import { HarnessConfigLoadError, type HarnessConfigError } from "./errors.js"
 import {
   HARNESS_SERVICE_KEYS,
   type HarnessServiceConfig,
@@ -97,6 +100,8 @@ export type ResolvedHarnessConfig = {
   }
 }
 
+export type HarnessConfigEffect = Effect.Effect<ResolvedHarnessConfig, HarnessConfigError>
+
 export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
   projectName: "harness",
   app: {
@@ -187,18 +192,29 @@ export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessCon
 }
 
 export async function loadHarnessConfig(options: { cwd: string }): Promise<ResolvedHarnessConfig> {
-  const configPath = findHarnessConfig(options.cwd)
+  return Effect.runPromise(loadHarnessConfigEffect(options))
+}
+
+export const loadHarnessConfigEffect = Effect.fn("harness.config.load")(function* (options: {
+  cwd: string
+}) {
+  const configPath = yield* Effect.sync(() => findHarnessConfig(options.cwd))
 
   if (!configPath) {
-    return resolveHarnessConfig()
+    return yield* resolveHarnessConfigEffect(undefined, null)
   }
 
-  const mod = (await import(pathToFileURL(configPath).href)) as {
-    default?: HarnessConfig
-  }
+  const mod = yield* Effect.tryPromise({
+    try: () => importHarnessConfigModule(configPath),
+    catch: (cause) => new HarnessConfigLoadError({ cause, configPath }),
+  })
+  const config = yield* Effect.try({
+    try: () => readHarnessConfigDefault(mod, configPath),
+    catch: (cause) => new HarnessConfigLoadError({ cause, configPath }),
+  })
 
-  return resolveHarnessConfig(mod.default)
-}
+  return yield* resolveHarnessConfigEffect(config, configPath)
+})
 
 function findHarnessConfig(cwd: string): string | null {
   const filenames = [
@@ -216,6 +232,52 @@ function findHarnessConfig(cwd: string): string | null {
   }
 
   return null
+}
+
+async function importHarnessConfigModule(configPath: string): Promise<unknown> {
+  return import(pathToFileURL(configPath).href)
+}
+
+function readHarnessConfigDefault(mod: unknown, configPath: string): HarnessConfig | undefined {
+  if (!isRecord(mod) || !("default" in mod)) {
+    return undefined
+  }
+
+  const config = mod.default
+
+  if (config === undefined) {
+    return undefined
+  }
+
+  if (!isHarnessConfig(config)) {
+    throw new Error(`Harness config default export must be an object: ${configPath}`)
+  }
+
+  return config
+}
+
+function isHarnessConfig(value: unknown): value is HarnessConfig {
+  if (!isRecord(value)) {
+    return false
+  }
+
+  const nestedKeys = ["api", "app", "email", "paths", "postgres", "studio", "workspace"]
+
+  return nestedKeys.every((key) => value[key] === undefined || isRecord(value[key]))
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function resolveHarnessConfigEffect(
+  config: HarnessConfig | undefined,
+  configPath: string | null
+): HarnessConfigEffect {
+  return Effect.try({
+    try: () => resolveHarnessConfig(config),
+    catch: (cause) => new HarnessConfigLoadError({ cause, configPath }),
+  })
 }
 
 function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {

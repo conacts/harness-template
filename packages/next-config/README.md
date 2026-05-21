@@ -7,4 +7,6 @@ while each app composes app-specific integrations in its local `next.config.ts`.
 
 Keep provider-specific logic in the provider package when possible. For example,
 PostHog rewrite targets live in `@repo/analytics/next-config`; Next apps pass
-those rewrites into `createNextConfig`.
+those rewrites into `createNextConfig`. Feature flag toolbar rewrites live in
+`@repo/feature-flags/lib/toolbar` and are composed by the app that exposes
+Flags Explorer.

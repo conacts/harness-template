@@ -109,6 +109,7 @@ export type HarnessDoctorReport = {
   }
   tools: Record<ToolName, ToolDoctorReport>
   workspace: {
+    diagnostics: HarnessContext["workspace"]["diagnostics"]
     gitBranch: string | null
     slug: string
   }

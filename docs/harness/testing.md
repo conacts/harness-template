@@ -16,6 +16,11 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
+Use `pnpm verify` for the default full local/CI confidence path. It checks the
+workspace script contract, provisions the current worktree database through
+`pnpm db:setup`, checks OpenAPI drift, then runs format, lint, typecheck,
+build, and standard tests.
+
 Use watch mode during local development:
 
 ```bash
@@ -131,7 +136,7 @@ behind the worktree portless URL for the duration of the e2e run, then tears
 down that managed service. The command runs through `pnpm harness exec`, so
 `HARNESS_API_URL` and database/auth env come from the current worktree runtime
 files. API e2e helpers also read `.harness/local/resolved.env` as a fallback
-for filtered workspace runs after `pnpm runtime:setup`. API e2e tests should
+for filtered workspace runs after `pnpm db:setup`. API e2e tests should
 provision fresh scenario users, organizations, and API keys through package
 helpers, then exercise behavior through public HTTP endpoints.
 

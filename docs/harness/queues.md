@@ -89,7 +89,7 @@ validates send options, and delegates to `@vercel/queue`.
 
 Application code should usually stay one layer higher than this. Feature
 services publish through their module-local event seam, for example
-`ProjectEvents.publishProjectCreated`. The Vercel API entrypoint
+`ProjectEvents.publishProjectCreatedEffect`. The Vercel API entrypoint
 `apps/api/src/server.ts` wires that seam to Vercel Queues with
 `createQueueProjectEvents()`.
 

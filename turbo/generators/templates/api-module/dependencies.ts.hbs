@@ -1,0 +1,57 @@
+import { Context, Effect, Layer } from "effect"
+
+import { {{ singularPascalName }}RepositoryError } from "./errors.js"
+import type { {{ pluralPascalName }}Repository } from "./repository.js"
+import { createDefault{{ singularPascalName }}RepositoryEffect } from "./repository.js"
+
+export type {{ singularPascalName }}RepositoryResolver = () =>
+  | Promise<{{ pluralPascalName }}Repository>
+  | {{ pluralPascalName }}Repository
+
+export type Create{{ pluralPascalName }}RepositoryProviderLayerOptions = {
+  readonly getRepository?: {{ singularPascalName }}RepositoryResolver
+}
+
+export type Create{{ pluralPascalName }}DependenciesLayerOptions =
+  Create{{ pluralPascalName }}RepositoryProviderLayerOptions
+
+export class {{ pluralPascalName }}RepositoryProvider extends Context.Service<
+  {{ pluralPascalName }}RepositoryProvider,
+  {
+    readonly getRepositoryEffect: () => Effect.Effect<
+      {{ pluralPascalName }}Repository,
+      {{ singularPascalName }}RepositoryError
+    >
+  }
+>()("api.{{ pluralCamelName }}.repositoryProvider") {}
+
+export function create{{ pluralPascalName }}RepositoryProviderLayer(
+  options: Create{{ pluralPascalName }}RepositoryProviderLayerOptions = {}
+) {
+  const getRepository = options.getRepository
+
+  return Layer.succeed({{ pluralPascalName }}RepositoryProvider)({
+    getRepositoryEffect: Effect.fn("api.{{ pluralCamelName }}.dependencies.resolveRepository")(
+      function* () {
+        if (!getRepository) {
+          return yield* createDefault{{ singularPascalName }}RepositoryEffect()
+        }
+
+        return yield* Effect.tryPromise({
+          try: () => Promise.resolve(getRepository()),
+          catch: (cause) =>
+            new {{ singularPascalName }}RepositoryError({
+              cause,
+              operation: "resolve{{ singularPascalName }}Repository",
+            }),
+        })
+      }
+    ),
+  })
+}
+
+export function create{{ pluralPascalName }}DependenciesLayer(
+  options: Create{{ pluralPascalName }}DependenciesLayerOptions = {}
+) {
+  return create{{ pluralPascalName }}RepositoryProviderLayer(options)
+}

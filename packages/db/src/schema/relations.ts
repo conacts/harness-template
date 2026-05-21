@@ -6,6 +6,7 @@ import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
 import { project } from "./projects.js"
 import { session } from "./sessions.js"
+import { storageObject } from "./storage-objects.js"
 import { user } from "./users.js"
 
 export const userRelations = relations(user, ({ many }) => ({
@@ -13,6 +14,7 @@ export const userRelations = relations(user, ({ many }) => ({
   invitationsSent: many(invitation),
   members: many(member),
   sessions: many(session),
+  storageObjectsCreated: many(storageObject),
 }))
 
 export const accountRelations = relations(account, ({ one }) => ({
@@ -42,6 +44,7 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   members: many(member),
   projects: many(project),
   sessions: many(session),
+  storageObjects: many(storageObject),
 }))
 
 export const memberRelations = relations(member, ({ one }) => ({
@@ -69,6 +72,17 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
 export const projectRelations = relations(project, ({ one }) => ({
   organization: one(organization, {
     fields: [project.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const storageObjectRelations = relations(storageObject, ({ one }) => ({
+  createdByUser: one(user, {
+    fields: [storageObject.createdByUserId],
+    references: [user.id],
+  }),
+  organization: one(organization, {
+    fields: [storageObject.organizationId],
     references: [organization.id],
   }),
 }))

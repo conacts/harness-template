@@ -1,0 +1,85 @@
+{
+  "name": "@repo/feature-flags",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./access": {
+      "production": {
+        "types": "./dist/access.d.ts",
+        "default": "./dist/access.js"
+      },
+      "types": "./src/access.ts",
+      "default": "./src/access.ts"
+    },
+    "./components/toolbar": {
+      "production": {
+        "types": "./dist/components/toolbar.d.ts",
+        "default": "./dist/components/toolbar.js"
+      },
+      "types": "./src/components/toolbar.tsx",
+      "default": "./src/components/toolbar.tsx"
+    },
+    "./keys": {
+      "production": {
+        "types": "./dist/keys.d.ts",
+        "default": "./dist/keys.js"
+      },
+      "types": "./src/keys.ts",
+      "default": "./src/keys.ts"
+    },
+    "./lib/create-flag": {
+      "production": {
+        "types": "./dist/lib/create-flag.d.ts",
+        "default": "./dist/lib/create-flag.js"
+      },
+      "types": "./src/lib/create-flag.ts",
+      "default": "./src/lib/create-flag.ts"
+    },
+    "./lib/toolbar": {
+      "production": {
+        "types": "./dist/lib/toolbar.d.ts",
+        "default": "./dist/lib/toolbar.js"
+      },
+      "types": "./src/lib/toolbar.ts",
+      "default": "./src/lib/toolbar.ts"
+    }
+  },
+  "dependencies": {
+    "@repo/analytics": "workspace:*",
+    "@t3-oss/env-core": "^0.13.11",
+    "@vercel/toolbar": "^0.2.6",
+    "flags": "^4.0.6",
+    "server-only": "^0.0.1",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.9.0",
+    "@types/react": "^19.2.14",
+    "next": "16.2.6",
+    "react": "^19.2.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

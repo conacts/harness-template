@@ -1,6 +1,4 @@
-import { spawn } from "node:child_process"
-
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import {
   HarnessChildProcessError,
@@ -9,6 +7,8 @@ import {
   PostgresMcpRemoteDatabaseUrlError,
   type PostgresMcpError,
 } from "./errors.js"
+import { runPromiseEffectOrThrow, runSyncEffectOrThrow } from "./internal/effect-runtime.js"
+import { HarnessProcess, provideHarnessPlatform } from "./platform.js"
 
 const LOCAL_POSTGRES_HOSTS = new Set([
   "localhost",
@@ -28,121 +28,87 @@ export type McpProcessResult = {
   readonly exitCode: number
 }
 
-export type PostgresMcpCommandResult = ResultType<McpCommand, PostgresMcpError>
+export type PostgresMcpCommandEffect = Effect.Effect<McpCommand, PostgresMcpError>
 
-export type McpProcessRunResult = ResultType<McpProcessResult, HarnessChildProcessError>
+export type LocalPostgresUrlEffect = Effect.Effect<URL, PostgresMcpError>
 
-export function buildPostgresMcpCommand(runtimeEnv: {
-  readonly DATABASE_URL?: string
-}): PostgresMcpCommandResult {
-  const databaseUrl = runtimeEnv.DATABASE_URL
+export type McpProcessRunEffect = Effect.Effect<McpProcessResult, HarnessChildProcessError>
 
-  if (!databaseUrl) {
-    return Result.err(new PostgresMcpDatabaseUrlMissingError())
+export const buildPostgresMcpCommandEffect = Effect.fn("harness.mcp.buildPostgresMcpCommand")(
+  function* (runtimeEnv: { readonly DATABASE_URL?: string }) {
+    const databaseUrl = runtimeEnv.DATABASE_URL
+
+    if (!databaseUrl) {
+      return yield* Effect.fail(new PostgresMcpDatabaseUrlMissingError())
+    }
+
+    yield* assertLocalPostgresUrlEffect(databaseUrl)
+
+    return {
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-postgres", databaseUrl],
+    }
   }
-
-  const localUrl = assertLocalPostgresUrl(databaseUrl)
-
-  if (Result.isError(localUrl)) {
-    return Result.err(localUrl.error)
-  }
-
-  return Result.ok({
-    command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-postgres", databaseUrl],
-  })
-}
+)
 
 export function buildPostgresMcpCommandOrThrow(runtimeEnv: {
   readonly DATABASE_URL?: string
 }): McpCommand {
-  const result = buildPostgresMcpCommand(runtimeEnv)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return runSyncEffectOrThrow(buildPostgresMcpCommandEffect(runtimeEnv))
 }
 
-export function assertLocalPostgresUrl(databaseUrl: string): ResultType<URL, PostgresMcpError> {
-  let url: URL
+export const assertLocalPostgresUrlEffect = Effect.fn("harness.mcp.assertLocalPostgresUrl")(
+  function* (databaseUrl: string) {
+    const url = yield* Effect.try({
+      try: () => new URL(databaseUrl),
+      catch: (cause) =>
+        new PostgresMcpDatabaseUrlInvalidError({
+          cause,
+          databaseUrl,
+          message: "Postgres MCP requires DATABASE_URL to be a valid URL.",
+        }),
+    })
 
-  try {
-    url = new URL(databaseUrl)
-  } catch (cause) {
-    return Result.err(
-      new PostgresMcpDatabaseUrlInvalidError({
-        cause,
-        databaseUrl,
-        message: "Postgres MCP requires DATABASE_URL to be a valid URL.",
-      })
-    )
+    if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
+      return yield* Effect.fail(
+        new PostgresMcpDatabaseUrlInvalidError({
+          databaseUrl,
+          message: "Postgres MCP requires a postgres:// or postgresql:// DATABASE_URL.",
+        })
+      )
+    }
+
+    if (!LOCAL_POSTGRES_HOSTS.has(url.hostname)) {
+      return yield* Effect.fail(new PostgresMcpRemoteDatabaseUrlError({ host: url.hostname }))
+    }
+
+    return url
   }
-
-  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
-    return Result.err(
-      new PostgresMcpDatabaseUrlInvalidError({
-        databaseUrl,
-        message: "Postgres MCP requires a postgres:// or postgresql:// DATABASE_URL.",
-      })
-    )
-  }
-
-  if (!LOCAL_POSTGRES_HOSTS.has(url.hostname)) {
-    return Result.err(new PostgresMcpRemoteDatabaseUrlError({ host: url.hostname }))
-  }
-
-  return Result.ok(url)
-}
+)
 
 export function assertLocalPostgresUrlOrThrow(databaseUrl: string): URL {
-  const result = assertLocalPostgresUrl(databaseUrl)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return runSyncEffectOrThrow(assertLocalPostgresUrlEffect(databaseUrl))
 }
 
-export async function runMcpCommand(command: McpCommand): Promise<McpProcessRunResult> {
-  return Result.tryPromise({
-    try: () =>
-      new Promise<McpProcessResult>((resolve, reject) => {
-        const child = spawn(command.command, [...command.args], {
-          cwd: command.cwd,
-          env: process.env,
-          shell: process.platform === "win32",
-          stdio: "inherit",
-        })
+export const runMcpCommandEffect = Effect.fn("harness.mcp.runMcpCommand")(function* (
+  command: McpCommand
+) {
+  return yield* provideHarnessPlatform(
+    Effect.gen(function* () {
+      const processService = yield* HarnessProcess
 
-        child.on("error", reject)
-        child.on("exit", (code, signal) => {
-          if (signal) {
-            process.kill(process.pid, signal)
-            return
-          }
-
-          resolve({
-            exitCode: code ?? 1,
-          })
-        })
-      }),
-    catch: (cause) =>
-      new HarnessChildProcessError({
-        cause,
-        command: [command.command, ...command.args].join(" "),
-      }),
-  })
-}
+      return yield* processService.spawnInherited({
+        args: command.args,
+        command: command.command,
+        cwd: command.cwd ?? process.cwd(),
+        env: process.env,
+      })
+    })
+  )
+})
 
 export async function runMcpCommandOrThrow(command: McpCommand): Promise<void> {
-  const result = await runMcpCommand(command)
+  const result = await runPromiseEffectOrThrow(runMcpCommandEffect(command))
 
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  process.exitCode = result.value.exitCode
+  process.exitCode = result.exitCode
 }

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 import "@repo/ui/globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AnalyticsProvider } from "@repo/analytics/provider"
+import { Toolbar as FeatureFlagsToolbar } from "@repo/feature-flags/components/toolbar"
 import { JsonLd, type WebSite, type WithContext } from "@repo/seo/json-ld"
 import { createMetadata } from "@repo/seo/metadata"
 import { cn } from "@repo/ui/lib/utils"
@@ -42,6 +43,7 @@ export default function RootLayout({
         <AnalyticsProvider>
           <ThemeProvider>{children}</ThemeProvider>
         </AnalyticsProvider>
+        <FeatureFlagsToolbar />
       </body>
     </html>
   )

@@ -1,4 +1,4 @@
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import {
   ApiFetchError,
@@ -11,10 +11,18 @@ import {
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
 export type ApiClient = {
-  deleteJson<T>(path: string): Promise<ApiClientResult<T>>
-  getJson<T>(path: string): Promise<ApiClientResult<T>>
-  patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
-  postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
+  readonly deleteJsonEffect: <T>(
+    path: string
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly getJsonEffect: <T>(path: string) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly patchJsonEffect: <T>(
+    path: string,
+    body: unknown
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly postJsonEffect: <T>(
+    path: string,
+    body: unknown
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
 }
 
 export type ApiClientResponse<T> = {
@@ -23,54 +31,58 @@ export type ApiClientResponse<T> = {
   target: string
 }
 
-export type ApiClientResult<T> = ResultType<ApiClientResponse<T>, ApiClientError>
-
 export function createApiClient(options: {
   apiKey?: string
   baseUrl: string
   fetch?: FetchLike
 }): ApiClient {
   const fetchImpl = options.fetch ?? fetch
+  const deleteJsonEffect = <T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      fetch: fetchImpl,
+      method: "DELETE",
+      path,
+    })
+  const getJsonEffect = <T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      fetch: fetchImpl,
+      method: "GET",
+      path,
+    })
+  const patchJsonEffect = <T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      body,
+      fetch: fetchImpl,
+      method: "PATCH",
+      path,
+    })
+  const postJsonEffect = <T>(
+    path: string,
+    body: unknown
+  ): Effect.Effect<ApiClientResponse<T>, ApiClientError> =>
+    requestJsonEffect<T>({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      body,
+      fetch: fetchImpl,
+      method: "POST",
+      path,
+    })
 
   return {
-    deleteJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        fetch: fetchImpl,
-        method: "DELETE",
-        path,
-      })
-    },
-    getJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        fetch: fetchImpl,
-        method: "GET",
-        path,
-      })
-    },
-    patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        body,
-        fetch: fetchImpl,
-        method: "PATCH",
-        path,
-      })
-    },
-    postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return requestJson<T>({
-        apiKey: options.apiKey,
-        baseUrl: options.baseUrl,
-        body,
-        fetch: fetchImpl,
-        method: "POST",
-        path,
-      })
-    },
+    deleteJsonEffect,
+    getJsonEffect,
+    patchJsonEffect,
+    postJsonEffect,
   }
 }
 
@@ -91,6 +103,18 @@ type ResponseBody =
       ok: false
     }
 
+const maximumTextResponseBodyLength = 1_000
+
+function summarizeTextResponseBody(body: string): string {
+  if (body.length <= maximumTextResponseBodyLength) {
+    return body
+  }
+
+  const truncatedCharacterCount = body.length - maximumTextResponseBodyLength
+
+  return `${body.slice(0, maximumTextResponseBodyLength)}... [truncated ${truncatedCharacterCount} characters]`
+}
+
 async function readResponseBody(response: Response): Promise<ResponseBody> {
   const rawBody = await response.text()
 
@@ -105,7 +129,7 @@ async function readResponseBody(response: Response): Promise<ResponseBody> {
 
   if (!contentType.includes("application/json")) {
     return {
-      body: rawBody,
+      body: summarizeTextResponseBody(rawBody),
       ok: true,
     }
   }
@@ -117,20 +141,20 @@ async function readResponseBody(response: Response): Promise<ResponseBody> {
     }
   } catch {
     return {
-      body: rawBody,
+      body: summarizeTextResponseBody(rawBody),
       ok: false,
     }
   }
 }
 
-async function requestJson<T>(options: {
+const requestJsonEffect = Effect.fn("cli.apiClient.requestJson")(function* <T>(options: {
   apiKey?: string
   baseUrl: string
   body?: unknown
   fetch: FetchLike
   method: "DELETE" | "GET" | "PATCH" | "POST"
   path: string
-}): Promise<ApiClientResult<T>> {
+}) {
   const target = buildApiUrl(options.baseUrl, options.path)
   const headers = new Headers({
     accept: "application/json",
@@ -149,7 +173,7 @@ async function requestJson<T>(options: {
     init.body = JSON.stringify(options.body)
   }
 
-  const responseResult = await Result.tryPromise({
+  const response = yield* Effect.tryPromise({
     try: () => options.fetch(target, init),
     catch: (cause) =>
       new ApiFetchError({
@@ -158,13 +182,7 @@ async function requestJson<T>(options: {
         target,
       }),
   })
-
-  if (Result.isError(responseResult)) {
-    return responseResult
-  }
-
-  const response = responseResult.value
-  const bodyResult = await Result.tryPromise({
+  const body = yield* Effect.tryPromise({
     try: () => readResponseBody(response),
     catch: (cause) =>
       new ApiResponseReadError({
@@ -174,14 +192,8 @@ async function requestJson<T>(options: {
       }),
   })
 
-  if (Result.isError(bodyResult)) {
-    return bodyResult
-  }
-
-  const body = bodyResult.value
-
   if (response.ok && !body.ok) {
-    return Result.err(
+    return yield* Effect.fail(
       new ApiInvalidJsonResponseError({
         body: body.body,
         message: "Invalid JSON response.",
@@ -192,7 +204,7 @@ async function requestJson<T>(options: {
   }
 
   if (!response.ok) {
-    return Result.err(
+    return yield* Effect.fail(
       new ApiResponseStatusError({
         body: body.body,
         message: "Request failed.",
@@ -202,9 +214,9 @@ async function requestJson<T>(options: {
     )
   }
 
-  return Result.ok({
+  return {
     data: body.body as T,
     status: response.status,
     target,
-  })
-}
+  }
+})

@@ -1,13 +1,10 @@
-import fs from "node:fs"
 import path from "node:path"
 
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
-import {
-  CodexExampleConfigMissingError,
-  HarnessFileSystemError,
-  type CodexSetupError,
-} from "./errors.js"
+import { CodexExampleConfigMissingError, type CodexSetupError } from "./errors.js"
+import { runSyncEffectOrThrow } from "./internal/effect-runtime.js"
+import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
 
 export type CodexSetupOptions = {
   readonly force?: boolean
@@ -20,53 +17,53 @@ export type CodexSetupResult = {
   readonly targetPath: string
 }
 
-export type CodexSetupOperationResult = ResultType<CodexSetupResult, CodexSetupError>
+export type CodexSetupEffect = Effect.Effect<CodexSetupResult, CodexSetupError>
 
-export function setupCodexConfig({
+export const setupCodexConfigEffect = Effect.fn("harness.codex.setupConfig")(function* ({
   force = false,
   repoRoot,
-}: CodexSetupOptions): CodexSetupOperationResult {
+}: CodexSetupOptions) {
+  return yield* provideHarnessPlatform(setupCodexConfigProgram({ force, repoRoot }))
+})
+
+const setupCodexConfigProgram = Effect.fn("harness.codex.setupConfig.program")(function* ({
+  force = false,
+  repoRoot,
+}: CodexSetupOptions) {
+  const fs = yield* HarnessFileSystem
   const sourcePath = path.join(repoRoot, ".codex.example", "config.toml")
   const targetDir = path.join(repoRoot, ".codex")
   const targetPath = path.join(targetDir, "config.toml")
+  const sourceExists = yield* fs.exists(sourcePath)
 
-  if (!fs.existsSync(sourcePath)) {
-    return Result.err(new CodexExampleConfigMissingError({ sourcePath }))
+  if (!sourceExists) {
+    return yield* Effect.fail(new CodexExampleConfigMissingError({ sourcePath }))
   }
 
-  if (fs.existsSync(targetPath) && !force) {
-    return Result.ok({
+  const targetExists = yield* fs.exists(targetPath)
+
+  if (targetExists && !force) {
+    return {
       created: false,
       sourcePath,
       targetPath,
-    })
+    }
   }
 
-  return Result.try({
-    try: () => {
-      fs.mkdirSync(targetDir, { recursive: true })
-      fs.copyFileSync(sourcePath, targetPath)
-
-      return {
-        created: true,
-        sourcePath,
-        targetPath,
-      }
-    },
-    catch: (cause) =>
-      new HarnessFileSystemError({
-        cause,
-        operation: "Preparing local Codex config",
-      }),
+  yield* fs.makeDirectory(targetDir, {
+    operation: "Preparing local Codex config directory",
   })
-}
+  yield* fs.copyFile(sourcePath, targetPath, {
+    operation: "Preparing local Codex config",
+  })
+
+  return {
+    created: true,
+    sourcePath,
+    targetPath,
+  }
+})
 
 export function setupCodexConfigOrThrow(options: CodexSetupOptions): CodexSetupResult {
-  const result = setupCodexConfig(options)
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
+  return runSyncEffectOrThrow(setupCodexConfigEffect(options))
 }

@@ -1,17 +1,30 @@
 import {
-  createQueueEventDispatcher,
-  type CreateQueueEventDispatcherOptions,
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
+  type DispatchQueueEventError,
+  dispatchQueueEventEffect,
   type QueueEventDispatcher,
   type QueueEventHandlers,
+  QueueEventInvalidError,
+  QueueHandlerError,
   type UnknownQueueEventPolicy,
 } from "@repo/queues"
+import { Effect } from "effect"
 import { ZodError } from "zod"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { createQueueEventPayloadInvalidError } from "./errors.js"
 
-export type ApiQueueEventDispatcher = QueueEventDispatcher
+export type ApiQueueEventDispatchError = DispatchQueueEventError | QueueEventInvalidError
+
+export type ApiQueueEventDispatchEffect = Effect.Effect<
+  DispatchQueueEventResult,
+  ApiQueueEventDispatchError
+>
+
+export type ApiQueueEventDispatcher = QueueEventDispatcher & {
+  readonly dispatchQueueEventEffect: (input: DispatchQueueEventInput) => ApiQueueEventDispatchEffect
+}
 
 export type CreateApiQueueEventDispatcherOptions = {
   handlers?: QueueEventHandlers
@@ -21,22 +34,30 @@ export type CreateApiQueueEventDispatcherOptions = {
 export function createApiQueueEventDispatcher(
   options: CreateApiQueueEventDispatcherOptions = {}
 ): ApiQueueEventDispatcher {
-  const dispatcher = createQueueEventDispatcher({
-    handlers: options.handlers,
-    unknownEventPolicy: options.unknownEventPolicy,
-  } satisfies CreateQueueEventDispatcherOptions)
+  const dispatchQueueEvent = (input: DispatchQueueEventInput) =>
+    runPromiseEffectOrThrow(dispatchApiQueueEventEffect(input, options))
 
   return {
-    async dispatchQueueEvent(input: DispatchQueueEventInput): Promise<DispatchQueueEventResult> {
-      try {
-        return await dispatcher.dispatchQueueEvent(input)
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw createQueueEventPayloadInvalidError(error)
-        }
-
-        throw error
-      }
-    },
+    dispatchQueueEvent,
+    dispatchQueueEventEffect: (input) => dispatchApiQueueEventEffect(input, options),
   }
+}
+
+export const dispatchApiQueueEventEffect = Effect.fn("api.queues.service.dispatchEvent")(function* (
+  input: DispatchQueueEventInput,
+  options: CreateApiQueueEventDispatcherOptions = {}
+) {
+  return yield* dispatchQueueEventEffect(input, options).pipe(
+    Effect.catch((error: DispatchQueueEventError) => normalizeQueueDispatchError(error))
+  )
+})
+
+function normalizeQueueDispatchError(
+  error: DispatchQueueEventError
+): Effect.Effect<never, ApiQueueEventDispatchError> {
+  if (error instanceof QueueHandlerError && error.cause instanceof ZodError) {
+    return Effect.fail(createQueueEventPayloadInvalidError(error.cause))
+  }
+
+  return Effect.fail(error)
 }

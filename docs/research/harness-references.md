@@ -1,7 +1,7 @@
 # Harness References
 
 This is a working research index for ideas that may influence the template.
-Clone candidates into `scrap/` when local inspection is useful, then promote
+Clone candidates into `.repos/` when local inspection is useful, then promote
 only the durable learning into tracked docs or code.
 
 ## OpenAI Harness Engineering

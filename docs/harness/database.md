@@ -5,23 +5,29 @@ database client.
 
 ## Commands
 
-Run `pnpm runtime:setup` before database commands so the current worktree has a
-resolved `DATABASE_URL`.
+Run `pnpm runtime:setup` before database commands so the current worktree has a resolved
+`DATABASE_URL`.
 
 ```bash
+pnpm db:setup
 pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 ```
+
+`pnpm db:setup` is idempotent. It runs `pnpm runtime:setup`, creates the current
+worktree database on the configured local Postgres server if it is missing, and
+applies Drizzle migrations. It refuses remote Postgres hosts because worktree
+database provisioning is local-only.
 
 `pnpm dev` starts the API, web app, React Email preview, and Drizzle Studio
 through d3k, Turbo, and portless. `pnpm dev:services` starts the same services
 without the d3k wrapper. These commands load
 `.harness/local/resolved.env` and fail loudly when that file is missing.
 
-Use `pnpm runtime:doctor` to check whether the selected Postgres server,
-derived worktree database, and Drizzle migration state are ready. The harness
-does not discover or choose a Postgres port for the developer.
+Use `pnpm run doctor` to check whether the selected Postgres server, derived
+worktree database, and Drizzle migration state are ready. The harness does not
+discover or choose a Postgres port for the developer.
 
 `packages/db/src/env.ts` owns the database environment contract through T3 Env.
 Database scripts should import that file instead of reading `process.env`
@@ -71,6 +77,17 @@ creating parallel identity models.
 Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.
+
+`storage_object` is the template-level object metadata table. `packages/db` owns
+the table and migration, while `packages/storage` owns the repository and
+service that reserve and transition storage-object lifecycle state. Domain
+packages should reference storage object IDs instead of writing provider object
+metadata directly.
+
+Storage metadata has database-level checks for owner/provider/status/visibility
+and purpose values, non-empty object keys and content types, non-negative byte
+sizes, and organization-owner consistency. Keep those constraints aligned with
+the storage package constants when adding lifecycle states or providers.
 
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in

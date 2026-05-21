@@ -1,31 +1,38 @@
-import { z } from "zod"
+import { Schema } from "effect"
 
-export const {{ workflowCamelName }}WorkflowTriggerSchema = z.enum(["cron", "manual"])
+import { workflowIsoDateTimeStringSchema, workflowRunIdSchema } from "../../schemas.js"
 
-export const {{ workflowCamelName }}WorkflowInputSchema = z.object({
-  requestedAt: z.iso.datetime(),
+export const {{ workflowCamelName }}WorkflowName = "{{ name }}"
+
+export const {{ workflowCamelName }}WorkflowTriggerSchema = Schema.Literals(["cron", "manual"])
+
+export const {{ workflowCamelName }}WorkflowInputSchema = Schema.Struct({
+  requestedAt: workflowIsoDateTimeStringSchema,
   trigger: {{ workflowCamelName }}WorkflowTriggerSchema,
 })
 
-export const {{ workflowCamelName }}WorkflowResultSchema = z.object({
-  requestedAt: z.iso.datetime(),
-  status: z.literal("completed"),
+export const {{ workflowCamelName }}WorkflowResultSchema = Schema.Struct({
+  requestedAt: workflowIsoDateTimeStringSchema,
+  status: Schema.Literal("completed"),
   trigger: {{ workflowCamelName }}WorkflowTriggerSchema,
 })
 
-export const {{ workflowCamelName }}WorkflowRunSchema = z.object({
-  runId: z.string().min(1),
+export const {{ workflowCamelName }}WorkflowRunSchema = Schema.Struct({
+  runId: workflowRunIdSchema,
 })
 
-export type {{ workflowPascalName }}WorkflowTrigger = z.infer<
+export type {{ workflowPascalName }}WorkflowTrigger = Schema.Schema.Type<
   typeof {{ workflowCamelName }}WorkflowTriggerSchema
 >
-export type {{ workflowPascalName }}WorkflowInput = z.infer<
+
+export type {{ workflowPascalName }}WorkflowInput = Schema.Schema.Type<
   typeof {{ workflowCamelName }}WorkflowInputSchema
 >
-export type {{ workflowPascalName }}WorkflowResult = z.infer<
+
+export type {{ workflowPascalName }}WorkflowResult = Schema.Schema.Type<
   typeof {{ workflowCamelName }}WorkflowResultSchema
 >
-export type {{ workflowPascalName }}WorkflowRun = z.infer<
+
+export type {{ workflowPascalName }}WorkflowRun = Schema.Schema.Type<
   typeof {{ workflowCamelName }}WorkflowRunSchema
 >

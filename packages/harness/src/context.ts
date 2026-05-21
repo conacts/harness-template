@@ -1,9 +1,11 @@
-import { execFileSync } from "node:child_process"
-import fs from "node:fs"
 import path from "node:path"
 
-import { type ResolvedHarnessConfig, loadHarnessConfig } from "./config.js"
+import { Effect } from "effect"
+
+import { type ResolvedHarnessConfig, loadHarnessConfigEffect } from "./config.js"
 import { type EnvRecord, mergeEnvRecords, parseEnvFile } from "./env.js"
+import { HarnessContextResolveError } from "./errors.js"
+import { HarnessFileSystem, HarnessGit, provideHarnessPlatform } from "./platform.js"
 import { type HarnessResources, buildHarnessResources } from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
 import { resolveWorkspaceSlug } from "./workspace.js"
@@ -24,122 +26,243 @@ export type HarnessContext = {
     workspaceEnv: string
     workspaceJson: string
   }
+  postgres: {
+    baseDatabaseUrl: string
+  }
   repoRoot: string
   resources: HarnessResources
   workspace: {
+    diagnostics: HarnessWorkspaceDiagnostics
     gitBranch?: string
     slug: string
   }
+}
+
+type HarnessWorkspaceDiagnostics = {
+  gitBranch: HarnessGitBranchResolution
+  repoRoot: HarnessRepoRootResolution
+}
+
+type HarnessRepoRootResolution = {
+  source: "cwd-fallback" | "git"
+  warning: string | null
+}
+
+type HarnessGitBranchResolution = {
+  status: "detached" | "resolved" | "unavailable"
+  warning: string | null
+}
+
+type ResolvedRepoRoot = HarnessRepoRootResolution & {
+  path: string
+}
+
+type ResolvedGitBranch = HarnessGitBranchResolution & {
+  branch?: string
 }
 
 export async function resolveHarnessContext(options: {
   cwd: string
   env?: NodeJS.ProcessEnv
 }): Promise<HarnessContext> {
-  const repoRoot = resolveRepoRoot(options.cwd)
-  const config = await loadHarnessConfig({ cwd: repoRoot })
-  const processEnv = options.env ?? process.env
-  const localOverlayPath = path.join(repoRoot, ".env.local")
-  const localOverlay = readRootLocalOverlayEnv(localOverlayPath, config)
-  const localEnv = localOverlay.values
-  const gitBranch = readGitBranch(repoRoot)
-  const workspaceSlug = resolveWorkspaceSlug({
-    cwdBasename: path.basename(repoRoot),
-    cwdParentBasename: path.basename(path.dirname(repoRoot)),
-    override:
-      processEnv[config.workspace.envVar] ??
-      localEnv[config.workspace.envVar] ??
-      config.workspace.slug,
-    projectName: config.projectName,
-  })
-  const stateDir = path.resolve(repoRoot, config.paths.stateDir)
-  const baseDatabaseUrl =
-    processEnv[config.postgres.baseUrlEnvVar] ??
-    localEnv[config.postgres.baseUrlEnvVar] ??
-    config.postgres.defaultBaseUrl
-  const resources = buildHarnessResources({
-    api: config.api,
-    app: config.app,
-    baseDatabaseUrl,
-    databasePrefix: config.postgres.databasePrefix,
-    email: config.email,
-    stateDir,
-    studio: config.studio,
-    workspaceSlug,
-  })
-  const derivedEnv = createHarnessRuntimeEnvRecord({
-    resources,
-    stateDir,
-    workspaceSlug,
-  })
-  const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
+  return Effect.runPromise(resolveHarnessContextEffect(options))
+}
 
-  return {
-    config,
-    env: {
-      derived: derivedEnv,
-      ignoredLocalKeys: localOverlay.ignoredKeys,
-      local: localEnv,
-      resolved: resolvedEnv,
-    },
-    paths: {
-      browserProfile: resources.browserProfilePath,
-      localOverlay: localOverlayPath,
-      resolvedEnv: path.join(stateDir, "local", "resolved.env"),
+export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
+  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
+    return yield* provideHarnessPlatform(resolveHarnessContextProgram(options))
+  }
+)
+
+const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program")(
+  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
+    const repoRootResolution = yield* resolveRepoRootEffect(options.cwd)
+    const repoRoot = repoRootResolution.path
+    const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
+    const processEnv = options.env ?? process.env
+    const localOverlayPath = path.join(repoRoot, ".env.local")
+    const localOverlay = yield* mapContextError(
+      readRootLocalOverlayEnvEffect(localOverlayPath, config)
+    )
+    const localEnv = localOverlay.values
+    const gitBranchResolution = yield* readGitBranchEffect(repoRoot)
+    const workspaceSlug = yield* mapContextError(
+      Effect.try({
+        try: () =>
+          resolveWorkspaceSlug({
+            cwdBasename: path.basename(repoRoot),
+            cwdParentBasename: path.basename(path.dirname(repoRoot)),
+            override:
+              processEnv[config.workspace.envVar] ??
+              localEnv[config.workspace.envVar] ??
+              config.workspace.slug,
+            projectName: config.projectName,
+          }),
+        catch: (cause) => cause,
+      })
+    )
+    const stateDir = path.resolve(repoRoot, config.paths.stateDir)
+    const baseDatabaseUrl =
+      processEnv[config.postgres.baseUrlEnvVar] ??
+      localEnv[config.postgres.baseUrlEnvVar] ??
+      config.postgres.defaultBaseUrl
+    const resources = yield* mapContextError(
+      Effect.try({
+        try: () =>
+          buildHarnessResources({
+            api: config.api,
+            app: config.app,
+            baseDatabaseUrl,
+            databasePrefix: config.postgres.databasePrefix,
+            email: config.email,
+            stateDir,
+            studio: config.studio,
+            workspaceSlug,
+          }),
+        catch: (cause) => cause,
+      })
+    )
+    const derivedEnv = createHarnessRuntimeEnvRecord({
+      resources,
       stateDir,
-      workspaceEnv: path.join(stateDir, "workspace.env"),
-      workspaceJson: path.join(stateDir, "workspace.json"),
-    },
-    repoRoot,
-    resources,
-    workspace: {
-      gitBranch,
-      slug: workspaceSlug,
-    },
+      workspaceSlug,
+    })
+    const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
+
+    return {
+      config,
+      env: {
+        derived: derivedEnv,
+        ignoredLocalKeys: localOverlay.ignoredKeys,
+        local: localEnv,
+        resolved: resolvedEnv,
+      },
+      paths: {
+        browserProfile: resources.browserProfilePath,
+        localOverlay: localOverlayPath,
+        resolvedEnv: path.join(stateDir, "local", "resolved.env"),
+        stateDir,
+        workspaceEnv: path.join(stateDir, "workspace.env"),
+        workspaceJson: path.join(stateDir, "workspace.json"),
+      },
+      postgres: {
+        baseDatabaseUrl,
+      },
+      repoRoot,
+      resources,
+      workspace: {
+        diagnostics: {
+          gitBranch: {
+            status: gitBranchResolution.status,
+            warning: gitBranchResolution.warning,
+          },
+          repoRoot: {
+            source: repoRootResolution.source,
+            warning: repoRootResolution.warning,
+          },
+        },
+        gitBranch: gitBranchResolution.branch,
+        slug: workspaceSlug,
+      },
+    }
   }
+)
+
+const resolveRepoRootEffect = Effect.fn("harness.context.resolveRepoRoot")((cwd: string) =>
+  Effect.gen(function* () {
+    const git = yield* HarnessGit
+    const repoRoot = yield* git.readRepoRoot(cwd).pipe(Effect.option)
+
+    if (repoRoot._tag === "Some") {
+      const resolved: ResolvedRepoRoot = {
+        path: repoRoot.value.trim(),
+        source: "git",
+        warning: null,
+      }
+
+      return resolved
+    }
+
+    const fallback: ResolvedRepoRoot = {
+      path: path.resolve(cwd),
+      source: "cwd-fallback",
+      warning: "Git repo root could not be resolved; using the current working directory.",
+    }
+
+    return fallback
+  })
+)
+
+const readGitBranchEffect = Effect.fn("harness.context.readGitBranch")((cwd: string) =>
+  Effect.gen(function* () {
+    const git = yield* HarnessGit
+    const branch = yield* git.readCurrentBranch(cwd).pipe(Effect.option)
+
+    if (branch._tag === "None") {
+      const unavailable: ResolvedGitBranch = {
+        status: "unavailable",
+        warning:
+          "Git branch could not be resolved; workspace resources still derive from the path.",
+      }
+
+      return unavailable
+    }
+
+    const trimmedBranch = branch.value.trim()
+
+    if (!trimmedBranch || trimmedBranch === "HEAD") {
+      const detached: ResolvedGitBranch = {
+        status: "detached",
+        warning: "Git checkout is detached; no branch is recorded in harness diagnostics.",
+      }
+
+      return detached
+    }
+
+    const resolved: ResolvedGitBranch = {
+      branch: trimmedBranch,
+      status: "resolved",
+      warning: null,
+    }
+
+    return resolved
+  })
+)
+
+function mapContextError<A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, HarnessContextResolveError, R> {
+  return Effect.mapError(effect, (cause) => new HarnessContextResolveError({ cause }))
 }
 
-function resolveRepoRoot(cwd: string): string {
-  try {
-    return execFileSync("git", ["rev-parse", "--show-toplevel"], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim()
-  } catch {
-    return path.resolve(cwd)
-  }
-}
+const readRootLocalOverlayEnvEffect = Effect.fn("harness.context.readRootLocalOverlayEnv")(
+  function* (filePath: string, config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">) {
+    const fs = yield* HarnessFileSystem
+    const fileExists = yield* fs.exists(filePath)
 
-function readGitBranch(cwd: string): string | undefined {
-  try {
-    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim()
+    if (!fileExists) {
+      return {
+        ignoredKeys: [],
+        values: {},
+      }
+    }
 
-    return branch || undefined
-  } catch {
-    return undefined
+    const contents = yield* fs.readText(filePath, {
+      operation: "Reading root harness .env.local overlay",
+    })
+
+    return readRootLocalOverlayEnv(contents, config)
   }
-}
+)
 
 function readRootLocalOverlayEnv(
-  filePath: string,
+  contents: string,
   config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">
 ): {
   ignoredKeys: string[]
   values: EnvRecord
 } {
-  if (!fs.existsSync(filePath)) {
-    return {
-      ignoredKeys: [],
-      values: {},
-    }
-  }
-
-  const env = parseEnvFile(fs.readFileSync(filePath, "utf8"))
+  const env = parseEnvFile(contents)
   const allowedKeys = new Set([config.postgres.baseUrlEnvVar, config.workspace.envVar])
   const ignoredKeys = Object.keys(env)
     .filter((key) => !allowedKeys.has(key))

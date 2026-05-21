@@ -1,0 +1,22 @@
+# API Package Rules
+
+`packages/api` owns shared Hono app construction, API middleware, and
+app-owned domain modules.
+
+## Do
+
+- Read `docs/harness/api.md` before changing module boundaries.
+- Treat `src/modules/projects` as the golden-standard app-owned domain module.
+- Use `pnpm gen api-module --args name=<plural>` for new app-owned domains.
+- Keep routes as adapters: parse input, attach auth context, run Effect service
+  programs, and serialize responses.
+- Keep module errors, schemas, repository boundaries, route-error mapping, and
+  tests co-located inside the module.
+- Add OpenAPI coverage for public routes.
+
+## Do Not
+
+- Do not put Better Auth configuration, DB schema, or CLI behavior here.
+- Do not deep-import another module's internals; export through its `index.ts`.
+- Do not run Effect inside repositories or services just to return a Promise.
+- Do not add unauthenticated credential-management routes.

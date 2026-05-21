@@ -1,19 +1,30 @@
-import { Result } from "better-result"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "../../errors.js"
 
 import {
+  ProjectEventPublishError,
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
   ProjectOrganizationRequiredError,
+  ProjectRepositoryError,
   ProjectUpdateEmptyError,
   type ProjectServiceError,
 } from "./errors.js"
-import { toProjectApiError, unwrapProjectResult } from "./route-errors.js"
+import { runProjectRouteEffect, toProjectApiError } from "./route-errors.js"
 
 describe("project route errors", () => {
   it.each([
+    {
+      domainError: new ProjectEventPublishError({ cause: new Error("queue unavailable") }),
+      expected: {
+        code: "PROJECT_EVENT_PUBLISH_FAILED",
+        message: "Project event publishing failed.",
+        status: 500,
+      },
+      tag: "ProjectEventPublishError",
+    },
     {
       domainError: new ProjectNotFoundError({ projectId: "project_123" }),
       expected: {
@@ -46,6 +57,18 @@ describe("project route errors", () => {
       tag: "ProjectOrganizationRequiredError",
     },
     {
+      domainError: new ProjectRepositoryError({
+        cause: new Error("database unavailable"),
+        operation: "listProjects",
+      }),
+      expected: {
+        code: "PROJECT_REPOSITORY_FAILED",
+        message: "Project repository operation failed: listProjects.",
+        status: 500,
+      },
+      tag: "ProjectRepositoryError",
+    },
+    {
       domainError: new ProjectUpdateEmptyError(),
       expected: {
         code: "PROJECT_UPDATE_EMPTY",
@@ -71,15 +94,12 @@ describe("project route errors", () => {
     expect(apiError.status).toBe(expected.status)
   })
 
-  it("unwraps successful project service results", () => {
-    expect(unwrapProjectResult(Result.ok({ id: "project_123" }))).toEqual({
-      id: "project_123",
+  it("rejects with mapped API errors when running project route effects", async () => {
+    await expect(
+      runProjectRouteEffect(Effect.fail(new ProjectNotFoundError({ projectId: "project_123" })))
+    ).rejects.toMatchObject({
+      code: "PROJECT_NOT_FOUND",
+      status: 404,
     })
-  })
-
-  it("throws mapped API errors for failed project service results", () => {
-    expect(() =>
-      unwrapProjectResult(Result.err(new ProjectNotFoundError({ projectId: "project_123" })))
-    ).toThrow(ApiError)
   })
 })

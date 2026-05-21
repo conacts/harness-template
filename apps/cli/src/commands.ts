@@ -1,4 +1,8 @@
-import { createDoctorReport, resolveHarnessContext, type HarnessDoctorReport } from "@repo/harness"
+import {
+  createDoctorReportEffect,
+  resolveHarnessContextEffect,
+  type HarnessDoctorReport,
+} from "@repo/harness"
 import type { ApiPermissionSet } from "@repo/auth"
 import type {
   OperationPathParams,
@@ -7,11 +11,11 @@ import type {
   OperationResponse,
 } from "@repo/api-client"
 import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
-import { createApiClient, type ApiClientResponse, type FetchLike } from "./api-client.js"
+import { createApiClient, type FetchLike } from "./api-client.js"
 import { createCliEnv, resolveApiBaseUrl } from "./env.js"
-import { ApiRequestConfigError, type ApiCommandError } from "./errors.js"
+import { ApiRequestConfigError } from "./errors.js"
 import { failure, success, type CliFailure, type CliResult } from "./output.js"
 
 export type CommandOptions = {
@@ -125,61 +129,87 @@ export type ProjectUpdateOptions = CommandOptions & {
 
 export type ProjectDeleteOptions = CommandOptions & OperationPathParams<"deleteProject">
 
-export async function runHealth(options: CommandOptions = {}): Promise<CliResult<HealthResponse>> {
-  return runApiCommand("health", "/health", options)
+export function runHealth(options: CommandOptions = {}): Promise<CliResult<HealthResponse>> {
+  return Effect.runPromise(runHealthEffect(options))
 }
 
-export async function runReady(
+const runHealthEffect = Effect.fn("cli.commands.health")(function* (options: CommandOptions = {}) {
+  return yield* runApiCommandEffect<HealthResponse>("health", "/health", options)
+})
+
+export function runReady(options: CommandOptions = {}): Promise<CliResult<ReadinessResponse>> {
+  return Effect.runPromise(runReadyEffect(options))
+}
+
+const runReadyEffect = Effect.fn("cli.commands.ready")(function* (options: CommandOptions = {}) {
+  return yield* runApiCommandEffect<ReadinessResponse>("ready", "/ready", options)
+})
+
+export function runIdentity(options: CommandOptions = {}): Promise<CliResult<IdentityResponse>> {
+  return Effect.runPromise(runIdentityEffect(options))
+}
+
+const runIdentityEffect = Effect.fn("cli.commands.identity")(function* (
   options: CommandOptions = {}
-): Promise<CliResult<ReadinessResponse>> {
-  return runApiCommand("ready", "/ready", options)
+) {
+  return yield* runApiCommandEffect<IdentityResponse>("identity", "/identity", options)
+})
+
+export function runDoctor(options: CommandOptions = {}): Promise<CliResult<DoctorResponse>> {
+  return Effect.runPromise(runDoctorEffect(options))
 }
 
-export async function runIdentity(
-  options: CommandOptions = {}
-): Promise<CliResult<IdentityResponse>> {
-  return runApiCommand("identity", "/identity", options)
-}
+const runDoctorEffect = Effect.fn("cli.commands.doctor")(function* (options: CommandOptions = {}) {
+  return yield* Effect.match(
+    Effect.gen(function* () {
+      const context = yield* resolveHarnessContextEffect({
+        cwd: options.cwd ?? process.cwd(),
+        env: options.env,
+      })
+      const harness = yield* createDoctorReportEffect(context)
+      const health = yield* runApiProbeEffect<HealthResponse>("/health", options)
+      const ready = yield* runApiProbeEffect<ReadinessResponse>("/ready", options)
+      const data = {
+        api: {
+          health,
+          ready,
+        },
+        harness,
+      }
+      const ok = harness.ok && health.ok && ready.ok
 
-export async function runDoctor(options: CommandOptions = {}): Promise<CliResult<DoctorResponse>> {
-  const context = await resolveHarnessContext({
-    cwd: options.cwd ?? process.cwd(),
-    env: options.env,
-  })
-  const harness = await createDoctorReport(context)
-  const [health, ready] = await Promise.all([
-    runApiProbe<HealthResponse>("/health", options),
-    runApiProbe<ReadinessResponse>("/ready", options),
-  ])
-  const data = {
-    api: {
-      health,
-      ready,
-    },
-    harness,
-  }
-  const ok = harness.ok && health.ok && ready.ok
+      if (!ok) {
+        return failure({
+          command: "doctor",
+          data,
+          error: {
+            message: "Doctor checks failed.",
+          },
+        })
+      }
 
-  if (!ok) {
-    return failure({
-      command: "doctor",
-      data,
-      error: {
-        message: "Doctor checks failed.",
-      },
-    })
-  }
+      return success({
+        command: "doctor",
+        data,
+      })
+    }),
+    {
+      onFailure: (error): CliResult<DoctorResponse> => commandFailure("doctor", error),
+      onSuccess: (result) => result,
+    }
+  )
+})
 
-  return success({
-    command: "doctor",
-    data,
-  })
-}
-
-export async function runApiKeyCreate(
+export function runApiKeyCreate(
   options: ApiKeyCreateOptions
 ): Promise<CliResult<CreatedManagedApiKey>> {
-  return runApiKeyManagerCommand("api-keys create", options, (manager) =>
+  return Effect.runPromise(runApiKeyCreateEffect(options))
+}
+
+const runApiKeyCreateEffect = Effect.fn("cli.commands.apiKeys.create")(function* (
+  options: ApiKeyCreateOptions
+) {
+  return yield* runApiKeyManagerCommandEffect("api-keys create", options, (manager) =>
     manager.createApiKey({
       configId: options.configId,
       expiresIn: options.expiresIn,
@@ -190,12 +220,18 @@ export async function runApiKeyCreate(
       userId: options.userId,
     })
   )
-}
+})
 
-export async function runApiKeyList(
+export function runApiKeyList(
   options: ApiKeyListOptions = {}
 ): Promise<CliResult<ManagedApiKeyList>> {
-  return runApiKeyManagerCommand("api-keys list", options, (manager) =>
+  return Effect.runPromise(runApiKeyListEffect(options))
+}
+
+const runApiKeyListEffect = Effect.fn("cli.commands.apiKeys.list")(function* (
+  options: ApiKeyListOptions = {}
+) {
+  return yield* runApiKeyManagerCommandEffect("api-keys list", options, (manager) =>
     manager.listApiKeys({
       configId: options.configId,
       limit: options.limit,
@@ -204,27 +240,37 @@ export async function runApiKeyList(
       userId: options.userId,
     })
   )
+})
+
+export function runApiKeyRevoke(options: ApiKeyRevokeOptions): Promise<CliResult<ManagedApiKey>> {
+  return Effect.runPromise(runApiKeyRevokeEffect(options))
 }
 
-export async function runApiKeyRevoke(
+const runApiKeyRevokeEffect = Effect.fn("cli.commands.apiKeys.revoke")(function* (
   options: ApiKeyRevokeOptions
-): Promise<CliResult<ManagedApiKey>> {
-  return runApiKeyManagerCommand("api-keys revoke", options, (manager) =>
+) {
+  return yield* runApiKeyManagerCommandEffect("api-keys revoke", options, (manager) =>
     manager.revokeApiKey({
       configId: options.configId,
       keyId: options.keyId,
       userId: options.userId,
     })
   )
-}
+})
 
-export async function runApiKeyContext(
+export function runApiKeyContext(
   options: ApiKeyContextOptions = {}
 ): Promise<CliResult<ApiKeyContextResponse>> {
+  return Effect.runPromise(runApiKeyContextEffect(options))
+}
+
+const runApiKeyContextEffect = Effect.fn("cli.commands.apiKeys.context")(function* (
+  options: ApiKeyContextOptions = {}
+) {
   const apiKey = options.key ?? options.apiKey
 
   if (!apiKey) {
-    return failure({
+    return failure<ApiKeyContextResponse>({
       command: "api-keys context",
       error: {
         message: "API key is required. Pass --key or --api-key.",
@@ -232,22 +278,42 @@ export async function runApiKeyContext(
     })
   }
 
-  return runApiCommand("api-keys context", "/identity/api-key/context", {
-    ...options,
-    apiKey,
-  })
-}
+  return yield* runApiCommandEffect<ApiKeyContextResponse>(
+    "api-keys context",
+    "/identity/api-key/context",
+    {
+      ...options,
+      apiKey,
+    }
+  )
+})
 
-export async function runProjectList(
+export function runProjectList(
   options: ProjectListOptions = {}
 ): Promise<CliResult<ProjectListResponse>> {
-  return runApiCommand("projects list", buildProjectsPath(options), options)
+  return Effect.runPromise(runProjectListEffect(options))
 }
 
-export async function runProjectCreate(
+const runProjectListEffect = Effect.fn("cli.commands.projects.list")(function* (
+  options: ProjectListOptions = {}
+) {
+  return yield* runApiCommandEffect<ProjectListResponse>(
+    "projects list",
+    buildProjectsPath(options),
+    options
+  )
+})
+
+export function runProjectCreate(
   options: ProjectCreateOptions
 ): Promise<CliResult<ProjectResponse>> {
-  return runApiCommand("projects create", "/projects", options, {
+  return Effect.runPromise(runProjectCreateEffect(options))
+}
+
+const runProjectCreateEffect = Effect.fn("cli.commands.projects.create")(function* (
+  options: ProjectCreateOptions
+) {
+  return yield* runApiCommandEffect<ProjectResponse>("projects create", "/projects", options, {
     body: {
       description: options.description,
       name: options.name,
@@ -256,21 +322,35 @@ export async function runProjectCreate(
     },
     method: "POST",
   })
+})
+
+export function runProjectGet(options: ProjectGetOptions): Promise<CliResult<ProjectResponse>> {
+  return Effect.runPromise(runProjectGetEffect(options))
 }
 
-export async function runProjectGet(
+const runProjectGetEffect = Effect.fn("cli.commands.projects.get")(function* (
   options: ProjectGetOptions
-): Promise<CliResult<ProjectResponse>> {
-  return runApiCommand("projects get", buildProjectPath(options.projectId), options)
-}
+) {
+  return yield* runApiCommandEffect<ProjectResponse>(
+    "projects get",
+    buildProjectPath(options.projectId),
+    options
+  )
+})
 
-export async function runProjectUpdate(
+export function runProjectUpdate(
   options: ProjectUpdateOptions
 ): Promise<CliResult<ProjectResponse>> {
+  return Effect.runPromise(runProjectUpdateEffect(options))
+}
+
+const runProjectUpdateEffect = Effect.fn("cli.commands.projects.update")(function* (
+  options: ProjectUpdateOptions
+) {
   const values = buildProjectUpdateBody(options)
 
   if (!values.ok) {
-    return failure({
+    return failure<ProjectResponse>({
       command: "projects update",
       error: {
         message: values.error,
@@ -278,19 +358,35 @@ export async function runProjectUpdate(
     })
   }
 
-  return runApiCommand("projects update", buildProjectPath(options.projectId), options, {
-    body: values.body,
-    method: "PATCH",
-  })
-}
+  return yield* runApiCommandEffect<ProjectResponse>(
+    "projects update",
+    buildProjectPath(options.projectId),
+    options,
+    {
+      body: values.body,
+      method: "PATCH",
+    }
+  )
+})
 
-export async function runProjectDelete(
+export function runProjectDelete(
   options: ProjectDeleteOptions
 ): Promise<CliResult<DeleteProjectResponse>> {
-  return runApiCommand("projects delete", buildProjectPath(options.projectId), options, {
-    method: "DELETE",
-  })
+  return Effect.runPromise(runProjectDeleteEffect(options))
 }
+
+const runProjectDeleteEffect = Effect.fn("cli.commands.projects.delete")(function* (
+  options: ProjectDeleteOptions
+) {
+  return yield* runApiCommandEffect<DeleteProjectResponse>(
+    "projects delete",
+    buildProjectPath(options.projectId),
+    options,
+    {
+      method: "DELETE",
+    }
+  )
+})
 
 type ApiRequestOptions =
   | {
@@ -304,90 +400,100 @@ type ApiRequestOptions =
       method: "DELETE"
     }
 
-async function runApiCommand<T>(
+const runApiCommandEffect = Effect.fn("cli.commands.runApiCommand")(function* <T>(
   command: string,
   path: string,
   options: CommandOptions,
   request: ApiRequestOptions = {
     method: "GET",
   }
-): Promise<CliResult<T>> {
-  const response = await requestApi<T>(path, options, request)
-
-  if (Result.isError(response)) {
-    return commandFailure(command, response.error)
-  }
-
-  return success({
-    command,
-    data: response.value.data,
-    status: response.value.status,
-    target: response.value.target,
+) {
+  return yield* Effect.match(requestApiEffect<T>(path, options, request), {
+    onFailure: (error): CliResult<T> => commandFailure(command, error),
+    onSuccess: (response): CliResult<T> =>
+      success({
+        command,
+        data: response.data,
+        status: response.status,
+        target: response.target,
+      }),
   })
-}
+})
 
-async function runApiProbe<T>(path: string, options: CommandOptions): Promise<ApiProbe<T>> {
-  const response = await requestApi<T>(path, options)
+const runApiProbeEffect = Effect.fn("cli.commands.runApiProbe")(function* <T>(
+  path: string,
+  options: CommandOptions
+) {
+  return yield* Effect.match(requestApiEffect<T>(path, options), {
+    onFailure: (error): ApiProbe<T> => {
+      const result = commandFailure<T>("probe", error)
 
-  if (Result.isError(response)) {
-    const result = commandFailure<T>("probe", response.error)
+      return {
+        error: result.error,
+        ok: false,
+        status: result.status,
+        target: result.target,
+      }
+    },
+    onSuccess: (response): ApiProbe<T> => ({
+      data: response.data,
+      ok: true,
+      status: response.status,
+      target: response.target,
+    }),
+  })
+})
 
-    return {
-      error: result.error,
-      ok: false,
-      status: result.status,
-      target: result.target,
+const runApiKeyManagerCommandEffect = Effect.fn("cli.commands.runApiKeyManagerCommand")(function* <
+  T,
+>(command: string, options: CommandOptions, action: (manager: ApiKeyManager) => Promise<T>) {
+  return yield* Effect.match(
+    Effect.gen(function* () {
+      const manager = yield* resolveApiKeyManagerEffect(options)
+
+      return yield* Effect.tryPromise({
+        try: () => action(manager),
+        catch: (cause) => cause,
+      })
+    }),
+    {
+      onFailure: (error): CliResult<T> => commandFailure(command, error),
+      onSuccess: (data): CliResult<T> =>
+        success({
+          command,
+          data,
+        }),
     }
-  }
+  )
+})
 
-  return {
-    data: response.value.data,
-    ok: true,
-    status: response.value.status,
-    target: response.value.target,
-  }
-}
-
-async function runApiKeyManagerCommand<T>(
-  command: string,
-  options: CommandOptions,
-  action: (manager: ApiKeyManager) => Promise<T>
-): Promise<CliResult<T>> {
-  try {
-    const manager = await resolveApiKeyManager(options)
-    const data = await action(manager)
-
-    return success({
-      command,
-      data,
-    })
-  } catch (error) {
-    return commandFailure(command, error)
-  }
-}
-
-async function resolveApiKeyManager(options: CommandOptions): Promise<ApiKeyManager> {
+const resolveApiKeyManagerEffect = Effect.fn("cli.commands.resolveApiKeyManager")(function* (
+  options: CommandOptions
+) {
   if (options.apiKeyManager) {
     return options.apiKeyManager
   }
 
-  const authServer = await import("@repo/auth/server")
+  const authServer = yield* Effect.tryPromise({
+    try: () => import("@repo/auth/server"),
+    catch: (cause) => cause,
+  })
 
   return {
     createApiKey: authServer.createManagedApiKey,
     listApiKeys: authServer.listManagedApiKeys,
     revokeApiKey: authServer.revokeManagedApiKey,
   }
-}
+})
 
-async function requestApi<T>(
+const requestApiEffect = Effect.fn("cli.commands.requestApi")(function* <T>(
   path: string,
   options: CommandOptions,
   request: ApiRequestOptions = {
     method: "GET",
   }
-): Promise<ResultType<ApiClientResponse<T>, ApiCommandError>> {
-  const clientResult = Result.try({
+) {
+  const client = yield* Effect.try({
     try: () => {
       const env = createCliEnv(options.env)
       const baseUrl = resolveApiBaseUrl({
@@ -409,23 +515,17 @@ async function requestApi<T>(
       }),
   })
 
-  if (Result.isError(clientResult)) {
-    return clientResult
-  }
-
-  const client = clientResult.value
-
   switch (request.method) {
     case "DELETE":
-      return client.deleteJson<T>(path)
+      return yield* client.deleteJsonEffect<T>(path)
     case "PATCH":
-      return client.patchJson<T>(path, request.body)
+      return yield* client.patchJsonEffect<T>(path, request.body)
     case "POST":
-      return client.postJson<T>(path, request.body)
+      return yield* client.postJsonEffect<T>(path, request.body)
     default:
-      return client.getJson<T>(path)
+      return yield* client.getJsonEffect<T>(path)
   }
-}
+})
 
 function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
   const errorBody = readErrorBody(error)
@@ -443,59 +543,63 @@ function commandFailure<T>(command: string, error: unknown): CliFailure<T> {
 }
 
 function readErrorBody(error: unknown): unknown | undefined {
-  if (!error || typeof error !== "object" || !("body" in error)) {
+  if (!isRecord(error) || !("body" in error)) {
     return undefined
   }
 
-  return (error as { body?: unknown }).body
+  return error.body
 }
 
 function readErrorMessage(error: unknown, body: unknown): string {
-  if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
-    return body.message
+  const bodyMessage = readStringProperty(body, "message")
+
+  if (bodyMessage) {
+    return bodyMessage
   }
 
-  if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
-    return body.error
+  const bodyError = readStringProperty(body, "error")
+
+  if (bodyError) {
+    return bodyError
   }
 
   return error instanceof Error ? error.message : String(error)
 }
 
 function readErrorCode(error: unknown, body?: unknown): string | undefined {
-  if (body && typeof body === "object" && "code" in body && typeof body.code === "string") {
-    return body.code
-  }
-
-  if (error && typeof error === "object" && "code" in error && typeof error.code === "string") {
-    return error.code
-  }
-
-  return undefined
+  return readStringProperty(body, "code") ?? readStringProperty(error, "code")
 }
 
 function readErrorStatus(error: unknown): number | undefined {
-  if (!error || typeof error !== "object") {
-    return undefined
-  }
-
-  if ("statusCode" in error && typeof error.statusCode === "number") {
-    return error.statusCode
-  }
-
-  if ("status" in error && typeof error.status === "number") {
-    return error.status
-  }
-
-  return undefined
+  return readNumberProperty(error, "statusCode") ?? readNumberProperty(error, "status")
 }
 
 function readErrorTarget(error: unknown): string | undefined {
-  if (!error || typeof error !== "object" || !("target" in error)) {
+  return readStringProperty(error, "target")
+}
+
+function readStringProperty(value: unknown, property: string): string | undefined {
+  if (!isRecord(value)) {
     return undefined
   }
 
-  return typeof error.target === "string" ? error.target : undefined
+  const candidate = value[property]
+
+  return typeof candidate === "string" ? candidate : undefined
+}
+
+function readNumberProperty(value: unknown, property: string): number | undefined {
+  if (!isRecord(value)) {
+    return undefined
+  }
+
+  const candidate = value[property]
+
+  return typeof candidate === "number" ? candidate : undefined
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
 }
 
 function buildProjectPath(projectId: string): string {

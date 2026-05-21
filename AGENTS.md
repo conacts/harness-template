@@ -8,36 +8,48 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 1. `README.md` for the repo shape and command surface.
 2. `docs/harness/fresh-developer-setup.md` for first-checkout setup.
 3. `docs/harness/vision.md` for the product direction.
-4. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+4. `docs/harness/harness-quality.md` for the agent-readiness standard.
+5. `docs/harness/architecture.md` for package layout, typed-core boundaries,
    error handling, and generator expectations.
-5. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+6. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-6. `docs/harness/cli.md` before changing CLI commands or output contracts.
-7. `docs/harness/api.md` before changing API route, service, repository, or CLI
+7. `docs/harness/cli.md` before changing CLI commands or output contracts.
+8. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-8. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+9. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-9. `docs/harness/testing.md` before adding or changing tests.
-10. `docs/harness/environment.md` before adding environment variables.
-11. `docs/harness/email.md` before changing email templates or delivery code.
-12. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+10. `docs/harness/testing.md` before adding or changing tests.
+11. `docs/harness/environment.md` before adding environment variables.
+12. `docs/harness/email.md` before changing email templates or delivery code.
+13. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-13. `docs/harness/provider-services.md` before adding provider-backed local
+14. `docs/harness/storage.md` before changing storage object metadata,
+    lifecycle, ownership, or Blob-backed storage behavior.
+15. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-14. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+16. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-15. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-16. `docs/harness/agent-automation.md` before changing cron, workflow, or
+17. `packages/feature-flags/README.md` before changing Vercel Flags,
+    Flags Explorer, or toolbar behavior.
+18. `packages/observability/README.md` before adding custom observability code.
+19. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+20. `docs/harness/workflows.md` before changing workflow modules, workflow
+    step IO, or workflow dependency services.
+21. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-17. `docs/harness/deployment.md` before changing Vercel deployment, project
+22. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-18. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+23. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+24. `docs/harness/effect.md` before introducing or migrating Effect-based
+    internals.
 
 ## Operating Rules
 
 - Prefer small, legible changes that strengthen the harness contract.
 - Keep agent-facing knowledge in repo-local Markdown, tests, scripts, and typed
   code. Do not rely on chat history as the source of truth.
+- Directory-local `AGENTS.md` files add package-specific rules. Read the
+  nearest one before editing files under that directory.
 - Every local resource used by a worktree must be derivable, inspectable, and
   isolated from sibling worktrees.
 - Never pull production environment variables into local worktrees. Use Vercel
@@ -49,14 +61,26 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   URLs. Treat `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` as canonical local
   tooling URLs. Direct loopback URLs are fallback diagnostics, not the app
   contract.
+- Use `pnpm db:setup` to provision and migrate the current worktree database
+  before DB-dependent checks. Do not create per-worktree databases through
+  ad hoc shell snippets or CI-only setup.
 - Fail loudly when required local runtime state or environment variables are
   missing. Do not silently fall back to shared resources.
 - Use T3 Env for application and package environment contracts. Keep raw
   `process.env` reads inside the relevant `env.ts` file unless wiring the
   `runtimeEnvStrict`/`runtimeEnv` object for that contract.
 - Do not commit local runtime files, generated env bundles, browser state,
-  cookies, database dumps, or anything under `scrap/` except `scrap/README.md`.
+  cookies, database dumps, or anything under `.repos/` except
+  `.repos/README.md`.
 - Use `pnpm` and Turbo for workspace commands.
+- Run `pnpm workspace:check` after changing workspace package scripts,
+  `turbo.json`, or generator templates that create workspaces.
+- Treat `Dockerfile.agent` as a machine-baseline specification for disposable
+  agent shells. Do not turn it into the application runtime or make Docker a
+  required local workflow without updating `docs/harness/machine-requirements.md`.
+- Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm verify` as the
+  canonical first-checkout and handoff commands. Use `pnpm runtime:setup`
+  directly because `pnpm setup` is pnpm's own setup command.
 - Keep `.codex.example/config.toml` and local `.codex/config.toml` free of
   secrets. Run `pnpm codex:setup` in each worktree that needs repo-scoped MCP
   configuration. Provider MCP servers should default to disabled or
@@ -64,16 +88,17 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
   config, exports, typed error/service files, testing folders, and cleanup
-  defaults; modify the generated package only for domain-specific dependencies
-  and source code.
+  defaults for packages that own behavior. Thin provider packages may remove
+  generated service/error scaffolding until they own real provider operations.
 - Use `pnpm gen workflow-module` when adding a new
   `packages/workflows/src/modules/*` workflow. The generated shape is the
-  workflow module standard: schemas, workflow steps, starter service, tests, and
-  root starter wiring.
+  workflow module standard: schemas, Effect-backed workflow steps, starter
+  service, tests, and root starter wiring. Do not add module-local workflow
+  dependency services or layers until a workflow step owns real IO.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the projects
-  standard: schemas, local errors, repository boundary, Result-returning
-  service, route-error mapping, OpenAPI routes, tests, and app wiring.
+  standard: schemas, local errors, repository boundary, Effect-backed service,
+  route-error mapping, OpenAPI routes, tests, and app wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs
@@ -100,8 +125,18 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   process shell for environment validation and server startup.
 - Treat `packages/api/src/modules/projects` as the golden-standard app-owned
   domain module. Future app-owned modules should follow its errors, schemas,
-  service, repository, route-error mapping, testing helpers, unit tests, and
-  integration test structure unless a repo doc explains the exception.
+  Effect-backed service, repository, route-error mapping, testing helpers, unit
+  tests, and integration test structure unless a repo doc explains the
+  exception.
+- Use Effect as the default internal execution model for non-trivial package
+  behavior. Run Effects only at framework, process, CLI, or compatibility
+  boundaries. Do not introduce a separate Result library unless a repo doc
+  explicitly justifies a deliberate public plain-value contract.
+- Keep provider packages plain while they only expose environment contracts,
+  constants, templates, or SDK client factories. Introduce `EmailService`,
+  `PaymentsService`, `StorageService`, or another Effect-backed provider
+  service only when the package owns real send, checkout, upload, delete,
+  verification, or remote API behavior with typed failures.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.

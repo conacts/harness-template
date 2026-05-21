@@ -19,12 +19,12 @@ import {
   {{ pluralCamelName }}ListResponseSchema,
   update{{ singularPascalName }}RequestSchema,
 } from "./schemas.js"
-import { unwrap{{ singularPascalName }}Result } from "./route-errors.js"
+import { run{{ singularPascalName }}RouteEffect } from "./route-errors.js"
 import { create{{ pluralPascalName }}Service, type {{ pluralPascalName }}Service } from "./service.js"
 
 type Create{{ singularPascalName }}RoutesOptions = {
-  service?: {{ pluralPascalName }}Service
-  verifyApiKey: ApiKeyVerifier
+  readonly service?: {{ pluralPascalName }}Service
+  readonly verifyApiKey: ApiKeyVerifier
 }
 
 const apiKeySecurity = [
@@ -61,7 +61,10 @@ const list{{ pluralPascalName }}Route = createRoute({
     query: {{ pluralCamelName }}ListQuerySchema,
   },
   responses: {
-    200: jsonResponse("{{ pluralTitleName }} for the current organization.", {{ pluralCamelName }}ListResponseSchema),
+    200: jsonResponse(
+      "{{ pluralTitleName }} for the current organization.",
+      {{ pluralCamelName }}ListResponseSchema
+    ),
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot access the requested organization."),
   },
@@ -174,9 +177,13 @@ export function create{{ singularPascalName }}Routes(options: Create{{ singularP
     },
     async (c) => {
       const query = c.req.valid("query")
-      const result = await service.list{{ pluralPascalName }}(getApiActor(c), query)
 
-      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+      return c.json(
+        await run{{ singularPascalName }}RouteEffect(
+          service.list{{ pluralPascalName }}Effect(getApiActor(c), query)
+        ),
+        200
+      )
     }
   )
 
@@ -190,9 +197,13 @@ export function create{{ singularPascalName }}Routes(options: Create{{ singularP
     },
     async (c) => {
       const body = c.req.valid("json")
-      const result = await service.create{{ singularPascalName }}(getApiActor(c), body)
 
-      return c.json(unwrap{{ singularPascalName }}Result(result), 201)
+      return c.json(
+        await run{{ singularPascalName }}RouteEffect(
+          service.create{{ singularPascalName }}Effect(getApiActor(c), body)
+        ),
+        201
+      )
     }
   )
 
@@ -206,11 +217,15 @@ export function create{{ singularPascalName }}Routes(options: Create{{ singularP
     },
     async (c) => {
       const { {{ singularCamelName }}Id } = c.req.valid("param")
-      const result = await service.get{{ singularPascalName }}(getApiActor(c), {
-        {{ singularCamelName }}Id,
-      })
 
-      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+      return c.json(
+        await run{{ singularPascalName }}RouteEffect(
+          service.get{{ singularPascalName }}Effect(getApiActor(c), {
+            {{ singularCamelName }}Id,
+          })
+        ),
+        200
+      )
     }
   )
 
@@ -224,12 +239,16 @@ export function create{{ singularPascalName }}Routes(options: Create{{ singularP
     },
     async (c) => {
       const { {{ singularCamelName }}Id } = c.req.valid("param")
-      const result = await service.update{{ singularPascalName }}(getApiActor(c), {
-        {{ singularCamelName }}Id,
-        values: c.req.valid("json"),
-      })
 
-      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+      return c.json(
+        await run{{ singularPascalName }}RouteEffect(
+          service.update{{ singularPascalName }}Effect(getApiActor(c), {
+            {{ singularCamelName }}Id,
+            values: c.req.valid("json"),
+          })
+        ),
+        200
+      )
     }
   )
 
@@ -243,11 +262,15 @@ export function create{{ singularPascalName }}Routes(options: Create{{ singularP
     },
     async (c) => {
       const { {{ singularCamelName }}Id } = c.req.valid("param")
-      const result = await service.delete{{ singularPascalName }}(getApiActor(c), {
-        {{ singularCamelName }}Id,
-      })
 
-      return c.json(unwrap{{ singularPascalName }}Result(result), 200)
+      return c.json(
+        await run{{ singularPascalName }}RouteEffect(
+          service.delete{{ singularPascalName }}Effect(getApiActor(c), {
+            {{ singularCamelName }}Id,
+          })
+        ),
+        200
+      )
     }
   )
 

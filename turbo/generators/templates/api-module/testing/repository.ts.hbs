@@ -1,3 +1,5 @@
+import { Effect } from "effect"
+
 import type {
   Create{{ singularPascalName }}RecordInput,
   {{ singularPascalName }}Record,
@@ -15,93 +17,96 @@ export type InMemory{{ singularPascalName }}RepositoryCalls = {
   }>
 }
 
-export function createInMemory{{ singularPascalName }}Repository(
-  records: {{ singularPascalName }}Record[] = []
-) {
+export function createInMemory{{ singularPascalName }}Repository(records: {{ singularPascalName }}Record[] = []) {
   let {{ pluralCamelName }} = [...records]
   const calls: InMemory{{ singularPascalName }}RepositoryCalls = {
     create{{ singularPascalName }}: [],
     update{{ singularPascalName }}: [],
   }
   const repository: {{ pluralPascalName }}Repository = {
-    async create{{ singularPascalName }}(input) {
-      calls.create{{ singularPascalName }}.push(input)
-      const record = build{{ singularPascalName }}Record({
-        ...input,
-        description: input.description ?? null,
-      })
+    create{{ singularPascalName }}Effect: (input) =>
+      Effect.sync(() => {
+        calls.create{{ singularPascalName }}.push(input)
+        const record = build{{ singularPascalName }}Record({
+          ...input,
+          description: input.description ?? null,
+        })
 
-      {{ pluralCamelName }} = [record, ...{{ pluralCamelName }}]
+        {{ pluralCamelName }} = [record, ...{{ pluralCamelName }}]
 
-      return record
-    },
+        return record
+      }),
 
-    async delete{{ singularPascalName }}(input) {
-      const before = {{ pluralCamelName }}.length
+    delete{{ singularPascalName }}Effect: (input) =>
+      Effect.sync(() => {
+        const before = {{ pluralCamelName }}.length
 
-      {{ pluralCamelName }} = {{ pluralCamelName }}.filter(
-        ({{ singularCamelName }}) =>
-          {{ singularCamelName }}.id !== input.{{ singularCamelName }}Id ||
-          {{ singularCamelName }}.organizationId !== input.organizationId
-      )
+        {{ pluralCamelName }} = {{ pluralCamelName }}.filter(
+          ({{ singularCamelName }}) =>
+            {{ singularCamelName }}.id !== input.{{ singularCamelName }}Id ||
+            {{ singularCamelName }}.organizationId !== input.organizationId
+        )
 
-      return {{ pluralCamelName }}.length !== before
-    },
+        return {{ pluralCamelName }}.length !== before
+      }),
 
-    async find{{ singularPascalName }}ById(input) {
-      return (
-        {{ pluralCamelName }}.find(
+    find{{ singularPascalName }}ByIdEffect: (input) =>
+      Effect.sync(() => {
+        return (
+          {{ pluralCamelName }}.find(
+            ({{ singularCamelName }}) =>
+              {{ singularCamelName }}.id === input.{{ singularCamelName }}Id &&
+              {{ singularCamelName }}.organizationId === input.organizationId
+          ) ?? null
+        )
+      }),
+
+    list{{ pluralPascalName }}Effect: (input) =>
+      Effect.sync(() =>
+        {{ pluralCamelName }}.filter(
+          ({{ singularCamelName }}) => {{ singularCamelName }}.organizationId === input.organizationId
+        )
+      ),
+
+    update{{ singularPascalName }}Effect: (input) =>
+      Effect.sync(() => {
+        calls.update{{ singularPascalName }}.push({
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+          values: input.values,
+        })
+        const index = {{ pluralCamelName }}.findIndex(
           ({{ singularCamelName }}) =>
             {{ singularCamelName }}.id === input.{{ singularCamelName }}Id &&
             {{ singularCamelName }}.organizationId === input.organizationId
-        ) ?? null
-      )
-    },
+        )
 
-    async list{{ pluralPascalName }}(input) {
-      return {{ pluralCamelName }}.filter(
-        ({{ singularCamelName }}) => {{ singularCamelName }}.organizationId === input.organizationId
-      )
-    },
+        if (index === -1) {
+          return null
+        }
 
-    async update{{ singularPascalName }}(input) {
-      calls.update{{ singularPascalName }}.push({
-        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
-        values: input.values,
-      })
-      const index = {{ pluralCamelName }}.findIndex(
-        ({{ singularCamelName }}) =>
-          {{ singularCamelName }}.id === input.{{ singularCamelName }}Id &&
-          {{ singularCamelName }}.organizationId === input.organizationId
-      )
+        const current{{ singularPascalName }} = {{ pluralCamelName }}[index]
 
-      if (index === -1) {
-        return null
-      }
+        if (!current{{ singularPascalName }}) {
+          return null
+        }
 
-      const current{{ singularPascalName }} = {{ pluralCamelName }}[index]
+        const updated{{ singularPascalName }} = build{{ singularPascalName }}Record({
+          ...current{{ singularPascalName }},
+          ...input.values,
+          description:
+            input.values.description === undefined
+              ? current{{ singularPascalName }}.description
+              : input.values.description,
+        })
 
-      if (!current{{ singularPascalName }}) {
-        return null
-      }
+        {{ pluralCamelName }} = [
+          ...{{ pluralCamelName }}.slice(0, index),
+          updated{{ singularPascalName }},
+          ...{{ pluralCamelName }}.slice(index + 1),
+        ]
 
-      const updated{{ singularPascalName }} = build{{ singularPascalName }}Record({
-        ...current{{ singularPascalName }},
-        ...input.values,
-        description:
-          input.values.description === undefined
-            ? current{{ singularPascalName }}.description
-            : input.values.description,
-      })
-
-      {{ pluralCamelName }} = [
-        ...{{ pluralCamelName }}.slice(0, index),
-        updated{{ singularPascalName }},
-        ...{{ pluralCamelName }}.slice(index + 1),
-      ]
-
-      return updated{{ singularPascalName }}
-    },
+        return updated{{ singularPascalName }}
+      }),
   }
 
   return {

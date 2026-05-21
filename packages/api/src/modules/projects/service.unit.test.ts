@@ -1,9 +1,10 @@
-import { Result } from "better-result"
-import { describe, expect, it, vi } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { vi } from "vitest"
 
+import { ProjectEventPublishError, type ProjectServiceError } from "./errors.js"
 import type { ProjectEvents } from "./events.js"
-import { createProjectsService, type ProjectServiceResult } from "./service.js"
-import type { ProjectServiceError } from "./errors.js"
+import { createProjectsService, type ProjectServiceEffect } from "./service.js"
 import {
   buildProjectActorContext,
   buildProjectRecord,
@@ -18,276 +19,275 @@ const organizationActor = buildProjectActorContext()
 const userActor = buildProjectUserActorContext()
 
 describe("projects service", () => {
-  it("creates projects for the current organization", async () => {
-    const { calls, repository } = createInMemoryProjectRepository()
-    const events = createProjectEventsStub()
-    const service = createProjectsService({
-      events,
-      getRepository: () => repository,
-    })
+  it.effect("creates projects for the current organization", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const events = createProjectEventsStub()
+      const service = createProjectsService({
+        events,
+        getRepository: () => repository,
+      })
 
-    const project = unwrapProjectResult(
-      await service.createProject(organizationActor, {
+      const project = yield* service.createProjectEffect(organizationActor, {
         name: "Control Plane",
         organizationId: "org_123",
         slug: "control-plane",
       })
-    )
+      const createdProjectInput = calls.createProject[0]
 
-    expect(project).toEqual({
-      createdAt: now.toISOString(),
-      description: null,
-      id: calls.createProject[0]?.id,
-      name: "Control Plane",
-      organizationId: "org_123",
-      slug: "control-plane",
-      updatedAt: now.toISOString(),
-    })
-    expect(calls.createProject).toHaveLength(1)
-    expect(calls.createProject[0]).toEqual({
-      description: null,
-      id: expect.stringMatching(/^project_/),
-      name: "Control Plane",
-      organizationId: "org_123",
-      slug: "control-plane",
-    })
-    expect(project.updatedAt).toBe(now.toISOString())
-    expect(events.publishProjectCreated).toHaveBeenCalledWith({
-      projectId: project.id,
-    })
-  })
-
-  it("does not publish project.created when project creation is rejected", async () => {
-    const { calls, repository } = createInMemoryProjectRepository()
-    const events = createProjectEventsStub()
-    const service = createProjectsService({
-      events,
-      getRepository: () => repository,
-    })
-
-    await expectProjectError(
-      service.createProject(organizationActor, {
+      assert.ok(createdProjectInput)
+      assert.deepStrictEqual(project, {
+        createdAt: now.toISOString(),
+        description: null,
+        id: createdProjectInput.id,
         name: "Control Plane",
-        organizationId: "org_other",
+        organizationId: "org_123",
         slug: "control-plane",
-      }),
-      "ProjectOrganizationForbiddenError"
-    )
-    expect(calls.createProject).toHaveLength(0)
-    expect(events.publishProjectCreated).not.toHaveBeenCalled()
-  })
-
-  it("fails loudly when project.created publishing fails after persistence", async () => {
-    const { calls, repository } = createInMemoryProjectRepository()
-    const publishError = new Error("queue unavailable")
-    const events = {
-      publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(async () => {
-        throw publishError
-      }),
-    }
-    const service = createProjectsService({
-      events,
-      getRepository: () => repository,
-    })
-
-    await expect(
-      service.createProject(organizationActor, {
+        updatedAt: now.toISOString(),
+      })
+      expect(calls.createProject).toHaveLength(1)
+      expect(createdProjectInput).toEqual({
+        description: null,
+        id: expect.stringMatching(/^project_/),
         name: "Control Plane",
         organizationId: "org_123",
         slug: "control-plane",
       })
-    ).rejects.toBe(publishError)
-    expect(calls.createProject).toHaveLength(1)
-  })
-
-  it("lists only projects visible to the organization actor", async () => {
-    const { repository } = createInMemoryProjectRepository([
-      buildProjectRecord({
-        id: "project_1",
-        organizationId: "org_123",
-      }),
-      buildProjectRecord({
-        id: "project_2",
-        organizationId: "org_other",
-      }),
-    ])
-    const service = createProjectsService({
-      getRepository: () => repository,
+      expect(project.updatedAt).toBe(now.toISOString())
+      expect(events.publishProjectCreatedEffect).toHaveBeenCalledWith({
+        projectId: project.id,
+      })
     })
+  )
 
-    const result = unwrapProjectResult(await service.listProjects(organizationActor, {}))
+  it.effect("does not publish project.created when project creation is rejected", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const events = createProjectEventsStub()
+      const service = createProjectsService({
+        events,
+        getRepository: () => repository,
+      })
 
-    expect(result).toEqual({
-      projects: [
-        {
-          createdAt: now.toISOString(),
-          description: null,
-          id: "project_1",
+      yield* expectProjectError(
+        service.createProjectEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_other",
+          slug: "control-plane",
+        }),
+        "ProjectOrganizationForbiddenError"
+      )
+      expect(calls.createProject).toHaveLength(0)
+      expect(events.publishProjectCreatedEffect).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect("fails loudly when project.created publishing fails after persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const service = createProjectsService({
+        events: createProjectEventsStub({
+          publishProjectCreatedEffect: vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() =>
+            Effect.fail(new ProjectEventPublishError({ cause: new Error("queue unavailable") }))
+          ),
+        }),
+        getRepository: () => repository,
+      })
+
+      yield* expectProjectError(
+        service.createProjectEffect(organizationActor, {
           name: "Control Plane",
           organizationId: "org_123",
           slug: "control-plane",
-          updatedAt: now.toISOString(),
-        },
-      ],
-      total: 1,
+        }),
+        "ProjectEventPublishError"
+      )
+      expect(calls.createProject).toHaveLength(1)
     })
-  })
+  )
 
-  it("updates and deletes projects inside the actor organization", async () => {
-    const { repository } = createInMemoryProjectRepository([
-      buildProjectRecord({
-        id: "project_1",
-        organizationId: "org_123",
-      }),
-    ])
-    const service = createProjectsService({
-      getRepository: () => repository,
-    })
+  it.effect("lists only projects visible to the organization actor", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryProjectRepository([
+        buildProjectRecord({
+          id: "project_1",
+          organizationId: "org_123",
+        }),
+        buildProjectRecord({
+          id: "project_2",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = createProjectsService({
+        getRepository: () => repository,
+      })
 
-    expect(
-      unwrapProjectResult(
-        await service.updateProject(organizationActor, {
-          projectId: "project_1",
-          values: {
-            description: "Updated description.",
-            name: "Updated Project",
+      const result = yield* service.listProjectsEffect(organizationActor, {})
+
+      assert.deepStrictEqual(result, {
+        projects: [
+          {
+            createdAt: now.toISOString(),
+            description: null,
+            id: "project_1",
+            name: "Control Plane",
+            organizationId: "org_123",
+            slug: "control-plane",
+            updatedAt: now.toISOString(),
           },
-        })
-      )
-    ).toEqual({
-      createdAt: now.toISOString(),
-      description: "Updated description.",
-      id: "project_1",
-      name: "Updated Project",
-      organizationId: "org_123",
-      slug: "control-plane",
-      updatedAt: now.toISOString(),
+        ],
+        total: 1,
+      })
     })
+  )
 
-    expect(
-      unwrapProjectResult(
-        await service.deleteProject(organizationActor, {
-          projectId: "project_1",
-        })
-      )
-    ).toEqual({
-      deleted: true,
-      projectId: "project_1",
-    })
-  })
+  it.effect("updates and deletes projects inside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryProjectRepository([
+        buildProjectRecord({
+          id: "project_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createProjectsService({
+        getRepository: () => repository,
+      })
 
-  it("rejects empty project updates before persistence", async () => {
-    const { calls, repository } = createInMemoryProjectRepository([
-      buildProjectRecord({
-        id: "project_1",
-        organizationId: "org_123",
-      }),
-    ])
-    const service = createProjectsService({
-      getRepository: () => repository,
-    })
-
-    await expectProjectError(
-      service.updateProject(organizationActor, {
-        projectId: "project_1",
-        values: {},
-      }),
-      "ProjectUpdateEmptyError"
-    )
-    expect(calls.updateProject).toHaveLength(0)
-  })
-
-  it("fails closed for cross-organization access", async () => {
-    const { calls, repository } = createInMemoryProjectRepository()
-    const service = createProjectsService({
-      getRepository: () => repository,
-    })
-
-    await expectProjectError(
-      service.createProject(organizationActor, {
-        name: "Control Plane",
-        organizationId: "org_other",
-        slug: "control-plane",
-      }),
-      "ProjectOrganizationForbiddenError"
-    )
-    await expectProjectError(
-      service.listProjects(organizationActor, {
-        organizationId: "org_other",
-      }),
-      "ProjectOrganizationForbiddenError"
-    )
-    await expectProjectError(
-      service.getProject(userActor, {
-        projectId: "project_1",
-      }),
-      "ProjectOrganizationRequiredError"
-    )
-    expect(calls.createProject).toHaveLength(0)
-  })
-
-  it("returns not found when a project is outside the actor organization", async () => {
-    const { repository } = createInMemoryProjectRepository([
-      buildProjectRecord({
-        id: "project_1",
-        organizationId: "org_other",
-      }),
-    ])
-    const service = createProjectsService({
-      getRepository: () => repository,
-    })
-
-    await expectProjectError(
-      service.getProject(organizationActor, {
-        projectId: "project_1",
-      }),
-      "ProjectNotFoundError"
-    )
-    await expectProjectError(
-      service.updateProject(organizationActor, {
+      const updated = yield* service.updateProjectEffect(organizationActor, {
         projectId: "project_1",
         values: {
+          description: "Updated description.",
           name: "Updated Project",
         },
-      }),
-      "ProjectNotFoundError"
-    )
-    await expectProjectError(
-      service.deleteProject(organizationActor, {
+      })
+
+      assert.deepStrictEqual(updated, {
+        createdAt: now.toISOString(),
+        description: "Updated description.",
+        id: "project_1",
+        name: "Updated Project",
+        organizationId: "org_123",
+        slug: "control-plane",
+        updatedAt: now.toISOString(),
+      })
+
+      const deleted = yield* service.deleteProjectEffect(organizationActor, {
         projectId: "project_1",
-      }),
-      "ProjectNotFoundError"
-    )
-  })
+      })
+
+      assert.deepStrictEqual(deleted, {
+        deleted: true,
+        projectId: "project_1",
+      })
+    })
+  )
+
+  it.effect("rejects empty project updates before persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository([
+        buildProjectRecord({
+          id: "project_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createProjectsService({
+        getRepository: () => repository,
+      })
+
+      yield* expectProjectError(
+        service.updateProjectEffect(organizationActor, {
+          projectId: "project_1",
+          values: {},
+        }),
+        "ProjectUpdateEmptyError"
+      )
+      expect(calls.updateProject).toHaveLength(0)
+    })
+  )
+
+  it.effect("fails closed for cross-organization access", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const service = createProjectsService({
+        getRepository: () => repository,
+      })
+
+      yield* expectProjectError(
+        service.createProjectEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_other",
+          slug: "control-plane",
+        }),
+        "ProjectOrganizationForbiddenError"
+      )
+      yield* expectProjectError(
+        service.listProjectsEffect(organizationActor, {
+          organizationId: "org_other",
+        }),
+        "ProjectOrganizationForbiddenError"
+      )
+      yield* expectProjectError(
+        service.getProjectEffect(userActor, {
+          projectId: "project_1",
+        }),
+        "ProjectOrganizationRequiredError"
+      )
+      expect(calls.createProject).toHaveLength(0)
+    })
+  )
+
+  it.effect("returns not found when a project is outside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryProjectRepository([
+        buildProjectRecord({
+          id: "project_1",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = createProjectsService({
+        getRepository: () => repository,
+      })
+
+      yield* expectProjectError(
+        service.getProjectEffect(organizationActor, {
+          projectId: "project_1",
+        }),
+        "ProjectNotFoundError"
+      )
+      yield* expectProjectError(
+        service.updateProjectEffect(organizationActor, {
+          projectId: "project_1",
+          values: {
+            name: "Updated Project",
+          },
+        }),
+        "ProjectNotFoundError"
+      )
+      yield* expectProjectError(
+        service.deleteProjectEffect(organizationActor, {
+          projectId: "project_1",
+        }),
+        "ProjectNotFoundError"
+      )
+    })
+  )
 })
 
-function unwrapProjectResult<T>(result: ProjectServiceResult<T>): T {
-  expect(Result.isOk(result)).toBe(true)
-
-  if (!Result.isOk(result)) {
-    throw result.error
-  }
-
-  return result.value
-}
-
-async function expectProjectError(
-  promise: Promise<ProjectServiceResult<unknown>>,
+function expectProjectError(
+  effect: ProjectServiceEffect<unknown>,
   tag: ProjectServiceError["_tag"]
-): Promise<void> {
-  const result = await promise
+) {
+  return Effect.gen(function* () {
+    const error = yield* Effect.flip(effect)
 
-  expect(Result.isError(result)).toBe(true)
-
-  if (!Result.isError(result)) {
-    throw new Error(`Expected project service to return ${tag}.`)
-  }
-
-  expect(result.error._tag).toBe(tag)
+    assert.strictEqual(error._tag, tag)
+  })
 }
 
-function createProjectEventsStub(): ProjectEvents {
+function createProjectEventsStub(overrides: Partial<ProjectEvents> = {}): ProjectEvents {
   return {
-    publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(),
+    publishProjectCreatedEffect:
+      overrides.publishProjectCreatedEffect ??
+      vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() => Effect.void),
   }
 }

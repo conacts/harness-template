@@ -1,4 +1,4 @@
-import { Result } from "better-result"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "../../errors.js"
@@ -7,10 +7,11 @@ import {
   {{ singularPascalName }}NotFoundError,
   {{ singularPascalName }}OrganizationForbiddenError,
   {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}RepositoryError,
   {{ singularPascalName }}UpdateEmptyError,
   type {{ singularPascalName }}ServiceError,
 } from "./errors.js"
-import { to{{ singularPascalName }}ApiError, unwrap{{ singularPascalName }}Result } from "./route-errors.js"
+import { run{{ singularPascalName }}RouteEffect, to{{ singularPascalName }}ApiError } from "./route-errors.js"
 
 describe("{{ singularLabelName }} route errors", () => {
   it.each([
@@ -48,6 +49,18 @@ describe("{{ singularLabelName }} route errors", () => {
       tag: "{{ singularPascalName }}OrganizationRequiredError",
     },
     {
+      domainError: new {{ singularPascalName }}RepositoryError({
+        cause: new Error("database unavailable"),
+        operation: "list{{ pluralPascalName }}",
+      }),
+      expected: {
+        code: "{{ singularConstantName }}_REPOSITORY_FAILED",
+        message: "{{ singularTitleName }} repository operation failed: list{{ pluralPascalName }}.",
+        status: 500,
+      },
+      tag: "{{ singularPascalName }}RepositoryError",
+    },
+    {
       domainError: new {{ singularPascalName }}UpdateEmptyError(),
       expected: {
         code: "{{ singularConstantName }}_UPDATE_EMPTY",
@@ -73,21 +86,18 @@ describe("{{ singularLabelName }} route errors", () => {
     expect(apiError.status).toBe(expected.status)
   })
 
-  it("unwraps successful {{ singularLabelName }} service results", () => {
-    expect(unwrap{{ singularPascalName }}Result(Result.ok({ id: "{{ singularIdPrefix }}_123" }))).toEqual({
-      id: "{{ singularIdPrefix }}_123",
-    })
-  })
-
-  it("throws mapped API errors for failed {{ singularLabelName }} service results", () => {
-    expect(() =>
-      unwrap{{ singularPascalName }}Result(
-        Result.err(
+  it("rejects with mapped API errors when running {{ singularLabelName }} route effects", async () => {
+    await expect(
+      run{{ singularPascalName }}RouteEffect(
+        Effect.fail(
           new {{ singularPascalName }}NotFoundError({
             {{ singularCamelName }}Id: "{{ singularIdPrefix }}_123",
           })
         )
       )
-    ).toThrow(ApiError)
+    ).rejects.toMatchObject({
+      code: "{{ singularConstantName }}_NOT_FOUND",
+      status: 404,
+    })
   })
 })

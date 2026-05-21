@@ -76,29 +76,38 @@ first, then apply the improved pattern to other modules.
 Use `pnpm gen api-module --args name=<plural-module-name>` to scaffold this
 shape for a new app-owned domain. Add `singular=<singular-resource-name>` when
 the generator cannot derive the singular form cleanly. The generated repository
-boundary compiles but fails loudly until real Drizzle persistence is added; this
-keeps new modules obvious without pretending a database table already exists.
+boundary exposes Effect methods and fails loudly through a typed repository
+error until real Drizzle persistence is added; this keeps new modules obvious
+without pretending a database table already exists.
 
 The expected module shape is:
 
-- `errors.ts`: domain-specific errors used by service `Result` values.
+- `errors.ts`: domain-specific errors used by service Effects.
 - `route-errors.ts`: route-side translation from domain errors to API wire
   errors.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
 - `service.ts`: use cases, authorization checks, transactions, and typed
-  `Result` returns for expected domain failures.
+  Effect returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
+- `events.ts` and queue handlers when the module emits asynchronous internal
+  work. Keep this as a module-local seam like `projects`; do not publish queues
+  directly from route handlers.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
   helpers once setup starts repeating across tests.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.
 - `*.int.test.ts`: tests that require real harness resources.
 
 Services should not throw HTTP-shaped errors for expected domain failures. Keep
-domain errors in the module's `errors.ts`, return them as typed `Result` values
-from `service.ts`, and let `route-errors.ts` translate those errors into API
-wire responses for `routes.ts`. Infrastructure and programmer defects may still
-throw through the framework error handler.
+domain errors in the module's `errors.ts`, return them through typed Effect
+error channels from `service.ts`, and let `route-errors.ts` translate those
+errors into API wire responses for `routes.ts`. Infrastructure and programmer
+defects may still throw through the framework error handler.
+
+New app-owned domain modules should be Effect-first internally. Route code
+should call the `*Effect` service methods and run them through the module's
+route-error adapter. Keep Promise or throwing wrappers only at explicit
+framework, process, or compatibility boundaries.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

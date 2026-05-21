@@ -1,7 +1,10 @@
 import { createEnv } from "@t3-oss/env-core"
 import type { PollingQueueClientOptions, QueueClientOptions, VercelRegion } from "@vercel/queue"
+import { Effect } from "effect"
 import { z } from "zod"
 
+import { runSyncEffectOrThrow } from "./effect.js"
+import { QueueClientConfigError } from "./errors.js"
 import { queueTopicPrefixSchema } from "./topics.js"
 
 export type QueueRegion = VercelRegion
@@ -62,25 +65,38 @@ export function getQueueTopicPrefix(queuesEnv: QueuesEnv = env): string | undefi
 }
 
 export function getVercelQueueClientConfig(queuesEnv: QueuesEnv = env): QueueClientOptions {
-  return removeUndefinedValues({
-    deploymentId: queuesEnv.VERCEL_DEPLOYMENT_ID,
-    region: queuesEnv.VERCEL_REGION as QueueRegion | undefined,
-  })
+  const config: QueueClientOptions = {}
+
+  if (queuesEnv.VERCEL_DEPLOYMENT_ID) {
+    config.deploymentId = queuesEnv.VERCEL_DEPLOYMENT_ID
+  }
+
+  if (queuesEnv.VERCEL_REGION) {
+    config.region = queuesEnv.VERCEL_REGION
+  }
+
+  return config
 }
 
 export function getVercelPollingQueueClientConfig(
   queuesEnv: QueuesEnv = env
 ): PollingQueueClientOptions {
+  return runSyncEffectOrThrow(getVercelPollingQueueClientConfigEffect(queuesEnv))
+}
+
+export const getVercelPollingQueueClientConfigEffect = Effect.fn(
+  "queues.env.getVercelPollingQueueClientConfig"
+)(function* (queuesEnv: QueuesEnv = env) {
   if (!queuesEnv.VERCEL_REGION) {
-    throw new Error("VERCEL_REGION is required to create a polling Vercel Queue client.")
+    return yield* Effect.fail(
+      new QueueClientConfigError({
+        operation: "getVercelPollingQueueClientConfig",
+      })
+    )
   }
 
   return {
     ...getVercelQueueClientConfig(queuesEnv),
-    region: queuesEnv.VERCEL_REGION as QueueRegion,
+    region: queuesEnv.VERCEL_REGION,
   }
-}
-
-function removeUndefinedValues<T extends Record<string, unknown>>(value: T): T {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T
-}
+})

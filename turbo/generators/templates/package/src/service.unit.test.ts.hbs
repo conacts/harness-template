@@ -1,22 +1,18 @@
-import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
 
 import { create{{ pascalName }}Service } from "./service.js"
 
 describe("create{{ pascalName }}Service", () => {
-  it("returns a health result for the package", () => {
-    const service = create{{ pascalName }}Service()
-    const result = service.checkHealth()
+  it.effect("returns a health result for the package", () =>
+    Effect.gen(function* () {
+      const service = create{{ pascalName }}Service()
+      const result = yield* service.checkHealthEffect()
 
-    expect(Result.isOk(result)).toBe(true)
-
-    if (!Result.isOk(result)) {
-      throw new Error("Expected {{ pascalName }} health check to succeed.")
-    }
-
-    expect(result.value).toEqual({
-      ok: true,
-      packageName: "@repo/{{ name }}",
+      assert.deepStrictEqual(result, {
+        ok: true,
+        packageName: "@repo/{{ name }}",
+      })
     })
-  })
+  )
 })

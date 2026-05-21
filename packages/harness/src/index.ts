@@ -1,18 +1,22 @@
-export { defineHarnessConfig, loadHarnessConfig, resolveHarnessConfig } from "./config.js"
-export type { HarnessConfig, ResolvedHarnessConfig } from "./config.js"
-export { setupCodexConfig, setupCodexConfigOrThrow } from "./codex-setup.js"
-export type {
-  CodexSetupOperationResult,
-  CodexSetupOptions,
-  CodexSetupResult,
-} from "./codex-setup.js"
-export { resolveHarnessContext } from "./context.js"
+export {
+  defineHarnessConfig,
+  loadHarnessConfig,
+  loadHarnessConfigEffect,
+  resolveHarnessConfig,
+} from "./config.js"
+export type { HarnessConfig, HarnessConfigEffect, ResolvedHarnessConfig } from "./config.js"
+export { setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
+export type { CodexSetupEffect, CodexSetupOptions, CodexSetupResult } from "./codex-setup.js"
+export { resolveHarnessContext, resolveHarnessContextEffect } from "./context.js"
 export type { HarnessContext } from "./context.js"
+export { setupHarnessDatabase, setupHarnessDatabaseEffect } from "./database.js"
+export type { HarnessDatabaseSetupEffect, HarnessDatabaseSetupResult } from "./database.js"
 export {
   checkDrizzleMigrations,
   checkPostgresConnection,
   classifyPostgresError,
   createDoctorReport,
+  createDoctorReportEffect,
 } from "./doctor.js"
 export type {
   DirectServiceDoctorReport,
@@ -53,35 +57,47 @@ export type {
   HarnessServiceResources,
 } from "./resources.js"
 export {
-  assertLocalPostgresUrl,
+  assertLocalPostgresUrlEffect,
   assertLocalPostgresUrlOrThrow,
-  buildPostgresMcpCommand,
+  buildPostgresMcpCommandEffect,
   buildPostgresMcpCommandOrThrow,
-  runMcpCommand,
+  runMcpCommandEffect,
   runMcpCommandOrThrow,
 } from "./mcp.js"
 export type {
+  LocalPostgresUrlEffect,
   McpCommand,
+  McpProcessRunEffect,
   McpProcessResult,
-  McpProcessRunResult,
-  PostgresMcpCommandResult,
+  PostgresMcpCommandEffect,
 } from "./mcp.js"
 export {
   createHarnessRuntimeEnvRecord,
+  createHarnessRuntimeEnvEffect,
   createHarnessRuntimeEnv,
   createHarnessWorkspaceEnvRecord,
   readHarnessRuntimeEnv,
+  readHarnessRuntimeEnvEffect,
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
-export { writeHarnessRuntimeFiles, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
-export type { HarnessSetupOperationResult, HarnessSetupResult } from "./setup.js"
+export { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
+export type { HarnessSetupEffect, HarnessSetupResult } from "./setup.js"
 export {
   CodexExampleConfigMissingError,
   HarnessChildProcessError,
   HarnessCommandError,
+  HarnessConfigLoadError,
+  HarnessDoctorCheckError,
   HarnessFileSystemError,
+  HarnessContextResolveError,
+  HarnessPostgresError,
+  HarnessPostgresRemoteSetupUrlError,
+  HarnessPostgresSetupUrlInvalidError,
   HarnessProcessKillError,
+  HarnessRuntimeEnvIncompleteError,
+  HarnessRuntimeEnvInvalidError,
+  HarnessRuntimeEnvMissingError,
   HarnessUsageError,
   PostgresMcpDatabaseUrlInvalidError,
   PostgresMcpDatabaseUrlMissingError,
@@ -89,8 +105,12 @@ export {
 } from "./errors.js"
 export type {
   CleanupDevProcessesError,
+  HarnessConfigError,
   CodexSetupError,
+  HarnessDatabaseSetupError,
+  HarnessDoctorError,
   HarnessCliError,
+  HarnessRuntimeEnvError,
   HarnessSetupError,
   PostgresMcpError,
 } from "./errors.js"

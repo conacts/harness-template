@@ -1,12 +1,12 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
-export class {{ pascalName }}NotImplementedError extends TaggedError(
+export class {{ pascalName }}NotImplementedError extends Data.TaggedError(
   "{{ pascalName }}NotImplementedError"
 )<{
-  feature: string
-  message: string
-}>() {
-  constructor(args: { feature: string }) {
+  readonly feature: string
+  readonly message: string
+}> {
+  constructor(args: { readonly feature: string }) {
     super({
       ...args,
       message: `{{ pascalName }} has not implemented ${args.feature}.`,

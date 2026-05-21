@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
 
 import { createSystemService } from "./service.js"
 
@@ -28,6 +29,23 @@ describe("system service", () => {
       ok: true,
     })
   })
+
+  it.effect("returns readiness through the Effect API", () =>
+    Effect.gen(function* () {
+      const service = createSystemService({
+        checkDatabase: async () => ({ ok: true }),
+      })
+
+      const readiness = yield* service.getReadinessEffect()
+
+      assert.deepStrictEqual(readiness, {
+        database: {
+          ok: true,
+        },
+        ok: true,
+      })
+    })
+  )
 
   it("reports unavailable dependencies without throwing", async () => {
     const service = createSystemService({

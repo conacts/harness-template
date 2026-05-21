@@ -1,8 +1,12 @@
 export { createProjectRoutes } from "./routes.js"
-export { createDrizzleProjectRepository } from "./repository.js"
+export {
+  createDefaultProjectRepositoryEffect,
+  createDrizzleProjectRepository,
+} from "./repository.js"
 export {
   createNoopProjectEvents,
   createQueueProjectEvents,
+  publishProjectCreatedQueueEventEffect,
   publishProjectCreatedQueueEvent,
 } from "./events.js"
 export { createProjectsService } from "./service.js"
@@ -12,9 +16,18 @@ export {
   projectCreatedQueuePayloadSchema,
 } from "./queues.js"
 export {
+  createProjectEventsLayer,
+  createProjectsDependenciesLayer,
+  createProjectsRepositoryProviderLayer,
+  ProjectEventsService,
+  ProjectsRepositoryProvider,
+} from "./dependencies.js"
+export {
+  ProjectEventPublishError,
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
   ProjectOrganizationRequiredError,
+  ProjectRepositoryError,
   ProjectUpdateEmptyError,
 } from "./errors.js"
 export type { ProjectServiceError } from "./errors.js"
@@ -36,8 +49,14 @@ export type {
 } from "./repository.js"
 export type { ProjectCreatedEventInput, ProjectEvents } from "./events.js"
 export type {
+  CreateProjectEventsLayerOptions,
+  CreateProjectsDependenciesLayerOptions,
+  CreateProjectsRepositoryProviderLayerOptions,
+  ProjectRepositoryResolver,
+} from "./dependencies.js"
+export type {
   CreateProjectsServiceOptions,
-  ProjectServiceResult,
+  ProjectServiceEffect,
   ProjectsService,
 } from "./service.js"
 export type {

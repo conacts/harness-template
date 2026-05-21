@@ -187,6 +187,8 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         answers.name = name
         answers.workflowCamelName = toCamelCase(symbolName || name)
         answers.workflowPascalName = toPascalCase(symbolName || name)
+        answers.workflowLabelName = (symbolName || name).replaceAll("-", " ")
+        answers.workflowTitleName = toTitleCase(symbolName || name)
 
         return `Configured workflow module ${name}`
       },
@@ -239,14 +241,14 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/workflows/src/service.ts",
         pattern: /\/\/ Generator insertion point: workflow starter factories\./,
         template:
-          "...create{{ workflowPascalName }}WorkflowStarter(),\n    // Generator insertion point: workflow starter factories.",
+          "...create{{ workflowPascalName }}WorkflowStarter(options),\n    // Generator insertion point: workflow starter factories.",
       },
       {
         type: "modify",
         path: "packages/workflows/src/service.unit.test.ts",
         pattern: /\/\/ Generator insertion point: workflow starter expectations\./,
         template:
-          "start{{ workflowPascalName }}: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
+          "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
       },
     ],
   })
@@ -325,6 +327,11 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       },
       {
         type: "add",
+        path: "packages/api/src/modules/{{ name }}/dependencies.ts",
+        templateFile: "templates/api-module/dependencies.ts.hbs",
+      },
+      {
+        type: "add",
         path: "packages/api/src/modules/{{ name }}/service.ts",
         templateFile: "templates/api-module/service.ts.hbs",
       },
@@ -378,14 +385,14 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/errors.ts",
         pattern: /\/\/ Generator insertion point: API error codes\./,
         template:
-          '"{{ singularConstantName }}_NOT_FOUND",\n  "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ singularConstantName }}_ORGANIZATION_REQUIRED",\n  "{{ singularConstantName }}_UPDATE_EMPTY",\n  // Generator insertion point: API error codes.',
+          '"{{ singularConstantName }}_NOT_FOUND",\n  "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ singularConstantName }}_ORGANIZATION_REQUIRED",\n  "{{ singularConstantName }}_REPOSITORY_FAILED",\n  "{{ singularConstantName }}_UPDATE_EMPTY",\n  // Generator insertion point: API error codes.',
       },
       {
         type: "modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module imports\./,
         template:
-          'import { create{{ singularPascalName }}Routes, type {{ pluralPascalName }}Service } from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
+          'import {\n  create{{ singularPascalName }}Routes,\n  type {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
       },
       {
         type: "modify",
@@ -406,14 +413,14 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module exports\./,
         template:
-          'export {\n  createDefault{{ singularPascalName }}Repository,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
+          'export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ pluralPascalName }}DependenciesLayer,\n  create{{ pluralPascalName }}RepositoryProviderLayer,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
       },
       {
         type: "modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module type exports\./,
         template:
-          'export type {\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
+          'export type {\n  Create{{ pluralPascalName }}DependenciesLayerOptions,\n  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}RepositoryResolver,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
       },
     ],
   })

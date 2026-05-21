@@ -1,6 +1,11 @@
 import type { NextConfig } from "next"
 
-export const defaultTranspilePackages = ["@repo/analytics", "@repo/seo", "@repo/ui"] as const
+export const defaultTranspilePackages = [
+  "@repo/analytics",
+  "@repo/feature-flags",
+  "@repo/seo",
+  "@repo/ui",
+] as const
 
 export type CreateNextConfigOptions = {
   readonly rewrites?: NextConfig["rewrites"]

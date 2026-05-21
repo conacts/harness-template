@@ -16,8 +16,8 @@ shape decisions in the route layer and reusable API wire helpers in
 `packages/api`.
 
 Services are use-case boundaries. Services coordinate authorization, repository
-calls, transactions, and domain rules. Expected failures should be returned as
-typed `Result` values.
+calls, transactions, and domain rules. Expected failures should be typed and
+returned through the package's chosen internal model.
 
 Repositories are persistence adapters. They should know Drizzle and database
 shape, but they should not own transport policy or framework response codes.
@@ -42,9 +42,17 @@ Keep domain and package-specific errors co-located with their owner:
 - Do not create a shared error package until duplication proves a small shared
   primitive is needed.
 
-Use `better-result` for expected failures inside the typed core. Unsuffixed
-functions should return `Result` when a caller can reasonably handle failure.
-Throwing compatibility helpers must use the `...OrThrow` suffix.
+Effect is the preferred model for expected failures inside typed internals when
+the code involves IO, dependencies, resource ownership, concurrency, retries,
+scheduling, or deterministic tests. Do not introduce a separate Result library
+for new internals unless a public API intentionally needs that plain-value
+contract and the reason is documented.
+
+Unsuffixed functions should use the package's typed error model when a caller
+can reasonably handle failure. In Effect-backed packages, unsuffixed internal
+operations should return Effects. Plain Promise or throwing wrappers are
+adapters and must make that boundary explicit. Throwing compatibility helpers
+must use the `...OrThrow` suffix.
 
 Throw only at framework seams, compatibility wrappers, or hard programmer
 invariants. Prefer returning typed errors everywhere else.
@@ -58,13 +66,24 @@ service file, Vitest configs, and scalable testing folders. Domain-specific code
 can replace the starter service, but keep the same package shape unless there is
 a documented reason to diverge.
 
+Provider shell packages are the main exception. If a new package only owns env
+validation, constants, templates, SDK client factories, or direct SDK
+re-exports, keep it plain and remove the generated starter service, Effect
+dependency, and `@effect/vitest` dependency until the package owns real provider
+behavior. See `docs/harness/provider-services.md` for the provider operation
+trigger rule.
+
 Use `pnpm gen workflow-module` for interactive workflow module creation or
 `pnpm gen workflow-module --args name=<workflow-name>` for non-interactive
 agent work. The workflow module generator creates the module-local schema,
 workflow, starter service, and unit tests, then wires the module into the
-`packages/workflows` starter composition. Generated workflows are starter
-contracts, not finished product behavior; replace the stub steps with
-domain-specific work before calling them from API routes or cron handlers.
+`packages/workflows` starter composition. Generated workflow modules should use
+Effect for step internals, typed workflow validation/start failures, and
+`@effect/vitest` tests. See `docs/harness/workflows.md` for the workflow
+dependency standard. Generated workflows are starter contracts, not finished
+product behavior; replace the stub steps with domain-specific work before
+calling them from API routes or cron handlers. Do not add module-local workflow
+services or layers until a step owns real IO.
 
 Use `pnpm gen api-module` for interactive API domain creation or
 `pnpm gen api-module --args name=<plural-module-name>` for non-interactive
@@ -73,4 +92,47 @@ be derived cleanly from the plural module name. The API module generator creates
 the projects-style module shape, wires the route into `createApiApp`, exports
 the module from `packages/api`, and inserts the module's API error codes into
 the shared wire-error union. Generated repositories intentionally fail loudly
-until replaced with domain-specific Drizzle persistence.
+through typed Effect errors until replaced with domain-specific Drizzle
+persistence.
+
+Generators should teach the current standard. If the hand-written reference
+module moves to Effect-backed internals, generator output must move with it
+before the old style spreads into new packages.
+
+## Workspace Command Contract
+
+Run `pnpm workspace:check` after changing package scripts, Turbo tasks, or
+generators. The check keeps the command surface deterministic without forcing
+fake scripts into thin workspaces:
+
+- every app and package must expose `clean`, `format`, and `format:check`;
+- workspaces with `tsconfig.json` must expose `typecheck`;
+- workspaces with `tsconfig.build.json` must expose `build`;
+- workspaces with Vitest configs or test files must expose the standard test
+  scripts;
+- `turbo.json` must define every shared workspace task the repo expects Turbo
+  to orchestrate.
+
+Thin config/tooling workspaces may stay intentionally smaller when their files
+do not trigger those requirements.
+
+## Directory-Local Agent Rules
+
+Use nested `AGENTS.md` files for directories where a wrong change can easily
+violate the template's architecture. Keep them short and focused on local
+boundaries: what belongs there, what must stay elsewhere, and which commands
+prove the change.
+
+Current high-risk areas with local rules:
+
+- `apps/api` for the thin API runtime shell.
+- `apps/cli` for API-first operator commands.
+- `packages/api` for Hono app construction and domain modules.
+- `packages/auth` for Better Auth, API keys, and auth policy.
+- `packages/db` for schema, migrations, and DB testing helpers.
+- `packages/harness` for worktree runtime behavior.
+- `packages/queues` for Vercel Queues provider helpers.
+- `packages/workflows` for Vercel Workflow modules.
+
+When a new package becomes a durable boundary, add a local `AGENTS.md` in the
+same change that establishes the boundary.

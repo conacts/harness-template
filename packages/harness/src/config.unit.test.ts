@@ -1,6 +1,13 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
 import { describe, expect, it } from "vitest"
 
-import { resolveHarnessConfig } from "./config.js"
+import { Effect } from "effect"
+
+import { loadHarnessConfigEffect, resolveHarnessConfig } from "./config.js"
+import { HarnessConfigLoadError } from "./errors.js"
 
 describe("resolveHarnessConfig", () => {
   it("fails loudly when service names collide after normalization", () => {
@@ -39,5 +46,33 @@ describe("resolveHarnessConfig", () => {
         },
       })
     ).toThrow(/postgres\.baseUrlEnvVar must be a valid environment variable name/)
+  })
+
+  it("loads config through an Effect boundary", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-config-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', api: { name: 'backend' } };\n"
+    )
+
+    const config = await Effect.runPromise(loadHarnessConfigEffect({ cwd: repoRoot }))
+
+    expect(config).toMatchObject({
+      api: {
+        name: "backend",
+      },
+      projectName: "example",
+    })
+  })
+
+  it("wraps invalid config modules in a typed Effect failure", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-config-"))
+    fs.writeFileSync(path.join(repoRoot, "harness.config.ts"), "export default 'invalid';\n")
+
+    const loadingConfig = Effect.runPromise(loadHarnessConfigEffect({ cwd: repoRoot }))
+
+    await expect(loadingConfig).rejects.toBeInstanceOf(HarnessConfigLoadError)
+    await expect(loadingConfig).rejects.toThrow("Loading harness config failed.")
+    await expect(loadingConfig).rejects.toThrow("Harness config default export must be an object")
   })
 })

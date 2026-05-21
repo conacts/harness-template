@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**", "scrap/**"],
+  "ignore": [".agents/**", ".repos/**"],
   "ignoreBinaries": ["harness", "tsx", "vercel"],
   "ignoreWorkspaces": ["packages/typescript-config"],
   "workspaces": {
@@ -63,6 +63,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/feature-flags": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "packages/payments": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
@@ -76,7 +80,7 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/storage": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/workflows": {

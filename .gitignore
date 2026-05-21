@@ -53,5 +53,8 @@ npm-debug.log*
 *.pem
 
 # Throwaway reference clones and experiments
-/scrap/*
-!/scrap/README.md
+/.repos/*
+!/.repos/README.md
+
+# Temporary planning notes distilled into durable docs before commit
+docs/threads/
