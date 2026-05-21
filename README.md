@@ -29,6 +29,8 @@ debug in parallel without sharing mutable application state.
 - `packages/feature-flags`: Vercel Flags definitions, access helpers, and
   toolbar wiring.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/logger`: evlog-backed structured operational logging helpers,
+  local drains, and framework adapters.
 - `packages/next-config`: shared Next.js configuration defaults.
 - `packages/observability`: repository stance for Vercel Observability.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
@@ -46,7 +48,9 @@ debug in parallel without sharing mutable application state.
 - `.oxlintrc.json`: root Oxlint configuration.
 - `lefthook.yml`: local git hook configuration.
 - `lint-staged.config.mjs`: staged-file formatting configuration.
-- `.agents/skills`: repository-pinned agent skills.
+- `skills-lock.json`: repository-pinned agent skill manifest. Restore installed
+  skill files with `pnpm skills:install`; `.agents/skills/` is generated local
+  state.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions. Start with `docs/harness/harness-quality.md` when evaluating
   whether the template is agent-ready.
@@ -60,6 +64,7 @@ debug in parallel without sharing mutable application state.
 
 ```bash
 pnpm install
+pnpm skills:install
 cp .env.example .env.local
 pnpm codex:setup
 pnpm runtime:setup
@@ -83,6 +88,8 @@ pnpm db:migrate
 pnpm db:studio
 pnpm lint
 pnpm knip
+pnpm logs
+pnpm logs:errors
 pnpm openapi:generate
 pnpm openapi:check
 pnpm gen

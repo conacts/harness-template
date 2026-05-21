@@ -157,7 +157,6 @@ describe("requireApiKey", () => {
   })
 
   it("fails loudly when actor context is read without API key middleware", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
     const app = new Hono<{ Variables: ApiAuthVariables }>()
 
     app.onError(errorHandler)
@@ -170,12 +169,5 @@ describe("requireApiKey", () => {
       error: "Internal server error",
     })
     expect(response.status).toBe(500)
-    expect(consoleError).toHaveBeenCalledWith(
-      "Unhandled API error:",
-      {
-        requestId: null,
-      },
-      expect.any(Error)
-    )
   })
 })

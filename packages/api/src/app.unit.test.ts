@@ -1,9 +1,10 @@
 import type { ApiActorContext } from "@repo/auth"
+import { createLoggerEnv, type DrainContext } from "@repo/logger"
 import type { WorkspaceRecord, WorkspacesService } from "@repo/workspaces"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
-import { createApiApp } from "./app.js"
+import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
 import { WorkspaceNotFoundError, type WorkspaceResponse } from "./modules/workspaces/index.js"
@@ -60,14 +61,89 @@ const documentResponse = {
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
     expect(() =>
-      createApiApp({
+      createApiTestApp({
         checkDatabase: async () => ({ ok: true }),
       })
     ).not.toThrow()
   })
 
+  it("emits structured request logs at the Hono app boundary", async () => {
+    const drainEvents: DrainContext[] = []
+    const app = createApiTestApp({
+      logger: {
+        drain: (context) => {
+          drainEvents.push(context)
+        },
+        env: createSilentTestLoggerEnv(),
+        serviceName: "api-test",
+      },
+    })
+    const response = await app.request("/health", {
+      headers: {
+        "x-request-id": "req_log",
+      },
+    })
+
+    expect(response.status).toBe(200)
+    expect(drainEvents).toHaveLength(1)
+    expect(drainEvents[0]?.event).toMatchObject({
+      api: {
+        path: "/health",
+        requestId: "req_log",
+      },
+      environment: "test",
+      path: "/health",
+      requestId: "req_log",
+      service: "api-test",
+      status: 200,
+    })
+  })
+
+  it("captures unexpected API errors in the request log without leaking the thrown message", async () => {
+    const drainEvents: DrainContext[] = []
+    const app = createApiTestApp({
+      logger: {
+        drain: (context) => {
+          drainEvents.push(context)
+        },
+        env: createSilentTestLoggerEnv(),
+        serviceName: "api-test",
+      },
+    })
+
+    app.get("/boom", () => {
+      throw new Error("Database password should not leak.")
+    })
+
+    const response = await app.request("/boom", {
+      headers: {
+        "x-request-id": "req_error",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      error: "Internal server error",
+    })
+    expect(response.status).toBe(500)
+    expect(drainEvents).toHaveLength(1)
+    expect(drainEvents[0]?.event).toMatchObject({
+      api: {
+        path: "/boom",
+        requestId: "req_error",
+      },
+      apiErrorCode: "INTERNAL_SERVER_ERROR",
+      environment: "test",
+      path: "/boom",
+      requestId: "req_error",
+      service: "api-test",
+      status: 500,
+    })
+    expect(JSON.stringify(drainEvents[0]?.event)).not.toContain("Database password")
+  })
+
   it("mounts the Better Auth handler under the auth base path", async () => {
-    const app = createApiApp({
+    const app = createApiTestApp({
       authRequestHandler: (request) =>
         Response.json({
           method: request.method,
@@ -85,7 +161,7 @@ describe("api app", () => {
 
   it("routes workspace requests through API key auth and the injected service", async () => {
     const workspacesService = createWorkspacesServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       workspacesService,
       verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
     })
@@ -126,7 +202,7 @@ describe("api app", () => {
 
   it("mounts document routes through API key auth and the injected service", async () => {
     const documentsService = createDocumentsServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       documentsService,
       verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
     })
@@ -152,7 +228,7 @@ describe("api app", () => {
 
   it("rejects workspace writes without write permissions", async () => {
     const workspacesService = createWorkspacesServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       workspacesService,
       verifyApiKey: async () => ({
         ...workspaceActor,
@@ -188,7 +264,7 @@ describe("api app", () => {
         Effect.fail(new WorkspaceNotFoundError({ workspaceId: "workspace_missing" }))
       ),
     })
-    const app = createApiApp({
+    const app = createApiTestApp({
       workspacesService,
       verifyApiKey: async () => workspaceActor,
     })
@@ -207,7 +283,7 @@ describe("api app", () => {
 
   it("rejects empty workspace update requests before service dispatch", async () => {
     const workspacesService = createWorkspacesServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       workspacesService,
       verifyApiKey: async () => workspaceActor,
     })
@@ -235,7 +311,7 @@ describe("api app", () => {
   })
 
   it("returns JSON for missing routes", async () => {
-    const app = createApiApp()
+    const app = createApiTestApp()
     const response = await app.request("/missing")
 
     await expect(response.json()).resolves.toEqual({
@@ -246,7 +322,7 @@ describe("api app", () => {
   })
 
   it("exposes an OpenAPI document", async () => {
-    const app = createApiApp()
+    const app = createApiTestApp()
     const response = await app.request("/openapi.json")
     const document = await response.json()
 
@@ -313,6 +389,21 @@ describe("api app", () => {
     ])
   })
 })
+
+function createApiTestApp(options: CreateApiAppOptions = {}) {
+  return createApiApp({
+    logger: false,
+    ...options,
+  })
+}
+
+function createSilentTestLoggerEnv() {
+  return createLoggerEnv({
+    LOGGER_DRAIN: "none",
+    LOGGER_ENVIRONMENT: "test",
+    LOGGER_SERVICE_NAME: "api-test",
+  })
+}
 
 function createWorkspacesServiceStub(
   overrides: Partial<WorkspacesService> = {}

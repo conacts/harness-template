@@ -49,6 +49,9 @@ and resource derivation continue to come from the path or explicit
   connectivity, app, browser, and auth readiness.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
+- `pnpm logs`: print recent structured evlog events from `.evlog/logs`.
+- `pnpm logs:errors`: print recent error-like structured evlog events from
+  `.evlog/logs`.
 - `pnpm start`: build, then start the API and web app on deterministic direct
   ports without d3k, portless, or Studio.
 - `pnpm verify`: run database setup plus the default verification path.
@@ -76,7 +79,9 @@ are already listening without requiring dev servers to be running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, React Email preview, and Studio
-through portless without the d3k wrapper.
+through portless without the d3k wrapper. Local dev commands enable the evlog
+filesystem drain and write structured events to the repository root
+`.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same services on deterministic direct loopback
 ports for fallback diagnostics.
 

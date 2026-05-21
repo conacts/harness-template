@@ -37,6 +37,9 @@ Use T3 Env for typed environment variable contracts.
 - `packages/feature-flags/src/keys.ts` validates optional Vercel Toolbar /
   Flags Explorer configuration before enabling the toolbar or discovery
   endpoint.
+- `packages/logger/src/env.ts` validates optional structured logging
+  configuration before logger initialization or local filesystem drains are
+  created.
 - `packages/deployment/src/vercel.ts` owns Vercel system-env URL resolution and
   is the only package that should coerce Vercel hostnames into HTTPS origins.
 - `packages/payments/src/env.ts` validates optional Stripe configuration before
@@ -52,6 +55,13 @@ Use T3 Env for typed environment variable contracts.
 - `.env.example` documents machine-local root harness/bootstrap overrides only.
   Copy it to `.env.local` before first setup when a machine needs non-default
   harness values.
+- Root logger overrides in `.env.example` affect local agent diagnostics only.
+  Root dev scripts already default to `.evlog/logs`; most developers should not
+  need to set them.
+- `POSTHOG_LOGS_API_KEY` and `POSTHOG_LOGS_HOST` are optional server-side
+  operational log-drain values for server processes that set
+  `LOGGER_DRAIN=posthog`. They are separate from product analytics
+  `NEXT_PUBLIC_POSTHOG_*` values.
 - Every app under `apps/*` should keep an `.env.example` file, even when that
   file only states that the app has no hand-authored variables yet. This mirrors
   the Next Forge convention that deployable apps are the obvious place to look

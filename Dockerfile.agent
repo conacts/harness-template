@@ -9,6 +9,7 @@ FROM node:24.15.0-bookworm-slim AS harness-machine
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG CODEX_CLI_VERSION=0.132.0
+ARG SKILLS_CLI_VERSION=1.5.7
 ARG VERCEL_CLI_VERSION=54.2.0
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -46,12 +47,16 @@ RUN install -d -m 0755 /etc/apt/keyrings \
 
 RUN corepack enable \
   && corepack prepare pnpm@10.33.4 --activate \
-  && npm install -g "@openai/codex@${CODEX_CLI_VERSION}" "vercel@${VERCEL_CLI_VERSION}"
+  && npm install -g \
+    "@openai/codex@${CODEX_CLI_VERSION}" \
+    "skills@${SKILLS_CLI_VERSION}" \
+    "vercel@${VERCEL_CLI_VERSION}"
 
 RUN node --version \
   && pnpm --version \
   && git --version \
   && gh --version \
+  && skills --version \
   && psql --version
 
 WORKDIR /workspace

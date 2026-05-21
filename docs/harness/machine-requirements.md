@@ -10,6 +10,7 @@ tools automatically.
 - Node.js 24.x
 - Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
+- Skills CLI (`skills`) for restoring repo-pinned agent skills
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
 - Portless can be installed from this repo's dev dependency, but `pnpm dev`
@@ -38,14 +39,15 @@ docker run --rm -it -v "$PWD:/workspace" -w /workspace harness-template-agent
 ```
 
 The image pins Node.js 24.15.0, pnpm 10.33.4 through Corepack, Codex CLI
-0.132.0, and Vercel CLI 54.2.0. It also includes Git, GitHub CLI, `psql`, and
-common native build tools.
+0.132.0, Skills CLI 1.5.7, and Vercel CLI 54.2.0. It also includes Git, GitHub
+CLI, `psql`, and common native build tools.
 
 The image intentionally does not start Postgres, portless, d3k, browsers, or
 provider emulators. Use the normal host workflow for those:
 
 ```bash
 pnpm runtime:setup
+pnpm skills:install
 pnpm db:setup
 pnpm run doctor
 pnpm dev
@@ -62,6 +64,8 @@ container-compatible path.
 
 - Codex CLI (`npm i -g @openai/codex`) or another coding agent that can run
   shell commands in the repo
+- Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
+  `npx`
 - agent-browser (`brew install agent-browser`) for d3k crawl and browser
   verification workflows
 - Linear MCP server or equivalent Linear connector for product work

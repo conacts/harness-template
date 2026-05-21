@@ -37,6 +37,13 @@ All API errors must return JSON. Use the shared error handler in
 `packages/api/src/middleware/error-handler.ts` rather than returning redirects
 or framework-generated HTML errors.
 
+API request logging is installed once in `createApiApp` through
+`packages/api/src/middleware/request-logging.ts`. Keep domain services
+logger-free. Routes and services should return typed failures; the Hono app
+boundary records request-level logs, request ids, path, status, service, and
+environment context. Unexpected framework errors should enrich the request log
+instead of writing ad hoc `console.error` calls.
+
 API error responses use the shared `ErrorResponse` shape:
 
 ```json

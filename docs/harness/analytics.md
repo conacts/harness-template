@@ -3,6 +3,11 @@
 The analytics package follows the Next Forge pattern while keeping env contracts
 in `env.ts`.
 
+Analytics is for product usage signals. Structured operational logs belong in
+`packages/logger`; durable lifecycle history belongs in `packages/audit`.
+PostHog can receive both product analytics and operational logs, but this repo
+keeps those contracts separate.
+
 ## Package
 
 - `@repo/analytics` exports the browser PostHog singleton as `analytics`.
@@ -55,3 +60,7 @@ server-side capture work that must be flushed before process exit.
 
 Do not add a private PostHog admin API key until the API app has a concrete
 PostHog admin API workflow. Normal capture only needs the project token.
+
+Operational logging uses `POSTHOG_LOGS_API_KEY` and `POSTHOG_LOGS_HOST` through
+`packages/logger`. Do not read those variables in `packages/analytics`, and do
+not use `NEXT_PUBLIC_POSTHOG_*` values as logger drain configuration.

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest"
 import { Effect } from "effect"
 
-import { createApiApp } from "../../app.js"
+import { createApiApp, type CreateApiAppOptions } from "../../app.js"
 
 import type { CronService, OrganizationDigestWorkflowStarter } from "./service.js"
 
 describe("cron routes", () => {
   it("rejects requests without the cron secret bearer token", async () => {
     const service = createCronServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       cronSecret: "cron_secret_123",
       cronService: service,
     })
@@ -25,7 +25,7 @@ describe("cron routes", () => {
 
   it("rejects requests with the wrong cron secret bearer token", async () => {
     const service = createCronServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       cronSecret: "cron_secret_123",
       cronService: service,
     })
@@ -46,7 +46,7 @@ describe("cron routes", () => {
 
   it("fails loudly when the cron secret is not configured", async () => {
     const service = createCronServiceStub()
-    const app = createApiApp({
+    const app = createApiTestApp({
       cronService: service,
     })
 
@@ -65,7 +65,7 @@ describe("cron routes", () => {
   })
 
   it("fails loudly when the workflow starter is not configured", async () => {
-    const app = createApiApp({
+    const app = createApiTestApp({
       cronSecret: "cron_secret_123",
     })
 
@@ -90,7 +90,7 @@ describe("cron routes", () => {
         })
       ),
     }
-    const app = createApiApp({
+    const app = createApiTestApp({
       cronSecret: "cron_secret_123",
       workflows,
     })
@@ -115,6 +115,13 @@ describe("cron routes", () => {
     })
   })
 })
+
+function createApiTestApp(options: CreateApiAppOptions = {}) {
+  return createApiApp({
+    logger: false,
+    ...options,
+  })
+}
 
 function createCronServiceStub(): CronService {
   const triggerOrganizationDigest = vi.fn<CronService["triggerOrganizationDigest"]>(async () => ({

@@ -1,0 +1,88 @@
+{
+  "name": "@repo/logger",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./config": {
+      "production": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "types": "./src/config.ts",
+      "default": "./src/config.ts"
+    },
+    "./drains": {
+      "production": {
+        "types": "./dist/drains.d.ts",
+        "default": "./dist/drains.js"
+      },
+      "types": "./src/drains.ts",
+      "default": "./src/drains.ts"
+    },
+    "./env": {
+      "production": {
+        "types": "./dist/env.d.ts",
+        "default": "./dist/env.js"
+      },
+      "types": "./src/env.ts",
+      "default": "./src/env.ts"
+    },
+    "./hono": {
+      "production": {
+        "types": "./dist/hono.d.ts",
+        "default": "./dist/hono.js"
+      },
+      "types": "./src/hono.ts",
+      "default": "./src/hono.ts"
+    },
+    "./standalone": {
+      "production": {
+        "types": "./dist/standalone.d.ts",
+        "default": "./dist/standalone.js"
+      },
+      "types": "./src/standalone.ts",
+      "default": "./src/standalone.ts"
+    }
+  },
+  "dependencies": {
+    "@t3-oss/env-core": "^0.13.11",
+    "evlog": "^2.17.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.9.0",
+    "hono": "^4.12.21",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  },
+  "peerDependencies": {
+    "hono": "^4.12.21"
+  },
+  "peerDependenciesMeta": {
+    "hono": {
+      "optional": true
+    }
+  }
+}

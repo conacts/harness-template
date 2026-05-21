@@ -1,9 +1,15 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { requestId } from "hono/request-id"
+import type { RequestIdVariables } from "hono/request-id"
 import { secureHeaders } from "hono/secure-headers"
 
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
-import type { ApiKeyVerifier } from "./middleware/api-key-auth.js"
+import type { ApiAuthVariables, ApiKeyVerifier } from "./middleware/api-key-auth.js"
+import {
+  createApiRequestLoggingMiddleware,
+  type ApiLoggerVariables,
+  type ApiRequestLoggingOptions,
+} from "./middleware/request-logging.js"
 import { validationErrorHook } from "./middleware/validation.js"
 import {
   createCronRoutes,
@@ -23,6 +29,7 @@ import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.
 export type { ReadinessCheck } from "./modules/system/index.js"
 
 export type AuthRequestHandler = (request: Request) => Promise<Response> | Response
+export type ApiAppVariables = ApiAuthVariables & ApiLoggerVariables & RequestIdVariables
 
 export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
@@ -31,6 +38,7 @@ export type CreateApiAppOptions = {
   cronService?: CronService
   documentsService?: DocumentsApiService
   workflows?: OrganizationDigestWorkflowStarter
+  logger?: false | ApiRequestLoggingOptions
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
   // Generator insertion point: API module options.
@@ -54,12 +62,15 @@ async function defaultVerifyApiKey(
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
-  const app = new OpenAPIHono({
+  const app = new OpenAPIHono<{ Variables: ApiAppVariables }>({
     defaultHook: validationErrorHook,
   })
 
   app.use("*", requestId())
   app.use("*", secureHeaders())
+  if (options.logger !== false) {
+    app.use("*", createApiRequestLoggingMiddleware(options.logger))
+  }
   app.onError(errorHandler)
   app.notFound(notFoundHandler)
 

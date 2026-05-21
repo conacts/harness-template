@@ -59,6 +59,9 @@ worktree.
 | `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
 | `NEXT_PUBLIC_POSTHOG_PROXY_PATH`        | Web app                | `apps/web/.env.example` | Optional web reverse-proxy path for browser capture.                          |
+| `LOGGER_DRAIN`                          | Server app/process     | app `.env.example`      | Optional operational logger drain. Use `fs` locally and `posthog` only when a server process should ship logs. |
+| `POSTHOG_LOGS_API_KEY`                  | Server app/process     | `apps/api/.env.example` | Optional server-side PostHog project API key for Logs. Required only when `LOGGER_DRAIN=posthog`; must start with `phc_`. |
+| `POSTHOG_LOGS_HOST`                     | Server app/process     | `apps/api/.env.example` | Optional explicit PostHog Logs ingest host. Defaults to `https://us.i.posthog.com`. |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                | `apps/web/.env.example` | Optional Google Analytics integration.                                        |
 | `FLAGS_SECRET`                          | Web/API apps           | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
 | `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |

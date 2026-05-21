@@ -22,6 +22,7 @@ Install the baseline tools from
 - Node.js 24.x
 - Corepack with pnpm 10.33.4
 - GitHub CLI authenticated for repository work
+- Skills CLI for repo-pinned agent skill restoration
 - Docker or another reachable Postgres-compatible database host
 - Vercel CLI for project linking, env inspection, and deployment checks
 - agent-browser for d3k crawl and browser verification workflows
@@ -38,8 +39,12 @@ git clone <repo-url> harness-template
 cd harness-template
 corepack enable
 pnpm install
+pnpm skills:install
 pnpm build
 ```
+
+`skills-lock.json` is the tracked agent skill manifest. The installed skill
+files under `.agents/skills/` are local generated state and are ignored by git.
 
 `pnpm bootstrap` is the one-command install-and-build path:
 
@@ -164,8 +169,15 @@ pnpm d3k:errors
 pnpm d3k:logs
 pnpm d3k:logs:server
 pnpm d3k:logs:browser
+pnpm logs
+pnpm logs:errors
 pnpm dev:cleanup
 ```
+
+`pnpm logs` and `pnpm logs:errors` read structured evlog events from
+`.evlog/logs`. Use them when an agent needs machine-readable request or error
+context. Use the d3k commands when you need the combined server, browser,
+network, and screenshot view.
 
 Use direct mode only for fallback diagnostics:
 

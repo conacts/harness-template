@@ -40,15 +40,17 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 21. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
 22. `packages/observability/README.md` before adding custom observability code.
-23. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-24. `docs/harness/workflows.md` before changing workflow modules, workflow
+23. `docs/harness/logger.md` before changing structured logging, local log
+    drains, or logger framework adapters.
+24. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+25. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-25. `docs/harness/agent-automation.md` before changing cron, workflow, or
+26. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-26. `docs/harness/deployment.md` before changing Vercel deployment, project
+27. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-27. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-28. `docs/harness/effect.md` before introducing or migrating Effect-based
+28. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+29. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -80,6 +82,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Do not commit local runtime files, generated env bundles, browser state,
   cookies, database dumps, or anything under `.repos/` except
   `.repos/README.md`.
+- Do not commit generated skill payloads under `.agents/skills/`. Keep
+  `skills-lock.json` tracked and run `pnpm skills:install` to restore skills in
+  a checkout.
 - Use `pnpm` and Turbo for workspace commands.
 - Run `pnpm workspace:check` after changing workspace package scripts,
   `turbo.json`, or generator templates that create workspaces.
@@ -117,8 +122,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   server logs, browser console output, network events, and screenshots. Root
   `pnpm dev` is the standard d3k entrypoint. Use `pnpm dev:services` only when
   debugging the d3k wrapper itself, then inspect `pnpm d3k:errors` or
-  `pnpm d3k:logs` before scraping ad hoc logs. Use `pnpm dev:cleanup` if an
-  interrupted dev session leaves current-worktree service processes running.
+  `pnpm d3k:logs` before scraping ad hoc logs. Use `pnpm logs` and
+  `pnpm logs:errors` for structured evlog events from `.evlog/logs`. Use
+  `pnpm dev:cleanup` if an interrupted dev session leaves current-worktree
+  service processes running.
 - Use `pnpm start` for production-style local runs. It builds first, then starts
   only the API and web app on deterministic direct ports without d3k, portless,
   or Drizzle Studio.

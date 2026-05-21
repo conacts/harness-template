@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**", ".repos/**"],
+  "ignore": [".repos/**"],
   "ignoreBinaries": ["harness", "tsx", "vercel"],
   "ignoreWorkspaces": ["packages/typescript-config"],
   "workspaces": {
@@ -68,6 +68,10 @@
       "project": ["src/**/*.ts"]
     },
     "packages/harness": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/logger": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },

@@ -14,6 +14,9 @@ domain modules, and thin HTTP adapters for behavior packages.
   package and document the adapter boundary.
 - Keep routes as adapters: parse input, attach auth context, run Effect service
   programs, and serialize responses.
+- Keep operational logging at the Hono app boundary. Use
+  `src/middleware/request-logging.ts` and the shared error handler rather than
+  importing logger helpers into domain modules.
 - Keep API schemas, route-error mapping, and route tests co-located inside the
   module. Keep domain errors, repositories, services, and domain tests in the
   owning package.

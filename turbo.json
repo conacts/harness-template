@@ -28,7 +28,16 @@
     "VERCEL_URL",
     "VERCEL_WEB_PROJECT_NAME"
   ],
-  "globalPassThroughEnv": ["NODE_EXTRA_CA_CERTS"],
+  "globalPassThroughEnv": [
+    "LOGGER_DRAIN",
+    "LOGGER_ENVIRONMENT",
+    "LOGGER_FS_DIRECTORY",
+    "LOGGER_LEVEL",
+    "LOGGER_SERVICE_NAME",
+    "NODE_EXTRA_CA_CERTS",
+    "POSTHOG_LOGS_API_KEY",
+    "POSTHOG_LOGS_HOST"
+  ],
   "ui": "tui",
   "tasks": {
     "//#lint": {

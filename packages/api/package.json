@@ -31,6 +31,7 @@
     "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/documents": "workspace:*",
+    "@repo/logger": "workspace:*",
     "@repo/workspaces": "workspace:*",
     "@repo/queues": "workspace:*",
     "effect": "4.0.0-beta.69",

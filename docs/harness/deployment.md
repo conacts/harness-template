@@ -134,6 +134,9 @@ RESEND_FROM
 STRIPE_SECRET_KEY
 STRIPE_PUBLISHABLE_KEY
 STRIPE_MCP_KEY
+LOGGER_DRAIN
+POSTHOG_LOGS_API_KEY
+POSTHOG_LOGS_HOST
 ```
 
 `DATABASE_URL` should come from Neon for Preview and Production. Keep Neon out
@@ -155,6 +158,12 @@ can omit it unless manually testing cron routes.
 `FLAGS_SECRET` should be shared with any app project that consumes feature flags
 or exposes a Flags Explorer endpoint. Generate it once and store it as a shared
 hand-authored value when feature flags are enabled for that environment.
+
+Set `LOGGER_DRAIN=posthog` only when the API project should send operational
+logs to PostHog Logs. Then set `POSTHOG_LOGS_API_KEY` with a `phc_` PostHog
+project API key and, if the default US ingest host is wrong for the project,
+`POSTHOG_LOGS_HOST`. Do not reuse `NEXT_PUBLIC_POSTHOG_*` analytics values for
+logger drains.
 
 The API Vercel build output must include the cron entry from
 `apps/api/vercel.json`. Verify it with:

@@ -16,4 +16,8 @@ Add application code here only when the platform defaults are not enough. Good
 reasons include domain-specific structured logs, custom events, OpenTelemetry
 spans, or provider-specific wiring that should be shared by multiple apps.
 
+Use `packages/logger` for repo-owned application logging helpers. This package
+remains the statement of platform observability ownership; logger owns the
+application event shape and local drains.
+
 Reference: https://vercel.com/docs/observability
