@@ -13,7 +13,8 @@ integration package-only.
 Current examples:
 
 - `packages/storage`: package-only because Vercel Blob has no local service in
-  this harness.
+  this harness. It owns storage-object metadata and lifecycle; product packages
+  own domain-specific attachments to those objects.
 - `packages/payments`: package-only until Stripe webhook development needs a
   local process.
 - `apps/email` plus `packages/email`: local preview UI plus shared templates and
@@ -79,8 +80,9 @@ that can fail in a way callers need to handle:
   delivery, suppression checks, or delivery status reads.
 - `PaymentsService` when `packages/payments` owns Stripe checkout, customer,
   subscription, refund, or webhook verification operations.
-- `StorageService` when `packages/storage` owns Blob uploads, deletes, signed
-  URLs, listing, metadata reads, or copy/move behavior.
+- `StorageService` when `packages/storage` owns storage-object metadata,
+  lifecycle changes, Blob uploads, deletes, signed URLs, listing, metadata
+  reads, or copy/move behavior.
 
 The first real operation should introduce the smallest package-local service
 surface that matches the application capability, not the provider SDK class.

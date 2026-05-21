@@ -4,6 +4,7 @@ import {
   buildMember,
   buildOrganization,
   buildProject,
+  buildStorageObject,
   buildUser,
   resetFactorySequence,
 } from "./factories/index.js"
@@ -60,6 +61,25 @@ describe("database factories", () => {
       name: "Test Project project_0001",
       organizationId: "organization_0001",
       slug: "project-0001",
+    })
+  })
+
+  it("creates storage object inserts with owner metadata", () => {
+    expect(
+      buildStorageObject({
+        contentType: "text/csv",
+        ownerId: "organization_0001",
+        ownerType: "organization",
+        purpose: "export",
+      })
+    ).toEqual({
+      byteSize: 1024,
+      contentType: "text/csv",
+      id: "obj_0001",
+      objectKey: "orgs/organization_0001/exports/obj_0001",
+      ownerId: "organization_0001",
+      ownerType: "organization",
+      purpose: "export",
     })
   })
 })

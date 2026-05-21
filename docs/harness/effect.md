@@ -423,7 +423,8 @@ co-located unless duplication proves a small shared primitive is necessary.
 | `packages/api` | High | Migrate after harness patterns are proven. Keep Hono and OpenAPI at the edge. |
 | `packages/db` | Medium | Keep Drizzle. Consider Effect repositories after API services are Effect-backed. |
 | `packages/auth` | Medium | Keep Better Auth. Use Effect for supporting helpers only where typed failures improve clarity. |
-| `packages/payments`, `packages/storage`, `packages/email` | Medium, deferred | Useful once real provider operations exist. Do not wrap simple env/client exports. |
+| `packages/payments`, `packages/email` | Medium, deferred | Useful once real provider operations exist. Do not wrap simple env/client exports. |
+| `packages/storage` | Medium | Owns Effect-backed storage-object metadata. Add provider Effect operations only when real Blob mutations exist. |
 | `packages/deployment` | Medium | Useful for URL/environment resolution if logic grows. |
 | `packages/analytics`, `packages/seo`, `packages/next-config`, `packages/ui` | Low | Keep mostly plain unless meaningful IO or failure handling is added. |
 | `apps/web`, `apps/email`, `apps/studio`, `apps/api` | Low to medium | Apps stay framework shells. Use Effect only behind package calls, not as the app framework. |
@@ -496,9 +497,10 @@ loudly.
 
 ## Provider Package Trigger Rule
 
-Do not add placeholder Effect services to `packages/email`, `packages/payments`,
-or `packages/storage`. Their current env contracts and SDK factories are already
-clear and fail loudly where credentials are required.
+Do not add placeholder Effect services to `packages/email` or
+`packages/payments`. Their current env contracts and SDK factories are already
+clear and fail loudly where credentials are required. `packages/storage` is the
+exception because it owns DB-backed storage-object metadata lifecycle.
 
 When a real operation is added, the implementation must include:
 

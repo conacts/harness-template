@@ -46,11 +46,10 @@ The largest remaining gaps are cross-cutting:
   need to be. Keep narrowing these to named failures as each package is touched.
 - Tests are mixed between plain Vitest plus `Effect.runPromise` and
   `@effect/vitest`. Effect-heavy code should use `it.effect` as the default.
-- Provider packages like email, payments, and storage are intentionally not
-  Effect-backed yet. That is correct while they only expose env/client
-  factories. Their first real send, checkout, upload, delete, or verification
-  operations should introduce package-local services with typed provider
-  failures.
+- Provider packages like email and payments are intentionally not Effect-backed
+  yet. That is correct while they only expose env/client factories. Storage now
+  has an Effect-backed metadata lifecycle service; Blob byte mutations should
+  add typed provider failures when those operations exist.
 
 ## Package Summary
 
@@ -71,7 +70,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/payments` | Deferred | Stripe env/client factory only. | Checkout, webhook, and customer operations should introduce `PaymentsService` with typed Stripe failures and idempotency rules. |
 | `@repo/queues` | B+ | Good Effect wrappers around Vercel Queue publishing and consuming; dispatch and polling config failures are now typed. | Add service/layer seams only if queue dependencies become more complex. |
 | `@repo/seo` | N/A | Pure metadata and JSON-LD helpers. | No Effect target. |
-| `@repo/storage` | Deferred | Vercel Blob env/client exports only. | Upload/delete/list operations should introduce `StorageService` with retry and object idempotency policy. |
+| `@repo/storage` | B | Effect-backed storage-object metadata service plus Vercel Blob env/client exports. | Add provider mutation helpers only when upload/delete/list flows exist, with retry and object idempotency policy. |
 | `@repo/typescript-config` | N/A | Shared config files. | No Effect target. |
 | `@repo/ui` | N/A | Presentation components. | Do not introduce Effect. |
 | `@repo/vitest-config` | N/A | Shared test config. | No Effect target. |
@@ -411,15 +410,15 @@ Targets:
 
 ### `@repo/storage`
 
-Grade: `Deferred`
+Grade: `B`
 
-Current depth: no Effect dependency. The package exports Vercel Blob clients and
-validates `BLOB_READ_WRITE_TOKEN`.
+Current depth: Effect-backed metadata lifecycle service, typed storage-object
+errors, Vercel Blob clients, and `BLOB_READ_WRITE_TOKEN` validation.
 
 Targets:
 
-- Add `StorageService` only when the package owns uploads, deletes, signed
-  URLs, or listing.
+- Keep `StorageService` focused on object metadata and lifecycle until real
+  Blob upload, delete, signed URL, or listing flows exist.
 - Use typed storage errors and safe redaction. Never include blob tokens in
   failures.
 - Add retry policy only for idempotent operations.

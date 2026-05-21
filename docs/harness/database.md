@@ -78,6 +78,12 @@ Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.
 
+`storage_object` is the template-level object metadata table. `packages/db` owns
+the table and migration, while `packages/storage` owns the repository and
+service that reserve and transition storage-object lifecycle state. Domain
+packages should reference storage object IDs instead of writing provider object
+metadata directly.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

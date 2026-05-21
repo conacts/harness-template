@@ -30,7 +30,7 @@ debug in parallel without sharing mutable application state.
 - `packages/queues`: Vercel Queues event envelope, topic, publisher, and
   consumer helpers.
 - `packages/seo`: Next metadata and JSON-LD helpers.
-- `packages/storage`: Vercel Blob exports and storage environment contract.
+- `packages/storage`: Vercel Blob helpers and managed storage-object metadata.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
 - `packages/vitest-config`: shared Vitest config presets.
@@ -153,6 +153,8 @@ Then read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read
+[docs/harness/storage.md](docs/harness/storage.md) before changing storage
+object metadata, lifecycle, ownership, or Blob-backed storage behavior. Read
 [docs/harness/effect.md](docs/harness/effect.md) before introducing or
 migrating Effect-based internals. Read
 [docs/harness/vercel-marketplace.md](docs/harness/vercel-marketplace.md) before

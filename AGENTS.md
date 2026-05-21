@@ -23,22 +23,24 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 12. `docs/harness/email.md` before changing email templates or delivery code.
 13. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-14. `docs/harness/provider-services.md` before adding provider-backed local
+14. `docs/harness/storage.md` before changing storage object metadata,
+    lifecycle, ownership, or Blob-backed storage behavior.
+15. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-15. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+16. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-16. `packages/feature-flags/README.md` before changing Vercel Flags,
+17. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-17. `packages/observability/README.md` before adding custom observability code.
-18. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-19. `docs/harness/workflows.md` before changing workflow modules, workflow
+18. `packages/observability/README.md` before adding custom observability code.
+19. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+20. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-20. `docs/harness/agent-automation.md` before changing cron, workflow, or
+21. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-21. `docs/harness/deployment.md` before changing Vercel deployment, project
+22. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-22. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-23. `docs/harness/effect.md` before introducing or migrating Effect-based
+23. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+24. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
