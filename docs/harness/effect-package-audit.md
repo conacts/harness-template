@@ -26,10 +26,12 @@ Read this alongside `docs/harness/effect.md`.
 ## Overall Read
 
 Effect is already concentrated in the correct places: `packages/api`,
-`packages/auth`, `packages/harness`, `packages/queues`, and
-`packages/workflows`. The strongest pattern is `packages/api/src/modules/projects`.
-It has a clear route/service/repository split, typed domain failures, effectful
-service methods, and focused tests.
+`packages/auth`, `packages/documents`, `packages/harness`, `packages/queues`,
+and `packages/workflows`. The strongest app-owned pattern is
+`packages/api/src/modules/projects`. It has a clear route/service/repository
+split, typed domain failures, effectful service methods, and focused tests.
+`packages/documents` is the current reference for package-owned artifact
+lifecycle behavior with parser and audit integration.
 
 The largest remaining gaps are cross-cutting:
 
@@ -62,6 +64,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/cron` | N/A | Pure cron definitions and validation. | Keep pure unless cron generation starts doing runtime IO. |
 | `@repo/db` | Deferred | Drizzle schema/client/testing package. No domain repositories live here. | Add Effect only around future transaction helpers or reusable DB services. |
 | `@repo/deployment` | N/A | Pure deployment URL/runtime helpers. | Keep pure and fail fast through env contracts at app boundaries. |
+| `@repo/documents` | A- | Effect-backed artifact lifecycle package with repository, parser, audit, and API visibility paths. | Add a storage-backed source-input boundary before upload, connector, OCR, or AI parsing flows. |
 | `@repo/email` | Deferred | Env contract, React templates, Resend client getter. | First send operation should introduce `EmailService` with typed provider failures. |
 | `@repo/feature-flags` | N/A | Mostly Vercel Flags and toolbar setup. | Keep pure unless async flag providers are abstracted here. |
 | `@repo/harness` | A | Broad Effect adoption across CLI, setup, context, MCP, cleanup, doctor, and focused platform services/layers. | Keep new runtime IO behind platform services; split services only if the single platform file becomes hard to scan. |
@@ -147,6 +150,40 @@ Targets:
 - Consider an Effect-native middleware helper only if multiple middleware
   functions need typed policy failures. Hono-native middleware is acceptable at
   the framework edge.
+
+### `@repo/documents`
+
+Grade: `A-`
+
+Current depth: Effect is the package's internal model for document lifecycle,
+repository operations, parser validation, and audit integration. The package
+owns typed errors, Effect-backed service methods, Drizzle persistence, memory
+repositories for tests, and a deterministic parser boundary. The API adapter in
+`packages/api/src/modules/documents` runs the package service through Hono
+routes and maps typed failures to stable API error codes.
+
+What looks right:
+
+- Lifecycle operations are named with `Effect.fn`.
+- Parser failures, parse-result validation failures, repository failures, and
+  audit failures are typed.
+- Parser implementations do not write directly to the database.
+- Parse runs are marked failed when parser execution rejects after the run
+  starts.
+- Tests cover parser behavior, service lifecycle state, audit events,
+  repository persistence, and API route behavior.
+
+Targets:
+
+- Add a storage-backed source-input boundary before implementing upload,
+  connector, OCR, or AI parser flows.
+- Keep raw source content out of document rows. Store large source inputs and
+  parser artifacts through `packages/storage`.
+- Consider a package-local dependency layer only after document parsing owns
+  multiple replaceable IO dependencies such as storage, OCR, or provider-backed
+  parsing.
+- Keep the API module as an adapter. Package behavior should remain in
+  `packages/documents`.
 
 ### `@repo/api-client`
 

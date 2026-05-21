@@ -37,6 +37,12 @@ The storage package must not parse PDFs, understand a product-specific artifact,
 or decide document semantics. Product packages must not bypass storage metadata
 for ordinary uploads, generated files, imports, reports, or workflow artifacts.
 
+The current documents API has a pasted-text path that does not create a storage
+object. That path stores version metadata and a checksum only, then requires the
+parse request to resubmit matching text. Uploads, connector imports, generated
+files, and large parser artifacts should use storage objects once those flows
+exist.
+
 ## Ownership
 
 Storage objects support three owners:

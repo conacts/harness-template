@@ -118,6 +118,15 @@
           "CRON_UNAUTHORIZED",
           "CRON_WORKFLOW_START_FAILED",
           "CRON_WORKFLOW_STARTER_MISSING",
+          "DOCUMENT_AUDIT_FAILED",
+          "DOCUMENT_ORGANIZATION_FORBIDDEN",
+          "DOCUMENT_PARSE_RESULT_INVALID",
+          "DOCUMENT_PARSE_RUN_STATE",
+          "DOCUMENT_PARSER_FAILED",
+          "DOCUMENT_REPOSITORY_FAILED",
+          "DOCUMENT_RESOURCE_NOT_FOUND",
+          "DOCUMENT_VALIDATION_FAILED",
+          "DOCUMENT_VERSION_CONTENT_MISMATCH",
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
@@ -379,6 +388,455 @@
           }
         },
         "required": ["deleted", "projectId"]
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdByUserId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Security policy source text."
+          },
+          "id": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": ["upload", "pasted_text", "fixture", "connector", "generated"],
+            "example": "pasted_text"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "archived", "deleted"],
+            "example": "active"
+          },
+          "title": {
+            "type": "string",
+            "example": "Security Policy"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "createdAt",
+          "createdByUserId",
+          "description",
+          "id",
+          "organizationId",
+          "sourceType",
+          "status",
+          "title",
+          "updatedAt"
+        ]
+      },
+      "CreateDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Pasted policy text."
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Security Policy"
+          }
+        },
+        "required": ["organizationId", "title"]
+      },
+      "DocumentVersion": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1024
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "text/plain"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "docver_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "example": "security-policy.txt"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": ["upload", "pasted_text", "fixture", "connector", "generated"],
+            "example": "pasted_text"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "available", "failed", "deleted"],
+            "example": "available"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "versionNumber": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1
+          }
+        },
+        "required": [
+          "byteSize",
+          "checksumSha256",
+          "contentType",
+          "createdAt",
+          "documentId",
+          "id",
+          "organizationId",
+          "originalFilename",
+          "sourceType",
+          "status",
+          "storageObjectId",
+          "versionNumber"
+        ]
+      },
+      "CreateTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "contentText": {
+            "type": "string",
+            "minLength": 1,
+            "example": "This is a pasted text document."
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "policy.txt"
+          }
+        },
+        "required": ["contentText", "organizationId"]
+      },
+      "ParseTextDocumentVersionResponse": {
+        "type": "object",
+        "properties": {
+          "chunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentChunk"
+            }
+          },
+          "parseRun": {
+            "$ref": "#/components/schemas/DocumentParseRun"
+          },
+          "sourceSpans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentSourceSpan"
+            }
+          }
+        },
+        "required": ["chunks", "parseRun", "sourceSpans"]
+      },
+      "DocumentChunk": {
+        "type": "object",
+        "properties": {
+          "chunkIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "contentHash": {
+            "type": "string",
+            "nullable": true,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "contentText": {
+            "type": "string",
+            "example": "This is the first parsed chunk."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "documentParseRunId": {
+            "type": "string",
+            "example": "docparse_123"
+          },
+          "documentVersionId": {
+            "type": "string",
+            "example": "docver_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "docchunk_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "tokenCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 8
+          }
+        },
+        "required": [
+          "chunkIndex",
+          "contentHash",
+          "contentText",
+          "createdAt",
+          "documentId",
+          "documentParseRunId",
+          "documentVersionId",
+          "id",
+          "organizationId",
+          "tokenCount"
+        ]
+      },
+      "DocumentParseRun": {
+        "type": "object",
+        "properties": {
+          "chunkCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "documentVersionId": {
+            "type": "string",
+            "example": "docver_123"
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "failedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "id": {
+            "type": "string",
+            "example": "docparse_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "parserType": {
+            "type": "string",
+            "example": "plain_text"
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "completed", "failed"],
+            "example": "completed"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "chunkCount",
+          "completedAt",
+          "createdAt",
+          "documentId",
+          "documentVersionId",
+          "errorMessage",
+          "failedAt",
+          "id",
+          "organizationId",
+          "parserType",
+          "startedAt",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "DocumentSourceSpan": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentChunkId": {
+            "type": "string",
+            "example": "docchunk_123"
+          },
+          "documentId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "documentVersionId": {
+            "type": "string",
+            "example": "docver_123"
+          },
+          "endOffset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 42
+          },
+          "id": {
+            "type": "string",
+            "example": "docspan_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "pageNumber": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": null
+          },
+          "spanKind": {
+            "type": "string",
+            "enum": ["text_offset", "page", "row", "cell", "bounding_box"],
+            "example": "text_offset"
+          },
+          "startOffset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 0
+          }
+        },
+        "required": [
+          "createdAt",
+          "documentChunkId",
+          "documentId",
+          "documentVersionId",
+          "endOffset",
+          "id",
+          "organizationId",
+          "pageNumber",
+          "spanKind",
+          "startOffset"
+        ]
+      },
+      "ParseTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "contentText": {
+            "type": "string",
+            "minLength": 1,
+            "example": "This is a pasted text document."
+          },
+          "maxChunkCharacters": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 2000
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["contentText", "organizationId"]
+      },
+      "DocumentChunkListResponse": {
+        "type": "object",
+        "properties": {
+          "chunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentChunk"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["chunks", "total"]
       }
     },
     "parameters": {}
@@ -845,6 +1303,380 @@
           },
           "404": {
             "description": "The project does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents": {
+      "post": {
+        "operationId": "createDocument",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a document shell for pasted text.",
+        "tags": ["Documents"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/versions/text": {
+      "post": {
+        "operationId": "createTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a text document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "doc_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created text document version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/versions/{documentVersionId}/parse/text": {
+      "post": {
+        "operationId": "parseTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Parse a text document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "docver_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentVersionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed parse run and chunks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseTextDocumentVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested document transition conflicts with current document state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/versions/{documentVersionId}/chunks": {
+      "get": {
+        "operationId": "listDocumentVersionChunks",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List chunks for a document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "docver_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentVersionId"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 1000,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chunks for a document version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChunkListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {

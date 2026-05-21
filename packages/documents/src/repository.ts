@@ -1,0 +1,532 @@
+import { and, asc, desc, eq, type InferSelectModel } from "drizzle-orm"
+import { Effect } from "effect"
+
+import type { db as databaseClient } from "@repo/db/client"
+import {
+  document,
+  documentChunk,
+  documentParseRun,
+  documentSourceSpan,
+  documentVersion,
+} from "@repo/db/schema"
+
+import { DocumentsRepositoryError } from "./errors.js"
+import type {
+  DocumentParseRunStatus,
+  DocumentSourceSpanKind,
+  DocumentSourceType,
+  DocumentStatus,
+  DocumentVersionStatus,
+} from "./documents.js"
+
+export type DocumentRecord = InferSelectModel<typeof document>
+export type DocumentVersionRecord = InferSelectModel<typeof documentVersion>
+export type DocumentParseRunRecord = InferSelectModel<typeof documentParseRun>
+export type DocumentChunkRecord = InferSelectModel<typeof documentChunk>
+export type DocumentSourceSpanRecord = InferSelectModel<typeof documentSourceSpan>
+
+type DocumentsDatabase = typeof databaseClient
+
+export type CreateDocumentRecordInput = {
+  readonly createdAt?: Date
+  readonly createdByUserId?: string | null
+  readonly description?: string | null
+  readonly id: string
+  readonly organizationId: string
+  readonly sourceType: DocumentSourceType
+  readonly status?: DocumentStatus
+  readonly title: string
+  readonly updatedAt?: Date
+}
+
+export type GetDocumentRecordInput = {
+  readonly documentId: string
+  readonly organizationId: string
+}
+
+export type GetDocumentVersionRecordInput = {
+  readonly documentVersionId: string
+  readonly organizationId: string
+}
+
+export type GetDocumentParseRunRecordInput = {
+  readonly organizationId: string
+  readonly parseRunId: string
+}
+
+export type ListDocumentRecordsInput = {
+  readonly limit: number
+  readonly organizationId: string
+}
+
+export type CreateDocumentVersionRecordInput = {
+  readonly byteSize?: number
+  readonly checksumSha256?: string | null
+  readonly contentType: string
+  readonly createdAt?: Date
+  readonly documentId: string
+  readonly id: string
+  readonly organizationId: string
+  readonly originalFilename?: string | null
+  readonly sourceType: DocumentSourceType
+  readonly status?: DocumentVersionStatus
+  readonly storageObjectId?: string | null
+  readonly versionNumber: number
+}
+
+export type ListDocumentVersionRecordsInput = {
+  readonly documentId: string
+  readonly organizationId: string
+}
+
+export type CreateDocumentParseRunRecordInput = {
+  readonly chunkCount?: number
+  readonly completedAt?: Date | null
+  readonly createdAt?: Date
+  readonly documentId: string
+  readonly documentVersionId: string
+  readonly errorMessage?: string | null
+  readonly failedAt?: Date | null
+  readonly id: string
+  readonly organizationId: string
+  readonly parserType: string
+  readonly startedAt?: Date | null
+  readonly status?: DocumentParseRunStatus
+  readonly updatedAt?: Date
+}
+
+export type UpdateDocumentParseRunRecordInput = {
+  readonly organizationId: string
+  readonly parseRunId: string
+  readonly values: {
+    readonly chunkCount?: number
+    readonly completedAt?: Date | null
+    readonly errorMessage?: string | null
+    readonly failedAt?: Date | null
+    readonly startedAt?: Date | null
+    readonly status: DocumentParseRunStatus
+    readonly updatedAt?: Date
+  }
+}
+
+export type CreateDocumentChunkRecordInput = {
+  readonly contentHash?: string | null
+  readonly contentText: string
+  readonly createdAt?: Date
+  readonly documentId: string
+  readonly documentParseRunId: string
+  readonly documentVersionId: string
+  readonly chunkIndex: number
+  readonly id: string
+  readonly organizationId: string
+  readonly tokenCount?: number | null
+}
+
+export type ListDocumentChunkRecordsInput = {
+  readonly documentVersionId?: string
+  readonly limit: number
+  readonly organizationId: string
+  readonly parseRunId?: string
+}
+
+export type CreateDocumentSourceSpanRecordInput = {
+  readonly createdAt?: Date
+  readonly documentChunkId: string
+  readonly documentId: string
+  readonly documentVersionId: string
+  readonly endOffset?: number | null
+  readonly id: string
+  readonly organizationId: string
+  readonly pageNumber?: number | null
+  readonly spanKind: DocumentSourceSpanKind
+  readonly startOffset?: number | null
+}
+
+export type ListDocumentSourceSpanRecordsInput = {
+  readonly chunkId?: string
+  readonly documentVersionId?: string
+  readonly limit: number
+  readonly organizationId: string
+}
+
+export type DocumentsRepository = {
+  readonly createDocumentChunkEffect: (
+    input: CreateDocumentChunkRecordInput
+  ) => Effect.Effect<DocumentChunkRecord, DocumentsRepositoryError>
+  readonly createDocumentEffect: (
+    input: CreateDocumentRecordInput
+  ) => Effect.Effect<DocumentRecord, DocumentsRepositoryError>
+  readonly createDocumentParseRunEffect: (
+    input: CreateDocumentParseRunRecordInput
+  ) => Effect.Effect<DocumentParseRunRecord, DocumentsRepositoryError>
+  readonly createDocumentSourceSpanEffect: (
+    input: CreateDocumentSourceSpanRecordInput
+  ) => Effect.Effect<DocumentSourceSpanRecord, DocumentsRepositoryError>
+  readonly createDocumentVersionEffect: (
+    input: CreateDocumentVersionRecordInput
+  ) => Effect.Effect<DocumentVersionRecord, DocumentsRepositoryError>
+  readonly getDocumentEffect: (
+    input: GetDocumentRecordInput
+  ) => Effect.Effect<DocumentRecord | null, DocumentsRepositoryError>
+  readonly getDocumentParseRunEffect: (
+    input: GetDocumentParseRunRecordInput
+  ) => Effect.Effect<DocumentParseRunRecord | null, DocumentsRepositoryError>
+  readonly getDocumentVersionEffect: (
+    input: GetDocumentVersionRecordInput
+  ) => Effect.Effect<DocumentVersionRecord | null, DocumentsRepositoryError>
+  readonly listDocumentChunksEffect: (
+    input: ListDocumentChunkRecordsInput
+  ) => Effect.Effect<DocumentChunkRecord[], DocumentsRepositoryError>
+  readonly listDocumentSourceSpansEffect: (
+    input: ListDocumentSourceSpanRecordsInput
+  ) => Effect.Effect<DocumentSourceSpanRecord[], DocumentsRepositoryError>
+  readonly listDocumentVersionsEffect: (
+    input: ListDocumentVersionRecordsInput
+  ) => Effect.Effect<DocumentVersionRecord[], DocumentsRepositoryError>
+  readonly listDocumentsEffect: (
+    input: ListDocumentRecordsInput
+  ) => Effect.Effect<DocumentRecord[], DocumentsRepositoryError>
+  readonly updateDocumentParseRunEffect: (
+    input: UpdateDocumentParseRunRecordInput
+  ) => Effect.Effect<DocumentParseRunRecord | null, DocumentsRepositoryError>
+}
+
+export function createDrizzleDocumentsRepository(database: DocumentsDatabase): DocumentsRepository {
+  const createDocumentEffect = Effect.fn("documents.repository.createDocument")(function* (
+    input: CreateDocumentRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () => database.insert(document).values(input).returning(),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "createDocument",
+        }),
+    })
+
+    return yield* requireSingleRecord(rows, {
+      message: "Document insert did not return a row.",
+      operation: "createDocument",
+    })
+  })
+  const getDocumentEffect = Effect.fn("documents.repository.getDocument")(function* (
+    input: GetDocumentRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(document)
+          .where(
+            and(
+              eq(document.id, input.documentId),
+              eq(document.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "getDocument",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+  const listDocumentsEffect = Effect.fn("documents.repository.listDocuments")(function* (
+    input: ListDocumentRecordsInput
+  ) {
+    return yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(document)
+          .where(eq(document.organizationId, input.organizationId))
+          .orderBy(desc(document.createdAt), desc(document.updatedAt))
+          .limit(input.limit),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "listDocuments",
+        }),
+    })
+  })
+  const createDocumentVersionEffect = Effect.fn("documents.repository.createVersion")(function* (
+    input: CreateDocumentVersionRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () => database.insert(documentVersion).values(input).returning(),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "createDocumentVersion",
+        }),
+    })
+
+    return yield* requireSingleRecord(rows, {
+      message: "Document version insert did not return a row.",
+      operation: "createDocumentVersion",
+    })
+  })
+  const listDocumentVersionsEffect = Effect.fn("documents.repository.listVersions")(function* (
+    input: ListDocumentVersionRecordsInput
+  ) {
+    return yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentVersion)
+          .where(
+            and(
+              eq(documentVersion.documentId, input.documentId),
+              eq(documentVersion.organizationId, input.organizationId)
+            )
+          )
+          .orderBy(asc(documentVersion.versionNumber), asc(documentVersion.createdAt)),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "listDocumentVersions",
+        }),
+    })
+  })
+  const getDocumentVersionEffect = Effect.fn("documents.repository.getVersion")(function* (
+    input: GetDocumentVersionRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentVersion)
+          .where(
+            and(
+              eq(documentVersion.id, input.documentVersionId),
+              eq(documentVersion.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "getDocumentVersion",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+  const createDocumentParseRunEffect = Effect.fn("documents.repository.createParseRun")(function* (
+    input: CreateDocumentParseRunRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () => database.insert(documentParseRun).values(input).returning(),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "createDocumentParseRun",
+        }),
+    })
+
+    return yield* requireSingleRecord(rows, {
+      message: "Document parse run insert did not return a row.",
+      operation: "createDocumentParseRun",
+    })
+  })
+  const getDocumentParseRunEffect = Effect.fn("documents.repository.getParseRun")(function* (
+    input: GetDocumentParseRunRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentParseRun)
+          .where(
+            and(
+              eq(documentParseRun.id, input.parseRunId),
+              eq(documentParseRun.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "getDocumentParseRun",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+  const updateDocumentParseRunEffect = Effect.fn("documents.repository.updateParseRun")(function* (
+    input: UpdateDocumentParseRunRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(documentParseRun)
+          .set(input.values)
+          .where(
+            and(
+              eq(documentParseRun.id, input.parseRunId),
+              eq(documentParseRun.organizationId, input.organizationId)
+            )
+          )
+          .returning(),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "updateDocumentParseRun",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+  const createDocumentChunkEffect = Effect.fn("documents.repository.createChunk")(function* (
+    input: CreateDocumentChunkRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () => database.insert(documentChunk).values(input).returning(),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "createDocumentChunk",
+        }),
+    })
+
+    return yield* requireSingleRecord(rows, {
+      message: "Document chunk insert did not return a row.",
+      operation: "createDocumentChunk",
+    })
+  })
+  const listDocumentChunksEffect = Effect.fn("documents.repository.listChunks")(function* (
+    input: ListDocumentChunkRecordsInput
+  ) {
+    return yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentChunk)
+          .where(and(...createDocumentChunkConditions(input)))
+          .orderBy(asc(documentChunk.chunkIndex), asc(documentChunk.createdAt))
+          .limit(input.limit),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "listDocumentChunks",
+        }),
+    })
+  })
+  const createDocumentSourceSpanEffect = Effect.fn("documents.repository.createSourceSpan")(
+    function* (input: CreateDocumentSourceSpanRecordInput) {
+      const rows = yield* Effect.tryPromise({
+        try: () => database.insert(documentSourceSpan).values(input).returning(),
+        catch: (cause) =>
+          new DocumentsRepositoryError({
+            cause,
+            operation: "createDocumentSourceSpan",
+          }),
+      })
+
+      return yield* requireSingleRecord(rows, {
+        message: "Document source span insert did not return a row.",
+        operation: "createDocumentSourceSpan",
+      })
+    }
+  )
+  const listDocumentSourceSpansEffect = Effect.fn("documents.repository.listSourceSpans")(
+    function* (input: ListDocumentSourceSpanRecordsInput) {
+      return yield* Effect.tryPromise({
+        try: () =>
+          database
+            .select()
+            .from(documentSourceSpan)
+            .where(and(...createDocumentSourceSpanConditions(input)))
+            .orderBy(asc(documentSourceSpan.createdAt))
+            .limit(input.limit),
+        catch: (cause) =>
+          new DocumentsRepositoryError({
+            cause,
+            operation: "listDocumentSourceSpans",
+          }),
+      })
+    }
+  )
+
+  return {
+    createDocumentChunkEffect,
+    createDocumentEffect,
+    createDocumentParseRunEffect,
+    createDocumentSourceSpanEffect,
+    createDocumentVersionEffect,
+    getDocumentEffect,
+    getDocumentParseRunEffect,
+    getDocumentVersionEffect,
+    listDocumentChunksEffect,
+    listDocumentSourceSpansEffect,
+    listDocumentVersionsEffect,
+    listDocumentsEffect,
+    updateDocumentParseRunEffect,
+  }
+}
+
+export const createDefaultDocumentsRepositoryEffect = Effect.fn(
+  "documents.repository.createDefault"
+)(function* () {
+  const { db } = yield* Effect.tryPromise({
+    try: () => import("@repo/db/client"),
+    catch: (cause) =>
+      new DocumentsRepositoryError({
+        cause,
+        operation: "createDefaultDocumentsRepository",
+      }),
+  })
+
+  return createDrizzleDocumentsRepository(db)
+})
+
+function createDocumentChunkConditions(input: ListDocumentChunkRecordsInput) {
+  const conditions = [eq(documentChunk.organizationId, input.organizationId)]
+
+  if (input.documentVersionId) {
+    conditions.push(eq(documentChunk.documentVersionId, input.documentVersionId))
+  }
+
+  if (input.parseRunId) {
+    conditions.push(eq(documentChunk.documentParseRunId, input.parseRunId))
+  }
+
+  return conditions
+}
+
+function createDocumentSourceSpanConditions(input: ListDocumentSourceSpanRecordsInput) {
+  const conditions = [eq(documentSourceSpan.organizationId, input.organizationId)]
+
+  if (input.documentVersionId) {
+    conditions.push(eq(documentSourceSpan.documentVersionId, input.documentVersionId))
+  }
+
+  if (input.chunkId) {
+    conditions.push(eq(documentSourceSpan.documentChunkId, input.chunkId))
+  }
+
+  return conditions
+}
+
+function requireSingleRecord<T>(
+  rows: readonly T[],
+  args: {
+    readonly message: string
+    readonly operation: string
+  }
+): Effect.Effect<T, DocumentsRepositoryError> {
+  const row = rows[0]
+
+  if (!row) {
+    return Effect.fail(
+      new DocumentsRepositoryError({
+        cause: new Error(args.message),
+        operation: args.operation,
+      })
+    )
+  }
+
+  return Effect.succeed(row)
+}

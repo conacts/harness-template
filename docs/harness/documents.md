@@ -1,0 +1,225 @@
+# Documents Standard
+
+`packages/documents` owns durable artifact records for product workflows. It is
+the system of record for documents, immutable document versions, parse runs,
+chunks, and source spans.
+
+Documents should not decide product meaning. SEC-1 questionnaires, GOV-2
+proposals, evidence answers, and customer-specific semantics belong in product
+packages. Documents makes uploaded, imported, generated, or pasted artifacts
+reliable, versioned, parseable, and citeable.
+
+## Package Boundary
+
+`packages/documents` owns:
+
+- document lifecycle contracts;
+- document, version, parse-run, chunk, and source-span repositories;
+- document-specific typed errors;
+- parser boundaries and parser implementations;
+- package-local memory repositories and parser helpers for tests.
+
+It does not own:
+
+- raw Blob writes;
+- product-specific interpretations of document content;
+- AI extraction prompts;
+- evidence support decisions;
+- export formats.
+
+`packages/db` owns the table declarations and DB client. `packages/documents`
+owns document behavior and persistence queries. `packages/storage` owns object
+metadata and byte-provider operations. A document version may reference a
+`storage_object`, but document version state remains owned by documents.
+
+`packages/api/src/modules/documents` owns the first HTTP adapter for this
+package. That module should stay thin and must not reimplement document
+repositories or parser behavior.
+
+## Data Model
+
+The foundational tables are:
+
+- `document`: the durable artifact record scoped to an organization.
+- `document_version`: immutable source versions of a document.
+- `document_parse_run`: one parser attempt against one version.
+- `document_chunk`: normalized text chunks produced by a parse run.
+- `document_source_span`: citeable source positions for chunks.
+
+Versions and chunks should be treated as append-oriented records. Prefer adding
+new versions or parse runs over mutating historical content.
+
+The current document source types are intentionally generic:
+
+- `fixture`: deterministic seed or test artifacts.
+- `pasted_text`: source text submitted directly through an adapter.
+- `upload`: user or system uploaded files.
+- `connector`: files imported from an external system.
+- `generated`: artifacts produced by the application.
+
+The current durable statuses are:
+
+- document: `active`, `archived`, `deleted`.
+- document version: `pending`, `available`, `failed`, `deleted`.
+- parse run: `pending`, `running`, `completed`, `failed`.
+
+## Storage Boundary
+
+Do not store large raw document content directly in document rows. Raw uploads,
+generated files, and large parser artifacts should use `packages/storage` and
+be referenced by id.
+
+Pasted text is the one current visibility path that has no storage object yet.
+For that path, the version row stores byte size and SHA-256 checksum only. The
+parse adapter must receive the source text again and verify the checksum before
+writing parse runs, chunks, or source spans.
+
+Chunks are product state, not raw file storage. It is acceptable for
+`document_chunk.content_text` to store normalized text that downstream AI,
+evidence, and eval packages need to query and cite.
+
+## Parser Boundary
+
+Parser behavior lives behind a small package-owned interface. The first parser
+is deterministic plain text. CSV, Markdown, OCR, PDF, and AI-backed parsers
+should plug into the same boundary later.
+
+Parser implementations return structured parse results: chunks, source spans,
+and typed failures. They should not write to the DB directly; the documents
+service coordinates persistence.
+
+The plain text parser intentionally uses boring rules:
+
+- normalize CRLF and CR line endings to LF;
+- split paragraphs on blank lines;
+- trim only leading and trailing whitespace from each emitted chunk;
+- split oversized paragraphs on whitespace when possible;
+- emit `text_offset` source spans with offsets into the normalized parser
+  input;
+- validate parse results before they reach durable records.
+
+Tests that need deterministic parsing should use the fake parser from
+`@repo/documents/testing`, not a product-specific parser stub.
+
+If parser execution fails after a parse run has started, the orchestrating
+adapter should call `failParseRunEffect`. Leaving a parse run in `running` after
+an expected parser failure breaks audit visibility and future retry logic.
+
+## Service Lifecycle
+
+Use `createDocumentsService` for document lifecycle behavior:
+
+- `createDocumentEffect`: create an organization-scoped document.
+- `createDocumentVersionEffect`: append immutable source-version metadata.
+- `getDocumentEffect`: read one document by organization and id.
+- `getDocumentVersionEffect`: read one version by organization and id.
+- `listDocumentsEffect`: list documents for an organization.
+- `startParseRunEffect`: mark a parser attempt as running.
+- `completeParseRunEffect`: persist chunks/source spans and mark the run
+  completed.
+- `failParseRunEffect`: mark the run failed and record the failure audit event.
+- `listDocumentChunksEffect`: list normalized chunks by version or parse run.
+
+Repository calls are implementation details. Consumers should call the service
+unless they are testing repository behavior directly.
+
+## Audit Integration
+
+Product-visible document lifecycle transitions should emit audit events through
+`packages/audit`:
+
+- `document.created`
+- `document.version.created`
+- `document.parse.started`
+- `document.parse.completed`
+- `document.parse.failed`
+
+Emit audit after the authoritative document state change succeeds and before
+downstream fan-out. Audit should remain fail-loud unless a future
+transaction-aware boundary explicitly changes that behavior.
+
+`packages/documents` currently emits:
+
+- `document.created` after a document record is created.
+- `document.version.created` after a document version is created.
+- `document.parse.started` after a parse run is created.
+- `document.parse.completed` after chunks/source spans are persisted and the
+  parse run is marked completed.
+- `document.parse.failed` after the parse run is marked failed.
+
+Audit failures fail the service call. This means callers composing multiple
+document lifecycle calls through Effect do not continue into downstream work
+after audit fails.
+
+## API Visibility
+
+`packages/api` exposes the smallest useful document path for agents and smoke
+workflows:
+
+- `POST /documents` creates a document shell.
+- `POST /documents/{documentId}/versions/text` creates pasted-text version
+  metadata.
+- `POST /documents/versions/{documentVersionId}/parse/text` parses the version
+  into chunks and source spans.
+- `GET /documents/versions/{documentVersionId}/chunks` lists parsed chunks.
+
+This path is intentionally text-only. It proves the lifecycle without upload UX,
+connectors, OCR, or AI parsing. Because document versions do not store raw
+content, the text parse route requires the source text again and verifies it
+against the version checksum before writing chunks.
+
+The route sequence is:
+
+```text
+POST /documents
+  -> document.created
+
+POST /documents/{documentId}/versions/text
+  -> document.version.created
+
+POST /documents/versions/{documentVersionId}/parse/text
+  -> document.parse.started
+  -> document.parse.completed
+  -> or document.parse.failed when parser execution rejects
+
+GET /documents/versions/{documentVersionId}/chunks
+  -> verify the version exists for the organization
+  -> read-only chunk inspection
+```
+
+All routes are organization-scoped and require Better Auth API keys. Write
+routes require `organization: ["write"]`; chunk listing requires
+`organization: ["read"]`.
+
+The API routes are not a full upload product. Do not add upload UX, connector
+imports, OCR, or AI parsing to the HTTP adapter until the package service has a
+durable source-input boundary for that behavior.
+
+## Testing Expectations
+
+Documents tests should cover three layers:
+
+- parser unit tests for deterministic parsing and parse-result validation;
+- service and repository tests for durable lifecycle state and audit behavior;
+- API route/service tests for organization authorization, checksum validation,
+  OpenAPI shape, and route-error mapping.
+
+Use memory repositories from `@repo/documents/testing` for fast service tests.
+Use Drizzle repository integration tests only when validating actual database
+queries or migration-backed behavior.
+
+## Current State
+
+The current slice establishes schema, repository boundaries, memory repository
+tests, Drizzle repository tests, and a lifecycle service for document,
+version, parse-run, chunk, and source-span operations.
+
+The parser boundary now includes a plain text parser, deterministic fake parser,
+chunking rules, source-span shape, and parse result validation. The lifecycle
+service also consumes `packages/audit` as a kernel primitive and emits document
+lifecycle audit events.
+
+The API visibility slice exposes document creation, text version creation, text
+parsing, and chunk listing through organization-scoped API key routes. The next
+larger slice should introduce storage-backed parser inputs before adding upload
+or connector UX.

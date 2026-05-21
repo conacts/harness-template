@@ -2,6 +2,13 @@ import { relations } from "drizzle-orm"
 
 import { account } from "./accounts.js"
 import { auditEvent } from "./audit-events.js"
+import {
+  document,
+  documentChunk,
+  documentParseRun,
+  documentSourceSpan,
+  documentVersion,
+} from "./documents.js"
 import { invitation } from "./invitations.js"
 import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
@@ -42,6 +49,11 @@ export const sessionRelations = relations(session, ({ one }) => ({
 
 export const organizationRelations = relations(organization, ({ many }) => ({
   auditEvents: many(auditEvent),
+  documentChunks: many(documentChunk),
+  documentParseRuns: many(documentParseRun),
+  documentSourceSpans: many(documentSourceSpan),
+  documentVersions: many(documentVersion),
+  documents: many(document),
   invitations: many(invitation),
   members: many(member),
   projects: many(project),
@@ -74,6 +86,94 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
 export const projectRelations = relations(project, ({ one }) => ({
   organization: one(organization, {
     fields: [project.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const documentRelations = relations(document, ({ many, one }) => ({
+  chunks: many(documentChunk),
+  createdByUser: one(user, {
+    fields: [document.createdByUserId],
+    references: [user.id],
+  }),
+  organization: one(organization, {
+    fields: [document.organizationId],
+    references: [organization.id],
+  }),
+  parseRuns: many(documentParseRun),
+  sourceSpans: many(documentSourceSpan),
+  versions: many(documentVersion),
+}))
+
+export const documentVersionRelations = relations(documentVersion, ({ many, one }) => ({
+  chunks: many(documentChunk),
+  document: one(document, {
+    fields: [documentVersion.documentId],
+    references: [document.id],
+  }),
+  organization: one(organization, {
+    fields: [documentVersion.organizationId],
+    references: [organization.id],
+  }),
+  parseRuns: many(documentParseRun),
+  sourceSpans: many(documentSourceSpan),
+  storageObject: one(storageObject, {
+    fields: [documentVersion.storageObjectId],
+    references: [storageObject.id],
+  }),
+}))
+
+export const documentParseRunRelations = relations(documentParseRun, ({ many, one }) => ({
+  chunks: many(documentChunk),
+  document: one(document, {
+    fields: [documentParseRun.documentId],
+    references: [document.id],
+  }),
+  documentVersion: one(documentVersion, {
+    fields: [documentParseRun.documentVersionId],
+    references: [documentVersion.id],
+  }),
+  organization: one(organization, {
+    fields: [documentParseRun.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const documentChunkRelations = relations(documentChunk, ({ many, one }) => ({
+  document: one(document, {
+    fields: [documentChunk.documentId],
+    references: [document.id],
+  }),
+  documentParseRun: one(documentParseRun, {
+    fields: [documentChunk.documentParseRunId],
+    references: [documentParseRun.id],
+  }),
+  documentVersion: one(documentVersion, {
+    fields: [documentChunk.documentVersionId],
+    references: [documentVersion.id],
+  }),
+  organization: one(organization, {
+    fields: [documentChunk.organizationId],
+    references: [organization.id],
+  }),
+  sourceSpans: many(documentSourceSpan),
+}))
+
+export const documentSourceSpanRelations = relations(documentSourceSpan, ({ one }) => ({
+  document: one(document, {
+    fields: [documentSourceSpan.documentId],
+    references: [document.id],
+  }),
+  documentChunk: one(documentChunk, {
+    fields: [documentSourceSpan.documentChunkId],
+    references: [documentChunk.id],
+  }),
+  documentVersion: one(documentVersion, {
+    fields: [documentSourceSpan.documentVersionId],
+    references: [documentVersion.id],
+  }),
+  organization: one(organization, {
+    fields: [documentSourceSpan.organizationId],
     references: [organization.id],
   }),
 }))

@@ -20,6 +20,11 @@ describe("database cleanup helpers", () => {
     await cleanupTestDatabaseResources(database, {
       auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
+      documentChunkIds: ["docchunk_1", "docchunk_1"],
+      documentIds: ["doc_1", "doc_1"],
+      documentParseRunIds: ["docparse_1", "docparse_1"],
+      documentSourceSpanIds: ["docspan_1", "docspan_1"],
+      documentVersionIds: ["docver_1", "docver_1"],
       organizationIds: ["org_1", "org_1"],
       projectIds: ["project_1"],
       storageObjectIds: ["obj_1", "obj_1"],
@@ -33,6 +38,46 @@ describe("database cleanup helpers", () => {
       },
       {
         sql: 'delete from "audit_event" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "document_source_span" where "id" = any($1::text[])',
+        values: [["docspan_1"]],
+      },
+      {
+        sql: 'delete from "document_source_span" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "document_chunk" where "id" = any($1::text[])',
+        values: [["docchunk_1"]],
+      },
+      {
+        sql: 'delete from "document_chunk" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "document_parse_run" where "id" = any($1::text[])',
+        values: [["docparse_1"]],
+      },
+      {
+        sql: 'delete from "document_parse_run" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "document_version" where "id" = any($1::text[])',
+        values: [["docver_1"]],
+      },
+      {
+        sql: 'delete from "document_version" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "document" where "id" = any($1::text[])',
+        values: [["doc_1"]],
+      },
+      {
+        sql: 'delete from "document" where "organization_id" = any($1::text[])',
         values: [["org_1"]],
       },
       {

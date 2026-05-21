@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
+import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
 import {
   ProjectNotFoundError,
   type ProjectResponse,
@@ -30,6 +31,18 @@ const projectResponse = {
   slug: "control-plane",
   updatedAt: "2026-05-19T00:00:00.000Z",
 } satisfies ProjectResponse
+
+const documentResponse = {
+  createdAt: "2026-05-21T00:00:00.000Z",
+  createdByUserId: null,
+  description: null,
+  id: "doc_123",
+  organizationId: "org_123",
+  sourceType: "pasted_text",
+  status: "active",
+  title: "Security Policy",
+  updatedAt: "2026-05-21T00:00:00.000Z",
+} satisfies DocumentResponse
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -95,6 +108,32 @@ describe("api app", () => {
       name: "Control Plane",
       organizationId: "org_123",
       slug: "control-plane",
+    })
+  })
+
+  it("mounts document routes through API key auth and the injected service", async () => {
+    const documentsService = createDocumentsServiceStub()
+    const app = createApiApp({
+      documentsService,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? projectActor : null),
+    })
+    const response = await app.request("/documents", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        title: "Security Policy",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(documentResponse)
+    expect(response.status).toBe(201)
+    expect(documentsService.createDocumentEffect).toHaveBeenCalledWith(projectActor, {
+      organizationId: "org_123",
+      title: "Security Policy",
     })
   })
 
@@ -222,6 +261,31 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    const documentsPath = document.paths["/documents"] ?? document.paths["/documents/"]
+
+    expect(documentsPath).toBeDefined()
+    expect(documentsPath.post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/documents/{documentId}/versions/text"].post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(
+      document.paths["/documents/versions/{documentVersionId}/parse/text"].post.security
+    ).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/documents/versions/{documentVersionId}/chunks"].get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
     expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
       in: "header",
       name: "x-api-key",
@@ -264,5 +328,30 @@ function createProjectsServiceStub(overrides: Partial<ProjectsService> = {}): Pr
     updateProjectEffect:
       overrides.updateProjectEffect ??
       vi.fn<ProjectsService["updateProjectEffect"]>(() => Effect.succeed(projectResponse)),
+  }
+}
+
+function createDocumentsServiceStub(
+  overrides: Partial<DocumentsApiService> = {}
+): DocumentsApiService {
+  return {
+    createDocumentEffect:
+      overrides.createDocumentEffect ??
+      vi.fn<DocumentsApiService["createDocumentEffect"]>(() => Effect.succeed(documentResponse)),
+    createTextVersionEffect:
+      overrides.createTextVersionEffect ??
+      vi.fn<DocumentsApiService["createTextVersionEffect"]>(() =>
+        Effect.die("Unexpected document version creation call.")
+      ),
+    listChunksEffect:
+      overrides.listChunksEffect ??
+      vi.fn<DocumentsApiService["listChunksEffect"]>(() =>
+        Effect.die("Unexpected document chunk listing call.")
+      ),
+    parseTextVersionEffect:
+      overrides.parseTextVersionEffect ??
+      vi.fn<DocumentsApiService["parseTextVersionEffect"]>(() =>
+        Effect.die("Unexpected document parsing call.")
+      ),
   }
 }

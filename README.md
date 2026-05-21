@@ -22,6 +22,8 @@ debug in parallel without sharing mutable application state.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/deployment`: Vercel/local URL resolution helpers.
+- `packages/documents`: document, version, parse-run, chunk, and source-span
+  records for artifact workflows.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/feature-flags`: Vercel Flags definitions, access helpers, and
   toolbar wiring.
@@ -155,6 +157,8 @@ Then read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read
+[docs/harness/documents.md](docs/harness/documents.md) before changing
+document, version, parse-run, chunk, source-span, or parser behavior. Read
 [docs/harness/storage.md](docs/harness/storage.md) before changing storage
 object metadata, lifecycle, ownership, or Blob-backed storage behavior. Read
 [docs/harness/effect.md](docs/harness/effect.md) before introducing or

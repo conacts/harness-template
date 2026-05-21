@@ -89,6 +89,13 @@ and purpose values, non-empty object keys and content types, non-negative byte
 sizes, and organization-owner consistency. Keep those constraints aligned with
 the storage package constants when adding lifecycle states or providers.
 
+`document`, `document_version`, `document_parse_run`, `document_chunk`, and
+`document_source_span` are the template-level artifact workflow tables.
+`packages/db` owns the schema and migration, while `packages/documents` owns the
+repository and service that operate on those tables. Document versions may
+reference `storage_object.id`, but document lifecycle and parser state belongs
+to `packages/documents`, not `packages/storage` or `packages/db`.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

@@ -128,6 +128,19 @@ When an API module records audit events:
 persistence and before queue publishing. Future app-owned modules should follow
 that shape unless their local docs explain a stronger transaction boundary.
 
+`packages/documents` records document lifecycle events directly from the
+package service:
+
+- `document.created`
+- `document.version.created`
+- `document.parse.started`
+- `document.parse.completed`
+- `document.parse.failed`
+
+The documents API adapter starts a parse run before parser execution and calls
+`failParseRunEffect` when parser execution fails. That keeps the audit timeline
+and durable parse-run state aligned even when parsing rejects expected input.
+
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages
 that own state, redaction, and cross-module integration.

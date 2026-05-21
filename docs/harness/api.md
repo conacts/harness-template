@@ -111,6 +111,29 @@ should call the `*Effect` service methods and run them through the module's
 route-error adapter. Keep Promise or throwing wrappers only at explicit
 framework, process, or compatibility boundaries.
 
+## Package-Backed API Modules
+
+Some routes expose a behavior package rather than owning an app-specific domain
+directly. `packages/api/src/modules/documents` is the first example. It is an
+HTTP adapter over `packages/documents`, not a separate document persistence
+module.
+
+Package-backed API modules should:
+
+- keep persistence, parser, and provider behavior in the owning package;
+- keep HTTP request/response schemas, auth middleware, and OpenAPI definitions
+  in `packages/api`;
+- map package errors into API-owned stable error codes;
+- add route and service tests that prove the package can be exercised through
+  the API boundary;
+- avoid using `pnpm gen api-module` unless the module owns app-specific domain
+  behavior like `projects`.
+
+The documents API currently exposes only the text lifecycle: create a document,
+create pasted-text version metadata, parse the version with the plain text
+parser, and list chunks. It verifies parse text against the document version
+checksum because raw source text is not stored on the version row.
+
 ## Audit Integration
 
 Product-visible API use cases should emit audit events through `packages/audit`

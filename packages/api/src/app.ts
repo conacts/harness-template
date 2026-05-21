@@ -10,6 +10,7 @@ import {
   type CronService,
   type OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
+import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
   createProjectRoutes,
@@ -28,6 +29,7 @@ export type CreateApiAppOptions = {
   checkDatabase?: () => Promise<ReadinessCheck>
   cronSecret?: string
   cronService?: CronService
+  documentsService?: DocumentsApiService
   workflows?: OrganizationDigestWorkflowStarter
   projectEvents?: ProjectEvents
   projectsService?: ProjectsService
@@ -88,6 +90,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     createProjectRoutes({
       events: options.projectEvents,
       service: options.projectsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/documents",
+    createDocumentRoutes({
+      service: options.documentsService,
       verifyApiKey,
     })
   )

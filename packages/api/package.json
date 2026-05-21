@@ -30,6 +30,7 @@
     "@repo/auth": "workspace:*",
     "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/documents": "workspace:*",
     "@repo/queues": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",

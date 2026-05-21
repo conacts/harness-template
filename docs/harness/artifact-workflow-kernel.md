@@ -70,14 +70,30 @@ transaction limitation.
 Build `packages/documents` around artifact records, versions, parse runs,
 chunks, and source spans.
 
-Minimum slice:
+Current reference: `packages/documents` now owns the durable document service,
+repository boundary, parser boundary, memory test helpers, audit integration,
+and plain text parser. `packages/api/src/modules/documents` exposes the first
+agent-visible HTTP path for creating pasted-text documents, creating text
+versions, parsing text, and listing chunks.
 
-- document, document version, parse run, and chunk tables.
-- pending-upload and finalize-upload flow.
-- parser interface.
-- plain text, Markdown, CSV, and pasted-text parser support.
-- fake parser and fake storage adapters for tests.
-- audit events for upload and parse lifecycle.
+Implemented baseline:
+
+- document, document version, parse run, chunk, and source-span tables;
+- Effect-backed documents service and Drizzle repository;
+- deterministic memory repository and fake parser for tests;
+- parser interface and parse-result validation;
+- deterministic plain text parser;
+- audit events for document creation, version creation, parse start, parse
+  completion, and parse failure;
+- organization-scoped API visibility for the pasted-text lifecycle.
+
+Still future work:
+
+- storage-backed pending-upload and finalize-upload flow;
+- connector-backed source registration;
+- CSV, Markdown, PDF, OCR, and AI-backed parsers;
+- parser artifact storage for large intermediate outputs;
+- richer API or CLI smoke paths once storage-backed inputs exist.
 
 Documents should not decide product meaning. They make artifacts reliable,
 versioned, parseable, and citeable.

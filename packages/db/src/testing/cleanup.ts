@@ -5,6 +5,11 @@ type Queryable = {
 export type CleanupTestDatabaseResourcesInput = {
   auditEventIds?: string[]
   apiKeyIds?: string[]
+  documentChunkIds?: string[]
+  documentIds?: string[]
+  documentParseRunIds?: string[]
+  documentSourceSpanIds?: string[]
+  documentVersionIds?: string[]
   organizationIds?: string[]
   projectIds?: string[]
   storageObjectIds?: string[]
@@ -17,6 +22,11 @@ export async function cleanupTestDatabaseResources(
 ): Promise<void> {
   const auditEventIds = unique(input.auditEventIds)
   const apiKeyIds = unique(input.apiKeyIds)
+  const documentChunkIds = unique(input.documentChunkIds)
+  const documentIds = unique(input.documentIds)
+  const documentParseRunIds = unique(input.documentParseRunIds)
+  const documentSourceSpanIds = unique(input.documentSourceSpanIds)
+  const documentVersionIds = unique(input.documentVersionIds)
   const organizationIds = unique(input.organizationIds)
   const projectIds = unique(input.projectIds)
   const storageObjectIds = unique(input.storageObjectIds)
@@ -31,6 +41,52 @@ export async function cleanupTestDatabaseResources(
   await deleteWhereAny(
     database,
     'delete from "audit_event" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_source_span" where "id" = any($1::text[])',
+    documentSourceSpanIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_source_span" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_chunk" where "id" = any($1::text[])',
+    documentChunkIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_chunk" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_parse_run" where "id" = any($1::text[])',
+    documentParseRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_parse_run" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_version" where "id" = any($1::text[])',
+    documentVersionIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "document_version" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(database, 'delete from "document" where "id" = any($1::text[])', documentIds)
+  await deleteWhereAny(
+    database,
+    'delete from "document" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(

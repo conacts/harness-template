@@ -1,0 +1,111 @@
+# @repo/documents
+
+Durable document records for artifact workflow products.
+
+Read `docs/harness/documents.md` for the durable architecture contract.
+
+The documents package owns organization-scoped documents, immutable document
+versions, parse runs, chunks, and citeable source spans. It makes artifacts
+versioned, parseable, and reusable without deciding product-specific meaning.
+
+## Scope
+
+This package owns:
+
+- document lifecycle contracts;
+- document-specific typed errors;
+- Drizzle queries for document persistence;
+- audit event emission for document lifecycle transitions;
+- memory repositories and test data helpers;
+- parser contracts, validation, and plain text parsing.
+
+This package does not own raw Blob writes, product-specific prompt logic,
+evidence decisions, or export formats.
+
+## Service Surface
+
+Use `createDocumentsService` for lifecycle behavior:
+
+- `createDocumentEffect`
+- `createDocumentVersionEffect`
+- `getDocumentEffect`
+- `getDocumentVersionEffect`
+- `listDocumentsEffect`
+- `startParseRunEffect`
+- `completeParseRunEffect`
+- `failParseRunEffect`
+- `listDocumentChunksEffect`
+
+Repository calls are package-local implementation details. Consumers should use
+the service unless they are testing repository behavior directly.
+
+`completeParseRunEffect` accepts parser chunks with source spans and persists
+both durable chunk records and citeable source-span records.
+
+Lifecycle methods emit audit events through `@repo/audit`. Inject
+`getAuditService` in tests or specialized runtimes; the default service uses the
+standard audit package wiring.
+
+Document versions store source metadata, not raw content. Text callers should
+store or resend raw text at the adapter boundary and use checksums to prove the
+text being parsed still matches the durable version record.
+
+## API Adapter
+
+HTTP routes live in `packages/api/src/modules/documents`, not in this package.
+The API module is intentionally thin:
+
+- require an organization-scoped API key;
+- adapt request bodies into documents service calls;
+- create pasted-text version metadata with byte size and SHA-256 checksum;
+- verify submitted parse text against the version checksum;
+- run the plain text parser;
+- persist parse runs, chunks, source spans, and audit events through the
+  documents service.
+
+The current API-visible path is text-only:
+
+```text
+POST /documents
+POST /documents/{documentId}/versions/text
+POST /documents/versions/{documentVersionId}/parse/text
+GET  /documents/versions/{documentVersionId}/chunks
+```
+
+Storage-backed uploads, connector imports, OCR, and AI-backed parsing should
+plug into the same package service boundary later.
+
+## Parser Surface
+
+Use `DocumentParser` for document parsing boundaries:
+
+- `createPlainTextDocumentParser` parses deterministic paragraph chunks.
+- `validateDocumentParseResultEffect` validates parser output before
+  persistence.
+- `createDeterministicFakeDocumentParser` from `@repo/documents/testing`
+  supports tests without coupling them to plain text behavior.
+
+Parser implementations return chunks and source spans. They do not write to the
+database directly.
+
+If parsing fails after a parse run starts, the adapter or orchestrator should
+call `failParseRunEffect` so the durable parse-run state and audit timeline do
+not remain stuck in `running`.
+
+## Repository Surface
+
+The repository exposes durable persistence primitives used by the service:
+
+- `createDocumentEffect`
+- `getDocumentEffect`
+- `listDocumentsEffect`
+- `createDocumentVersionEffect`
+- `getDocumentVersionEffect`
+- `listDocumentVersionsEffect`
+- `createDocumentParseRunEffect`
+- `getDocumentParseRunEffect`
+- `updateDocumentParseRunEffect`
+- `createDocumentChunkEffect`
+- `listDocumentChunksEffect`
+- `createDocumentSourceSpanEffect`
+- `listDocumentSourceSpansEffect`

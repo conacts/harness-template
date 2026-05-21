@@ -37,6 +37,15 @@ The initial CLI commands are:
 - `pnpm cli projects list|create|get|update|delete`: call the first app-owned
   projects API routes with `x-api-key`.
 
+The documents API is available for agents through direct HTTP/OpenAPI use, but
+there are no dedicated CLI commands yet. Use the documented routes to exercise
+the text lifecycle:
+
+- create document;
+- create text version;
+- parse text version;
+- list chunks.
+
 CLI output should be JSON by default so agents can parse smoke-test results
 without scraping prose. Use `pnpm --silent cli ...` when stdout is consumed by
 another tool, otherwise pnpm may print script lifecycle banners before the JSON

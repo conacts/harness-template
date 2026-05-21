@@ -43,6 +43,13 @@
       "when": 1779376704109,
       "tag": "0005_add_audit_events",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1779379105469,
+      "tag": "0006_add_documents",
+      "breakpoints": true
     }
   ]
 }

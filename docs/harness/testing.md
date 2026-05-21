@@ -119,6 +119,11 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   beside the Hono app or domain module code they exercise. Modules that emit
   audit should use package-local memory audit repositories for fast service
   tests.
+- `packages/documents/src/testing`: document memory repositories, deterministic
+  parser helpers, and document test constants. Use these helpers for lifecycle
+  service tests instead of hand-assembling document/version/parse-run graphs.
+  Parser behavior should have dedicated parser unit tests, while service tests
+  should assert durable state, audit events, and failure transitions.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once
   they are needed.
 - Package-local helpers should stay close to the package. Promote to a shared

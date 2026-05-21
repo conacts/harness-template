@@ -1,0 +1,101 @@
+import { Schema } from "effect"
+
+import type { AuditServiceError } from "@repo/audit"
+
+export class DocumentsInputError extends Schema.TaggedErrorClass<DocumentsInputError>()(
+  "DocumentsInputError",
+  {
+    field: Schema.String,
+    message: Schema.String,
+  }
+) {}
+
+export class DocumentsNotFoundError extends Schema.TaggedErrorClass<DocumentsNotFoundError>()(
+  "DocumentsNotFoundError",
+  {
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.Literals(["document", "document_version", "document_parse_run"]),
+  }
+) {
+  constructor(args: {
+    readonly resourceId: string
+    readonly resourceType: "document" | "document_version" | "document_parse_run"
+  }) {
+    super({
+      ...args,
+      message: `Documents ${args.resourceType} was not found.`,
+    })
+  }
+}
+
+export class DocumentsParseRunStateError extends Schema.TaggedErrorClass<DocumentsParseRunStateError>()(
+  "DocumentsParseRunStateError",
+  {
+    message: Schema.String,
+    parseRunId: Schema.String,
+    status: Schema.String,
+    transition: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly parseRunId: string
+    readonly status: string
+    readonly transition: string
+  }) {
+    super({
+      ...args,
+      message: `Document parse run ${args.parseRunId} cannot transition from ${args.status} using ${args.transition}.`,
+    })
+  }
+}
+
+export class DocumentsParseResultError extends Schema.TaggedErrorClass<DocumentsParseResultError>()(
+  "DocumentsParseResultError",
+  {
+    field: Schema.String,
+    message: Schema.String,
+    parserType: Schema.String,
+  }
+) {}
+
+export class DocumentsParserError extends Schema.TaggedErrorClass<DocumentsParserError>()(
+  "DocumentsParserError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    parserType: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly parserType: string }) {
+    super({
+      ...args,
+      message: `Documents parser failed: ${args.parserType}.`,
+    })
+  }
+}
+
+export class DocumentsRepositoryError extends Schema.TaggedErrorClass<DocumentsRepositoryError>()(
+  "DocumentsRepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Documents repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export type DocumentsServiceError =
+  | AuditServiceError
+  | DocumentsInputError
+  | DocumentsNotFoundError
+  | DocumentsParseResultError
+  | DocumentsParseRunStateError
+  | DocumentsParserError
+  | DocumentsRepositoryError

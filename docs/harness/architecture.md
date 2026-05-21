@@ -136,6 +136,7 @@ Current high-risk areas with local rules:
 - `packages/audit` for append-only lifecycle history.
 - `packages/auth` for Better Auth, API keys, and auth policy.
 - `packages/db` for schema, migrations, and DB testing helpers.
+- `packages/documents` for durable artifact records and parser boundaries.
 - `packages/harness` for worktree runtime behavior.
 - `packages/queues` for Vercel Queues provider helpers.
 - `packages/workflows` for Vercel Workflow modules.

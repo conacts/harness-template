@@ -121,6 +121,74 @@ export interface paths {
     patch: operations["updateProject"]
     trace?: never
   }
+  "/documents": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create a document shell for pasted text. */
+    post: operations["createDocument"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/{documentId}/versions/text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create a text document version. */
+    post: operations["createTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/versions/{documentVersionId}/parse/text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Parse a text document version. */
+    post: operations["parseTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/versions/{documentVersionId}/chunks": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List chunks for a document version. */
+    get: operations["listDocumentVersionChunks"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -185,6 +253,15 @@ export interface components {
       | "CRON_UNAUTHORIZED"
       | "CRON_WORKFLOW_START_FAILED"
       | "CRON_WORKFLOW_STARTER_MISSING"
+      | "DOCUMENT_AUDIT_FAILED"
+      | "DOCUMENT_ORGANIZATION_FORBIDDEN"
+      | "DOCUMENT_PARSE_RESULT_INVALID"
+      | "DOCUMENT_PARSE_RUN_STATE"
+      | "DOCUMENT_PARSER_FAILED"
+      | "DOCUMENT_REPOSITORY_FAILED"
+      | "DOCUMENT_RESOURCE_NOT_FOUND"
+      | "DOCUMENT_VALIDATION_FAILED"
+      | "DOCUMENT_VERSION_CONTENT_MISMATCH"
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
@@ -324,6 +401,206 @@ export interface components {
       deleted: true
       /** @example project_123 */
       projectId: string
+    }
+    Document: {
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example user_123 */
+      createdByUserId: string | null
+      /** @example Security policy source text. */
+      description: string | null
+      /** @example doc_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example pasted_text
+       * @enum {string}
+       */
+      sourceType: "upload" | "pasted_text" | "fixture" | "connector" | "generated"
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "active" | "archived" | "deleted"
+      /** @example Security Policy */
+      title: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    CreateDocumentRequest: {
+      /** @example Pasted policy text. */
+      description?: string | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example Security Policy */
+      title: string
+    }
+    DocumentVersion: {
+      /** @example 1024 */
+      byteSize: number
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      checksumSha256: string | null
+      /** @example text/plain */
+      contentType: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example doc_123 */
+      documentId: string
+      /** @example docver_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example security-policy.txt */
+      originalFilename: string | null
+      /**
+       * @example pasted_text
+       * @enum {string}
+       */
+      sourceType: "upload" | "pasted_text" | "fixture" | "connector" | "generated"
+      /**
+       * @example available
+       * @enum {string}
+       */
+      status: "pending" | "available" | "failed" | "deleted"
+      /** @example null */
+      storageObjectId: string | null
+      /** @example 1 */
+      versionNumber: number
+    }
+    CreateTextDocumentVersionRequest: {
+      /** @example This is a pasted text document. */
+      contentText: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example policy.txt */
+      originalFilename?: string | null
+    }
+    ParseTextDocumentVersionResponse: {
+      chunks: components["schemas"]["DocumentChunk"][]
+      parseRun: components["schemas"]["DocumentParseRun"]
+      sourceSpans: components["schemas"]["DocumentSourceSpan"][]
+    }
+    DocumentChunk: {
+      /** @example 0 */
+      chunkIndex: number
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      contentHash: string | null
+      /** @example This is the first parsed chunk. */
+      contentText: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example doc_123 */
+      documentId: string
+      /** @example docparse_123 */
+      documentParseRunId: string
+      /** @example docver_123 */
+      documentVersionId: string
+      /** @example docchunk_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example 8 */
+      tokenCount: number | null
+    }
+    DocumentParseRun: {
+      /** @example 2 */
+      chunkCount: number
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example doc_123 */
+      documentId: string
+      /** @example docver_123 */
+      documentVersionId: string
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example docparse_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example plain_text */
+      parserType: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "pending" | "running" | "completed" | "failed"
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    DocumentSourceSpan: {
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example docchunk_123 */
+      documentChunkId: string
+      /** @example doc_123 */
+      documentId: string
+      /** @example docver_123 */
+      documentVersionId: string
+      /** @example 42 */
+      endOffset: number | null
+      /** @example docspan_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example null */
+      pageNumber: number | null
+      /**
+       * @example text_offset
+       * @enum {string}
+       */
+      spanKind: "text_offset" | "page" | "row" | "cell" | "bounding_box"
+      /** @example 0 */
+      startOffset: number | null
+    }
+    ParseTextDocumentVersionRequest: {
+      /** @example This is a pasted text document. */
+      contentText: string
+      /** @example 2000 */
+      maxChunkCharacters?: number
+      /** @example org_123 */
+      organizationId: string
+    }
+    DocumentChunkListResponse: {
+      chunks: components["schemas"]["DocumentChunk"][]
+      /** @example 1 */
+      total: number
     }
   }
   responses: never
@@ -712,6 +989,278 @@ export interface operations {
       }
       /** @description The project does not exist for the current organization. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createDocument: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateDocumentRequest"]
+      }
+    }
+    responses: {
+      /** @description The created document. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Document"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The created text document version. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["DocumentVersion"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  parseTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentVersionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ParseTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed parse run and chunks. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ParseTextDocumentVersionResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document transition conflicts with current document state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listDocumentVersionChunks: {
+    parameters: {
+      query: {
+        limit?: number
+        organizationId: string
+      }
+      header?: never
+      path: {
+        documentVersionId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Chunks for a document version. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["DocumentChunkListResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
         headers: {
           [name: string]: unknown
         }
