@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { ApiError } from "../../errors.js"
 
 import {
+  ProjectAuditRecordError,
   ProjectEventPublishError,
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
@@ -16,6 +17,15 @@ import { runProjectRouteEffect, toProjectApiError } from "./route-errors.js"
 
 describe("project route errors", () => {
   it.each([
+    {
+      domainError: new ProjectAuditRecordError({ cause: new Error("database unavailable") }),
+      expected: {
+        code: "PROJECT_AUDIT_RECORD_FAILED",
+        message: "Project audit event recording failed.",
+        status: 500,
+      },
+      tag: "ProjectAuditRecordError",
+    },
     {
       domainError: new ProjectEventPublishError({ cause: new Error("queue unavailable") }),
       expected: {

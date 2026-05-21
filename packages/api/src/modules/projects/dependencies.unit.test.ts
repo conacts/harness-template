@@ -1,8 +1,11 @@
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import {
   createProjectsDependenciesLayer,
+  ProjectAuditService,
   ProjectEventsService,
   ProjectsRepositoryProvider,
 } from "./dependencies.js"
@@ -10,25 +13,32 @@ import { createNoopProjectEvents } from "./events.js"
 import { createInMemoryProjectRepository } from "./testing/index.js"
 
 describe("project dependencies", () => {
-  it.effect("provides injected repository and event services", () =>
+  it.effect("provides injected repository, audit, and event services", () =>
     Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
       const { repository } = createInMemoryProjectRepository()
       const events = createNoopProjectEvents()
       const dependenciesLayer = createProjectsDependenciesLayer({
+        audit,
         events,
         getRepository: () => repository,
       })
 
       const resolved = yield* Effect.gen(function* () {
+        const auditService = yield* ProjectAuditService
         const repositoryProvider = yield* ProjectsRepositoryProvider
         const eventService = yield* ProjectEventsService
 
         return {
+          auditService,
           eventService,
           repository: yield* repositoryProvider.getRepositoryEffect(),
         }
       }).pipe(Effect.provide(dependenciesLayer))
 
+      assert.strictEqual(resolved.auditService, audit)
       assert.strictEqual(resolved.repository, repository)
       assert.strictEqual(resolved.eventService, events)
     })

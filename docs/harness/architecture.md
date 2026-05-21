@@ -19,6 +19,11 @@ Services are use-case boundaries. Services coordinate authorization, repository
 calls, transactions, and domain rules. Expected failures should be typed and
 returned through the package's chosen internal model.
 
+Audit is lifecycle history, not transport glue. Product-visible services should
+inject `AuditService` from `packages/audit` through their dependency layer when
+they emit audit events. Do not import audit as a singleton, and do not make
+required audit writes best-effort.
+
 Repositories are persistence adapters. They should know Drizzle and database
 shape, but they should not own transport policy or framework response codes.
 `null` is acceptable at the repository boundary for "not found"; services should
@@ -128,6 +133,7 @@ Current high-risk areas with local rules:
 - `apps/api` for the thin API runtime shell.
 - `apps/cli` for API-first operator commands.
 - `packages/api` for Hono app construction and domain modules.
+- `packages/audit` for append-only lifecycle history.
 - `packages/auth` for Better Auth, API keys, and auth policy.
 - `packages/db` for schema, migrations, and DB testing helpers.
 - `packages/harness` for worktree runtime behavior.

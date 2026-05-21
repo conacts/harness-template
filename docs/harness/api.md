@@ -93,6 +93,8 @@ The expected module shape is:
 - `events.ts` and queue handlers when the module emits asynchronous internal
   work. Keep this as a module-local seam like `projects`; do not publish queues
   directly from route handlers.
+- dependency wiring for cross-cutting services such as audit. Keep these as
+  injectable module services, not singleton imports.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
   helpers once setup starts repeating across tests.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.
@@ -108,6 +110,24 @@ New app-owned domain modules should be Effect-first internally. Route code
 should call the `*Effect` service methods and run them through the module's
 route-error adapter. Keep Promise or throwing wrappers only at explicit
 framework, process, or compatibility boundaries.
+
+## Audit Integration
+
+Product-visible API use cases should emit audit events through `packages/audit`
+when they create or change durable product state. The API module should own the
+integration shape:
+
+- inject `AuditService` through the module dependency layer;
+- record audit after the authoritative state change succeeds;
+- record audit before queue publishing or other downstream fan-out;
+- map audit failures into the module's own typed error;
+- map that typed error to a stable `ApiErrorCode`;
+- test both the successful audit write and the failure path.
+
+The projects module is the reference. Its `project.created` use case persists
+the project, records audit, then publishes the queue event. Audit is fail-loud,
+not best-effort. See `docs/harness/audit.md` for the cross-package audit
+contract and the current transaction limitation.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

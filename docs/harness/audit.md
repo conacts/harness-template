@@ -1,0 +1,133 @@
+# Audit Standard
+
+`packages/audit` owns append-only lifecycle history for product-visible work.
+It answers who did what, to which resource, in which organization, with what
+outcome, and under which request, workflow, or correlation context.
+
+Audit is not event sourcing yet. Product tables remain the source of current
+state. Audit events provide durable history, accountability, debugging context,
+and future replay/eval visibility.
+
+## Package Boundary
+
+`packages/audit` owns:
+
+- the `audit_event` database table and migration;
+- audit event contracts;
+- the Effect-backed audit service;
+- the Drizzle repository for audit persistence;
+- metadata redaction and JSON compatibility checks;
+- audit testing helpers.
+
+It does not own product-specific action semantics. Product packages and API
+modules choose action names such as `project.created`,
+`document.parse.completed`, or `ai.operation.failed`.
+
+Do not put audit queries in `packages/db`. `packages/db` owns schema and the DB
+client. `packages/audit` owns behavior and persistence queries for audit.
+
+## Event Anatomy
+
+Every audit event should be understandable as:
+
+```text
+actor -> action -> resource -> outcome -> metadata -> timeline
+```
+
+Use these fields consistently:
+
+- `organizationId`: always required. Audit events are organization-scoped.
+- `actor`: who initiated the work. Use `api_key`, `user`, `system`,
+  `workflow`, `connector`, or `ai`.
+- `action`: stable dotted lifecycle name, such as `project.created`.
+- `resource`: primary resource the event is about.
+- `target`: optional secondary resource the action affected.
+- `outcome`: `success`, `failure`, `denied`, or `skipped`.
+- `context`: optional request, workflow, correlation, and idempotency ids.
+- `metadata`: small redacted JSON-compatible context.
+
+Action names should be boring and durable. Prefer
+`<resource>.<verb>` or `<resource>.<phase>.<outcome>` over sentence-like names.
+
+## Emit Rule
+
+Product-visible lifecycle transitions should emit audit events. This includes:
+
+- resource creation, update, deletion, approval, rejection, and export;
+- document upload and parse lifecycle;
+- AI operation lifecycle;
+- evidence attachment and support-state changes;
+- connector import lifecycle;
+- workflow starts, completions, and meaningful failures.
+
+Emit audit after the authoritative state change succeeds and before downstream
+fan-out such as queue publishing. Under the current implementation, audit is
+not best-effort: if audit recording fails, the service should fail loudly.
+
+This creates one known limitation until we add a transaction standard across
+domain repositories and audit repositories: a primary state change may persist
+before audit recording fails. Do not paper over that with best-effort audit
+writes. Prefer adding a transaction-aware repository boundary for workflows
+that require all-or-nothing semantics.
+
+## Metadata Rules
+
+Audit metadata must be safe to expose in operator tools later. Keep it small,
+structured, and redacted.
+
+Allowed metadata examples:
+
+```json
+{
+  "projectSlug": "control-plane",
+  "actorEnvironment": "test",
+  "chunkCount": 12,
+  "modelProfile": "fast-structured"
+}
+```
+
+Do not store:
+
+- raw prompts;
+- raw documents or document chunks;
+- provider responses;
+- request or response bodies;
+- headers;
+- cookies;
+- API keys or tokens;
+- secrets or credentials.
+
+The audit service redacts known sensitive metadata keys and rejects
+non-JSON-compatible values such as `Date`, `Map`, `Set`, `undefined`,
+functions, symbols, and non-finite numbers. Callers should still avoid sending
+sensitive data to audit in the first place.
+
+## API Module Integration
+
+API modules should inject the audit service through their module dependency
+layer, not import a mutable singleton. The projects module is the reference:
+
+```text
+createProjectsDependenciesLayer
+  -> ProjectsRepositoryProvider
+  -> ProjectEventsService
+  -> ProjectAuditService
+```
+
+When an API module records audit events:
+
+- keep audit failures mapped into the module's own typed errors;
+- map those typed errors to stable API error codes in `route-errors.ts`;
+- test the successful audit write in service unit tests;
+- test that audit failure prevents downstream queue/event fan-out;
+- use package-local memory repositories for fast tests.
+
+## Current Reference
+
+`packages/api/src/modules/projects` records `project.created` after project
+persistence and before queue publishing. Future app-owned modules should follow
+that shape unless their local docs explain a stronger transaction boundary.
+
+`packages/audit` is now the first kernel package with a real DB-backed service.
+Use its structure as the package-level reference for future behavior packages
+that own state, redaction, and cross-module integration.

@@ -2,6 +2,7 @@ import type { ApiActorContext } from "@repo/auth"
 import { Effect } from "effect"
 
 import {
+  ProjectAuditRecordError,
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
   ProjectOrganizationRequiredError,
@@ -10,6 +11,7 @@ import {
 } from "./errors.js"
 import {
   createProjectsDependenciesLayer,
+  ProjectAuditService,
   ProjectEventsService,
   ProjectsRepositoryProvider,
   type CreateProjectsDependenciesLayerOptions,
@@ -77,6 +79,7 @@ const createProjectEffect = Effect.fn("api.projects.service.create")(function* (
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
 
   const repositoryProvider = yield* ProjectsRepositoryProvider
+  const audit = yield* ProjectAuditService
   const events = yield* ProjectEventsService
   const repository = yield* repositoryProvider.getRepositoryEffect()
   const record = yield* repository.createProjectEffect({
@@ -86,6 +89,28 @@ const createProjectEffect = Effect.fn("api.projects.service.create")(function* (
     organizationId: input.organizationId,
     slug: input.slug,
   } satisfies CreateProjectRecordInput)
+
+  yield* audit
+    .recordAuditEventEffect({
+      action: "project.created",
+      actor: {
+        id: actor.apiKeyId,
+        type: actor.actorType,
+      },
+      message: "Project created.",
+      metadata: {
+        actorConfigId: actor.configId,
+        actorEnvironment: actor.environment,
+        projectSlug: record.slug,
+      },
+      organizationId: record.organizationId,
+      outcome: "success",
+      resource: {
+        id: record.id,
+        type: "project",
+      },
+    })
+    .pipe(Effect.mapError((cause) => new ProjectAuditRecordError({ cause })))
 
   yield* events.publishProjectCreatedEffect({
     projectId: record.id,

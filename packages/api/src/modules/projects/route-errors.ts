@@ -12,6 +12,8 @@ export function runProjectRouteEffect<T>(effect: ProjectServiceEffect<T>): Promi
 
 export function toProjectApiError(error: ProjectServiceError): ApiError {
   switch (error._tag) {
+    case "ProjectAuditRecordError":
+      return new ApiError(500, "PROJECT_AUDIT_RECORD_FAILED", error.message)
     case "ProjectEventPublishError":
       return new ApiError(500, "PROJECT_EVENT_PUBLISH_FAILED", error.message)
     case "ProjectNotFoundError":

@@ -1,5 +1,20 @@
 import { Schema } from "effect"
 
+export class ProjectAuditRecordError extends Schema.TaggedErrorClass<ProjectAuditRecordError>()(
+  "ProjectAuditRecordError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Project audit event recording failed.",
+    })
+  }
+}
+
 export class ProjectNotFoundError extends Schema.TaggedErrorClass<ProjectNotFoundError>()(
   "ProjectNotFoundError",
   {
@@ -93,6 +108,7 @@ export class ProjectEventPublishError extends Schema.TaggedErrorClass<ProjectEve
 }
 
 export type ProjectServiceError =
+  | ProjectAuditRecordError
   | ProjectEventPublishError
   | ProjectNotFoundError
   | ProjectOrganizationForbiddenError

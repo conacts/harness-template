@@ -1,4 +1,5 @@
 export * from "./accounts.js"
+export * from "./audit-events.js"
 export * from "./api-keys.js"
 export * from "./invitations.js"
 export * from "./memberships.js"

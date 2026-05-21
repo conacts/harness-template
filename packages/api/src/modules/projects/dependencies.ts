@@ -1,3 +1,4 @@
+import { createAuditService, type AuditService } from "@repo/audit"
 import { Context, Effect, Layer } from "effect"
 
 import { ProjectRepositoryError } from "./errors.js"
@@ -15,7 +16,12 @@ export type CreateProjectEventsLayerOptions = {
   readonly events?: ProjectEvents
 }
 
+export type CreateProjectAuditLayerOptions = {
+  readonly audit?: AuditService
+}
+
 export type CreateProjectsDependenciesLayerOptions = CreateProjectEventsLayerOptions &
+  CreateProjectAuditLayerOptions &
   CreateProjectsRepositoryProviderLayerOptions
 
 export class ProjectsRepositoryProvider extends Context.Service<
@@ -27,6 +33,10 @@ export class ProjectsRepositoryProvider extends Context.Service<
 
 export class ProjectEventsService extends Context.Service<ProjectEventsService, ProjectEvents>()(
   "api.projects.events"
+) {}
+
+export class ProjectAuditService extends Context.Service<ProjectAuditService, AuditService>()(
+  "api.projects.audit"
 ) {}
 
 export function createProjectsRepositoryProviderLayer(
@@ -56,11 +66,16 @@ export function createProjectEventsLayer(options: CreateProjectEventsLayerOption
   return Layer.succeed(ProjectEventsService)(options.events ?? createNoopProjectEvents())
 }
 
+function createProjectAuditLayer(options: CreateProjectAuditLayerOptions = {}) {
+  return Layer.succeed(ProjectAuditService)(options.audit ?? createAuditService())
+}
+
 export function createProjectsDependenciesLayer(
   options: CreateProjectsDependenciesLayerOptions = {}
 ) {
   return Layer.mergeAll(
     createProjectsRepositoryProviderLayer(options),
-    createProjectEventsLayer(options)
+    createProjectEventsLayer(options),
+    createProjectAuditLayer(options)
   )
 }

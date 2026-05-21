@@ -1,3 +1,5 @@
+import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import { auditTestDate, createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { vi } from "vitest"
@@ -21,9 +23,11 @@ const userActor = buildProjectUserActorContext()
 describe("projects service", () => {
   it.effect("creates projects for the current organization", () =>
     Effect.gen(function* () {
+      const audit = createProjectAuditService()
       const { calls, repository } = createInMemoryProjectRepository()
       const events = createProjectEventsStub()
       const service = createProjectsService({
+        audit,
         events,
         getRepository: () => repository,
       })
@@ -57,6 +61,39 @@ describe("projects service", () => {
       expect(events.publishProjectCreatedEffect).toHaveBeenCalledWith({
         projectId: project.id,
       })
+      const auditEvents = yield* audit.getResourceTimelineEffect({
+        organizationId: project.organizationId,
+        resource: {
+          id: project.id,
+          type: "project",
+        },
+      })
+
+      assert.strictEqual(auditEvents.length, 1)
+      assert.deepStrictEqual(auditEvents[0], {
+        action: "project.created",
+        actorId: organizationActor.apiKeyId,
+        actorType: "api_key",
+        correlationId: null,
+        createdAt: auditTestDate,
+        id: "audit_project_created",
+        idempotencyKey: null,
+        message: "Project created.",
+        metadataJson: {
+          actorConfigId: organizationActor.configId,
+          actorEnvironment: organizationActor.environment,
+          projectSlug: "control-plane",
+        },
+        occurredAt: auditTestDate,
+        organizationId: project.organizationId,
+        outcome: "success",
+        requestId: null,
+        resourceId: project.id,
+        resourceType: "project",
+        targetId: null,
+        targetType: null,
+        workflowRunId: null,
+      })
     })
   )
 
@@ -84,8 +121,10 @@ describe("projects service", () => {
 
   it.effect("fails loudly when project.created publishing fails after persistence", () =>
     Effect.gen(function* () {
+      const audit = createProjectAuditService()
       const { calls, repository } = createInMemoryProjectRepository()
       const service = createProjectsService({
+        audit,
         events: createProjectEventsStub({
           publishProjectCreatedEffect: vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() =>
             Effect.fail(new ProjectEventPublishError({ cause: new Error("queue unavailable") }))
@@ -103,6 +142,38 @@ describe("projects service", () => {
         "ProjectEventPublishError"
       )
       expect(calls.createProject).toHaveLength(1)
+    })
+  )
+
+  it.effect("fails loudly when project.created audit recording fails after persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryProjectRepository()
+      const events = createProjectEventsStub()
+      const service = createProjectsService({
+        audit: createAuditServiceStub({
+          recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
+            Effect.fail(
+              new AuditInputError({
+                field: "organizationId",
+                message: "Audit organizationId must be a non-empty string.",
+              })
+            )
+          ),
+        }),
+        events,
+        getRepository: () => repository,
+      })
+
+      yield* expectProjectError(
+        service.createProjectEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "ProjectAuditRecordError"
+      )
+      expect(calls.createProject).toHaveLength(1)
+      expect(events.publishProjectCreatedEffect).not.toHaveBeenCalled()
     })
   )
 
@@ -289,5 +360,27 @@ function createProjectEventsStub(overrides: Partial<ProjectEvents> = {}): Projec
     publishProjectCreatedEffect:
       overrides.publishProjectCreatedEffect ??
       vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() => Effect.void),
+  }
+}
+
+function createProjectAuditService(): AuditService {
+  const repository = createMemoryAuditEventRepository()
+
+  return createAuditService({
+    createId: () => "audit_project_created",
+    getRepository: () => repository,
+    now: () => auditTestDate,
+  })
+}
+
+function createAuditServiceStub(overrides: Partial<AuditService> = {}): AuditService {
+  const audit = createProjectAuditService()
+
+  return {
+    checkHealthEffect: overrides.checkHealthEffect ?? audit.checkHealthEffect,
+    getResourceTimelineEffect:
+      overrides.getResourceTimelineEffect ?? audit.getResourceTimelineEffect,
+    listAuditEventsEffect: overrides.listAuditEventsEffect ?? audit.listAuditEventsEffect,
+    recordAuditEventEffect: overrides.recordAuditEventEffect ?? audit.recordAuditEventEffect,
   }
 }

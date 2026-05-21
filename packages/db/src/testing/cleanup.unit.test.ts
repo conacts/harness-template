@@ -18,6 +18,7 @@ describe("database cleanup helpers", () => {
     }
 
     await cleanupTestDatabaseResources(database, {
+      auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
       organizationIds: ["org_1", "org_1"],
       projectIds: ["project_1"],
@@ -26,6 +27,14 @@ describe("database cleanup helpers", () => {
     })
 
     expect(calls).toEqual([
+      {
+        sql: 'delete from "audit_event" where "id" = any($1::text[])',
+        values: [["audit_1"]],
+      },
+      {
+        sql: 'delete from "audit_event" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
       {
         sql: 'delete from "storage_object" where "id" = any($1::text[])',
         values: [["obj_1"]],

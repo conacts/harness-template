@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm"
 
 import { account } from "./accounts.js"
+import { auditEvent } from "./audit-events.js"
 import { invitation } from "./invitations.js"
 import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
@@ -40,6 +41,7 @@ export const sessionRelations = relations(session, ({ one }) => ({
 }))
 
 export const organizationRelations = relations(organization, ({ many }) => ({
+  auditEvents: many(auditEvent),
   invitations: many(invitation),
   members: many(member),
   projects: many(project),
@@ -83,6 +85,13 @@ export const storageObjectRelations = relations(storageObject, ({ one }) => ({
   }),
   organization: one(organization, {
     fields: [storageObject.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const auditEventRelations = relations(auditEvent, ({ one }) => ({
+  organization: one(organization, {
+    fields: [auditEvent.organizationId],
     references: [organization.id],
   }),
 }))

@@ -55,6 +55,10 @@ pnpm --filter <workspace> test:watch
   selected and validated through the harness for the current worktree.
 - Browser and auth tests must use a worktree-specific browser profile or cookie
   store once that harness layer exists.
+- For audited lifecycle transitions, test both the successful audit event and
+  the failure path. Audit failure should stop downstream fan-out such as queue
+  publishing unless the owning package has documented a stronger transaction
+  boundary.
 
 ## Shared Vitest Config
 
@@ -112,7 +116,9 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   tests in `*.int.test.ts` files, load the worktree harness env, and create real
   Better Auth-backed records through the current worktree database.
 - `packages/api/src/**/*.unit.test.ts`: API route and module tests should live
-  beside the Hono app or domain module code they exercise.
+  beside the Hono app or domain module code they exercise. Modules that emit
+  audit should use package-local memory audit repositories for fast service
+  tests.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once
   they are needed.
 - Package-local helpers should stay close to the package. Promote to a shared

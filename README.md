@@ -16,6 +16,8 @@ debug in parallel without sharing mutable application state.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
 - `packages/api`: shared Hono app and API domain modules.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
+- `packages/audit`: append-only audit event contracts, service, repository,
+  redaction, and test helpers.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.

@@ -1,0 +1,300 @@
+# Artifact Workflow Kernel
+
+This template is intended to support artifact-heavy, AI-assisted SaaS products
+without turning the template itself into a finished vertical product.
+
+The kernel should provide the reusable machinery that product repositories use
+to build workflows over customer artifacts:
+
+```text
+auth + db + api + harness
+  -> storage
+  -> audit
+  -> documents
+  -> ai
+  -> evals
+  -> evidence
+  -> connectors
+  -> exports
+```
+
+The template should encode structure, safety, testability, and replayability.
+It should not encode SEC-1, GOV-2, ACC-1, or any other product's business
+logic directly.
+
+## Product Proof Path
+
+The first generic proof path should be small and reusable:
+
+```text
+fixture connector imports text or CSV
+  -> documents creates a document, version, parse run, and chunks
+  -> audit records lifecycle events
+  -> ai fake or recorded provider produces structured output
+  -> evidence attaches a citation to a claim
+  -> eval checks citation and workflow state
+  -> export emits JSON or Markdown
+```
+
+This proves the template kernel without overfitting to one product category.
+Vertical products should compose these primitives outside the template.
+
+## Package Order
+
+### Phase 1: Audit
+
+Build `packages/audit` first. Audit is the timeline that makes later document,
+AI, workflow, and export behavior inspectable.
+
+Minimum slice:
+
+- `audit_event` table.
+- Effect-backed service and Drizzle repository.
+- actor, resource, action, outcome, correlation, request, and workflow fields.
+- redacted metadata helper.
+- `recordAuditEventEffect`, `listAuditEventsEffect`, and
+  `getResourceTimelineEffect`.
+- unit tests and repository integration tests.
+
+Audit is not the product state store. Product tables store current state; audit
+stores append-only history.
+
+Current reference: `packages/audit` owns the audit service, repository,
+metadata redaction, and tests. `packages/api/src/modules/projects` records
+`project.created` after project persistence and before queue publishing. See
+`docs/harness/audit.md` for the durable audit contract and the current
+transaction limitation.
+
+### Phase 2: Documents
+
+Build `packages/documents` around artifact records, versions, parse runs,
+chunks, and source spans.
+
+Minimum slice:
+
+- document, document version, parse run, and chunk tables.
+- pending-upload and finalize-upload flow.
+- parser interface.
+- plain text, Markdown, CSV, and pasted-text parser support.
+- fake parser and fake storage adapters for tests.
+- audit events for upload and parse lifecycle.
+
+Documents should not decide product meaning. They make artifacts reliable,
+versioned, parseable, and citeable.
+
+### Phase 3: AI
+
+Build `packages/ai` as the sanctioned AI operation layer.
+
+This package is not only for fake data. Fake mode is the deterministic adapter
+that makes tests and agent development reliable. The package itself should own
+typed, replayable, measurable AI I/O for product workflows.
+
+Initial operation families:
+
+- structured object generation;
+- text generation;
+- classification;
+- extraction;
+- OCR and vision extraction;
+- embeddings or retrieval helpers when evidence work needs them.
+
+Minimum slice:
+
+- provider interface.
+- fake provider.
+- recorded provider.
+- live provider adapter pattern.
+- prompt registry primitives.
+- schema validation for structured outputs.
+- model profile selection.
+- operation metadata table.
+- artifact recording for large input/output/raw provider payloads.
+- redaction hooks.
+- audit events for product-visible model operations.
+- unit tests and deterministic integration tests.
+
+Product prompts should live in product packages. `packages/ai` owns prompt
+registration, rendering, execution, validation, recording, and replay. Product
+packages own product-specific prompt ids, prompt versions, and product outputs.
+
+### Phase 4: Evals
+
+Build `packages/evals` as a first-class package, not as incidental test files.
+
+Only deterministic fake and recorded evals should run in the normal verification
+path. Live-provider evals should be opt-in.
+
+Minimum slice:
+
+- eval case schema.
+- eval runner service.
+- fake/recorded fixture loading.
+- assertion helpers for workflow state, citations, and unsupported outputs.
+- root command integration once deterministic.
+
+### Phase 5: Evidence
+
+Build `packages/evidence` after documents and AI have useful state.
+
+Evidence should link claims, outputs, source spans, document chunks, and support
+status. It should not own document parsing or model execution.
+
+### Phase 6: Connectors
+
+Delay real connectors until the fixture/local connector shape is clear.
+
+Start with fixture and local-file connectors. Implement one real connector only
+after documents, audit, and storage prove the ingestion contract.
+
+### Phase 7: Exports
+
+Add exports late enough to follow real product demand, but not so late that
+customer value is hidden.
+
+The first formats should be boring and inspectable: JSON and Markdown. XLSX,
+CSV, DOCX, and PDF should follow only when product workflows need them.
+
+## AI Operation Rows
+
+Every model call made through `packages/ai` should create a durable operation
+row. The row does not need to store large payloads directly, but it should store
+enough metadata to explain, replay, debug, cost, and evaluate the call.
+
+Prefer a broad name such as `ai_operation` or `ai_run` over `ai_generation` if
+the package will support OCR, extraction, embeddings, and classification. Not
+every operation is a generation in the narrow sense.
+
+The row should capture:
+
+- organization id;
+- workflow run id or correlation id when available;
+- operation type;
+- prompt id and version when prompt-backed;
+- model profile;
+- provider and model;
+- mode: fake, recorded, or live;
+- idempotency key;
+- input hash and output hash;
+- status: running, completed, failed, or validation_failed;
+- latency;
+- token or unit usage when available;
+- estimated cost when available;
+- redacted error summary;
+- created and completed timestamps.
+
+Reasons this should be mandatory:
+
+- replay depends on stable input/output identity;
+- evals need to know which prompt, model, and mode produced an output;
+- audit needs a durable resource id to reference;
+- cost and usage controls need complete coverage;
+- debugging model behavior without call metadata becomes guesswork;
+- generated product outputs need provenance.
+
+The exception is pure unit tests that provide an in-memory repository or fake
+runtime. The production service path should not perform unrecorded model calls.
+
+## AI Artifacts And Storage
+
+Large or sensitive AI payloads should not be stored directly in the operation
+row. Store hashes and metadata in the database, and store large artifacts
+through storage.
+
+The core question is coupling: should `packages/ai` depend directly on
+`packages/storage`, or accept a storage adapter?
+
+Use both ideas, with a clear seam:
+
+```text
+packages/ai service
+  -> AiArtifactStore interface
+  -> default storage-backed adapter
+  -> packages/storage service
+  -> Vercel Blob provider
+```
+
+The AI service should depend on an `AiArtifactStore` interface so tests and
+recorded mode can run without Blob. The repository and service should own AI
+domain records such as `ai_operation` and `ai_operation_artifact`.
+
+The storage-backed adapter can import `packages/storage` and implement the
+artifact store. That keeps the default product path integrated while preserving
+a test seam.
+
+This mirrors the database pattern:
+
+- `packages/db` owns table declarations and the database client;
+- each behavior package owns its repository queries and domain transactions;
+- `packages/storage` owns generic object metadata and Blob operations;
+- each behavior package owns its artifact references, keys, and semantics.
+
+Example:
+
+```text
+storage_object
+  id = obj_123
+  object_key = orgs/org_1/ai/run_456/input.json
+  owner_type = system
+  organization_id = org_1
+
+ai_operation_artifact
+  id = aiart_789
+  operation_id = airun_456
+  storage_object_id = obj_123
+  artifact_type = input
+  checksum_sha256 = ...
+  redaction_level = standard
+```
+
+`packages/ai` should not list Blob objects or treat storage as the source of
+truth. It should query `ai_operation_artifact` and use storage objects by id.
+
+## Audit Requirement
+
+Product-visible document parses and AI operations should emit audit events.
+
+Audit should capture enough to rebuild the lifecycle timeline of a workflow:
+
+- document uploaded;
+- document parsed;
+- AI operation started;
+- AI operation completed or failed;
+- evidence attached;
+- export created.
+
+Audit should not be treated as full event sourcing on day one. Product tables
+remain the source of current state. Audit provides durable history,
+correlation, and accountability.
+
+## Completion Bar
+
+Every new kernel package should meet this bar before being treated as a real
+template primitive:
+
+- database schema exists when the package owns state;
+- Effect-backed service exists;
+- repository exists for package-owned database queries;
+- fake adapter exists for provider or parser behavior;
+- typed errors exist;
+- unit tests exist;
+- repository or integration tests exist for persisted state;
+- one API, CLI, workflow, or harness-visible path exists when useful;
+- audit events are emitted for product-visible lifecycle transitions;
+- local `AGENTS.md` exists when the package becomes a durable boundary;
+- docs explain what belongs in the package and what must stay in product code.
+
+## Non-Goals
+
+Do not build these into the template kernel:
+
+- SEC-1 answer logic;
+- GOV-2 proposal semantics;
+- ACC-1 finance exception rules;
+- autonomous agent planning;
+- broad connector marketplace behavior;
+- large live-model orchestration before fake and recorded modes are reliable;
+- exports that do not have a proven product need.
+
+The template should make those products easy to build, test, and audit. It
+should not become those products.

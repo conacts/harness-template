@@ -9,38 +9,42 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 2. `docs/harness/fresh-developer-setup.md` for first-checkout setup.
 3. `docs/harness/vision.md` for the product direction.
 4. `docs/harness/harness-quality.md` for the agent-readiness standard.
-5. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+5. `docs/harness/artifact-workflow-kernel.md` before adding audit, documents,
+   AI, evals, evidence, connector, or export primitives.
+6. `docs/harness/audit.md` before adding audit events or changing audit
+   persistence, metadata redaction, or lifecycle history behavior.
+7. `docs/harness/architecture.md` for package layout, typed-core boundaries,
    error handling, and generator expectations.
-6. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+8. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-7. `docs/harness/cli.md` before changing CLI commands or output contracts.
-8. `docs/harness/api.md` before changing API route, service, repository, or CLI
+9. `docs/harness/cli.md` before changing CLI commands or output contracts.
+10. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-9. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+11. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-10. `docs/harness/testing.md` before adding or changing tests.
-11. `docs/harness/environment.md` before adding environment variables.
-12. `docs/harness/email.md` before changing email templates or delivery code.
-13. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+12. `docs/harness/testing.md` before adding or changing tests.
+13. `docs/harness/environment.md` before adding environment variables.
+14. `docs/harness/email.md` before changing email templates or delivery code.
+15. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-14. `docs/harness/storage.md` before changing storage object metadata,
+16. `docs/harness/storage.md` before changing storage object metadata,
     lifecycle, ownership, or Blob-backed storage behavior.
-15. `docs/harness/provider-services.md` before adding provider-backed local
+17. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-16. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+18. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-17. `packages/feature-flags/README.md` before changing Vercel Flags,
+19. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-18. `packages/observability/README.md` before adding custom observability code.
-19. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-20. `docs/harness/workflows.md` before changing workflow modules, workflow
+20. `packages/observability/README.md` before adding custom observability code.
+21. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+22. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-21. `docs/harness/agent-automation.md` before changing cron, workflow, or
+23. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-22. `docs/harness/deployment.md` before changing Vercel deployment, project
+24. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-23. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-24. `docs/harness/effect.md` before introducing or migrating Effect-based
+25. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+26. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -128,6 +132,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   Effect-backed service, repository, route-error mapping, testing helpers, unit
   tests, and integration test structure unless a repo doc explains the
   exception.
+- Use `packages/audit` for product-visible lifecycle history. Audit writes are
+  not best-effort; services that require audit should fail loudly when audit
+  recording fails, and tests should prove the audit event is emitted.
 - Use Effect as the default internal execution model for non-trivial package
   behavior. Run Effects only at framework, process, CLI, or compatibility
   boundaries. Do not introduce a separate Result library unless a repo doc

@@ -1,0 +1,96 @@
+import { Effect } from "effect"
+
+import type {
+  AuditEventRecord,
+  AuditEventRepository,
+  CreateAuditEventRecordInput,
+} from "../repository.js"
+import type { ListAuditEventRecordsInput } from "../repository.js"
+import { auditTestDate } from "./types.js"
+
+export type CreateMemoryAuditEventRepositoryOptions = {
+  readonly now?: () => Date
+  readonly records?: readonly AuditEventRecord[]
+}
+
+export function createMemoryAuditEventRepository(
+  options: CreateMemoryAuditEventRepositoryOptions = {}
+): AuditEventRepository {
+  const now = options.now ?? (() => auditTestDate)
+  const records = new Map<string, AuditEventRecord>(
+    (options.records ?? []).map((record) => [record.id, record])
+  )
+
+  return {
+    createAuditEventEffect: (input) =>
+      Effect.sync(() => {
+        const record = createAuditEventRecord(input, now())
+
+        records.set(record.id, record)
+
+        return record
+      }),
+    listAuditEventsEffect: (input) =>
+      Effect.sync(() =>
+        [...records.values()]
+          .filter((record) => matchesAuditEventListInput(record, input))
+          .sort(sortAuditEventsDescending)
+          .slice(0, input.limit)
+      ),
+  }
+}
+
+function createAuditEventRecord(
+  input: CreateAuditEventRecordInput,
+  createdAt: Date
+): AuditEventRecord {
+  return {
+    action: input.action,
+    actorId: input.actorId ?? null,
+    actorType: input.actorType,
+    correlationId: input.correlationId ?? null,
+    createdAt,
+    id: input.id,
+    idempotencyKey: input.idempotencyKey ?? null,
+    message: input.message ?? null,
+    metadataJson: input.metadataJson ?? null,
+    occurredAt: input.occurredAt ?? createdAt,
+    organizationId: input.organizationId,
+    outcome: input.outcome,
+    requestId: input.requestId ?? null,
+    resourceId: input.resourceId,
+    resourceType: input.resourceType,
+    targetId: input.targetId ?? null,
+    targetType: input.targetType ?? null,
+    workflowRunId: input.workflowRunId ?? null,
+  }
+}
+
+function matchesAuditEventListInput(
+  record: AuditEventRecord,
+  input: ListAuditEventRecordsInput
+): boolean {
+  if (record.organizationId !== input.organizationId) {
+    return false
+  }
+
+  if (input.action && record.action !== input.action) {
+    return false
+  }
+
+  if (input.resource) {
+    return record.resourceType === input.resource.type && record.resourceId === input.resource.id
+  }
+
+  return true
+}
+
+function sortAuditEventsDescending(left: AuditEventRecord, right: AuditEventRecord): number {
+  const occurredAtDifference = right.occurredAt.getTime() - left.occurredAt.getTime()
+
+  if (occurredAtDifference !== 0) {
+    return occurredAtDifference
+  }
+
+  return right.createdAt.getTime() - left.createdAt.getTime()
+}

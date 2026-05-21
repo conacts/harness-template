@@ -1,3 +1,4 @@
+import type { AuditService } from "@repo/audit"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 
 import {
@@ -24,6 +25,7 @@ import { createProjectsService, type ProjectsService } from "./service.js"
 import { runProjectRouteEffect } from "./route-errors.js"
 
 type CreateProjectRoutesOptions = {
+  audit?: AuditService
   events?: ProjectEvents
   service?: ProjectsService
   verifyApiKey: ApiKeyVerifier
@@ -167,6 +169,7 @@ export function createProjectRoutes(options: CreateProjectRoutesOptions) {
   const service =
     options.service ??
     createProjectsService({
+      audit: options.audit,
       events: options.events,
     })
 

@@ -12,6 +12,9 @@ app-owned domain modules.
   programs, and serialize responses.
 - Keep module errors, schemas, repository boundaries, route-error mapping, and
   tests co-located inside the module.
+- Inject `AuditService` for product-visible lifecycle history. Map audit
+  failures into local typed errors and test successful audit writes plus failure
+  paths.
 - Add OpenAPI coverage for public routes.
 
 ## Do Not
