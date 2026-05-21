@@ -2,9 +2,12 @@ import { queueEventNames, queueTopicNames, type QueuePublisher } from "@repo/que
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
-import { createQueueWorkspaceEvents, publishWorkspaceCreatedQueueEvent } from "./events.js"
+import {
+  createVercelWorkspaceQueuePublisher,
+  publishWorkspaceCreatedQueueEvent,
+} from "./publishers.js"
 
-describe("workspace events", () => {
+describe("workspace queue publishers", () => {
   it("publishes workspace.created through the Vercel Queues envelope", async () => {
     const publisher = createQueuePublisherStub()
 
@@ -46,14 +49,14 @@ describe("workspace events", () => {
 
   it("creates a workspace event publisher for service injection", async () => {
     const publisher = createQueuePublisherStub()
-    const events = createQueueWorkspaceEvents({
+    const queuePublisher = createVercelWorkspaceQueuePublisher({
       createId: () => "evt_00000000-0000-4000-8000-000000000000",
       now: () => new Date("2026-05-19T00:00:00.000Z"),
       publisher,
     })
 
     await Effect.runPromise(
-      events.publishWorkspaceCreatedEffect({
+      queuePublisher.publishWorkspaceCreatedEffect({
         workspaceId: "workspace_123",
       })
     )

@@ -12,8 +12,8 @@ export function toWorkspaceApiError(error: WorkspaceServiceError): ApiError {
   switch (error._tag) {
     case "WorkspaceAuditRecordError":
       return new ApiError(500, "WORKSPACE_AUDIT_RECORD_FAILED", error.message)
-    case "WorkspaceEventPublishError":
-      return new ApiError(500, "WORKSPACE_EVENT_PUBLISH_FAILED", error.message)
+    case "WorkspaceQueuePublishError":
+      return new ApiError(500, "WORKSPACE_QUEUE_PUBLISH_FAILED", error.message)
     case "WorkspaceNotFoundError":
       return new ApiError(404, "WORKSPACE_NOT_FOUND", error.message)
     case "WorkspaceOrganizationForbiddenError":

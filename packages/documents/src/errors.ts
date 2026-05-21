@@ -1,6 +1,19 @@
 import { Schema } from "effect"
 
-import type { AuditServiceError } from "@repo/audit"
+export class DocumentsAuditRecordError extends Schema.TaggedErrorClass<DocumentsAuditRecordError>()(
+  "DocumentsAuditRecordError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Documents audit event recording failed.",
+    })
+  }
+}
 
 export class DocumentsInputError extends Schema.TaggedErrorClass<DocumentsInputError>()(
   "DocumentsInputError",
@@ -92,7 +105,7 @@ export class DocumentsRepositoryError extends Schema.TaggedErrorClass<DocumentsR
 }
 
 export type DocumentsServiceError =
-  | AuditServiceError
+  | DocumentsAuditRecordError
   | DocumentsInputError
   | DocumentsNotFoundError
   | DocumentsParseResultError

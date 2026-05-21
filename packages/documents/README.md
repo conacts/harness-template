@@ -42,12 +42,16 @@ the service unless they are testing repository behavior directly.
 `completeParseRunEffect` accepts parser chunks with source spans and persists
 both durable chunk records and citeable source-span records.
 
-Lifecycle methods emit audit events through `@repo/audit`. Inject
-`getAuditService` in tests or specialized runtimes; the default service uses the
-standard audit package wiring.
+Lifecycle methods emit audit events through `@repo/audit`. Inject `audit` in
+tests or specialized runtimes; the default service uses the standard audit
+package wiring.
 
 Audit is fail-loud but not currently transactional with document writes. See
 `TODO.md` before changing that boundary.
+
+Document-specific audit event construction lives in `src/audit/`. The service
+should call package-local audit recorders instead of building generic
+`@repo/audit` inputs inline.
 
 Document versions store source metadata, not raw content. Text callers should
 store or resend raw text at the adapter boundary and use checksums to prove the

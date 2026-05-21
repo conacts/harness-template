@@ -12,9 +12,7 @@ export function runDocumentsRouteEffect<T>(effect: DocumentsApiServiceEffect<T>)
 
 export function toDocumentsApiError(error: DocumentsApiServiceError): ApiError {
   switch (error._tag) {
-    case "AuditInputError":
-    case "AuditMetadataError":
-    case "AuditRepositoryError":
+    case "DocumentsAuditRecordError":
       return new ApiError(500, "DOCUMENT_AUDIT_FAILED", error.message)
     case "DocumentOrganizationForbiddenError":
       return new ApiError(403, "DOCUMENT_ORGANIZATION_FORBIDDEN", error.message)

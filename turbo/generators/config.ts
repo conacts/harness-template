@@ -75,8 +75,19 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         answers.name = name
         answers.camelName = toCamelCase(name)
         answers.pascalName = toPascalCase(name)
+        answers.titleName = toTitleCase(name)
 
         return `Configured @repo/${name}`
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/AGENTS.md",
+        templateFile: "templates/package/AGENTS.md.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/README.md",
+        templateFile: "templates/package/README.md.hbs",
       },
       {
         type: "add",
@@ -309,6 +320,11 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/api/src/modules/{{ name }}/index.ts",
         templateFile: "templates/api-module/index.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/api/src/modules/{{ name }}/AGENTS.md",
+        templateFile: "templates/api-module/AGENTS.md.hbs",
       },
       {
         type: "add",

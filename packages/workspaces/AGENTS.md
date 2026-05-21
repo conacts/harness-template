@@ -12,7 +12,7 @@ and queue event publication.
 - Keep workspace-owned Drizzle queries in this package.
 - Keep workspace audit event construction inside `src/audit/`.
 - Keep workspace lifecycle audit emission fail-loud.
-- Keep workspace queue publication behind the package-owned events boundary.
+- Keep workspace queue publication and handlers inside `src/queues/`.
 - Use `WorkspaceActorContext` at the package boundary. API adapters should map
   Better Auth/API key context into this package-owned actor shape.
 - Use package-local builders, factories, and memory repositories for tests.

@@ -11,6 +11,7 @@ source-span behavior.
 - Keep raw source content out of document rows; use checksums and storage
   references for source identity.
 - Keep document-owned Drizzle queries in this package.
+- Keep document audit event construction inside `src/audit/`.
 - Use Effect for service behavior, repository operations, and typed failures.
 - Keep audit emission fail-loud for document lifecycle transitions.
 - Keep parser implementations behind a package-owned boundary.

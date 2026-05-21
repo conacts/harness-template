@@ -5,10 +5,10 @@ import { ApiError } from "../../errors.js"
 
 import {
   WorkspaceAuditRecordError,
-  WorkspaceEventPublishError,
   WorkspaceNotFoundError,
   WorkspaceOrganizationForbiddenError,
   WorkspaceOrganizationRequiredError,
+  WorkspaceQueuePublishError,
   WorkspaceRepositoryError,
   WorkspaceUpdateEmptyError,
   type WorkspaceServiceError,
@@ -27,13 +27,13 @@ describe("workspace route errors", () => {
       tag: "WorkspaceAuditRecordError",
     },
     {
-      domainError: new WorkspaceEventPublishError({ cause: new Error("queue unavailable") }),
+      domainError: new WorkspaceQueuePublishError({ cause: new Error("queue unavailable") }),
       expected: {
-        code: "WORKSPACE_EVENT_PUBLISH_FAILED",
-        message: "Workspace event publishing failed.",
+        code: "WORKSPACE_QUEUE_PUBLISH_FAILED",
+        message: "Workspace queue event publishing failed.",
         status: 500,
       },
-      tag: "WorkspaceEventPublishError",
+      tag: "WorkspaceQueuePublishError",
     },
     {
       domainError: new WorkspaceNotFoundError({ workspaceId: "workspace_123" }),

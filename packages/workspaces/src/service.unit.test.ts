@@ -4,8 +4,8 @@ import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { vi } from "vitest"
 
-import { WorkspaceEventPublishError, type WorkspaceServiceError } from "./errors.js"
-import type { WorkspaceEvents } from "./events.js"
+import { WorkspaceQueuePublishError, type WorkspaceServiceError } from "./errors.js"
+import type { WorkspaceQueuePublisher } from "./queues/index.js"
 import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
 import {
   buildWorkspaceActorContext,
@@ -25,10 +25,10 @@ describe("workspaces service", () => {
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService()
       const { calls, repository } = createInMemoryWorkspaceRepository()
-      const events = createWorkspaceEventsStub()
+      const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
         audit,
-        events,
+        queuePublisher,
         getRepository: () => repository,
       })
 
@@ -55,7 +55,7 @@ describe("workspaces service", () => {
         slug: "control-plane",
       })
       expect(workspace.updatedAt).toEqual(now)
-      expect(events.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+      expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
         workspaceId: workspace.id,
       })
       const auditEvents = yield* audit.getResourceTimelineEffect({
@@ -97,9 +97,9 @@ describe("workspaces service", () => {
   it.effect("does not publish workspace.created when workspace creation is rejected", () =>
     Effect.gen(function* () {
       const { calls, repository } = createInMemoryWorkspaceRepository()
-      const events = createWorkspaceEventsStub()
+      const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
-        events,
+        queuePublisher,
         getRepository: () => repository,
       })
 
@@ -112,7 +112,7 @@ describe("workspaces service", () => {
         "WorkspaceOrganizationForbiddenError"
       )
       expect(calls.createWorkspace).toHaveLength(0)
-      expect(events.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+      expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
     })
   )
 
@@ -122,10 +122,11 @@ describe("workspaces service", () => {
       const { calls, repository } = createInMemoryWorkspaceRepository()
       const service = createWorkspacesService({
         audit,
-        events: createWorkspaceEventsStub({
-          publishWorkspaceCreatedEffect: vi.fn<WorkspaceEvents["publishWorkspaceCreatedEffect"]>(
-            () =>
-              Effect.fail(new WorkspaceEventPublishError({ cause: new Error("queue unavailable") }))
+        queuePublisher: createWorkspaceQueuePublisherStub({
+          publishWorkspaceCreatedEffect: vi.fn<
+            WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]
+          >(() =>
+            Effect.fail(new WorkspaceQueuePublishError({ cause: new Error("queue unavailable") }))
           ),
         }),
         getRepository: () => repository,
@@ -137,7 +138,7 @@ describe("workspaces service", () => {
           organizationId: "org_123",
           slug: "control-plane",
         }),
-        "WorkspaceEventPublishError"
+        "WorkspaceQueuePublishError"
       )
       expect(calls.createWorkspace).toHaveLength(1)
     })
@@ -146,7 +147,7 @@ describe("workspaces service", () => {
   it.effect("fails loudly when workspace.created audit recording fails after persistence", () =>
     Effect.gen(function* () {
       const { calls, repository } = createInMemoryWorkspaceRepository()
-      const events = createWorkspaceEventsStub()
+      const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
         audit: createAuditServiceStub({
           recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
@@ -158,7 +159,7 @@ describe("workspaces service", () => {
             )
           ),
         }),
-        events,
+        queuePublisher,
         getRepository: () => repository,
       })
 
@@ -171,7 +172,7 @@ describe("workspaces service", () => {
         "WorkspaceAuditRecordError"
       )
       expect(calls.createWorkspace).toHaveLength(1)
-      expect(events.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+      expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
     })
   )
 
@@ -348,11 +349,13 @@ function expectWorkspaceError(
   })
 }
 
-function createWorkspaceEventsStub(overrides: Partial<WorkspaceEvents> = {}): WorkspaceEvents {
+function createWorkspaceQueuePublisherStub(
+  overrides: Partial<WorkspaceQueuePublisher> = {}
+): WorkspaceQueuePublisher {
   return {
     publishWorkspaceCreatedEffect:
       overrides.publishWorkspaceCreatedEffect ??
-      vi.fn<WorkspaceEvents["publishWorkspaceCreatedEffect"]>(() => Effect.void),
+      vi.fn<WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]>(() => Effect.void),
   }
 }
 

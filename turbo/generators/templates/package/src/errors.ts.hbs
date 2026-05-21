@@ -1,11 +1,12 @@
-import { Data } from "effect"
+import { Schema } from "effect"
 
-export class {{ pascalName }}NotImplementedError extends Data.TaggedError(
-  "{{ pascalName }}NotImplementedError"
-)<{
-  readonly feature: string
-  readonly message: string
-}> {
+export class {{ pascalName }}NotImplementedError extends Schema.TaggedErrorClass<{{ pascalName }}NotImplementedError>()(
+  "{{ pascalName }}NotImplementedError",
+  {
+    feature: Schema.String,
+    message: Schema.String,
+  }
+) {
   constructor(args: { readonly feature: string }) {
     super({
       ...args,

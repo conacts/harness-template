@@ -95,9 +95,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   prompt-gated unless they are safe for every trusted checkout.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
-  config, exports, typed error/service files, testing folders, and cleanup
-  defaults for packages that own behavior. Thin provider packages may remove
-  generated service/error scaffolding until they own real provider operations.
+  config, exports, typed error/service files, testing folders, local README,
+  local `AGENTS.md`, and cleanup defaults for packages that own behavior. Thin
+  provider packages may remove generated service/error scaffolding until they
+  own real provider operations.
 - Use `pnpm gen workflow-module` when adding a new
   `packages/workflows/src/modules/*` workflow. The generated shape is the
   workflow module standard: schemas, Effect-backed workflow steps, starter
@@ -106,7 +107,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the workspaces
   standard: schemas, local errors, repository boundary, Effect-backed service,
-  route-error mapping, OpenAPI routes, tests, and app wiring.
+  route-error mapping, OpenAPI routes, tests, local module `AGENTS.md`, and app
+  wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs
@@ -139,6 +141,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `packages/audit` for product-visible lifecycle history. Audit writes are
   not best-effort; services that require audit should fail loudly when audit
   recording fails, and tests should prove the audit event is emitted.
+- Use package-local `src/audit/` and `src/queues/` folders only when a package
+  owns real audit or queue behavior. Keep audit action helpers, queue payloads,
+  publishers, and handlers there instead of inlining generic audit or queue
+  payload plumbing in service methods. Do not add empty capability folders.
 - Use Effect as the default internal execution model for non-trivial package
   behavior. Run Effects only at framework, process, CLI, or compatibility
   boundaries. Do not introduce a separate Result library unless a repo doc

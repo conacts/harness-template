@@ -51,6 +51,10 @@ Workspace-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic
 `@repo/audit` inputs inline.
 
+Workspace-specific queue publishing and handlers live in `src/queues/`. The
+service should publish through `WorkspaceQueuePublisher`; API/runtime adapters
+decide whether that publisher is the no-op local publisher or Vercel Queues.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/workspaces`, not in this package.

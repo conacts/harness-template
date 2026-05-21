@@ -1,15 +1,15 @@
 import { Effect } from "effect"
 
-import { AuditRepositoryError, createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService, type AuditService } from "@repo/audit"
 
-import type { DocumentsAuditContext } from "./audit.js"
+import type { DocumentsAuditContext } from "./audit/index.js"
 import {
   recordDocumentCreatedAuditEffect,
   recordDocumentParseCompletedAuditEffect,
   recordDocumentParseFailedAuditEffect,
   recordDocumentParseStartedAuditEffect,
   recordDocumentVersionCreatedAuditEffect,
-} from "./audit.js"
+} from "./audit/index.js"
 import {
   DocumentsInputError,
   DocumentsNotFoundError,
@@ -147,7 +147,7 @@ export type CreateDocumentsServiceOptions = {
   readonly createParseRunId?: () => string
   readonly createSourceSpanId?: () => string
   readonly createVersionId?: () => string
-  readonly getAuditService?: () => Promise<AuditService> | AuditService
+  readonly audit?: AuditService
   readonly getRepository?: () => Promise<DocumentsRepository> | DocumentsRepository
   readonly now?: () => Date
   readonly packageName?: string
@@ -166,7 +166,7 @@ export function createDocumentsService(
   const createParseRunId = options.createParseRunId ?? createDocumentParseRunId
   const createSourceSpanId = options.createSourceSpanId ?? createDocumentSourceSpanId
   const createVersionId = options.createVersionId ?? createDocumentVersionId
-  const getAuditService = options.getAuditService
+  const auditService = options.audit ?? createAuditService()
   const getRepository = options.getRepository
   const now = options.now ?? (() => new Date())
   const packageName = options.packageName ?? "@repo/documents"
@@ -184,22 +184,6 @@ export function createDocumentsService(
         }),
     })
   })
-  const resolveAuditServiceEffect = Effect.fn("documents.service.resolveAuditService")(
-    function* () {
-      if (!getAuditService) {
-        return createAuditService()
-      }
-
-      return yield* Effect.tryPromise({
-        try: () => Promise.resolve(getAuditService()),
-        catch: (cause) =>
-          new AuditRepositoryError({
-            cause,
-            operation: "resolveDocumentsAuditService",
-          }),
-      })
-    }
-  )
   const checkHealthEffect = Effect.fn("documents.service.checkHealth")(() =>
     Effect.succeed({
       ok: true,
@@ -210,7 +194,6 @@ export function createDocumentsService(
     input: CreateDocumentInput
   ) {
     const repository = yield* resolveRepositoryEffect()
-    const auditService = yield* resolveAuditServiceEffect()
     const recordInput = yield* normalizeCreateDocumentInputEffect({
       createDocumentId: createDocumentIdValue,
       input,
@@ -230,7 +213,6 @@ export function createDocumentsService(
     input: CreateDocumentVersionInput
   ) {
     const repository = yield* resolveRepositoryEffect()
-    const auditService = yield* resolveAuditServiceEffect()
     const document = yield* getDocumentRecordEffect(repository, {
       documentId: input.documentId,
       organizationId: input.organizationId,
@@ -293,7 +275,6 @@ export function createDocumentsService(
     input: StartParseRunInput
   ) {
     const repository = yield* resolveRepositoryEffect()
-    const auditService = yield* resolveAuditServiceEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
@@ -333,7 +314,6 @@ export function createDocumentsService(
     input: CompleteParseRunInput
   ) {
     const repository = yield* resolveRepositoryEffect()
-    const auditService = yield* resolveAuditServiceEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
@@ -423,7 +403,6 @@ export function createDocumentsService(
     input: FailParseRunInput
   ) {
     const repository = yield* resolveRepositoryEffect()
-    const auditService = yield* resolveAuditServiceEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId

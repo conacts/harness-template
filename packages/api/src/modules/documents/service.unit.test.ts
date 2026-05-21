@@ -35,7 +35,7 @@ describe("createDocumentsApiService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
-        getAuditService: () => audit,
+        audit,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -111,7 +111,7 @@ describe("createDocumentsApiService", () => {
       const documents = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        getAuditService: () => audit,
+        audit,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -180,7 +180,7 @@ describe("createDocumentsApiService", () => {
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
-        getAuditService: () => audit,
+        audit,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })

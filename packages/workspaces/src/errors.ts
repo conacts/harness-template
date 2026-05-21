@@ -92,8 +92,8 @@ export class WorkspaceRepositoryError extends Schema.TaggedErrorClass<WorkspaceR
   }
 }
 
-export class WorkspaceEventPublishError extends Schema.TaggedErrorClass<WorkspaceEventPublishError>()(
-  "WorkspaceEventPublishError",
+export class WorkspaceQueuePublishError extends Schema.TaggedErrorClass<WorkspaceQueuePublishError>()(
+  "WorkspaceQueuePublishError",
   {
     cause: Schema.Defect,
     message: Schema.String,
@@ -102,14 +102,14 @@ export class WorkspaceEventPublishError extends Schema.TaggedErrorClass<Workspac
   constructor(args: { readonly cause: unknown }) {
     super({
       ...args,
-      message: "Workspace event publishing failed.",
+      message: "Workspace queue event publishing failed.",
     })
   }
 }
 
 export type WorkspaceServiceError =
   | WorkspaceAuditRecordError
-  | WorkspaceEventPublishError
+  | WorkspaceQueuePublishError
   | WorkspaceNotFoundError
   | WorkspaceOrganizationForbiddenError
   | WorkspaceOrganizationRequiredError

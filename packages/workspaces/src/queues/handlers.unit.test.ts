@@ -6,7 +6,7 @@ import {
   createWorkspaceQueueHandlers,
   workspaceCreatedQueuePayloadSchema,
   type WorkspaceCreatedQueueHandler,
-} from "./queues.js"
+} from "./handlers.js"
 
 const metadata = {
   consumerGroup: "workspace-events",

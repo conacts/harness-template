@@ -80,12 +80,29 @@ case.
 ### Does It Need Audit?
 
 Use audit for product-visible lifecycle history, not for every internal read.
-Create a package-local or module-local `audit.ts` when the owner emits more
-than trivial one-off audit events.
+Create a package-local `src/audit/` folder when the owner emits more than
+trivial one-off audit events. Keep audit action names, record helpers, and audit
+failure wrapping there so the service reads like a use-case coordinator instead
+of a bundle of audit plumbing.
 
 Audit should be fail-loud when it is part of the product contract. Do not make
 required audit writes best-effort unless a repo doc explains why the behavior
 is intentionally lossy.
+
+### Does It Need Queues?
+
+Use queues for internal asynchronous work inside the API deployment boundary,
+not for public webhook ingress. Frontend applications and external providers
+should call authenticated API routes first; those routes or package services may
+then publish internal queue events.
+
+Create a package-local `src/queues/` folder when the owner publishes or handles
+queue events. Keep payload schemas, publisher interfaces, provider adapters, and
+handlers there. Services should depend on that package-local queue boundary, not
+directly on the provider package.
+
+Local and test behavior should default to no-op or memory queue publishers
+unless a test explicitly opts into hosted Vercel Queues behavior.
 
 ### Does It Need a Flow Diagram?
 
@@ -127,6 +144,10 @@ Use generators when they encode the current standard:
 - `pnpm gen package` for reusable packages that own behavior;
 - `pnpm gen api-module` for app-owned API modules;
 - `pnpm gen workflow-module` for workflow modules.
+
+Generated packages include a README and local `AGENTS.md`. Generated API
+modules include local `AGENTS.md`. Generators do not create empty `src/audit/`
+or `src/queues/` capability folders; add those folders only with real behavior.
 
 If hand-written reference code has moved ahead of generator output, update the
 generator before using it for more work.

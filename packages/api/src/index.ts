@@ -4,12 +4,12 @@ export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-k
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
-  createWorkspaceEventsLayer,
   createWorkspacesDependenciesLayer,
+  createWorkspaceQueuePublisherLayer,
   createWorkspacesRepositoryProviderLayer,
   createWorkspaceRoutes,
-  createQueueWorkspaceEvents,
-  WorkspaceEventsService,
+  createVercelWorkspaceQueuePublisher,
+  WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
   publishWorkspaceCreatedQueueEvent,
 } from "./modules/workspaces/index.js"
@@ -32,10 +32,10 @@ export type {
   OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
 export type {
-  CreateWorkspaceEventsLayerOptions,
   CreateWorkspacesDependenciesLayerOptions,
+  CreateWorkspaceQueuePublisherLayerOptions,
   CreateWorkspacesRepositoryProviderLayerOptions,
-  WorkspaceEvents,
+  WorkspaceQueuePublisher,
   WorkspaceRepository,
   WorkspaceRepositoryResolver,
   WorkspaceResponse,

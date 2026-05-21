@@ -14,7 +14,7 @@ import { createDocumentRoutes, type DocumentsApiService } from "./modules/docume
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
   createWorkspaceRoutes,
-  type WorkspaceEvents,
+  type WorkspaceQueuePublisher,
   type WorkspacesService,
 } from "./modules/workspaces/index.js"
 // Generator insertion point: API module imports.
@@ -31,7 +31,7 @@ export type CreateApiAppOptions = {
   cronService?: CronService
   documentsService?: DocumentsApiService
   workflows?: OrganizationDigestWorkflowStarter
-  workspaceEvents?: WorkspaceEvents
+  workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
   // Generator insertion point: API module options.
   verifyApiKey?: ApiKeyVerifier
@@ -88,7 +88,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.route(
     "/workspaces",
     createWorkspaceRoutes({
-      events: options.workspaceEvents,
+      queuePublisher: options.workspaceQueuePublisher,
       service: options.workspacesService,
       verifyApiKey,
     })

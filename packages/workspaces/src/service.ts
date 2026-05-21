@@ -6,13 +6,13 @@ import {
   WorkspaceNotFoundError,
   WorkspaceOrganizationForbiddenError,
   WorkspaceOrganizationRequiredError,
-  WorkspaceUpdateEmptyError,
   type WorkspaceServiceError,
+  WorkspaceUpdateEmptyError,
 } from "./errors.js"
 import {
   createWorkspacesDependenciesLayer,
   WorkspaceAuditService,
-  WorkspaceEventsService,
+  WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
   type CreateWorkspacesDependenciesLayerOptions,
 } from "./dependencies.js"
@@ -104,7 +104,7 @@ const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
 
   const repositoryProvider = yield* WorkspacesRepositoryProvider
   const audit = yield* WorkspaceAuditService
-  const events = yield* WorkspaceEventsService
+  const queuePublisher = yield* WorkspaceQueuePublisherService
   const repository = yield* repositoryProvider.getRepositoryEffect()
   const record = yield* repository.createWorkspaceEffect({
     description: input.description ?? null,
@@ -119,7 +119,7 @@ const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
     workspace: record,
   })
 
-  yield* events.publishWorkspaceCreatedEffect({
+  yield* queuePublisher.publishWorkspaceCreatedEffect({
     workspaceId: record.id,
   })
 

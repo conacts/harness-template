@@ -93,11 +93,13 @@ The expected owning package shape is:
 - `service.ts`: use cases, authorization checks, audit emission, fan-out, and
   typed Effect returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
-- `events.ts` and queue handlers when the domain emits asynchronous internal
-  work. Keep this as a package-local seam like `workspaces`; do not publish
-  queues directly from route handlers.
-- dependency wiring for cross-cutting services such as audit. Keep these as
-  injectable module services, not singleton imports.
+- `audit/` when the package emits audit events. Keep action names and record
+  helpers behind a package-local seam like `workspaces` or `documents`.
+- `queues/` when the package emits or handles asynchronous internal work. Keep
+  publishers and handlers as a package-local seam; do not publish queues
+  directly from route handlers.
+- dependency wiring for cross-cutting services such as audit and queues. Keep
+  these as injectable package services, not singleton imports.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
   helpers once setup starts repeating across tests.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.

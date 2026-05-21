@@ -37,6 +37,15 @@ Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a
 package `./testing` export when another workspace needs them.
 
+Capability folders are opt-in and should make package behavior obvious:
+
+- use `src/audit/` when a package emits audit events. Keep package-specific
+  action names, record helpers, and audit failure wrapping there;
+- use `src/queues/` when a package publishes or handles queue events. Keep
+  package-specific payload schemas, publishers, and handlers there;
+- do not create empty capability folders. Add them in the same change that adds
+  real behavior.
+
 ## Error Model
 
 Keep domain and package-specific errors co-located with their owner:
@@ -68,9 +77,12 @@ invariants. Prefer returning typed errors everywhere else.
 Use `pnpm gen package` for interactive package creation or
 `pnpm gen package --args name=<package-name>` for non-interactive agent work.
 The package generator creates the baseline source layout, local error file,
-service file, Vitest configs, and scalable testing folders. Domain-specific code
-can replace the starter service, but keep the same package shape unless there is
-a documented reason to diverge.
+service file, Vitest configs, scalable testing folders, package README, and
+local package `AGENTS.md`. Domain-specific code can replace the starter
+service, but keep the same package shape unless there is a documented reason to
+diverge. Generated packages intentionally do not include `src/audit/` or
+`src/queues/`; add those folders only when the package owns real audit or queue
+behavior.
 
 Provider shell packages are the main exception. If a new package only owns env
 validation, constants, templates, SDK client factories, or direct SDK
@@ -95,11 +107,11 @@ Use `pnpm gen api-module` for interactive API domain creation or
 `pnpm gen api-module --args name=<plural-module-name>` for non-interactive
 agent work. Pass `singular=<singular-resource-name>` when the singular cannot
 be derived cleanly from the plural module name. The API module generator creates
-the API adapter shape, wires the route into `createApiApp`, exports the module
-from `packages/api`, and inserts the module's API error codes into the shared
-wire-error union. For durable domains, prefer pairing that adapter with an
-owning package like `packages/workspaces` instead of leaving repositories and
-services inside `packages/api`.
+the API adapter shape, a local module `AGENTS.md`, wires the route into
+`createApiApp`, exports the module from `packages/api`, and inserts the
+module's API error codes into the shared wire-error union. For durable domains,
+prefer pairing that adapter with an owning package like `packages/workspaces`
+instead of leaving repositories and services inside `packages/api`.
 
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it

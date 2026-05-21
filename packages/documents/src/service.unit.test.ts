@@ -4,8 +4,9 @@ import { Effect } from "effect"
 import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 
-import { documentAuditActions } from "./audit.js"
+import { documentAuditActions } from "./audit/index.js"
 import {
+  DocumentsAuditRecordError,
   DocumentsInputError,
   DocumentsNotFoundError,
   DocumentsParseRunStateError,
@@ -32,7 +33,7 @@ describe("createDocumentsService", () => {
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: createIdSequence([" doc_1 ", "doc_2"]),
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -84,7 +85,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -126,7 +127,7 @@ describe("createDocumentsService", () => {
       const audit = createTestAuditHarness()
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
       })
       const error = yield* Effect.flip(
@@ -154,7 +155,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -262,7 +263,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -311,7 +312,7 @@ describe("createDocumentsService", () => {
       const audit = createTestAuditHarness()
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
       })
       const emptyTitle = yield* Effect.flip(
@@ -344,7 +345,7 @@ describe("createDocumentsService", () => {
         createParseRunId: createIdSequence(["docparse_1", "docparse_2"]),
         createSourceSpanId: () => "docspan_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
-        getAuditService: () => audit.service,
+        audit: audit.service,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -438,7 +439,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        getAuditService: () => createFailingAuditService(),
+        audit: createFailingAuditService(),
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -463,7 +464,7 @@ describe("createDocumentsService", () => {
         organizationId: "org_1",
       })
 
-      assert.instanceOf(error, AuditInputError)
+      assert.instanceOf(error, DocumentsAuditRecordError)
       assert.deepStrictEqual(versions, [])
     })
   )

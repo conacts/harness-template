@@ -5,7 +5,7 @@ import {
   createWorkspacesService,
   type ListWorkspacesResult,
   type WorkspaceActorContext,
-  type WorkspaceEvents,
+  type WorkspaceQueuePublisher,
   type WorkspaceRecord,
   type WorkspacesService,
 } from "@repo/workspaces"
@@ -35,7 +35,7 @@ import { runWorkspaceRouteEffect } from "./route-errors.js"
 
 type CreateWorkspaceRoutesOptions = {
   audit?: AuditService
-  events?: WorkspaceEvents
+  queuePublisher?: WorkspaceQueuePublisher
   service?: WorkspacesService
   verifyApiKey: ApiKeyVerifier
 }
@@ -179,7 +179,7 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
     options.service ??
     createWorkspacesService({
       audit: options.audit,
-      events: options.events,
+      queuePublisher: options.queuePublisher,
     })
 
   app.openapi(

@@ -4,8 +4,8 @@ export {
   createDrizzleWorkspaceRepository,
 } from "@repo/workspaces"
 export {
-  createNoopWorkspaceEvents,
-  createQueueWorkspaceEvents,
+  createNoopWorkspaceQueuePublisher,
+  createVercelWorkspaceQueuePublisher,
   publishWorkspaceCreatedQueueEventEffect,
   publishWorkspaceCreatedQueueEvent,
 } from "@repo/workspaces"
@@ -16,18 +16,18 @@ export {
   workspaceCreatedQueuePayloadSchema,
 } from "@repo/workspaces"
 export {
-  createWorkspaceEventsLayer,
   createWorkspacesDependenciesLayer,
+  createWorkspaceQueuePublisherLayer,
   createWorkspacesRepositoryProviderLayer,
-  WorkspaceEventsService,
+  WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
 } from "@repo/workspaces"
 export {
   WorkspaceAuditRecordError,
-  WorkspaceEventPublishError,
   WorkspaceNotFoundError,
   WorkspaceOrganizationForbiddenError,
   WorkspaceOrganizationRequiredError,
+  WorkspaceQueuePublishError,
   WorkspaceRepositoryError,
   WorkspaceUpdateEmptyError,
 } from "@repo/workspaces"
@@ -48,10 +48,10 @@ export type {
   WorkspaceRepository,
   UpdateWorkspaceRecordInput,
 } from "@repo/workspaces"
-export type { WorkspaceCreatedEventInput, WorkspaceEvents } from "@repo/workspaces"
+export type { WorkspaceCreatedQueuePublishInput, WorkspaceQueuePublisher } from "@repo/workspaces"
 export type {
-  CreateWorkspaceEventsLayerOptions,
   CreateWorkspacesDependenciesLayerOptions,
+  CreateWorkspaceQueuePublisherLayerOptions,
   CreateWorkspacesRepositoryProviderLayerOptions,
   WorkspaceRepositoryResolver,
 } from "@repo/workspaces"

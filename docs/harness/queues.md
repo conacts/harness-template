@@ -20,8 +20,8 @@ integration instead of hiding it inside the queue package.
   and focused tests.
 - `packages/api/src/modules/queues` owns API handler registration and maps
   module validation failures into queue event errors.
-- Feature packages own their business handlers. For example, workspace queue
-  handlers live in `packages/workspaces/src/queues.ts`.
+- Feature packages own their queue capability folder. For example, workspace
+  queue publishing and handlers live in `packages/workspaces/src/queues/`.
 - `apps/api/src/queues/*` owns Vercel consumer function entrypoints. These files
   should stay thin and delegate to `@repo/api`.
 - `apps/api/vercel.json` owns push-mode consumer trigger wiring.
@@ -88,10 +88,15 @@ The helper chooses a default topic from the event family, creates the envelope,
 validates send options, and delegates to `@vercel/queue`.
 
 Application code should usually stay one layer higher than this. Feature
-services publish through their module-local event seam, for example
-`WorkspaceEvents.publishWorkspaceCreatedEffect`. The Vercel API entrypoint
-`apps/api/src/server.ts` wires that seam to Vercel Queues with
-`createQueueWorkspaceEvents()`.
+services publish through their package-local queue capability folder, for
+example `WorkspaceQueuePublisher.publishWorkspaceCreatedEffect`. The Vercel API
+entrypoint `apps/api/src/server.ts` wires that seam to Vercel Queues with
+`createVercelWorkspaceQueuePublisher()`.
+
+Package services should not call `@repo/queues` directly. Add a package-owned
+queue publisher or handler in `src/queues/`, inject it through the package
+dependency layer, and keep provider-specific Vercel wiring at the API/runtime
+boundary.
 
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted

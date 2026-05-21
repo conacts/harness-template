@@ -6,41 +6,41 @@ import { Effect } from "effect"
 import {
   createWorkspacesDependenciesLayer,
   WorkspaceAuditService,
-  WorkspaceEventsService,
+  WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
 } from "./dependencies.js"
-import { createNoopWorkspaceEvents } from "./events.js"
+import { createNoopWorkspaceQueuePublisher } from "./queues/index.js"
 import { createInMemoryWorkspaceRepository } from "./testing/index.js"
 
 describe("workspace dependencies", () => {
-  it.effect("provides injected repository, audit, and event services", () =>
+  it.effect("provides injected repository, audit, and queue publisher services", () =>
     Effect.gen(function* () {
       const audit = createAuditService({
         getRepository: () => createMemoryAuditEventRepository(),
       })
       const { repository } = createInMemoryWorkspaceRepository()
-      const events = createNoopWorkspaceEvents()
+      const queuePublisher = createNoopWorkspaceQueuePublisher()
       const dependenciesLayer = createWorkspacesDependenciesLayer({
         audit,
-        events,
+        queuePublisher,
         getRepository: () => repository,
       })
 
       const resolved = yield* Effect.gen(function* () {
         const auditService = yield* WorkspaceAuditService
         const repositoryProvider = yield* WorkspacesRepositoryProvider
-        const eventService = yield* WorkspaceEventsService
+        const queuePublisherService = yield* WorkspaceQueuePublisherService
 
         return {
           auditService,
-          eventService,
+          queuePublisherService,
           repository: yield* repositoryProvider.getRepositoryEffect(),
         }
       }).pipe(Effect.provide(dependenciesLayer))
 
       assert.strictEqual(resolved.auditService, audit)
       assert.strictEqual(resolved.repository, repository)
-      assert.strictEqual(resolved.eventService, events)
+      assert.strictEqual(resolved.queuePublisherService, queuePublisher)
     })
   )
 

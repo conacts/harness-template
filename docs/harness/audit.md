@@ -110,7 +110,7 @@ layer, not import a mutable singleton. The workspaces module is the reference:
 ```text
 createWorkspacesDependenciesLayer
   -> WorkspacesRepositoryProvider
-  -> WorkspaceEventsService
+  -> WorkspaceQueuePublisherService
   -> WorkspaceAuditService
 ```
 
@@ -118,6 +118,8 @@ When an API module records audit events:
 
 - keep audit failures mapped into the module's own typed errors;
 - map those typed errors to stable API error codes in `route-errors.ts`;
+- keep package-specific audit action names and record helpers in `src/audit/`
+  when a package owns the lifecycle;
 - test the successful audit write in service unit tests;
 - test that audit failure prevents downstream queue/event fan-out;
 - use package-local memory repositories for fast tests.

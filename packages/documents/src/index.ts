@@ -1,4 +1,4 @@
-export * from "./audit.js"
+export * from "./audit/index.js"
 export * from "./documents.js"
 export * from "./errors.js"
 export * from "./parser.js"

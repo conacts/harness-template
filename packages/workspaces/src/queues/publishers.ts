@@ -7,43 +7,43 @@ import {
 } from "@repo/queues"
 import { Effect } from "effect"
 
-import { runPromiseEffectOrThrow } from "./effect.js"
-import { WorkspaceEventPublishError } from "./errors.js"
+import { WorkspaceQueuePublishError } from "../errors.js"
+import { runPromiseEffectOrThrow } from "../effect.js"
 
-export type WorkspaceCreatedEventInput = {
+export type WorkspaceCreatedQueuePublishInput = {
   readonly workspaceId: string
 }
 
-export type WorkspaceEvents = {
+export type WorkspaceQueuePublisher = {
   readonly publishWorkspaceCreatedEffect: (
-    input: WorkspaceCreatedEventInput
-  ) => Effect.Effect<void, WorkspaceEventPublishError>
+    input: WorkspaceCreatedQueuePublishInput
+  ) => Effect.Effect<void, WorkspaceQueuePublishError>
 }
 
-export function createNoopWorkspaceEvents(): WorkspaceEvents {
+export function createNoopWorkspaceQueuePublisher(): WorkspaceQueuePublisher {
   return {
     publishWorkspaceCreatedEffect: () => Effect.void,
   }
 }
 
-export function createQueueWorkspaceEvents(
+export function createVercelWorkspaceQueuePublisher(
   options: PublishQueueEventOptions = {}
-): WorkspaceEvents {
+): WorkspaceQueuePublisher {
   return {
     publishWorkspaceCreatedEffect: (input) => publishWorkspaceCreatedEffect(input, options),
   }
 }
 
 export function publishWorkspaceCreatedQueueEvent(
-  input: WorkspaceCreatedEventInput,
+  input: WorkspaceCreatedQueuePublishInput,
   options: PublishQueueEventOptions = {}
 ): Promise<PublishQueueEventResult> {
   return runPromiseEffectOrThrow(publishWorkspaceCreatedQueueEventEffect(input, options))
 }
 
 export const publishWorkspaceCreatedQueueEventEffect = Effect.fn(
-  "workspaces.events.publishCreated"
-)(function* (input: WorkspaceCreatedEventInput, options: PublishQueueEventOptions = {}) {
+  "workspaces.queues.publishCreated"
+)(function* (input: WorkspaceCreatedQueuePublishInput, options: PublishQueueEventOptions = {}) {
   return yield* publishQueueEventEffect(
     {
       event: queueEventNames.workspace.created,
@@ -53,12 +53,12 @@ export const publishWorkspaceCreatedQueueEventEffect = Effect.fn(
     },
     options
   ).pipe(
-    Effect.mapError((cause: PublishQueueEventError) => new WorkspaceEventPublishError({ cause }))
+    Effect.mapError((cause: PublishQueueEventError) => new WorkspaceQueuePublishError({ cause }))
   )
 })
 
-const publishWorkspaceCreatedEffect = Effect.fn("workspaces.events.publishCreatedVoid")(function* (
-  input: WorkspaceCreatedEventInput,
+const publishWorkspaceCreatedEffect = Effect.fn("workspaces.queues.publishCreatedVoid")(function* (
+  input: WorkspaceCreatedQueuePublishInput,
   options: PublishQueueEventOptions = {}
 ) {
   yield* publishWorkspaceCreatedQueueEventEffect(input, options)

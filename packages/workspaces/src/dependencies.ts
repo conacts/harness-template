@@ -2,7 +2,7 @@ import { createAuditService, type AuditService } from "@repo/audit"
 import { Context, Effect, Layer } from "effect"
 
 import { WorkspaceRepositoryError } from "./errors.js"
-import { createNoopWorkspaceEvents, type WorkspaceEvents } from "./events.js"
+import { createNoopWorkspaceQueuePublisher, type WorkspaceQueuePublisher } from "./queues/index.js"
 import type { WorkspaceRepository } from "./repository.js"
 import { createDefaultWorkspaceRepositoryEffect } from "./repository.js"
 
@@ -12,15 +12,15 @@ export type CreateWorkspacesRepositoryProviderLayerOptions = {
   readonly getRepository?: WorkspaceRepositoryResolver
 }
 
-export type CreateWorkspaceEventsLayerOptions = {
-  readonly events?: WorkspaceEvents
+export type CreateWorkspaceQueuePublisherLayerOptions = {
+  readonly queuePublisher?: WorkspaceQueuePublisher
 }
 
 export type CreateWorkspaceAuditLayerOptions = {
   readonly audit?: AuditService
 }
 
-export type CreateWorkspacesDependenciesLayerOptions = CreateWorkspaceEventsLayerOptions &
+export type CreateWorkspacesDependenciesLayerOptions = CreateWorkspaceQueuePublisherLayerOptions &
   CreateWorkspaceAuditLayerOptions &
   CreateWorkspacesRepositoryProviderLayerOptions
 
@@ -31,10 +31,10 @@ export class WorkspacesRepositoryProvider extends Context.Service<
   }
 >()("workspaces.repositoryProvider") {}
 
-export class WorkspaceEventsService extends Context.Service<
-  WorkspaceEventsService,
-  WorkspaceEvents
->()("workspaces.events") {}
+export class WorkspaceQueuePublisherService extends Context.Service<
+  WorkspaceQueuePublisherService,
+  WorkspaceQueuePublisher
+>()("workspaces.queuePublisher") {}
 
 export class WorkspaceAuditService extends Context.Service<WorkspaceAuditService, AuditService>()(
   "workspaces.audit"
@@ -63,8 +63,12 @@ export function createWorkspacesRepositoryProviderLayer(
   })
 }
 
-export function createWorkspaceEventsLayer(options: CreateWorkspaceEventsLayerOptions = {}) {
-  return Layer.succeed(WorkspaceEventsService)(options.events ?? createNoopWorkspaceEvents())
+export function createWorkspaceQueuePublisherLayer(
+  options: CreateWorkspaceQueuePublisherLayerOptions = {}
+) {
+  return Layer.succeed(WorkspaceQueuePublisherService)(
+    options.queuePublisher ?? createNoopWorkspaceQueuePublisher()
+  )
 }
 
 function createWorkspaceAuditLayer(options: CreateWorkspaceAuditLayerOptions = {}) {
@@ -76,7 +80,7 @@ export function createWorkspacesDependenciesLayer(
 ) {
   return Layer.mergeAll(
     createWorkspacesRepositoryProviderLayer(options),
-    createWorkspaceEventsLayer(options),
+    createWorkspaceQueuePublisherLayer(options),
     createWorkspaceAuditLayer(options)
   )
 }
