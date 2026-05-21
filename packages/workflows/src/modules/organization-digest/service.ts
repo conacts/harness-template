@@ -9,11 +9,17 @@ import {
 } from "../../errors.js"
 import {
   organizationDigestWorkflowInputSchema,
+  organizationDigestWorkflowName,
   organizationDigestWorkflowRunSchema,
   type OrganizationDigestWorkflowInput,
   type OrganizationDigestWorkflowRun,
 } from "./schemas.js"
 import { organizationDigestWorkflow } from "./workflow.js"
+
+export type OrganizationDigestWorkflowStarterEffect<T> = Effect.Effect<
+  T,
+  WorkflowInputInvalidError | WorkflowResultInvalidError | WorkflowStartError
+>
 
 export type OrganizationDigestWorkflowStarter = {
   readonly startOrganizationDigest: (
@@ -21,10 +27,7 @@ export type OrganizationDigestWorkflowStarter = {
   ) => Promise<OrganizationDigestWorkflowRun>
   readonly startOrganizationDigestEffect: (
     input: OrganizationDigestWorkflowInput
-  ) => Effect.Effect<
-    OrganizationDigestWorkflowRun,
-    WorkflowInputInvalidError | WorkflowResultInvalidError | WorkflowStartError
-  >
+  ) => OrganizationDigestWorkflowStarterEffect<OrganizationDigestWorkflowRun>
 }
 
 export function createOrganizationDigestWorkflowStarter(): OrganizationDigestWorkflowStarter {
@@ -43,7 +46,7 @@ export const startOrganizationDigestEffect = Effect.fn("workflows.organizationDi
         new WorkflowStartError({
           cause,
           message: "Failed to start organization digest workflow.",
-          workflow: "organization-digest",
+          workflow: organizationDigestWorkflowName,
         }),
     })
 
@@ -60,7 +63,7 @@ const parseOrganizationDigestInputEffect = Effect.fn("workflows.organizationDige
           cause,
           issues: createWorkflowValidationIssues(cause),
           message: "Organization digest workflow input is invalid.",
-          workflow: "organization-digest",
+          workflow: organizationDigestWorkflowName,
         }),
     })
   }
@@ -75,7 +78,7 @@ const parseOrganizationDigestRunEffect = Effect.fn("workflows.organizationDigest
           cause,
           issues: createWorkflowValidationIssues(cause),
           message: "Organization digest workflow run response is invalid.",
-          workflow: "organization-digest",
+          workflow: organizationDigestWorkflowName,
         }),
     })
   }

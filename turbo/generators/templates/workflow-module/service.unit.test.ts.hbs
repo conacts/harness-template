@@ -1,55 +1,100 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { beforeEach, vi } from "vitest"
 
-import { {{ workflowCamelName }}Workflow } from "./workflow.js"
+import {
+  WorkflowInputInvalidError,
+  WorkflowResultInvalidError,
+  WorkflowStartError,
+} from "../../errors.js"
 import { create{{ workflowPascalName }}WorkflowStarter } from "./service.js"
+import type { {{ workflowPascalName }}WorkflowInput } from "./schemas.js"
+import { {{ workflowCamelName }}Workflow } from "./workflow.js"
 
-const start = vi.hoisted(() => vi.fn())
+type StartWorkflowMock = (workflow: unknown, args: readonly unknown[]) => Promise<{ runId: string }>
+
+const startMock = vi.hoisted(() => vi.fn<StartWorkflowMock>())
 
 vi.mock("workflow/api", () => ({
-  start,
+  start: startMock,
 }))
 
 describe("create{{ workflowPascalName }}WorkflowStarter", () => {
   beforeEach(() => {
-    start.mockReset()
+    startMock.mockReset()
   })
 
-  it("starts the workflow with parsed input", async () => {
-    start.mockResolvedValueOnce({ runId: "run_test" })
-
+  it("starts the {{ workflowLabelName }} workflow", async () => {
+    startMock.mockResolvedValue({
+      runId: "run_123",
+    })
+    const starter = create{{ workflowPascalName }}WorkflowStarter()
     const input = {
       requestedAt: "2026-05-20T00:00:00.000Z",
-      trigger: "manual" as const,
-    }
+      trigger: "manual",
+    } satisfies {{ workflowPascalName }}WorkflowInput
 
-    await expect(
-      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}(input)
-    ).resolves.toEqual({
-      runId: "run_test",
+    await expect(starter.start{{ workflowPascalName }}(input)).resolves.toEqual({
+      runId: "run_123",
     })
-
-    expect(start).toHaveBeenCalledWith({{ workflowCamelName }}Workflow, [input])
+    expect(startMock).toHaveBeenCalledWith({{ workflowCamelName }}Workflow, [input])
   })
 
-  it("fails before starting the workflow when input is invalid", async () => {
+  it.effect("starts the {{ workflowLabelName }} workflow through the Effect API", () =>
+    Effect.gen(function* () {
+      startMock.mockResolvedValue({
+        runId: "run_123",
+      })
+      const starter = create{{ workflowPascalName }}WorkflowStarter()
+      const input = {
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      } satisfies {{ workflowPascalName }}WorkflowInput
+
+      const run = yield* starter.start{{ workflowPascalName }}Effect(input)
+
+      assert.deepStrictEqual(run, {
+        runId: "run_123",
+      })
+      expect(startMock).toHaveBeenCalledWith({{ workflowCamelName }}Workflow, [input])
+    })
+  )
+
+  it("rejects invalid workflow input before starting a run", async () => {
+    const starter = create{{ workflowPascalName }}WorkflowStarter()
+
     await expect(
-      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}({
+      starter.start{{ workflowPascalName }}({
         requestedAt: "not-a-date",
         trigger: "manual",
       })
-    ).rejects.toThrow(/Invalid ISO datetime/)
-
-    expect(start).not.toHaveBeenCalled()
+    ).rejects.toBeInstanceOf(WorkflowInputInvalidError)
+    expect(startMock).not.toHaveBeenCalled()
   })
 
-  it("fails when workflow start does not return a valid run", async () => {
-    start.mockResolvedValueOnce({ runId: "" })
+  it("rejects workflow start failures", async () => {
+    startMock.mockRejectedValue(new Error("workflow unavailable"))
+    const starter = create{{ workflowPascalName }}WorkflowStarter()
 
     await expect(
-      create{{ workflowPascalName }}WorkflowStarter().start{{ workflowPascalName }}({
+      starter.start{{ workflowPascalName }}({
         requestedAt: "2026-05-20T00:00:00.000Z",
         trigger: "cron",
       })
-    ).rejects.toThrow(/Too small/)
+    ).rejects.toBeInstanceOf(WorkflowStartError)
+  })
+
+  it("rejects invalid workflow run responses", async () => {
+    startMock.mockResolvedValue({
+      runId: "",
+    })
+    const starter = create{{ workflowPascalName }}WorkflowStarter()
+
+    await expect(
+      starter.start{{ workflowPascalName }}({
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      })
+    ).rejects.toBeInstanceOf(WorkflowResultInvalidError)
   })
 })

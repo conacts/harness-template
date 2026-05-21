@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+export const organizationDigestWorkflowName = "organization-digest"
+
 export const organizationDigestWorkflowTriggerSchema = z.enum(["cron", "manual"])
 
 export const organizationDigestWorkflowInputSchema = z.object({

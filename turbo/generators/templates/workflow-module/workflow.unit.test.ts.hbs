@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
 
-import { {{ workflowCamelName }}Workflow } from "./workflow.js"
+import { WorkflowInputInvalidError } from "../../errors.js"
+import {
+  collect{{ workflowPascalName }}WorkflowContextEffect,
+  complete{{ workflowPascalName }}WorkflowEffect,
+  {{ workflowCamelName }}Workflow,
+} from "./workflow.js"
 
 describe("{{ workflowCamelName }}Workflow", () => {
-  it("returns a validated workflow result", async () => {
+  it("completes the {{ workflowLabelName }} workflow", async () => {
     await expect(
       {{ workflowCamelName }}Workflow({
         requestedAt: "2026-05-20T00:00:00.000Z",
@@ -14,5 +20,30 @@ describe("{{ workflowCamelName }}Workflow", () => {
       status: "completed",
       trigger: "manual",
     })
+  })
+
+  it.effect("exposes Effect-backed step programs", () =>
+    Effect.gen(function* () {
+      const context = yield* collect{{ workflowPascalName }}WorkflowContextEffect({
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      })
+      const result = yield* complete{{ workflowPascalName }}WorkflowEffect(context)
+
+      assert.deepStrictEqual(result, {
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        status: "completed",
+        trigger: "cron",
+      })
+    })
+  )
+
+  it("rejects invalid workflow input", async () => {
+    await expect(
+      {{ workflowCamelName }}Workflow({
+        requestedAt: "not-a-date",
+        trigger: "manual",
+      })
+    ).rejects.toBeInstanceOf(WorkflowInputInvalidError)
   })
 })

@@ -71,8 +71,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   and source code.
 - Use `pnpm gen workflow-module` when adding a new
   `packages/workflows/src/modules/*` workflow. The generated shape is the
-  workflow module standard: schemas, workflow steps, starter service, tests, and
-  root starter wiring.
+  workflow module standard: schemas, Effect-backed workflow steps, starter
+  service, tests, and root starter wiring.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the projects
   standard: schemas, local errors, repository boundary, Effect-backed service,

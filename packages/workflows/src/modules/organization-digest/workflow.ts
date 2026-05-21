@@ -7,6 +7,7 @@ import {
 } from "../../errors.js"
 import {
   organizationDigestWorkflowInputSchema,
+  organizationDigestWorkflowName,
   organizationDigestWorkflowResultSchema,
   type OrganizationDigestWorkflowInput,
   type OrganizationDigestWorkflowResult,
@@ -76,7 +77,7 @@ const parseOrganizationDigestWorkflowInputEffect = Effect.fn(
         cause,
         issues: createWorkflowValidationIssues(cause),
         message: "Organization digest workflow input is invalid.",
-        workflow: "organization-digest",
+        workflow: organizationDigestWorkflowName,
       }),
   })
 })
@@ -91,7 +92,7 @@ const parseOrganizationDigestWorkflowResultEffect = Effect.fn(
         cause,
         issues: createWorkflowValidationIssues(cause),
         message: "Organization digest workflow result is invalid.",
-        workflow: "organization-digest",
+        workflow: organizationDigestWorkflowName,
       }),
   })
 })

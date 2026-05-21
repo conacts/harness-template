@@ -2,7 +2,11 @@ import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { beforeEach, vi } from "vitest"
 
-import { WorkflowInputInvalidError, WorkflowResultInvalidError } from "../../errors.js"
+import {
+  WorkflowInputInvalidError,
+  WorkflowResultInvalidError,
+  WorkflowStartError,
+} from "../../errors.js"
 import { createOrganizationDigestWorkflowStarter } from "./service.js"
 import type { OrganizationDigestWorkflowInput } from "./schemas.js"
 import { organizationDigestWorkflow } from "./workflow.js"
@@ -66,6 +70,18 @@ describe("createOrganizationDigestWorkflowStarter", () => {
       })
     ).rejects.toBeInstanceOf(WorkflowInputInvalidError)
     expect(startMock).not.toHaveBeenCalled()
+  })
+
+  it("rejects workflow start failures", async () => {
+    startMock.mockRejectedValue(new Error("workflow unavailable"))
+    const starter = createOrganizationDigestWorkflowStarter()
+
+    await expect(
+      starter.startOrganizationDigest({
+        requestedAt: "2026-05-20T00:00:00.000Z",
+        trigger: "cron",
+      })
+    ).rejects.toBeInstanceOf(WorkflowStartError)
   })
 
   it("rejects invalid workflow run responses", async () => {

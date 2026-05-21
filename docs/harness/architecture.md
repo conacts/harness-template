@@ -70,9 +70,11 @@ Use `pnpm gen workflow-module` for interactive workflow module creation or
 `pnpm gen workflow-module --args name=<workflow-name>` for non-interactive
 agent work. The workflow module generator creates the module-local schema,
 workflow, starter service, and unit tests, then wires the module into the
-`packages/workflows` starter composition. Generated workflows are starter
-contracts, not finished product behavior; replace the stub steps with
-domain-specific work before calling them from API routes or cron handlers.
+`packages/workflows` starter composition. Generated workflow modules should use
+Effect for step internals, typed workflow validation/start failures, and
+`@effect/vitest` tests. Generated workflows are starter contracts, not finished
+product behavior; replace the stub steps with domain-specific work before
+calling them from API routes or cron handlers.
 
 Use `pnpm gen api-module` for interactive API domain creation or
 `pnpm gen api-module --args name=<plural-module-name>` for non-interactive

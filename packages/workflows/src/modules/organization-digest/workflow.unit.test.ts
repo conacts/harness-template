@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { WorkflowInputInvalidError } from "../../errors.js"
 import {
   collectOrganizationDigestContextEffect,
   completeOrganizationDigestEffect,
@@ -36,4 +37,13 @@ describe("organizationDigestWorkflow", () => {
       })
     })
   )
+
+  it("rejects invalid workflow input", async () => {
+    await expect(
+      organizationDigestWorkflow({
+        requestedAt: "not-a-date",
+        trigger: "manual",
+      })
+    ).rejects.toBeInstanceOf(WorkflowInputInvalidError)
+  })
 })

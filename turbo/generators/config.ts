@@ -187,6 +187,8 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         answers.name = name
         answers.workflowCamelName = toCamelCase(symbolName || name)
         answers.workflowPascalName = toPascalCase(symbolName || name)
+        answers.workflowLabelName = (symbolName || name).replaceAll("-", " ")
+        answers.workflowTitleName = toTitleCase(symbolName || name)
 
         return `Configured workflow module ${name}`
       },
@@ -246,7 +248,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/workflows/src/service.unit.test.ts",
         pattern: /\/\/ Generator insertion point: workflow starter expectations\./,
         template:
-          "start{{ workflowPascalName }}: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
+          "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
       },
     ],
   })
