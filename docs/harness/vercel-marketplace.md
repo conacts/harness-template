@@ -20,6 +20,10 @@ bootstrap inputs. Vercel deployment uses the Marketplace-provisioned values.
 | Feature flags       | Vercel      | Vercel Toolbar / Flags Explorer | `FLAGS_SECRET`                                                                                        | `apps/web`, `apps/api` | `packages/feature-flags`       | Hand-authored shared secret for Vercel Toolbar and Flags Explorer. Generate with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`.                         |
 | Payments            | Stripe      | `stripe`              | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_MCP_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` | `apps/web`, `apps/api` | `packages/payments`            | Browser publishable keys belong in `apps/web`; server-side Stripe keys belong in `apps/api`. Webhook secrets should wait until webhook handling exists.                         |
 
+Vercel Queues is a platform runtime, not a Marketplace integration. The API
+project owns queue publishing and consumers through `packages/queues` and
+`apps/api/vercel.json`. Do not add a queue API token; the SDK uses Vercel OIDC.
+
 ## Vercel Project Shape
 
 This repository is a Turborepo. Vercel projects should be linked from each

@@ -18,5 +18,5 @@ random bytes encoded as base64 or base64url. Generate it with:
 node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
 ```
 
-Use the same `FLAGS_SECRET` for every app project that exposes the Flags
-Explorer endpoint.
+Use the same `FLAGS_SECRET` for every app project that consumes feature flags
+or exposes a Flags Explorer endpoint.

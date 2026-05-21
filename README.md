@@ -17,10 +17,15 @@ debug in parallel without sharing mutable application state.
 - `packages/api`: shared Hono app and API domain modules.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
+- `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
+- `packages/deployment`: Vercel/local URL resolution helpers.
 - `packages/email`: React Email templates and Resend client helpers.
+- `packages/feature-flags`: Vercel Flags definitions, access helpers, and
+  toolbar wiring.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
 - `packages/next-config`: shared Next.js configuration defaults.
+- `packages/observability`: repository stance for Vercel Observability.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
 - `packages/queues`: Vercel Queues event envelope, topic, publisher, and
   consumer helpers.
@@ -29,6 +34,7 @@ debug in parallel without sharing mutable application state.
 - `packages/ui`: shared shadcn/ui component package.
 - `packages/typescript-config`: shared TypeScript configuration.
 - `packages/vitest-config`: shared Vitest config presets.
+- `packages/workflows`: Vercel Workflow definitions and starter helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
 - `.oxlintrc.json`: root Oxlint configuration.
 - `lefthook.yml`: local git hook configuration.
@@ -66,6 +72,7 @@ pnpm lint
 pnpm knip
 pnpm openapi:generate
 pnpm openapi:check
+pnpm gen
 pnpm format:staged
 pnpm format:check
 pnpm typecheck

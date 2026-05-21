@@ -26,13 +26,16 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     services.
 14. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-15. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-16. `docs/harness/agent-automation.md` before changing cron, workflow, or
+15. `packages/feature-flags/README.md` before changing Vercel Flags,
+    Flags Explorer, or toolbar behavior.
+16. `packages/observability/README.md` before adding custom observability code.
+17. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+18. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-17. `docs/harness/deployment.md` before changing Vercel deployment, project
+19. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-18. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-19. `docs/harness/effect.md` before introducing or migrating Effect-based
+20. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+21. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules

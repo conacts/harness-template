@@ -227,108 +227,29 @@ these conditions:
   depends on, where it runs, how it is tested, and how failures leave the
   boundary.
 
-## Pre-Integration Work
+## Current State
 
-Complete these before the first production Effect migration:
+The first migration has landed. Effect is active in the operational core, and
+`better-result` is no longer a dependency. The current standard is:
 
-1. Keep the local Effect reference clone in `.repos/effect` available for
-   agents and maintain the repo-pinned `effect-ts` skill.
-2. Decide the first package target. The recommended first target is
-   `packages/harness` because it has the most operational complexity and the
-   smallest product-facing blast radius.
-3. Add only the needed Effect dependencies to the first package. Start with
-   `effect@beta`; add `@effect/platform-node` only when Node platform services
-   are used; add `@effect/vitest` when tests are migrated. Keep all
-   `@effect/*` packages version-aligned.
-4. Define the boundary rule in code reviews: Effect programs may exist inside
-   packages, but framework adapters run them at the edge and translate failures
-   into HTTP responses, CLI output, or thrown compatibility errors.
-5. Keep compatibility strategy narrow. Unsuffixed internal functions should
-   become Effect programs, and `...OrThrow` wrappers should remain only at
-   framework or legacy seams.
-6. Add a small reference migration before touching broad surfaces. The first
-   slice should be one contained harness subsystem, such as MCP command
-   construction or a doctor check.
-7. Document the resulting pattern before applying it to API modules or
-   generators.
-
-## Migration Scope
-
-The first real migration should be broad enough to prove the model, but not so
-broad that Effect becomes an unreviewable rewrite.
-
-By the end of the first migration push, the repository should have:
-
-- `effect@beta` installed only where it is actively used
-- `@effect/vitest` installed only when tests need Effect test helpers
-- one Effect-backed harness subsystem with stable public compatibility wrappers
-- one Effect-backed API or CLI internal path only after the harness slice is
-  proven
-- documentation showing how an Effect program is run at a framework, CLI, or
-  package boundary
-- tests for both success and expected failure paths
+- keep `effect@beta` installed only where it is actively used
+- keep `@effect/vitest` installed only where tests need Effect helpers
+- keep framework adapters as the only routine Effect runners
+- keep generated package, API module, and workflow module output aligned with
+  the hand-written Effect standards
+- keep `...OrThrow` wrappers only at framework, CLI, process, or compatibility
+  boundaries
 
 Do not migrate React UI, Next.js config, metadata packages, or thin provider
-exports during the first push. Those areas are not the source of the repo's
-error handling or runtime complexity.
+exports unless they gain meaningful IO, typed failure, resource ownership, or
+testability concerns.
 
-The strong target after the full adoption effort is:
+## Ongoing Hardening Areas
 
-- `packages/harness` is Effect-native internally
-- `apps/cli` uses Effect internally behind Commander handlers
-- `packages/api/src/modules/projects` becomes the Effect-backed gold-standard
-  domain module
-- queue, cron, and workflow modules use Effect inside handlers and steps while
-  keeping Vercel Queues and Vercel Workflow as the outer runtimes
-- provider packages use Effect for network SDK wrappers only where retry,
-  typed errors, redaction, and deterministic tests are valuable
-- plain Result wrappers are not present by default; add one only when exposing
-  Effect would be heavier than useful for a specific public API
-
-## Migration Phases
-
-### Phase 1: Harness Reference Slice
-
-Goal: prove the pattern in the package where Effect is most obviously useful.
-
-Target `packages/harness` first:
-
-- convert one contained subsystem to Effect internals
-- define schema-backed or tagged errors for expected failures
-- keep public compatibility wrappers stable
-- test with `@effect/vitest`
-- document how the wrapper translates Effect failures at the command boundary
-
-Good first candidates:
-
-- `mcp.ts`, because it validates local-only database URLs and builds process
-  commands
-- one `doctor/*` check, because checks have typed diagnostics, timeouts, and
-  external process or network IO
-
-Avoid migrating the entire harness CLI in one pass. The first slice should be
-small enough to judge the resulting code honestly.
-
-The first slice contract is:
-
-- target `packages/harness/src/mcp.ts`
-- install only `effect@beta` unless the implementation proves another Effect
-  package is necessary
-- preserve current public exports
-- keep only `...OrThrow` wrappers that serve a concrete process or framework
-  boundary
-- expose Effect-native internals clearly enough that later harness code can copy
-  the pattern
-- update tests for both Effect-native internals and wrapper behavior
-- stop and revert the pattern if the result is harder to understand than the
-  current code
-
-### Phase 2: Harness Runtime Model
+### Harness Runtime Model
 
 Goal: make `packages/harness` the reference implementation for operational
 Effect code.
-
-After the first slice is proven:
 
 - model runtime dependencies as services and layers
 - move process execution behind a service
@@ -342,7 +263,7 @@ This phase should make the harness easier to reason about, not more abstract.
 If a service only forwards one function and hides the actual behavior, do not
 add it.
 
-### Phase 3: CLI Internals
+### CLI Internals
 
 Goal: make `apps/cli` a clean adapter over Effect-based client operations.
 
@@ -358,7 +279,7 @@ Instead:
 This should reduce bespoke `try`/`catch` paths while preserving the simple CLI
 surface.
 
-### Phase 4: Queues, Cron, and Workflows
+### Queues, Cron, And Workflows
 
 Goal: use Effect for orchestration logic while keeping Vercel as the runtime.
 
@@ -388,7 +309,7 @@ final outcome back into the Vercel contract:
 - workflow steps use Effect for typed provider work, then convert retryable and
   fatal outcomes into the Workflow SDK's expected step behavior
 
-### Phase 5: API Gold Standard Domain
+### API Gold Standard Domain
 
 Goal: keep `projects` and generated API modules aligned around the
 Effect-backed reference shape.
@@ -397,9 +318,9 @@ Effect-backed reference shape.
 longer keeps temporary Result compatibility wrappers. New generated API modules
 should follow that shape instead of creating weaker service internals.
 
-Once the harness and queue patterns are stable:
+The current standard is:
 
-- convert `projects` service functions from `Result` to Effect internals
+- keep `projects` service functions Effect-native
 - model repository dependencies with services or explicit layer boundaries
 - keep Hono routes as adapters that run Effect programs and serialize API
   errors
@@ -408,7 +329,7 @@ Once the harness and queue patterns are stable:
 
 The `projects` module should remain the example future API modules copy.
 
-### Phase 6: Database, Auth, and Provider Packages
+### Database, Auth, And Provider Packages
 
 Goal: adopt Effect where package logic has meaningful behavior, not where SDKs
 already provide a clean boundary.
@@ -432,11 +353,12 @@ Provider packages:
   handling
 - keep simple exports and pure helpers plain
 
-### Phase 7: Observability and Testing
+### Observability And Testing
 
 Goal: make the new execution model visible and testable.
 
-Add observability only after the first migrated code paths are stable:
+Add observability after migrated code paths are stable enough to benefit from
+it:
 
 - use `Effect.fn` names or spans for meaningful operations
 - use structured logs for harness and provider behavior
@@ -445,9 +367,9 @@ Add observability only after the first migrated code paths are stable:
 - use `TestClock`, `TestConsole`, and service doubles for deterministic tests
 - add property tests only for pure invariants with enough value to justify them
 
-Do not add `@effect/opentelemetry` in the first migration just to prove we can.
-Start with named `Effect.fn` operations, span annotations, and structured logs.
-Add `@effect/opentelemetry` once there are enough Effect-native internals that
+Do not add `@effect/opentelemetry` just to prove we can. Start with named
+`Effect.fn` operations, span annotations, and structured logs. Add
+`@effect/opentelemetry` once there are enough Effect-native internals that
 exporting Effect spans, logs, metrics, and context propagation to normal
 OpenTelemetry providers is valuable.
 
@@ -584,11 +506,10 @@ TypeScript.
 - Provider retries should start at API clients and idempotent provider calls,
   not at Vercel Queue or Workflow boundaries where Vercel already owns durable
   retry behavior.
-- Named `Effect.fn` spans and structured logs are enough for the first
-  migration. `@effect/opentelemetry` should be added when there are meaningful
-  Effect internals to export to standard OpenTelemetry infrastructure.
+- Named `Effect.fn` spans and structured logs are enough for now.
+  `@effect/opentelemetry` should be added when there are meaningful Effect
+  internals to export to standard OpenTelemetry infrastructure.
 
-The recommended next implementation step is the Phase 1 harness reference
-slice. The first serious target should be `packages/harness/src/mcp.ts` because
-it has clear validation, typed failures, compatibility wrappers, and contained
-tests without requiring process supervision or framework changes.
+The recommended next implementation step is a package-by-package audit that
+tightens existing Effect usage, removes stale compatibility seams, and keeps
+generators aligned with the hand-written gold standards.

@@ -48,7 +48,8 @@ pnpm bootstrap
 ```
 
 The `prepare` script installs Lefthook locally when the checkout is a Git
-repository. The pre-commit hook runs staged formatting and `pnpm build`.
+repository. The pre-commit hook runs staged formatting, `pnpm knip`, and
+`pnpm build`.
 
 ## Local Harness Env
 
@@ -247,6 +248,7 @@ Install provider integrations on the Vercel project that consumes the values:
 | Email        | Resend      | `apps/api`             |
 | Payments     | Stripe      | `apps/api`, `apps/web` |
 | Analytics    | PostHog     | `apps/web`             |
+| Feature flags | Vercel      | `apps/api`, `apps/web` |
 
 The repository consumes provider variable names directly, such as
 `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`,
@@ -254,8 +256,8 @@ The repository consumes provider variable names directly, such as
 `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
 
 Hand-authored values such as `RESEND_FROM`, `BETTER_AUTH_SECRET`, stable
-`NEXT_PUBLIC_API_URL`, and stable `NEXT_PUBLIC_WEB_URL` can be added in Vercel
-project settings when needed.
+`NEXT_PUBLIC_API_URL`, stable `NEXT_PUBLIC_WEB_URL`, `CRON_SECRET`, and
+`FLAGS_SECRET` can be added in Vercel project settings when needed.
 
 Do not pull Production env into local worktrees. Use Development env only for
 optional provider parity checks:

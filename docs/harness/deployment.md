@@ -146,6 +146,10 @@ local harness can generate worktree-specific values.
 it in Production before enabling cron execution. Preview and local development
 can omit it unless manually testing cron routes.
 
+`FLAGS_SECRET` should be shared with any app project that consumes feature flags
+or exposes a Flags Explorer endpoint. Generate it once and store it as a shared
+hand-authored value when feature flags are enabled for that environment.
+
 The API Vercel build output must include the cron entry from
 `apps/api/vercel.json`. Verify it with:
 
@@ -194,6 +198,7 @@ NEXT_PUBLIC_API_URL
 NEXT_PUBLIC_WEB_URL
 NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
 NEXT_PUBLIC_POSTHOG_HOST
+FLAGS_SECRET
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 NEXT_PUBLIC_GA_MEASUREMENT_ID
 ```
@@ -256,12 +261,14 @@ shared.
 Potential shared candidates for stable environments:
 
 ```txt
+FLAGS_SECRET
 NEXT_PUBLIC_API_URL
 NEXT_PUBLIC_WEB_URL
 ```
 
-These are fallbacks now, not the primary branch-preview mechanism. Do not use
-shared env vars to model per-branch URLs.
+`FLAGS_SECRET` is the clearest shared value today. URL variables are fallbacks,
+not the primary branch-preview mechanism. Do not use shared env vars to model
+per-branch URLs.
 
 The standard `vercel env` CLI is enough for project-level variables. Run it
 from the owning app directory through the root scripts:
@@ -398,8 +405,7 @@ pnpm test
 pnpm openapi:check
 ```
 
-## Known Follow-Ups
+## Deferred Provider Env
 
-- Verify the Hono API app has the correct Vercel deployment adapter and routing
-  shape before relying on Vercel API deployments.
-- Add Stripe webhook env only when a webhook route exists.
+Do not add Stripe webhook secrets until a Stripe webhook route exists. Do not
+add queue credential env vars; Vercel Queues uses the SDK's Vercel OIDC flow.

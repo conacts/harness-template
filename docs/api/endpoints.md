@@ -124,12 +124,26 @@ Delete one project by id.
 - **Response 403**: valid API key without an organization scope.
 - **Response 404**: project not found inside the API key organization.
 
+## Cron
+
+Cron routes are internal API routes invoked by Vercel Cron.
+
+### GET /api/cron/organization-digest
+
+Start the scheduled organization digest workflow.
+
+- **Auth**: `Authorization: Bearer <CRON_SECRET>`.
+- **Response 202**: accepted cron trigger payload.
+- **Response 401**: missing or invalid cron bearer token.
+- **Response 500**: cron authentication or workflow starter is not configured.
+
 ## Error Format
 
 First-party API errors return JSON.
 
 ```json
 {
+  "code": "VALIDATION_FAILED",
   "error": "Human-readable error message",
   "details": [
     {

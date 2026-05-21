@@ -18,19 +18,20 @@ derive unique logical resources from that checkout.
 - Teardown-aware: resources should be reusable during active work and removable
   when a worktree is retired.
 
-## Proposed Generated Files
+## Generated Files
 
 Generated runtime files should live under `.harness/` and stay gitignored.
 
 - `.harness/local/resolved.env`: merged local env for the current worktree.
 - `.harness/workspace.env`: shell-readable workspace metadata.
 - `.harness/workspace.json`: JSON manifest for agents and diagnostics.
-- `.harness/browser/`: future browser profiles, cookie jars, or auth state.
+- `.harness/browser/`: browser profiles, cookie jars, or auth state as those
+  workflows are introduced.
 
-These paths are a target contract. They can change through an ADR, but agents
-should not invent competing generated env locations.
+These paths are the current contract. They can change through an ADR, but
+agents should not invent competing generated env locations.
 
-## Proposed Commands
+## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.
 - `pnpm runtime:setup`: derive resources and write generated runtime files.
@@ -41,7 +42,6 @@ should not invent competing generated env locations.
 - `pnpm start`: build, then start the API and web app on deterministic direct
   ports without d3k, portless, or Studio.
 - `pnpm ready`: run setup plus the default verification path.
-- `pnpm cleanup`: remove resources that belong only to this worktree.
 
 Avoid `pnpm setup` and `pnpm doctor`; those names collide with common package
 manager or ecosystem expectations.
@@ -88,7 +88,7 @@ cannot be kept clear inside this package.
 
 ## Resource Model
 
-The first implementation should support an existing Postgres host and derive:
+The harness supports an existing Postgres host and derives:
 
 - workspace slug
 - database name

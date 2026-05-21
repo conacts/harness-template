@@ -37,6 +37,8 @@ Use T3 Env for typed environment variable contracts.
 - `packages/feature-flags/src/keys.ts` validates optional Vercel Toolbar /
   Flags Explorer configuration before enabling the toolbar or discovery
   endpoint.
+- `packages/deployment/src/vercel.ts` owns Vercel system-env URL resolution and
+  is the only package that should coerce Vercel hostnames into HTTPS origins.
 - `packages/payments/src/env.ts` validates optional Stripe configuration before
   payment workflows use it.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration
@@ -59,9 +61,8 @@ Use T3 Env for typed environment variable contracts.
 - Vercel project env pulls should also target the owning app `.env.local` file,
   for example `pnpm vercel:env:pull:web` writes `apps/web/.env.local` and
   `pnpm vercel:env:pull:api` writes `apps/api/.env.local`.
-- Package-level env examples are intentionally avoided for provider-backed
-  packages. Packages own typed contracts; app examples show where runtime values
-  belong.
+- Package-level env examples are reference-only when they exist. Packages own
+  typed contracts; app examples show where runtime values belong.
 - Vercel Queues values also belong to the deployable app project that consumes
   them. Do not set `QUEUE_TOPIC_PREFIX` unless producer and consumer topic
   names are intentionally changed together. Queue authentication is handled by
