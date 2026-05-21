@@ -20,7 +20,7 @@ and future replay/eval visibility.
 - audit testing helpers.
 
 It does not own product-specific action semantics. Product packages and API
-modules choose action names such as `project.created`,
+modules choose action names such as `workspace.created`,
 `document.parse.completed`, or `ai.operation.failed`.
 
 Do not put audit queries in `packages/db`. `packages/db` owns schema and the DB
@@ -39,7 +39,7 @@ Use these fields consistently:
 - `organizationId`: always required. Audit events are organization-scoped.
 - `actor`: who initiated the work. Use `api_key`, `user`, `system`,
   `workflow`, `connector`, or `ai`.
-- `action`: stable dotted lifecycle name, such as `project.created`.
+- `action`: stable dotted lifecycle name, such as `workspace.created`.
 - `resource`: primary resource the event is about.
 - `target`: optional secondary resource the action affected.
 - `outcome`: `success`, `failure`, `denied`, or `skipped`.
@@ -79,7 +79,7 @@ Allowed metadata examples:
 
 ```json
 {
-  "projectSlug": "control-plane",
+  "workspaceSlug": "control-plane",
   "actorEnvironment": "test",
   "chunkCount": 12,
   "modelProfile": "fast-structured"
@@ -105,13 +105,13 @@ sensitive data to audit in the first place.
 ## API Module Integration
 
 API modules should inject the audit service through their module dependency
-layer, not import a mutable singleton. The projects module is the reference:
+layer, not import a mutable singleton. The workspaces module is the reference:
 
 ```text
-createProjectsDependenciesLayer
-  -> ProjectsRepositoryProvider
-  -> ProjectEventsService
-  -> ProjectAuditService
+createWorkspacesDependenciesLayer
+  -> WorkspacesRepositoryProvider
+  -> WorkspaceEventsService
+  -> WorkspaceAuditService
 ```
 
 When an API module records audit events:
@@ -124,9 +124,9 @@ When an API module records audit events:
 
 ## Current Reference
 
-`packages/api/src/modules/projects` records `project.created` after project
-persistence and before queue publishing. Future app-owned modules should follow
-that shape unless their local docs explain a stronger transaction boundary.
+`packages/workspaces` records `workspace.created` after workspace persistence and
+before queue publishing. Future durable app-owned packages should follow that
+shape unless their local docs explain a stronger transaction boundary.
 
 `packages/documents` records document lifecycle events directly from the
 package service:

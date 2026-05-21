@@ -55,10 +55,10 @@ describe("Drizzle audit event repository", () => {
     const primaryEvent = createAuditEventInput(primaryOrganization.id, {
       id: `audit_repo_${runId}_primary`,
       occurredAt: new Date("2026-05-20T00:00:01.000Z"),
-      resourceId: `project_audit_repo_${runId}`,
+      resourceId: `workspace_audit_repo_${runId}`,
     })
     const laterEvent = createAuditEventInput(primaryOrganization.id, {
-      action: "project.updated",
+      action: "workspace.updated",
       id: `audit_repo_${runId}_later`,
       occurredAt: new Date("2026-05-20T00:00:02.000Z"),
       resourceId: primaryEvent.resourceId,
@@ -114,7 +114,7 @@ function createAuditEventInput(
   const fallbackId = crypto.randomUUID().slice(0, 8)
 
   return {
-    action: "project.created",
+    action: "workspace.created",
     actorId: "api_key_1",
     actorType: "api_key",
     id: `audit_repo_${fallbackId}`,
@@ -123,8 +123,8 @@ function createAuditEventInput(
     },
     organizationId,
     outcome: "success",
-    resourceId: `project_audit_repo_${fallbackId}`,
-    resourceType: "project",
+    resourceId: `workspace_audit_repo_${fallbackId}`,
+    resourceType: "workspace",
     ...overrides,
   }
 }

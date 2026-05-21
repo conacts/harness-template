@@ -26,7 +26,7 @@ describe("database cleanup helpers", () => {
       documentSourceSpanIds: ["docspan_1", "docspan_1"],
       documentVersionIds: ["docver_1", "docver_1"],
       organizationIds: ["org_1", "org_1"],
-      projectIds: ["project_1"],
+      workspaceIds: ["workspace_1"],
       storageObjectIds: ["obj_1", "obj_1"],
       userIds: ["user_1"],
     })
@@ -93,11 +93,11 @@ describe("database cleanup helpers", () => {
         values: [["user_1"]],
       },
       {
-        sql: 'delete from "project" where "id" = any($1::text[])',
-        values: [["project_1"]],
+        sql: 'delete from "workspace" where "id" = any($1::text[])',
+        values: [["workspace_1"]],
       },
       {
-        sql: 'delete from "project" where "organization_id" = any($1::text[])',
+        sql: 'delete from "workspace" where "organization_id" = any($1::text[])',
         values: [["org_1"]],
       },
       {

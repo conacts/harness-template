@@ -182,7 +182,7 @@ Red flags:
 
 - UI or CLI imports DB repositories directly;
 - provider-specific logic leaks across unrelated packages;
-- app-owned domains bypass the projects module standard.
+- app-owned domains bypass the workspaces module standard.
 
 ### 8. Test Harness Depth
 

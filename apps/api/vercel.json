@@ -7,11 +7,11 @@
     }
   ],
   "functions": {
-    "src/queues/project-events.ts": {
+    "src/queues/workspace-events.ts": {
       "experimentalTriggers": [
         {
           "type": "queue/v2beta",
-          "topic": "project-events",
+          "topic": "workspace-events",
           "retryAfterSeconds": 60,
           "initialDelaySeconds": 0
         }

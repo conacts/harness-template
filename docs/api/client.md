@@ -34,8 +34,8 @@ The initial CLI commands are:
 - `pnpm cli api-keys create|list|revoke`: manage Better Auth keys locally
   through `packages/auth/server` so key bootstrap does not require an
   unauthenticated HTTP management route.
-- `pnpm cli projects list|create|get|update|delete`: call the first app-owned
-  projects API routes with `x-api-key`.
+- `pnpm cli workspaces list|create|get|update|delete`: call the first app-owned
+  workspaces API routes with `x-api-key`.
 
 The documents API is available for agents through direct HTTP/OpenAPI use, but
 there are no dedicated CLI commands yet. Use the documented routes to exercise

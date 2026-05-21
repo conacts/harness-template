@@ -84,41 +84,41 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/projects": {
+  "/workspaces": {
     parameters: {
       query?: never
       header?: never
       path?: never
       cookie?: never
     }
-    /** List projects for an organization. */
-    get: operations["listProjects"]
+    /** List workspaces for an organization. */
+    get: operations["listWorkspaces"]
     put?: never
-    /** Create a project for an organization. */
-    post: operations["createProject"]
+    /** Create a workspace for an organization. */
+    post: operations["createWorkspace"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/projects/{projectId}": {
+  "/workspaces/{workspaceId}": {
     parameters: {
       query?: never
       header?: never
       path?: never
       cookie?: never
     }
-    /** Get a project by id. */
-    get: operations["getProject"]
+    /** Get a workspace by id. */
+    get: operations["getWorkspace"]
     put?: never
     post?: never
-    /** Delete a project. */
-    delete: operations["deleteProject"]
+    /** Delete a workspace. */
+    delete: operations["deleteWorkspace"]
     options?: never
     head?: never
-    /** Update a project. */
-    patch: operations["updateProject"]
+    /** Update a workspace. */
+    patch: operations["updateWorkspace"]
     trace?: never
   }
   "/documents": {
@@ -265,13 +265,13 @@ export interface components {
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
-      | "PROJECT_AUDIT_RECORD_FAILED"
-      | "PROJECT_EVENT_PUBLISH_FAILED"
-      | "PROJECT_NOT_FOUND"
-      | "PROJECT_ORGANIZATION_FORBIDDEN"
-      | "PROJECT_ORGANIZATION_REQUIRED"
-      | "PROJECT_REPOSITORY_FAILED"
-      | "PROJECT_UPDATE_EMPTY"
+      | "WORKSPACE_AUDIT_RECORD_FAILED"
+      | "WORKSPACE_EVENT_PUBLISH_FAILED"
+      | "WORKSPACE_NOT_FOUND"
+      | "WORKSPACE_ORGANIZATION_FORBIDDEN"
+      | "WORKSPACE_ORGANIZATION_REQUIRED"
+      | "WORKSPACE_REPOSITORY_FAILED"
+      | "WORKSPACE_UPDATE_EMPTY"
       | "VALIDATION_FAILED"
     ValidationIssue: {
       /** @example Expected a valid email address. */
@@ -348,12 +348,12 @@ export interface components {
     ApiPermissionSet: {
       [key: string]: string[]
     }
-    ProjectListResponse: {
-      projects: components["schemas"]["Project"][]
+    WorkspaceListResponse: {
+      workspaces: components["schemas"]["Workspace"][]
       /** @example 1 */
       total: number
     }
-    Project: {
+    Workspace: {
       /**
        * Format: date-time
        * @example 2026-05-19T00:00:00.000Z
@@ -361,7 +361,7 @@ export interface components {
       createdAt: string
       /** @example Internal control plane work. */
       description: string | null
-      /** @example project_123 */
+      /** @example workspace_123 */
       id: string
       /** @example Control Plane */
       name: string
@@ -375,7 +375,7 @@ export interface components {
        */
       updatedAt: string
     }
-    CreateProjectRequest: {
+    CreateWorkspaceRequest: {
       /** @example Internal control plane work. */
       description?: string | null
       /** @example Control Plane */
@@ -385,22 +385,22 @@ export interface components {
       /** @example control-plane */
       slug: string
     }
-    UpdateProjectRequest: {
-      /** @example Updated project description. */
+    UpdateWorkspaceRequest: {
+      /** @example Updated workspace description. */
       description?: string | null
       /** @example Control Plane */
       name?: string
       /** @example control-plane */
       slug?: string
     }
-    DeleteProjectResponse: {
+    DeleteWorkspaceResponse: {
       /**
        * @example true
        * @enum {boolean}
        */
       deleted: true
-      /** @example project_123 */
-      projectId: string
+      /** @example workspace_123 */
+      workspaceId: string
     }
     Document: {
       /**
@@ -747,7 +747,7 @@ export interface operations {
       }
     }
   }
-  listProjects: {
+  listWorkspaces: {
     parameters: {
       query?: {
         organizationId?: string
@@ -758,13 +758,13 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Projects for the current organization. */
+      /** @description Workspaces for the current organization. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ProjectListResponse"]
+          "application/json": components["schemas"]["WorkspaceListResponse"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -787,7 +787,7 @@ export interface operations {
       }
     }
   }
-  createProject: {
+  createWorkspace: {
     parameters: {
       query?: never
       header?: never
@@ -796,17 +796,17 @@ export interface operations {
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["CreateProjectRequest"]
+        "application/json": components["schemas"]["CreateWorkspaceRequest"]
       }
     }
     responses: {
-      /** @description The created project. */
+      /** @description The created workspace. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Project"]
+          "application/json": components["schemas"]["Workspace"]
         }
       }
       /** @description The request body is invalid. */
@@ -827,7 +827,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot create projects for the organization. */
+      /** @description The API key cannot create workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -838,24 +838,24 @@ export interface operations {
       }
     }
   }
-  getProject: {
+  getWorkspace: {
     parameters: {
       query?: never
       header?: never
       path: {
-        projectId: string
+        workspaceId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description The requested project. */
+      /** @description The requested workspace. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Project"]
+          "application/json": components["schemas"]["Workspace"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -876,7 +876,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The project does not exist for the current organization. */
+      /** @description The workspace does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -887,24 +887,24 @@ export interface operations {
       }
     }
   }
-  deleteProject: {
+  deleteWorkspace: {
     parameters: {
       query?: never
       header?: never
       path: {
-        projectId: string
+        workspaceId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description The project was deleted. */
+      /** @description The workspace was deleted. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["DeleteProjectResponse"]
+          "application/json": components["schemas"]["DeleteWorkspaceResponse"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -916,7 +916,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot delete projects for the organization. */
+      /** @description The API key cannot delete workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -925,7 +925,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The project does not exist for the current organization. */
+      /** @description The workspace does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -936,28 +936,28 @@ export interface operations {
       }
     }
   }
-  updateProject: {
+  updateWorkspace: {
     parameters: {
       query?: never
       header?: never
       path: {
-        projectId: string
+        workspaceId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["UpdateProjectRequest"]
+        "application/json": components["schemas"]["UpdateWorkspaceRequest"]
       }
     }
     responses: {
-      /** @description The updated project. */
+      /** @description The updated workspace. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Project"]
+          "application/json": components["schemas"]["Workspace"]
         }
       }
       /** @description The request body is invalid. */
@@ -978,7 +978,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot update projects for the organization. */
+      /** @description The API key cannot update workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -987,7 +987,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The project does not exist for the current organization. */
+      /** @description The workspace does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown

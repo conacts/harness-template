@@ -18,13 +18,13 @@ import type {
 type QueueMessageHandler = Parameters<VercelQueueHandlerClient["handleCallback"]>[0]
 
 const metadata = {
-  consumerGroup: "project-events",
+  consumerGroup: "workspace-events",
   createdAt: new Date("2026-05-19T00:00:00.000Z"),
   deliveryCount: 1,
   expiresAt: new Date("2026-05-20T00:00:00.000Z"),
   messageId: "msg_123",
   region: "iad1",
-  topicName: "project-events",
+  topicName: "workspace-events",
 } satisfies QueueMessageMetadata
 
 describe("api queue consumer", () => {
@@ -46,10 +46,10 @@ describe("api queue consumer", () => {
     await queueClient.invoke(
       {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: "project.created",
+        event: "workspace.created",
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
         version: 1,
       },
@@ -59,10 +59,10 @@ describe("api queue consumer", () => {
     expect(dispatcher.dispatchQueueEvent).toHaveBeenCalledWith({
       envelope: {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: "project.created",
+        event: "workspace.created",
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
         version: 1,
       },

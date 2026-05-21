@@ -27,7 +27,7 @@ describe("API key authorization e2e", () => {
     })
   })
 
-  test("rejects project writes when the API key lacks write permission", async () => {
+  test("rejects workspace writes when the API key lacks write permission", async () => {
     const scenario = await createApiE2eScenario({
       permissions: {
         organization: ["read"],
@@ -39,7 +39,7 @@ describe("API key authorization e2e", () => {
     })
 
     try {
-      await expectProjectCreateRejected(readOnlyApi, scenario.organizationId, {
+      await expectWorkspaceCreateRejected(readOnlyApi, scenario.organizationId, {
         code: "API_KEY_FORBIDDEN",
         error: "API key is missing required permissions.",
         status: 403,
@@ -53,34 +53,34 @@ describe("API key authorization e2e", () => {
     const otherOrganization = await scenario.createOrganization()
 
     await expectE2eApiError(
-      api.listProjects({
+      api.listWorkspaces({
         organizationId: otherOrganization.id,
       }),
       {
-        code: "PROJECT_ORGANIZATION_FORBIDDEN",
+        code: "WORKSPACE_ORGANIZATION_FORBIDDEN",
         error:
-          "Project routes require an organization-scoped API key for the requested organization.",
+          "Workspace operations require an organization-scoped actor for the requested organization.",
         status: 403,
       }
     )
 
-    await expectProjectCreateRejected(api, otherOrganization.id, {
-      code: "PROJECT_ORGANIZATION_FORBIDDEN",
+    await expectWorkspaceCreateRejected(api, otherOrganization.id, {
+      code: "WORKSPACE_ORGANIZATION_FORBIDDEN",
       error:
-        "Project routes require an organization-scoped API key for the requested organization.",
+        "Workspace operations require an organization-scoped actor for the requested organization.",
       status: 403,
     })
   })
 })
 
-async function expectProjectCreateRejected(
+async function expectWorkspaceCreateRejected(
   api: E2eApiClient,
   organizationId: string,
   expected: ExpectedE2eApiError
 ): Promise<void> {
   await expectE2eApiError(
-    api.createProject({
-      name: "Rejected E2E Project",
+    api.createWorkspace({
+      name: "Rejected E2E Workspace",
       organizationId,
       slug: `rejected-${Date.now().toString(36)}`,
     }),

@@ -41,8 +41,8 @@ API error responses use the shared `ErrorResponse` shape:
 
 ```json
 {
-  "code": "PROJECT_NOT_FOUND",
-  "error": "Project not found."
+  "code": "WORKSPACE_NOT_FOUND",
+  "error": "Workspace not found."
 }
 ```
 
@@ -60,18 +60,18 @@ needed.
 ## Domain Modules
 
 Group modules around product concepts, not individual tables. For example,
-project-like resources and their collaborators should live in the same domain
+workspace-like resources and their collaborators should live in the same domain
 module when their use cases cross table boundaries.
 
-`projects` is the template's first app-owned domain example. It intentionally
-lives in `packages/api/src/modules/projects` because its authorization and use
-cases are application behavior, while its Drizzle table and test data builders
-live in `packages/db`.
+`workspaces` is the template's first app-owned domain example. Durable workspace
+behavior lives in `packages/workspaces`; `packages/api/src/modules/workspaces` is
+the thin Hono/OpenAPI adapter that validates requests, attaches auth context,
+maps domain errors to API wire errors, and exposes the HTTP contract.
 
-Treat `projects` as the golden-standard module shape for future app-owned
-domains. New modules should copy this layering unless the module documents a
-specific reason to differ. If the standard needs to improve, update `projects`
-first, then apply the improved pattern to other modules.
+Treat `workspaces` as the golden-standard package-backed domain shape for future
+durable app-owned domains. New domains should copy this split unless the module
+documents a specific reason to differ. If the standard needs to improve, update
+`workspaces` first, then apply the improved pattern to other modules.
 
 Use `pnpm gen api-module --args name=<plural-module-name>` to scaffold this
 shape for a new app-owned domain. Add `singular=<singular-resource-name>` when
@@ -80,19 +80,22 @@ boundary exposes Effect methods and fails loudly through a typed repository
 error until real Drizzle persistence is added; this keeps new modules obvious
 without pretending a database table already exists.
 
-The expected module shape is:
+The expected API adapter shape is:
 
-- `errors.ts`: domain-specific errors used by service Effects.
 - `route-errors.ts`: route-side translation from domain errors to API wire
   errors.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
-- `service.ts`: use cases, authorization checks, transactions, and typed
-  Effect returns for expected domain failures.
+
+The expected owning package shape is:
+
+- `errors.ts`: domain-specific errors used by service Effects.
+- `service.ts`: use cases, authorization checks, audit emission, fan-out, and
+  typed Effect returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
-- `events.ts` and queue handlers when the module emits asynchronous internal
-  work. Keep this as a module-local seam like `projects`; do not publish queues
-  directly from route handlers.
+- `events.ts` and queue handlers when the domain emits asynchronous internal
+  work. Keep this as a package-local seam like `workspaces`; do not publish
+  queues directly from route handlers.
 - dependency wiring for cross-cutting services such as audit. Keep these as
   injectable module services, not singleton imports.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
@@ -127,7 +130,7 @@ Package-backed API modules should:
 - add route and service tests that prove the package can be exercised through
   the API boundary;
 - avoid using `pnpm gen api-module` unless the module owns app-specific domain
-  behavior like `projects`.
+  behavior like `workspaces`.
 
 The documents API currently exposes only the text lifecycle: create a document,
 create pasted-text version metadata, parse the version with the plain text
@@ -147,8 +150,8 @@ integration shape:
 - map that typed error to a stable `ApiErrorCode`;
 - test both the successful audit write and the failure path.
 
-The projects module is the reference. Its `project.created` use case persists
-the project, records audit, then publishes the queue event. Audit is fail-loud,
+The workspaces package is the reference. Its `workspace.created` use case persists
+the workspace, records audit, then publishes the queue event. Audit is fail-loud,
 not best-effort. See `docs/harness/audit.md` for the cross-package audit
 contract and the current transaction limitation.
 

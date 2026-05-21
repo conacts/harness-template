@@ -6,8 +6,8 @@ export const queueEventNames = {
   email: {
     sendRequested: "email.send_requested",
   },
-  project: {
-    created: "project.created",
+  workspace: {
+    created: "workspace.created",
   },
 } as const
 

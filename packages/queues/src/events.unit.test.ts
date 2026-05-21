@@ -10,7 +10,7 @@ import {
 
 describe("queue events", () => {
   it("defines stable event names", () => {
-    expect(queueEventNames.project.created).toBe("project.created")
+    expect(queueEventNames.workspace.created).toBe("workspace.created")
     expect(queueEventNames.email.sendRequested).toBe("email.send_requested")
   })
 
@@ -24,9 +24,9 @@ describe("queue events", () => {
     expect(
       createQueueEventEnvelope(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           payload: {
-            projectId: "project_123",
+            workspaceId: "workspace_123",
           },
         },
         {
@@ -36,11 +36,11 @@ describe("queue events", () => {
       )
     ).toEqual({
       id: "evt_00000000-0000-4000-8000-000000000000",
-      event: "project.created",
+      event: "workspace.created",
       version: 1,
       occurredAt: "2026-05-19T00:00:00.000Z",
       payload: {
-        projectId: "project_123",
+        workspaceId: "workspace_123",
       },
     })
   })
@@ -65,20 +65,20 @@ describe("queue events", () => {
   })
 
   it("accepts provider-agnostic dot-delimited event names", () => {
-    expect(queueEventNameSchema.safeParse("project.created").success).toBe(true)
+    expect(queueEventNameSchema.safeParse("workspace.created").success).toBe(true)
     expect(queueEventNameSchema.safeParse("email.send_requested").success).toBe(true)
   })
 
   it("rejects event names that are not normalized", () => {
-    expect(queueEventNameSchema.safeParse("ProjectCreated").success).toBe(false)
-    expect(queueEventNameSchema.safeParse("project-created").success).toBe(false)
+    expect(queueEventNameSchema.safeParse("WorkspaceCreated").success).toBe(false)
+    expect(queueEventNameSchema.safeParse("workspace-created").success).toBe(false)
   })
 
   it("rejects invalid envelopes", () => {
     expect(() =>
       parseQueueEventEnvelope({
         id: "bad_id",
-        event: "project.created",
+        event: "workspace.created",
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
       })
@@ -89,7 +89,7 @@ describe("queue events", () => {
     expect(() =>
       parseQueueEventEnvelope({
         id: "evt_not-a-uuid",
-        event: "project.created",
+        event: "workspace.created",
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
       })

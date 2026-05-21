@@ -18,13 +18,13 @@ import { QueueEventInvalidError, QueueEventUnhandledError, QueueHandlerError } f
 
 const receivedAt = new Date("2026-05-19T00:00:00.000Z")
 const metadata = {
-  consumerGroup: "project-indexer",
+  consumerGroup: "workspace-indexer",
   createdAt: new Date("2026-05-19T00:00:00.000Z"),
   deliveryCount: 1,
   expiresAt: new Date("2026-05-20T00:00:00.000Z"),
   messageId: "msg_123",
   region: "iad1",
-  topicName: "project-events",
+  topicName: "workspace-events",
 }
 
 describe("createQueueEventDispatcher", () => {
@@ -32,17 +32,17 @@ describe("createQueueEventDispatcher", () => {
     const handler = vi.fn<QueueEventHandler>()
     const service = createQueueEventDispatcher({
       handlers: {
-        [queueEventNames.project.created]: handler,
+        [queueEventNames.workspace.created]: handler,
       },
     })
     const input = {
       envelope: {
         id: "evt_00000000-0000-4000-8000-000000000000" as const,
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
       metadata,
@@ -51,9 +51,9 @@ describe("createQueueEventDispatcher", () => {
 
     await expect(service.dispatchQueueEvent(input)).resolves.toEqual({
       accepted: true,
-      event: queueEventNames.project.created,
+      event: queueEventNames.workspace.created,
       messageId: "msg_123",
-      topicName: "project-events",
+      topicName: "workspace-events",
     })
     expect(handler).toHaveBeenCalledWith(input)
   })
@@ -76,7 +76,7 @@ describe("createQueueEventDispatcher", () => {
       accepted: true,
       event: "external.synced",
       messageId: "msg_123",
-      topicName: "project-events",
+      topicName: "workspace-events",
     })
   })
 
@@ -107,7 +107,7 @@ describe("createQueueEventDispatcher", () => {
           {
             envelope: {
               id: "evt_00000000-0000-4000-8000-000000000000",
-              event: queueEventNames.project.created,
+              event: queueEventNames.workspace.created,
               version: 1,
               occurredAt: "2026-05-19T00:00:00.000Z",
             },
@@ -116,7 +116,7 @@ describe("createQueueEventDispatcher", () => {
           },
           {
             handlers: {
-              [queueEventNames.project.created]: () => {
+              [queueEventNames.workspace.created]: () => {
                 throw cause
               },
             },
@@ -126,9 +126,9 @@ describe("createQueueEventDispatcher", () => {
 
       assert.instanceOf(error, QueueHandlerError)
       assert.strictEqual(error.cause, cause)
-      assert.strictEqual(error.event, queueEventNames.project.created)
+      assert.strictEqual(error.event, queueEventNames.workspace.created)
       assert.strictEqual(error.messageId, "msg_123")
-      assert.strictEqual(error.topicName, "project-events")
+      assert.strictEqual(error.topicName, "workspace-events")
     })
   )
 })
@@ -156,11 +156,11 @@ describe("createVercelQueueHandler", () => {
     await queueClient.invoke(
       {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
       metadata
@@ -169,11 +169,11 @@ describe("createVercelQueueHandler", () => {
     expect(dispatcher.dispatchQueueEvent).toHaveBeenCalledWith({
       envelope: {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
       metadata,
@@ -190,9 +190,9 @@ describe("createVercelQueueHandler", () => {
       queueClient,
     })
 
-    await expect(queueClient.invoke({ event: "project.created" }, metadata)).rejects.toBeInstanceOf(
-      QueueEventInvalidError
-    )
+    await expect(
+      queueClient.invoke({ event: "workspace.created" }, metadata)
+    ).rejects.toBeInstanceOf(QueueEventInvalidError)
     expect(dispatcher.dispatchQueueEvent).not.toHaveBeenCalled()
   })
 
@@ -216,7 +216,7 @@ describe("createVercelQueueHandler", () => {
       await queueClient.invoke(
         {
           id: "evt_00000000-0000-4000-8000-000000000000",
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           version: 1,
           occurredAt: "2026-05-19T00:00:00.000Z",
         },
@@ -233,9 +233,9 @@ describe("createVercelQueueHandler", () => {
     }
 
     expect(error.cause).toBe(cause)
-    expect(error.event).toBe(queueEventNames.project.created)
+    expect(error.event).toBe(queueEventNames.workspace.created)
     expect(error.messageId).toBe("msg_123")
-    expect(error.topicName).toBe("project-events")
+    expect(error.topicName).toBe("workspace-events")
   })
 
   it("preserves strict unknown-event rejections from the default dispatcher", async () => {
@@ -277,7 +277,7 @@ describe("createVercelQueueNodeHandler", () => {
     await queueClient.invoke(
       {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
       },
@@ -287,7 +287,7 @@ describe("createVercelQueueNodeHandler", () => {
     expect(dispatcher.dispatchQueueEvent).toHaveBeenCalledWith({
       envelope: {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
       },

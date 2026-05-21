@@ -30,7 +30,7 @@ The reference use case should be a daily organization intelligence digest.
 1. Cron calls an internal API route such as `/api/cron/organization-digest`.
 2. The route verifies `CRON_SECRET`.
 3. The route starts a durable workflow, not the full agent directly.
-4. The workflow loads organization, project, and recent activity context.
+4. The workflow loads organization, workspace, and recent activity context.
 5. The workflow hydrates bounded reference material from Blob or the database.
 6. A Flue agent runs with an allowlisted tool surface.
 7. The workflow persists the digest and optionally sends email or creates a
@@ -45,7 +45,7 @@ Agents are bounded workers, not privileged application runtimes.
 
 - Give each agent a specific task and output schema.
 - Pass only the tools needed for that task.
-- Prefer app service tools such as `readOrganization`, `listProjects`,
+- Prefer app service tools such as `readOrganization`, `listWorkspaces`,
   `readRecentActivity`, and `writeDigestDraft` over raw database access.
 - Scope storage tools to explicit prefixes such as
   `organizations/{organizationId}/agent-notes/`.

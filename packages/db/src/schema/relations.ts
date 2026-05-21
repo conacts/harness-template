@@ -12,7 +12,7 @@ import {
 import { invitation } from "./invitations.js"
 import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
-import { project } from "./projects.js"
+import { workspace } from "./workspaces.js"
 import { session } from "./sessions.js"
 import { storageObject } from "./storage-objects.js"
 import { user } from "./users.js"
@@ -56,7 +56,7 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   documents: many(document),
   invitations: many(invitation),
   members: many(member),
-  projects: many(project),
+  workspaces: many(workspace),
   sessions: many(session),
   storageObjects: many(storageObject),
 }))
@@ -83,9 +83,9 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
   }),
 }))
 
-export const projectRelations = relations(project, ({ one }) => ({
+export const workspaceRelations = relations(workspace, ({ one }) => ({
   organization: one(organization, {
-    fields: [project.organizationId],
+    fields: [workspace.organizationId],
     references: [organization.id],
   }),
 }))

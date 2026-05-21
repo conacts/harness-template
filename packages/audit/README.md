@@ -36,7 +36,7 @@ actor -> action -> resource -> outcome -> metadata -> timeline
 Examples:
 
 ```text
-project.created
+workspace.created
 document.upload.completed
 document.parse.failed
 ai.operation.completed
@@ -78,8 +78,8 @@ persist authoritative state
 Audit is fail-loud. If `recordAuditEventEffect` fails, the owning service should
 map the failure into its own typed error and stop downstream fan-out.
 
-The projects module is the first reference integration. It records
-`project.created` after project persistence and before queue publishing.
+The workspaces module is the first reference integration. It records
+`workspace.created` after workspace persistence and before queue publishing.
 
 ## Current Limit
 

@@ -103,22 +103,22 @@ Good homes:
 Do not add flow files for simple CRUD unless the diagram clarifies a real
 boundary.
 
-## Organization vs Project
+## Organization vs Workspace
 
 Use these words consistently:
 
 - **Organization**: tenant, auth, membership, permission, audit, and billing
   boundary. Organizations come from Better Auth and scope most durable product
   data.
-- **Project**: app-owned work container inside an organization. A project is
+- **Workspace**: app-owned work container inside an organization. A workspace is
   not an auth tenant. It is a product resource that groups work.
 
-Prefer `organizationId` for ownership and authorization. Prefer `projectId`
-only when the feature is genuinely scoped to a project within an organization.
+Prefer `organizationId` for ownership and authorization. Prefer `workspaceId`
+only when the feature is genuinely scoped to a workspace within an organization.
 
-If a future product needs a more generic work container than `project`, consider
-renaming the example domain to `workspace`. Do not blur `organization` and
-`project` to avoid the migration.
+If a future product needs a narrower name than `workspace`, introduce that
+product-specific resource above or beside the workspace. Do not blur
+`organization` and `workspace` to avoid another migration.
 
 ## Generator Questions
 

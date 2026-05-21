@@ -26,8 +26,8 @@ describe("createAuditService", () => {
             type: "api_key",
           })
           .resource({
-            id: " project_1 ",
-            type: " project ",
+            id: " workspace_1 ",
+            type: " workspace ",
           })
           .metadata({
             count: 1,
@@ -41,7 +41,7 @@ describe("createAuditService", () => {
       )
 
       assert.deepStrictEqual(record, {
-        action: "project.created",
+        action: "workspace.created",
         actorId: "api_key_1",
         actorType: "api_key",
         correlationId: null,
@@ -61,8 +61,8 @@ describe("createAuditService", () => {
         organizationId: "org_1",
         outcome: "success",
         requestId: null,
-        resourceId: "project_1",
-        resourceType: "project",
+        resourceId: "workspace_1",
+        resourceType: "workspace",
         targetId: null,
         targetType: null,
         workflowRunId: null,
@@ -87,7 +87,7 @@ describe("createAuditService", () => {
               requestId: " request_1 ",
               workflowRunId: " workflow_1 ",
             },
-            message: " Project created. ",
+            message: " Workspace created. ",
             target: {
               id: " document_1 ",
               type: " document ",
@@ -99,7 +99,7 @@ describe("createAuditService", () => {
       assert.strictEqual(record.id, "audit_1")
       assert.strictEqual(record.correlationId, "correlation_1")
       assert.strictEqual(record.idempotencyKey, "idempotency_1")
-      assert.strictEqual(record.message, "Project created.")
+      assert.strictEqual(record.message, "Workspace created.")
       assert.strictEqual(record.requestId, "request_1")
       assert.strictEqual(record.targetId, "document_1")
       assert.strictEqual(record.targetType, "document")
@@ -120,18 +120,18 @@ describe("createAuditService", () => {
         auditEventInputBuilder()
           .forOrganization("org_1")
           .resource({
-            id: "project_1",
-            type: "project",
+            id: "workspace_1",
+            type: "workspace",
           })
           .build()
       )
       yield* service.recordAuditEventEffect(
         auditEventInputBuilder()
           .forOrganization("org_1")
-          .action("project.updated")
+          .action("workspace.updated")
           .resource({
-            id: "project_1",
-            type: "project",
+            id: "workspace_1",
+            type: "workspace",
           })
           .build()
       )
@@ -139,8 +139,8 @@ describe("createAuditService", () => {
         auditEventInputBuilder()
           .forOrganization("org_2")
           .resource({
-            id: "project_2",
-            type: "project",
+            id: "workspace_2",
+            type: "workspace",
           })
           .build()
       )
@@ -151,8 +151,8 @@ describe("createAuditService", () => {
       const timeline = yield* service.getResourceTimelineEffect({
         organizationId: "org_1",
         resource: {
-          id: "project_1",
-          type: "project",
+          id: "workspace_1",
+          type: "workspace",
         },
       })
 
@@ -162,7 +162,7 @@ describe("createAuditService", () => {
       )
       assert.deepStrictEqual(
         timeline.map((event) => event.action),
-        ["project.created", "project.updated"]
+        ["workspace.created", "workspace.updated"]
       )
     })
   )
@@ -177,8 +177,8 @@ describe("createAuditService", () => {
           auditEventInputBuilder()
             .forOrganization(" ")
             .resource({
-              id: "project_1",
-              type: "project",
+              id: "workspace_1",
+              type: "workspace",
             })
             .build()
         )

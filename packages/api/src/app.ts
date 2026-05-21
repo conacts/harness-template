@@ -13,10 +13,10 @@ import {
 import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
-  createProjectRoutes,
-  type ProjectEvents,
-  type ProjectsService,
-} from "./modules/projects/index.js"
+  createWorkspaceRoutes,
+  type WorkspaceEvents,
+  type WorkspacesService,
+} from "./modules/workspaces/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 
@@ -31,8 +31,8 @@ export type CreateApiAppOptions = {
   cronService?: CronService
   documentsService?: DocumentsApiService
   workflows?: OrganizationDigestWorkflowStarter
-  projectEvents?: ProjectEvents
-  projectsService?: ProjectsService
+  workspaceEvents?: WorkspaceEvents
+  workspacesService?: WorkspacesService
   // Generator insertion point: API module options.
   verifyApiKey?: ApiKeyVerifier
 }
@@ -86,10 +86,10 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   app.route(
-    "/projects",
-    createProjectRoutes({
-      events: options.projectEvents,
-      service: options.projectsService,
+    "/workspaces",
+    createWorkspaceRoutes({
+      events: options.workspaceEvents,
+      service: options.workspacesService,
       verifyApiKey,
     })
   )

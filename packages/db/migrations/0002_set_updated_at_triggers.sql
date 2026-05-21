@@ -23,8 +23,8 @@ BEFORE UPDATE ON "organization"
 FOR EACH ROW
 EXECUTE FUNCTION public.set_updated_at();
 --> statement-breakpoint
-CREATE TRIGGER project_set_updated_at
-BEFORE UPDATE ON "project"
+CREATE TRIGGER workspace_set_updated_at
+BEFORE UPDATE ON "workspace"
 FOR EACH ROW
 EXECUTE FUNCTION public.set_updated_at();
 --> statement-breakpoint

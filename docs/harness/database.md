@@ -56,7 +56,7 @@ and re-export them from `packages/db/src/schema/index.ts` so Drizzle Kit and
 application code share the same entrypoint.
 
 Each table file should export table-local Drizzle types next to the table
-definition. For example, `projects.ts` exports `Project` and `ProjectInsert`.
+definition. For example, `workspaces.ts` exports `Workspace` and `WorkspaceInsert`.
 Prefer these exported types over re-inferring models in downstream packages.
 
 The initial identity schema follows Better Auth model names:
@@ -107,6 +107,6 @@ Use `@repo/db/testing` for deterministic factories, fluent builders, and shared
 cleanup helpers. Default factory IDs should mirror production ID shape, while
 slugs should remain URL-safe.
 
-When a test creates users, organizations, projects, API keys, sessions, or
+When a test creates users, organizations, workspaces, API keys, sessions, or
 related Better Auth records, prefer `cleanupTestDatabaseResources` over custom
 ad hoc delete sequences.

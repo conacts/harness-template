@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   memberBuilder,
   organizationBuilder,
-  projectBuilder,
+  workspaceBuilder,
   resetFactorySequence,
   storageObjectBuilder,
   userBuilder,
@@ -65,28 +65,28 @@ describe("database builders", () => {
     )
   })
 
-  it("builds projects from organization references", () => {
+  it("builds workspaces from organization references", () => {
     const testOrganization = organizationBuilder().id("org_1").build()
-    const project = projectBuilder()
-      .id("project_1")
+    const workspace = workspaceBuilder()
+      .id("workspace_1")
       .forOrganization(testOrganization)
       .name("Control Plane")
       .slug("control-plane")
-      .description("Harness-owned project")
+      .description("Harness-owned workspace")
       .build()
 
-    expect(project).toEqual({
-      description: "Harness-owned project",
-      id: "project_1",
+    expect(workspace).toEqual({
+      description: "Harness-owned workspace",
+      id: "workspace_1",
       name: "Control Plane",
       organizationId: "org_1",
       slug: "control-plane",
     })
   })
 
-  it("fails loudly when a project is missing required fields", () => {
-    expect(() => projectBuilder().build()).toThrow(
-      "projectBuilder requires name and organizationId before build()."
+  it("fails loudly when a workspace is missing required fields", () => {
+    expect(() => workspaceBuilder().build()).toThrow(
+      "workspaceBuilder requires name and organizationId before build()."
     )
   })
 

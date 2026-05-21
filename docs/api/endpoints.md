@@ -62,67 +62,67 @@ Return the normalized actor context for the current API key.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without the required permissions.
 
-## Projects
+## Workspaces
 
-Projects are the first app-owned domain resource in this template. They are
+Workspaces are the first app-owned domain resource in this template. They are
 scoped to Better Auth organizations and accessed through organization-scoped API
 keys.
 
-### GET /projects
+### GET /workspaces
 
-List projects for the current API key organization.
+List workspaces for the current API key organization.
 
 - **Auth**: `x-api-key` with `organization: ["read"]`.
 - **Query**: optional `organizationId`. When provided, it must match the API
   key's organization.
 - **Response 200**:
-  `{ "projects": [{ "id": "project_123", "organizationId": "org_123", "name": "Control Plane", "slug": "control-plane", "description": null, "createdAt": "2026-05-19T00:00:00.000Z", "updatedAt": "2026-05-19T00:00:00.000Z" }], "total": 1 }`
+  `{ "workspaces": [{ "id": "workspace_123", "organizationId": "org_123", "name": "Control Plane", "slug": "control-plane", "description": null, "createdAt": "2026-05-19T00:00:00.000Z", "updatedAt": "2026-05-19T00:00:00.000Z" }], "total": 1 }`
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without access to the requested organization.
 
-### POST /projects
+### POST /workspaces
 
-Create a project inside an organization.
+Create a workspace inside an organization.
 
 - **Auth**: `x-api-key` with `organization: ["write"]`.
 - **Body**:
   `{ "organizationId": "org_123", "name": "Control Plane", "slug": "control-plane", "description": "Internal control plane work." }`
-- **Response 201**: created project.
+- **Response 201**: created workspace.
 - **Response 400**: invalid request body.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without access to the requested organization.
 
-### GET /projects/{projectId}
+### GET /workspaces/{workspaceId}
 
-Return one project by id.
+Return one workspace by id.
 
 - **Auth**: `x-api-key` with `organization: ["read"]`.
-- **Response 200**: project.
+- **Response 200**: workspace.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without an organization scope.
-- **Response 404**: project not found inside the API key organization.
+- **Response 404**: workspace not found inside the API key organization.
 
-### PATCH /projects/{projectId}
+### PATCH /workspaces/{workspaceId}
 
-Update one project by id.
+Update one workspace by id.
 
 - **Auth**: `x-api-key` with `organization: ["write"]`.
 - **Body**: any subset of `{ "name": "...", "slug": "...", "description": "..." }`.
-- **Response 200**: updated project.
+- **Response 200**: updated workspace.
 - **Response 400**: invalid request body.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without an organization scope.
-- **Response 404**: project not found inside the API key organization.
+- **Response 404**: workspace not found inside the API key organization.
 
-### DELETE /projects/{projectId}
+### DELETE /workspaces/{workspaceId}
 
-Delete one project by id.
+Delete one workspace by id.
 
 - **Auth**: `x-api-key` with `organization: ["write"]`.
-- **Response 200**: `{ "deleted": true, "projectId": "project_123" }`
+- **Response 200**: `{ "deleted": true, "workspaceId": "workspace_123" }`
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without an organization scope.
-- **Response 404**: project not found inside the API key organization.
+- **Response 404**: workspace not found inside the API key organization.
 
 ## Documents
 

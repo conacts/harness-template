@@ -26,12 +26,13 @@ Read this alongside `docs/harness/effect.md`.
 ## Overall Read
 
 Effect is already concentrated in the correct places: `packages/api`,
-`packages/auth`, `packages/documents`, `packages/harness`, `packages/queues`,
-and `packages/workflows`. The strongest app-owned pattern is
-`packages/api/src/modules/projects`. It has a clear route/service/repository
-split, typed domain failures, effectful service methods, and focused tests.
-`packages/documents` is the current reference for package-owned artifact
-lifecycle behavior with parser and audit integration.
+`packages/auth`, `packages/documents`, `packages/harness`, `packages/workspaces`,
+`packages/queues`, and `packages/workflows`. The strongest app-owned pattern is
+the `packages/workspaces` domain package plus the thin
+`packages/api/src/modules/workspaces` API adapter. It has typed domain failures,
+effectful service methods, repository boundaries, audit/queue fan-out, and
+focused tests. `packages/documents` is the current reference for package-owned
+artifact lifecycle behavior with parser and audit integration.
 
 The largest remaining gaps are cross-cutting:
 
@@ -58,7 +59,8 @@ The largest remaining gaps are cross-cutting:
 | Package | Grade | Current stance | Highest-value target |
 | --- | --- | --- | --- |
 | `@repo/analytics` | Deferred | Client/server analytics setup is mostly env and provider wiring. | Add an Effect-backed server analytics service only when server capture or feature evaluation becomes product-critical IO. |
-| `@repo/api` | A- | Deepest adoption. Projects is the reference module; cron, queues, and system are solid but lighter. | Tighten boundary errors, dependency services, and queue error channels. |
+| `@repo/api` | A- | Thin route adapters, app composition, cron, queues, and system modules are solid. | Keep package-backed domains thin and tighten queue error channels. |
+| `@repo/workspaces` | A | Reference app-owned domain package with typed errors, Effect service, Drizzle repository, audit emission, queue events, and tests. | Keep this as the package-backed domain standard before adding workspace/product-specific behavior. |
 | `@repo/api-client` | N/A | Generated OpenAPI types only. | Add Effect only if this becomes a runtime fetch/decode client. |
 | `@repo/auth` | A- | Key use cases use Effect, auth failures are tagged schema errors, and the server service uses a Better Auth dependency layer. | Keep low-level helper options for compatibility; add deeper services only when auth owns more replaceable dependencies. |
 | `@repo/cron` | N/A | Pure cron definitions and validation. | Keep pure unless cron generation starts doing runtime IO. |
@@ -110,14 +112,14 @@ Targets:
 
 Grade: `A-`
 
-Current depth: Effect is the dominant model in product modules. `projects` is
+Current depth: Effect is the dominant model in product modules. `workspaces` is
 the current reference module. `cron`, `queues`, and `system` use Effect at the
 route/service boundary. Middleware remains Hono-native and mostly exception
 based.
 
 What looks right:
 
-- `projects` has a strong route/service/repository/event split.
+- `workspaces` has a strong route/service/repository/event split.
 - Domain service operations are named with `Effect.fn`.
 - Route-specific error translators keep HTTP wire errors separate from domain
   errors.
@@ -128,18 +130,18 @@ What looks right:
 Targets:
 
 - Keep route-crossing domain errors schema-backed where the error shape is part
-  of the module contract. `projects` and the API module generator now use
+  of the module contract. `workspaces` and the API module generator now use
   `Schema.TaggedErrorClass`; lighter infrastructure modules can keep local
   `Data.TaggedError` until their error payloads become boundary contracts.
 - Keep `runPromiseEffectOrThrow` aligned with the harness runtime helper so
   typed failures and defects are unwrapped through `Exit`/`Cause` consistently.
-- Keep project repositories Effect-only. `projects` and the API module
+- Keep workspace repositories Effect-only. `workspaces` and the API module
   generator should remain the reference shape for repository dependencies.
 - Avoid throwing inside repository `Effect.tryPromise` blocks when a typed
-  failure is easy to return directly. The projects repository now models missing
-  insert results as a `ProjectRepositoryError`.
-- Keep project repository and event dependencies behind module-local
-  `Context.Service`/`Layer` seams. `projects` and the API module generator now
+  failure is easy to return directly. The workspaces repository now models missing
+  insert results as a `WorkspaceRepositoryError`.
+- Keep workspace repository and event dependencies behind module-local
+  `Context.Service`/`Layer` seams. `workspaces` and the API module generator now
   provide the reference dependency shape.
 - Keep `ApiQueueEventDispatchEffect` narrowed to the named queue/API dispatch
   error union.
@@ -196,7 +198,7 @@ Targets:
 
 - Do not add Effect while this package is type-only.
 - If it becomes a runtime client, the client should expose operations like
-  `getProjectEffect` with typed HTTP/decode failures and optional promise
+  `getWorkspaceEffect` with typed HTTP/decode failures and optional promise
   wrappers for scripts.
 - Decode responses with schema-backed validation instead of trusting generated
   types at runtime.
@@ -545,7 +547,7 @@ Targets:
 1. Keep `@repo/harness` strict about platform services and scoped resources.
    This is the strongest candidate for real `Context.Service` and `Layer`
    adoption.
-2. Revisit `@repo/api` after those patterns are clearer. Projects should then
+2. Revisit `@repo/api` after those patterns are clearer. Workspaces should then
    become the formal generator standard with typed services, typed boundary
    errors, and no unnecessary promise wrappers.
 3. Extend the `@repo/workflows` module-local dependency pattern only as

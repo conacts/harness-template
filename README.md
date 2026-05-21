@@ -14,7 +14,8 @@ debug in parallel without sharing mutable application state.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
-- `packages/api`: shared Hono app and API domain modules.
+- `packages/api`: shared Hono app, middleware, OpenAPI routes, and API
+  adapters.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/audit`: append-only audit event contracts, service, repository,
   redaction, and test helpers.
@@ -31,6 +32,8 @@ debug in parallel without sharing mutable application state.
 - `packages/next-config`: shared Next.js configuration defaults.
 - `packages/observability`: repository stance for Vercel Observability.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
+- `packages/workspaces`: organization-scoped workspace service, repository, audit,
+  queue, and test helpers.
 - `packages/queues`: Vercel Queues event envelope, topic, publisher, and
   consumer helpers.
 - `packages/seo`: Next metadata and JSON-LD helpers.

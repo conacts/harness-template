@@ -60,10 +60,9 @@ Audit is not the product state store. Product tables store current state; audit
 stores append-only history.
 
 Current reference: `packages/audit` owns the audit service, repository,
-metadata redaction, and tests. `packages/api/src/modules/projects` records
-`project.created` after project persistence and before queue publishing. See
-`docs/harness/audit.md` for the durable audit contract and the current
-transaction limitation.
+metadata redaction, and tests. `packages/workspaces` records `workspace.created`
+after workspace persistence and before queue publishing. See `docs/harness/audit.md`
+for the durable audit contract and the current transaction limitation.
 
 ### Phase 2: Documents
 

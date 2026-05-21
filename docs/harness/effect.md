@@ -38,7 +38,7 @@ The opinionated end state is:
 - Raw throws are defects or framework escape hatches, not routine control flow.
 
 This is intentionally strict. A template should encode the best path by
-default so future projects do not rediscover the same error handling,
+default so future applications do not rediscover the same error handling,
 observability, retry, and testing decisions.
 
 ## Why Effect Fits
@@ -314,23 +314,23 @@ final outcome back into the Vercel contract:
 
 ### API Gold Standard Domain
 
-Goal: keep `projects` and generated API modules aligned around the
+Goal: keep `workspaces` and generated API modules aligned around the
 Effect-backed reference shape.
 
-`projects` is the hand-written reference API module. It is Effect-first and no
+`workspaces` is the hand-written reference API module. It is Effect-first and no
 longer keeps temporary Result compatibility wrappers. New generated API modules
 should follow that shape instead of creating weaker service internals.
 
 The current standard is:
 
-- keep `projects` service functions Effect-native
+- keep `workspaces` service functions Effect-native
 - model repository dependencies with services or explicit layer boundaries
 - keep Hono routes as adapters that run Effect programs and serialize API
   errors
 - preserve Zod/OpenAPI route contracts
 - keep module-local error definitions in `errors.ts`
 
-The `projects` module should remain the example future API modules copy.
+The `workspaces` module should remain the example future API modules copy.
 
 ### Database, Auth, And Provider Packages
 

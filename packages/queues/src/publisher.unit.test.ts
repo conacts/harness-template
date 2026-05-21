@@ -18,11 +18,11 @@ describe("createPublishQueueEventRequest", () => {
     expect(
       createPublishQueueEventRequest(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           payload: {
-            projectId: "project_123",
+            workspaceId: "workspace_123",
           },
-          idempotencyKey: "project_123_created",
+          idempotencyKey: "workspace_123_created",
           retentionSeconds: 120,
         },
         {
@@ -33,18 +33,18 @@ describe("createPublishQueueEventRequest", () => {
     ).toEqual({
       body: {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: "project.created",
+        event: "workspace.created",
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
       options: {
-        idempotencyKey: "project_123_created",
+        idempotencyKey: "workspace_123_created",
         retentionSeconds: 120,
       },
-      topicName: queueTopicNames.projectEvents,
+      topicName: queueTopicNames.workspaceEvents,
     })
   })
 
@@ -52,7 +52,7 @@ describe("createPublishQueueEventRequest", () => {
     expect(
       createPublishQueueEventRequest(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           topic: queueTopicNames.events,
         },
         {
@@ -67,7 +67,7 @@ describe("createPublishQueueEventRequest", () => {
     expect(
       createPublishQueueEventRequest(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
         },
         {
           createId: () => "evt_00000000-0000-4000-8000-000000000000",
@@ -78,14 +78,14 @@ describe("createPublishQueueEventRequest", () => {
           topicPrefix: "explicit-prefix",
         }
       ).topicName
-    ).toBe("explicit-prefix-project-events")
+    ).toBe("explicit-prefix-workspace-events")
   })
 
   it("allows callers to disable an environment topic prefix explicitly", () => {
     expect(
       createPublishQueueEventRequest(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
         },
         {
           createId: () => "evt_00000000-0000-4000-8000-000000000000",
@@ -96,20 +96,20 @@ describe("createPublishQueueEventRequest", () => {
           topicPrefix: null,
         }
       ).topicName
-    ).toBe("project-events")
+    ).toBe("workspace-events")
   })
 
   it("validates send option ranges", () => {
     expect(() =>
       createQueueSendOptions({
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         delaySeconds: 120,
         retentionSeconds: 60,
       })
     ).toThrow(/delaySeconds/)
     expect(() =>
       createQueueSendOptions({
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         retentionSeconds: 86_401,
       })
     ).toThrow(/86400/)
@@ -122,9 +122,9 @@ describe("publishQueueEvent", () => {
       const publisher = createPublisherStub()
       const result = yield* publishQueueEventEffect(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           payload: {
-            projectId: "project_123",
+            workspaceId: "workspace_123",
           },
         },
         {
@@ -138,14 +138,14 @@ describe("publishQueueEvent", () => {
         messageId: "msg_123",
         event: {
           id: "evt_00000000-0000-4000-8000-000000000000",
-          event: "project.created",
+          event: "workspace.created",
           version: 1,
           occurredAt: "2026-05-19T00:00:00.000Z",
           payload: {
-            projectId: "project_123",
+            workspaceId: "workspace_123",
           },
         },
-        topicName: queueTopicNames.projectEvents,
+        topicName: queueTopicNames.workspaceEvents,
       })
     })
   )
@@ -156,9 +156,9 @@ describe("publishQueueEvent", () => {
     await expect(
       publishQueueEvent(
         {
-          event: queueEventNames.project.created,
+          event: queueEventNames.workspace.created,
           payload: {
-            projectId: "project_123",
+            workspaceId: "workspace_123",
           },
         },
         {
@@ -171,25 +171,25 @@ describe("publishQueueEvent", () => {
       messageId: "msg_123",
       event: {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: "project.created",
+        event: "workspace.created",
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
-      topicName: queueTopicNames.projectEvents,
+      topicName: queueTopicNames.workspaceEvents,
     })
 
     expect(publisher.send).toHaveBeenCalledWith(
-      queueTopicNames.projectEvents,
+      queueTopicNames.workspaceEvents,
       {
         id: "evt_00000000-0000-4000-8000-000000000000",
-        event: "project.created",
+        event: "workspace.created",
         version: 1,
         occurredAt: "2026-05-19T00:00:00.000Z",
         payload: {
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         },
       },
       undefined

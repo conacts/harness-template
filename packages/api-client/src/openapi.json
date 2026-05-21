@@ -130,13 +130,13 @@
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
-          "PROJECT_AUDIT_RECORD_FAILED",
-          "PROJECT_EVENT_PUBLISH_FAILED",
-          "PROJECT_NOT_FOUND",
-          "PROJECT_ORGANIZATION_FORBIDDEN",
-          "PROJECT_ORGANIZATION_REQUIRED",
-          "PROJECT_REPOSITORY_FAILED",
-          "PROJECT_UPDATE_EMPTY",
+          "WORKSPACE_AUDIT_RECORD_FAILED",
+          "WORKSPACE_EVENT_PUBLISH_FAILED",
+          "WORKSPACE_NOT_FOUND",
+          "WORKSPACE_ORGANIZATION_FORBIDDEN",
+          "WORKSPACE_ORGANIZATION_REQUIRED",
+          "WORKSPACE_REPOSITORY_FAILED",
+          "WORKSPACE_UPDATE_EMPTY",
           "VALIDATION_FAILED"
         ],
         "example": "NOT_FOUND"
@@ -257,13 +257,13 @@
           "organization": ["read"]
         }
       },
-      "ProjectListResponse": {
+      "WorkspaceListResponse": {
         "type": "object",
         "properties": {
-          "projects": {
+          "workspaces": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/Workspace"
             }
           },
           "total": {
@@ -272,9 +272,9 @@
             "example": 1
           }
         },
-        "required": ["projects", "total"]
+        "required": ["workspaces", "total"]
       },
-      "Project": {
+      "Workspace": {
         "type": "object",
         "properties": {
           "createdAt": {
@@ -289,7 +289,7 @@
           },
           "id": {
             "type": "string",
-            "example": "project_123"
+            "example": "workspace_123"
           },
           "name": {
             "type": "string",
@@ -322,7 +322,7 @@
           "updatedAt"
         ]
       },
-      "CreateProjectRequest": {
+      "CreateWorkspaceRequest": {
         "type": "object",
         "properties": {
           "description": {
@@ -351,13 +351,13 @@
         },
         "required": ["name", "organizationId", "slug"]
       },
-      "UpdateProjectRequest": {
+      "UpdateWorkspaceRequest": {
         "type": "object",
         "properties": {
           "description": {
             "type": "string",
             "nullable": true,
-            "example": "Updated project description."
+            "example": "Updated workspace description."
           },
           "name": {
             "type": "string",
@@ -374,7 +374,7 @@
           }
         }
       },
-      "DeleteProjectResponse": {
+      "DeleteWorkspaceResponse": {
         "type": "object",
         "properties": {
           "deleted": {
@@ -382,12 +382,12 @@
             "enum": [true],
             "example": true
           },
-          "projectId": {
+          "workspaceId": {
             "type": "string",
-            "example": "project_123"
+            "example": "workspace_123"
           }
         },
-        "required": ["deleted", "projectId"]
+        "required": ["deleted", "workspaceId"]
       },
       "Document": {
         "type": "object",
@@ -982,16 +982,16 @@
         }
       }
     },
-    "/projects": {
+    "/workspaces": {
       "get": {
-        "operationId": "listProjects",
+        "operationId": "listWorkspaces",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "List projects for an organization.",
-        "tags": ["Projects"],
+        "summary": "List workspaces for an organization.",
+        "tags": ["Workspaces"],
         "parameters": [
           {
             "schema": {
@@ -1006,11 +1006,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Projects for the current organization.",
+            "description": "Workspaces for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectListResponse"
+                  "$ref": "#/components/schemas/WorkspaceListResponse"
                 }
               }
             }
@@ -1038,31 +1038,31 @@
         }
       },
       "post": {
-        "operationId": "createProject",
+        "operationId": "createWorkspace",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Create a project for an organization.",
-        "tags": ["Projects"],
+        "summary": "Create a workspace for an organization.",
+        "tags": ["Workspaces"],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateProjectRequest"
+                "$ref": "#/components/schemas/CreateWorkspaceRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The created project.",
+            "description": "The created workspace.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Project"
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             }
@@ -1088,7 +1088,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot create projects for the organization.",
+            "description": "The API key cannot create workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1100,35 +1100,35 @@
         }
       }
     },
-    "/projects/{projectId}": {
+    "/workspaces/{workspaceId}": {
       "get": {
-        "operationId": "getProject",
+        "operationId": "getWorkspace",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Get a project by id.",
-        "tags": ["Projects"],
+        "summary": "Get a workspace by id.",
+        "tags": ["Workspaces"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "project_123"
+              "example": "workspace_123"
             },
             "required": true,
             "in": "path",
-            "name": "projectId"
+            "name": "workspaceId"
           }
         ],
         "responses": {
           "200": {
-            "description": "The requested project.",
+            "description": "The requested workspace.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Project"
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             }
@@ -1154,7 +1154,7 @@
             }
           },
           "404": {
-            "description": "The project does not exist for the current organization.",
+            "description": "The workspace does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1166,24 +1166,24 @@
         }
       },
       "patch": {
-        "operationId": "updateProject",
+        "operationId": "updateWorkspace",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Update a project.",
-        "tags": ["Projects"],
+        "summary": "Update a workspace.",
+        "tags": ["Workspaces"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "project_123"
+              "example": "workspace_123"
             },
             "required": true,
             "in": "path",
-            "name": "projectId"
+            "name": "workspaceId"
           }
         ],
         "requestBody": {
@@ -1191,18 +1191,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateProjectRequest"
+                "$ref": "#/components/schemas/UpdateWorkspaceRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The updated project.",
+            "description": "The updated workspace.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Project"
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             }
@@ -1228,7 +1228,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot update projects for the organization.",
+            "description": "The API key cannot update workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1238,7 +1238,7 @@
             }
           },
           "404": {
-            "description": "The project does not exist for the current organization.",
+            "description": "The workspace does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1250,33 +1250,33 @@
         }
       },
       "delete": {
-        "operationId": "deleteProject",
+        "operationId": "deleteWorkspace",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Delete a project.",
-        "tags": ["Projects"],
+        "summary": "Delete a workspace.",
+        "tags": ["Workspaces"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "project_123"
+              "example": "workspace_123"
             },
             "required": true,
             "in": "path",
-            "name": "projectId"
+            "name": "workspaceId"
           }
         ],
         "responses": {
           "200": {
-            "description": "The project was deleted.",
+            "description": "The workspace was deleted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeleteProjectResponse"
+                  "$ref": "#/components/schemas/DeleteWorkspaceResponse"
                 }
               }
             }
@@ -1292,7 +1292,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot delete projects for the organization.",
+            "description": "The API key cannot delete workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1302,7 +1302,7 @@
             }
           },
           "404": {
-            "description": "The project does not exist for the current organization.",
+            "description": "The workspace does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {

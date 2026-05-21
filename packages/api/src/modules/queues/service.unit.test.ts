@@ -9,13 +9,13 @@ import { createApiQueueEventDispatcher } from "./service.js"
 import type { QueueEventHandler } from "@repo/queues"
 
 const metadata = {
-  consumerGroup: "project-events",
+  consumerGroup: "workspace-events",
   createdAt: new Date("2026-05-19T00:00:00.000Z"),
   deliveryCount: 1,
   expiresAt: new Date("2026-05-20T00:00:00.000Z"),
   messageId: "msg_123",
   region: "iad1",
-  topicName: "project-events",
+  topicName: "workspace-events",
 }
 const receivedAt = new Date("2026-05-19T00:00:00.000Z")
 
@@ -24,16 +24,16 @@ describe("api queue event dispatcher", () => {
     const handler = vi.fn<QueueEventHandler>()
     const dispatcher = createApiQueueEventDispatcher({
       handlers: {
-        [queueEventNames.project.created]: handler,
+        [queueEventNames.workspace.created]: handler,
       },
     })
     const input = createDispatchInput()
 
     await expect(dispatcher.dispatchQueueEvent(input)).resolves.toEqual({
       accepted: true,
-      event: queueEventNames.project.created,
+      event: queueEventNames.workspace.created,
       messageId: "msg_123",
-      topicName: "project-events",
+      topicName: "workspace-events",
     })
     expect(handler).toHaveBeenCalledWith(input)
   })
@@ -43,7 +43,7 @@ describe("api queue event dispatcher", () => {
       const handler = vi.fn<QueueEventHandler>()
       const dispatcher = createApiQueueEventDispatcher({
         handlers: {
-          [queueEventNames.project.created]: handler,
+          [queueEventNames.workspace.created]: handler,
         },
       })
       const input = createDispatchInput()
@@ -52,9 +52,9 @@ describe("api queue event dispatcher", () => {
 
       assert.deepStrictEqual(result, {
         accepted: true,
-        event: queueEventNames.project.created,
+        event: queueEventNames.workspace.created,
         messageId: "msg_123",
-        topicName: "project-events",
+        topicName: "workspace-events",
       })
       expect(handler).toHaveBeenCalledWith(input)
     })
@@ -73,15 +73,15 @@ describe("api queue event dispatcher", () => {
       accepted: true,
       event: "external.synced",
       messageId: "msg_123",
-      topicName: "project-events",
+      topicName: "workspace-events",
     })
   })
 
   it("maps handler validation failures to queue event errors", async () => {
     const dispatcher = createApiQueueEventDispatcher({
       handlers: {
-        [queueEventNames.project.created]: () => {
-          z.object({ projectId: z.string() }).parse({})
+        [queueEventNames.workspace.created]: () => {
+          z.object({ workspaceId: z.string() }).parse({})
         },
       },
     })
@@ -99,7 +99,7 @@ describe("api queue event dispatcher", () => {
     expect(error.issues).toEqual([
       {
         message: expect.any(String),
-        path: ["projectId"],
+        path: ["workspaceId"],
       },
     ])
   })
@@ -109,7 +109,7 @@ describe("api queue event dispatcher", () => {
       const cause = new Error("handler failed")
       const dispatcher = createApiQueueEventDispatcher({
         handlers: {
-          [queueEventNames.project.created]: () => {
+          [queueEventNames.workspace.created]: () => {
             throw cause
           },
         },
@@ -119,9 +119,9 @@ describe("api queue event dispatcher", () => {
 
       assert.instanceOf(error, QueueHandlerError)
       assert.strictEqual(error.cause, cause)
-      assert.strictEqual(error.event, queueEventNames.project.created)
+      assert.strictEqual(error.event, queueEventNames.workspace.created)
       assert.strictEqual(error.messageId, "msg_123")
-      assert.strictEqual(error.topicName, "project-events")
+      assert.strictEqual(error.topicName, "workspace-events")
     })
   )
 })
@@ -135,10 +135,10 @@ function createDispatchInput(
   return {
     envelope: {
       id: "evt_00000000-0000-4000-8000-000000000000" as const,
-      event: overrides.event ?? queueEventNames.project.created,
+      event: overrides.event ?? queueEventNames.workspace.created,
       occurredAt: "2026-05-19T00:00:00.000Z",
       payload: overrides.payload ?? {
-        projectId: "project_123",
+        workspaceId: "workspace_123",
       },
       version: 1,
     },

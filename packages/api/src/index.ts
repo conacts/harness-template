@@ -4,15 +4,15 @@ export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-k
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
-  createProjectEventsLayer,
-  createProjectsDependenciesLayer,
-  createProjectsRepositoryProviderLayer,
-  createProjectRoutes,
-  createQueueProjectEvents,
-  ProjectEventsService,
-  ProjectsRepositoryProvider,
-  publishProjectCreatedQueueEvent,
-} from "./modules/projects/index.js"
+  createWorkspaceEventsLayer,
+  createWorkspacesDependenciesLayer,
+  createWorkspacesRepositoryProviderLayer,
+  createWorkspaceRoutes,
+  createQueueWorkspaceEvents,
+  WorkspaceEventsService,
+  WorkspacesRepositoryProvider,
+  publishWorkspaceCreatedQueueEvent,
+} from "./modules/workspaces/index.js"
 // Generator insertion point: API module exports.
 export {
   createApiQueueConsumer,
@@ -32,15 +32,15 @@ export type {
   OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
 export type {
-  CreateProjectEventsLayerOptions,
-  CreateProjectsDependenciesLayerOptions,
-  CreateProjectsRepositoryProviderLayerOptions,
-  ProjectEvents,
-  ProjectRepository,
-  ProjectRepositoryResolver,
-  ProjectResponse,
-  ProjectsService,
-} from "./modules/projects/index.js"
+  CreateWorkspaceEventsLayerOptions,
+  CreateWorkspacesDependenciesLayerOptions,
+  CreateWorkspacesRepositoryProviderLayerOptions,
+  WorkspaceEvents,
+  WorkspaceRepository,
+  WorkspaceRepositoryResolver,
+  WorkspaceResponse,
+  WorkspacesService,
+} from "./modules/workspaces/index.js"
 // Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,

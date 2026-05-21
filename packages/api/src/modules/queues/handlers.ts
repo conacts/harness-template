@@ -1,9 +1,9 @@
 import type { QueueEventHandlers } from "@repo/queues"
 
-import { createProjectQueueHandlers } from "../projects/queues.js"
+import { createWorkspaceQueueHandlers } from "@repo/workspaces"
 
 export function createDefaultQueueHandlers(): QueueEventHandlers {
   return {
-    ...createProjectQueueHandlers(),
+    ...createWorkspaceQueueHandlers(),
   }
 }

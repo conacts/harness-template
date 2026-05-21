@@ -12,22 +12,22 @@ import {
   runDoctor,
   runHealth,
   runIdentity,
-  runProjectCreate,
-  runProjectDelete,
-  runProjectGet,
-  runProjectList,
-  runProjectUpdate,
+  runWorkspaceCreate,
+  runWorkspaceDelete,
+  runWorkspaceGet,
+  runWorkspaceList,
+  runWorkspaceUpdate,
   runReady,
   type ApiKeyContextOptions,
   type ApiKeyCreateOptions,
   type ApiKeyListOptions,
   type ApiKeyRevokeOptions,
   type CommandOptions,
-  type ProjectCreateOptions,
-  type ProjectDeleteOptions,
-  type ProjectGetOptions,
-  type ProjectListOptions,
-  type ProjectUpdateOptions,
+  type WorkspaceCreateOptions,
+  type WorkspaceDeleteOptions,
+  type WorkspaceGetOptions,
+  type WorkspaceListOptions,
+  type WorkspaceUpdateOptions,
 } from "./commands.js"
 import { exitCodeForResult, formatCliResult, type CliResult } from "./output.js"
 
@@ -93,16 +93,16 @@ export function createProgram(
       await writeResult(runDoctor(resolveCommandOptions(commandOptions, program, options)), stdout)
     })
 
-  const projects = program
-    .command("projects")
-    .description("Smoke test app-owned project resources through the API.")
+  const workspaces = program
+    .command("workspaces")
+    .description("Smoke test app-owned workspace resources through the API.")
 
-  addApiOptions(projects.command("list"))
-    .description("List projects for the current API key organization.")
-    .option("--organization-id <id>", "Organization id to list projects for.")
-    .action(async (options: ProjectListCommandOptions) => {
+  addApiOptions(workspaces.command("list"))
+    .description("List workspaces for the current API key organization.")
+    .option("--organization-id <id>", "Organization id to list workspaces for.")
+    .action(async (options: WorkspaceListCommandOptions) => {
       await writeResult(
-        runProjectList({
+        runWorkspaceList({
           ...resolveCommandOptions(commandOptions, program, options),
           organizationId: options.organizationId,
         }),
@@ -110,15 +110,15 @@ export function createProgram(
       )
     })
 
-  addApiOptions(projects.command("create"))
-    .description("Create a project through the API.")
+  addApiOptions(workspaces.command("create"))
+    .description("Create a workspace through the API.")
     .requiredOption("--organization-id <id>", "Organization id.")
-    .requiredOption("--name <name>", "Project display name.")
-    .requiredOption("--slug <slug>", "Project slug.")
-    .option("--description <description>", "Project description.")
-    .action(async (options: ProjectCreateCommandOptions) => {
+    .requiredOption("--name <name>", "Workspace display name.")
+    .requiredOption("--slug <slug>", "Workspace slug.")
+    .option("--description <description>", "Workspace description.")
+    .action(async (options: WorkspaceCreateCommandOptions) => {
       await writeResult(
-        runProjectCreate({
+        runWorkspaceCreate({
           ...resolveCommandOptions(commandOptions, program, options),
           description: options.description,
           name: options.name,
@@ -129,48 +129,48 @@ export function createProgram(
       )
     })
 
-  addApiOptions(projects.command("get"))
-    .description("Get a project by id through the API.")
-    .requiredOption("--project-id <id>", "Project id.")
-    .action(async (options: ProjectGetCommandOptions) => {
+  addApiOptions(workspaces.command("get"))
+    .description("Get a workspace by id through the API.")
+    .requiredOption("--workspace-id <id>", "Workspace id.")
+    .action(async (options: WorkspaceGetCommandOptions) => {
       await writeResult(
-        runProjectGet({
+        runWorkspaceGet({
           ...resolveCommandOptions(commandOptions, program, options),
-          projectId: options.projectId,
+          workspaceId: options.workspaceId,
         }),
         stdout
       )
     })
 
-  addApiOptions(projects.command("update"))
-    .description("Update a project through the API.")
-    .requiredOption("--project-id <id>", "Project id.")
-    .option("--name <name>", "Project display name.")
-    .option("--slug <slug>", "Project slug.")
-    .option("--description <description>", "Project description.")
-    .option("--clear-description", "Set the project description to null.")
-    .action(async (options: ProjectUpdateCommandOptions) => {
+  addApiOptions(workspaces.command("update"))
+    .description("Update a workspace through the API.")
+    .requiredOption("--workspace-id <id>", "Workspace id.")
+    .option("--name <name>", "Workspace display name.")
+    .option("--slug <slug>", "Workspace slug.")
+    .option("--description <description>", "Workspace description.")
+    .option("--clear-description", "Set the workspace description to null.")
+    .action(async (options: WorkspaceUpdateCommandOptions) => {
       await writeResult(
-        runProjectUpdate({
+        runWorkspaceUpdate({
           ...resolveCommandOptions(commandOptions, program, options),
           clearDescription: options.clearDescription,
           description: options.description,
           name: options.name,
-          projectId: options.projectId,
+          workspaceId: options.workspaceId,
           slug: options.slug,
         }),
         stdout
       )
     })
 
-  addApiOptions(projects.command("delete"))
-    .description("Delete a project through the API.")
-    .requiredOption("--project-id <id>", "Project id.")
-    .action(async (options: ProjectDeleteCommandOptions) => {
+  addApiOptions(workspaces.command("delete"))
+    .description("Delete a workspace through the API.")
+    .requiredOption("--workspace-id <id>", "Workspace id.")
+    .action(async (options: WorkspaceDeleteCommandOptions) => {
       await writeResult(
-        runProjectDelete({
+        runWorkspaceDelete({
           ...resolveCommandOptions(commandOptions, program, options),
-          projectId: options.projectId,
+          workspaceId: options.workspaceId,
         }),
         stdout
       )
@@ -286,17 +286,17 @@ type ApiKeyRevokeCommandOptions = Pick<ApiKeyRevokeOptions, "configId" | "keyId"
 
 type ApiKeyContextCommandOptions = ApiOptionValues & Pick<ApiKeyContextOptions, "key">
 
-type ProjectListCommandOptions = ApiOptionValues & Pick<ProjectListOptions, "organizationId">
+type WorkspaceListCommandOptions = ApiOptionValues & Pick<WorkspaceListOptions, "organizationId">
 
-type ProjectCreateCommandOptions = ApiOptionValues &
-  Pick<ProjectCreateOptions, "description" | "name" | "organizationId" | "slug">
+type WorkspaceCreateCommandOptions = ApiOptionValues &
+  Pick<WorkspaceCreateOptions, "description" | "name" | "organizationId" | "slug">
 
-type ProjectGetCommandOptions = ApiOptionValues & Pick<ProjectGetOptions, "projectId">
+type WorkspaceGetCommandOptions = ApiOptionValues & Pick<WorkspaceGetOptions, "workspaceId">
 
-type ProjectUpdateCommandOptions = ApiOptionValues &
-  Pick<ProjectUpdateOptions, "clearDescription" | "description" | "name" | "projectId" | "slug">
+type WorkspaceUpdateCommandOptions = ApiOptionValues &
+  Pick<WorkspaceUpdateOptions, "clearDescription" | "description" | "name" | "workspaceId" | "slug">
 
-type ProjectDeleteCommandOptions = ApiOptionValues & Pick<ProjectDeleteOptions, "projectId">
+type WorkspaceDeleteCommandOptions = ApiOptionValues & Pick<WorkspaceDeleteOptions, "workspaceId">
 
 async function writeResult(
   resultPromise: Promise<CliResult>,

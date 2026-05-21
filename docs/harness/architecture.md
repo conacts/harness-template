@@ -42,7 +42,8 @@ package `./testing` export when another workspace needs them.
 Keep domain and package-specific errors co-located with their owner:
 
 - API wire errors live in `packages/api`.
-- Domain module errors live in `packages/api/src/modules/*/errors.ts`.
+- API adapter errors live in `packages/api/src/modules/*/errors.ts` when the
+  error exists only to translate framework or wire behavior.
 - Package errors live in that package's `src/errors.ts`.
 - Do not create a shared error package until duplication proves a small shared
   primitive is needed.
@@ -94,11 +95,11 @@ Use `pnpm gen api-module` for interactive API domain creation or
 `pnpm gen api-module --args name=<plural-module-name>` for non-interactive
 agent work. Pass `singular=<singular-resource-name>` when the singular cannot
 be derived cleanly from the plural module name. The API module generator creates
-the projects-style module shape, wires the route into `createApiApp`, exports
-the module from `packages/api`, and inserts the module's API error codes into
-the shared wire-error union. Generated repositories intentionally fail loudly
-through typed Effect errors until replaced with domain-specific Drizzle
-persistence.
+the API adapter shape, wires the route into `createApiApp`, exports the module
+from `packages/api`, and inserts the module's API error codes into the shared
+wire-error union. For durable domains, prefer pairing that adapter with an
+owning package like `packages/workspaces` instead of leaving repositories and
+services inside `packages/api`.
 
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it
@@ -132,12 +133,14 @@ Current high-risk areas with local rules:
 
 - `apps/api` for the thin API runtime shell.
 - `apps/cli` for API-first operator commands.
-- `packages/api` for Hono app construction and domain modules.
+- `packages/api` for Hono app construction, middleware, route adapters, and
+  OpenAPI contracts.
 - `packages/audit` for append-only lifecycle history.
 - `packages/auth` for Better Auth, API keys, and auth policy.
 - `packages/db` for schema, migrations, and DB testing helpers.
 - `packages/documents` for durable artifact records and parser boundaries.
 - `packages/harness` for worktree runtime behavior.
+- `packages/workspaces` for organization-scoped workspace domain behavior.
 - `packages/queues` for Vercel Queues provider helpers.
 - `packages/workflows` for Vercel Workflow modules.
 

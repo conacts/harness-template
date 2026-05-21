@@ -39,7 +39,7 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/api": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/audit": {
@@ -77,6 +77,10 @@
     },
     "packages/payments": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/workspaces": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/queues": {

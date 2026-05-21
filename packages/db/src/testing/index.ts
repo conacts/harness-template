@@ -2,19 +2,19 @@ export { cleanupTestDatabaseResources } from "./cleanup.js"
 export {
   MemberBuilder,
   OrganizationBuilder,
-  ProjectBuilder,
+  WorkspaceBuilder,
   StorageObjectBuilder,
   UserBuilder,
   memberBuilder,
   organizationBuilder,
-  projectBuilder,
+  workspaceBuilder,
   storageObjectBuilder,
   userBuilder,
 } from "./builders/index.js"
 export {
   buildMember,
   buildOrganization,
-  buildProject,
+  buildWorkspace,
   buildStorageObject,
   buildUser,
   nextFactoryId,
@@ -25,7 +25,7 @@ export type { CleanupTestDatabaseResourcesInput } from "./cleanup.js"
 export type {
   MemberInsert,
   OrganizationInsert,
-  ProjectInsert,
+  WorkspaceInsert,
   StorageObjectInsert,
   UserInsert,
 } from "./factories/index.js"

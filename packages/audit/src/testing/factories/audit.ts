@@ -4,15 +4,15 @@ export function buildRecordAuditEventInput(
   overrides: Partial<RecordAuditEventInput> = {}
 ): RecordAuditEventInput {
   return {
-    action: "project.created",
+    action: "workspace.created",
     actor: {
       type: "system",
     },
     organizationId: "org_audit_test",
     outcome: "success",
     resource: {
-      id: "project_audit_test",
-      type: "project",
+      id: "workspace_audit_test",
+      type: "workspace",
     },
     ...overrides,
   }

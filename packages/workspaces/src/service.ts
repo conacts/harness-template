@@ -1,0 +1,244 @@
+import { Effect } from "effect"
+
+import type { WorkspaceActorContext } from "./actors.js"
+import { recordWorkspaceCreatedAuditEffect } from "./audit/index.js"
+import {
+  WorkspaceNotFoundError,
+  WorkspaceOrganizationForbiddenError,
+  WorkspaceOrganizationRequiredError,
+  WorkspaceUpdateEmptyError,
+  type WorkspaceServiceError,
+} from "./errors.js"
+import {
+  createWorkspacesDependenciesLayer,
+  WorkspaceAuditService,
+  WorkspaceEventsService,
+  WorkspacesRepositoryProvider,
+  type CreateWorkspacesDependenciesLayerOptions,
+} from "./dependencies.js"
+import type {
+  CreateWorkspaceRecordInput,
+  WorkspaceRecord,
+  UpdateWorkspaceRecordInput,
+} from "./repository.js"
+import { createWorkspaceId } from "./workspaces.js"
+
+export type CreateWorkspaceInput = {
+  readonly description?: string | null
+  readonly name: string
+  readonly organizationId: string
+  readonly slug: string
+}
+
+export type ListWorkspacesInput = {
+  readonly organizationId?: string
+}
+
+export type UpdateWorkspaceInput = {
+  readonly description?: string | null
+  readonly name?: string
+  readonly slug?: string
+}
+
+export type DeleteWorkspaceResult = {
+  readonly deleted: true
+  readonly workspaceId: string
+}
+
+export type ListWorkspacesResult = {
+  readonly workspaces: readonly WorkspaceRecord[]
+  readonly total: number
+}
+
+export type WorkspaceServiceEffect<T> = Effect.Effect<T, WorkspaceServiceError>
+
+export type WorkspacesService = {
+  readonly createWorkspaceEffect: (
+    actor: WorkspaceActorContext,
+    input: CreateWorkspaceInput
+  ) => WorkspaceServiceEffect<WorkspaceRecord>
+  readonly deleteWorkspaceEffect: (
+    actor: WorkspaceActorContext,
+    input: { readonly workspaceId: string }
+  ) => WorkspaceServiceEffect<DeleteWorkspaceResult>
+  readonly getWorkspaceEffect: (
+    actor: WorkspaceActorContext,
+    input: { readonly workspaceId: string }
+  ) => WorkspaceServiceEffect<WorkspaceRecord>
+  readonly listWorkspacesEffect: (
+    actor: WorkspaceActorContext,
+    input: ListWorkspacesInput
+  ) => WorkspaceServiceEffect<ListWorkspacesResult>
+  readonly updateWorkspaceEffect: (
+    actor: WorkspaceActorContext,
+    input: { readonly workspaceId: string; readonly values: UpdateWorkspaceInput }
+  ) => WorkspaceServiceEffect<WorkspaceRecord>
+}
+
+export type CreateWorkspacesServiceOptions = CreateWorkspacesDependenciesLayerOptions
+
+export function createWorkspacesService(
+  options: CreateWorkspacesServiceOptions = {}
+): WorkspacesService {
+  const dependenciesLayer = createWorkspacesDependenciesLayer(options)
+
+  return {
+    createWorkspaceEffect: (actor, input) =>
+      Effect.provide(createWorkspaceEffect(actor, input), dependenciesLayer),
+    deleteWorkspaceEffect: (actor, input) =>
+      Effect.provide(deleteWorkspaceEffect(actor, input), dependenciesLayer),
+    getWorkspaceEffect: (actor, input) =>
+      Effect.provide(getWorkspaceEffect(actor, input), dependenciesLayer),
+    listWorkspacesEffect: (actor, input) =>
+      Effect.provide(listWorkspacesEffect(actor, input), dependenciesLayer),
+    updateWorkspaceEffect: (actor, input) =>
+      Effect.provide(updateWorkspaceEffect(actor, input), dependenciesLayer),
+  }
+}
+
+const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
+  actor: WorkspaceActorContext,
+  input: CreateWorkspaceInput
+) {
+  yield* assertOrganizationAccessEffect(actor, input.organizationId)
+
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const audit = yield* WorkspaceAuditService
+  const events = yield* WorkspaceEventsService
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const record = yield* repository.createWorkspaceEffect({
+    description: input.description ?? null,
+    id: createWorkspaceId(),
+    name: input.name,
+    organizationId: input.organizationId,
+    slug: input.slug,
+  } satisfies CreateWorkspaceRecordInput)
+
+  yield* recordWorkspaceCreatedAuditEffect(audit, {
+    actor,
+    workspace: record,
+  })
+
+  yield* events.publishWorkspaceCreatedEffect({
+    workspaceId: record.id,
+  })
+
+  return record
+})
+
+const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
+  actor: WorkspaceActorContext,
+  input: { readonly workspaceId: string }
+) {
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const deleted = yield* repository.deleteWorkspaceEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (!deleted) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
+
+  return {
+    deleted: true,
+    workspaceId: input.workspaceId,
+  } satisfies DeleteWorkspaceResult
+})
+
+const getWorkspaceEffect = Effect.fn("workspaces.service.get")(function* (
+  actor: WorkspaceActorContext,
+  input: { readonly workspaceId: string }
+) {
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const record = yield* repository.findWorkspaceByIdEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (!record) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
+
+  return record
+})
+
+const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
+  actor: WorkspaceActorContext,
+  input: ListWorkspacesInput
+) {
+  const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
+
+  yield* assertOrganizationAccessEffect(actor, organizationId)
+
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const workspaces = yield* repository.listWorkspacesEffect({
+    organizationId,
+  })
+
+  return {
+    workspaces,
+    total: workspaces.length,
+  } satisfies ListWorkspacesResult
+})
+
+const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
+  actor: WorkspaceActorContext,
+  input: { readonly workspaceId: string; readonly values: UpdateWorkspaceInput }
+) {
+  yield* assertWorkspaceUpdateValuesEffect(input.values)
+
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const values = {
+    ...input.values,
+  } satisfies UpdateWorkspaceRecordInput
+  const record = yield* repository.updateWorkspaceEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+    values,
+  })
+
+  if (!record) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
+
+  return record
+})
+
+const assertWorkspaceUpdateValuesEffect = Effect.fn("workspaces.service.assertUpdateValues")(
+  function* (values: UpdateWorkspaceInput) {
+    if (Object.values(values).every((field) => field === undefined)) {
+      return yield* Effect.fail(new WorkspaceUpdateEmptyError())
+    }
+  }
+)
+
+const assertOrganizationAccessEffect = Effect.fn("workspaces.service.assertOrganizationAccess")(
+  function* (actor: WorkspaceActorContext, organizationId: string) {
+    if (actor.organizationId !== organizationId) {
+      return yield* Effect.fail(
+        new WorkspaceOrganizationForbiddenError({
+          actorOrganizationId: actor.organizationId,
+          organizationId,
+        })
+      )
+    }
+  }
+)
+
+const requireOrganizationActorEffect = Effect.fn("workspaces.service.requireOrganizationActor")(
+  function* (actor: WorkspaceActorContext) {
+    if (!actor.organizationId) {
+      return yield* Effect.fail(new WorkspaceOrganizationRequiredError())
+    }
+
+    return actor.organizationId
+  }
+)

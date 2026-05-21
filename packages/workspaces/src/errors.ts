@@ -1,0 +1,117 @@
+import { Schema } from "effect"
+
+export class WorkspaceAuditRecordError extends Schema.TaggedErrorClass<WorkspaceAuditRecordError>()(
+  "WorkspaceAuditRecordError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Workspace audit event recording failed.",
+    })
+  }
+}
+
+export class WorkspaceNotFoundError extends Schema.TaggedErrorClass<WorkspaceNotFoundError>()(
+  "WorkspaceNotFoundError",
+  {
+    message: Schema.String,
+    workspaceId: Schema.optionalKey(Schema.String),
+  }
+) {
+  constructor(args: { readonly workspaceId?: string } = {}) {
+    super({
+      ...args,
+      message: "Workspace not found.",
+    })
+  }
+}
+
+export class WorkspaceOrganizationForbiddenError extends Schema.TaggedErrorClass<WorkspaceOrganizationForbiddenError>()(
+  "WorkspaceOrganizationForbiddenError",
+  {
+    actorOrganizationId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    organizationId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly actorOrganizationId: string | null
+    readonly organizationId: string
+  }) {
+    super({
+      ...args,
+      message:
+        "Workspace operations require an organization-scoped actor for the requested organization.",
+    })
+  }
+}
+
+export class WorkspaceOrganizationRequiredError extends Schema.TaggedErrorClass<WorkspaceOrganizationRequiredError>()(
+  "WorkspaceOrganizationRequiredError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({
+      message: "Workspace operations require an organization-scoped actor.",
+    })
+  }
+}
+
+export class WorkspaceUpdateEmptyError extends Schema.TaggedErrorClass<WorkspaceUpdateEmptyError>()(
+  "WorkspaceUpdateEmptyError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({
+      message: "At least one workspace field must be provided.",
+    })
+  }
+}
+
+export class WorkspaceRepositoryError extends Schema.TaggedErrorClass<WorkspaceRepositoryError>()(
+  "WorkspaceRepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Workspace repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class WorkspaceEventPublishError extends Schema.TaggedErrorClass<WorkspaceEventPublishError>()(
+  "WorkspaceEventPublishError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Workspace event publishing failed.",
+    })
+  }
+}
+
+export type WorkspaceServiceError =
+  | WorkspaceAuditRecordError
+  | WorkspaceEventPublishError
+  | WorkspaceNotFoundError
+  | WorkspaceOrganizationForbiddenError
+  | WorkspaceOrganizationRequiredError
+  | WorkspaceRepositoryError
+  | WorkspaceUpdateEmptyError

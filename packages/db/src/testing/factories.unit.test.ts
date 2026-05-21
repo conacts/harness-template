@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   buildMember,
   buildOrganization,
-  buildProject,
+  buildWorkspace,
   buildStorageObject,
   buildUser,
   resetFactorySequence,
@@ -51,16 +51,16 @@ describe("database factories", () => {
     })
   })
 
-  it("creates project inserts with explicit organization ownership", () => {
+  it("creates workspace inserts with explicit organization ownership", () => {
     expect(
-      buildProject({
+      buildWorkspace({
         organizationId: "organization_0001",
       })
     ).toEqual({
-      id: "project_0001",
-      name: "Test Project project_0001",
+      id: "workspace_0001",
+      name: "Test Workspace workspace_0001",
       organizationId: "organization_0001",
-      slug: "project-0001",
+      slug: "workspace-0001",
     })
   })
 

@@ -1,0 +1,379 @@
+import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import { auditTestDate, createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { vi } from "vitest"
+
+import { WorkspaceEventPublishError, type WorkspaceServiceError } from "./errors.js"
+import type { WorkspaceEvents } from "./events.js"
+import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
+import {
+  buildWorkspaceActorContext,
+  buildWorkspaceRecord,
+  buildWorkspaceUserActorContext,
+  createInMemoryWorkspaceRepository,
+  workspaceRecordTimestamp,
+} from "./testing/index.js"
+
+const now = workspaceRecordTimestamp
+
+const organizationActor = buildWorkspaceActorContext()
+const userActor = buildWorkspaceUserActorContext()
+
+describe("workspaces service", () => {
+  it.effect("creates workspaces for the current organization", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const { calls, repository } = createInMemoryWorkspaceRepository()
+      const events = createWorkspaceEventsStub()
+      const service = createWorkspacesService({
+        audit,
+        events,
+        getRepository: () => repository,
+      })
+
+      const workspace = yield* service.createWorkspaceEffect(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+      const createdWorkspaceInput = calls.createWorkspace[0]
+
+      assert.ok(createdWorkspaceInput)
+      assert.deepStrictEqual(
+        workspace,
+        buildWorkspaceRecord({
+          id: createdWorkspaceInput.id,
+        })
+      )
+      expect(calls.createWorkspace).toHaveLength(1)
+      expect(createdWorkspaceInput).toEqual({
+        description: null,
+        id: expect.stringMatching(/^workspace_/),
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+      expect(workspace.updatedAt).toEqual(now)
+      expect(events.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+        workspaceId: workspace.id,
+      })
+      const auditEvents = yield* audit.getResourceTimelineEffect({
+        organizationId: workspace.organizationId,
+        resource: {
+          id: workspace.id,
+          type: "workspace",
+        },
+      })
+
+      assert.strictEqual(auditEvents.length, 1)
+      assert.deepStrictEqual(auditEvents[0], {
+        action: "workspace.created",
+        actorId: "key_123",
+        actorType: "api_key",
+        correlationId: null,
+        createdAt: auditTestDate,
+        id: "audit_workspace_created",
+        idempotencyKey: null,
+        message: "Workspace created.",
+        metadataJson: {
+          actorConfigId: organizationActor.configId,
+          actorEnvironment: organizationActor.environment,
+          workspaceSlug: "control-plane",
+        },
+        occurredAt: auditTestDate,
+        organizationId: workspace.organizationId,
+        outcome: "success",
+        requestId: null,
+        resourceId: workspace.id,
+        resourceType: "workspace",
+        targetId: null,
+        targetType: null,
+        workflowRunId: null,
+      })
+    })
+  )
+
+  it.effect("does not publish workspace.created when workspace creation is rejected", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository()
+      const events = createWorkspaceEventsStub()
+      const service = createWorkspacesService({
+        events,
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_other",
+          slug: "control-plane",
+        }),
+        "WorkspaceOrganizationForbiddenError"
+      )
+      expect(calls.createWorkspace).toHaveLength(0)
+      expect(events.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect("fails loudly when workspace.created publishing fails after persistence", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const { calls, repository } = createInMemoryWorkspaceRepository()
+      const service = createWorkspacesService({
+        audit,
+        events: createWorkspaceEventsStub({
+          publishWorkspaceCreatedEffect: vi.fn<WorkspaceEvents["publishWorkspaceCreatedEffect"]>(
+            () =>
+              Effect.fail(new WorkspaceEventPublishError({ cause: new Error("queue unavailable") }))
+          ),
+        }),
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "WorkspaceEventPublishError"
+      )
+      expect(calls.createWorkspace).toHaveLength(1)
+    })
+  )
+
+  it.effect("fails loudly when workspace.created audit recording fails after persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository()
+      const events = createWorkspaceEventsStub()
+      const service = createWorkspacesService({
+        audit: createAuditServiceStub({
+          recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
+            Effect.fail(
+              new AuditInputError({
+                field: "organizationId",
+                message: "Audit organizationId must be a non-empty string.",
+              })
+            )
+          ),
+        }),
+        events,
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "WorkspaceAuditRecordError"
+      )
+      expect(calls.createWorkspace).toHaveLength(1)
+      expect(events.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect("lists only workspaces visible to the organization actor", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+        buildWorkspaceRecord({
+          id: "workspace_2",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      const result = yield* service.listWorkspacesEffect(organizationActor, {})
+
+      assert.deepStrictEqual(result, {
+        workspaces: [
+          buildWorkspaceRecord({
+            id: "workspace_1",
+            organizationId: "org_123",
+          }),
+        ],
+        total: 1,
+      })
+    })
+  )
+
+  it.effect("updates and deletes workspaces inside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      const updated = yield* service.updateWorkspaceEffect(organizationActor, {
+        workspaceId: "workspace_1",
+        values: {
+          description: "Updated description.",
+          name: "Updated Workspace",
+        },
+      })
+
+      assert.deepStrictEqual(updated, {
+        createdAt: now,
+        description: "Updated description.",
+        id: "workspace_1",
+        name: "Updated Workspace",
+        organizationId: "org_123",
+        slug: "control-plane",
+        updatedAt: now,
+      })
+
+      const deleted = yield* service.deleteWorkspaceEffect(organizationActor, {
+        workspaceId: "workspace_1",
+      })
+
+      assert.deepStrictEqual(deleted, {
+        deleted: true,
+        workspaceId: "workspace_1",
+      })
+    })
+  )
+
+  it.effect("rejects empty workspace updates before persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_1",
+          values: {},
+        }),
+        "WorkspaceUpdateEmptyError"
+      )
+      expect(calls.updateWorkspace).toHaveLength(0)
+    })
+  )
+
+  it.effect("fails closed for cross-organization access", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository()
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Control Plane",
+          organizationId: "org_other",
+          slug: "control-plane",
+        }),
+        "WorkspaceOrganizationForbiddenError"
+      )
+      yield* expectWorkspaceError(
+        service.listWorkspacesEffect(organizationActor, {
+          organizationId: "org_other",
+        }),
+        "WorkspaceOrganizationForbiddenError"
+      )
+      yield* expectWorkspaceError(
+        service.getWorkspaceEffect(userActor, {
+          workspaceId: "workspace_1",
+        }),
+        "WorkspaceOrganizationRequiredError"
+      )
+      expect(calls.createWorkspace).toHaveLength(0)
+    })
+  )
+
+  it.effect("returns not found when a workspace is outside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.getWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_1",
+        }),
+        "WorkspaceNotFoundError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_1",
+          values: {
+            name: "Updated Workspace",
+          },
+        }),
+        "WorkspaceNotFoundError"
+      )
+      yield* expectWorkspaceError(
+        service.deleteWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_1",
+        }),
+        "WorkspaceNotFoundError"
+      )
+    })
+  )
+})
+
+function expectWorkspaceError(
+  effect: WorkspaceServiceEffect<unknown>,
+  tag: WorkspaceServiceError["_tag"]
+) {
+  return Effect.gen(function* () {
+    const error = yield* Effect.flip(effect)
+
+    assert.strictEqual(error._tag, tag)
+  })
+}
+
+function createWorkspaceEventsStub(overrides: Partial<WorkspaceEvents> = {}): WorkspaceEvents {
+  return {
+    publishWorkspaceCreatedEffect:
+      overrides.publishWorkspaceCreatedEffect ??
+      vi.fn<WorkspaceEvents["publishWorkspaceCreatedEffect"]>(() => Effect.void),
+  }
+}
+
+function createWorkspaceAuditService(): AuditService {
+  const repository = createMemoryAuditEventRepository()
+
+  return createAuditService({
+    createId: () => "audit_workspace_created",
+    getRepository: () => repository,
+    now: () => auditTestDate,
+  })
+}
+
+function createAuditServiceStub(overrides: Partial<AuditService> = {}): AuditService {
+  const audit = createWorkspaceAuditService()
+
+  return {
+    checkHealthEffect: overrides.checkHealthEffect ?? audit.checkHealthEffect,
+    getResourceTimelineEffect:
+      overrides.getResourceTimelineEffect ?? audit.getResourceTimelineEffect,
+    listAuditEventsEffect: overrides.listAuditEventsEffect ?? audit.listAuditEventsEffect,
+    recordAuditEventEffect: overrides.recordAuditEventEffect ?? audit.recordAuditEventEffect,
+  }
+}

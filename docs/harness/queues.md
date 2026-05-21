@@ -20,8 +20,8 @@ integration instead of hiding it inside the queue package.
   and focused tests.
 - `packages/api/src/modules/queues` owns API handler registration and maps
   module validation failures into queue event errors.
-- Feature modules own their business handlers. For example, project queue
-  handlers live in `packages/api/src/modules/projects/queues.ts`.
+- Feature packages own their business handlers. For example, workspace queue
+  handlers live in `packages/workspaces/src/queues.ts`.
 - `apps/api/src/queues/*` owns Vercel consumer function entrypoints. These files
   should stay thin and delegate to `@repo/api`.
 - `apps/api/vercel.json` owns push-mode consumer trigger wiring.
@@ -42,7 +42,7 @@ Vercel Queues transports a shared event envelope:
 ```ts
 {
   id: "evt_...",
-  event: "project.created",
+  event: "workspace.created",
   version: 1,
   occurredAt: "2026-05-19T00:00:00.000Z",
   payload: {},
@@ -58,7 +58,7 @@ The package defines stable topic names:
 
 ```txt
 events
-project-events
+workspace-events
 email-events
 ```
 
@@ -67,7 +67,7 @@ package validates that contract before sending.
 
 Topic prefixes are explicit. Set `QUEUE_TOPIC_PREFIX` only when a deployment or
 manual test intentionally needs a prefixed topic name such as
-`preview-project-events`. Do not silently derive prefixes from worktree names:
+`preview-workspace-events`. Do not silently derive prefixes from worktree names:
 Vercel push-mode consumers are configured in `vercel.json`, so producer topic
 names and consumer trigger topics must stay aligned.
 
@@ -77,9 +77,9 @@ Use `publishQueueEvent` from `@repo/queues` for provider-facing sends:
 
 ```ts
 await publishQueueEvent({
-  event: queueEventNames.project.created,
+  event: queueEventNames.workspace.created,
   payload: {
-    projectId,
+    workspaceId,
   },
 })
 ```
@@ -89,9 +89,9 @@ validates send options, and delegates to `@vercel/queue`.
 
 Application code should usually stay one layer higher than this. Feature
 services publish through their module-local event seam, for example
-`ProjectEvents.publishProjectCreatedEffect`. The Vercel API entrypoint
+`WorkspaceEvents.publishWorkspaceCreatedEffect`. The Vercel API entrypoint
 `apps/api/src/server.ts` wires that seam to Vercel Queues with
-`createQueueProjectEvents()`.
+`createQueueWorkspaceEvents()`.
 
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
@@ -123,11 +123,11 @@ retry policy. Push-mode consumers are configured in `apps/api/vercel.json`:
 ```json
 {
   "functions": {
-    "src/queues/project-events.ts": {
+    "src/queues/workspace-events.ts": {
       "experimentalTriggers": [
         {
           "type": "queue/v2beta",
-          "topic": "project-events"
+          "topic": "workspace-events"
         }
       ]
     }
@@ -150,12 +150,12 @@ VERCEL_DEPLOYMENT_ID
 
 The Vercel Queues SDK authenticates with Vercel OIDC. On Vercel, OIDC is
 provided by the platform. For explicit hosted-queue testing outside Vercel, link
-the API project and pull Development env so the SDK can refresh and use the
+the API Vercel project and pull Development env so the SDK can refresh and use the
 local OIDC token. Do not add a separate queue credential env var.
 
 ## Local Development
 
-For local queue publishing against Vercel Queues, link the API project and pull
+For local queue publishing against Vercel Queues, link the API Vercel project and pull
 Development env:
 
 ```bash

@@ -1,0 +1,117 @@
+import { Effect } from "effect"
+import { describe, expect, it } from "vitest"
+
+import { ApiError } from "../../errors.js"
+
+import {
+  WorkspaceAuditRecordError,
+  WorkspaceEventPublishError,
+  WorkspaceNotFoundError,
+  WorkspaceOrganizationForbiddenError,
+  WorkspaceOrganizationRequiredError,
+  WorkspaceRepositoryError,
+  WorkspaceUpdateEmptyError,
+  type WorkspaceServiceError,
+} from "@repo/workspaces"
+import { runWorkspaceRouteEffect, toWorkspaceApiError } from "./route-errors.js"
+
+describe("workspace route errors", () => {
+  it.each([
+    {
+      domainError: new WorkspaceAuditRecordError({ cause: new Error("database unavailable") }),
+      expected: {
+        code: "WORKSPACE_AUDIT_RECORD_FAILED",
+        message: "Workspace audit event recording failed.",
+        status: 500,
+      },
+      tag: "WorkspaceAuditRecordError",
+    },
+    {
+      domainError: new WorkspaceEventPublishError({ cause: new Error("queue unavailable") }),
+      expected: {
+        code: "WORKSPACE_EVENT_PUBLISH_FAILED",
+        message: "Workspace event publishing failed.",
+        status: 500,
+      },
+      tag: "WorkspaceEventPublishError",
+    },
+    {
+      domainError: new WorkspaceNotFoundError({ workspaceId: "workspace_123" }),
+      expected: {
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found.",
+        status: 404,
+      },
+      tag: "WorkspaceNotFoundError",
+    },
+    {
+      domainError: new WorkspaceOrganizationForbiddenError({
+        actorOrganizationId: "org_123",
+        organizationId: "org_other",
+      }),
+      expected: {
+        code: "WORKSPACE_ORGANIZATION_FORBIDDEN",
+        message:
+          "Workspace operations require an organization-scoped actor for the requested organization.",
+        status: 403,
+      },
+      tag: "WorkspaceOrganizationForbiddenError",
+    },
+    {
+      domainError: new WorkspaceOrganizationRequiredError(),
+      expected: {
+        code: "WORKSPACE_ORGANIZATION_REQUIRED",
+        message: "Workspace operations require an organization-scoped actor.",
+        status: 403,
+      },
+      tag: "WorkspaceOrganizationRequiredError",
+    },
+    {
+      domainError: new WorkspaceRepositoryError({
+        cause: new Error("database unavailable"),
+        operation: "listWorkspaces",
+      }),
+      expected: {
+        code: "WORKSPACE_REPOSITORY_FAILED",
+        message: "Workspace repository operation failed: listWorkspaces.",
+        status: 500,
+      },
+      tag: "WorkspaceRepositoryError",
+    },
+    {
+      domainError: new WorkspaceUpdateEmptyError(),
+      expected: {
+        code: "WORKSPACE_UPDATE_EMPTY",
+        message: "At least one workspace field must be provided.",
+        status: 400,
+      },
+      tag: "WorkspaceUpdateEmptyError",
+    },
+  ] satisfies Array<{
+    domainError: WorkspaceServiceError
+    expected: {
+      code: string
+      message: string
+      status: number
+    }
+    tag: WorkspaceServiceError["_tag"]
+  }>)("maps $tag to an API error", ({ domainError, expected }) => {
+    const apiError = toWorkspaceApiError(domainError)
+
+    expect(apiError).toBeInstanceOf(ApiError)
+    expect(apiError.code).toBe(expected.code)
+    expect(apiError.message).toBe(expected.message)
+    expect(apiError.status).toBe(expected.status)
+  })
+
+  it("rejects with mapped API errors when running workspace route effects", async () => {
+    await expect(
+      runWorkspaceRouteEffect(
+        Effect.fail(new WorkspaceNotFoundError({ workspaceId: "workspace_123" }))
+      )
+    ).rejects.toMatchObject({
+      code: "WORKSPACE_NOT_FOUND",
+      status: 404,
+    })
+  })
+})

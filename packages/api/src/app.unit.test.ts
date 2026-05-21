@@ -1,17 +1,14 @@
 import type { ApiActorContext } from "@repo/auth"
+import type { WorkspaceRecord, WorkspacesService } from "@repo/workspaces"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
-import {
-  ProjectNotFoundError,
-  type ProjectResponse,
-  type ProjectsService,
-} from "./modules/projects/index.js"
+import { WorkspaceNotFoundError, type WorkspaceResponse } from "./modules/workspaces/index.js"
 
-const projectActor = {
+const workspaceActor = {
   actorType: "api_key",
   apiKeyId: "key_123",
   configId: "org_test",
@@ -21,16 +18,32 @@ const projectActor = {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
+const workspaceDomainActor = {
+  actorId: workspaceActor.apiKeyId,
+  actorType: workspaceActor.actorType,
+  configId: workspaceActor.configId,
+  environment: workspaceActor.environment,
+  organizationId: workspaceActor.organizationId,
+}
 
-const projectResponse = {
+const workspaceResponse = {
   createdAt: "2026-05-19T00:00:00.000Z",
   description: null,
-  id: "project_123",
+  id: "workspace_123",
   name: "Control Plane",
   organizationId: "org_123",
   slug: "control-plane",
   updatedAt: "2026-05-19T00:00:00.000Z",
-} satisfies ProjectResponse
+} satisfies WorkspaceResponse
+const workspaceRecord = {
+  createdAt: new Date(workspaceResponse.createdAt),
+  description: workspaceResponse.description,
+  id: workspaceResponse.id,
+  name: workspaceResponse.name,
+  organizationId: workspaceResponse.organizationId,
+  slug: workspaceResponse.slug,
+  updatedAt: new Date(workspaceResponse.updatedAt),
+} satisfies WorkspaceRecord
 
 const documentResponse = {
   createdAt: "2026-05-21T00:00:00.000Z",
@@ -70,18 +83,18 @@ describe("api app", () => {
     expect(response.status).toBe(200)
   })
 
-  it("routes project requests through API key auth and the injected service", async () => {
-    const projectsService = createProjectsServiceStub()
+  it("routes workspace requests through API key auth and the injected service", async () => {
+    const workspacesService = createWorkspacesServiceStub()
     const app = createApiApp({
-      projectsService,
-      verifyApiKey: async ({ key }) => (key === "valid-key" ? projectActor : null),
+      workspacesService,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
     })
-    const listResponse = await app.request("/projects?organizationId=org_123", {
+    const listResponse = await app.request("/workspaces?organizationId=org_123", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
     })
-    const createResponse = await app.request("/projects", {
+    const createResponse = await app.request("/workspaces", {
       body: JSON.stringify({
         name: "Control Plane",
         organizationId: "org_123",
@@ -95,16 +108,16 @@ describe("api app", () => {
     })
 
     await expect(listResponse.json()).resolves.toEqual({
-      projects: [projectResponse],
+      workspaces: [workspaceResponse],
       total: 1,
     })
     expect(listResponse.status).toBe(200)
-    expect(projectsService.listProjectsEffect).toHaveBeenCalledWith(projectActor, {
+    expect(workspacesService.listWorkspacesEffect).toHaveBeenCalledWith(workspaceDomainActor, {
       organizationId: "org_123",
     })
-    await expect(createResponse.json()).resolves.toEqual(projectResponse)
+    await expect(createResponse.json()).resolves.toEqual(workspaceResponse)
     expect(createResponse.status).toBe(201)
-    expect(projectsService.createProjectEffect).toHaveBeenCalledWith(projectActor, {
+    expect(workspacesService.createWorkspaceEffect).toHaveBeenCalledWith(workspaceDomainActor, {
       name: "Control Plane",
       organizationId: "org_123",
       slug: "control-plane",
@@ -115,7 +128,7 @@ describe("api app", () => {
     const documentsService = createDocumentsServiceStub()
     const app = createApiApp({
       documentsService,
-      verifyApiKey: async ({ key }) => (key === "valid-key" ? projectActor : null),
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
     })
     const response = await app.request("/documents", {
       body: JSON.stringify({
@@ -131,24 +144,24 @@ describe("api app", () => {
 
     await expect(response.json()).resolves.toEqual(documentResponse)
     expect(response.status).toBe(201)
-    expect(documentsService.createDocumentEffect).toHaveBeenCalledWith(projectActor, {
+    expect(documentsService.createDocumentEffect).toHaveBeenCalledWith(workspaceActor, {
       organizationId: "org_123",
       title: "Security Policy",
     })
   })
 
-  it("rejects project writes without write permissions", async () => {
-    const projectsService = createProjectsServiceStub()
+  it("rejects workspace writes without write permissions", async () => {
+    const workspacesService = createWorkspacesServiceStub()
     const app = createApiApp({
-      projectsService,
+      workspacesService,
       verifyApiKey: async () => ({
-        ...projectActor,
+        ...workspaceActor,
         permissions: {
           organization: ["read"],
         },
       }),
     })
-    const response = await app.request("/projects", {
+    const response = await app.request("/workspaces", {
       body: JSON.stringify({
         name: "Control Plane",
         organizationId: "org_123",
@@ -166,39 +179,39 @@ describe("api app", () => {
       error: "API key is missing required permissions.",
     })
     expect(response.status).toBe(403)
-    expect(projectsService.createProjectEffect).not.toHaveBeenCalled()
+    expect(workspacesService.createWorkspaceEffect).not.toHaveBeenCalled()
   })
 
-  it("maps project service errors to API error responses", async () => {
-    const projectsService = createProjectsServiceStub({
-      getProjectEffect: vi.fn<ProjectsService["getProjectEffect"]>(() =>
-        Effect.fail(new ProjectNotFoundError({ projectId: "project_missing" }))
+  it("maps workspace service errors to API error responses", async () => {
+    const workspacesService = createWorkspacesServiceStub({
+      getWorkspaceEffect: vi.fn<WorkspacesService["getWorkspaceEffect"]>(() =>
+        Effect.fail(new WorkspaceNotFoundError({ workspaceId: "workspace_missing" }))
       ),
     })
     const app = createApiApp({
-      projectsService,
-      verifyApiKey: async () => projectActor,
+      workspacesService,
+      verifyApiKey: async () => workspaceActor,
     })
-    const response = await app.request("/projects/project_missing", {
+    const response = await app.request("/workspaces/workspace_missing", {
       headers: {
         [apiKeyHeaderName]: "read-key",
       },
     })
 
     await expect(response.json()).resolves.toEqual({
-      code: "PROJECT_NOT_FOUND",
-      error: "Project not found.",
+      code: "WORKSPACE_NOT_FOUND",
+      error: "Workspace not found.",
     })
     expect(response.status).toBe(404)
   })
 
-  it("rejects empty project update requests before service dispatch", async () => {
-    const projectsService = createProjectsServiceStub()
+  it("rejects empty workspace update requests before service dispatch", async () => {
+    const workspacesService = createWorkspacesServiceStub()
     const app = createApiApp({
-      projectsService,
-      verifyApiKey: async () => projectActor,
+      workspacesService,
+      verifyApiKey: async () => workspaceActor,
     })
-    const response = await app.request("/projects/project_123", {
+    const response = await app.request("/workspaces/workspace_123", {
       body: JSON.stringify({}),
       headers: {
         [apiKeyHeaderName]: "write-key",
@@ -211,14 +224,14 @@ describe("api app", () => {
       code: "VALIDATION_FAILED",
       details: [
         {
-          message: "At least one project field must be provided.",
+          message: "At least one workspace field must be provided.",
           path: [],
         },
       ],
       error: "Validation failed",
     })
     expect(response.status).toBe(400)
-    expect(projectsService.updateProjectEffect).not.toHaveBeenCalled()
+    expect(workspacesService.updateWorkspaceEffect).not.toHaveBeenCalled()
   })
 
   it("returns JSON for missing routes", async () => {
@@ -243,20 +256,20 @@ describe("api app", () => {
     expect(document.paths["/ready"]).toBeDefined()
     expect(document.paths["/api/cron/organization-digest"]).toBeDefined()
     expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
-    const projectsPath = document.paths["/projects"] ?? document.paths["/projects/"]
+    const workspacesPath = document.paths["/workspaces"] ?? document.paths["/workspaces/"]
 
-    expect(projectsPath).toBeDefined()
-    expect(projectsPath.get.security).toEqual([
+    expect(workspacesPath).toBeDefined()
+    expect(workspacesPath.get.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(projectsPath.post.security).toEqual([
+    expect(workspacesPath.post.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/projects/{projectId}"].get.security).toEqual([
+    expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -301,33 +314,35 @@ describe("api app", () => {
   })
 })
 
-function createProjectsServiceStub(overrides: Partial<ProjectsService> = {}): ProjectsService {
+function createWorkspacesServiceStub(
+  overrides: Partial<WorkspacesService> = {}
+): WorkspacesService {
   return {
-    createProjectEffect:
-      overrides.createProjectEffect ??
-      vi.fn<ProjectsService["createProjectEffect"]>(() => Effect.succeed(projectResponse)),
-    deleteProjectEffect:
-      overrides.deleteProjectEffect ??
-      vi.fn<ProjectsService["deleteProjectEffect"]>(() =>
+    createWorkspaceEffect:
+      overrides.createWorkspaceEffect ??
+      vi.fn<WorkspacesService["createWorkspaceEffect"]>(() => Effect.succeed(workspaceRecord)),
+    deleteWorkspaceEffect:
+      overrides.deleteWorkspaceEffect ??
+      vi.fn<WorkspacesService["deleteWorkspaceEffect"]>(() =>
         Effect.succeed({
           deleted: true,
-          projectId: "project_123",
+          workspaceId: "workspace_123",
         })
       ),
-    getProjectEffect:
-      overrides.getProjectEffect ??
-      vi.fn<ProjectsService["getProjectEffect"]>(() => Effect.succeed(projectResponse)),
-    listProjectsEffect:
-      overrides.listProjectsEffect ??
-      vi.fn<ProjectsService["listProjectsEffect"]>(() =>
+    getWorkspaceEffect:
+      overrides.getWorkspaceEffect ??
+      vi.fn<WorkspacesService["getWorkspaceEffect"]>(() => Effect.succeed(workspaceRecord)),
+    listWorkspacesEffect:
+      overrides.listWorkspacesEffect ??
+      vi.fn<WorkspacesService["listWorkspacesEffect"]>(() =>
         Effect.succeed({
-          projects: [projectResponse],
+          workspaces: [workspaceRecord],
           total: 1,
         })
       ),
-    updateProjectEffect:
-      overrides.updateProjectEffect ??
-      vi.fn<ProjectsService["updateProjectEffect"]>(() => Effect.succeed(projectResponse)),
+    updateWorkspaceEffect:
+      overrides.updateWorkspaceEffect ??
+      vi.fn<WorkspacesService["updateWorkspaceEffect"]>(() => Effect.succeed(workspaceRecord)),
   }
 }
 

@@ -6,11 +6,11 @@ import {
   runApiKeyList,
   runApiKeyRevoke,
   runHealth,
-  runProjectCreate,
-  runProjectDelete,
-  runProjectGet,
-  runProjectList,
-  runProjectUpdate,
+  runWorkspaceCreate,
+  runWorkspaceDelete,
+  runWorkspaceGet,
+  runWorkspaceList,
+  runWorkspaceUpdate,
   runReady,
 } from "./commands.js"
 import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
@@ -21,10 +21,10 @@ const env = {
   HARNESS_WORKSPACE: "test-workspace",
 }
 
-const projectResponse = {
+const workspaceResponse = {
   createdAt: "2026-05-19T00:00:00.000Z",
   description: null,
-  id: "project_123",
+  id: "workspace_123",
   name: "Control Plane",
   organizationId: "org_123",
   slug: "control-plane",
@@ -218,18 +218,18 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("lists projects through the running API", async () => {
-    const result = await runProjectList({
+  it("lists workspaces through the running API", async () => {
+    const result = await runWorkspaceList({
       apiKey: "test-key",
       env,
       fetch: async (input, init) => {
         const headers = init?.headers as Headers
 
-        expect(input.toString()).toBe("https://api.example.test/projects?organizationId=org_123")
+        expect(input.toString()).toBe("https://api.example.test/workspaces?organizationId=org_123")
         expect(headers.get("x-api-key")).toBe("test-key")
 
         return Response.json({
-          projects: [projectResponse],
+          workspaces: [workspaceResponse],
           total: 1,
         })
       },
@@ -237,7 +237,7 @@ describe("CLI command handlers", () => {
     })
 
     expect(result).toMatchObject({
-      command: "projects list",
+      command: "workspaces list",
       data: {
         total: 1,
       },
@@ -245,7 +245,7 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("creates, updates, and deletes projects through the running API", async () => {
+  it("creates, updates, and deletes workspaces through the running API", async () => {
     const requests: Array<{
       body?: unknown
       method?: string
@@ -262,9 +262,9 @@ describe("CLI command handlers", () => {
         init?.method === "DELETE"
           ? {
               deleted: true,
-              projectId: "project_123",
+              workspaceId: "workspace_123",
             }
-          : projectResponse,
+          : workspaceResponse,
         {
           status: init?.method === "POST" ? 201 : 200,
         }
@@ -272,9 +272,9 @@ describe("CLI command handlers", () => {
     }
 
     await expect(
-      runProjectCreate({
+      runWorkspaceCreate({
         apiKey: "test-key",
-        description: "Internal project.",
+        description: "Internal workspace.",
         env,
         fetch,
         name: "Control Plane",
@@ -286,24 +286,24 @@ describe("CLI command handlers", () => {
       status: 201,
     })
     await expect(
-      runProjectUpdate({
+      runWorkspaceUpdate({
         apiKey: "test-key",
-        description: "Updated project.",
+        description: "Updated workspace.",
         env,
         fetch,
-        name: "Updated Project",
-        projectId: "project_123",
+        name: "Updated Workspace",
+        workspaceId: "workspace_123",
       })
     ).resolves.toMatchObject({
       ok: true,
       status: 200,
     })
     await expect(
-      runProjectDelete({
+      runWorkspaceDelete({
         apiKey: "test-key",
         env,
         fetch,
-        projectId: "project_123",
+        workspaceId: "workspace_123",
       })
     ).resolves.toMatchObject({
       data: {
@@ -315,66 +315,66 @@ describe("CLI command handlers", () => {
     expect(requests).toEqual([
       {
         body: {
-          description: "Internal project.",
+          description: "Internal workspace.",
           name: "Control Plane",
           organizationId: "org_123",
           slug: "control-plane",
         },
         method: "POST",
-        target: "https://api.example.test/projects",
+        target: "https://api.example.test/workspaces",
       },
       {
         body: {
-          description: "Updated project.",
-          name: "Updated Project",
+          description: "Updated workspace.",
+          name: "Updated Workspace",
         },
         method: "PATCH",
-        target: "https://api.example.test/projects/project_123",
+        target: "https://api.example.test/workspaces/workspace_123",
       },
       {
         body: undefined,
         method: "DELETE",
-        target: "https://api.example.test/projects/project_123",
+        target: "https://api.example.test/workspaces/workspace_123",
       },
     ])
   })
 
-  it("gets projects and validates project update inputs", async () => {
+  it("gets workspaces and validates workspace update inputs", async () => {
     await expect(
-      runProjectGet({
+      runWorkspaceGet({
         apiKey: "test-key",
         env,
-        fetch: async () => Response.json(projectResponse),
-        projectId: "project_123",
+        fetch: async () => Response.json(workspaceResponse),
+        workspaceId: "workspace_123",
       })
     ).resolves.toMatchObject({
-      command: "projects get",
+      command: "workspaces get",
       ok: true,
-      target: "https://api.example.test/projects/project_123",
+      target: "https://api.example.test/workspaces/workspace_123",
     })
 
     await expect(
-      runProjectUpdate({
+      runWorkspaceUpdate({
         apiKey: "test-key",
         env,
-        fetch: async () => Response.json(projectResponse),
-        projectId: "project_123",
+        fetch: async () => Response.json(workspaceResponse),
+        workspaceId: "workspace_123",
       })
     ).resolves.toMatchObject({
       error: {
-        message: "Pass at least one project field to update.",
+        message: "Pass at least one workspace field to update.",
       },
       ok: false,
     })
 
     await expect(
-      runProjectUpdate({
+      runWorkspaceUpdate({
         apiKey: "test-key",
         clearDescription: true,
-        description: "Updated project.",
+        description: "Updated workspace.",
         env,
-        fetch: async () => Response.json(projectResponse),
-        projectId: "project_123",
+        fetch: async () => Response.json(workspaceResponse),
+        workspaceId: "workspace_123",
       })
     ).resolves.toMatchObject({
       error: {

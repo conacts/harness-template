@@ -681,8 +681,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.project": {
-      "name": "project",
+    "public.workspace": {
+      "name": "workspace",
       "schema": "",
       "columns": {
         "id": {
@@ -731,8 +731,8 @@
         }
       },
       "indexes": {
-        "project_organization_id_idx": {
-          "name": "project_organization_id_idx",
+        "workspace_organization_id_idx": {
+          "name": "workspace_organization_id_idx",
           "columns": [
             {
               "expression": "organization_id",
@@ -746,8 +746,8 @@
           "method": "btree",
           "with": {}
         },
-        "project_organization_id_slug_unique": {
-          "name": "project_organization_id_slug_unique",
+        "workspace_organization_id_slug_unique": {
+          "name": "workspace_organization_id_slug_unique",
           "columns": [
             {
               "expression": "organization_id",
@@ -769,9 +769,9 @@
         }
       },
       "foreignKeys": {
-        "project_organization_id_organization_id_fk": {
-          "name": "project_organization_id_organization_id_fk",
-          "tableFrom": "project",
+        "workspace_organization_id_organization_id_fk": {
+          "name": "workspace_organization_id_organization_id_fk",
+          "tableFrom": "workspace",
           "tableTo": "organization",
           "columnsFrom": ["organization_id"],
           "columnsTo": ["id"],

@@ -1,0 +1,67 @@
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import {
+  createWorkspacesDependenciesLayer,
+  WorkspaceAuditService,
+  WorkspaceEventsService,
+  WorkspacesRepositoryProvider,
+} from "./dependencies.js"
+import { createNoopWorkspaceEvents } from "./events.js"
+import { createInMemoryWorkspaceRepository } from "./testing/index.js"
+
+describe("workspace dependencies", () => {
+  it.effect("provides injected repository, audit, and event services", () =>
+    Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const { repository } = createInMemoryWorkspaceRepository()
+      const events = createNoopWorkspaceEvents()
+      const dependenciesLayer = createWorkspacesDependenciesLayer({
+        audit,
+        events,
+        getRepository: () => repository,
+      })
+
+      const resolved = yield* Effect.gen(function* () {
+        const auditService = yield* WorkspaceAuditService
+        const repositoryProvider = yield* WorkspacesRepositoryProvider
+        const eventService = yield* WorkspaceEventsService
+
+        return {
+          auditService,
+          eventService,
+          repository: yield* repositoryProvider.getRepositoryEffect(),
+        }
+      }).pipe(Effect.provide(dependenciesLayer))
+
+      assert.strictEqual(resolved.auditService, audit)
+      assert.strictEqual(resolved.repository, repository)
+      assert.strictEqual(resolved.eventService, events)
+    })
+  )
+
+  it.effect("maps repository resolver failures to workspace repository errors", () =>
+    Effect.gen(function* () {
+      const cause = new Error("repository unavailable")
+      const dependenciesLayer = createWorkspacesDependenciesLayer({
+        getRepository: () => {
+          throw cause
+        },
+      })
+
+      const error = yield* Effect.gen(function* () {
+        const repositoryProvider = yield* WorkspacesRepositoryProvider
+
+        return yield* Effect.flip(repositoryProvider.getRepositoryEffect())
+      }).pipe(Effect.provide(dependenciesLayer))
+
+      assert.strictEqual(error._tag, "WorkspaceRepositoryError")
+      assert.strictEqual(error.cause, cause)
+      assert.strictEqual(error.operation, "resolveWorkspaceRepository")
+    })
+  )
+})

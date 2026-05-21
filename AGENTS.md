@@ -104,7 +104,7 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   service, tests, and root starter wiring. Do not add module-local workflow
   dependency services or layers until a workflow step owns real IO.
 - Use `pnpm gen api-module` when adding a new app-owned
-  `packages/api/src/modules/*` domain. The generated shape follows the projects
+  `packages/api/src/modules/*` domain. The generated shape follows the workspaces
   standard: schemas, local errors, repository boundary, Effect-backed service,
   route-error mapping, OpenAPI routes, tests, and app wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
@@ -129,12 +129,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   ignores centralized in the root `.oxfmtrc.json`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another
   unit test runner without first documenting the reason.
-- Keep API domain behavior in `packages/api`. `apps/api` should stay a thin
+- Keep API route behavior in `packages/api`. `apps/api` should stay a thin
   process shell for environment validation and server startup.
-- Treat `packages/api/src/modules/projects` as the golden-standard app-owned
-  domain module. Future app-owned modules should follow its errors, schemas,
-  Effect-backed service, repository, route-error mapping, testing helpers, unit
-  tests, and integration test structure unless a repo doc explains the
+- Treat `packages/workspaces` plus `packages/api/src/modules/workspaces` as the
+  golden-standard app-owned domain split. Future durable domains should keep
+  typed service/repository/audit/queue behavior in their owning package and keep
+  API modules as thin Hono/OpenAPI adapters unless a repo doc explains the
   exception.
 - Use `packages/audit` for product-visible lifecycle history. Audit writes are
   not best-effort; services that require audit should fail loudly when audit
@@ -162,7 +162,7 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   inside `packages/documents`. Product packages should compose documents rather
   than encode document persistence themselves.
 - Use `organization` for tenant, auth, membership, permission, audit, and
-  billing boundaries. Use `project` for an app-owned work container inside an
+  billing boundaries. Use `workspace` for an app-owned work container inside an
   organization; do not blur the two concepts.
 - Add module-local `flows.md` Mermaid diagrams when a module coordinates
   multiple packages, provider calls, audit events, queues, workflows, or state

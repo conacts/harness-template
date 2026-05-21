@@ -175,7 +175,7 @@ describe("CLI entrypoint", () => {
     expect(process.exitCode).toBe(0)
   })
 
-  it("parses project create options", async () => {
+  it("parses workspace create options", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({
       commandOptions: {
@@ -183,11 +183,11 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe("https://api.example.test/projects")
+          expect(input.toString()).toBe("https://api.example.test/workspaces")
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
           expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
-            description: "Internal project.",
+            description: "Internal workspace.",
             name: "Control Plane",
             organizationId: "org_123",
             slug: "control-plane",
@@ -196,8 +196,8 @@ describe("CLI entrypoint", () => {
           return Response.json(
             {
               createdAt: "2026-05-19T00:00:00.000Z",
-              description: "Internal project.",
-              id: "project_123",
+              description: "Internal workspace.",
+              id: "workspace_123",
               name: "Control Plane",
               organizationId: "org_123",
               slug: "control-plane",
@@ -214,7 +214,7 @@ describe("CLI entrypoint", () => {
 
     await program.parseAsync(
       [
-        "projects",
+        "workspaces",
         "create",
         "--api-key",
         "test-key",
@@ -225,7 +225,7 @@ describe("CLI entrypoint", () => {
         "--slug",
         "control-plane",
         "--description",
-        "Internal project.",
+        "Internal workspace.",
       ],
       {
         from: "user",
@@ -233,9 +233,9 @@ describe("CLI entrypoint", () => {
     )
 
     expect(JSON.parse(getOutput())).toMatchObject({
-      command: "projects create",
+      command: "workspaces create",
       data: {
-        id: "project_123",
+        id: "workspace_123",
       },
       ok: true,
       status: 201,
@@ -243,7 +243,7 @@ describe("CLI entrypoint", () => {
     expect(process.exitCode).toBe(0)
   })
 
-  it("parses project update clear-description options", async () => {
+  it("parses workspace update clear-description options", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({
       commandOptions: {
@@ -257,7 +257,7 @@ describe("CLI entrypoint", () => {
           return Response.json({
             createdAt: "2026-05-19T00:00:00.000Z",
             description: null,
-            id: "project_123",
+            id: "workspace_123",
             name: "Control Plane",
             organizationId: "org_123",
             slug: "control-plane",
@@ -270,12 +270,12 @@ describe("CLI entrypoint", () => {
 
     await program.parseAsync(
       [
-        "projects",
+        "workspaces",
         "update",
         "--api-key",
         "test-key",
-        "--project-id",
-        "project_123",
+        "--workspace-id",
+        "workspace_123",
         "--clear-description",
       ],
       {
@@ -284,7 +284,7 @@ describe("CLI entrypoint", () => {
     )
 
     expect(JSON.parse(getOutput())).toMatchObject({
-      command: "projects update",
+      command: "workspaces update",
       ok: true,
     })
     expect(process.exitCode).toBe(0)

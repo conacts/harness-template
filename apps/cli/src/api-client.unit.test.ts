@@ -85,13 +85,13 @@ describe("createApiClient", () => {
         },
       })
 
-      yield* client.postJsonEffect("/projects", {
+      yield* client.postJsonEffect("/workspaces", {
         name: "Control Plane",
       })
-      yield* client.patchJsonEffect("/projects/project_123", {
-        name: "Updated Project",
+      yield* client.patchJsonEffect("/workspaces/workspace_123", {
+        name: "Updated Workspace",
       })
-      yield* client.deleteJsonEffect("/projects/project_123")
+      yield* client.deleteJsonEffect("/workspaces/workspace_123")
 
       assert.deepStrictEqual(requests, [
         {
@@ -99,19 +99,19 @@ describe("createApiClient", () => {
             name: "Control Plane",
           }),
           method: "POST",
-          target: "https://api.example.test/projects",
+          target: "https://api.example.test/workspaces",
         },
         {
           body: JSON.stringify({
-            name: "Updated Project",
+            name: "Updated Workspace",
           }),
           method: "PATCH",
-          target: "https://api.example.test/projects/project_123",
+          target: "https://api.example.test/workspaces/workspace_123",
         },
         {
           body: undefined,
           method: "DELETE",
-          target: "https://api.example.test/projects/project_123",
+          target: "https://api.example.test/workspaces/workspace_123",
         },
       ])
     })

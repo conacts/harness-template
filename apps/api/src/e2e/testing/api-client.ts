@@ -8,9 +8,9 @@ import type {
 export type HealthResponse = OperationResponse<"getHealth", 200>
 export type ReadinessResponse = OperationResponse<"getReady", 200>
 export type ApiKeyContextResponse = OperationResponse<"getApiKeyContext", 200>
-export type ProjectResponse = OperationResponse<"getProject", 200>
-export type ProjectListResponse = OperationResponse<"listProjects", 200>
-export type DeleteProjectResponse = OperationResponse<"deleteProject", 200>
+export type WorkspaceResponse = OperationResponse<"getWorkspace", 200>
+export type WorkspaceListResponse = OperationResponse<"listWorkspaces", 200>
+export type DeleteWorkspaceResponse = OperationResponse<"deleteWorkspace", 200>
 
 export type E2eApiClientOptions = {
   apiKey: string
@@ -40,17 +40,17 @@ export class E2eApiError extends Error {
 
 export function createE2eApiClient(options: E2eApiClientOptions) {
   return {
-    createProject(body: OperationRequestBody<"createProject">) {
-      return requestJson<ProjectResponse>(options, {
+    createWorkspace(body: OperationRequestBody<"createWorkspace">) {
+      return requestJson<WorkspaceResponse>(options, {
         body,
         method: "POST",
-        path: "/projects",
+        path: "/workspaces",
       })
     },
-    deleteProject(params: OperationPathParams<"deleteProject">) {
-      return requestJson<DeleteProjectResponse>(options, {
+    deleteWorkspace(params: OperationPathParams<"deleteWorkspace">) {
+      return requestJson<DeleteWorkspaceResponse>(options, {
         method: "DELETE",
-        path: `/projects/${encodeURIComponent(params.projectId)}`,
+        path: `/workspaces/${encodeURIComponent(params.workspaceId)}`,
       })
     },
     getApiKeyContext() {
@@ -59,10 +59,10 @@ export function createE2eApiClient(options: E2eApiClientOptions) {
         path: "/identity/api-key/context",
       })
     },
-    getProject(params: OperationPathParams<"getProject">) {
-      return requestJson<ProjectResponse>(options, {
+    getWorkspace(params: OperationPathParams<"getWorkspace">) {
+      return requestJson<WorkspaceResponse>(options, {
         method: "GET",
-        path: `/projects/${encodeURIComponent(params.projectId)}`,
+        path: `/workspaces/${encodeURIComponent(params.workspaceId)}`,
       })
     },
     health() {
@@ -71,10 +71,10 @@ export function createE2eApiClient(options: E2eApiClientOptions) {
         path: "/health",
       })
     },
-    listProjects(query: OperationQuery<"listProjects"> = {}) {
-      return requestJson<ProjectListResponse>(options, {
+    listWorkspaces(query: OperationQuery<"listWorkspaces"> = {}) {
+      return requestJson<WorkspaceListResponse>(options, {
         method: "GET",
-        path: "/projects",
+        path: "/workspaces",
         query,
       })
     },
@@ -84,14 +84,14 @@ export function createE2eApiClient(options: E2eApiClientOptions) {
         path: "/ready",
       })
     },
-    updateProject(
-      params: OperationPathParams<"updateProject">,
-      body: OperationRequestBody<"updateProject">
+    updateWorkspace(
+      params: OperationPathParams<"updateWorkspace">,
+      body: OperationRequestBody<"updateWorkspace">
     ) {
-      return requestJson<ProjectResponse>(options, {
+      return requestJson<WorkspaceResponse>(options, {
         body,
         method: "PATCH",
-        path: `/projects/${encodeURIComponent(params.projectId)}`,
+        path: `/workspaces/${encodeURIComponent(params.workspaceId)}`,
       })
     },
   }

@@ -3,12 +3,12 @@ import { z } from "zod"
 import type { QueueEventNameInput } from "./events.js"
 
 const emailEventPrefix = "email."
-const projectEventPrefix = "project."
+const workspaceEventPrefix = "workspace."
 
 export const queueTopicNames = {
   emailEvents: "email-events",
   events: "events",
-  projectEvents: "project-events",
+  workspaceEvents: "workspace-events",
 } as const
 
 export type QueueTopicName = (typeof queueTopicNames)[keyof typeof queueTopicNames]
@@ -51,8 +51,8 @@ export function resolveQueueTopicName(
 }
 
 export function getQueueTopicForEvent(event: QueueEventNameInput): QueueTopicName {
-  if (event.startsWith(projectEventPrefix)) {
-    return queueTopicNames.projectEvents
+  if (event.startsWith(workspaceEventPrefix)) {
+    return queueTopicNames.workspaceEvents
   }
 
   if (event.startsWith(emailEventPrefix)) {

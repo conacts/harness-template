@@ -60,11 +60,11 @@ export type IdentityResponse = OperationResponse<"getIdentity", 200>
 
 export type ApiKeyContextResponse = OperationResponse<"getApiKeyContext", 200>
 
-export type ProjectResponse = OperationResponse<"getProject", 200>
+export type WorkspaceResponse = OperationResponse<"getWorkspace", 200>
 
-export type ProjectListResponse = OperationResponse<"listProjects", 200>
+export type WorkspaceListResponse = OperationResponse<"listWorkspaces", 200>
 
-export type DeleteProjectResponse = OperationResponse<"deleteProject", 200>
+export type DeleteWorkspaceResponse = OperationResponse<"deleteWorkspace", 200>
 
 type ApiProbe<T> =
   | {
@@ -116,18 +116,18 @@ export type ApiKeyContextOptions = CommandOptions & {
   key?: string
 }
 
-export type ProjectListOptions = CommandOptions & OperationQuery<"listProjects">
+export type WorkspaceListOptions = CommandOptions & OperationQuery<"listWorkspaces">
 
-export type ProjectCreateOptions = CommandOptions & OperationRequestBody<"createProject">
+export type WorkspaceCreateOptions = CommandOptions & OperationRequestBody<"createWorkspace">
 
-export type ProjectGetOptions = CommandOptions & OperationPathParams<"getProject">
+export type WorkspaceGetOptions = CommandOptions & OperationPathParams<"getWorkspace">
 
-export type ProjectUpdateOptions = CommandOptions & {
+export type WorkspaceUpdateOptions = CommandOptions & {
   clearDescription?: boolean
-} & OperationPathParams<"updateProject"> &
-  OperationRequestBody<"updateProject">
+} & OperationPathParams<"updateWorkspace"> &
+  OperationRequestBody<"updateWorkspace">
 
-export type ProjectDeleteOptions = CommandOptions & OperationPathParams<"deleteProject">
+export type WorkspaceDeleteOptions = CommandOptions & OperationPathParams<"deleteWorkspace">
 
 export function runHealth(options: CommandOptions = {}): Promise<CliResult<HealthResponse>> {
   return Effect.runPromise(runHealthEffect(options))
@@ -288,79 +288,86 @@ const runApiKeyContextEffect = Effect.fn("cli.commands.apiKeys.context")(functio
   )
 })
 
-export function runProjectList(
-  options: ProjectListOptions = {}
-): Promise<CliResult<ProjectListResponse>> {
-  return Effect.runPromise(runProjectListEffect(options))
+export function runWorkspaceList(
+  options: WorkspaceListOptions = {}
+): Promise<CliResult<WorkspaceListResponse>> {
+  return Effect.runPromise(runWorkspaceListEffect(options))
 }
 
-const runProjectListEffect = Effect.fn("cli.commands.projects.list")(function* (
-  options: ProjectListOptions = {}
+const runWorkspaceListEffect = Effect.fn("cli.commands.workspaces.list")(function* (
+  options: WorkspaceListOptions = {}
 ) {
-  return yield* runApiCommandEffect<ProjectListResponse>(
-    "projects list",
-    buildProjectsPath(options),
+  return yield* runApiCommandEffect<WorkspaceListResponse>(
+    "workspaces list",
+    buildWorkspacesPath(options),
     options
   )
 })
 
-export function runProjectCreate(
-  options: ProjectCreateOptions
-): Promise<CliResult<ProjectResponse>> {
-  return Effect.runPromise(runProjectCreateEffect(options))
+export function runWorkspaceCreate(
+  options: WorkspaceCreateOptions
+): Promise<CliResult<WorkspaceResponse>> {
+  return Effect.runPromise(runWorkspaceCreateEffect(options))
 }
 
-const runProjectCreateEffect = Effect.fn("cli.commands.projects.create")(function* (
-  options: ProjectCreateOptions
+const runWorkspaceCreateEffect = Effect.fn("cli.commands.workspaces.create")(function* (
+  options: WorkspaceCreateOptions
 ) {
-  return yield* runApiCommandEffect<ProjectResponse>("projects create", "/projects", options, {
-    body: {
-      description: options.description,
-      name: options.name,
-      organizationId: options.organizationId,
-      slug: options.slug,
-    },
-    method: "POST",
-  })
+  return yield* runApiCommandEffect<WorkspaceResponse>(
+    "workspaces create",
+    "/workspaces",
+    options,
+    {
+      body: {
+        description: options.description,
+        name: options.name,
+        organizationId: options.organizationId,
+        slug: options.slug,
+      },
+      method: "POST",
+    }
+  )
 })
 
-export function runProjectGet(options: ProjectGetOptions): Promise<CliResult<ProjectResponse>> {
-  return Effect.runPromise(runProjectGetEffect(options))
+export function runWorkspaceGet(
+  options: WorkspaceGetOptions
+): Promise<CliResult<WorkspaceResponse>> {
+  return Effect.runPromise(runWorkspaceGetEffect(options))
 }
 
-const runProjectGetEffect = Effect.fn("cli.commands.projects.get")(function* (
-  options: ProjectGetOptions
+const runWorkspaceGetEffect = Effect.fn("cli.commands.workspaces.get")(function* (
+  options: WorkspaceGetOptions
 ) {
-  return yield* runApiCommandEffect<ProjectResponse>(
-    "projects get",
-    buildProjectPath(options.projectId),
+  return yield* runApiCommandEffect<WorkspaceResponse>(
+    "workspaces get",
+    buildWorkspacePath(options.workspaceId),
     options
   )
 })
 
-export function runProjectUpdate(
-  options: ProjectUpdateOptions
-): Promise<CliResult<ProjectResponse>> {
-  return Effect.runPromise(runProjectUpdateEffect(options))
+export function runWorkspaceUpdate(
+  options: WorkspaceUpdateOptions
+): Promise<CliResult<WorkspaceResponse>> {
+  return Effect.runPromise(runWorkspaceUpdateEffect(options))
 }
 
-const runProjectUpdateEffect = Effect.fn("cli.commands.projects.update")(function* (
-  options: ProjectUpdateOptions
+const runWorkspaceUpdateEffect = Effect.fn("cli.commands.workspaces.update")(function* (
+  options: WorkspaceUpdateOptions
 ) {
-  const values = buildProjectUpdateBody(options)
+  const values = buildWorkspaceUpdateBody(options)
 
   if (!values.ok) {
-    return failure<ProjectResponse>({
-      command: "projects update",
+    return failure<WorkspaceResponse>({
+      command: "workspaces update",
       error: {
         message: values.error,
       },
     })
   }
 
-  return yield* runApiCommandEffect<ProjectResponse>(
-    "projects update",
-    buildProjectPath(options.projectId),
+  return yield* runApiCommandEffect<WorkspaceResponse>(
+    "workspaces update",
+    buildWorkspacePath(options.workspaceId),
     options,
     {
       body: values.body,
@@ -369,18 +376,18 @@ const runProjectUpdateEffect = Effect.fn("cli.commands.projects.update")(functio
   )
 })
 
-export function runProjectDelete(
-  options: ProjectDeleteOptions
-): Promise<CliResult<DeleteProjectResponse>> {
-  return Effect.runPromise(runProjectDeleteEffect(options))
+export function runWorkspaceDelete(
+  options: WorkspaceDeleteOptions
+): Promise<CliResult<DeleteWorkspaceResponse>> {
+  return Effect.runPromise(runWorkspaceDeleteEffect(options))
 }
 
-const runProjectDeleteEffect = Effect.fn("cli.commands.projects.delete")(function* (
-  options: ProjectDeleteOptions
+const runWorkspaceDeleteEffect = Effect.fn("cli.commands.workspaces.delete")(function* (
+  options: WorkspaceDeleteOptions
 ) {
-  return yield* runApiCommandEffect<DeleteProjectResponse>(
-    "projects delete",
-    buildProjectPath(options.projectId),
+  return yield* runApiCommandEffect<DeleteWorkspaceResponse>(
+    "workspaces delete",
+    buildWorkspacePath(options.workspaceId),
     options,
     {
       method: "DELETE",
@@ -602,11 +609,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
 }
 
-function buildProjectPath(projectId: string): string {
-  return `/projects/${encodeURIComponent(projectId)}`
+function buildWorkspacePath(workspaceId: string): string {
+  return `/workspaces/${encodeURIComponent(workspaceId)}`
 }
 
-function buildProjectsPath(options: ProjectListOptions): string {
+function buildWorkspacesPath(options: WorkspaceListOptions): string {
   const query = new URLSearchParams()
 
   if (options.organizationId) {
@@ -615,10 +622,10 @@ function buildProjectsPath(options: ProjectListOptions): string {
 
   const suffix = query.toString()
 
-  return suffix ? `/projects?${suffix}` : "/projects"
+  return suffix ? `/workspaces?${suffix}` : "/workspaces"
 }
 
-function buildProjectUpdateBody(options: ProjectUpdateOptions):
+function buildWorkspaceUpdateBody(options: WorkspaceUpdateOptions):
   | {
       body: {
         description?: string | null
@@ -660,7 +667,7 @@ function buildProjectUpdateBody(options: ProjectUpdateOptions):
 
   if (Object.keys(body).length === 0) {
     return {
-      error: "Pass at least one project field to update.",
+      error: "Pass at least one workspace field to update.",
       ok: false,
     }
   }
