@@ -34,6 +34,9 @@ Use T3 Env for typed environment variable contracts.
   before storage writes.
 - `packages/analytics/src/env.ts` validates optional PostHog and Google
   Analytics configuration before analytics initialization.
+- `packages/feature-flags/src/keys.ts` validates optional Vercel Toolbar /
+  Flags Explorer configuration before enabling the toolbar or discovery
+  endpoint.
 - `packages/payments/src/env.ts` validates optional Stripe configuration before
   payment workflows use it.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration

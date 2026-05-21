@@ -63,6 +63,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/feature-flags": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "packages/payments": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]

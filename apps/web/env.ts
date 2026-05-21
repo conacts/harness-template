@@ -4,6 +4,7 @@ import {
   resolveRelatedProjectUrl,
   resolveVercelSelfUrl,
 } from "@repo/deployment/vercel"
+import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -41,7 +42,7 @@ const webUrl = resolveVercelSelfUrl({
 })
 
 export const env = createEnv({
-  extends: [createAnalyticsEnv()],
+  extends: [createAnalyticsEnv(), createFeatureFlagsEnv()],
   server: {
     DATABASE_URL: localOnly(postgresUrlSchema),
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
