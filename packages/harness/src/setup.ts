@@ -89,6 +89,7 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
       workspace: {
         slug: context.workspace.slug,
         gitBranch: context.workspace.gitBranch ?? null,
+        diagnostics: context.workspace.diagnostics,
       },
       resources: {
         apiDirectUrl: context.resources.apiDirectUrl,

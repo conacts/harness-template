@@ -322,9 +322,9 @@ Targets:
   becomes hard to scan.
 - Continue converting any remaining doctor helper into composable Effect
   programs when it starts owning meaningful IO or policy.
-- Review silent diagnostic fallbacks. `resolveRepoRootEffect` falling back to
-  `cwd` and `readGitBranchEffect` swallowing errors may be acceptable for
-  diagnostics, but they should be deliberate and documented.
+- Keep Git metadata fallbacks explicit. Workspace context and manifests now
+  record whether repo root came from Git or the current working directory, and
+  whether the branch was resolved, unavailable, or detached.
 - Consider `Schema.TaggedErrorClass` for errors that are rendered into JSON
   diagnostics. CLI-only local failures can stay `Data.TaggedError`.
 - Keep the CLI framework-light. The current custom parser is acceptable while

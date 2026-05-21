@@ -136,6 +136,10 @@ function inspectWorkspaceManifestContents(
     "resources.studioDirectUrl": context.resources.studioDirectUrl,
     "resources.studioServiceName": context.resources.studioServiceName,
     "resources.studioUrl": context.resources.studioUrl,
+    "workspace.diagnostics.gitBranch.status": context.workspace.diagnostics.gitBranch.status,
+    "workspace.diagnostics.gitBranch.warning": context.workspace.diagnostics.gitBranch.warning,
+    "workspace.diagnostics.repoRoot.source": context.workspace.diagnostics.repoRoot.source,
+    "workspace.diagnostics.repoRoot.warning": context.workspace.diagnostics.repoRoot.warning,
     "workspace.gitBranch": context.workspace.gitBranch ?? null,
     "workspace.slug": context.workspace.slug,
   }

@@ -151,6 +151,7 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
     services,
     tools,
     workspace: {
+      diagnostics: context.workspace.diagnostics,
       gitBranch: context.workspace.gitBranch ?? null,
       slug: context.workspace.slug,
     },

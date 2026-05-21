@@ -31,6 +31,14 @@ Generated runtime files should live under `.harness/` and stay gitignored.
 These paths are the current contract. They can change through an ADR, but
 agents should not invent competing generated env locations.
 
+The workspace manifest also records Git diagnostics. If the checkout is not a
+Git repository yet, the harness deliberately uses the current working directory
+as the repo root and marks the source as `cwd-fallback`. If the checkout is
+detached, the harness records the branch status as `detached` instead of using
+`HEAD` as a branch name. These fallbacks are diagnostics only; workspace slug
+and resource derivation continue to come from the path or explicit
+`HARNESS_WORKSPACE` override.
+
 ## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.

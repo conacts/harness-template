@@ -32,9 +32,33 @@ export type HarnessContext = {
   repoRoot: string
   resources: HarnessResources
   workspace: {
+    diagnostics: HarnessWorkspaceDiagnostics
     gitBranch?: string
     slug: string
   }
+}
+
+type HarnessWorkspaceDiagnostics = {
+  gitBranch: HarnessGitBranchResolution
+  repoRoot: HarnessRepoRootResolution
+}
+
+type HarnessRepoRootResolution = {
+  source: "cwd-fallback" | "git"
+  warning: string | null
+}
+
+type HarnessGitBranchResolution = {
+  status: "detached" | "resolved" | "unavailable"
+  warning: string | null
+}
+
+type ResolvedRepoRoot = HarnessRepoRootResolution & {
+  path: string
+}
+
+type ResolvedGitBranch = HarnessGitBranchResolution & {
+  branch?: string
 }
 
 export async function resolveHarnessContext(options: {
@@ -52,7 +76,8 @@ export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
 
 const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program")(
   function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
-    const repoRoot = yield* resolveRepoRootEffect(options.cwd)
+    const repoRootResolution = yield* resolveRepoRootEffect(options.cwd)
+    const repoRoot = repoRootResolution.path
     const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
     const processEnv = options.env ?? process.env
     const localOverlayPath = path.join(repoRoot, ".env.local")
@@ -60,7 +85,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
       readRootLocalOverlayEnvEffect(localOverlayPath, config)
     )
     const localEnv = localOverlay.values
-    const gitBranch = yield* readGitBranchEffect(repoRoot)
+    const gitBranchResolution = yield* readGitBranchEffect(repoRoot)
     const workspaceSlug = yield* mapContextError(
       Effect.try({
         try: () =>
@@ -126,7 +151,17 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
       repoRoot,
       resources,
       workspace: {
-        gitBranch,
+        diagnostics: {
+          gitBranch: {
+            status: gitBranchResolution.status,
+            warning: gitBranchResolution.warning,
+          },
+          repoRoot: {
+            source: repoRootResolution.source,
+            warning: repoRootResolution.warning,
+          },
+        },
+        gitBranch: gitBranchResolution.branch,
         slug: workspaceSlug,
       },
     }
@@ -138,8 +173,23 @@ const resolveRepoRootEffect = Effect.fn("harness.context.resolveRepoRoot")((cwd:
     const git = yield* HarnessGit
     const repoRoot = yield* git.readRepoRoot(cwd).pipe(Effect.option)
 
-    // Harness diagnostics should still work before git is initialized.
-    return repoRoot._tag === "Some" ? repoRoot.value.trim() : path.resolve(cwd)
+    if (repoRoot._tag === "Some") {
+      const resolved: ResolvedRepoRoot = {
+        path: repoRoot.value.trim(),
+        source: "git",
+        warning: null,
+      }
+
+      return resolved
+    }
+
+    const fallback: ResolvedRepoRoot = {
+      path: path.resolve(cwd),
+      source: "cwd-fallback",
+      warning: "Git repo root could not be resolved; using the current working directory.",
+    }
+
+    return fallback
   })
 )
 
@@ -148,8 +198,34 @@ const readGitBranchEffect = Effect.fn("harness.context.readGitBranch")((cwd: str
     const git = yield* HarnessGit
     const branch = yield* git.readCurrentBranch(cwd).pipe(Effect.option)
 
-    // Detached checkouts and non-git directories still derive resources from the workspace path.
-    return branch._tag === "Some" ? branch.value.trim() || undefined : undefined
+    if (branch._tag === "None") {
+      const unavailable: ResolvedGitBranch = {
+        status: "unavailable",
+        warning:
+          "Git branch could not be resolved; workspace resources still derive from the path.",
+      }
+
+      return unavailable
+    }
+
+    const trimmedBranch = branch.value.trim()
+
+    if (!trimmedBranch || trimmedBranch === "HEAD") {
+      const detached: ResolvedGitBranch = {
+        status: "detached",
+        warning: "Git checkout is detached; no branch is recorded in harness diagnostics.",
+      }
+
+      return detached
+    }
+
+    const resolved: ResolvedGitBranch = {
+      branch: trimmedBranch,
+      status: "resolved",
+      warning: null,
+    }
+
+    return resolved
   })
 )
 
