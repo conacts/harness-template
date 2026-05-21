@@ -17,6 +17,11 @@ import { createAuthServerService, type AuthServerService } from "./server-servic
 
 export { auth }
 export { createAuthServerService } from "./server-service.js"
+export {
+  createAuthServerDependenciesLayer,
+  ManagedApiKeyAuthApiService,
+  VerifyApiKeyAuthApiService,
+} from "./server-dependencies.js"
 export type {
   AuthServerDependencies,
   AuthServerManagedApiKeyOptions,

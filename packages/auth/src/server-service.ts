@@ -9,7 +9,6 @@ import {
   type CreateManagedApiKeyInput,
   type ListManagedApiKeysInput,
   type ManagedApiKey,
-  type ManagedApiKeyAuthApi,
   type ManagedApiKeyDatabase,
   type ManagedApiKeyList,
   type RevokeManagedApiKeyInput,
@@ -17,18 +16,14 @@ import {
 import type { ApiActorContext } from "./policy.js"
 import {
   verifyApiKeyEffect as verifyApiKeyBaseEffect,
-  type VerifyApiKeyAuthApi,
   type VerifyApiKeyInput,
 } from "./verify-api-key.js"
-
-export type AuthServerManagedApiKeyOptions = {
-  readonly database?: ManagedApiKeyDatabase
-}
-
-export type AuthServerDependencies = {
-  readonly managedApiKeyAuthApi: ManagedApiKeyAuthApi
-  readonly verifyApiKeyAuthApi: VerifyApiKeyAuthApi
-}
+import {
+  createAuthServerDependenciesLayer,
+  ManagedApiKeyAuthApiService,
+  VerifyApiKeyAuthApiService,
+  type AuthServerDependencies,
+} from "./server-dependencies.js"
 
 export type AuthServerService = {
   readonly createManagedApiKeyEffect: (
@@ -48,46 +43,68 @@ export type AuthServerService = {
   ) => Effect.Effect<ApiActorContext | null, AuthError>
 }
 
+export type AuthServerManagedApiKeyOptions = {
+  readonly database?: ManagedApiKeyDatabase
+}
+
 export function createAuthServerService(dependencies: AuthServerDependencies): AuthServerService {
-  const createManagedApiKeyEffect = Effect.fn("auth.server.service.createManagedApiKey")(function* (
-    input: CreateManagedApiKeyInput,
-    options: AuthServerManagedApiKeyOptions = {}
-  ) {
-    return yield* createManagedApiKeyBaseEffect(input, {
-      ...options,
-      authApi: dependencies.managedApiKeyAuthApi,
-    })
-  })
-  const listManagedApiKeysEffect = Effect.fn("auth.server.service.listManagedApiKeys")(function* (
-    input: ListManagedApiKeysInput,
-    options: AuthServerManagedApiKeyOptions = {}
-  ) {
-    return yield* listManagedApiKeysBaseEffect(input, {
-      ...options,
-      authApi: dependencies.managedApiKeyAuthApi,
-    })
-  })
-  const revokeManagedApiKeyEffect = Effect.fn("auth.server.service.revokeManagedApiKey")(function* (
-    input: RevokeManagedApiKeyInput,
-    options: AuthServerManagedApiKeyOptions = {}
-  ) {
-    return yield* revokeManagedApiKeyBaseEffect(input, {
-      ...options,
-      authApi: dependencies.managedApiKeyAuthApi,
-    })
-  })
-  const verifyApiKeyEffect = Effect.fn("auth.server.service.verifyApiKey")(function* (
-    input: VerifyApiKeyInput
-  ) {
-    return yield* verifyApiKeyBaseEffect(input, {
-      authApi: dependencies.verifyApiKeyAuthApi,
-    })
-  })
+  const dependenciesLayer = createAuthServerDependenciesLayer(dependencies)
 
   return {
-    createManagedApiKeyEffect,
-    listManagedApiKeysEffect,
-    revokeManagedApiKeyEffect,
-    verifyApiKeyEffect,
+    createManagedApiKeyEffect: (input, options) =>
+      Effect.provide(createManagedApiKeyEffect(input, options), dependenciesLayer),
+    listManagedApiKeysEffect: (input, options) =>
+      Effect.provide(listManagedApiKeysEffect(input, options), dependenciesLayer),
+    revokeManagedApiKeyEffect: (input, options) =>
+      Effect.provide(revokeManagedApiKeyEffect(input, options), dependenciesLayer),
+    verifyApiKeyEffect: (input) => Effect.provide(verifyApiKeyEffect(input), dependenciesLayer),
   }
 }
+
+const createManagedApiKeyEffect = Effect.fn("auth.server.service.createManagedApiKey")(function* (
+  input: CreateManagedApiKeyInput,
+  options: AuthServerManagedApiKeyOptions = {}
+) {
+  const authApi = yield* ManagedApiKeyAuthApiService
+
+  return yield* createManagedApiKeyBaseEffect(input, {
+    ...options,
+    authApi,
+  })
+})
+
+const listManagedApiKeysEffect = Effect.fn("auth.server.service.listManagedApiKeys")(function* (
+  input: ListManagedApiKeysInput,
+  options: AuthServerManagedApiKeyOptions = {}
+) {
+  const authApi = yield* ManagedApiKeyAuthApiService
+
+  return yield* listManagedApiKeysBaseEffect(input, {
+    ...options,
+    authApi,
+  })
+})
+
+const revokeManagedApiKeyEffect = Effect.fn("auth.server.service.revokeManagedApiKey")(function* (
+  input: RevokeManagedApiKeyInput,
+  options: AuthServerManagedApiKeyOptions = {}
+) {
+  const authApi = yield* ManagedApiKeyAuthApiService
+
+  return yield* revokeManagedApiKeyBaseEffect(input, {
+    ...options,
+    authApi,
+  })
+})
+
+const verifyApiKeyEffect = Effect.fn("auth.server.service.verifyApiKey")(function* (
+  input: VerifyApiKeyInput
+) {
+  const authApi = yield* VerifyApiKeyAuthApiService
+
+  return yield* verifyApiKeyBaseEffect(input, {
+    authApi,
+  })
+})
+
+export type { AuthServerDependencies } from "./server-dependencies.js"

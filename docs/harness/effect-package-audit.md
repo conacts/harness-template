@@ -58,7 +58,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/analytics` | Deferred | Client/server analytics setup is mostly env and provider wiring. | Add an Effect-backed server analytics service only when server capture or feature evaluation becomes product-critical IO. |
 | `@repo/api` | A- | Deepest adoption. Projects is the reference module; cron, queues, and system are solid but lighter. | Tighten boundary errors, dependency services, and queue error channels. |
 | `@repo/api-client` | N/A | Generated OpenAPI types only. | Add Effect only if this becomes a runtime fetch/decode client. |
-| `@repo/auth` | B+ | Key use cases use Effect, auth failures are tagged schema errors, and Better Auth/DB seams exist. | Decide whether auth should graduate from explicit options to Context services once dependencies grow. |
+| `@repo/auth` | A- | Key use cases use Effect, auth failures are tagged schema errors, and the server service uses a Better Auth dependency layer. | Keep low-level helper options for compatibility; add deeper services only when auth owns more replaceable dependencies. |
 | `@repo/cron` | N/A | Pure cron definitions and validation. | Keep pure unless cron generation starts doing runtime IO. |
 | `@repo/db` | Deferred | Drizzle schema/client/testing package. No domain repositories live here. | Add Effect only around future transaction helpers or reusable DB services. |
 | `@repo/deployment` | N/A | Pure deployment URL/runtime helpers. | Keep pure and fail fast through env contracts at app boundaries. |
@@ -176,16 +176,18 @@ What looks right:
 
 - Public use cases have `*Effect` variants.
 - Better Auth calls and DB calls are wrapped at the IO boundary.
-- Better Auth and DB dependencies can be injected through explicit options,
-  which keeps unit tests free from runtime env bootstrapping.
+- Better Auth dependencies are provided through the server service dependency
+  layer. Low-level helper options remain available for focused tests and
+  compatibility.
 - The stable `code` field is preserved for API and integration consumers while
   individual errors now have concrete tags.
 - Tests already load and run Effect operations explicitly.
 
 Targets:
 
-- Decide whether explicit dependency options are enough or whether the package
-  should graduate to `Context.Service` and `Layer` once auth dependencies grow.
+- Keep `createAuthServerService` on the module-local dependency layer. Do not
+  push low-level helper options into ambient services until auth owns more
+  replaceable dependencies than Better Auth API clients.
 - Keep pure validation helper throws only at plain TypeScript boundaries. Effect
   internals should continue returning typed failures directly.
 - Keep promise wrappers only at package boundaries. Internal callers should use
