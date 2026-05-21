@@ -237,6 +237,27 @@ describe("createVercelQueueHandler", () => {
     expect(error.messageId).toBe("msg_123")
     expect(error.topicName).toBe("project-events")
   })
+
+  it("preserves strict unknown-event rejections from the default dispatcher", async () => {
+    const queueClient = createQueueClientStub()
+
+    createVercelQueueHandler({
+      queueClient,
+      unknownEventPolicy: "reject",
+    })
+
+    await expect(
+      queueClient.invoke(
+        {
+          id: "evt_00000000-0000-4000-8000-000000000000",
+          event: "external.synced",
+          version: 1,
+          occurredAt: "2026-05-19T00:00:00.000Z",
+        },
+        metadata
+      )
+    ).rejects.toBeInstanceOf(QueueEventUnhandledError)
+  })
 })
 
 describe("createVercelQueueNodeHandler", () => {

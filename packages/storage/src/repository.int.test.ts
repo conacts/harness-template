@@ -61,6 +61,7 @@ describe("Drizzle storage object repository", () => {
       yield* repository.createStorageObjectEffect(otherStorageObject)
 
       const visibleObjects = yield* repository.listStorageObjectsEffect({
+        organizationId: primaryOrganization.id,
         ownerId: primaryOrganization.id,
         ownerType: "organization",
       })

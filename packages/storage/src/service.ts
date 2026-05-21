@@ -134,6 +134,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     const owner = normalizeStorageObjectOwner(input.owner)
 
     return yield* repository.listStorageObjectsEffect({
+      organizationId: owner.organizationId,
       ownerId: owner.ownerId,
       ownerType: owner.ownerType,
     })

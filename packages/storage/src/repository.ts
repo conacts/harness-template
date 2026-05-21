@@ -1,4 +1,4 @@
-import { and, desc, eq, type InferSelectModel } from "drizzle-orm"
+import { and, desc, eq, isNull, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
 import type { db as databaseClient } from "@repo/db/client"
@@ -35,6 +35,7 @@ export type CreateStorageObjectRecordInput = {
 }
 
 export type ListStorageObjectsInput = {
+  readonly organizationId: string | null
   readonly ownerId: string
   readonly ownerType: StorageObjectOwnerType
 }
@@ -111,6 +112,9 @@ export function createDrizzleStorageObjectRepository(
           .from(storageObject)
           .where(
             and(
+              input.organizationId === null
+                ? isNull(storageObject.organizationId)
+                : eq(storageObject.organizationId, input.organizationId),
               eq(storageObject.ownerType, input.ownerType),
               eq(storageObject.ownerId, input.ownerId)
             )

@@ -130,6 +130,64 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("keeps list queries scoped to the normalized organization", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const service = createStorageService({
+        createId: createIdSequence(["obj_1", "obj_2", "obj_3"]),
+        getRepository: () => repository,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 10,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "system",
+        },
+        purpose: "upload",
+      })
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 20,
+        contentType: "text/csv",
+        owner: {
+          organizationId: "org_2",
+          type: "system",
+        },
+        purpose: "export",
+      })
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 30,
+        contentType: "application/json",
+        owner: {
+          type: "system",
+        },
+        purpose: "ai_artifact",
+      })
+
+      const orgScopedList = yield* service.listStorageObjectsEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "system",
+        },
+      })
+      const globalList = yield* service.listStorageObjectsEffect({
+        owner: {
+          type: "system",
+        },
+      })
+
+      assert.deepStrictEqual(
+        orgScopedList.map((item) => item.id),
+        ["obj_1"]
+      )
+      assert.deepStrictEqual(
+        globalList.map((item) => item.id),
+        ["obj_3"]
+      )
+    })
+  )
+
   it.effect("fails with typed errors for invalid reservations", () =>
     Effect.gen(function* () {
       const service = createStorageService({
@@ -201,7 +259,10 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
     listStorageObjectsEffect: (input) =>
       Effect.sync(() =>
         [...records.values()].filter(
-          (record) => record.ownerId === input.ownerId && record.ownerType === input.ownerType
+          (record) =>
+            record.organizationId === input.organizationId &&
+            record.ownerId === input.ownerId &&
+            record.ownerType === input.ownerType
         )
       ),
     updateStorageObjectStatusEffect: (input) =>
