@@ -129,8 +129,8 @@ Targets:
   sufficient for each module.
 - Replace `runPromiseEffectOrThrow` with an `Exit`/`Cause` based helper like
   the harness runtime helper so defects and failures are unwrapped consistently.
-- Remove unused promise compatibility methods from project repositories if all
-  internal callers use `*Effect`.
+- Keep project repositories Effect-only. `projects` and the API module
+  generator should remain the reference shape for repository dependencies.
 - Avoid throwing inside repository `Effect.tryPromise` blocks when a typed
   failure is easy to return directly. `expectSingleProject` is the concrete
   example.

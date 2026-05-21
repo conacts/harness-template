@@ -1,6 +1,7 @@
 import { cleanupTestDatabaseResources, buildOrganization } from "@repo/db/testing"
 import { organization } from "@repo/db/schema"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import {
@@ -65,38 +66,46 @@ describe("Drizzle project repository", () => {
 
     createdProjectIds.push(primaryProject.id, otherProject.id)
 
-    await expect(repository.createProject(primaryProject)).resolves.toMatchObject({
+    await expect(
+      Effect.runPromise(repository.createProjectEffect(primaryProject))
+    ).resolves.toMatchObject({
       description: "Initial description.",
       id: primaryProject.id,
       organizationId: primaryOrganization.id,
       slug: primaryProject.slug,
     })
-    await repository.createProject(otherProject)
+    await Effect.runPromise(repository.createProjectEffect(otherProject))
 
     await expect(
-      repository.findProjectById({
-        organizationId: otherOrganization.id,
-        projectId: primaryProject.id,
-      })
+      Effect.runPromise(
+        repository.findProjectByIdEffect({
+          organizationId: otherOrganization.id,
+          projectId: primaryProject.id,
+        })
+      )
     ).resolves.toBeNull()
 
-    const visibleProjects = await repository.listProjects({
-      organizationId: primaryOrganization.id,
-    })
+    const visibleProjects = await Effect.runPromise(
+      repository.listProjectsEffect({
+        organizationId: primaryOrganization.id,
+      })
+    )
 
     expect(visibleProjects.map((project) => project.id)).toContain(primaryProject.id)
     expect(visibleProjects.map((project) => project.id)).not.toContain(otherProject.id)
 
     await expect(
-      repository.updateProject({
-        organizationId: primaryOrganization.id,
-        projectId: primaryProject.id,
-        values: {
-          description: null,
-          name: "Repository Primary Updated",
-          slug: `repo-primary-updated-${runId}`,
-        },
-      })
+      Effect.runPromise(
+        repository.updateProjectEffect({
+          organizationId: primaryOrganization.id,
+          projectId: primaryProject.id,
+          values: {
+            description: null,
+            name: "Repository Primary Updated",
+            slug: `repo-primary-updated-${runId}`,
+          },
+        })
+      )
     ).resolves.toMatchObject({
       description: null,
       id: primaryProject.id,
@@ -106,33 +115,41 @@ describe("Drizzle project repository", () => {
     })
 
     await expect(
-      repository.updateProject({
-        organizationId: otherOrganization.id,
-        projectId: primaryProject.id,
-        values: {
-          name: "Wrong Organization Update",
-        },
-      })
+      Effect.runPromise(
+        repository.updateProjectEffect({
+          organizationId: otherOrganization.id,
+          projectId: primaryProject.id,
+          values: {
+            name: "Wrong Organization Update",
+          },
+        })
+      )
     ).resolves.toBeNull()
 
     await expect(
-      repository.deleteProject({
-        organizationId: otherOrganization.id,
-        projectId: primaryProject.id,
-      })
+      Effect.runPromise(
+        repository.deleteProjectEffect({
+          organizationId: otherOrganization.id,
+          projectId: primaryProject.id,
+        })
+      )
     ).resolves.toBe(false)
 
     await expect(
-      repository.deleteProject({
-        organizationId: primaryOrganization.id,
-        projectId: primaryProject.id,
-      })
+      Effect.runPromise(
+        repository.deleteProjectEffect({
+          organizationId: primaryOrganization.id,
+          projectId: primaryProject.id,
+        })
+      )
     ).resolves.toBe(true)
     await expect(
-      repository.findProjectById({
-        organizationId: primaryOrganization.id,
-        projectId: primaryProject.id,
-      })
+      Effect.runPromise(
+        repository.findProjectByIdEffect({
+          organizationId: primaryOrganization.id,
+          projectId: primaryProject.id,
+        })
+      )
     ).resolves.toBeNull()
   })
 })

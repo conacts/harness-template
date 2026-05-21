@@ -27,35 +27,20 @@ export type Update{{ singularPascalName }}RecordInput = {
 }
 
 export type {{ pluralPascalName }}Repository = {
-  create{{ singularPascalName }}: (input: Create{{ singularPascalName }}RecordInput) => Promise<{{ singularPascalName }}Record>
   create{{ singularPascalName }}Effect: (
     input: Create{{ singularPascalName }}RecordInput
   ) => Effect.Effect<{{ singularPascalName }}Record, {{ singularPascalName }}RepositoryError>
-  delete{{ singularPascalName }}: (input: {
-    organizationId: string
-    {{ singularCamelName }}Id: string
-  }) => Promise<boolean>
   delete{{ singularPascalName }}Effect: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string
   }) => Effect.Effect<boolean, {{ singularPascalName }}RepositoryError>
-  find{{ singularPascalName }}ById: (input: {
-    organizationId: string
-    {{ singularCamelName }}Id: string
-  }) => Promise<{{ singularPascalName }}Record | null>
   find{{ singularPascalName }}ByIdEffect: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string
   }) => Effect.Effect<{{ singularPascalName }}Record | null, {{ singularPascalName }}RepositoryError>
-  list{{ pluralPascalName }}: (input: { organizationId: string }) => Promise<{{ singularPascalName }}Record[]>
   list{{ pluralPascalName }}Effect: (input: {
     organizationId: string
   }) => Effect.Effect<{{ singularPascalName }}Record[], {{ singularPascalName }}RepositoryError>
-  update{{ singularPascalName }}: (input: {
-    organizationId: string
-    {{ singularCamelName }}Id: string
-    values: Update{{ singularPascalName }}RecordInput
-  }) => Promise<{{ singularPascalName }}Record | null>
   update{{ singularPascalName }}Effect: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string

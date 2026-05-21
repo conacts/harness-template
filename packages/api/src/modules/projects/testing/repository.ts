@@ -24,7 +24,6 @@ export function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
     updateProject: [],
   }
   const repository: ProjectRepository = {
-    createProject: (input) => Effect.runPromise(repository.createProjectEffect(input)),
     createProjectEffect: (input) =>
       Effect.sync(() => {
         calls.createProject.push(input)
@@ -38,7 +37,6 @@ export function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
         return record
       }),
 
-    deleteProject: (input) => Effect.runPromise(repository.deleteProjectEffect(input)),
     deleteProjectEffect: (input) =>
       Effect.sync(() => {
         const before = projects.length
@@ -51,7 +49,6 @@ export function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
         return projects.length !== before
       }),
 
-    findProjectById: (input) => Effect.runPromise(repository.findProjectByIdEffect(input)),
     findProjectByIdEffect: (input) =>
       Effect.sync(() => {
         return (
@@ -62,13 +59,11 @@ export function createInMemoryProjectRepository(records: ProjectRecord[] = []) {
         )
       }),
 
-    listProjects: (input) => Effect.runPromise(repository.listProjectsEffect(input)),
     listProjectsEffect: (input) =>
       Effect.sync(() =>
         projects.filter((project) => project.organizationId === input.organizationId)
       ),
 
-    updateProject: (input) => Effect.runPromise(repository.updateProjectEffect(input)),
     updateProjectEffect: (input) =>
       Effect.sync(() => {
         calls.updateProject.push({

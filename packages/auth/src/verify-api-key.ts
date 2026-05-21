@@ -5,7 +5,6 @@ import { createApiKeyVerificationFailedError, createUnknownApiKeyConfigError } f
 import {
   isApiKeyConfigId,
   resolveApiKeyConfigIdFromKey,
-  type ApiActorContext,
   type ApiKeyConfigId,
   type ApiPermissionSet,
 } from "./policy.js"

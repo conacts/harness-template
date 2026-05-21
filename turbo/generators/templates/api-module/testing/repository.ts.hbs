@@ -24,8 +24,6 @@ export function createInMemory{{ singularPascalName }}Repository(records: {{ sin
     update{{ singularPascalName }}: [],
   }
   const repository: {{ pluralPascalName }}Repository = {
-    create{{ singularPascalName }}: (input) =>
-      Effect.runPromise(repository.create{{ singularPascalName }}Effect(input)),
     create{{ singularPascalName }}Effect: (input) =>
       Effect.sync(() => {
         calls.create{{ singularPascalName }}.push(input)
@@ -39,8 +37,6 @@ export function createInMemory{{ singularPascalName }}Repository(records: {{ sin
         return record
       }),
 
-    delete{{ singularPascalName }}: (input) =>
-      Effect.runPromise(repository.delete{{ singularPascalName }}Effect(input)),
     delete{{ singularPascalName }}Effect: (input) =>
       Effect.sync(() => {
         const before = {{ pluralCamelName }}.length
@@ -54,8 +50,6 @@ export function createInMemory{{ singularPascalName }}Repository(records: {{ sin
         return {{ pluralCamelName }}.length !== before
       }),
 
-    find{{ singularPascalName }}ById: (input) =>
-      Effect.runPromise(repository.find{{ singularPascalName }}ByIdEffect(input)),
     find{{ singularPascalName }}ByIdEffect: (input) =>
       Effect.sync(() => {
         return (
@@ -67,7 +61,6 @@ export function createInMemory{{ singularPascalName }}Repository(records: {{ sin
         )
       }),
 
-    list{{ pluralPascalName }}: (input) => Effect.runPromise(repository.list{{ pluralPascalName }}Effect(input)),
     list{{ pluralPascalName }}Effect: (input) =>
       Effect.sync(() =>
         {{ pluralCamelName }}.filter(
@@ -75,8 +68,6 @@ export function createInMemory{{ singularPascalName }}Repository(records: {{ sin
         )
       ),
 
-    update{{ singularPascalName }}: (input) =>
-      Effect.runPromise(repository.update{{ singularPascalName }}Effect(input)),
     update{{ singularPascalName }}Effect: (input) =>
       Effect.sync(() => {
         calls.update{{ singularPascalName }}.push({

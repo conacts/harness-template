@@ -24,32 +24,20 @@ export type UpdateProjectRecordInput = {
 }
 
 export type ProjectRepository = {
-  createProject: (input: CreateProjectRecordInput) => Promise<ProjectRecord>
   createProjectEffect: (
     input: CreateProjectRecordInput
   ) => Effect.Effect<ProjectRecord, ProjectRepositoryError>
-  deleteProject: (input: { organizationId: string; projectId: string }) => Promise<boolean>
   deleteProjectEffect: (input: {
     organizationId: string
     projectId: string
   }) => Effect.Effect<boolean, ProjectRepositoryError>
-  findProjectById: (input: {
-    organizationId: string
-    projectId: string
-  }) => Promise<ProjectRecord | null>
   findProjectByIdEffect: (input: {
     organizationId: string
     projectId: string
   }) => Effect.Effect<ProjectRecord | null, ProjectRepositoryError>
-  listProjects: (input: { organizationId: string }) => Promise<ProjectRecord[]>
   listProjectsEffect: (input: {
     organizationId: string
   }) => Effect.Effect<ProjectRecord[], ProjectRepositoryError>
-  updateProject: (input: {
-    organizationId: string
-    projectId: string
-    values: UpdateProjectRecordInput
-  }) => Promise<ProjectRecord | null>
   updateProjectEffect: (input: {
     organizationId: string
     projectId: string
@@ -164,19 +152,10 @@ export function createDrizzleProjectRepository(database: ProjectDatabase): Proje
   })
 
   return {
-    createProject: (input) => Effect.runPromise(createProjectEffect(input)),
     createProjectEffect,
-
-    deleteProject: (input) => Effect.runPromise(deleteProjectEffect(input)),
     deleteProjectEffect,
-
-    findProjectById: (input) => Effect.runPromise(findProjectByIdEffect(input)),
     findProjectByIdEffect,
-
-    listProjects: (input) => Effect.runPromise(listProjectsEffect(input)),
     listProjectsEffect,
-
-    updateProject: (input) => Effect.runPromise(updateProjectEffect(input)),
     updateProjectEffect,
   }
 }
