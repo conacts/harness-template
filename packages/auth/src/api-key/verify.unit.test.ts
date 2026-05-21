@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { isAuthError } from "./errors.js"
-import { verifyApiKeyEffect } from "./verify-api-key.js"
+import { verifyApiKeyEffect } from "./verify.js"
 
 describe("verify API key Effect API", () => {
   it.effect("verifies keys through an injected Better Auth API", () =>

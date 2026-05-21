@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { createAuthServerService } from "./server-service.js"
+import { createAuthServerService } from "./service.js"
 
 describe("auth server service", () => {
   it.effect("wires managed API key operations through injected server dependencies", () =>

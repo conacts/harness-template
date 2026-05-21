@@ -1,4 +1,3 @@
-export { createApiActorContext, hasApiPermission } from "./context.js"
 export {
   ApiKeyLimitExceededError,
   ApiKeyOperationFailedError,
@@ -9,28 +8,30 @@ export {
   ApiKeyRawKeyMissingError,
   ApiKeyVerificationFailedError,
   UnknownApiKeyConfigError,
-  authErrorCodes,
-  isAuthError,
-} from "./errors.js"
-export { isApiPermissionSet, normalizeApiPermissionSet } from "./permission-set.js"
-export {
   apiKeyConfigDefinitions,
   apiKeyConfigIds,
   apiKeyConfigs,
   apiKeyEnvironments,
   apiKeyPermissions,
   apiKeyPrefixes,
+  authErrorCodes,
+  createApiActorContext,
   defaultApiKeyPermissions,
+  hasApiPermission,
   isApiKeyConfigId,
+  isApiPermissionSet,
+  isAuthError,
+  normalizeApiPermissionSet,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
-} from "./policy.js"
-export type { AuthError, AuthErrorCode } from "./errors.js"
+} from "./api-key/index.js"
 export type {
   ApiActorContext,
   ApiKeyConfigId,
   ApiKeyEnvironment,
   ApiKeyReferenceType,
   ApiPermissionSet,
-} from "./policy.js"
+  AuthError,
+  AuthErrorCode,
+} from "./api-key/index.js"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { isApiPermissionSet, normalizeApiPermissionSet } from "./permission-set.js"
+import { isApiPermissionSet, normalizeApiPermissionSet } from "./permissions.js"
 
 describe("api permission sets", () => {
   it("accepts permission sets as objects or encoded JSON", () => {

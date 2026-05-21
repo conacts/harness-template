@@ -13,7 +13,7 @@ import {
   createApiKeyRawKeyMissingError,
   createUnknownApiKeyConfigError,
 } from "./errors.js"
-import { normalizeApiPermissionSet } from "./permission-set.js"
+import { normalizeApiPermissionSet } from "./permissions.js"
 import {
   isApiKeyConfigId,
   resolveApiKeyReferenceType,

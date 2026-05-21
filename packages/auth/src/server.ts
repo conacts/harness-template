@@ -8,26 +8,26 @@ import {
   type ManagedApiKeyAuthApi,
   type ManagedApiKeyEffectOptions,
   type RevokeManagedApiKeyInput,
-} from "./managed-api-keys.js"
+} from "./api-key/managed.js"
 import {
   type VerifyApiKeyAuthApi,
   type VerifyApiKeyEffectOptions,
   type VerifyApiKeyInput,
-} from "./verify-api-key.js"
-import { createAuthServerService, type AuthServerService } from "./server-service.js"
+} from "./api-key/verify.js"
+import { createAuthServerService, type AuthServerService } from "./api-key/service.js"
 
 export { auth }
-export { createAuthServerService } from "./server-service.js"
+export { createAuthServerService } from "./api-key/service.js"
 export {
   createAuthServerDependenciesLayer,
   ManagedApiKeyAuthApiService,
   VerifyApiKeyAuthApiService,
-} from "./server-dependencies.js"
+} from "./api-key/dependencies.js"
 export type {
   AuthServerDependencies,
   AuthServerManagedApiKeyOptions,
   AuthServerService,
-} from "./server-service.js"
+} from "./api-key/service.js"
 
 export const authServerService = createAuthServerService({
   managedApiKeyAuthApi: auth.api,
@@ -138,9 +138,9 @@ export type {
   ManagedApiKeyEffectOptions,
   ManagedApiKeyList,
   RevokeManagedApiKeyInput,
-} from "./managed-api-keys.js"
+} from "./api-key/managed.js"
 export type {
   VerifyApiKeyAuthApi,
   VerifyApiKeyEffectOptions,
   VerifyApiKeyInput,
-} from "./verify-api-key.js"
+} from "./api-key/verify.js"

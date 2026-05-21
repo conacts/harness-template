@@ -4,7 +4,7 @@ import {
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
 } from "./policy.js"
-import { normalizeApiPermissionSet } from "./permission-set.js"
+import { normalizeApiPermissionSet } from "./permissions.js"
 
 type VerifiedApiKey = {
   configId: string

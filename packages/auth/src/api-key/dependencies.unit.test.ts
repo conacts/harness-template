@@ -5,7 +5,7 @@ import {
   createAuthServerDependenciesLayer,
   ManagedApiKeyAuthApiService,
   VerifyApiKeyAuthApiService,
-} from "./server-dependencies.js"
+} from "./dependencies.js"
 
 describe("auth server dependencies", () => {
   it.effect("provides Better Auth API dependencies through a layer", () =>

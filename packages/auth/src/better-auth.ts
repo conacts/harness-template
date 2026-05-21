@@ -6,9 +6,9 @@ import { betterAuth } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
-import { organizationAccessControl, organizationRoles } from "./access-control.js"
+import { apiKeyConfigs } from "./api-key/policy.js"
 import { env } from "./env.js"
-import { apiKeyConfigs } from "./policy.js"
+import { organizationAccessControl, organizationRoles } from "./organization/index.js"
 
 export const auth = betterAuth({
   appName: "Harness Template",

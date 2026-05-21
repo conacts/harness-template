@@ -12,18 +12,15 @@ import {
   type ManagedApiKeyDatabase,
   type ManagedApiKeyList,
   type RevokeManagedApiKeyInput,
-} from "./managed-api-keys.js"
+} from "./managed.js"
 import type { ApiActorContext } from "./policy.js"
-import {
-  verifyApiKeyEffect as verifyApiKeyBaseEffect,
-  type VerifyApiKeyInput,
-} from "./verify-api-key.js"
+import { verifyApiKeyEffect as verifyApiKeyBaseEffect, type VerifyApiKeyInput } from "./verify.js"
 import {
   createAuthServerDependenciesLayer,
   ManagedApiKeyAuthApiService,
   VerifyApiKeyAuthApiService,
   type AuthServerDependencies,
-} from "./server-dependencies.js"
+} from "./dependencies.js"
 
 export type AuthServerService = {
   readonly createManagedApiKeyEffect: (
@@ -107,4 +104,4 @@ const verifyApiKeyEffect = Effect.fn("auth.server.service.verifyApiKey")(functio
   })
 })
 
-export type { AuthServerDependencies } from "./server-dependencies.js"
+export type { AuthServerDependencies } from "./dependencies.js"

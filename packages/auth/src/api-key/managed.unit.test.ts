@@ -6,7 +6,7 @@ import {
   createManagedApiKeyEffect,
   listManagedApiKeysEffect,
   type ManagedApiKeyAuthApi,
-} from "./managed-api-keys.js"
+} from "./managed.js"
 import { apiKeyConfigIds } from "./policy.js"
 
 describe("managed API key Effect API", () => {

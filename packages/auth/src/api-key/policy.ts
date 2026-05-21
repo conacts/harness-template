@@ -1,10 +1,10 @@
-import { apiKeyConfigs, findApiKeyConfig } from "./api-key-configs.js"
+import { apiKeyConfigs, findApiKeyConfig } from "./config.js"
 import type {
   ApiKeyConfigId,
   ApiKeyEnvironment,
   ApiKeyReferenceType,
   ApiPermissionSet,
-} from "./api-key-configs.js"
+} from "./config.js"
 
 export {
   apiKeyConfigDefinitions,
@@ -14,14 +14,14 @@ export {
   apiKeyPermissions,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
-} from "./api-key-configs.js"
+} from "./config.js"
 
 export type {
   ApiKeyConfigId,
   ApiKeyEnvironment,
   ApiKeyReferenceType,
   ApiPermissionSet,
-} from "./api-key-configs.js"
+} from "./config.js"
 
 export type ApiActorContext = {
   actorType: "api_key"

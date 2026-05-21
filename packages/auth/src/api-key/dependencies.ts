@@ -1,7 +1,7 @@
 import { Context, Layer } from "effect"
 
-import type { ManagedApiKeyAuthApi } from "./managed-api-keys.js"
-import type { VerifyApiKeyAuthApi } from "./verify-api-key.js"
+import type { ManagedApiKeyAuthApi } from "./managed.js"
+import type { VerifyApiKeyAuthApi } from "./verify.js"
 
 export type AuthServerDependencies = {
   readonly managedApiKeyAuthApi: ManagedApiKeyAuthApi

@@ -7,6 +7,12 @@ memberships, sessions, API keys, and auth policy helpers.
 
 - Read `docs/harness/api-keys.md` before changing API key behavior.
 - Keep Better Auth as the source of truth for auth-owned tables and behavior.
+- Keep API-key behavior under `src/api-key/`.
+- Keep organization access control and organization-owned auth policy under
+  `src/organization/`.
+- Keep `src/user/` as the reserved home for user-owned auth behavior. Do not
+  add user services or exports there until the package owns behavior beyond
+  Better Auth's base user table.
 - Keep API key creation, listing, revocation, verification, and permission
   helpers here unless a documented authenticated product route exists.
 - Hash secrets and redact credential output outside the explicit creation

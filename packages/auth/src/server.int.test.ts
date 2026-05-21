@@ -7,7 +7,7 @@ import {
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { apiKeyConfigIds } from "./policy.js"
+import { apiKeyConfigIds } from "./api-key/policy.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")

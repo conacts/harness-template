@@ -1,7 +1,7 @@
 import { createAccessControl } from "better-auth/plugins/access"
 import { adminAc, defaultStatements, memberAc } from "better-auth/plugins/organization/access"
 
-import { apiKeyPermissions } from "./policy.js"
+import { apiKeyPermissions } from "../api-key/policy.js"
 
 const organizationStatements = {
   ...defaultStatements,
