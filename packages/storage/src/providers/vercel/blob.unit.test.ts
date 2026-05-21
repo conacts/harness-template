@@ -2,14 +2,14 @@ import { assert, describe, it } from "@effect/vitest"
 import type { DeleteCommandOptions, PutBlobResult, PutCommandOptions } from "@vercel/blob"
 import { Effect } from "effect"
 
-import { createStorageBlobService, type StorageBlobBody, type StorageBlobClient } from "./blob.js"
-import { StorageBlobKeyError, StorageBlobProviderError } from "./errors.js"
+import { StorageBlobKeyError, StorageBlobProviderError } from "../../errors.js"
+import { createVercelBlobProvider, type StorageBlobBody, type VercelBlobClient } from "./blob.js"
 
-describe("createStorageBlobService", () => {
+describe("createVercelBlobProvider", () => {
   it.effect("uploads with deterministic Vercel Blob write options", () =>
     Effect.gen(function* () {
       const fakeBlob = createFakeStorageBlobClient()
-      const service = createStorageBlobService({
+      const service = createVercelBlobProvider({
         client: fakeBlob.client,
         getToken: () => "vercel_blob_rw_test",
       })
@@ -37,7 +37,7 @@ describe("createStorageBlobService", () => {
   it.effect("deletes by object key", () =>
     Effect.gen(function* () {
       const fakeBlob = createFakeStorageBlobClient()
-      const service = createStorageBlobService({
+      const service = createVercelBlobProvider({
         client: fakeBlob.client,
         getToken: () => "vercel_blob_rw_test",
       })
@@ -55,7 +55,7 @@ describe("createStorageBlobService", () => {
   it.effect("rejects unsafe object keys before calling the provider", () =>
     Effect.gen(function* () {
       const fakeBlob = createFakeStorageBlobClient()
-      const service = createStorageBlobService({
+      const service = createVercelBlobProvider({
         client: fakeBlob.client,
         getToken: () => "vercel_blob_rw_test",
       })
@@ -76,7 +76,7 @@ describe("createStorageBlobService", () => {
       const fakeBlob = createFakeStorageBlobClient({
         putError: new Error("provider unavailable"),
       })
-      const service = createStorageBlobService({
+      const service = createVercelBlobProvider({
         client: fakeBlob.client,
         getToken: () => "vercel_blob_rw_test",
       })
@@ -106,7 +106,7 @@ type DeleteCall = {
 }
 
 type FakeStorageBlobClient = {
-  readonly client: StorageBlobClient
+  readonly client: VercelBlobClient
   readonly deleteCalls: DeleteCall[]
   readonly putCalls: PutCall[]
 }

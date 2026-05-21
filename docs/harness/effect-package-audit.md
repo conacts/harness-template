@@ -70,7 +70,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/payments` | Deferred | Stripe env/client factory only. | Checkout, webhook, and customer operations should introduce `PaymentsService` with typed Stripe failures and idempotency rules. |
 | `@repo/queues` | B+ | Good Effect wrappers around Vercel Queue publishing and consuming; dispatch and polling config failures are now typed. | Add service/layer seams only if queue dependencies become more complex. |
 | `@repo/seo` | N/A | Pure metadata and JSON-LD helpers. | No Effect target. |
-| `@repo/storage` | B | Effect-backed storage-object metadata service plus Vercel Blob env/client exports. | Add provider mutation helpers only when upload/delete/list flows exist, with retry and object idempotency policy. |
+| `@repo/storage` | B+ | Effect-backed storage-object metadata service plus provider-module Blob upload/delete helpers. | Add retries, signed URLs, reads, or listing only when real product flows need them. |
 | `@repo/typescript-config` | N/A | Shared config files. | No Effect target. |
 | `@repo/ui` | N/A | Presentation components. | Do not introduce Effect. |
 | `@repo/vitest-config` | N/A | Shared test config. | No Effect target. |
@@ -410,17 +410,17 @@ Targets:
 
 ### `@repo/storage`
 
-Grade: `B`
+Grade: `B+`
 
 Current depth: Effect-backed metadata lifecycle service, typed storage-object
-and Blob provider errors, Vercel Blob upload/delete helpers, a Blob client
-subpath for future browser upload flows, and `BLOB_READ_WRITE_TOKEN`
-validation.
+and Blob provider errors, provider-module Vercel Blob upload/delete helpers, a
+Blob client subpath for future browser upload flows, and
+`BLOB_READ_WRITE_TOKEN` validation.
 
 Targets:
 
-- Keep `StorageService` focused on object metadata and lifecycle. Keep Blob
-  byte mutations in the separate storage Blob service.
+- Keep `StorageService` focused on object metadata and lifecycle. Keep external
+  SDK adapters under `packages/storage/src/providers/<provider>`.
 - Use typed storage errors and safe redaction. Never include blob tokens in
   failures.
 - Add retry policy only for idempotent operations.

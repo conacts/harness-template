@@ -11,6 +11,7 @@ helpers, and the managed storage-object metadata service.
   local storage services.
 - Keep Blob runtime values app-owned, usually in `apps/api`.
 - Keep raw Blob byte operations behind typed package helpers.
+- Keep provider-specific SDK adapters under `src/providers/<provider>`.
 - Use deterministic object keys and package-owned typed errors for Blob writes.
 - Use `StorageService` for metadata lifecycle operations instead of direct
   downstream writes to `storage_object`.

@@ -78,6 +78,12 @@ Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
 uploads and deletes instead of importing `@vercel/blob` directly in product
 code.
 
+Provider-specific code lives under `packages/storage/src/providers`. Shared
+provider contracts and object-key validation live at the provider root; the
+Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
+product-facing storage behavior at the package root; the provider directory is
+the adapter boundary to external SDKs.
+
 Blob writes must be boring and deterministic:
 
 - object keys must come from reserved storage object metadata or an equivalent

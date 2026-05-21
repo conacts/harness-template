@@ -76,4 +76,6 @@ export type StorageObjectError =
 
 export type StorageBlobError = StorageBlobKeyError | StorageBlobProviderError
 
+export type StorageProviderError = StorageBlobError
+
 export type StorageError = StorageBlobError | StorageObjectError
