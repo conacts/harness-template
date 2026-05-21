@@ -5,6 +5,7 @@ import {
   WorkflowInputInvalidError,
   WorkflowResultInvalidError,
 } from "../../errors.js"
+import { parseWorkflowSchema } from "../../schemas.js"
 import {
   organizationDigestWorkflowInputSchema,
   organizationDigestWorkflowName,
@@ -71,7 +72,7 @@ const parseOrganizationDigestWorkflowInputEffect = Effect.fn(
   "workflows.organizationDigest.workflow.parseInput"
 )(function* (input: unknown) {
   return yield* Effect.try({
-    try: () => organizationDigestWorkflowInputSchema.parse(input),
+    try: () => parseWorkflowSchema(organizationDigestWorkflowInputSchema, input),
     catch: (cause) =>
       new WorkflowInputInvalidError({
         cause,
@@ -86,7 +87,7 @@ const parseOrganizationDigestWorkflowResultEffect = Effect.fn(
   "workflows.organizationDigest.workflow.parseResult"
 )(function* (input: unknown) {
   return yield* Effect.try({
-    try: () => organizationDigestWorkflowResultSchema.parse(input),
+    try: () => parseWorkflowSchema(organizationDigestWorkflowResultSchema, input),
     catch: (cause) =>
       new WorkflowResultInvalidError({
         cause,

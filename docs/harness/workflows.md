@@ -8,7 +8,8 @@ dependency services.
 
 Each workflow module lives in `packages/workflows/src/modules/<workflow-name>/`.
 
-- `schemas.ts` owns serializable input, result, trigger, and run contracts.
+- `schemas.ts` owns serializable input, result, trigger, and run contracts
+  using Effect Schema.
 - `workflow.ts` owns the Vercel `"use workflow"` and `"use step"` functions.
 - `service.ts` owns the starter API that calls `workflow/api` through the
   package-local `WorkflowRuntime` service.
@@ -30,6 +31,8 @@ Use this split:
 
 - Starting a workflow run is real IO. Keep that dependency in
   `packages/workflows/src/runtime.ts` as `WorkflowRuntime`.
+- Workflow input, result, and run contracts should use Effect Schema and the
+  shared helpers in `packages/workflows/src/schemas.ts`.
 - Pure step logic does not get a service or layer. Keep it as named
   `Effect.fn` programs in `workflow.ts`.
 - Real workflow step IO gets a module-local `dependencies.ts` file with
@@ -96,6 +99,7 @@ understands the provider's idempotency and transient failures.
 The workflow generator should teach the minimum standard:
 
 - schemas
+- Effect Schema validation
 - workflow and step functions
 - Effect-backed step programs
 - starter service using `WorkflowRuntime`

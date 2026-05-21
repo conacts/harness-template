@@ -11,6 +11,7 @@ import {
   WorkflowRuntime,
   type WorkflowStarterRuntimeOptions,
 } from "../../runtime.js"
+import { parseWorkflowSchema } from "../../schemas.js"
 import {
   organizationDigestWorkflowInputSchema,
   organizationDigestWorkflowName,
@@ -72,7 +73,7 @@ const startOrganizationDigestProgram = Effect.fn("workflows.organizationDigest.s
 const parseOrganizationDigestInputEffect = Effect.fn("workflows.organizationDigest.parseInput")(
   function* (input: unknown) {
     return yield* Effect.try({
-      try: () => organizationDigestWorkflowInputSchema.parse(input),
+      try: () => parseWorkflowSchema(organizationDigestWorkflowInputSchema, input),
       catch: (cause) =>
         new WorkflowInputInvalidError({
           cause,
@@ -87,7 +88,7 @@ const parseOrganizationDigestInputEffect = Effect.fn("workflows.organizationDige
 const parseOrganizationDigestRunEffect = Effect.fn("workflows.organizationDigest.parseRun")(
   function* (input: unknown) {
     return yield* Effect.try({
-      try: () => organizationDigestWorkflowRunSchema.parse(input),
+      try: () => parseWorkflowSchema(organizationDigestWorkflowRunSchema, input),
       catch: (cause) =>
         new WorkflowResultInvalidError({
           cause,

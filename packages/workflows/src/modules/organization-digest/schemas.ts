@@ -1,32 +1,38 @@
-import { z } from "zod"
+import { Schema } from "effect"
+
+import { workflowIsoDateTimeStringSchema, workflowRunIdSchema } from "../../schemas.js"
 
 export const organizationDigestWorkflowName = "organization-digest"
 
-export const organizationDigestWorkflowTriggerSchema = z.enum(["cron", "manual"])
+export const organizationDigestWorkflowTriggerSchema = Schema.Literals(["cron", "manual"])
 
-export const organizationDigestWorkflowInputSchema = z.object({
-  requestedAt: z.iso.datetime(),
+export const organizationDigestWorkflowInputSchema = Schema.Struct({
+  requestedAt: workflowIsoDateTimeStringSchema,
   trigger: organizationDigestWorkflowTriggerSchema,
 })
 
-export const organizationDigestWorkflowResultSchema = z.object({
-  digestId: z.string().min(1).nullable(),
-  organizationsScanned: z.number().int().nonnegative(),
-  status: z.literal("completed"),
+export const organizationDigestWorkflowResultSchema = Schema.Struct({
+  digestId: Schema.NullOr(Schema.NonEmptyString),
+  organizationsScanned: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  status: Schema.Literal("completed"),
 })
 
-export const organizationDigestWorkflowRunSchema = z.object({
-  runId: z.string().min(1),
+export const organizationDigestWorkflowRunSchema = Schema.Struct({
+  runId: workflowRunIdSchema,
 })
 
-export type OrganizationDigestWorkflowTrigger = z.infer<
+export type OrganizationDigestWorkflowTrigger = Schema.Schema.Type<
   typeof organizationDigestWorkflowTriggerSchema
 >
 
-export type OrganizationDigestWorkflowInput = z.infer<typeof organizationDigestWorkflowInputSchema>
+export type OrganizationDigestWorkflowInput = Schema.Schema.Type<
+  typeof organizationDigestWorkflowInputSchema
+>
 
-export type OrganizationDigestWorkflowResult = z.infer<
+export type OrganizationDigestWorkflowResult = Schema.Schema.Type<
   typeof organizationDigestWorkflowResultSchema
 >
 
-export type OrganizationDigestWorkflowRun = z.infer<typeof organizationDigestWorkflowRunSchema>
+export type OrganizationDigestWorkflowRun = Schema.Schema.Type<
+  typeof organizationDigestWorkflowRunSchema
+>

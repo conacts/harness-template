@@ -35,8 +35,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
     "effect": "4.0.0-beta.69",
-    "workflow": "4.2.4",
-    "zod": "^4.4.3"
+    "workflow": "4.2.4"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.0-beta.69",

@@ -5,6 +5,7 @@ import {
   WorkflowInputInvalidError,
   WorkflowResultInvalidError,
 } from "../../errors.js"
+import { parseWorkflowSchema } from "../../schemas.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
   {{ workflowCamelName }}WorkflowName,
@@ -69,7 +70,7 @@ const parse{{ workflowPascalName }}WorkflowInputEffect = Effect.fn(
   "workflows.{{ workflowCamelName }}.workflow.parseInput"
 )(function* (input: unknown) {
   return yield* Effect.try({
-    try: () => {{ workflowCamelName }}WorkflowInputSchema.parse(input),
+    try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowInputSchema, input),
     catch: (cause) =>
       new WorkflowInputInvalidError({
         cause,
@@ -84,7 +85,7 @@ const parse{{ workflowPascalName }}WorkflowResultEffect = Effect.fn(
   "workflows.{{ workflowCamelName }}.workflow.parseResult"
 )(function* (input: unknown) {
   return yield* Effect.try({
-    try: () => {{ workflowCamelName }}WorkflowResultSchema.parse(input),
+    try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowResultSchema, input),
     catch: (cause) =>
       new WorkflowResultInvalidError({
         cause,

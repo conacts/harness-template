@@ -11,6 +11,7 @@ import {
   WorkflowRuntime,
   type WorkflowStarterRuntimeOptions,
 } from "../../runtime.js"
+import { parseWorkflowSchema } from "../../schemas.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
   {{ workflowCamelName }}WorkflowName,
@@ -72,7 +73,7 @@ const start{{ workflowPascalName }}Program = Effect.fn("workflows.{{ workflowCam
 const parse{{ workflowPascalName }}InputEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseInput")(
   function* (input: unknown) {
     return yield* Effect.try({
-      try: () => {{ workflowCamelName }}WorkflowInputSchema.parse(input),
+      try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowInputSchema, input),
       catch: (cause) =>
         new WorkflowInputInvalidError({
           cause,
@@ -87,7 +88,7 @@ const parse{{ workflowPascalName }}InputEffect = Effect.fn("workflows.{{ workflo
 const parse{{ workflowPascalName }}RunEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseRun")(
   function* (input: unknown) {
     return yield* Effect.try({
-      try: () => {{ workflowCamelName }}WorkflowRunSchema.parse(input),
+      try: () => parseWorkflowSchema({{ workflowCamelName }}WorkflowRunSchema, input),
       catch: (cause) =>
         new WorkflowResultInvalidError({
           cause,

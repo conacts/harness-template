@@ -1,5 +1,4 @@
 import { Schema } from "effect"
-import { ZodError } from "zod"
 
 export type WorkflowFailureKind = "fatal" | "retryable"
 
@@ -79,19 +78,20 @@ export type WorkflowError =
   | WorkflowStartError
 
 export function createWorkflowValidationIssues(cause: unknown): WorkflowValidationIssue[] {
-  if (cause instanceof ZodError) {
-    return cause.issues.map((issue) => ({
-      message: issue.message,
-      path: issue.path.map((path) => (typeof path === "symbol" ? path.toString() : path)),
-    }))
-  }
-
   return [
     {
-      message: cause instanceof Error ? cause.message : String(cause),
+      message: readValidationMessage(cause),
       path: [],
     },
   ]
+}
+
+function readValidationMessage(cause: unknown): string {
+  if (Schema.isSchemaError(cause)) {
+    return cause.message
+  }
+
+  return cause instanceof Error ? cause.message : String(cause)
 }
 
 export function classifyWorkflowStartFailureKind(cause: unknown): WorkflowFailureKind {

@@ -74,7 +74,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/typescript-config` | N/A | Shared config files. | No Effect target. |
 | `@repo/ui` | N/A | Presentation components. | Do not introduce Effect. |
 | `@repo/vitest-config` | N/A | Shared test config. | No Effect target. |
-| `@repo/workflows` | A- | Correct starter shape with schema-backed errors, a WorkflowRuntime service seam, and a documented dependency standard. | Add module-local dependency services only when real workflow step IO exists. |
+| `@repo/workflows` | A- | Correct starter shape with Effect Schema contracts, schema-backed errors, a WorkflowRuntime service seam, and a documented dependency standard. | Add module-local dependency services only when real workflow step IO exists. |
 
 ## Package Details
 
@@ -465,7 +465,7 @@ Targets:
 
 ### `@repo/workflows`
 
-Grade: `B+`
+Grade: `A-`
 
 Current depth: workflow starter and organization digest workflow steps expose
 Effect operations. The workflow itself runs Effect at Workflow SDK step
@@ -473,7 +473,8 @@ boundaries. Workflow startup now goes through a package-local `WorkflowRuntime`
 service, so tests and future modules can inject workflow-start behavior without
 mocking `workflow/api`. The workflow dependency standard now explicitly keeps
 generated modules free of module-local services/layers until step code owns real
-IO.
+IO. Workflow input, result, and run contracts now use Effect Schema instead of a
+second validation library.
 
 What looks right:
 
@@ -481,6 +482,7 @@ What looks right:
 - Effect is used inside workflow and starter steps rather than replacing the
   workflow framework.
 - Starter input/result validation errors are typed and schema-backed.
+- Workflow contracts use Effect Schema and shared workflow schema helpers.
 - Workflow start failures include retry/fatal classification.
 - Starter dependencies have a concrete `Context.Service`/`Layer` pattern.
 - The package has one shared starter-runtime provider instead of repeating the
