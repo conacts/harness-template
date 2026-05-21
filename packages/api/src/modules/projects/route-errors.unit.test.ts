@@ -1,4 +1,3 @@
-import { Result } from "better-result"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
@@ -13,7 +12,7 @@ import {
   ProjectUpdateEmptyError,
   type ProjectServiceError,
 } from "./errors.js"
-import { runProjectRouteEffect, toProjectApiError, unwrapProjectResult } from "./route-errors.js"
+import { runProjectRouteEffect, toProjectApiError } from "./route-errors.js"
 
 describe("project route errors", () => {
   it.each([
@@ -93,18 +92,6 @@ describe("project route errors", () => {
     expect(apiError.code).toBe(expected.code)
     expect(apiError.message).toBe(expected.message)
     expect(apiError.status).toBe(expected.status)
-  })
-
-  it("unwraps successful project service results", () => {
-    expect(unwrapProjectResult(Result.ok({ id: "project_123" }))).toEqual({
-      id: "project_123",
-    })
-  })
-
-  it("throws mapped API errors for failed project service results", () => {
-    expect(() =>
-      unwrapProjectResult(Result.err(new ProjectNotFoundError({ projectId: "project_123" })))
-    ).toThrow(ApiError)
   })
 
   it("rejects with mapped API errors when running project route effects", async () => {

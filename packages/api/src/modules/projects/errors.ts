@@ -1,10 +1,10 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
-export class ProjectNotFoundError extends TaggedError("ProjectNotFoundError")<{
-  message: string
-  projectId?: string
-}>() {
-  constructor(args: { projectId?: string } = {}) {
+export class ProjectNotFoundError extends Data.TaggedError("ProjectNotFoundError")<{
+  readonly message: string
+  readonly projectId?: string
+}> {
+  constructor(args: { readonly projectId?: string } = {}) {
     super({
       ...args,
       message: "Project not found.",
@@ -12,14 +12,17 @@ export class ProjectNotFoundError extends TaggedError("ProjectNotFoundError")<{
   }
 }
 
-export class ProjectOrganizationForbiddenError extends TaggedError(
+export class ProjectOrganizationForbiddenError extends Data.TaggedError(
   "ProjectOrganizationForbiddenError"
 )<{
-  actorOrganizationId: string | null
-  message: string
-  organizationId: string
-}>() {
-  constructor(args: { actorOrganizationId: string | null; organizationId: string }) {
+  readonly actorOrganizationId: string | null
+  readonly message: string
+  readonly organizationId: string
+}> {
+  constructor(args: {
+    readonly actorOrganizationId: string | null
+    readonly organizationId: string
+  }) {
     super({
       ...args,
       message:
@@ -28,11 +31,11 @@ export class ProjectOrganizationForbiddenError extends TaggedError(
   }
 }
 
-export class ProjectOrganizationRequiredError extends TaggedError(
+export class ProjectOrganizationRequiredError extends Data.TaggedError(
   "ProjectOrganizationRequiredError"
 )<{
-  message: string
-}>() {
+  readonly message: string
+}> {
   constructor() {
     super({
       message: "Project routes require an organization-scoped API key.",
@@ -40,9 +43,9 @@ export class ProjectOrganizationRequiredError extends TaggedError(
   }
 }
 
-export class ProjectUpdateEmptyError extends TaggedError("ProjectUpdateEmptyError")<{
-  message: string
-}>() {
+export class ProjectUpdateEmptyError extends Data.TaggedError("ProjectUpdateEmptyError")<{
+  readonly message: string
+}> {
   constructor() {
     super({
       message: "At least one project field must be provided.",
@@ -50,12 +53,12 @@ export class ProjectUpdateEmptyError extends TaggedError("ProjectUpdateEmptyErro
   }
 }
 
-export class ProjectRepositoryError extends TaggedError("ProjectRepositoryError")<{
-  cause: unknown
-  message: string
-  operation: string
-}>() {
-  constructor(args: { cause: unknown; operation: string }) {
+export class ProjectRepositoryError extends Data.TaggedError("ProjectRepositoryError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly operation: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
       message: `Project repository operation failed: ${args.operation}.`,
@@ -63,11 +66,11 @@ export class ProjectRepositoryError extends TaggedError("ProjectRepositoryError"
   }
 }
 
-export class ProjectEventPublishError extends TaggedError("ProjectEventPublishError")<{
-  cause: unknown
-  message: string
-}>() {
-  constructor(args: { cause: unknown }) {
+export class ProjectEventPublishError extends Data.TaggedError("ProjectEventPublishError")<{
+  readonly cause: unknown
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown }) {
     super({
       ...args,
       message: "Project event publishing failed.",

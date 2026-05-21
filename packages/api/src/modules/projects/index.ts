@@ -44,7 +44,6 @@ export type { ProjectCreatedEventInput, ProjectEvents } from "./events.js"
 export type {
   CreateProjectsServiceOptions,
   ProjectServiceEffect,
-  ProjectServiceResult,
   ProjectsService,
 } from "./service.js"
 export type {

@@ -1,5 +1,4 @@
 import type { ApiActorContext } from "@repo/auth"
-import { Result, type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import {
@@ -25,55 +24,34 @@ import type {
   UpdateProjectRequest,
 } from "./schemas.js"
 
-export type ProjectServiceResult<T> = ResultType<T, ProjectServiceError>
 export type ProjectServiceEffect<T> = Effect.Effect<T, ProjectServiceError>
 
 export type ProjectsService = {
-  createProject: (
-    actor: ApiActorContext,
-    input: CreateProjectRequest
-  ) => Promise<ProjectServiceResult<ProjectResponse>>
-  createProjectEffect: (
+  readonly createProjectEffect: (
     actor: ApiActorContext,
     input: CreateProjectRequest
   ) => ProjectServiceEffect<ProjectResponse>
-  deleteProject: (
+  readonly deleteProjectEffect: (
     actor: ApiActorContext,
-    input: { projectId: string }
-  ) => Promise<ProjectServiceResult<{ deleted: true; projectId: string }>>
-  deleteProjectEffect: (
+    input: { readonly projectId: string }
+  ) => ProjectServiceEffect<{ readonly deleted: true; readonly projectId: string }>
+  readonly getProjectEffect: (
     actor: ApiActorContext,
-    input: { projectId: string }
-  ) => ProjectServiceEffect<{ deleted: true; projectId: string }>
-  getProject: (
-    actor: ApiActorContext,
-    input: { projectId: string }
-  ) => Promise<ProjectServiceResult<ProjectResponse>>
-  getProjectEffect: (
-    actor: ApiActorContext,
-    input: { projectId: string }
+    input: { readonly projectId: string }
   ) => ProjectServiceEffect<ProjectResponse>
-  listProjects: (
+  readonly listProjectsEffect: (
     actor: ApiActorContext,
     input: ProjectListQuery
-  ) => Promise<ProjectServiceResult<{ projects: ProjectResponse[]; total: number }>>
-  listProjectsEffect: (
+  ) => ProjectServiceEffect<{ readonly projects: ProjectResponse[]; readonly total: number }>
+  readonly updateProjectEffect: (
     actor: ApiActorContext,
-    input: ProjectListQuery
-  ) => ProjectServiceEffect<{ projects: ProjectResponse[]; total: number }>
-  updateProject: (
-    actor: ApiActorContext,
-    input: { projectId: string; values: UpdateProjectRequest }
-  ) => Promise<ProjectServiceResult<ProjectResponse>>
-  updateProjectEffect: (
-    actor: ApiActorContext,
-    input: { projectId: string; values: UpdateProjectRequest }
+    input: { readonly projectId: string; readonly values: UpdateProjectRequest }
   ) => ProjectServiceEffect<ProjectResponse>
 }
 
 export type CreateProjectsServiceOptions = {
-  events?: ProjectEvents
-  getRepository?: () => Promise<ProjectRepository> | ProjectRepository
+  readonly events?: ProjectEvents
+  readonly getRepository?: () => Promise<ProjectRepository> | ProjectRepository
 }
 
 export function createProjectsService(options: CreateProjectsServiceOptions = {}): ProjectsService {
@@ -116,7 +94,7 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
   })
   const deleteProjectEffect = Effect.fn("api.projects.service.delete")(function* (
     actor: ApiActorContext,
-    input: { projectId: string }
+    input: { readonly projectId: string }
   ) {
     const organizationId = yield* requireOrganizationActorEffect(actor)
     const repository = yield* resolveRepositoryEffect()
@@ -129,16 +107,16 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
       return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
     }
 
-    const result: { deleted: true; projectId: string } = {
+    const result = {
       deleted: true,
       projectId: input.projectId,
-    }
+    } satisfies { readonly deleted: true; readonly projectId: string }
 
     return result
   })
   const getProjectEffect = Effect.fn("api.projects.service.get")(function* (
     actor: ApiActorContext,
-    input: { projectId: string }
+    input: { readonly projectId: string }
   ) {
     const organizationId = yield* requireOrganizationActorEffect(actor)
     const repository = yield* resolveRepositoryEffect()
@@ -173,7 +151,7 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
   })
   const updateProjectEffect = Effect.fn("api.projects.service.update")(function* (
     actor: ApiActorContext,
-    input: { projectId: string; values: UpdateProjectRequest }
+    input: { readonly projectId: string; readonly values: UpdateProjectRequest }
   ) {
     yield* assertProjectUpdateValuesEffect(input.values)
 
@@ -196,28 +174,12 @@ export function createProjectsService(options: CreateProjectsServiceOptions = {}
   })
 
   return {
-    createProject: (actor, input) => runProjectServiceResult(createProjectEffect(actor, input)),
     createProjectEffect,
-    deleteProject: (actor, input) => runProjectServiceResult(deleteProjectEffect(actor, input)),
     deleteProjectEffect,
-    getProject: (actor, input) => runProjectServiceResult(getProjectEffect(actor, input)),
     getProjectEffect,
-    listProjects: (actor, input) => runProjectServiceResult(listProjectsEffect(actor, input)),
     listProjectsEffect,
-    updateProject: (actor, input) => runProjectServiceResult(updateProjectEffect(actor, input)),
     updateProjectEffect,
   }
-}
-
-function runProjectServiceResult<T>(
-  effect: ProjectServiceEffect<T>
-): Promise<ProjectServiceResult<T>> {
-  return Effect.runPromise(
-    Effect.match(effect, {
-      onFailure: (error): ProjectServiceResult<T> => Result.err(error),
-      onSuccess: (value): ProjectServiceResult<T> => Result.ok(value),
-    })
-  )
 }
 
 const assertProjectUpdateValuesEffect = Effect.fn("api.projects.service.assertUpdateValues")(
