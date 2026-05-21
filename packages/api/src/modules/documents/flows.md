@@ -1,0 +1,99 @@
+# Documents API Flows
+
+This file documents the transport-level flows owned by the documents API
+adapter. Durable document behavior lives in `packages/documents`.
+
+## Create Document
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Route as "documents route"
+  participant Service as "documents API service"
+  participant Docs as "packages/documents"
+  participant Repo as "documents repository"
+  participant DB as "Postgres"
+  participant Audit as "packages/audit"
+
+  Client->>Route: "POST /documents"
+  Route->>Route: "require x-api-key with organization:write"
+  Route->>Service: "createDocumentEffect(actor, body)"
+  Service->>Service: "assert organization access"
+  Service->>Docs: "createDocumentEffect"
+  Docs->>Repo: "createDocumentEffect"
+  Repo->>DB: "insert document"
+  DB-->>Repo: "document row"
+  Repo-->>Docs: "document record"
+  Docs->>Audit: "record document.created"
+  Audit->>DB: "insert audit_event"
+  DB-->>Audit: "audit row"
+  Audit-->>Docs: "audit event"
+  Docs-->>Service: "document record"
+  Service-->>Route: "document response"
+  Route-->>Client: "201 JSON"
+```
+
+## Parse Pasted Text
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Route as "documents route"
+  participant Service as "documents API service"
+  participant Docs as "packages/documents"
+  participant Parser as "plain text parser"
+  participant DB as "Postgres"
+  participant Audit as "packages/audit"
+
+  Client->>Route: "POST /documents/versions/{id}/parse/text"
+  Route->>Route: "require x-api-key with organization:write"
+  Route->>Service: "parseTextVersionEffect(actor, params, body)"
+  Service->>Service: "assert organization access"
+  Service->>Docs: "getDocumentVersionEffect"
+  Docs->>DB: "select document_version"
+  DB-->>Docs: "version row"
+  Docs-->>Service: "version record"
+  Service->>Service: "verify submitted text checksum"
+  Service->>Docs: "startParseRunEffect"
+  Docs->>DB: "insert document_parse_run"
+  Docs->>Audit: "record document.parse.started"
+  Audit->>DB: "insert audit_event"
+  Service->>Parser: "parseEffect(contentText)"
+  Parser-->>Service: "chunks + source spans"
+  Service->>Docs: "completeParseRunEffect"
+  Docs->>DB: "insert chunks and source spans"
+  Docs->>DB: "update parse_run completed"
+  Docs->>Audit: "record document.parse.completed"
+  Audit->>DB: "insert audit_event"
+  Docs-->>Service: "completed parse result"
+  Service-->>Route: "parse response"
+  Route-->>Client: "200 JSON"
+```
+
+## Parser Failure
+
+```mermaid
+sequenceDiagram
+  participant Service as "documents API service"
+  participant Docs as "packages/documents"
+  participant Parser as "plain text parser"
+  participant DB as "Postgres"
+  participant Audit as "packages/audit"
+
+  Service->>Docs: "startParseRunEffect"
+  Docs->>DB: "insert running parse_run"
+  Docs->>Audit: "record document.parse.started"
+  Service->>Parser: "parseEffect(contentText)"
+  Parser-->>Service: "typed parser failure"
+  Service->>Docs: "failParseRunEffect"
+  Docs->>DB: "update parse_run failed"
+  Docs->>Audit: "record document.parse.failed"
+  Service-->>Service: "return original parser failure"
+```
+
+## Current Transaction Boundary
+
+Domain writes and audit writes are fail-loud but not currently wrapped in one
+database transaction. A required audit failure fails the service call, but a
+previous document row may already exist. This is acceptable for the current
+template slice; see `packages/documents/TODO.md` before changing this behavior.

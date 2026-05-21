@@ -46,6 +46,9 @@ Lifecycle methods emit audit events through `@repo/audit`. Inject
 `getAuditService` in tests or specialized runtimes; the default service uses the
 standard audit package wiring.
 
+Audit is fail-loud but not currently transactional with document writes. See
+`TODO.md` before changing that boundary.
+
 Document versions store source metadata, not raw content. Text callers should
 store or resend raw text at the adapter boundary and use checksums to prove the
 text being parsed still matches the durable version record.

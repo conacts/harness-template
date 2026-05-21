@@ -1,0 +1,179 @@
+# Feature Decision Guide
+
+Use this guide before adding a new feature, package, module, provider, route,
+workflow, or generator. The goal is not to make every answer mechanical. The
+goal is to ask the right questions before code lands in the wrong place.
+
+## First Question
+
+What kind of change is this?
+
+- **Provider plumbing**: SDK clients, env contracts, constants, or adapters for
+  a third-party service.
+- **Durable primitive**: reusable product state such as audit, documents,
+  storage objects, AI generations, evidence, evals, or exports.
+- **App-owned domain**: product-specific behavior that belongs to this API but
+  is not reusable enough to become a template primitive yet.
+- **Transport adapter**: HTTP routes, CLI commands, cron triggers, queue
+  consumers, or workflow starters around existing behavior.
+- **Runtime harness behavior**: worktree setup, local env, DB provisioning,
+  portless URLs, Codex MCP setup, browser profiles, or diagnostics.
+
+If the feature does not fit one of those buckets, stop and name the boundary
+before implementing it.
+
+## Ownership Questions
+
+### Does It Own Durable State?
+
+If yes, identify the lifecycle records before writing code. Durable state
+usually needs:
+
+- database schema and migrations;
+- an Effect-backed service;
+- a repository boundary;
+- typed package errors;
+- audit events for product-visible transitions;
+- testing helpers under `src/testing`;
+- package or module docs.
+
+If no, keep it thinner. Provider shell packages should not grow fake services
+until they own real operations.
+
+### Is It Reusable Across Products?
+
+If yes, prefer a `packages/*` workspace. Good examples are `packages/audit`,
+`packages/documents`, `packages/storage`, `packages/queues`, and future
+`packages/ai`, `packages/evidence`, `packages/evals`, or `packages/exports`.
+
+If no, prefer an app-owned API module under `packages/api/src/modules/*`.
+Product-specific package extraction can happen later if the module becomes a
+real reusable primitive.
+
+### Does an Existing Package Already Own the Lifecycle?
+
+If yes, compose that package instead of duplicating its persistence.
+
+Examples:
+
+- identity/auth policy belongs in `packages/auth`;
+- document/version/chunk/source-span behavior belongs in `packages/documents`;
+- audit history belongs in `packages/audit`;
+- storage object metadata and Blob provider behavior belongs in
+  `packages/storage`;
+- queue topics, publishing, and consuming helpers belong in `packages/queues`.
+
+API modules should adapt these packages. They should not reimplement their
+repositories.
+
+### Is This an API Adapter or a Domain?
+
+Routes should parse input, attach auth context, run an Effect service, map
+typed errors, and serialize output. They should not own provider SDK calls,
+database queries, or long workflows unless the module is intentionally still an
+app-owned domain.
+
+If a route starts coordinating multiple durable packages, strongly consider
+creating a package-level service or module-local service that names that use
+case.
+
+### Does It Need Audit?
+
+Use audit for product-visible lifecycle history, not for every internal read.
+Create a package-local or module-local `audit.ts` when the owner emits more
+than trivial one-off audit events.
+
+Audit should be fail-loud when it is part of the product contract. Do not make
+required audit writes best-effort unless a repo doc explains why the behavior
+is intentionally lossy.
+
+### Does It Need a Flow Diagram?
+
+Add a module-local `flows.md` when a module coordinates multiple packages,
+provider calls, audit events, queues, workflows, or state transitions. Keep the
+diagram near the code it explains.
+
+Good homes:
+
+- `packages/api/src/modules/<module>/flows.md` for HTTP adapter flows;
+- `packages/<package>/flows.md` for package-internal lifecycle flows;
+- `packages/workflows/src/modules/<workflow>/flows.md` for durable workflow
+  step flows.
+
+Do not add flow files for simple CRUD unless the diagram clarifies a real
+boundary.
+
+## Organization vs Project
+
+Use these words consistently:
+
+- **Organization**: tenant, auth, membership, permission, audit, and billing
+  boundary. Organizations come from Better Auth and scope most durable product
+  data.
+- **Project**: app-owned work container inside an organization. A project is
+  not an auth tenant. It is a product resource that groups work.
+
+Prefer `organizationId` for ownership and authorization. Prefer `projectId`
+only when the feature is genuinely scoped to a project within an organization.
+
+If a future product needs a more generic work container than `project`, consider
+renaming the example domain to `workspace`. Do not blur `organization` and
+`project` to avoid the migration.
+
+## Generator Questions
+
+Use generators when they encode the current standard:
+
+- `pnpm gen package` for reusable packages that own behavior;
+- `pnpm gen api-module` for app-owned API modules;
+- `pnpm gen workflow-module` for workflow modules.
+
+If hand-written reference code has moved ahead of generator output, update the
+generator before using it for more work.
+
+## Decision Outcomes
+
+### Create or Extend a Package
+
+Choose this when the feature owns reusable durable behavior or provider-backed
+operations. The package should own service, errors, repository/provider
+boundary, tests, docs, and local `AGENTS.md`.
+
+### Create or Extend an API Module
+
+Choose this when the feature is app-owned product behavior or a thin HTTP
+adapter around a package. If the module only adapts a package, keep it thin and
+do not add duplicate persistence.
+
+### Create or Extend a Provider Package
+
+Choose this when the feature exposes third-party SDK setup, env validation, or
+remote operations. Keep it plain until it owns real IO with typed failures.
+
+### Create or Extend a Workflow Module
+
+Choose this when the work is durable, asynchronous, scheduled, or long-running.
+Workflow modules should keep step inputs/outputs explicit and should not hide
+product logic in cron handlers.
+
+### Create or Extend Harness Behavior
+
+Choose this only when the work changes how a developer, agent, or worktree
+operates. Harness behavior should be idempotent, inspectable, and isolated per
+worktree.
+
+## Before Opening the Editor
+
+Answer these questions in plain language:
+
+1. What is the lifecycle this feature owns?
+2. Which package or module owns that lifecycle today?
+3. Does this create durable state?
+4. Does it need an audit event?
+5. Does it need an API route, CLI command, queue consumer, cron trigger, or
+   workflow starter?
+6. Which generator should create or update the starting shape?
+7. What test proves the feature works at the right boundary?
+8. What document should change with the code?
+
+If the answers are unclear, write the boundary down before implementing.

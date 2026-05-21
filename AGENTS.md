@@ -15,38 +15,40 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    persistence, metadata redaction, or lifecycle history behavior.
 7. `docs/harness/documents.md` before changing document, version, parse-run,
    chunk, source-span, or parser behavior.
-8. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+8. `docs/harness/feature-decision-guide.md` before deciding where a new
+   feature, module, provider, workflow, or package belongs.
+9. `docs/harness/architecture.md` for package layout, typed-core boundaries,
    error handling, and generator expectations.
-9. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+10. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-10. `docs/harness/cli.md` before changing CLI commands or output contracts.
-11. `docs/harness/api.md` before changing API route, service, repository, or CLI
+11. `docs/harness/cli.md` before changing CLI commands or output contracts.
+12. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-12. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+13. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-13. `docs/harness/testing.md` before adding or changing tests.
-14. `docs/harness/environment.md` before adding environment variables.
-15. `docs/harness/email.md` before changing email templates or delivery code.
-16. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+14. `docs/harness/testing.md` before adding or changing tests.
+15. `docs/harness/environment.md` before adding environment variables.
+16. `docs/harness/email.md` before changing email templates or delivery code.
+17. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-17. `docs/harness/storage.md` before changing storage object metadata,
+18. `docs/harness/storage.md` before changing storage object metadata,
     lifecycle, ownership, or Blob-backed storage behavior.
-18. `docs/harness/provider-services.md` before adding provider-backed local
+19. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-19. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+20. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-20. `packages/feature-flags/README.md` before changing Vercel Flags,
+21. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-21. `packages/observability/README.md` before adding custom observability code.
-22. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-23. `docs/harness/workflows.md` before changing workflow modules, workflow
+22. `packages/observability/README.md` before adding custom observability code.
+23. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+24. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-24. `docs/harness/agent-automation.md` before changing cron, workflow, or
+25. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-25. `docs/harness/deployment.md` before changing Vercel deployment, project
+26. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-26. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-27. `docs/harness/effect.md` before introducing or migrating Effect-based
+27. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+28. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -159,6 +161,13 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Keep durable document, version, parse-run, chunk, and source-span behavior
   inside `packages/documents`. Product packages should compose documents rather
   than encode document persistence themselves.
+- Use `organization` for tenant, auth, membership, permission, audit, and
+  billing boundaries. Use `project` for an app-owned work container inside an
+  organization; do not blur the two concepts.
+- Add module-local `flows.md` Mermaid diagrams when a module coordinates
+  multiple packages, provider calls, audit events, queues, workflows, or state
+  transitions. Do not add flow files for simple CRUD unless the diagram
+  clarifies a real boundary.
 - Keep domain and package-specific errors co-located with their owner. API wire
   errors live in `packages/api`; package errors belong in that package's
   `src/errors.ts` or the relevant `src/modules/*/errors.ts`. Do not create a

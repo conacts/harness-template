@@ -6,6 +6,8 @@ This module is the HTTP adapter for `packages/documents`.
 
 - Read `docs/harness/documents.md` and `docs/harness/api.md` before changing
   these routes.
+- Update `flows.md` when changing document lifecycle ordering, audit behavior,
+  parser orchestration, or package coordination.
 - Keep route handlers thin: validate transport input, attach API-key actor
   context, run the documents API service Effect, and return JSON.
 - Keep organization authorization at the API boundary. The requested
