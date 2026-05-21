@@ -1,8 +1,8 @@
 # Deployment Runbook
 
 This repository is designed for local worktree isolation first and Vercel
-deployment second. Local agent work should keep using `pnpm runtime:setup` and
-the machine-local Postgres harness. Vercel projects own Preview and Production
+deployment second. Local agent work should keep using `pnpm setup` and the
+machine-local Postgres harness. Vercel projects own Preview and Production
 provider configuration.
 
 Use [`../production-checklist.md`](../production-checklist.md) before launch to
@@ -70,6 +70,12 @@ Vercel team role has Remote Cache Artifact write access or configure the correct
 Push the repository to GitHub first, then connect the GitHub repository to the
 two Vercel projects in the Vercel dashboard. The local `.vercel/` folders are
 ignored and should not be committed.
+
+The tracked GitHub Actions workflow runs `pnpm verify` on pushes to `main` and
+pull requests. It starts a local Postgres service, sets a deterministic
+`HARNESS_WORKSPACE`, and relies on the same `pnpm db:setup` path used by local
+developers. Do not add CI-only database setup that bypasses the harness
+contract.
 
 ## Local Links
 

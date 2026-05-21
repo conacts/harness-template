@@ -5,23 +5,29 @@ database client.
 
 ## Commands
 
-Run `pnpm runtime:setup` before database commands so the current worktree has a
-resolved `DATABASE_URL`.
+Run `pnpm setup` before database commands so the current worktree has a resolved
+`DATABASE_URL`.
 
 ```bash
+pnpm db:setup
 pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 ```
+
+`pnpm db:setup` is idempotent. It runs `pnpm setup`, creates the current
+worktree database on the configured local Postgres server if it is missing, and
+applies Drizzle migrations. It refuses remote Postgres hosts because worktree
+database provisioning is local-only.
 
 `pnpm dev` starts the API, web app, React Email preview, and Drizzle Studio
 through d3k, Turbo, and portless. `pnpm dev:services` starts the same services
 without the d3k wrapper. These commands load
 `.harness/local/resolved.env` and fail loudly when that file is missing.
 
-Use `pnpm runtime:doctor` to check whether the selected Postgres server,
-derived worktree database, and Drizzle migration state are ready. The harness
-does not discover or choose a Postgres port for the developer.
+Use `pnpm run doctor` to check whether the selected Postgres server, derived
+worktree database, and Drizzle migration state are ready. The harness does not
+discover or choose a Postgres port for the developer.
 
 `packages/db/src/env.ts` owns the database environment contract through T3 Env.
 Database scripts should import that file instead of reading `process.env`

@@ -26,6 +26,9 @@ export type HarnessContext = {
     workspaceEnv: string
     workspaceJson: string
   }
+  postgres: {
+    baseDatabaseUrl: string
+  }
   repoRoot: string
   resources: HarnessResources
   workspace: {
@@ -116,6 +119,9 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
         stateDir,
         workspaceEnv: path.join(stateDir, "workspace.env"),
         workspaceJson: path.join(stateDir, "workspace.json"),
+      },
+      postgres: {
+        baseDatabaseUrl,
       },
       repoRoot,
       resources,

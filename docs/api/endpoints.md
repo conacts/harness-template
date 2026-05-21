@@ -1,7 +1,7 @@
 # API Endpoints
 
 Base URL: use `HARNESS_API_URL` from `.harness/local/resolved.env` after
-running `pnpm runtime:setup`.
+running `pnpm setup`.
 
 ## Authentication
 

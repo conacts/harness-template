@@ -228,9 +228,47 @@ export class HarnessPostgresError extends Data.TaggedError("HarnessPostgresError
   }
 }
 
+export class HarnessPostgresRemoteSetupUrlError extends Data.TaggedError(
+  "HarnessPostgresRemoteSetupUrlError"
+)<{
+  readonly host: string
+  readonly message: string
+}> {
+  constructor(args: { readonly host: string }) {
+    super({
+      ...args,
+      message: [
+        "Harness database setup is local-only.",
+        `Refusing to provision a database on host: ${args.host}`,
+        "Use a local Postgres server for per-worktree database provisioning.",
+      ].join("\n"),
+    })
+  }
+}
+
+export class HarnessPostgresSetupUrlInvalidError extends Data.TaggedError(
+  "HarnessPostgresSetupUrlInvalidError"
+)<{
+  readonly cause?: unknown
+  readonly databaseUrl: string
+  readonly message: string
+}> {
+  constructor(args: { readonly cause?: unknown; readonly databaseUrl: string }) {
+    super({
+      ...args,
+      message: "Harness database setup requires a valid postgres:// or postgresql:// URL.",
+    })
+  }
+}
+
 export type CodexSetupError = CodexExampleConfigMissingError | HarnessFileSystemError
 
 export type HarnessConfigError = HarnessConfigLoadError
+
+export type HarnessDatabaseSetupError =
+  | HarnessPostgresError
+  | HarnessPostgresRemoteSetupUrlError
+  | HarnessPostgresSetupUrlInvalidError
 
 export type HarnessSetupError = HarnessFileSystemError
 
@@ -255,6 +293,7 @@ export type HarnessCliError =
   | HarnessContextResolveError
   | CodexSetupError
   | HarnessDoctorError
+  | HarnessDatabaseSetupError
   | HarnessCommandError
   | HarnessRuntimeEnvError
   | HarnessSetupError

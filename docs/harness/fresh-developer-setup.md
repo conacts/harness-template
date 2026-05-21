@@ -85,13 +85,24 @@ Reference:
 Start local Postgres first, then derive this worktree's resources:
 
 ```bash
-pnpm runtime:setup
-pnpm runtime:doctor
+pnpm setup
+pnpm db:setup
+pnpm run doctor
 ```
 
-`pnpm runtime:setup` writes ignored files under `.harness/`, including the
-resolved env and workspace manifest for this checkout. The same worktree should
-derive the same names on repeated runs.
+`pnpm setup` writes ignored files under `.harness/`, including the resolved env
+and workspace manifest for this checkout. The same worktree should derive the
+same names on repeated runs.
+
+`pnpm db:setup` creates the derived local worktree database if it is missing and
+applies migrations. It is safe to run repeatedly and refuses remote Postgres
+hosts.
+
+`pnpm runtime:setup` and `pnpm runtime:doctor` are the lower-level harness
+aliases behind these canonical commands. Use `pnpm run doctor`, not
+`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
+not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
+needs raw JSON without pnpm script headers.
 
 The canonical local service URLs are portless HTTPS URLs:
 
@@ -184,16 +195,19 @@ pnpm test:unit
 pnpm test:int
 pnpm test:e2e
 pnpm openapi:check
+pnpm workspace:check
 ```
 
 Run the full confidence path before larger handoffs:
 
 ```bash
-pnpm ready
+pnpm verify
 ```
 
-`pnpm test` runs unit and integration tests. `pnpm test:e2e` is explicit
-because e2e tests may start or reuse live local services.
+`pnpm ready` remains an alias for `pnpm verify`. `pnpm test` runs unit and
+integration tests. `pnpm test:e2e` is explicit because e2e tests may start or
+reuse live local services. Use `pnpm verify:full` when a handoff should include
+API e2e coverage.
 
 Reference:
 
@@ -312,7 +326,7 @@ Only pull Production env when intentionally debugging a Production-only issue.
 
 ## Common Failure Paths
 
-- Missing `.harness/local/resolved.env`: run `pnpm runtime:setup`.
+- Missing `.harness/local/resolved.env`: run `pnpm setup`.
 - Postgres connection failure: confirm root `.env.local` has the correct
   `HARNESS_POSTGRES_URL` and the database server is running.
 - Portless certificate or port error: run `pnpm portless:proxy:start` from an

@@ -9,6 +9,8 @@ export { setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.j
 export type { CodexSetupEffect, CodexSetupOptions, CodexSetupResult } from "./codex-setup.js"
 export { resolveHarnessContext, resolveHarnessContextEffect } from "./context.js"
 export type { HarnessContext } from "./context.js"
+export { setupHarnessDatabase, setupHarnessDatabaseEffect } from "./database.js"
+export type { HarnessDatabaseSetupEffect, HarnessDatabaseSetupResult } from "./database.js"
 export {
   checkDrizzleMigrations,
   checkPostgresConnection,
@@ -90,6 +92,8 @@ export {
   HarnessFileSystemError,
   HarnessContextResolveError,
   HarnessPostgresError,
+  HarnessPostgresRemoteSetupUrlError,
+  HarnessPostgresSetupUrlInvalidError,
   HarnessProcessKillError,
   HarnessRuntimeEnvIncompleteError,
   HarnessRuntimeEnvInvalidError,
@@ -103,6 +107,7 @@ export type {
   CleanupDevProcessesError,
   HarnessConfigError,
   CodexSetupError,
+  HarnessDatabaseSetupError,
   HarnessDoctorError,
   HarnessCliError,
   HarnessRuntimeEnvError,

@@ -6,8 +6,10 @@ import { Effect } from "effect"
 
 import { setupCodexConfigEffect } from "../codex-setup.js"
 import { resolveHarnessContextEffect } from "../context.js"
+import { setupHarnessDatabaseEffect } from "../database.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReportEffect } from "../doctor.js"
+import { redactUrl } from "../env.js"
 import { HarnessUsageError, type HarnessCliError } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
@@ -37,6 +39,7 @@ function usage(): string {
       "Commands:",
       "  setup            Derive and write worktree runtime files",
       "  doctor           Print a redacted JSON harness readiness report",
+      "  db setup         Create the current worktree Postgres database if missing",
       "  cleanup-dev      Stop current worktree portless dev service processes",
       "  codex setup      Copy .codex.example/config.toml to .codex/config.toml",
       "  mcp postgres     Start the local-read-only Postgres MCP server",
@@ -62,6 +65,8 @@ export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
       return yield* runCodexEffect(options)
     case "doctor":
       return yield* runDoctorEffect(options)
+    case "db":
+      return yield* runDbEffect(options)
     case "exec":
       return yield* runExecEffect(options)
     case "mcp":
@@ -148,6 +153,30 @@ const runDoctorEffect = Effect.fn("harness.cli.doctor")(function* (options: Harn
   yield* writeStdout(options, `${JSON.stringify(report, null, 2)}\n`)
 
   return ok(report.ok ? 0 : 1)
+})
+
+const runDbEffect = Effect.fn("harness.cli.db")(function* (options: HarnessCliOptions) {
+  const subcommand = options.argv[1]
+
+  if (subcommand !== "setup") {
+    return yield* usageError("Usage: pnpm harness db setup\n")
+  }
+
+  const context = yield* resolveContextEffect({
+    options,
+  })
+  const result = yield* provideHarnessPlatform(setupHarnessDatabaseEffect(context))
+
+  yield* writeStdout(
+    options,
+    [
+      result.created ? "Created worktree database." : "Worktree database already exists.",
+      `Database: ${result.databaseName}`,
+      `URL: ${redactUrl(result.databaseUrl)}`,
+    ].join("\n") + "\n"
+  )
+
+  return ok()
 })
 
 const runCleanupDevEffect = Effect.fn("harness.cli.cleanupDev")(function* (

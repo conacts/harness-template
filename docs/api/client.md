@@ -7,7 +7,7 @@ clients, and `apps/cli`.
 
 - Read the API origin from `HARNESS_API_URL`.
 - Prefer the value in `.harness/local/resolved.env` after
-  `pnpm runtime:setup`.
+  `pnpm setup`.
 - Treat non-2xx responses as command failures.
 - Preserve the API error body in CLI output so validation and domain failures
   remain visible.
@@ -70,7 +70,7 @@ Check committed generated files are current:
 pnpm openapi:check
 ```
 
-`pnpm ready` includes `pnpm openapi:check` so drift fails before broader
+`pnpm verify` includes `pnpm openapi:check` so drift fails before broader
 verification.
 
 Runtime clients should stay small and explicit. `apps/cli` uses the generated

@@ -98,3 +98,41 @@ persistence.
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it
 before the old style spreads into new packages.
+
+## Workspace Command Contract
+
+Run `pnpm workspace:check` after changing package scripts, Turbo tasks, or
+generators. The check keeps the command surface deterministic without forcing
+fake scripts into thin workspaces:
+
+- every app and package must expose `clean`, `format`, and `format:check`;
+- workspaces with `tsconfig.json` must expose `typecheck`;
+- workspaces with `tsconfig.build.json` must expose `build`;
+- workspaces with Vitest configs or test files must expose the standard test
+  scripts;
+- `turbo.json` must define every shared workspace task the repo expects Turbo
+  to orchestrate.
+
+Thin config/tooling workspaces may stay intentionally smaller when their files
+do not trigger those requirements.
+
+## Directory-Local Agent Rules
+
+Use nested `AGENTS.md` files for directories where a wrong change can easily
+violate the template's architecture. Keep them short and focused on local
+boundaries: what belongs there, what must stay elsewhere, and which commands
+prove the change.
+
+Current high-risk areas with local rules:
+
+- `apps/api` for the thin API runtime shell.
+- `apps/cli` for API-first operator commands.
+- `packages/api` for Hono app construction and domain modules.
+- `packages/auth` for Better Auth, API keys, and auth policy.
+- `packages/db` for schema, migrations, and DB testing helpers.
+- `packages/harness` for worktree runtime behavior.
+- `packages/queues` for Vercel Queues provider helpers.
+- `packages/workflows` for Vercel Workflow modules.
+
+When a new package becomes a durable boundary, add a local `AGENTS.md` in the
+same change that establishes the boundary.

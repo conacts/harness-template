@@ -37,6 +37,9 @@ The harness should make the right path obvious:
 
 ## Current Hardening Waves
 
+Use [`harness-quality.md`](./harness-quality.md) as the durable grading
+standard for these waves.
+
 1. Keep docs and generators aligned with the current golden-standard modules.
 2. Audit Effect adoption package by package so new code naturally follows the
    typed-core model.

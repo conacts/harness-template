@@ -55,3 +55,6 @@ npm-debug.log*
 # Throwaway reference clones and experiments
 /.repos/*
 !/.repos/README.md
+
+# Temporary planning notes distilled into durable docs before commit
+docs/threads/

@@ -114,7 +114,7 @@ missing credentials. Local harness defaults are acceptable only for credentials
 that are fake, deterministic, and scoped to the local dev process.
 
 Do not place generated harness variables in app `.env.example` files. Document
-that `pnpm runtime:setup` derives them.
+that `pnpm setup` derives them.
 
 ## Documentation Checklist
 

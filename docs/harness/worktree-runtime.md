@@ -34,29 +34,36 @@ agents should not invent competing generated env locations.
 ## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.
-- `pnpm runtime:setup`: derive resources and write generated runtime files.
-- `pnpm runtime:doctor`: emit redacted JSON for env, resource, Postgres
+- `pnpm setup`: derive resources and write generated runtime files.
+- `pnpm db:setup`: create the current worktree database if missing and apply
+  migrations against local Postgres.
+- `pnpm run doctor`: emit redacted JSON for env, resource, Postgres
   connectivity, app, browser, and auth readiness.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm start`: build, then start the API and web app on deterministic direct
   ports without d3k, portless, or Studio.
-- `pnpm ready`: run setup plus the default verification path.
+- `pnpm verify`: run database setup plus the default verification path.
+- `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
-Avoid `pnpm setup` and `pnpm doctor`; those names collide with common package
-manager or ecosystem expectations.
+`pnpm runtime:setup` and `pnpm runtime:doctor` remain lower-level harness
+aliases. Agent-facing docs should prefer `pnpm setup` and `pnpm run doctor`.
+Use `pnpm run doctor`, not `pnpm doctor`, because `pnpm doctor` is pnpm's own
+diagnostic command and does not invoke this repo's script. Use
+`pnpm --silent run doctor` when an agent needs raw JSON without pnpm script
+headers.
+`pnpm ready` remains an alias for `pnpm verify`.
 
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
-`pnpm runtime:doctor` is the first place to look when a worktree behaves
-strangely. It should fail loudly for missing or stale generated runtime files,
-invalid resolved env, unavailable required local tools, and unreachable
-Postgres or pending Drizzle migrations. Direct API, web, email, Studio ports,
-portless proxy state, current-worktree portless registrations, and canonical
-service URL reachability are reported as diagnostics so an agent can tell
-whether services are already listening without requiring dev servers to be
-running.
+`pnpm run doctor` is the first place to look when a worktree behaves strangely. It
+should fail loudly for missing or stale generated runtime files, invalid
+resolved env, unavailable required local tools, and unreachable Postgres or
+pending Drizzle migrations. Direct API, web, email, Studio ports, portless proxy
+state, current-worktree portless registrations, and canonical service URL
+reachability are reported as diagnostics so an agent can tell whether services
+are already listening without requiring dev servers to be running.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, React Email preview, and Studio

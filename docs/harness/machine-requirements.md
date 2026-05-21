@@ -18,6 +18,46 @@ tools automatically.
   Run `pnpm portless:proxy:start` from an interactive terminal if a headless
   agent shell cannot answer the sudo prompt.
 
+## Machine Baseline Image
+
+`Dockerfile.agent` is a buildable description of the expected agent shell
+toolchain. It is not the app runtime, not the primary local development path,
+and not a replacement for the worktree harness.
+
+Build it when you need to inspect or reproduce the baseline tools on a clean
+Linux image:
+
+```bash
+docker build -f Dockerfile.agent -t harness-template-agent .
+```
+
+Run it with the repository mounted when a disposable shell is useful:
+
+```bash
+docker run --rm -it -v "$PWD:/workspace" -w /workspace harness-template-agent
+```
+
+The image pins Node.js 24.15.0, pnpm 10.33.4 through Corepack, Codex CLI
+0.132.0, and Vercel CLI 54.2.0. It also includes Git, GitHub CLI, `psql`, and
+common native build tools.
+
+The image intentionally does not start Postgres, portless, d3k, browsers, or
+provider emulators. Use the normal host workflow for those:
+
+```bash
+pnpm setup
+pnpm db:setup
+pnpm run doctor
+pnpm dev
+```
+
+If you run repository commands from inside the container, point
+`HARNESS_POSTGRES_URL` at a reachable local Postgres server. On Docker Desktop
+that is usually `host.docker.internal`; on Linux it depends on the host network
+configuration. Browser, certificate-trust, and portless port `443` workflows
+are still expected to run on the host unless a specific task documents a
+container-compatible path.
+
 ## Expected Agent Tooling
 
 - Codex CLI (`npm i -g @openai/codex`) or another coding agent that can run

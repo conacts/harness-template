@@ -71,6 +71,7 @@ export type PostgresClientOptions = {
 
 export type PostgresQueryOptions = PostgresClientOptions & {
   readonly query: string
+  readonly values?: readonly unknown[]
 }
 
 export class HarnessFileSystem extends Context.Service<
@@ -427,6 +428,7 @@ const HarnessPostgresLive = Layer.succeed(HarnessPostgres)({
       operation: "query",
       query: options.query,
       timeoutMs: options.timeoutMs,
+      values: options.values,
     }),
 })
 
@@ -464,12 +466,19 @@ function queryPostgresEffect<Row extends QueryResultRow>(options: {
   readonly operation: string
   readonly query: string
   readonly timeoutMs?: number
+  readonly values?: readonly unknown[]
 }) {
   return Effect.scoped(
     Effect.gen(function* () {
       const client = yield* acquirePostgresClientEffect(options)
       const result = yield* Effect.tryPromise({
-        try: () => client.query<Row>(options.query),
+        try: () => {
+          const values = options.values ? [...options.values] : undefined
+
+          return values
+            ? client.query<Row>(options.query, values)
+            : client.query<Row>(options.query)
+        },
         catch: (cause) =>
           new HarnessPostgresError({
             cause,

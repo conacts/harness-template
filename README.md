@@ -41,9 +41,12 @@ debug in parallel without sharing mutable application state.
 - `lint-staged.config.mjs`: staged-file formatting configuration.
 - `.agents/skills`: repository-pinned agent skills.
 - `docs/harness`: harness standards, runtime expectations, and local machine
-  assumptions.
+  assumptions. Start with `docs/harness/harness-quality.md` when evaluating
+  whether the template is agent-ready.
 - `docs/production-checklist.md`: production launch checklist adapted from
   Vercel's guidance.
+- `Dockerfile.agent`: optional buildable machine baseline for agent shell
+  tooling. It documents expected tools and is not the app runtime.
 - `.repos`: gitignored reference clone and experiment area.
 
 ## Commands
@@ -52,6 +55,8 @@ debug in parallel without sharing mutable application state.
 pnpm install
 cp .env.example .env.local
 pnpm codex:setup
+pnpm setup
+pnpm run doctor
 pnpm cli health
 pnpm cli ready
 pnpm cli identity
@@ -65,6 +70,7 @@ pnpm build
 pnpm start
 pnpm d3k:errors
 pnpm d3k:logs
+pnpm db:setup
 pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
@@ -80,6 +86,9 @@ pnpm test
 pnpm test:e2e
 pnpm test:unit
 pnpm test:int
+pnpm workspace:check
+pnpm verify
+pnpm verify:full
 pnpm runtime:setup
 pnpm runtime:doctor
 pnpm vercel:link:api
@@ -102,21 +111,31 @@ files are private and ignored at every workspace level.
 The target local lifecycle is:
 
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
-2. `pnpm runtime:setup`: derive worktree-specific resources and write local
-   runtime files.
-3. `pnpm dev`: start one d3k supervisor that launches the API, web app, React
+2. `pnpm setup`: derive worktree-specific resources and write local runtime
+   files.
+3. `pnpm db:setup`: create the isolated local worktree database if missing and
+   apply migrations.
+4. `pnpm dev`: start one d3k supervisor that launches the API, web app, React
    Email preview, and Drizzle Studio behind harness-named portless URLs such as
    `https://web.<workspace>.localhost`.
-4. `pnpm dev:services`: start the same portless service set without the d3k
+5. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.
-5. `pnpm dev:cleanup`: stop current-worktree portless service processes after
+6. `pnpm dev:cleanup`: stop current-worktree portless service processes after
    an interrupted dev session.
-6. `pnpm runtime:doctor`: emit a redacted JSON report for env, resource,
-   Postgres, migration, portless, app, and browser-readiness checks.
-7. `pnpm ready`: compose setup plus verification into a one-command confidence
-   path.
+7. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
+   migration, portless, app, and browser-readiness checks.
+8. `pnpm verify`: compose workspace contract checks, database setup, and the
+   default verification path.
+9. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
+
+`pnpm runtime:setup` and `pnpm runtime:doctor` remain explicit lower-level
+aliases owned by `packages/harness`; prefer `pnpm setup` and `pnpm run doctor`
+in agent-facing docs and first-checkout flows. Use `pnpm run doctor`, not
+`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
+not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
+needs raw JSON without pnpm script headers.
 
 `pnpm start` builds the workspace, then starts only the API and web app in a
 production-style local run on deterministic direct loopback ports. It does not

@@ -29,11 +29,10 @@ worktree.
   `HARNESS_POSTGRES_URL` or an explicit `HARNESS_WORKSPACE` override.
   `packages/harness` enforces this boundary: root `.env.local` only loads the
   configured Postgres base URL key and workspace override key. Other root keys
-  are ignored and reported by `pnpm runtime:setup` and `pnpm runtime:doctor` by
-  name only.
+  are ignored and reported by `pnpm setup` and `pnpm run doctor` by name only.
 - Keep harness-only generated values out of `.env.example` files. Service URLs,
   ports, browser profile paths, and derived workspace names come from
-  `pnpm runtime:setup`.
+  `pnpm setup`.
 - Values that are generated locally but provider-owned in deployment, such as
   `DATABASE_URL`, may appear in the owning app example file with clear
   deployment-focused wording.

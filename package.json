@@ -14,6 +14,7 @@
     "d3k:logs:server": "d3k logs --type server -n 200",
     "db:generate": "pnpm harness exec pnpm --filter @repo/db db:generate",
     "db:migrate": "pnpm harness exec pnpm --filter @repo/db db:migrate",
+    "db:setup": "pnpm setup && pnpm harness db setup && pnpm db:migrate",
     "db:studio": "pnpm harness exec pnpm --filter @repo/db db:studio",
     "dev": "pnpm harness exec sh -c 'd3k --no-agent --no-tui --portless -t --command \"pnpm dev:services\" --profile-dir \"$HARNESS_BROWSER_PROFILE\"; status=$?; pnpm harness cleanup-dev; exit $status'",
     "dev:cleanup": "pnpm harness cleanup-dev",
@@ -35,9 +36,11 @@
     "portless:list": "portless list",
     "portless:proxy:start": "portless proxy start --https -p 443",
     "prepare": "node scripts/install-lefthook.mjs",
-    "ready": "pnpm runtime:setup && pnpm openapi:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
-    "runtime:doctor": "pnpm harness doctor",
+    "doctor": "pnpm --silent runtime:doctor",
+    "ready": "pnpm verify",
+    "runtime:doctor": "pnpm --silent harness doctor",
     "runtime:setup": "pnpm harness setup",
+    "setup": "pnpm runtime:setup",
     "start": "pnpm build && turbo start --filter=web --filter=api",
     "test": "turbo test",
     "test:e2e": "pnpm harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec turbo test:e2e'",
@@ -50,7 +53,10 @@
     "vercel:env:pull:api": "pnpm --dir apps/api exec vercel env pull .env.local --environment=development --yes",
     "vercel:env:pull:web": "pnpm --dir apps/web exec vercel env pull .env.local --environment=development --yes",
     "vercel:link:api": "pnpm --dir apps/api exec vercel link",
-    "vercel:link:web": "pnpm --dir apps/web exec vercel link"
+    "vercel:link:web": "pnpm --dir apps/web exec vercel link",
+    "verify": "pnpm workspace:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify:full": "pnpm verify && pnpm test:e2e",
+    "workspace:check": "node scripts/check-workspace-contract.mjs"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
