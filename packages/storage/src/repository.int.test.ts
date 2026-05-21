@@ -97,6 +97,75 @@ describe("Drizzle storage object repository", () => {
       )
     )
   )
+
+  it.effect("enforces storage object database checks", () =>
+    Effect.gen(function* () {
+      const runId = crypto.randomUUID().slice(0, 8)
+      const testOrganization = buildOrganization({
+        id: `org_storage_checks_${runId}`,
+        slug: `storage-checks-${runId}`,
+      })
+      const storageObjectId = `obj_storage_checks_${runId}`
+
+      createdOrganizationIds.push(testOrganization.id)
+
+      yield* Effect.tryPromise(() => dbClient.db.insert(organization).values(testOrganization))
+
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            dbClient.pool.query(
+              `
+                insert into storage_object (
+                  id,
+                  owner_type,
+                  owner_id,
+                  organization_id,
+                  provider,
+                  bucket,
+                  object_key,
+                  content_type,
+                  byte_size,
+                  status,
+                  visibility,
+                  purpose
+                )
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+              `,
+              [
+                storageObjectId,
+                "organization",
+                testOrganization.id,
+                testOrganization.id,
+                "unsupported_provider",
+                "default",
+                `orgs/${testOrganization.id}/exports/${storageObjectId}`,
+                "text/csv",
+                1024,
+                "pending",
+                "private",
+                "export",
+              ]
+            ),
+          catch: (cause) => cause,
+        })
+      )
+
+      assert.include(getErrorMessage(error), "storage_object_provider_check")
+    }).pipe(
+      Effect.ensuring(
+        Effect.promise(async () => {
+          await cleanupTestDatabaseResources(dbClient.pool, {
+            organizationIds: createdOrganizationIds,
+            storageObjectIds: createdStorageObjectIds,
+          })
+
+          createdOrganizationIds.length = 0
+          createdStorageObjectIds.length = 0
+        })
+      )
+    )
+  )
 })
 
 function createStorageObjectInput(
@@ -120,4 +189,8 @@ function createStorageObjectInput(
     purpose: "export",
     ...overrides,
   }
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

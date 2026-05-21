@@ -4,7 +4,7 @@
 
 The package has two responsibilities:
 
-1. expose the Vercel Blob client/env helpers needed to store bytes;
+1. expose typed Vercel Blob upload/delete helpers for byte storage;
 2. own the typed metadata contract for storage objects.
 
 Application domains should not write directly to Blob for ordinary product
@@ -72,23 +72,32 @@ The database stores lifecycle metadata in `storage_object`. Future audit events
 should record who transitioned an object and why; do not overload the object row
 with full audit history.
 
-## Provider Rules
+## Blob Writes
 
-Vercel Blob is the default provider. The current package intentionally starts
-with metadata lifecycle operations; raw Blob upload, delete, list, and signed
-URL helpers should be added only when a product flow needs them.
+Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
+uploads and deletes instead of importing `@vercel/blob` directly in product
+code.
 
-Before adding provider mutations:
+Blob writes must be boring and deterministic:
 
-- use deterministic object keys or content-addressed keys;
-- define overwrite semantics explicitly;
-- add typed provider failures that do not include Blob tokens or signed URLs;
-- add retries only for idempotent operations;
-- test credential failures, provider failures, and success paths.
+- object keys must come from reserved storage object metadata or an equivalent
+  deterministic/content-addressed key;
+- uploads pass `addRandomSuffix: false` and `allowOverwrite: false`;
+- provider failures are typed as `StorageBlobProviderError` and must not include
+  Blob tokens, signed URLs, or raw file contents;
+- retries should only be added around idempotent flows where duplicate attempts
+  cannot silently overwrite existing bytes;
+- deletes operate by object key and should be paired with a metadata lifecycle
+  transition.
+
+Signed URL, listing, and read helpers should be added only when a product flow
+needs them. Keep those helpers behind storage-owned typed errors.
 
 ## Database
 
-`packages/db` owns the `storage_object` table and migration. `packages/storage`
+`packages/db` owns the `storage_object` table and migration. The table includes
+database-level checks for storage enums, non-empty object keys/content types,
+non-negative byte sizes, and organization-owner consistency. `packages/storage`
 owns the repository and service that operate on that table.
 
 Application code should call `packages/storage` instead of writing

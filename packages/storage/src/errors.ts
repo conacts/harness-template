@@ -1,14 +1,20 @@
-import { Data } from "effect"
+import { Schema } from "effect"
 
-export class StorageObjectInputError extends Data.TaggedError("StorageObjectInputError")<{
-  readonly field: string
-  readonly message: string
-}> {}
+export class StorageObjectInputError extends Schema.TaggedErrorClass<StorageObjectInputError>()(
+  "StorageObjectInputError",
+  {
+    field: Schema.String,
+    message: Schema.String,
+  }
+) {}
 
-export class StorageObjectNotFoundError extends Data.TaggedError("StorageObjectNotFoundError")<{
-  readonly message: string
-  readonly storageObjectId: string
-}> {
+export class StorageObjectNotFoundError extends Schema.TaggedErrorClass<StorageObjectNotFoundError>()(
+  "StorageObjectNotFoundError",
+  {
+    message: Schema.String,
+    storageObjectId: Schema.String,
+  }
+) {
   constructor(args: { readonly storageObjectId: string }) {
     super({
       ...args,
@@ -17,11 +23,14 @@ export class StorageObjectNotFoundError extends Data.TaggedError("StorageObjectN
   }
 }
 
-export class StorageObjectRepositoryError extends Data.TaggedError("StorageObjectRepositoryError")<{
-  readonly cause: unknown
-  readonly message: string
-  readonly operation: string
-}> {
+export class StorageObjectRepositoryError extends Schema.TaggedErrorClass<StorageObjectRepositoryError>()(
+  "StorageObjectRepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
   constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
@@ -30,7 +39,41 @@ export class StorageObjectRepositoryError extends Data.TaggedError("StorageObjec
   }
 }
 
+export class StorageBlobKeyError extends Schema.TaggedErrorClass<StorageBlobKeyError>()(
+  "StorageBlobKeyError",
+  {
+    field: Schema.String,
+    message: Schema.String,
+    objectKey: Schema.String,
+  }
+) {}
+
+export class StorageBlobProviderError extends Schema.TaggedErrorClass<StorageBlobProviderError>()(
+  "StorageBlobProviderError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    objectKey: Schema.String,
+    operation: Schema.Literals(["uploadStorageObjectBlob", "deleteStorageObjectBlob"]),
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly objectKey: string
+    readonly operation: "uploadStorageObjectBlob" | "deleteStorageObjectBlob"
+  }) {
+    super({
+      ...args,
+      message: `Storage Blob provider operation failed: ${args.operation}.`,
+    })
+  }
+}
+
 export type StorageObjectError =
   | StorageObjectInputError
   | StorageObjectNotFoundError
   | StorageObjectRepositoryError
+
+export type StorageBlobError = StorageBlobKeyError | StorageBlobProviderError
+
+export type StorageError = StorageBlobError | StorageObjectError

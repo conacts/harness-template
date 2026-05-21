@@ -413,16 +413,18 @@ Targets:
 Grade: `B`
 
 Current depth: Effect-backed metadata lifecycle service, typed storage-object
-errors, Vercel Blob clients, and `BLOB_READ_WRITE_TOKEN` validation.
+and Blob provider errors, Vercel Blob upload/delete helpers, a Blob client
+subpath for future browser upload flows, and `BLOB_READ_WRITE_TOKEN`
+validation.
 
 Targets:
 
-- Keep `StorageService` focused on object metadata and lifecycle until real
-  Blob upload, delete, signed URL, or listing flows exist.
+- Keep `StorageService` focused on object metadata and lifecycle. Keep Blob
+  byte mutations in the separate storage Blob service.
 - Use typed storage errors and safe redaction. Never include blob tokens in
   failures.
 - Add retry policy only for idempotent operations.
-- Keep client re-exports pure until real behavior exists.
+- Add signed URL, read, or listing helpers only when a product flow needs them.
 
 ### `@repo/typescript-config`
 

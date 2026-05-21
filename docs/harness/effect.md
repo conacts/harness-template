@@ -424,7 +424,7 @@ co-located unless duplication proves a small shared primitive is necessary.
 | `packages/db` | Medium | Keep Drizzle. Consider Effect repositories after API services are Effect-backed. |
 | `packages/auth` | Medium | Keep Better Auth. Use Effect for supporting helpers only where typed failures improve clarity. |
 | `packages/payments`, `packages/email` | Medium, deferred | Useful once real provider operations exist. Do not wrap simple env/client exports. |
-| `packages/storage` | Medium | Owns Effect-backed storage-object metadata. Add provider Effect operations only when real Blob mutations exist. |
+| `packages/storage` | Medium | Owns Effect-backed storage-object metadata plus typed Blob upload/delete helpers. Add read, signed URL, or listing operations only when real flows need them. |
 | `packages/deployment` | Medium | Useful for URL/environment resolution if logic grows. |
 | `packages/analytics`, `packages/seo`, `packages/next-config`, `packages/ui` | Low | Keep mostly plain unless meaningful IO or failure handling is added. |
 | `apps/web`, `apps/email`, `apps/studio`, `apps/api` | Low to medium | Apps stay framework shells. Use Effect only behind package calls, not as the app framework. |

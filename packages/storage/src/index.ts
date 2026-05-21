@@ -1,10 +1,25 @@
-export * from "@vercel/blob"
 export {
+  StorageBlobKeyError,
+  StorageBlobProviderError,
   StorageObjectInputError,
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
+  type StorageBlobError,
+  type StorageError,
   type StorageObjectError,
 } from "./errors.js"
+export {
+  assertStorageObjectBlobKeyEffect,
+  createStorageBlobService,
+  createVercelBlobClient,
+  type CreateStorageBlobServiceOptions,
+  type DeleteStorageObjectBlobInput,
+  type StorageBlobBody,
+  type StorageBlobClient,
+  type StorageBlobService,
+  type StorageBlobServiceEffect,
+  type UploadStorageObjectBlobInput,
+} from "./blob.js"
 export {
   blobReadWriteTokenSchema,
   createStorageEnv,

@@ -84,6 +84,11 @@ service that reserve and transition storage-object lifecycle state. Domain
 packages should reference storage object IDs instead of writing provider object
 metadata directly.
 
+Storage metadata has database-level checks for owner/provider/status/visibility
+and purpose values, non-empty object keys and content types, non-negative byte
+sizes, and organization-owner consistency. Keep those constraints aligned with
+the storage package constants when adding lifecycle states or providers.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

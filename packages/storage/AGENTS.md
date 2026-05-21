@@ -10,7 +10,8 @@ helpers, and the managed storage-object metadata service.
 - Read `docs/harness/provider-services.md` before adding provider mutations or
   local storage services.
 - Keep Blob runtime values app-owned, usually in `apps/api`.
-- Keep raw Blob byte operations behind typed package helpers once they exist.
+- Keep raw Blob byte operations behind typed package helpers.
+- Use deterministic object keys and package-owned typed errors for Blob writes.
 - Use `StorageService` for metadata lifecycle operations instead of direct
   downstream writes to `storage_object`.
 
@@ -20,7 +21,9 @@ helpers, and the managed storage-object metadata service.
   required.
 - Do not parse documents, infer product semantics, or attach storage objects to
   product resources in this package.
-- Do not retry Blob writes without deterministic object keys, overwrite
+- Do not import `@vercel/blob` directly in product packages for ordinary
+  uploads or deletes.
+- Do not retry Blob writes without deterministic object keys, explicit overwrite
   semantics, or a content-addressed strategy.
 - Do not log Blob tokens, signed URLs, raw file contents, or sensitive object
   metadata.

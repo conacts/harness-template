@@ -29,6 +29,13 @@
       "when": 1779336429593,
       "tag": "0003_rainy_rawhide_kid",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1779337660616,
+      "tag": "0004_rainy_black_queen",
+      "breakpoints": true
     }
   ]
 }

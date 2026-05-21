@@ -1,0 +1,9 @@
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_owner_type_check" CHECK ("storage_object"."owner_type" in ('organization', 'user', 'system'));--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_provider_check" CHECK ("storage_object"."provider" in ('vercel_blob', 's3', 'local_fake'));--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_status_check" CHECK ("storage_object"."status" in ('pending', 'available', 'deleted', 'quarantined', 'failed'));--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_visibility_check" CHECK ("storage_object"."visibility" in ('private', 'organization', 'public_signed'));--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_purpose_check" CHECK ("storage_object"."purpose" in ('upload', 'document', 'export', 'eval_artifact', 'ai_artifact'));--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_byte_size_check" CHECK ("storage_object"."byte_size" >= 0);--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_content_type_check" CHECK (length(trim("storage_object"."content_type")) > 0);--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_object_key_check" CHECK (length(trim("storage_object"."object_key")) > 0);--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_organization_owner_check" CHECK ("storage_object"."owner_type" <> 'organization' or "storage_object"."organization_id" = "storage_object"."owner_id");
