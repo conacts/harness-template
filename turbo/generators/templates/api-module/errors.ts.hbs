@@ -1,9 +1,12 @@
-import { Data } from "effect"
+import { Schema } from "effect"
 
-export class {{ singularPascalName }}NotFoundError extends Data.TaggedError("{{ singularPascalName }}NotFoundError")<{
-  readonly message: string
-  readonly {{ singularCamelName }}Id?: string
-}> {
+export class {{ singularPascalName }}NotFoundError extends Schema.TaggedErrorClass<{{ singularPascalName }}NotFoundError>()(
+  "{{ singularPascalName }}NotFoundError",
+  {
+    message: Schema.String,
+    {{ singularCamelName }}Id: Schema.optionalKey(Schema.String),
+  }
+) {
   constructor(args: { readonly {{ singularCamelName }}Id?: string } = {}) {
     super({
       ...args,
@@ -12,13 +15,14 @@ export class {{ singularPascalName }}NotFoundError extends Data.TaggedError("{{ 
   }
 }
 
-export class {{ singularPascalName }}OrganizationForbiddenError extends Data.TaggedError(
-  "{{ singularPascalName }}OrganizationForbiddenError"
-)<{
-  readonly actorOrganizationId: string | null
-  readonly message: string
-  readonly organizationId: string
-}> {
+export class {{ singularPascalName }}OrganizationForbiddenError extends Schema.TaggedErrorClass<{{ singularPascalName }}OrganizationForbiddenError>()(
+  "{{ singularPascalName }}OrganizationForbiddenError",
+  {
+    actorOrganizationId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    organizationId: Schema.String,
+  }
+) {
   constructor(args: {
     readonly actorOrganizationId: string | null
     readonly organizationId: string
@@ -31,11 +35,12 @@ export class {{ singularPascalName }}OrganizationForbiddenError extends Data.Tag
   }
 }
 
-export class {{ singularPascalName }}OrganizationRequiredError extends Data.TaggedError(
-  "{{ singularPascalName }}OrganizationRequiredError"
-)<{
-  readonly message: string
-}> {
+export class {{ singularPascalName }}OrganizationRequiredError extends Schema.TaggedErrorClass<{{ singularPascalName }}OrganizationRequiredError>()(
+  "{{ singularPascalName }}OrganizationRequiredError",
+  {
+    message: Schema.String,
+  }
+) {
   constructor() {
     super({
       message: "{{ singularTitleName }} routes require an organization-scoped API key.",
@@ -43,13 +48,14 @@ export class {{ singularPascalName }}OrganizationRequiredError extends Data.Tagg
   }
 }
 
-export class {{ singularPascalName }}RepositoryError extends Data.TaggedError(
-  "{{ singularPascalName }}RepositoryError"
-)<{
-  readonly cause: unknown
-  readonly message: string
-  readonly operation: string
-}> {
+export class {{ singularPascalName }}RepositoryError extends Schema.TaggedErrorClass<{{ singularPascalName }}RepositoryError>()(
+  "{{ singularPascalName }}RepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
   constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
@@ -58,11 +64,12 @@ export class {{ singularPascalName }}RepositoryError extends Data.TaggedError(
   }
 }
 
-export class {{ singularPascalName }}UpdateEmptyError extends Data.TaggedError(
-  "{{ singularPascalName }}UpdateEmptyError"
-)<{
-  readonly message: string
-}> {
+export class {{ singularPascalName }}UpdateEmptyError extends Schema.TaggedErrorClass<{{ singularPascalName }}UpdateEmptyError>()(
+  "{{ singularPascalName }}UpdateEmptyError",
+  {
+    message: Schema.String,
+  }
+) {
   constructor() {
     super({
       message: "At least one {{ singularLabelName }} field must be provided.",

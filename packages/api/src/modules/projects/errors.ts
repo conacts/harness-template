@@ -1,9 +1,12 @@
-import { Data } from "effect"
+import { Schema } from "effect"
 
-export class ProjectNotFoundError extends Data.TaggedError("ProjectNotFoundError")<{
-  readonly message: string
-  readonly projectId?: string
-}> {
+export class ProjectNotFoundError extends Schema.TaggedErrorClass<ProjectNotFoundError>()(
+  "ProjectNotFoundError",
+  {
+    message: Schema.String,
+    projectId: Schema.optionalKey(Schema.String),
+  }
+) {
   constructor(args: { readonly projectId?: string } = {}) {
     super({
       ...args,
@@ -12,13 +15,14 @@ export class ProjectNotFoundError extends Data.TaggedError("ProjectNotFoundError
   }
 }
 
-export class ProjectOrganizationForbiddenError extends Data.TaggedError(
-  "ProjectOrganizationForbiddenError"
-)<{
-  readonly actorOrganizationId: string | null
-  readonly message: string
-  readonly organizationId: string
-}> {
+export class ProjectOrganizationForbiddenError extends Schema.TaggedErrorClass<ProjectOrganizationForbiddenError>()(
+  "ProjectOrganizationForbiddenError",
+  {
+    actorOrganizationId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    organizationId: Schema.String,
+  }
+) {
   constructor(args: {
     readonly actorOrganizationId: string | null
     readonly organizationId: string
@@ -31,11 +35,12 @@ export class ProjectOrganizationForbiddenError extends Data.TaggedError(
   }
 }
 
-export class ProjectOrganizationRequiredError extends Data.TaggedError(
-  "ProjectOrganizationRequiredError"
-)<{
-  readonly message: string
-}> {
+export class ProjectOrganizationRequiredError extends Schema.TaggedErrorClass<ProjectOrganizationRequiredError>()(
+  "ProjectOrganizationRequiredError",
+  {
+    message: Schema.String,
+  }
+) {
   constructor() {
     super({
       message: "Project routes require an organization-scoped API key.",
@@ -43,9 +48,12 @@ export class ProjectOrganizationRequiredError extends Data.TaggedError(
   }
 }
 
-export class ProjectUpdateEmptyError extends Data.TaggedError("ProjectUpdateEmptyError")<{
-  readonly message: string
-}> {
+export class ProjectUpdateEmptyError extends Schema.TaggedErrorClass<ProjectUpdateEmptyError>()(
+  "ProjectUpdateEmptyError",
+  {
+    message: Schema.String,
+  }
+) {
   constructor() {
     super({
       message: "At least one project field must be provided.",
@@ -53,11 +61,14 @@ export class ProjectUpdateEmptyError extends Data.TaggedError("ProjectUpdateEmpt
   }
 }
 
-export class ProjectRepositoryError extends Data.TaggedError("ProjectRepositoryError")<{
-  readonly cause: unknown
-  readonly message: string
-  readonly operation: string
-}> {
+export class ProjectRepositoryError extends Schema.TaggedErrorClass<ProjectRepositoryError>()(
+  "ProjectRepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
   constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
@@ -66,10 +77,13 @@ export class ProjectRepositoryError extends Data.TaggedError("ProjectRepositoryE
   }
 }
 
-export class ProjectEventPublishError extends Data.TaggedError("ProjectEventPublishError")<{
-  readonly cause: unknown
-  readonly message: string
-}> {
+export class ProjectEventPublishError extends Schema.TaggedErrorClass<ProjectEventPublishError>()(
+  "ProjectEventPublishError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
   constructor(args: { readonly cause: unknown }) {
     super({
       ...args,

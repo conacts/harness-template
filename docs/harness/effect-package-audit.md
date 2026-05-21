@@ -124,16 +124,17 @@ What looks right:
 
 Targets:
 
-- Move route-crossing domain errors from `Data.TaggedError` to
-  `Schema.TaggedErrorClass`, or document why a local `Data.TaggedError` is
-  sufficient for each module.
-- Replace `runPromiseEffectOrThrow` with an `Exit`/`Cause` based helper like
-  the harness runtime helper so defects and failures are unwrapped consistently.
+- Keep route-crossing domain errors schema-backed where the error shape is part
+  of the module contract. `projects` and the API module generator now use
+  `Schema.TaggedErrorClass`; lighter infrastructure modules can keep local
+  `Data.TaggedError` until their error payloads become boundary contracts.
+- Keep `runPromiseEffectOrThrow` aligned with the harness runtime helper so
+  typed failures and defects are unwrapped through `Exit`/`Cause` consistently.
 - Keep project repositories Effect-only. `projects` and the API module
   generator should remain the reference shape for repository dependencies.
 - Avoid throwing inside repository `Effect.tryPromise` blocks when a typed
-  failure is easy to return directly. `expectSingleProject` is the concrete
-  example.
+  failure is easy to return directly. The projects repository now models missing
+  insert results as a `ProjectRepositoryError`.
 - Promote repository/events dependency injection from closure options to
   `Context.Service` and `Layer` once the project module becomes the official
   generator standard.

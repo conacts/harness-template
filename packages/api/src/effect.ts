@@ -1,32 +1,25 @@
-import { Effect } from "effect"
-
-type EffectResult<A, E> =
-  | {
-      readonly error: E
-      readonly ok: false
-    }
-  | {
-      readonly ok: true
-      readonly value: A
-    }
+import { Cause, Effect, Exit } from "effect"
 
 export async function runPromiseEffectOrThrow<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
-  const result = await Effect.runPromise(
-    Effect.match(effect, {
-      onFailure: (error): EffectResult<A, E> => ({
-        error,
-        ok: false,
-      }),
-      onSuccess: (value): EffectResult<A, E> => ({
-        ok: true,
-        value,
-      }),
-    })
-  )
+  return unwrapExitOrThrow(await Effect.runPromiseExit(effect))
+}
 
-  if (!result.ok) {
-    throw result.error
+function unwrapExitOrThrow<A, E>(exit: Exit.Exit<A, E>): A {
+  if (Exit.isSuccess(exit)) {
+    return exit.value
   }
 
-  return result.value
+  const failedReason = exit.cause.reasons.find(Cause.isFailReason)
+
+  if (failedReason) {
+    throw failedReason.error
+  }
+
+  const defectReason = exit.cause.reasons.find(Cause.isDieReason)
+
+  if (defectReason) {
+    throw defectReason.defect
+  }
+
+  throw new Error(Cause.pretty(exit.cause))
 }

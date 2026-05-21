@@ -49,17 +49,18 @@ export function createDrizzleProjectRepository(database: ProjectDatabase): Proje
   const createProjectEffect = Effect.fn("api.projects.repository.create")(function* (
     input: CreateProjectRecordInput
   ) {
-    return yield* Effect.tryPromise({
-      try: async () => {
-        const rows = await database.insert(project).values(input).returning()
-
-        return expectSingleProject(rows, "Project insert did not return a row.")
-      },
+    const rows = yield* Effect.tryPromise({
+      try: () => database.insert(project).values(input).returning(),
       catch: (cause) =>
         new ProjectRepositoryError({
           cause,
           operation: "createProject",
         }),
+    })
+
+    return yield* requireSingleProject(rows, {
+      message: "Project insert did not return a row.",
+      operation: "createProject",
     })
   })
   const deleteProjectEffect = Effect.fn("api.projects.repository.delete")(function* (input: {
@@ -175,12 +176,23 @@ export const createDefaultProjectRepositoryEffect = Effect.fn(
   return createDrizzleProjectRepository(db)
 })
 
-function expectSingleProject(rows: ProjectRecord[], errorMessage: string): ProjectRecord {
+function requireSingleProject(
+  rows: ProjectRecord[],
+  args: {
+    readonly message: string
+    readonly operation: string
+  }
+): Effect.Effect<ProjectRecord, ProjectRepositoryError> {
   const row = rows[0]
 
   if (!row) {
-    throw new Error(errorMessage)
+    return Effect.fail(
+      new ProjectRepositoryError({
+        cause: new Error(args.message),
+        operation: args.operation,
+      })
+    )
   }
 
-  return row
+  return Effect.succeed(row)
 }
