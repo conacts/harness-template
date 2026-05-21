@@ -5,7 +5,7 @@ resources connected to the project. Provider integrations should populate their
 own environment variables in Vercel; this repository should consume those names
 directly instead of introducing repo-specific aliases.
 
-Local worktree development is still harness-owned. `pnpm setup` generates local
+Local worktree development is still harness-owned. `pnpm runtime:setup` generates local
 resource variables such as `DATABASE_URL` from machine-local bootstrap inputs.
 Vercel deployment uses the Marketplace-provisioned values.
 

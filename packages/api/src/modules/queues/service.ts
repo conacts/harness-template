@@ -12,6 +12,7 @@ import {
 import { Effect } from "effect"
 import { ZodError } from "zod"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { createQueueEventPayloadInvalidError } from "./errors.js"
 
 export type ApiQueueEventDispatchError = DispatchQueueEventError | QueueEventInvalidError
@@ -34,7 +35,7 @@ export function createApiQueueEventDispatcher(
   options: CreateApiQueueEventDispatcherOptions = {}
 ): ApiQueueEventDispatcher {
   const dispatchQueueEvent = (input: DispatchQueueEventInput) =>
-    Effect.runPromise(dispatchApiQueueEventEffect(input, options))
+    runPromiseEffectOrThrow(dispatchApiQueueEventEffect(input, options))
 
   return {
     dispatchQueueEvent,

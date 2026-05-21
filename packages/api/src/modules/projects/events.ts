@@ -7,6 +7,7 @@ import {
 } from "@repo/queues"
 import { Effect } from "effect"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { ProjectEventPublishError } from "./errors.js"
 
 export type ProjectCreatedEventInput = {
@@ -35,7 +36,7 @@ export function publishProjectCreatedQueueEvent(
   input: ProjectCreatedEventInput,
   options: PublishQueueEventOptions = {}
 ): Promise<PublishQueueEventResult> {
-  return Effect.runPromise(publishProjectCreatedQueueEventEffect(input, options))
+  return runPromiseEffectOrThrow(publishProjectCreatedQueueEventEffect(input, options))
 }
 
 export const publishProjectCreatedQueueEventEffect = Effect.fn(

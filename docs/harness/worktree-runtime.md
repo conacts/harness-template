@@ -42,7 +42,7 @@ and resource derivation continue to come from the path or explicit
 ## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.
-- `pnpm setup`: derive resources and write generated runtime files.
+- `pnpm runtime:setup`: derive resources and write generated runtime files.
 - `pnpm db:setup`: create the current worktree database if missing and apply
   migrations against local Postgres.
 - `pnpm run doctor`: emit redacted JSON for env, resource, Postgres
@@ -54,12 +54,13 @@ and resource derivation continue to come from the path or explicit
 - `pnpm verify`: run database setup plus the default verification path.
 - `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
-`pnpm runtime:setup` and `pnpm runtime:doctor` remain lower-level harness
-aliases. Agent-facing docs should prefer `pnpm setup` and `pnpm run doctor`.
-Use `pnpm run doctor`, not `pnpm doctor`, because `pnpm doctor` is pnpm's own
-diagnostic command and does not invoke this repo's script. Use
-`pnpm --silent run doctor` when an agent needs raw JSON without pnpm script
-headers.
+`pnpm runtime:setup` and `pnpm runtime:doctor` are explicit harness-owned
+commands. Agent-facing docs should prefer `pnpm runtime:setup` and
+`pnpm run doctor`. Use `pnpm runtime:setup`, not `pnpm setup`, because
+`pnpm setup` is pnpm's own setup command. Use `pnpm run doctor`, not
+`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
+not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
+needs raw JSON without pnpm script headers.
 `pnpm ready` remains an alias for `pnpm verify`.
 
 `pnpm dev` intentionally does not run setup. The setup step is explicit so

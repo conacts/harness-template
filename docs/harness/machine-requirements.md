@@ -45,7 +45,7 @@ The image intentionally does not start Postgres, portless, d3k, browsers, or
 provider emulators. Use the normal host workflow for those:
 
 ```bash
-pnpm setup
+pnpm runtime:setup
 pnpm db:setup
 pnpm run doctor
 pnpm dev

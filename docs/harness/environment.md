@@ -71,7 +71,7 @@ Use T3 Env for typed environment variable contracts.
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,
   `BETTER_AUTH_URL`, or service URLs in examples. They come from
-  `pnpm setup`.
+  `pnpm runtime:setup`.
 
 ## Service URL Variables
 

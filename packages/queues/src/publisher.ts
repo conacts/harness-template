@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { z, ZodError } from "zod"
 
 import { createVercelQueueClient } from "./client.js"
+import { runPromiseEffectOrThrow } from "./effect.js"
 import { env, getQueueTopicPrefix, type QueuesEnv } from "./env.js"
 import { QueuePublishError, QueuePublishRequestInvalidError } from "./errors.js"
 import {
@@ -83,7 +84,7 @@ export async function publishQueueEvent(
   input: PublishQueueEventInput,
   options: PublishQueueEventOptions = {}
 ): Promise<PublishQueueEventResult> {
-  return Effect.runPromise(publishQueueEventEffect(input, options))
+  return runPromiseEffectOrThrow(publishQueueEventEffect(input, options))
 }
 
 export const publishQueueEventEffect = Effect.fn("queues.publisher.publishEvent")(function* (

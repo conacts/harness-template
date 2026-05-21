@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { ZodError } from "zod"
 
 import { createVercelQueueClient } from "./client.js"
+import { runPromiseEffectOrThrow } from "./effect.js"
 import { env, type QueuesEnv } from "./env.js"
 import { parseQueueEventEnvelope, type QueueEventEnvelope } from "./events.js"
 import { QueueEventInvalidError, QueueEventUnhandledError, QueueHandlerError } from "./errors.js"
@@ -96,7 +97,8 @@ export function createQueueEventDispatcher(
   options: CreateQueueEventDispatcherOptions = {}
 ): QueueEventDispatcher {
   return {
-    dispatchQueueEvent: (input) => Effect.runPromise(dispatchQueueEventEffect(input, options)),
+    dispatchQueueEvent: (input) =>
+      runPromiseEffectOrThrow(dispatchQueueEventEffect(input, options)),
   }
 }
 
@@ -149,7 +151,9 @@ export function createVercelQueueHandler(
 
   return client.handleCallback<unknown>(
     (message, metadata) =>
-      Effect.runPromise(dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)),
+      runPromiseEffectOrThrow(
+        dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)
+      ),
     {
       retry: options.retry,
       visibilityTimeoutSeconds: options.visibilityTimeoutSeconds,
@@ -170,7 +174,9 @@ export function createVercelQueueNodeHandler(
 
   return client.handleNodeCallback<unknown>(
     (message, metadata) =>
-      Effect.runPromise(dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)),
+      runPromiseEffectOrThrow(
+        dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)
+      ),
     {
       retry: options.retry,
       visibilityTimeoutSeconds: options.visibilityTimeoutSeconds,

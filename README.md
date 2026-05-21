@@ -55,7 +55,7 @@ debug in parallel without sharing mutable application state.
 pnpm install
 cp .env.example .env.local
 pnpm codex:setup
-pnpm setup
+pnpm runtime:setup
 pnpm run doctor
 pnpm cli health
 pnpm cli ready
@@ -111,7 +111,7 @@ files are private and ignored at every workspace level.
 The target local lifecycle is:
 
 1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
-2. `pnpm setup`: derive worktree-specific resources and write local runtime
+2. `pnpm runtime:setup`: derive worktree-specific resources and write local runtime
    files.
 3. `pnpm db:setup`: create the isolated local worktree database if missing and
    apply migrations.
@@ -130,12 +130,12 @@ The target local lifecycle is:
 
 These commands form the initial contract and will deepen as the harness grows.
 
-`pnpm runtime:setup` and `pnpm runtime:doctor` remain explicit lower-level
-aliases owned by `packages/harness`; prefer `pnpm setup` and `pnpm run doctor`
-in agent-facing docs and first-checkout flows. Use `pnpm run doctor`, not
-`pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
-not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
-needs raw JSON without pnpm script headers.
+`pnpm runtime:setup` and `pnpm runtime:doctor` are explicit harness-owned
+commands. Use `pnpm runtime:setup`, not `pnpm setup`, because `pnpm setup` is
+pnpm's own setup command. Use `pnpm run doctor`, not `pnpm doctor`, because
+`pnpm doctor` is pnpm's own diagnostic command and does not invoke this repo's
+script. Use `pnpm --silent run doctor` when an agent needs raw JSON without
+pnpm script headers.
 
 `pnpm start` builds the workspace, then starts only the API and web app in a
 production-style local run on deterministic direct loopback ports. It does not

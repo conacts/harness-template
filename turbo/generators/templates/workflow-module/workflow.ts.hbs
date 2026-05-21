@@ -5,6 +5,7 @@ import {
   WorkflowInputInvalidError,
   WorkflowResultInvalidError,
 } from "../../errors.js"
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { parseWorkflowSchema } from "../../schemas.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
@@ -25,11 +26,13 @@ export async function {{ workflowCamelName }}Workflow(
 ): Promise<{{ workflowPascalName }}WorkflowResult> {
   "use workflow"
 
-  const workflowInput = await Effect.runPromise(parse{{ workflowPascalName }}WorkflowInputEffect(input))
+  const workflowInput = await runPromiseEffectOrThrow(
+    parse{{ workflowPascalName }}WorkflowInputEffect(input)
+  )
   const context = await collect{{ workflowPascalName }}WorkflowContext(workflowInput)
   const result = await complete{{ workflowPascalName }}Workflow(context)
 
-  return Effect.runPromise(parse{{ workflowPascalName }}WorkflowResultEffect(result))
+  return runPromiseEffectOrThrow(parse{{ workflowPascalName }}WorkflowResultEffect(result))
 }
 
 async function collect{{ workflowPascalName }}WorkflowContext(
@@ -37,7 +40,7 @@ async function collect{{ workflowPascalName }}WorkflowContext(
 ): Promise<{{ workflowPascalName }}WorkflowContext> {
   "use step"
 
-  return Effect.runPromise(collect{{ workflowPascalName }}WorkflowContextEffect(input))
+  return runPromiseEffectOrThrow(collect{{ workflowPascalName }}WorkflowContextEffect(input))
 }
 
 export const collect{{ workflowPascalName }}WorkflowContextEffect = Effect.fn(
@@ -54,7 +57,7 @@ async function complete{{ workflowPascalName }}Workflow(
 ): Promise<{{ workflowPascalName }}WorkflowResult> {
   "use step"
 
-  return Effect.runPromise(complete{{ workflowPascalName }}WorkflowEffect(context))
+  return runPromiseEffectOrThrow(complete{{ workflowPascalName }}WorkflowEffect(context))
 }
 
 export const complete{{ workflowPascalName }}WorkflowEffect = Effect.fn("workflows.{{ workflowCamelName }}.complete")(

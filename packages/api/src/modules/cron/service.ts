@@ -1,6 +1,7 @@
 import { organizationDigestCronJob } from "@repo/cron"
 import { Effect } from "effect"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import {
   CronWorkflowStartError,
   CronWorkflowStarterMissingError,
@@ -61,7 +62,7 @@ export function createCronService(options: CreateCronServiceOptions = {}): CronS
   )
 
   return {
-    triggerOrganizationDigest: () => Effect.runPromise(triggerOrganizationDigestEffect()),
+    triggerOrganizationDigest: () => runPromiseEffectOrThrow(triggerOrganizationDigestEffect()),
     triggerOrganizationDigestEffect,
   }
 }

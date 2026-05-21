@@ -50,7 +50,8 @@ The framework boundary should stay thin:
 
 1. `"use workflow"` validates input, calls `"use step"` functions, and validates
    the final result.
-2. `"use step"` functions call `Effect.runPromise(...)` once.
+2. `"use step"` functions call `runPromiseEffectOrThrow(...)` once so typed
+   workflow failures are preserved at the Promise boundary.
 3. The exported `*Effect` step programs contain the actual logic and require
    services only when they perform real IO.
 

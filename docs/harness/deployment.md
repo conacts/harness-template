@@ -1,7 +1,7 @@
 # Deployment Runbook
 
 This repository is designed for local worktree isolation first and Vercel
-deployment second. Local agent work should keep using `pnpm setup` and the
+deployment second. Local agent work should keep using `pnpm runtime:setup` and the
 machine-local Postgres harness. Vercel projects own Preview and Production
 provider configuration.
 

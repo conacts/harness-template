@@ -5,7 +5,7 @@ database client.
 
 ## Commands
 
-Run `pnpm setup` before database commands so the current worktree has a resolved
+Run `pnpm runtime:setup` before database commands so the current worktree has a resolved
 `DATABASE_URL`.
 
 ```bash
@@ -15,7 +15,7 @@ pnpm db:migrate
 pnpm db:studio
 ```
 
-`pnpm db:setup` is idempotent. It runs `pnpm setup`, creates the current
+`pnpm db:setup` is idempotent. It runs `pnpm runtime:setup`, creates the current
 worktree database on the configured local Postgres server if it is missing, and
 applies Drizzle migrations. It refuses remote Postgres hosts because worktree
 database provisioning is local-only.

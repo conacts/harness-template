@@ -11,6 +11,7 @@ import {
   WorkflowRuntime,
   type WorkflowStarterRuntimeOptions,
 } from "../../runtime.js"
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { parseWorkflowSchema } from "../../schemas.js"
 import {
   organizationDigestWorkflowInputSchema,
@@ -42,7 +43,7 @@ export function createOrganizationDigestWorkflowStarter(
 ): OrganizationDigestWorkflowStarter {
   return {
     startOrganizationDigest: (input) =>
-      Effect.runPromise(startOrganizationDigestEffect(input, options)),
+      runPromiseEffectOrThrow(startOrganizationDigestEffect(input, options)),
     startOrganizationDigestEffect: (input) => startOrganizationDigestEffect(input, options),
   }
 }

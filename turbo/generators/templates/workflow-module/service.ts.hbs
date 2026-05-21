@@ -11,6 +11,7 @@ import {
   WorkflowRuntime,
   type WorkflowStarterRuntimeOptions,
 } from "../../runtime.js"
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { parseWorkflowSchema } from "../../schemas.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
@@ -42,7 +43,7 @@ export function create{{ workflowPascalName }}WorkflowStarter(
 ): {{ workflowPascalName }}WorkflowStarter {
   return {
     start{{ workflowPascalName }}: (input) =>
-      Effect.runPromise(start{{ workflowPascalName }}Effect(input, options)),
+      runPromiseEffectOrThrow(start{{ workflowPascalName }}Effect(input, options)),
     start{{ workflowPascalName }}Effect: (input) => start{{ workflowPascalName }}Effect(input, options),
   }
 }

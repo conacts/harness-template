@@ -7,7 +7,7 @@ clients, and `apps/cli`.
 
 - Read the API origin from `HARNESS_API_URL`.
 - Prefer the value in `.harness/local/resolved.env` after
-  `pnpm setup`.
+  `pnpm runtime:setup`.
 - Treat non-2xx responses as command failures.
 - Preserve the API error body in CLI output so validation and domain failures
   remain visible.

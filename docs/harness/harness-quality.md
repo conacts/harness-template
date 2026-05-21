@@ -16,7 +16,7 @@ path must work:
 ```bash
 pnpm install
 cp .env.example .env.local
-pnpm setup
+pnpm runtime:setup
 pnpm db:setup
 pnpm verify
 pnpm dev
@@ -76,7 +76,7 @@ Expected:
 - pinned package manager through `packageManager`;
 - deterministic lockfile;
 - documented global tools or `Dockerfile.agent` coverage;
-- `pnpm setup`, `pnpm db:setup`, and `pnpm run doctor`;
+- `pnpm runtime:setup`, `pnpm db:setup`, and `pnpm run doctor`;
 - safe `.env.example` files;
 - no production credentials for local development.
 

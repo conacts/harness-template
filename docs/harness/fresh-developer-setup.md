@@ -85,12 +85,12 @@ Reference:
 Start local Postgres first, then derive this worktree's resources:
 
 ```bash
-pnpm setup
+pnpm runtime:setup
 pnpm db:setup
 pnpm run doctor
 ```
 
-`pnpm setup` writes ignored files under `.harness/`, including the resolved env
+`pnpm runtime:setup` writes ignored files under `.harness/`, including the resolved env
 and workspace manifest for this checkout. The same worktree should derive the
 same names on repeated runs.
 
@@ -326,7 +326,7 @@ Only pull Production env when intentionally debugging a Production-only issue.
 
 ## Common Failure Paths
 
-- Missing `.harness/local/resolved.env`: run `pnpm setup`.
+- Missing `.harness/local/resolved.env`: run `pnpm runtime:setup`.
 - Postgres connection failure: confirm root `.env.local` has the correct
   `HARNESS_POSTGRES_URL` and the database server is running.
 - Portless certificate or port error: run `pnpm portless:proxy:start` from an

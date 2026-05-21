@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { auth } from "./better-auth.js"
+import { runPromiseEffectOrThrow } from "./effect.js"
 import {
   type CreateManagedApiKeyInput,
   type ListManagedApiKeysInput,
@@ -37,7 +38,7 @@ export async function createManagedApiKey(
   input: CreateManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
 ) {
-  return Effect.runPromise(createManagedApiKeyEffect(input, options))
+  return runPromiseEffectOrThrow(createManagedApiKeyEffect(input, options))
 }
 
 export const createManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.create")(function* (
@@ -55,7 +56,7 @@ export async function listManagedApiKeys(
   input: ListManagedApiKeysInput,
   options: ManagedApiKeyEffectOptions = {}
 ) {
-  return Effect.runPromise(listManagedApiKeysEffect(input, options))
+  return runPromiseEffectOrThrow(listManagedApiKeysEffect(input, options))
 }
 
 export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.list")(function* (
@@ -73,7 +74,7 @@ export async function revokeManagedApiKey(
   input: RevokeManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
 ) {
-  return Effect.runPromise(revokeManagedApiKeyEffect(input, options))
+  return runPromiseEffectOrThrow(revokeManagedApiKeyEffect(input, options))
 }
 
 export const revokeManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.revoke")(function* (
@@ -91,7 +92,7 @@ export async function verifyApiKey(
   input: VerifyApiKeyInput,
   options: VerifyApiKeyEffectOptions = {}
 ) {
-  return Effect.runPromise(verifyApiKeyEffect(input, options))
+  return runPromiseEffectOrThrow(verifyApiKeyEffect(input, options))
 }
 
 export const verifyApiKeyEffect = Effect.fn("auth.server.verifyApiKey")(function* (

@@ -5,6 +5,7 @@ import {
   WorkflowInputInvalidError,
   WorkflowResultInvalidError,
 } from "../../errors.js"
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { parseWorkflowSchema } from "../../schemas.js"
 import {
   organizationDigestWorkflowInputSchema,
@@ -26,11 +27,13 @@ export async function organizationDigestWorkflow(
 ): Promise<OrganizationDigestWorkflowResult> {
   "use workflow"
 
-  const workflowInput = await Effect.runPromise(parseOrganizationDigestWorkflowInputEffect(input))
+  const workflowInput = await runPromiseEffectOrThrow(
+    parseOrganizationDigestWorkflowInputEffect(input)
+  )
   const context = await collectOrganizationDigestContext(workflowInput)
   const result = await completeOrganizationDigest(context)
 
-  return Effect.runPromise(parseOrganizationDigestWorkflowResultEffect(result))
+  return runPromiseEffectOrThrow(parseOrganizationDigestWorkflowResultEffect(result))
 }
 
 async function collectOrganizationDigestContext(
@@ -38,7 +41,7 @@ async function collectOrganizationDigestContext(
 ): Promise<OrganizationDigestContext> {
   "use step"
 
-  return Effect.runPromise(collectOrganizationDigestContextEffect(input))
+  return runPromiseEffectOrThrow(collectOrganizationDigestContextEffect(input))
 }
 
 export const collectOrganizationDigestContextEffect = Effect.fn(
@@ -56,7 +59,7 @@ async function completeOrganizationDigest(
 ): Promise<OrganizationDigestWorkflowResult> {
   "use step"
 
-  return Effect.runPromise(completeOrganizationDigestEffect(context))
+  return runPromiseEffectOrThrow(completeOrganizationDigestEffect(context))
 }
 
 export const completeOrganizationDigestEffect = Effect.fn("workflows.organizationDigest.complete")(

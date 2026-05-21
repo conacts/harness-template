@@ -3,6 +3,7 @@ import type { PollingQueueClientOptions, QueueClientOptions, VercelRegion } from
 import { Effect } from "effect"
 import { z } from "zod"
 
+import { runSyncEffectOrThrow } from "./effect.js"
 import { QueueClientConfigError } from "./errors.js"
 import { queueTopicPrefixSchema } from "./topics.js"
 
@@ -80,7 +81,7 @@ export function getVercelQueueClientConfig(queuesEnv: QueuesEnv = env): QueueCli
 export function getVercelPollingQueueClientConfig(
   queuesEnv: QueuesEnv = env
 ): PollingQueueClientOptions {
-  return Effect.runSync(getVercelPollingQueueClientConfigEffect(queuesEnv))
+  return runSyncEffectOrThrow(getVercelPollingQueueClientConfigEffect(queuesEnv))
 }
 
 export const getVercelPollingQueueClientConfigEffect = Effect.fn(
