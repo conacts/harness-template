@@ -57,4 +57,5 @@ npm-debug.log*
 !/.repos/README.md
 
 # Temporary planning notes distilled into durable docs before commit
-docs/threads/
+/threads/
+/docs/threads/
