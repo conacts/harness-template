@@ -28,6 +28,9 @@ Use T3 Env for typed environment variable contracts.
   clients.
 - `packages/auth/src/env.ts` validates `DATABASE_URL`, `BETTER_AUTH_SECRET`,
   and `BETTER_AUTH_URL` for Better Auth.
+- `packages/ai/src/env.ts` validates optional AI mode, model profile, and
+  Vercel AI Gateway model/credential configuration before package AI services
+  use it.
 - `packages/email/src/env.ts` validates optional Resend sender configuration
   before sending email.
 - `packages/storage/src/env.ts` validates optional Vercel Blob configuration
@@ -77,6 +80,10 @@ Use T3 Env for typed environment variable contracts.
   them. Do not set `QUEUE_TOPIC_PREFIX` unless producer and consumer topic
   names are intentionally changed together. Queue authentication is handled by
   the Vercel Queues SDK through Vercel OIDC, not a repo-defined API token.
+- Vercel AI Gateway values belong to the deployable server app project that
+  makes model calls, currently `apps/api`. `AI_GATEWAY_DEFAULT_MODEL` and
+  `AI_GATEWAY_MODEL_PROFILES` are non-secret policy values. `AI_GATEWAY_API_KEY`
+  and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,

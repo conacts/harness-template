@@ -14,6 +14,8 @@ debug in parallel without sharing mutable application state.
 - `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
+- `packages/ai`: sanctioned AI operation layer, runtime mode contract, and
+  operation vocabulary.
 - `packages/api`: shared Hono app, middleware, OpenAPI routes, and API
   adapters.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
@@ -171,6 +173,8 @@ Then read
 boundaries. Read
 [docs/harness/documents.md](docs/harness/documents.md) before changing
 document, version, parse-run, chunk, source-span, or parser behavior. Read
+[docs/harness/ai.md](docs/harness/ai.md) before changing AI operation,
+provider, model profile, prompt execution, recording, or replay behavior. Read
 [docs/harness/storage.md](docs/harness/storage.md) before changing storage
 object metadata, lifecycle, ownership, or Blob-backed storage behavior. Read
 [docs/harness/effect.md](docs/harness/effect.md) before introducing or

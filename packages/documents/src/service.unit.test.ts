@@ -1,8 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import {
+  AuditInputError,
+  createAuditService,
+  type AuditActor,
+  type AuditService,
+} from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { aiAuditActions, createAiService } from "@repo/ai"
+import { createFakeAiProvider } from "@repo/ai/providers/fake"
+import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
 
 import { documentAuditActions } from "./audit/index.js"
 import {
@@ -10,7 +18,12 @@ import {
   DocumentsInputError,
   DocumentsNotFoundError,
   DocumentsParseRunStateError,
+  DocumentsParserError,
 } from "./errors.js"
+import {
+  aiExtractionParserType,
+  createAiExtractionDocumentParser,
+} from "./parsers/ai-extraction.js"
 import { createDocumentsService } from "./service.js"
 import { createMemoryDocumentsRepository, documentsTestDate } from "./testing/index.js"
 
@@ -466,6 +479,199 @@ describe("createDocumentsService", () => {
 
       assert.instanceOf(error, DocumentsAuditRecordError)
       assert.deepStrictEqual(versions, [])
+    })
+  )
+
+  it.effect("runs AI extraction between parse-run start and completion", () =>
+    Effect.gen(function* () {
+      const actor = {
+        id: "api_key_1",
+        type: "api_key",
+      } satisfies AuditActor
+      const audit = createTestAuditHarness()
+      const aiRepository = createMemoryAiGenerationRepository()
+      const documentsRepository = createMemoryDocumentsRepository()
+      const ai = createAiService({
+        createGenerationId: () => "aigen_document_parse_1",
+        audit: audit.service,
+        getRepository: () => aiRepository,
+        now: () => documentsTestDate,
+        provider: createFakeAiProvider({
+          text: "Extracted security controls.",
+        }),
+      })
+      const service = createDocumentsService({
+        createChunkId: () => "docchunk_ai_1",
+        createDocumentId: () => "doc_ai_1",
+        createParseRunId: () => "docparse_ai_1",
+        createSourceSpanId: () => "docspan_ai_1",
+        createVersionId: () => "docver_ai_1",
+        audit: audit.service,
+        getRepository: () => documentsRepository,
+        now: () => documentsTestDate,
+      })
+      const document = yield* service.createDocumentEffect({
+        actor,
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Scanned Security Policy",
+      })
+      const version = yield* service.createDocumentVersionEffect({
+        actor,
+        contentType: "application/pdf",
+        documentId: document.id,
+        organizationId: document.organizationId,
+        sourceType: "upload",
+        storageObjectId: "storage_object_1",
+      })
+      const parser = createAiExtractionDocumentParser({
+        actor,
+        ai,
+        context: {
+          requestId: "req_ai_parse_1",
+        },
+        modelProfile: "document-ocr",
+        organizationId: document.organizationId,
+        workspaceId: "workspace_1",
+      })
+      const parseRun = yield* service.startParseRunEffect({
+        actor,
+        context: {
+          requestId: "req_ai_parse_1",
+        },
+        documentVersionId: version.id,
+        organizationId: document.organizationId,
+        parserType: parser.parserType,
+      })
+      const sourceText = "  Scanned PDF source text for OCR.  "
+      const parseResult = yield* parser.parseEffect({
+        contentText: sourceText,
+      })
+      const completed = yield* service.completeParseRunEffect({
+        actor,
+        chunks: parseResult.chunks,
+        context: {
+          requestId: "req_ai_parse_1",
+        },
+        organizationId: document.organizationId,
+        parseRunId: parseRun.id,
+      })
+      const generations = aiRepository.listGenerations()
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 20,
+        organizationId: document.organizationId,
+      })
+      const actions = events.map((event) => event.action).sort()
+
+      assert.strictEqual(parser.parserType, aiExtractionParserType)
+      assert.strictEqual(completed.parseRun.status, "completed")
+      assert.strictEqual(completed.parseRun.parserType, aiExtractionParserType)
+      assert.strictEqual(completed.chunks[0]?.contentText, "Extracted security controls.")
+      assert.deepStrictEqual(completed.sourceSpans[0], {
+        createdAt: documentsTestDate,
+        documentChunkId: "docchunk_ai_1",
+        documentId: document.id,
+        documentVersionId: version.id,
+        endOffset: sourceText.length,
+        id: "docspan_ai_1",
+        organizationId: document.organizationId,
+        pageNumber: null,
+        spanKind: "text_offset",
+        startOffset: 0,
+      })
+      assert.strictEqual(generations.length, 1)
+      assert.strictEqual(generations[0]?.id, "aigen_document_parse_1")
+      assert.strictEqual(generations[0]?.status, "completed")
+      assert.strictEqual(generations[0]?.operationKind, "generate_text")
+      assert.strictEqual(generations[0]?.modelProfile, "document-ocr")
+      assert.strictEqual(generations[0]?.promptId, "documents.ai_extraction")
+      assert.strictEqual(generations[0]?.promptVersion, "1")
+      assert.strictEqual(generations[0]?.requestId, "req_ai_parse_1")
+      assert.strictEqual(generations[0]?.workspaceId, "workspace_1")
+      assert.strictEqual(generations[0]?.redactedInputJson?.parserType, aiExtractionParserType)
+      assert.strictEqual(generations[0]?.redactedInputJson?.sourceTextLength, sourceText.length)
+      assert.isFalse(JSON.stringify(generations[0]?.redactedInputJson).includes(sourceText.trim()))
+      assert.deepStrictEqual(actions, [
+        aiAuditActions.generationCompleted,
+        aiAuditActions.generationStarted,
+        documentAuditActions.created,
+        documentAuditActions.parseCompleted,
+        documentAuditActions.parseStarted,
+        documentAuditActions.versionCreated,
+      ])
+    })
+  )
+
+  it.effect("marks document parse runs failed when AI extraction fails", () =>
+    Effect.gen(function* () {
+      const actor = {
+        id: "api_key_1",
+        type: "api_key",
+      } satisfies AuditActor
+      const audit = createTestAuditHarness()
+      const aiRepository = createMemoryAiGenerationRepository()
+      const documentsRepository = createMemoryDocumentsRepository()
+      const ai = createAiService({
+        createGenerationId: () => "aigen_document_parse_failure_1",
+        audit: audit.service,
+        getRepository: () => aiRepository,
+        now: () => documentsTestDate,
+        provider: createFakeAiProvider({
+          text: () => {
+            throw new Error("OCR provider unavailable.")
+          },
+        }),
+      })
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_ai_failure_1",
+        createParseRunId: () => "docparse_ai_failure_1",
+        createVersionId: () => "docver_ai_failure_1",
+        audit: audit.service,
+        getRepository: () => documentsRepository,
+        now: () => documentsTestDate,
+      })
+      const document = yield* service.createDocumentEffect({
+        actor,
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Scanned Security Policy",
+      })
+      const version = yield* service.createDocumentVersionEffect({
+        actor,
+        contentType: "application/pdf",
+        documentId: document.id,
+        organizationId: document.organizationId,
+        sourceType: "upload",
+      })
+      const parser = createAiExtractionDocumentParser({
+        actor,
+        ai,
+        organizationId: document.organizationId,
+      })
+      const parseRun = yield* service.startParseRunEffect({
+        actor,
+        documentVersionId: version.id,
+        organizationId: document.organizationId,
+        parserType: parser.parserType,
+      })
+      const parserError = yield* Effect.flip(
+        parser.parseEffect({
+          contentText: "Scanned PDF source text for OCR.",
+        })
+      )
+      const failed = yield* service.failParseRunEffect({
+        actor,
+        errorMessage: parserError.message,
+        organizationId: document.organizationId,
+        parseRunId: parseRun.id,
+      })
+      const generations = aiRepository.listGenerations()
+
+      assert.instanceOf(parserError, DocumentsParserError)
+      assert.strictEqual(failed.status, "failed")
+      assert.strictEqual(failed.parserType, aiExtractionParserType)
+      assert.strictEqual(generations[0]?.status, "failed")
+      assert.strictEqual(generations[0]?.errorCode, "AiProviderError")
     })
   )
 })

@@ -96,6 +96,15 @@ repository and service that operate on those tables. Document versions may
 reference `storage_object.id`, but document lifecycle and parser state belongs
 to `packages/documents`, not `packages/storage` or `packages/db`.
 
+`ai_generations` is the durable AI generation ledger. `packages/db` owns the
+table and migration, while `packages/ai` owns the repository and service that
+create and transition generation records. The table captures organization,
+workspace, and user linkage; `generate_text` and `generate_object` operation
+kinds; fake, recorded, and live modes; provider/model/profile fields; token
+usage; redacted input/output metadata; and failure summaries. No server-side
+model call should bypass this ledger once the AI service slice owns live or
+recorded execution.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

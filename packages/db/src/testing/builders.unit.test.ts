@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import {
+  aiGenerationBuilder,
   memberBuilder,
   organizationBuilder,
   workspaceBuilder,
@@ -57,6 +58,58 @@ describe("database builders", () => {
       role: "admin",
       userId: "user_1",
     })
+  })
+
+  it("builds completed AI generations from organization, workspace, and user references", () => {
+    const testOrganization = organizationBuilder().id("org_1").build()
+    const testWorkspace = workspaceBuilder()
+      .id("workspace_1")
+      .forOrganization(testOrganization)
+      .name("Control Plane")
+      .build()
+    const testUser = userBuilder().id("user_1").email("owner@example.test").build()
+    const generation = aiGenerationBuilder()
+      .id("ai_gen_1")
+      .forOrganization(testOrganization)
+      .forWorkspace(testWorkspace)
+      .createdBy(testUser)
+      .generateObject()
+      .live()
+      .model({
+        model: "openai/gpt-4.1-mini",
+        profile: "document-extraction",
+        provider: "ai_gateway",
+      })
+      .completed({
+        inputTokens: 10,
+        outputHash: "sha256:output",
+        outputTokens: 20,
+      })
+      .build()
+
+    expect(generation).toEqual({
+      completedAt: new Date("2026-01-01T00:00:00.000Z"),
+      createdByUserId: "user_1",
+      id: "ai_gen_1",
+      inputTokens: 10,
+      mode: "live",
+      model: "openai/gpt-4.1-mini",
+      modelProfile: "document-extraction",
+      operationKind: "generate_object",
+      organizationId: "org_1",
+      outputHash: "sha256:output",
+      outputTokens: 20,
+      provider: "ai_gateway",
+      status: "completed",
+      totalTokens: 30,
+      workspaceId: "workspace_1",
+    })
+  })
+
+  it("fails loudly when an AI generation is missing organization ownership", () => {
+    expect(() => aiGenerationBuilder().build()).toThrow(
+      "aiGenerationBuilder requires organizationId before build()."
+    )
   })
 
   it("fails loudly when a member is missing required references", () => {

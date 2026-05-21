@@ -6,6 +6,7 @@ export {
   createApiRequestLoggingMiddleware,
 } from "./middleware/request-logging.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
+export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
   createWorkspacesDependenciesLayer,
@@ -28,6 +29,13 @@ export {
   maxQueueDeliveryAttempts,
 } from "./modules/queues/index.js"
 export type { ApiErrorBody, ApiErrorCode, ApiErrorOptions } from "./errors.js"
+export type {
+  AiApiService,
+  AiApiServiceEffect,
+  AiGenerationResponse,
+  GenerateAiTextRequest,
+  GenerateAiTextResponse,
+} from "./modules/ai/index.js"
 export type {
   CronJobResponse,
   CronService,

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
+import type { AiApiService, GenerateAiTextResponse } from "./modules/ai/index.js"
 import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
 import { WorkspaceNotFoundError, type WorkspaceResponse } from "./modules/workspaces/index.js"
 
@@ -57,6 +58,29 @@ const documentResponse = {
   title: "Security Policy",
   updatedAt: "2026-05-21T00:00:00.000Z",
 } satisfies DocumentResponse
+const aiTextResponse = {
+  generation: {
+    completedAt: "2026-05-21T00:00:01.000Z",
+    createdAt: "2026-05-21T00:00:00.000Z",
+    id: "aigen_123",
+    inputHash: "input_hash",
+    inputTokens: 3,
+    latencyMs: 1000,
+    mode: "fake",
+    model: "fake-model",
+    modelProfile: "default",
+    operationKind: "generate_text",
+    organizationId: "org_123",
+    outputHash: "output_hash",
+    outputTokens: 4,
+    provider: "fake",
+    startedAt: "2026-05-21T00:00:00.000Z",
+    status: "completed",
+    totalTokens: 7,
+    workspaceId: "workspace_123",
+  },
+  text: "Generated response text.",
+} satisfies GenerateAiTextResponse
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -226,6 +250,34 @@ describe("api app", () => {
     })
   })
 
+  it("mounts AI routes through API key auth and the injected service", async () => {
+    const aiService = createAiServiceStub()
+    const app = createApiTestApp({
+      aiService,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
+    })
+    const response = await app.request("/ai/generations/text", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        prompt: "Summarize this document.",
+        workspaceId: "workspace_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(aiTextResponse)
+    expect(response.status).toBe(200)
+    expect(aiService.generateTextEffect).toHaveBeenCalledWith(workspaceActor, {
+      organizationId: "org_123",
+      prompt: "Summarize this document.",
+      workspaceId: "workspace_123",
+    })
+  })
+
   it("rejects workspace writes without write permissions", async () => {
     const workspacesService = createWorkspacesServiceStub()
     const app = createApiTestApp({
@@ -375,6 +427,11 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(document.paths["/ai/generations/text"].post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
     expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
       in: "header",
       name: "x-api-key",
@@ -459,5 +516,13 @@ function createDocumentsServiceStub(
       vi.fn<DocumentsApiService["parseTextVersionEffect"]>(() =>
         Effect.die("Unexpected document parsing call.")
       ),
+  }
+}
+
+function createAiServiceStub(overrides: Partial<AiApiService> = {}): AiApiService {
+  return {
+    generateTextEffect:
+      overrides.generateTextEffect ??
+      vi.fn<AiApiService["generateTextEffect"]>(() => Effect.succeed(aiTextResponse)),
   }
 }

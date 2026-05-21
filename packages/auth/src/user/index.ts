@@ -6,3 +6,4 @@
  * policy, user admin workflows, user activation helpers, or user-specific
  * projections that are not Better Auth defaults.
  */
+export {}

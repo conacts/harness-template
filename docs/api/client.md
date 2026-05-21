@@ -46,6 +46,11 @@ the text lifecycle:
 - parse text version;
 - list chunks.
 
+The AI API currently exposes only `POST /ai/generations/text` for internal
+smoke checks. There are no dedicated CLI commands yet because product-specific
+AI flows should be designed in the product package that owns the prompt and
+output contract.
+
 CLI output should be JSON by default so agents can parse smoke-test results
 without scraping prose. Use `pnpm --silent cli ...` when stdout is consumed by
 another tool, otherwise pnpm may print script lifecycle banners before the JSON

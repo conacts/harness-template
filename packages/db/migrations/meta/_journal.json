@@ -50,6 +50,13 @@
       "when": 1779379105469,
       "tag": "0006_add_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1779394575712,
+      "tag": "0007_open_stingray",
+      "breakpoints": true
     }
   ]
 }

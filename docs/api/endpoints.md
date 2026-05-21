@@ -188,6 +188,29 @@ List chunks for a parsed document version.
 - **Response 403**: valid API key without access to the requested organization.
 - **Response 404**: document version not found inside the API key organization.
 
+## AI
+
+The shared AI route is an internal smoke path over `packages/ai`. It is not a
+playground and should not contain product prompts or product-specific output
+contracts.
+
+### POST /ai/generations/text
+
+Generate text through the AI service boundary.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "prompt": "Summarize this evidence packet.", "workspaceId": "workspace_123", "modelProfile": "default" }`
+- **Response 200**: generated text plus the serialized `ai_generations` ledger
+  row.
+- **Response 400**: invalid request body or AI input validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: generation resource not found during a lifecycle transition.
+- **Response 500**: AI configuration, repository, or audit failure.
+- **Response 501**: requested AI operation mode is not implemented.
+- **Response 502**: provider or output-validation failure.
+
 ## Cron
 
 Cron routes are internal API routes invoked by Vercel Cron.

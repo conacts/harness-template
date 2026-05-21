@@ -11,6 +11,7 @@ import {
   type ApiRequestLoggingOptions,
 } from "./middleware/request-logging.js"
 import { validationErrorHook } from "./middleware/validation.js"
+import { createAiRoutes, type AiApiService } from "./modules/ai/index.js"
 import {
   createCronRoutes,
   type CronService,
@@ -32,6 +33,7 @@ export type AuthRequestHandler = (request: Request) => Promise<Response> | Respo
 export type ApiAppVariables = ApiAuthVariables & ApiLoggerVariables & RequestIdVariables
 
 export type CreateApiAppOptions = {
+  aiService?: AiApiService
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
   cronSecret?: string
@@ -108,6 +110,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/documents",
     createDocumentRoutes({
       service: options.documentsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/ai",
+    createAiRoutes({
+      service: options.aiService,
       verifyApiKey,
     })
   )

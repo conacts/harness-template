@@ -12,6 +12,8 @@ auth + db + api + harness
   -> audit
   -> documents
   -> ai
+  -> chat
+  -> agents
   -> evals
   -> evidence
   -> connectors
@@ -71,9 +73,10 @@ chunks, and source spans.
 
 Current reference: `packages/documents` now owns the durable document service,
 repository boundary, parser boundary, memory test helpers, audit integration,
-and plain text parser. `packages/api/src/modules/documents` exposes the first
-agent-visible HTTP path for creating pasted-text documents, creating text
-versions, parsing text, and listing chunks.
+plain text parser, and generic AI extraction parser seam.
+`packages/api/src/modules/documents` exposes the first agent-visible HTTP path
+for creating pasted-text documents, creating text versions, parsing text, and
+listing chunks.
 
 Implemented baseline:
 
@@ -82,6 +85,8 @@ Implemented baseline:
 - deterministic memory repository and fake parser for tests;
 - parser interface and parse-result validation;
 - deterministic plain text parser;
+- fake-first AI extraction parser that records `ai_generations` through
+  `packages/ai`;
 - audit events for document creation, version creation, parse start, parse
   completion, and parse failure;
 - organization-scoped API visibility for the pasted-text lifecycle.
@@ -90,7 +95,7 @@ Still future work:
 
 - storage-backed pending-upload and finalize-upload flow;
 - connector-backed source registration;
-- CSV, Markdown, PDF, OCR, and AI-backed parsers;
+- CSV, Markdown, PDF, and real OCR parsers;
 - parser artifact storage for large intermediate outputs;
 - richer API or CLI smoke paths once storage-backed inputs exist.
 
@@ -129,9 +134,37 @@ Minimum slice:
 - audit events for product-visible model operations.
 - unit tests and deterministic integration tests.
 
-Product prompts should live in product packages. `packages/ai` owns prompt
-registration, rendering, execution, validation, recording, and replay. Product
-packages own product-specific prompt ids, prompt versions, and product outputs.
+Product prompts should live in product packages. Product packages own
+product-specific prompt ids, prompt versions, prompt text, prompt rendering, and
+product outputs. `packages/ai` owns execution, validation, recording, provider
+boundaries, and replay seams.
+
+Current baseline: `packages/ai` owns the package shell, AI runtime mode
+contract, operation vocabulary, typed errors, Effect service, fake provider,
+Vercel AI Gateway live provider, and testing fixtures. `packages/db` owns the
+first `ai_generations` ledger table for text and object generation tracking.
+`packages/documents` is the first package consumer: its AI extraction parser
+calls `AiService`, records a generation, and returns chunks to the document
+parse-run lifecycle.
+See `docs/harness/ai.md` for the durable AI package contract.
+
+### Phase 3b: Chat And Agents
+
+Build chat and agents as adjacent primitives after the AI package boundary is
+stable enough for streaming.
+
+`packages/chat` should own durable AI-facing conversations: immutable committed
+messages, stream state, attachments, citations, and transcript reconstruction.
+
+`packages/agents` should own durable delegated work: reusable agent profiles,
+run ledgers, permission snapshots, steps, tool/action invocations, approvals,
+and artifacts.
+
+The intended final model is that every assistant turn is backed by an agent
+run, even when the turn is a simple reply. Chat stores the transcript; agents
+store the execution; AI stores provider/model execution metadata.
+
+See `docs/ai/README.md` for the detailed design direction.
 
 ### Phase 4: Evals
 
@@ -191,7 +224,7 @@ The row should capture:
 - mode: fake, recorded, or live;
 - idempotency key;
 - input hash and output hash;
-- status: running, completed, failed, or validation_failed;
+- status: pending, completed, or failed;
 - latency;
 - token or unit usage when available;
 - estimated cost when available;

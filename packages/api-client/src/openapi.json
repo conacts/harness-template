@@ -114,6 +114,15 @@
           "API_KEY_FORBIDDEN",
           "API_KEY_INVALID",
           "API_KEY_MISSING",
+          "AI_AUDIT_FAILED",
+          "AI_CONFIGURATION_FAILED",
+          "AI_GENERATION_NOT_FOUND",
+          "AI_NOT_IMPLEMENTED",
+          "AI_ORGANIZATION_FORBIDDEN",
+          "AI_OUTPUT_VALIDATION_FAILED",
+          "AI_PROVIDER_FAILED",
+          "AI_REPOSITORY_FAILED",
+          "AI_VALIDATION_FAILED",
           "CRON_SECRET_MISSING",
           "CRON_UNAUTHORIZED",
           "CRON_WORKFLOW_START_FAILED",
@@ -837,6 +846,174 @@
           }
         },
         "required": ["chunks", "total"]
+      },
+      "GenerateAiTextResponse": {
+        "type": "object",
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/AiGeneration"
+          },
+          "text": {
+            "type": "string",
+            "example": "Generated response text."
+          }
+        },
+        "required": ["generation", "text"]
+      },
+      "AiGeneration": {
+        "type": "object",
+        "properties": {
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "id": {
+            "type": "string",
+            "example": "aigen_123"
+          },
+          "inputHash": {
+            "type": "string",
+            "nullable": true,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 12
+          },
+          "latencyMs": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 128
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["fake", "recorded", "live"],
+            "example": "fake"
+          },
+          "model": {
+            "type": "string",
+            "example": "fake-model"
+          },
+          "modelProfile": {
+            "type": "string",
+            "example": "default"
+          },
+          "operationKind": {
+            "type": "string",
+            "enum": ["generate_text", "generate_object"],
+            "example": "generate_text"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "outputHash": {
+            "type": "string",
+            "nullable": true,
+            "example": "018944b200e48d3acd1a5fb0f9e0a0ff1d8641579c636e84839fc78f30ce2c2e"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 8
+          },
+          "provider": {
+            "type": "string",
+            "example": "fake"
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "completed", "failed"],
+            "example": "completed"
+          },
+          "totalTokens": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 20
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "completedAt",
+          "createdAt",
+          "id",
+          "inputHash",
+          "inputTokens",
+          "latencyMs",
+          "mode",
+          "model",
+          "modelProfile",
+          "operationKind",
+          "organizationId",
+          "outputHash",
+          "outputTokens",
+          "provider",
+          "startedAt",
+          "status",
+          "totalTokens",
+          "workspaceId"
+        ]
+      },
+      "GenerateAiTextRequest": {
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "corr_123"
+          },
+          "modelProfile": {
+            "type": "string",
+            "minLength": 1,
+            "example": "default"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Summarize this evidence packet in one sentence."
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "req_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["organizationId", "prompt"]
       }
     },
     "parameters": {}
@@ -1677,6 +1854,100 @@
           },
           "500": {
             "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/generations/text": {
+      "post": {
+        "operationId": "generateAiText",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Generate text through the internal AI service boundary.",
+        "tags": ["AI"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateAiTextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed AI text generation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateAiTextResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested AI generation resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The AI operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI provider operation failed.",
             "content": {
               "application/json": {
                 "schema": {

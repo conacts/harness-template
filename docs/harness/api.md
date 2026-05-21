@@ -146,6 +146,13 @@ create pasted-text version metadata, parse the version with the plain text
 parser, and list chunks. It verifies parse text against the document version
 checksum because raw source text is not stored on the version row.
 
+The AI API currently exposes only `POST /ai/generations/text`. This is an
+internal smoke path over `packages/ai`, not a broad playground. Keep prompts,
+structured outputs, OCR workflows, and product-specific AI routes in the product
+packages that own those use cases. The shared AI route should remain a narrow
+way for agents to verify the package boundary through real API key auth,
+OpenAPI validation, and stable API error mapping.
+
 ## Audit Integration
 
 Product-visible API use cases should emit audit events through `packages/audit`

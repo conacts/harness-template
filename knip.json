@@ -38,6 +38,10 @@
       "entry": ["src/**/index.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     },
+    "packages/ai": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/api": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]

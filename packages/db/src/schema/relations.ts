@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm"
 
 import { account } from "./accounts.js"
+import { aiGeneration } from "./ai-generations.js"
 import { auditEvent } from "./audit-events.js"
 import {
   document,
@@ -19,6 +20,7 @@ import { user } from "./users.js"
 
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
+  aiGenerationsCreated: many(aiGeneration),
   invitationsSent: many(invitation),
   members: many(member),
   sessions: many(session),
@@ -48,6 +50,7 @@ export const sessionRelations = relations(session, ({ one }) => ({
 }))
 
 export const organizationRelations = relations(organization, ({ many }) => ({
+  aiGenerations: many(aiGeneration),
   auditEvents: many(auditEvent),
   documentChunks: many(documentChunk),
   documentParseRuns: many(documentParseRun),
@@ -83,10 +86,26 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
   }),
 }))
 
-export const workspaceRelations = relations(workspace, ({ one }) => ({
+export const workspaceRelations = relations(workspace, ({ many, one }) => ({
+  aiGenerations: many(aiGeneration),
   organization: one(organization, {
     fields: [workspace.organizationId],
     references: [organization.id],
+  }),
+}))
+
+export const aiGenerationRelations = relations(aiGeneration, ({ one }) => ({
+  createdByUser: one(user, {
+    fields: [aiGeneration.createdByUserId],
+    references: [user.id],
+  }),
+  organization: one(organization, {
+    fields: [aiGeneration.organizationId],
+    references: [organization.id],
+  }),
+  workspace: one(workspace, {
+    fields: [aiGeneration.workspaceId],
+    references: [workspace.id],
   }),
 }))
 

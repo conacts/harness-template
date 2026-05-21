@@ -1,0 +1,179 @@
+import { generateText as aiSdkGenerateText, Output } from "ai"
+import type { LanguageModelUsage } from "ai"
+import { Effect } from "effect"
+
+import type { AiGenerationMetadata } from "@repo/db/schema"
+
+import { env, type AiEnv } from "../env.js"
+import { AiProviderError } from "../errors.js"
+import {
+  requireAiGatewayAuthenticationEffect,
+  resolveAiGatewayModelEffect,
+} from "../model-policy.js"
+import type { AiObjectSchema, AiProvider, AiTokenUsage } from "../provider.js"
+
+export type VercelAiGatewayTextCall = {
+  readonly model: string
+  readonly prompt: string
+}
+
+type VercelAiGatewayObjectCall<TOutput> = VercelAiGatewayTextCall & {
+  readonly schema: AiObjectSchema<TOutput>
+}
+
+type VercelAiGatewayTextResponse = {
+  readonly metadata?: AiGenerationMetadata
+  readonly text: string
+  readonly usage?: AiTokenUsage
+}
+
+type VercelAiGatewayObjectResponse = {
+  readonly metadata?: AiGenerationMetadata
+  readonly usage?: AiTokenUsage
+  readonly value: unknown
+}
+
+type VercelAiGatewayTextExecutor = (
+  input: VercelAiGatewayTextCall
+) => Promise<VercelAiGatewayTextResponse>
+
+type VercelAiGatewayObjectExecutor = <TOutput>(
+  input: VercelAiGatewayObjectCall<TOutput>
+) => Promise<VercelAiGatewayObjectResponse>
+
+export type CreateVercelAiGatewayProviderOptions = {
+  readonly aiEnv?: AiEnv
+  readonly generateObject?: VercelAiGatewayObjectExecutor
+  readonly generateText?: VercelAiGatewayTextExecutor
+  readonly providerName?: string
+}
+
+type GatewayResponseMetadata = {
+  readonly id: string
+  readonly modelId: string
+  readonly timestamp: Date
+}
+
+export function createVercelAiGatewayProvider(
+  options: CreateVercelAiGatewayProviderOptions = {}
+): AiProvider {
+  const aiEnv = options.aiEnv ?? env
+  const provider = options.providerName ?? "vercel-ai-gateway"
+  const generateText = options.generateText ?? generateTextWithAiSdk
+  const generateObject = options.generateObject ?? generateObjectWithAiSdk
+
+  return {
+    mode: "live",
+    name: provider,
+    selectModelEffect: Effect.fn("ai.provider.vercelGateway.selectModel")(function* (input) {
+      yield* requireAiGatewayAuthenticationEffect(aiEnv)
+
+      const selection = yield* resolveAiGatewayModelEffect({
+        aiEnv,
+        modelProfile: input.modelProfile,
+      })
+
+      return selection.model
+    }),
+    generateObjectEffect: Effect.fn("ai.provider.vercelGateway.generateObject")(function* (input) {
+      return yield* Effect.tryPromise({
+        try: () =>
+          generateObject({
+            model: input.model,
+            prompt: input.prompt,
+            schema: input.schema,
+          }),
+        catch: (cause) =>
+          new AiProviderError({
+            cause,
+            operation: "generateObject",
+            provider,
+          }),
+      })
+    }),
+    generateTextEffect: Effect.fn("ai.provider.vercelGateway.generateText")(function* (input) {
+      return yield* Effect.tryPromise({
+        try: () =>
+          generateText({
+            model: input.model,
+            prompt: input.prompt,
+          }),
+        catch: (cause) =>
+          new AiProviderError({
+            cause,
+            operation: "generateText",
+            provider,
+          }),
+      })
+    }),
+  }
+}
+
+async function generateTextWithAiSdk(
+  input: VercelAiGatewayTextCall
+): Promise<VercelAiGatewayTextResponse> {
+  const result = await aiSdkGenerateText({
+    model: input.model,
+    prompt: input.prompt,
+  })
+
+  return {
+    metadata: createGatewayMetadata({
+      finishReason: result.finishReason,
+      outputKind: "text",
+      requestedModel: input.model,
+      response: result.response,
+    }),
+    text: result.text,
+    usage: mapUsage(result.totalUsage),
+  }
+}
+
+async function generateObjectWithAiSdk<TOutput>(
+  input: VercelAiGatewayObjectCall<TOutput>
+): Promise<VercelAiGatewayObjectResponse> {
+  const result = await aiSdkGenerateText({
+    model: input.model,
+    output: Output.object({
+      schema: input.schema,
+    }),
+    prompt: input.prompt,
+  })
+
+  return {
+    metadata: createGatewayMetadata({
+      finishReason: result.finishReason,
+      outputKind: "object",
+      requestedModel: input.model,
+      response: result.response,
+    }),
+    usage: mapUsage(result.totalUsage),
+    value: result.output,
+  }
+}
+
+function mapUsage(usage: LanguageModelUsage): AiTokenUsage {
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.totalTokens,
+  }
+}
+
+function createGatewayMetadata(args: {
+  readonly finishReason: string
+  readonly outputKind: "object" | "text"
+  readonly requestedModel: string
+  readonly response: GatewayResponseMetadata
+}): AiGenerationMetadata {
+  return {
+    aiSdk: "vercel-ai-sdk",
+    finishReason: args.finishReason,
+    gateway: true,
+    outputKind: args.outputKind,
+    requestedModel: args.requestedModel,
+    responseId: args.response.id,
+    responseModelId: args.response.modelId,
+    responseTimestamp: args.response.timestamp.toISOString(),
+  }
+}

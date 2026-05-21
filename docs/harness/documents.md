@@ -98,6 +98,23 @@ The plain text parser intentionally uses boring rules:
   input;
 - validate parse results before they reach durable records.
 
+The AI extraction parser is the first AI-backed parser seam. It is intentionally
+generic and fake-first:
+
+- it calls `packages/ai` through an injected `AiService`;
+- it records an `ai_generations` row through the AI service before returning
+  parser chunks;
+- it uses the stable prompt id `documents.ai_extraction` and prompt version
+  `1`;
+- it emits one normalized extracted-text chunk with a source span covering the
+  submitted parser input;
+- it maps AI failures into `DocumentsParserError` so parse orchestrators can
+  mark the document parse run failed.
+
+This is not a real PDF/OCR implementation. It creates the seam where OCR,
+image parsing, and structured extraction can later plug in without letting
+document parsers write directly to document tables or import provider SDKs.
+
 Tests that need deterministic parsing should use the fake parser from
 `@repo/documents/testing`, not a product-specific parser stub.
 
@@ -215,9 +232,9 @@ tests, Drizzle repository tests, and a lifecycle service for document,
 version, parse-run, chunk, and source-span operations.
 
 The parser boundary now includes a plain text parser, deterministic fake parser,
-chunking rules, source-span shape, and parse result validation. The lifecycle
-service also consumes `packages/audit` as a kernel primitive and emits document
-lifecycle audit events.
+AI extraction parser seam, chunking rules, source-span shape, and parse result
+validation. The lifecycle service also consumes `packages/audit` as a kernel
+primitive and emits document lifecycle audit events.
 
 The API visibility slice exposes document creation, text version creation, text
 parsing, and chunk listing through organization-scoped API key routes. The next

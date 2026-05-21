@@ -17,10 +17,11 @@ This package owns:
 - Drizzle queries for document persistence;
 - audit event emission for document lifecycle transitions;
 - memory repositories and test data helpers;
-- parser contracts, validation, and plain text parsing.
+- parser contracts, validation, plain text parsing, and the generic AI
+  extraction parser seam.
 
 This package does not own raw Blob writes, product-specific prompt logic,
-evidence decisions, or export formats.
+provider SDK imports, evidence decisions, or export formats.
 
 ## Service Surface
 
@@ -87,6 +88,8 @@ plug into the same package service boundary later.
 Use `DocumentParser` for document parsing boundaries:
 
 - `createPlainTextDocumentParser` parses deterministic paragraph chunks.
+- `createAiExtractionDocumentParser` calls `@repo/ai` through an injected
+  service and returns a normalized extracted-text chunk.
 - `validateDocumentParseResultEffect` validates parser output before
   persistence.
 - `createDeterministicFakeDocumentParser` from `@repo/documents/testing`
@@ -94,6 +97,10 @@ Use `DocumentParser` for document parsing boundaries:
 
 Parser implementations return chunks and source spans. They do not write to the
 database directly.
+
+The AI extraction parser is fake-first and generic. It proves the kernel flow
+`documents -> audit -> ai -> document chunks` without implementing real OCR,
+PDF parsing, or product-specific extraction.
 
 If parsing fails after a parse run starts, the adapter or orchestrator should
 call `failParseRunEffect` so the durable parse-run state and audit timeline do

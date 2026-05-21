@@ -1,0 +1,237 @@
+# AI Package
+
+`packages/ai` is the sanctioned server-side AI operation layer for the harness
+template. Downstream packages should not import provider SDK clients directly
+for model calls. They should call `@repo/ai` once the needed operation exists.
+
+For the broader chat and agents direction, read `docs/ai/README.md`. This file
+documents the current `packages/ai` contract; the `docs/ai/` directory
+documents how AI, chat, agents, streaming, and rendering should fit together.
+
+The package is intentionally still narrow. The current foundation establishes
+the package boundary, runtime mode contract, operation vocabulary, typed
+errors, Effect service, durable generation repository, fake provider, Vercel AI
+Gateway live provider, and test fixtures.
+
+## Boundaries
+
+`packages/ai` owns:
+
+- AI generation lifecycle audit event helpers;
+- fake, recorded, and live provider modes;
+- model profile policy;
+- model operation execution;
+- operation recording and replay seams;
+- structured output validation;
+- redaction hooks;
+- AI-specific provider and validation errors.
+
+Product packages own:
+
+- product prompt ids;
+- prompt versions;
+- product-specific prompt text;
+- product outputs and business meaning;
+- decisions about when an AI operation is useful.
+
+`packages/db` owns durable AI generation rows. Large AI payloads should go
+through a storage adapter rather than living directly in an operation row.
+
+## Modes
+
+- `fake`: deterministic provider behavior for tests, local development, and
+  agent workflows.
+- `recorded`: replay behavior from committed or generated fixtures.
+- `live`: real provider calls through the approved adapter.
+
+The default mode is `fake`.
+
+## Environment
+
+`packages/ai/src/env.ts` owns the package environment contract.
+
+- `AI_MODE`: optional. Accepted values are `fake`, `recorded`, and `live`.
+- `AI_MODEL_PROFILE`: optional. Defaults to `default`.
+- `AI_GATEWAY_DEFAULT_MODEL`: optional. Concrete `provider/model` id used by
+  the live adapter when a profile-specific mapping is not configured.
+- `AI_GATEWAY_MODEL_PROFILES`: optional JSON object mapping stable model
+  profiles to concrete AI Gateway `provider/model` ids.
+- `AI_GATEWAY_API_KEY`: optional. Manual AI Gateway API key for live mode.
+- `VERCEL_OIDC_TOKEN`: optional. Vercel OIDC token used by AI Gateway. Local
+  development can refresh it with `vercel env pull`.
+
+Model profiles are stable policy names, not raw provider model ids. The live
+adapter resolves a concrete model before the `ai_generations` row is created so
+the ledger records the exact provider model used for the call.
+
+Example:
+
+```env
+AI_MODE=live
+AI_MODEL_PROFILE=default
+AI_GATEWAY_DEFAULT_MODEL=openai/gpt-5.4
+AI_GATEWAY_MODEL_PROFILES={"document-ocr":"anthropic/claude-sonnet-4.6"}
+```
+
+Do not place product prompts in environment variables. Product packages own
+prompt text, prompt ids, prompt versions, and product-specific output meaning.
+
+## Live Provider
+
+Live calls use the Vercel AI SDK through
+`packages/ai/src/providers/vercel-gateway.ts`. No package outside `@repo/ai`
+should import `ai`, `@ai-sdk/*`, or provider SDKs for model calls unless a repo
+doc explicitly introduces a new provider boundary.
+
+References:
+
+- [AI SDK structured output](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data)
+- [AI Gateway authentication](https://vercel.com/docs/ai-gateway/authentication)
+
+The live adapter follows the Vercel AI Gateway path:
+
+- `generateText` uses `generateText({ model, prompt })`;
+- `generateObject` uses
+  `generateText({ model, prompt, output: Output.object({ schema }) })`;
+- plain `provider/model` strings are routed by the AI SDK through AI Gateway;
+- authentication must be explicit through `AI_GATEWAY_API_KEY` or
+  `VERCEL_OIDC_TOKEN`;
+- SDK/provider failures are mapped to `AiProviderError`;
+- raw prompts, raw outputs, request bodies, response bodies, headers, API keys,
+  and cookies are not copied into provider metadata.
+
+`AI_GATEWAY_MODEL_PROFILES` wins over `AI_GATEWAY_DEFAULT_MODEL`. If live mode
+does not have a credential and a selected model, the service fails before
+creating a generation row.
+
+## Operation Vocabulary
+
+Keep operation kinds limited to implemented service and database behavior:
+
+- `generate_text`;
+- `generate_object`.
+
+Future operation kinds such as `classify`, `extract`, `ocr`, and `embed` should
+be added only when the service, provider, database check constraint, API schema,
+tests, and docs support them end-to-end.
+
+Every live or recorded operation should eventually create a durable operation
+row before provider work starts. That row is the resource id used by audit,
+evals, debugging, cost accounting, and replay.
+
+## Durable Generation Ledger
+
+`packages/db` owns the `ai_generations` table. `packages/ai` owns the
+repository and service that create and transition those records.
+
+The current durable generation schema records:
+
+- organization id;
+- optional workspace id;
+- optional creating user id;
+- operation kind: `generate_text` or `generate_object`;
+- status: `pending`, `completed`, or `failed`;
+- mode: `fake`, `recorded`, or `live`;
+- provider, model, and model profile;
+- optional prompt, workflow, request, correlation, and idempotency fields;
+- input/output hashes and redacted metadata;
+- token usage and latency;
+- error code and error message.
+
+Every model call creates the row before provider work starts, then transitions
+it to `completed` or `failed`. Fake mode may use in-memory repositories in
+tests, but the production service path should not perform unrecorded model
+calls.
+
+## Audit Events
+
+`packages/ai` emits required audit events for generation lifecycle transitions:
+
+- `ai.generation.started`;
+- `ai.generation.completed`;
+- `ai.generation.failed`.
+
+`ai.generation.started` is recorded after the pending generation row is created
+and before provider work starts. If the started audit event cannot be recorded,
+the service fails and does not call the provider.
+
+`ai.generation.completed` is recorded after the generation row is completed. If
+the completed audit event cannot be recorded, the service fails loudly even
+though the generation row may already be completed.
+
+`ai.generation.failed` is recorded after the generation row is marked failed. If
+that audit event cannot be recorded, the service returns the audit failure
+instead of hiding it behind the provider or validation failure.
+
+AI audit metadata may include ids, hashes, operation kind, mode, provider,
+model, model profile, token usage, latency, and stable error codes. It must not
+include raw prompts, raw provider payloads, raw outputs, documents, headers, API
+keys, cookies, or secrets.
+
+## Current Service
+
+`createAiService` currently exposes:
+
+- `checkHealthEffect`;
+- `getRuntimeConfigEffect`;
+- `generateTextEffect`;
+- `generateObjectEffect`.
+
+`generateTextEffect` and `generateObjectEffect` record an `ai_generations`
+ledger row before calling the provider. They store prompt/output hashes,
+redacted metadata, provider metadata, token usage, latency, and terminal status.
+They do not store raw prompt or raw output payloads in the ledger.
+
+`generateObjectEffect` accepts a Zod schema and fails with
+`AiOutputValidationError` when the provider returns the wrong shape. That
+failure marks the generation row as failed. The method name is the package's
+semantic structured-generation API; live mode implements it through AI SDK v6
+`generateText({ output: Output.object({ schema }) })`.
+
+## API Visibility
+
+`packages/api` exposes the smallest internal AI path needed for agent-visible
+smoke checks:
+
+- `POST /ai/generations/text`
+
+The route is protected by the standard `x-api-key` middleware and requires
+organization `write` permission. It accepts an organization id, prompt, optional
+workspace id, optional model profile, and optional request/correlation ids. It
+returns the generated text plus a serialized `ai_generations` ledger row.
+
+This route is intentionally not an AI playground. It exists to prove that
+agents can exercise the AI package through the real API/auth/error boundary.
+Product prompts, product-specific structured outputs, OCR flows, and user-facing
+AI experiences should live in product packages and get their own focused API
+routes when the use case exists.
+
+## Document Consumer
+
+`packages/documents` is the first consumer of the AI package. Its
+`createAiExtractionDocumentParser` calls an injected `AiService`, records an
+`ai_generations` row, and returns document parser chunks for the normal
+document parse-run lifecycle to persist.
+
+That parser is a seam, not a finished OCR product. It uses the generic prompt id
+`documents.ai_extraction`, remains fake-first for development and tests, and
+maps AI failures into document parser failures so parse runs can be marked
+failed through `packages/documents`.
+
+## Fake Provider
+
+The fake provider is the default primitive for tests and local development.
+When `AI_MODE=fake`, `createAiService` uses `createFakeAiProvider()` unless a
+provider is explicitly injected.
+
+The fake provider is deterministic:
+
+- text generation returns a stable response derived from the prompt hash and
+  model profile;
+- object generation returns a stable object with `result`, `modelProfile`, and
+  `promptHash`;
+- token usage is estimated deterministically from whitespace-separated words.
+
+`AI_MODE=live` uses the Vercel AI Gateway adapter. `AI_MODE=recorded` still
+fails loudly unless the caller injects a provider adapter. That prevents replay
+semantics from being implied before recorded fixtures exist.

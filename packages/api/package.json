@@ -26,14 +26,15 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.4.0",
+    "@repo/ai": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/documents": "workspace:*",
     "@repo/logger": "workspace:*",
-    "@repo/workspaces": "workspace:*",
     "@repo/queues": "workspace:*",
+    "@repo/workspaces": "workspace:*",
     "effect": "4.0.0-beta.69",
     "hono": "^4.12.21",
     "zod": "^4.4.3"

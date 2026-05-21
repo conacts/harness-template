@@ -189,6 +189,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/ai/generations/text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Generate text through the internal AI service boundary. */
+    post: operations["generateAiText"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -249,6 +266,15 @@ export interface components {
       | "API_KEY_FORBIDDEN"
       | "API_KEY_INVALID"
       | "API_KEY_MISSING"
+      | "AI_AUDIT_FAILED"
+      | "AI_CONFIGURATION_FAILED"
+      | "AI_GENERATION_NOT_FOUND"
+      | "AI_NOT_IMPLEMENTED"
+      | "AI_ORGANIZATION_FORBIDDEN"
+      | "AI_OUTPUT_VALIDATION_FAILED"
+      | "AI_PROVIDER_FAILED"
+      | "AI_REPOSITORY_FAILED"
+      | "AI_VALIDATION_FAILED"
       | "CRON_SECRET_MISSING"
       | "CRON_UNAUTHORIZED"
       | "CRON_WORKFLOW_START_FAILED"
@@ -601,6 +627,81 @@ export interface components {
       chunks: components["schemas"]["DocumentChunk"][]
       /** @example 1 */
       total: number
+    }
+    GenerateAiTextResponse: {
+      generation: components["schemas"]["AiGeneration"]
+      /** @example Generated response text. */
+      text: string
+    }
+    AiGeneration: {
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example aigen_123 */
+      id: string
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      inputHash: string | null
+      /** @example 12 */
+      inputTokens: number | null
+      /** @example 128 */
+      latencyMs: number | null
+      /**
+       * @example fake
+       * @enum {string}
+       */
+      mode: "fake" | "recorded" | "live"
+      /** @example fake-model */
+      model: string
+      /** @example default */
+      modelProfile: string
+      /**
+       * @example generate_text
+       * @enum {string}
+       */
+      operationKind: "generate_text" | "generate_object"
+      /** @example org_123 */
+      organizationId: string
+      /** @example 018944b200e48d3acd1a5fb0f9e0a0ff1d8641579c636e84839fc78f30ce2c2e */
+      outputHash: string | null
+      /** @example 8 */
+      outputTokens: number | null
+      /** @example fake */
+      provider: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "pending" | "completed" | "failed"
+      /** @example 20 */
+      totalTokens: number | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    GenerateAiTextRequest: {
+      /** @example corr_123 */
+      correlationId?: string | null
+      /** @example default */
+      modelProfile?: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example Summarize this evidence packet in one sentence. */
+      prompt: string
+      /** @example req_123 */
+      requestId?: string | null
+      /** @example workspace_123 */
+      workspaceId?: string | null
     }
   }
   responses: never
@@ -1261,6 +1362,84 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  generateAiText: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GenerateAiTextRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed AI text generation. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["GenerateAiTextResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested AI generation resource does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The AI operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The AI provider operation failed. */
+      502: {
         headers: {
           [name: string]: unknown
         }

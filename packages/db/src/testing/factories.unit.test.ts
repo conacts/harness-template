@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import {
+  buildAiGeneration,
   buildMember,
   buildOrganization,
   buildWorkspace,
@@ -48,6 +49,23 @@ describe("database factories", () => {
       organizationId: "organization_0001",
       role: "owner",
       userId: "user_0001",
+    })
+  })
+
+  it("creates AI generation inserts with fake defaults", () => {
+    expect(
+      buildAiGeneration({
+        organizationId: "organization_0001",
+      })
+    ).toEqual({
+      id: "ai_gen_0001",
+      mode: "fake",
+      model: "fake-model",
+      modelProfile: "default",
+      operationKind: "generate_text",
+      organizationId: "organization_0001",
+      provider: "fake",
+      status: "pending",
     })
   })
 

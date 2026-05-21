@@ -1,10 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { aiAuditActions, createAiService } from "@repo/ai"
+import { createFakeAiProvider } from "@repo/ai/providers/fake"
+import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
+
 import { DocumentsParseResultError } from "./errors.js"
+import { createAiExtractionDocumentParser } from "./parsers/ai-extraction.js"
 import { createPlainTextDocumentParser } from "./parsers/plain-text.js"
 import { validateDocumentParseResultEffect } from "./parser.js"
-import { createDeterministicFakeDocumentParser } from "./testing/index.js"
+import { createDeterministicFakeDocumentParser, documentsTestDate } from "./testing/index.js"
 
 describe("document parsers", () => {
   it.effect("parses plain text into paragraph chunks with text source spans", () =>
@@ -129,4 +136,63 @@ describe("document parsers", () => {
       })
     })
   )
+
+  it.effect("rejects blank AI extraction output after recording the generation", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository()
+      const auditService = createAuditService({
+        createId: createParserAuditIdFactory(),
+        getRepository: () => auditRepository,
+        now: () => documentsTestDate,
+      })
+      const aiRepository = createMemoryAiGenerationRepository()
+      const ai = createAiService({
+        createGenerationId: () => "aigen_blank_output_1",
+        audit: auditService,
+        getRepository: () => aiRepository,
+        now: () => documentsTestDate,
+        provider: createFakeAiProvider({
+          text: "   ",
+        }),
+      })
+      const parser = createAiExtractionDocumentParser({
+        ai,
+        organizationId: "org_1",
+      })
+      const error = yield* Effect.flip(
+        parser.parseEffect({
+          contentText: "Source text.",
+        })
+      )
+      const generation = aiRepository.listGenerations()[0]
+      const auditEvents = yield* auditService.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+        resource: {
+          id: "aigen_blank_output_1",
+          type: "ai_generation",
+        },
+      })
+
+      assert.instanceOf(error, DocumentsParseResultError)
+      assert.strictEqual(error.field, "chunks.0.contentText")
+      assert.strictEqual(generation?.id, "aigen_blank_output_1")
+      assert.strictEqual(generation?.status, "completed")
+      assert.strictEqual(generation?.redactedOutputJson?.outputKind, "text")
+      assert.deepStrictEqual(auditEvents.map((event) => event.action).sort(), [
+        aiAuditActions.generationCompleted,
+        aiAuditActions.generationStarted,
+      ])
+      assert.strictEqual(new Set(auditEvents.map((event) => event.id)).size, 2)
+    })
+  )
 })
+
+function createParserAuditIdFactory(): () => string {
+  let index = 0
+
+  return () => {
+    index += 1
+    return `audit_parser_${index}`
+  }
+}

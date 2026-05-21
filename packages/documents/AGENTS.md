@@ -16,6 +16,8 @@ source-span behavior.
 - Keep audit emission fail-loud for document lifecycle transitions.
 - Keep parser implementations behind a package-owned boundary.
 - Mark parse runs failed when parser execution fails after the run starts.
+- Keep AI-backed parsing generic and fake-first. Use `@repo/ai` through
+  `AiService`; do not import provider SDKs or add product prompts here.
 - Use the deterministic fake parser for tests that need parser output without
   testing parser rules.
 - Use package-local builders, factories, and memory repositories for tests.

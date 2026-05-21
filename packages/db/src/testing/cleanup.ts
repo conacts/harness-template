@@ -3,6 +3,7 @@ type Queryable = {
 }
 
 export type CleanupTestDatabaseResourcesInput = {
+  aiGenerationIds?: string[]
   auditEventIds?: string[]
   apiKeyIds?: string[]
   documentChunkIds?: string[]
@@ -21,6 +22,7 @@ export async function cleanupTestDatabaseResources(
   input: CleanupTestDatabaseResourcesInput
 ): Promise<void> {
   const auditEventIds = unique(input.auditEventIds)
+  const aiGenerationIds = unique(input.aiGenerationIds)
   const apiKeyIds = unique(input.apiKeyIds)
   const documentChunkIds = unique(input.documentChunkIds)
   const documentIds = unique(input.documentIds)
@@ -42,6 +44,26 @@ export async function cleanupTestDatabaseResources(
     database,
     'delete from "audit_event" where "organization_id" = any($1::text[])',
     organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "id" = any($1::text[])',
+    aiGenerationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "workspace_id" = any($1::text[])',
+    workspaceIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
+    userIds
   )
   await deleteWhereAny(
     database,

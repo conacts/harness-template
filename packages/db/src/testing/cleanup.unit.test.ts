@@ -18,6 +18,7 @@ describe("database cleanup helpers", () => {
     }
 
     await cleanupTestDatabaseResources(database, {
+      aiGenerationIds: ["ai_gen_1", "ai_gen_1"],
       auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
       documentChunkIds: ["docchunk_1", "docchunk_1"],
@@ -39,6 +40,22 @@ describe("database cleanup helpers", () => {
       {
         sql: 'delete from "audit_event" where "organization_id" = any($1::text[])',
         values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "ai_generations" where "id" = any($1::text[])',
+        values: [["ai_gen_1"]],
+      },
+      {
+        sql: 'delete from "ai_generations" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "ai_generations" where "workspace_id" = any($1::text[])',
+        values: [["workspace_1"]],
+      },
+      {
+        sql: 'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
+        values: [["user_1"]],
       },
       {
         sql: 'delete from "document_source_span" where "id" = any($1::text[])',

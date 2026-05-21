@@ -33,6 +33,7 @@
     }
   },
   "dependencies": {
+    "@repo/ai": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
     "drizzle-orm": "^0.45.2",
