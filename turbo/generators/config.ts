@@ -327,6 +327,11 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       },
       {
         type: "add",
+        path: "packages/api/src/modules/{{ name }}/dependencies.ts",
+        templateFile: "templates/api-module/dependencies.ts.hbs",
+      },
+      {
+        type: "add",
         path: "packages/api/src/modules/{{ name }}/service.ts",
         templateFile: "templates/api-module/service.ts.hbs",
       },
@@ -408,14 +413,14 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module exports\./,
         template:
-          'export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
+          'export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ pluralPascalName }}DependenciesLayer,\n  create{{ pluralPascalName }}RepositoryProviderLayer,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
       },
       {
         type: "modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module type exports\./,
         template:
-          'export type {\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
+          'export type {\n  Create{{ pluralPascalName }}DependenciesLayerOptions,\n  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}RepositoryResolver,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
       },
     ],
   })

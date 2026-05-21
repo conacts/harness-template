@@ -1,5 +1,10 @@
 export { create{{ singularPascalName }}Routes } from "./routes.js"
 export { createDefault{{ singularPascalName }}RepositoryEffect } from "./repository.js"
+export {
+  create{{ pluralPascalName }}DependenciesLayer,
+  create{{ pluralPascalName }}RepositoryProviderLayer,
+  {{ pluralPascalName }}RepositoryProvider,
+} from "./dependencies.js"
 export { create{{ pluralPascalName }}Service } from "./service.js"
 export {
   {{ singularPascalName }}NotFoundError,
@@ -25,6 +30,11 @@ export type {
   {{ pluralPascalName }}Repository,
   Update{{ singularPascalName }}RecordInput,
 } from "./repository.js"
+export type {
+  Create{{ pluralPascalName }}DependenciesLayerOptions,
+  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,
+  {{ singularPascalName }}RepositoryResolver,
+} from "./dependencies.js"
 export type {
   Create{{ pluralPascalName }}ServiceOptions,
   {{ singularPascalName }}ServiceEffect,

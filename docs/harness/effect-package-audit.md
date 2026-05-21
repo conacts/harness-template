@@ -135,11 +135,11 @@ Targets:
 - Avoid throwing inside repository `Effect.tryPromise` blocks when a typed
   failure is easy to return directly. The projects repository now models missing
   insert results as a `ProjectRepositoryError`.
-- Promote repository/events dependency injection from closure options to
-  `Context.Service` and `Layer` once the project module becomes the official
-  generator standard.
-- Narrow `ApiQueueEventDispatchEffect` from `unknown` to a named queue/API
-  dispatch error union.
+- Keep project repository and event dependencies behind module-local
+  `Context.Service`/`Layer` seams. `projects` and the API module generator now
+  provide the reference dependency shape.
+- Keep `ApiQueueEventDispatchEffect` narrowed to the named queue/API dispatch
+  error union.
 - Keep `system` readiness as dependency-report data unless it starts owning
   policy. A readiness failure does not need to be a typed domain failure today.
 - Keep `identity` simple. It is Better Auth metadata and API key context wiring,

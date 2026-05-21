@@ -5,18 +5,20 @@ import {
   ProjectNotFoundError,
   ProjectOrganizationForbiddenError,
   ProjectOrganizationRequiredError,
-  ProjectRepositoryError,
   ProjectUpdateEmptyError,
   type ProjectServiceError,
 } from "./errors.js"
-import { createNoopProjectEvents, type ProjectEvents } from "./events.js"
+import {
+  createProjectsDependenciesLayer,
+  ProjectEventsService,
+  ProjectsRepositoryProvider,
+  type CreateProjectsDependenciesLayerOptions,
+} from "./dependencies.js"
 import type {
   CreateProjectRecordInput,
   ProjectRecord,
-  ProjectRepository,
   UpdateProjectRecordInput,
 } from "./repository.js"
-import { createDefaultProjectRepositoryEffect } from "./repository.js"
 import type {
   CreateProjectRequest,
   ProjectListQuery,
@@ -49,138 +51,136 @@ export type ProjectsService = {
   ) => ProjectServiceEffect<ProjectResponse>
 }
 
-export type CreateProjectsServiceOptions = {
-  readonly events?: ProjectEvents
-  readonly getRepository?: () => Promise<ProjectRepository> | ProjectRepository
-}
+export type CreateProjectsServiceOptions = CreateProjectsDependenciesLayerOptions
 
 export function createProjectsService(options: CreateProjectsServiceOptions = {}): ProjectsService {
-  const events = options.events ?? createNoopProjectEvents()
-  const getRepository = options.getRepository
-  const resolveRepositoryEffect = Effect.fn("api.projects.service.resolveRepository")(function* () {
-    if (!getRepository) {
-      return yield* createDefaultProjectRepositoryEffect()
-    }
+  const dependenciesLayer = createProjectsDependenciesLayer(options)
 
-    return yield* Effect.tryPromise({
-      try: () => Promise.resolve(getRepository()),
-      catch: (cause) =>
-        new ProjectRepositoryError({
-          cause,
-          operation: "resolveProjectRepository",
-        }),
-    })
+  return {
+    createProjectEffect: (actor, input) =>
+      Effect.provide(createProjectEffect(actor, input), dependenciesLayer),
+    deleteProjectEffect: (actor, input) =>
+      Effect.provide(deleteProjectEffect(actor, input), dependenciesLayer),
+    getProjectEffect: (actor, input) =>
+      Effect.provide(getProjectEffect(actor, input), dependenciesLayer),
+    listProjectsEffect: (actor, input) =>
+      Effect.provide(listProjectsEffect(actor, input), dependenciesLayer),
+    updateProjectEffect: (actor, input) =>
+      Effect.provide(updateProjectEffect(actor, input), dependenciesLayer),
+  }
+}
+
+const createProjectEffect = Effect.fn("api.projects.service.create")(function* (
+  actor: ApiActorContext,
+  input: CreateProjectRequest
+) {
+  yield* assertOrganizationAccessEffect(actor, input.organizationId)
+
+  const repositoryProvider = yield* ProjectsRepositoryProvider
+  const events = yield* ProjectEventsService
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const record = yield* repository.createProjectEffect({
+    description: input.description ?? null,
+    id: createProjectId(),
+    name: input.name,
+    organizationId: input.organizationId,
+    slug: input.slug,
+  } satisfies CreateProjectRecordInput)
+
+  yield* events.publishProjectCreatedEffect({
+    projectId: record.id,
   })
-  const createProjectEffect = Effect.fn("api.projects.service.create")(function* (
-    actor: ApiActorContext,
-    input: CreateProjectRequest
-  ) {
-    yield* assertOrganizationAccessEffect(actor, input.organizationId)
 
-    const repository = yield* resolveRepositoryEffect()
-    const record = yield* repository.createProjectEffect({
-      description: input.description ?? null,
-      id: createProjectId(),
-      name: input.name,
-      organizationId: input.organizationId,
-      slug: input.slug,
-    } satisfies CreateProjectRecordInput)
+  return serializeProject(record)
+})
 
-    yield* events.publishProjectCreatedEffect({
-      projectId: record.id,
-    })
-
-    return serializeProject(record)
+const deleteProjectEffect = Effect.fn("api.projects.service.delete")(function* (
+  actor: ApiActorContext,
+  input: { readonly projectId: string }
+) {
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* ProjectsRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const deleted = yield* repository.deleteProjectEffect({
+    organizationId,
+    projectId: input.projectId,
   })
-  const deleteProjectEffect = Effect.fn("api.projects.service.delete")(function* (
-    actor: ApiActorContext,
-    input: { readonly projectId: string }
-  ) {
-    const organizationId = yield* requireOrganizationActorEffect(actor)
-    const repository = yield* resolveRepositoryEffect()
-    const deleted = yield* repository.deleteProjectEffect({
-      organizationId,
-      projectId: input.projectId,
-    })
 
-    if (!deleted) {
-      return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
-    }
+  if (!deleted) {
+    return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
+  }
 
-    const result = {
-      deleted: true,
-      projectId: input.projectId,
-    } satisfies { readonly deleted: true; readonly projectId: string }
+  const result = {
+    deleted: true,
+    projectId: input.projectId,
+  } satisfies { readonly deleted: true; readonly projectId: string }
 
-    return result
+  return result
+})
+
+const getProjectEffect = Effect.fn("api.projects.service.get")(function* (
+  actor: ApiActorContext,
+  input: { readonly projectId: string }
+) {
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* ProjectsRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const record = yield* repository.findProjectByIdEffect({
+    organizationId,
+    projectId: input.projectId,
   })
-  const getProjectEffect = Effect.fn("api.projects.service.get")(function* (
-    actor: ApiActorContext,
-    input: { readonly projectId: string }
-  ) {
-    const organizationId = yield* requireOrganizationActorEffect(actor)
-    const repository = yield* resolveRepositoryEffect()
-    const record = yield* repository.findProjectByIdEffect({
-      organizationId,
-      projectId: input.projectId,
-    })
 
-    if (!record) {
-      return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
-    }
+  if (!record) {
+    return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
+  }
 
-    return serializeProject(record)
-  })
-  const listProjectsEffect = Effect.fn("api.projects.service.list")(function* (
-    actor: ApiActorContext,
-    input: ProjectListQuery
-  ) {
-    const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
+  return serializeProject(record)
+})
 
-    yield* assertOrganizationAccessEffect(actor, organizationId)
+const listProjectsEffect = Effect.fn("api.projects.service.list")(function* (
+  actor: ApiActorContext,
+  input: ProjectListQuery
+) {
+  const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
 
-    const repository = yield* resolveRepositoryEffect()
-    const projects = yield* repository.listProjectsEffect({
-      organizationId,
-    })
+  yield* assertOrganizationAccessEffect(actor, organizationId)
 
-    return {
-      projects: projects.map(serializeProject),
-      total: projects.length,
-    }
-  })
-  const updateProjectEffect = Effect.fn("api.projects.service.update")(function* (
-    actor: ApiActorContext,
-    input: { readonly projectId: string; readonly values: UpdateProjectRequest }
-  ) {
-    yield* assertProjectUpdateValuesEffect(input.values)
-
-    const organizationId = yield* requireOrganizationActorEffect(actor)
-    const repository = yield* resolveRepositoryEffect()
-    const values = {
-      ...input.values,
-    } satisfies UpdateProjectRecordInput
-    const record = yield* repository.updateProjectEffect({
-      organizationId,
-      projectId: input.projectId,
-      values,
-    })
-
-    if (!record) {
-      return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
-    }
-
-    return serializeProject(record)
+  const repositoryProvider = yield* ProjectsRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const projects = yield* repository.listProjectsEffect({
+    organizationId,
   })
 
   return {
-    createProjectEffect,
-    deleteProjectEffect,
-    getProjectEffect,
-    listProjectsEffect,
-    updateProjectEffect,
+    projects: projects.map(serializeProject),
+    total: projects.length,
   }
-}
+})
+
+const updateProjectEffect = Effect.fn("api.projects.service.update")(function* (
+  actor: ApiActorContext,
+  input: { readonly projectId: string; readonly values: UpdateProjectRequest }
+) {
+  yield* assertProjectUpdateValuesEffect(input.values)
+
+  const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* ProjectsRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const values = {
+    ...input.values,
+  } satisfies UpdateProjectRecordInput
+  const record = yield* repository.updateProjectEffect({
+    organizationId,
+    projectId: input.projectId,
+    values,
+  })
+
+  if (!record) {
+    return yield* Effect.fail(new ProjectNotFoundError({ projectId: input.projectId }))
+  }
+
+  return serializeProject(record)
+})
 
 const assertProjectUpdateValuesEffect = Effect.fn("api.projects.service.assertUpdateValues")(
   function* (values: UpdateProjectRequest) {
