@@ -61,7 +61,10 @@ const list{{ pluralPascalName }}Route = createRoute({
     query: {{ pluralCamelName }}ListQuerySchema,
   },
   responses: {
-    200: jsonResponse("{{ pluralTitleName }} for the current organization.", {{ pluralCamelName }}ListResponseSchema),
+    200: jsonResponse(
+      "{{ pluralTitleName }} for the current organization.",
+      {{ pluralCamelName }}ListResponseSchema
+    ),
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot access the requested organization."),
   },

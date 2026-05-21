@@ -76,8 +76,9 @@ first, then apply the improved pattern to other modules.
 Use `pnpm gen api-module --args name=<plural-module-name>` to scaffold this
 shape for a new app-owned domain. Add `singular=<singular-resource-name>` when
 the generator cannot derive the singular form cleanly. The generated repository
-boundary compiles but fails loudly until real Drizzle persistence is added; this
-keeps new modules obvious without pretending a database table already exists.
+boundary exposes Effect methods and fails loudly through a typed repository
+error until real Drizzle persistence is added; this keeps new modules obvious
+without pretending a database table already exists.
 
 The expected module shape is:
 
@@ -89,6 +90,9 @@ The expected module shape is:
 - `service.ts`: use cases, authorization checks, transactions, and typed
   Effect returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
+- `events.ts` and queue handlers when the module emits asynchronous internal
+  work. Keep this as a module-local seam like `projects`; do not publish queues
+  directly from route handlers.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
   helpers once setup starts repeating across tests.
 - `*.unit.test.ts`: fast tests beside the behavior they cover.
@@ -100,11 +104,10 @@ error channels from `service.ts`, and let `route-errors.ts` translate those
 errors into API wire responses for `routes.ts`. Infrastructure and programmer
 defects may still throw through the framework error handler.
 
-New app-owned domain modules should be Effect-first internally. Existing
-`Result`-returning methods may remain as compatibility wrappers while callers
-migrate, but new route code should call the `*Effect` service methods and run
-them through the module's route-error adapter. Do not compose `Result` inside a
-new Effect-backed service just to avoid returning an Effect.
+New app-owned domain modules should be Effect-first internally. Route code
+should call the `*Effect` service methods and run them through the module's
+route-error adapter. Keep Promise or throwing wrappers only at explicit
+framework, process, or compatibility boundaries.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

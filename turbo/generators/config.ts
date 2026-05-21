@@ -385,7 +385,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module imports\./,
         template:
-          'import { create{{ singularPascalName }}Routes, type {{ pluralPascalName }}Service } from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
+          'import {\n  create{{ singularPascalName }}Routes,\n  type {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
       },
       {
         type: "modify",
@@ -406,7 +406,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module exports\./,
         template:
-          'export {\n  createDefault{{ singularPascalName }}Repository,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
+          'export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
       },
       {
         type: "modify",

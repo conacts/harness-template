@@ -54,7 +54,7 @@ describe("projects service", () => {
         slug: "control-plane",
       })
       expect(project.updatedAt).toBe(now.toISOString())
-      expect(events.publishProjectCreated).toHaveBeenCalledWith({
+      expect(events.publishProjectCreatedEffect).toHaveBeenCalledWith({
         projectId: project.id,
       })
     })
@@ -78,7 +78,7 @@ describe("projects service", () => {
         "ProjectOrganizationForbiddenError"
       )
       expect(calls.createProject).toHaveLength(0)
-      expect(events.publishProjectCreated).not.toHaveBeenCalled()
+      expect(events.publishProjectCreatedEffect).not.toHaveBeenCalled()
     })
   )
 
@@ -87,9 +87,9 @@ describe("projects service", () => {
       const { calls, repository } = createInMemoryProjectRepository()
       const service = createProjectsService({
         events: createProjectEventsStub({
-          publishProjectCreated: vi.fn<ProjectEvents["publishProjectCreated"]>(async () => {
-            throw new Error("queue unavailable")
-          }),
+          publishProjectCreatedEffect: vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() =>
+            Effect.fail(new ProjectEventPublishError({ cause: new Error("queue unavailable") }))
+          ),
         }),
         getRepository: () => repository,
       })
@@ -285,19 +285,9 @@ function expectProjectError(
 }
 
 function createProjectEventsStub(overrides: Partial<ProjectEvents> = {}): ProjectEvents {
-  const publishProjectCreated =
-    overrides.publishProjectCreated ??
-    vi.fn<ProjectEvents["publishProjectCreated"]>(async () => undefined)
-
   return {
-    publishProjectCreated,
     publishProjectCreatedEffect:
       overrides.publishProjectCreatedEffect ??
-      vi.fn<ProjectEvents["publishProjectCreatedEffect"]>((input) =>
-        Effect.tryPromise({
-          try: () => publishProjectCreated(input),
-          catch: (cause) => new ProjectEventPublishError({ cause }),
-        })
-      ),
+      vi.fn<ProjectEvents["publishProjectCreatedEffect"]>(() => Effect.void),
   }
 }

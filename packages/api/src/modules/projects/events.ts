@@ -14,7 +14,6 @@ export type ProjectCreatedEventInput = {
 }
 
 export type ProjectEvents = {
-  readonly publishProjectCreated: (input: ProjectCreatedEventInput) => Promise<void>
   readonly publishProjectCreatedEffect: (
     input: ProjectCreatedEventInput
   ) => Effect.Effect<void, ProjectEventPublishError>
@@ -22,15 +21,12 @@ export type ProjectEvents = {
 
 export function createNoopProjectEvents(): ProjectEvents {
   return {
-    publishProjectCreated: async () => undefined,
     publishProjectCreatedEffect: () => Effect.void,
   }
 }
 
 export function createQueueProjectEvents(options: PublishQueueEventOptions = {}): ProjectEvents {
   return {
-    publishProjectCreated: (input) =>
-      Effect.runPromise(publishProjectCreatedEffect(input, options)),
     publishProjectCreatedEffect: (input) => publishProjectCreatedEffect(input, options),
   }
 }

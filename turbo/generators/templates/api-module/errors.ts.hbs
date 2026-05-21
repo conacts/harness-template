@@ -1,8 +1,6 @@
 import { Data } from "effect"
 
-export class {{ singularPascalName }}NotFoundError extends Data.TaggedError(
-  "{{ singularPascalName }}NotFoundError"
-)<{
+export class {{ singularPascalName }}NotFoundError extends Data.TaggedError("{{ singularPascalName }}NotFoundError")<{
   readonly message: string
   readonly {{ singularCamelName }}Id?: string
 }> {

@@ -8,10 +8,7 @@ import { errorHandler } from "../../middleware/error-handler.js"
 import { create{{ singularPascalName }}Routes } from "./routes.js"
 import type { {{ singularPascalName }}Response } from "./schemas.js"
 import type { {{ pluralPascalName }}Service } from "./service.js"
-import {
-  build{{ singularPascalName }}ActorContext,
-  build{{ singularPascalName }}Record,
-} from "./testing/index.js"
+import { build{{ singularPascalName }}ActorContext, build{{ singularPascalName }}Record } from "./testing/index.js"
 
 const validActor = build{{ singularPascalName }}ActorContext()
 
@@ -30,11 +27,40 @@ describe("{{ pluralLabelName }} routes", () => {
     })
 
     await expect(response.json()).resolves.toEqual({
-      {{ pluralCamelName }}: [],
-      total: 0,
+      {{ pluralCamelName }}: [build{{ singularPascalName }}Response()],
+      total: 1,
     })
     expect(response.status).toBe(200)
     expect(service.list{{ pluralPascalName }}Effect).toHaveBeenCalledWith(validActor, {})
+  })
+
+  it("creates {{ pluralLabelName }} through the service", async () => {
+    const service = create{{ pluralPascalName }}ServiceStub()
+    const app = createTest{{ singularPascalName }}App({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        name: "{{ singularTitleName }}",
+        organizationId: "org_123",
+        slug: "{{ singularName }}",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(build{{ singularPascalName }}Response())
+    expect(response.status).toBe(201)
+    expect(service.create{{ singularPascalName }}Effect).toHaveBeenCalledWith(validActor, {
+      name: "{{ singularTitleName }}",
+      organizationId: "org_123",
+      slug: "{{ singularName }}",
+    })
   })
 
   it("rejects missing API keys before calling the service", async () => {
@@ -57,9 +83,7 @@ describe("{{ pluralLabelName }} routes", () => {
   })
 })
 
-function createTest{{ singularPascalName }}App(
-  options: Parameters<typeof create{{ singularPascalName }}Routes>[0]
-) {
+function createTest{{ singularPascalName }}App(options: Parameters<typeof create{{ singularPascalName }}Routes>[0]) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
@@ -74,31 +98,28 @@ function create{{ pluralPascalName }}ServiceStub(
   const {{ singularCamelName }} = build{{ singularPascalName }}Response()
 
   return {
-    create{{ singularPascalName }}Effect: vi.fn<
-      {{ pluralPascalName }}Service["create{{ singularPascalName }}Effect"]
-    >(() => Effect.succeed({{ singularCamelName }})),
-    delete{{ singularPascalName }}Effect: vi.fn<
-      {{ pluralPascalName }}Service["delete{{ singularPascalName }}Effect"]
-    >((_actor, input) =>
+    create{{ singularPascalName }}Effect: vi.fn<{{ pluralPascalName }}Service["create{{ singularPascalName }}Effect"]>(() =>
+      Effect.succeed({{ singularCamelName }})
+    ),
+    delete{{ singularPascalName }}Effect: vi.fn<{{ pluralPascalName }}Service["delete{{ singularPascalName }}Effect"]>(
+      (_actor, input) =>
+        Effect.succeed({
+          deleted: true,
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        })
+    ),
+    get{{ singularPascalName }}Effect: vi.fn<{{ pluralPascalName }}Service["get{{ singularPascalName }}Effect"]>(() =>
+      Effect.succeed({{ singularCamelName }})
+    ),
+    list{{ pluralPascalName }}Effect: vi.fn<{{ pluralPascalName }}Service["list{{ pluralPascalName }}Effect"]>(() =>
       Effect.succeed({
-        deleted: true,
-        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        {{ pluralCamelName }}: [{{ singularCamelName }}],
+        total: 1,
       })
     ),
-    get{{ singularPascalName }}Effect: vi.fn<
-      {{ pluralPascalName }}Service["get{{ singularPascalName }}Effect"]
-    >(() => Effect.succeed({{ singularCamelName }})),
-    list{{ pluralPascalName }}Effect: vi.fn<
-      {{ pluralPascalName }}Service["list{{ pluralPascalName }}Effect"]
-    >(() =>
-      Effect.succeed({
-        {{ pluralCamelName }}: [],
-        total: 0,
-      })
+    update{{ singularPascalName }}Effect: vi.fn<{{ pluralPascalName }}Service["update{{ singularPascalName }}Effect"]>(() =>
+      Effect.succeed({{ singularCamelName }})
     ),
-    update{{ singularPascalName }}Effect: vi.fn<
-      {{ pluralPascalName }}Service["update{{ singularPascalName }}Effect"]
-    >(() => Effect.succeed({{ singularCamelName }})),
     ...overrides,
   }
 }
@@ -114,6 +135,7 @@ function build{{ singularPascalName }}Response(
     id: record.id,
     name: record.name,
     organizationId: record.organizationId,
+    slug: record.slug,
     updatedAt: record.updatedAt.toISOString(),
     ...overrides,
   }

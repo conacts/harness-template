@@ -81,7 +81,8 @@ be derived cleanly from the plural module name. The API module generator creates
 the projects-style module shape, wires the route into `createApiApp`, exports
 the module from `packages/api`, and inserts the module's API error codes into
 the shared wire-error union. Generated repositories intentionally fail loudly
-until replaced with domain-specific Drizzle persistence.
+through typed Effect errors until replaced with domain-specific Drizzle
+persistence.
 
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it

@@ -27,6 +27,7 @@ describe("{{ pluralLabelName }} service", () => {
       const {{ singularCamelName }} = yield* service.create{{ singularPascalName }}Effect(organizationActor, {
         name: "{{ singularTitleName }}",
         organizationId: "org_123",
+        slug: "{{ singularName }}",
       })
       const createdInput = calls.create{{ singularPascalName }}[0]
 
@@ -38,6 +39,7 @@ describe("{{ pluralLabelName }} service", () => {
         id: createdInput.id,
         name: "{{ singularTitleName }}",
         organizationId: "org_123",
+        slug: "{{ singularName }}",
         updatedAt: now.toISOString(),
       })
       expect(calls.create{{ singularPascalName }}).toHaveLength(1)
@@ -46,6 +48,7 @@ describe("{{ pluralLabelName }} service", () => {
         id: expect.stringMatching(/^{{ singularIdPrefix }}_/),
         name: "{{ singularTitleName }}",
         organizationId: "org_123",
+        slug: "{{ singularName }}",
       })
     })
   )
@@ -76,6 +79,7 @@ describe("{{ pluralLabelName }} service", () => {
             id: "{{ singularIdPrefix }}_1",
             name: "{{ singularTitleName }}",
             organizationId: "org_123",
+            slug: "{{ singularName }}",
             updatedAt: now.toISOString(),
           },
         ],
@@ -101,6 +105,7 @@ describe("{{ pluralLabelName }} service", () => {
         values: {
           description: "Updated description.",
           name: "Updated {{ singularTitleName }}",
+          slug: "updated-{{ singularName }}",
         },
       })
 
@@ -110,6 +115,7 @@ describe("{{ pluralLabelName }} service", () => {
         id: "{{ singularIdPrefix }}_1",
         name: "Updated {{ singularTitleName }}",
         organizationId: "org_123",
+        slug: "updated-{{ singularName }}",
         updatedAt: now.toISOString(),
       })
 
@@ -158,6 +164,7 @@ describe("{{ pluralLabelName }} service", () => {
         service.create{{ singularPascalName }}Effect(organizationActor, {
           name: "{{ singularTitleName }}",
           organizationId: "org_other",
+          slug: "{{ singularName }}",
         }),
         "{{ singularPascalName }}OrganizationForbiddenError"
       )

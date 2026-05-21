@@ -1,5 +1,5 @@
 export { create{{ singularPascalName }}Routes } from "./routes.js"
-export { createDefault{{ singularPascalName }}Repository } from "./repository.js"
+export { createDefault{{ singularPascalName }}RepositoryEffect } from "./repository.js"
 export { create{{ pluralPascalName }}Service } from "./service.js"
 export {
   {{ singularPascalName }}NotFoundError,
@@ -13,6 +13,7 @@ export {
   delete{{ singularPascalName }}ResponseSchema,
   {{ singularCamelName }}ParamsSchema,
   {{ singularCamelName }}ResponseSchema,
+  {{ singularCamelName }}SlugSchema,
   {{ pluralCamelName }}ListQuerySchema,
   {{ pluralCamelName }}ListResponseSchema,
   update{{ singularPascalName }}RequestSchema,

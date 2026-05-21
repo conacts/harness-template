@@ -1,9 +1,14 @@
+import { Effect } from "effect"
+
+import { {{ singularPascalName }}RepositoryError } from "./errors.js"
+
 export type {{ singularPascalName }}Record = {
   createdAt: Date
   description: string | null
   id: string
   name: string
   organizationId: string
+  slug: string
   updatedAt: Date
 }
 
@@ -12,35 +17,61 @@ export type Create{{ singularPascalName }}RecordInput = {
   id: string
   name: string
   organizationId: string
+  slug: string
 }
 
 export type Update{{ singularPascalName }}RecordInput = {
   description?: string | null
   name?: string
+  slug?: string
 }
 
 export type {{ pluralPascalName }}Repository = {
-  create{{ singularPascalName }}: (
+  create{{ singularPascalName }}: (input: Create{{ singularPascalName }}RecordInput) => Promise<{{ singularPascalName }}Record>
+  create{{ singularPascalName }}Effect: (
     input: Create{{ singularPascalName }}RecordInput
-  ) => Promise<{{ singularPascalName }}Record>
+  ) => Effect.Effect<{{ singularPascalName }}Record, {{ singularPascalName }}RepositoryError>
   delete{{ singularPascalName }}: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string
   }) => Promise<boolean>
+  delete{{ singularPascalName }}Effect: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+  }) => Effect.Effect<boolean, {{ singularPascalName }}RepositoryError>
   find{{ singularPascalName }}ById: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string
   }) => Promise<{{ singularPascalName }}Record | null>
+  find{{ singularPascalName }}ByIdEffect: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+  }) => Effect.Effect<{{ singularPascalName }}Record | null, {{ singularPascalName }}RepositoryError>
   list{{ pluralPascalName }}: (input: { organizationId: string }) => Promise<{{ singularPascalName }}Record[]>
+  list{{ pluralPascalName }}Effect: (input: {
+    organizationId: string
+  }) => Effect.Effect<{{ singularPascalName }}Record[], {{ singularPascalName }}RepositoryError>
   update{{ singularPascalName }}: (input: {
     organizationId: string
     {{ singularCamelName }}Id: string
     values: Update{{ singularPascalName }}RecordInput
   }) => Promise<{{ singularPascalName }}Record | null>
+  update{{ singularPascalName }}Effect: (input: {
+    organizationId: string
+    {{ singularCamelName }}Id: string
+    values: Update{{ singularPascalName }}RecordInput
+  }) => Effect.Effect<{{ singularPascalName }}Record | null, {{ singularPascalName }}RepositoryError>
 }
 
-export function createDefault{{ singularPascalName }}Repository(): {{ pluralPascalName }}Repository {
-  throw new Error(
-    "{{ pluralTitleName }} repository is not implemented. Add Drizzle persistence before enabling this module."
+export const createDefault{{ singularPascalName }}RepositoryEffect = Effect.fn(
+  "api.{{ pluralCamelName }}.repository.createDefault"
+)(function* () {
+  return yield* Effect.fail(
+    new {{ singularPascalName }}RepositoryError({
+      cause: new Error(
+        "{{ pluralTitleName }} repository is not implemented. Add Drizzle persistence before enabling this module."
+      ),
+      operation: "createDefault{{ singularPascalName }}Repository",
+    })
   )
-}
+})

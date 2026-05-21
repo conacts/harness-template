@@ -1,8 +1,8 @@
-import { queueEventNames, queueTopicNames } from "@repo/queues"
+import { queueEventNames, queueTopicNames, type QueuePublisher } from "@repo/queues"
+import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { createQueueProjectEvents, publishProjectCreatedQueueEvent } from "./events.js"
-import type { QueuePublisher } from "@repo/queues"
 
 describe("project events", () => {
   it("publishes project.created through the Vercel Queues envelope", async () => {
@@ -52,9 +52,11 @@ describe("project events", () => {
       publisher,
     })
 
-    await events.publishProjectCreated({
-      projectId: "project_123",
-    })
+    await Effect.runPromise(
+      events.publishProjectCreatedEffect({
+        projectId: "project_123",
+      })
+    )
 
     expect(publisher.send).toHaveBeenCalledOnce()
   })
