@@ -1,7 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import {
@@ -9,7 +8,7 @@ import {
   HarnessFileSystemError,
   type CodexSetupError,
 } from "./errors.js"
-import { runSyncEffectAsResult, runSyncEffectOrThrow } from "./internal/effect-result.js"
+import { runSyncEffectOrThrow } from "./internal/effect-runtime.js"
 
 export type CodexSetupOptions = {
   readonly force?: boolean
@@ -21,8 +20,6 @@ export type CodexSetupResult = {
   readonly sourcePath: string
   readonly targetPath: string
 }
-
-export type CodexSetupOperationResult = ResultType<CodexSetupResult, CodexSetupError>
 
 export type CodexSetupEffect = Effect.Effect<CodexSetupResult, CodexSetupError>
 
@@ -67,10 +64,6 @@ export const setupCodexConfigEffect = Effect.fn("harness.codex.setupConfig")(fun
       }),
   })
 })
-
-export function setupCodexConfig(options: CodexSetupOptions): CodexSetupOperationResult {
-  return runSyncEffectAsResult(setupCodexConfigEffect(options))
-}
 
 export function setupCodexConfigOrThrow(options: CodexSetupOptions): CodexSetupResult {
   return runSyncEffectOrThrow(setupCodexConfigEffect(options))

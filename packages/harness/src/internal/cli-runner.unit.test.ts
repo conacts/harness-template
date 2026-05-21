@@ -3,10 +3,9 @@ import os from "node:os"
 import path from "node:path"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Result } from "better-result"
 import { Effect } from "effect"
 
-import { formatHarnessCliError, runHarnessCli, runHarnessCliEffect } from "./cli-runner.js"
+import { formatHarnessCliError, runHarnessCliEffect } from "./cli-runner.js"
 import { CodexExampleConfigMissingError, HarnessUsageError } from "../errors.js"
 
 describe("runHarnessCli", () => {
@@ -57,25 +56,6 @@ describe("runHarnessCli", () => {
       assert.include(formatHarnessCliError(error), "Codex example config is missing:")
     })
   )
-
-  it("keeps Result compatibility wrappers", async () => {
-    const stdout = createBufferedWriter()
-    const result = await runHarnessCli({
-      argv: ["--help"],
-      cwd: process.cwd(),
-      env: {},
-      stdout,
-    })
-
-    assert.isFalse(Result.isError(result))
-
-    if (Result.isError(result)) {
-      throw result.error
-    }
-
-    assert.strictEqual(result.value.exitCode, 0)
-    assert.include(stdout.value(), "Usage: pnpm harness <command>")
-  })
 })
 
 function createBufferedWriter() {

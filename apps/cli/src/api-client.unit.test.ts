@@ -1,13 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest"
-import { Result } from "better-result"
 import { Effect } from "effect"
 
-import {
-  buildApiUrl,
-  createApiClient,
-  type ApiClientResponse,
-  type ApiClientResult,
-} from "./api-client.js"
+import { buildApiUrl, createApiClient, type ApiClientResponse } from "./api-client.js"
 import {
   ApiFetchError,
   ApiInvalidJsonResponseError,
@@ -63,200 +57,184 @@ describe("createApiClient", () => {
     })
   )
 
-  it("sends JSON bodies for write requests", async () => {
-    const requests: Array<{
-      body?: string | null
-      method?: string
-      target: string
-    }> = []
-    const client = createApiClient({
-      apiKey: "test-key",
-      baseUrl: "https://api.example.test",
-      fetch: async (input, init) => {
-        requests.push({
-          body: init?.body?.toString(),
-          method: init?.method,
-          target: input.toString(),
-        })
+  it.effect("sends JSON bodies for write requests", () =>
+    Effect.gen(function* () {
+      const requests: Array<{
+        body?: string | null
+        method?: string
+        target: string
+      }> = []
+      const client = createApiClient({
+        apiKey: "test-key",
+        baseUrl: "https://api.example.test",
+        fetch: async (input, init) => {
+          requests.push({
+            body: init?.body?.toString(),
+            method: init?.method,
+            target: input.toString(),
+          })
 
-        return Response.json(
-          {
-            ok: true,
-          },
-          {
-            status: 200,
-          }
-        )
-      },
-    })
+          return Response.json(
+            {
+              ok: true,
+            },
+            {
+              status: 200,
+            }
+          )
+        },
+      })
 
-    await unwrapOk(
-      client.postJson("/projects", {
+      yield* client.postJsonEffect("/projects", {
         name: "Control Plane",
       })
-    )
-    await unwrapOk(
-      client.patchJson("/projects/project_123", {
+      yield* client.patchJsonEffect("/projects/project_123", {
         name: "Updated Project",
       })
-    )
-    await unwrapOk(client.deleteJson("/projects/project_123"))
+      yield* client.deleteJsonEffect("/projects/project_123")
 
-    expect(requests).toEqual([
-      {
-        body: JSON.stringify({
-          name: "Control Plane",
-        }),
-        method: "POST",
-        target: "https://api.example.test/projects",
-      },
-      {
-        body: JSON.stringify({
-          name: "Updated Project",
-        }),
-        method: "PATCH",
-        target: "https://api.example.test/projects/project_123",
-      },
-      {
-        body: undefined,
-        method: "DELETE",
-        target: "https://api.example.test/projects/project_123",
-      },
-    ])
-  })
-
-  it("keeps compatibility methods safe to call unbound", async () => {
-    const { getJson } = createApiClient({
-      baseUrl: "https://api.example.test",
-      fetch: async () =>
-        Response.json(
-          {
-            ok: true,
-          },
-          {
-            status: 200,
-          }
-        ),
-    })
-
-    await expect(unwrapOk(getJson<{ ok: true }>("/health"))).resolves.toMatchObject({
-      data: {
-        ok: true,
-      },
-      target: "https://api.example.test/health",
-    })
-  })
-
-  it("preserves error response bodies", async () => {
-    const client = createApiClient({
-      baseUrl: "https://api.example.test",
-      fetch: async () =>
-        Response.json(
-          {
-            error: "Nope",
-          },
-          {
-            status: 503,
-          }
-        ),
-    })
-
-    const error = await unwrapErr(client.getJson("/ready"))
-
-    expect(error).toBeInstanceOf(ApiResponseStatusError)
-    expect(error).toMatchObject({
-      body: {
-        error: "Nope",
-      },
-      status: 503,
-      target: "https://api.example.test/ready",
-    })
-  })
-
-  it("returns malformed JSON success responses as typed errors", async () => {
-    const client = createApiClient({
-      baseUrl: "https://api.example.test",
-      fetch: async () =>
-        new Response("{", {
-          headers: {
-            "content-type": "application/json",
-          },
-          status: 200,
-        }),
-    })
-
-    const error = await unwrapErr(client.getJson("/health"))
-
-    expect(error).toBeInstanceOf(ApiInvalidJsonResponseError)
-    expect(error).toMatchObject({
-      body: "{",
-      message: "Invalid JSON response.",
-      status: 200,
-      target: "https://api.example.test/health",
-    })
-  })
-
-  it("returns fetch failures as typed errors", async () => {
-    const client = createApiClient({
-      baseUrl: "https://api.example.test",
-      fetch: async () => {
-        throw new Error("connect ECONNREFUSED")
-      },
-    })
-
-    const error = await unwrapErr(client.getJson("/health"))
-
-    expect(error).toBeInstanceOf(ApiFetchError)
-    expect(error).toMatchObject({
-      message: "connect ECONNREFUSED",
-      target: "https://api.example.test/health",
-    })
-  })
-
-  it("returns response read failures as typed errors", async () => {
-    const client = createApiClient({
-      baseUrl: "https://api.example.test",
-      fetch: async () =>
-        ({
-          headers: new Headers({
-            "content-type": "application/json",
+      assert.deepStrictEqual(requests, [
+        {
+          body: JSON.stringify({
+            name: "Control Plane",
           }),
-          ok: true,
-          status: 200,
-          text: async () => {
-            throw new Error("read failed")
-          },
-        }) as unknown as Response,
+          method: "POST",
+          target: "https://api.example.test/projects",
+        },
+        {
+          body: JSON.stringify({
+            name: "Updated Project",
+          }),
+          method: "PATCH",
+          target: "https://api.example.test/projects/project_123",
+        },
+        {
+          body: undefined,
+          method: "DELETE",
+          target: "https://api.example.test/projects/project_123",
+        },
+      ])
     })
+  )
 
-    const error = await unwrapErr(client.getJson("/health"))
+  it.effect("keeps Effect methods safe to call unbound", () =>
+    Effect.gen(function* () {
+      const { getJsonEffect } = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () =>
+          Response.json(
+            {
+              ok: true,
+            },
+            {
+              status: 200,
+            }
+          ),
+      })
 
-    expect(error).toBeInstanceOf(ApiResponseReadError)
-    expect(error).toMatchObject({
-      message: "Failed to read API response.",
-      target: "https://api.example.test/health",
+      const response = yield* getJsonEffect<{ ok: true }>("/health")
+
+      assert.deepStrictEqual(response.data, {
+        ok: true,
+      })
+      assert.strictEqual(response.target, "https://api.example.test/health")
     })
-  })
+  )
+
+  it.effect("preserves error response bodies", () =>
+    Effect.gen(function* () {
+      const client = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () =>
+          Response.json(
+            {
+              error: "Nope",
+            },
+            {
+              status: 503,
+            }
+          ),
+      })
+
+      const error = yield* expectApiClientError(client.getJsonEffect("/ready"))
+
+      assert.instanceOf(error, ApiResponseStatusError)
+      assert.deepStrictEqual(error.body, {
+        error: "Nope",
+      })
+      assert.strictEqual(error.status, 503)
+      assert.strictEqual(error.target, "https://api.example.test/ready")
+    })
+  )
+
+  it.effect("returns malformed JSON success responses as typed errors", () =>
+    Effect.gen(function* () {
+      const client = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () =>
+          new Response("{", {
+            headers: {
+              "content-type": "application/json",
+            },
+            status: 200,
+          }),
+      })
+
+      const error = yield* expectApiClientError(client.getJsonEffect("/health"))
+
+      assert.instanceOf(error, ApiInvalidJsonResponseError)
+      assert.strictEqual(error.body, "{")
+      assert.strictEqual(error.message, "Invalid JSON response.")
+      assert.strictEqual(error.status, 200)
+      assert.strictEqual(error.target, "https://api.example.test/health")
+    })
+  )
+
+  it.effect("returns fetch failures as typed errors", () =>
+    Effect.gen(function* () {
+      const client = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () => {
+          throw new Error("connect ECONNREFUSED")
+        },
+      })
+
+      const error = yield* expectApiClientError(client.getJsonEffect("/health"))
+
+      assert.instanceOf(error, ApiFetchError)
+      assert.strictEqual(error.message, "connect ECONNREFUSED")
+      assert.strictEqual(error.target, "https://api.example.test/health")
+    })
+  )
+
+  it.effect("returns response read failures as typed errors", () =>
+    Effect.gen(function* () {
+      const client = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () =>
+          ({
+            headers: new Headers({
+              "content-type": "application/json",
+            }),
+            ok: true,
+            status: 200,
+            text: async () => {
+              throw new Error("read failed")
+            },
+          }) as unknown as Response,
+      })
+
+      const error = yield* expectApiClientError(client.getJsonEffect("/health"))
+
+      assert.instanceOf(error, ApiResponseReadError)
+      assert.strictEqual(error.message, "Failed to read API response.")
+      assert.strictEqual(error.target, "https://api.example.test/health")
+    })
+  )
 })
 
-async function unwrapOk<T>(
-  resultPromise: Promise<ApiClientResult<T>>
-): Promise<ApiClientResponse<T>> {
-  const result = await resultPromise
-
-  if (Result.isError(result)) {
-    throw result.error
-  }
-
-  return result.value
-}
-
-async function unwrapErr<T>(resultPromise: Promise<ApiClientResult<T>>): Promise<ApiClientError> {
-  const result = await resultPromise
-
-  if (!Result.isError(result)) {
-    throw new Error("Expected API client response to fail.")
-  }
-
-  return result.error
+function expectApiClientError<T>(
+  effect: Effect.Effect<ApiClientResponse<T>, ApiClientError>
+): Effect.Effect<ApiClientError, ApiClientResponse<T>> {
+  return Effect.flip(effect)
 }

@@ -1,12 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Result } from "better-result"
 import { Effect } from "effect"
 
 import { PostgresMcpDatabaseUrlMissingError, PostgresMcpRemoteDatabaseUrlError } from "./errors.js"
 import {
   assertLocalPostgresUrlEffect,
   assertLocalPostgresUrlOrThrow,
-  buildPostgresMcpCommand,
   buildPostgresMcpCommandEffect,
   buildPostgresMcpCommandOrThrow,
 } from "./mcp.js"
@@ -50,30 +48,6 @@ describe("buildPostgresMcpCommand", () => {
       assert.instanceOf(remote, PostgresMcpRemoteDatabaseUrlError)
     })
   )
-
-  it("keeps Result compatibility wrappers for missing and remote database URLs", () => {
-    const missing = buildPostgresMcpCommand({})
-
-    assert.isTrue(Result.isError(missing))
-
-    if (!Result.isError(missing)) {
-      throw new Error("Expected missing DATABASE_URL to fail.")
-    }
-
-    assert.instanceOf(missing.error, PostgresMcpDatabaseUrlMissingError)
-
-    const remote = buildPostgresMcpCommand({
-      DATABASE_URL: "postgres://user:password@example.neon.tech:5432/production",
-    })
-
-    assert.isTrue(Result.isError(remote))
-
-    if (!Result.isError(remote)) {
-      throw new Error("Expected remote DATABASE_URL to fail.")
-    }
-
-    assert.instanceOf(remote.error, PostgresMcpRemoteDatabaseUrlError)
-  })
 
   it.effect("accepts loopback and host Docker database hosts", () =>
     Effect.gen(function* () {

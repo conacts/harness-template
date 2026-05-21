@@ -4,7 +4,6 @@ import os from "node:os"
 import path from "node:path"
 
 import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
-import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import { setupCodexConfigEffect } from "../codex-setup.js"
@@ -15,7 +14,6 @@ import { HarnessChildProcessError, HarnessUsageError, type HarnessCliError } fro
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
-import { runPromiseEffectAsResult } from "./effect-result.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -31,8 +29,6 @@ export type HarnessCliOptions = {
 type HarnessCliRunResult = {
   exitCode: number
 }
-
-export type HarnessCliResult = ResultType<HarnessCliRunResult, HarnessCliError>
 
 function usage(): string {
   return (
@@ -78,12 +74,8 @@ export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
   }
 })
 
-export async function runHarnessCli(options: HarnessCliOptions): Promise<HarnessCliResult> {
-  return runPromiseEffectAsResult(runHarnessCliEffect(options))
-}
-
 export function formatHarnessCliError(error: HarnessCliError): string {
-  if (HarnessUsageError.is(error)) {
+  if (error instanceof HarnessUsageError) {
     return error.output
   }
 

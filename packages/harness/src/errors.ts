@@ -1,22 +1,22 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
 function formatCause(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-export class HarnessUsageError extends TaggedError("HarnessUsageError")<{
-  exitCode: number
-  message: string
-  output: string
-}>() {}
+export class HarnessUsageError extends Data.TaggedError("HarnessUsageError")<{
+  readonly exitCode: number
+  readonly message: string
+  readonly output: string
+}> {}
 
-export class HarnessCommandError extends TaggedError("HarnessCommandError")<{
-  cause: unknown
-  command: string
-  exitCode: number
-  message: string
-}>() {
-  constructor(args: { cause: unknown; command: string }) {
+export class HarnessCommandError extends Data.TaggedError("HarnessCommandError")<{
+  readonly cause: unknown
+  readonly command: string
+  readonly exitCode: number
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly command: string }) {
     super({
       ...args,
       exitCode: 1,
@@ -25,12 +25,12 @@ export class HarnessCommandError extends TaggedError("HarnessCommandError")<{
   }
 }
 
-export class HarnessChildProcessError extends TaggedError("HarnessChildProcessError")<{
-  cause: unknown
-  command: string
-  message: string
-}>() {
-  constructor(args: { cause: unknown; command: string }) {
+export class HarnessChildProcessError extends Data.TaggedError("HarnessChildProcessError")<{
+  readonly cause: unknown
+  readonly command: string
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly command: string }) {
     super({
       ...args,
       message: formatCause(args.cause),
@@ -38,12 +38,12 @@ export class HarnessChildProcessError extends TaggedError("HarnessChildProcessEr
   }
 }
 
-export class HarnessFileSystemError extends TaggedError("HarnessFileSystemError")<{
-  cause: unknown
-  message: string
-  operation: string
-}>() {
-  constructor(args: { cause: unknown; operation: string }) {
+export class HarnessFileSystemError extends Data.TaggedError("HarnessFileSystemError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly operation: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
       message: `${args.operation} failed: ${formatCause(args.cause)}`,
@@ -51,12 +51,12 @@ export class HarnessFileSystemError extends TaggedError("HarnessFileSystemError"
   }
 }
 
-export class HarnessConfigLoadError extends TaggedError("HarnessConfigLoadError")<{
-  cause: unknown
-  configPath: string | null
-  message: string
-}>() {
-  constructor(args: { cause: unknown; configPath: string | null }) {
+export class HarnessConfigLoadError extends Data.TaggedError("HarnessConfigLoadError")<{
+  readonly cause: unknown
+  readonly configPath: string | null
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly configPath: string | null }) {
     super({
       ...args,
       message: [
@@ -68,11 +68,11 @@ export class HarnessConfigLoadError extends TaggedError("HarnessConfigLoadError"
   }
 }
 
-export class HarnessContextResolveError extends TaggedError("HarnessContextResolveError")<{
-  cause: unknown
-  message: string
-}>() {
-  constructor(args: { cause: unknown }) {
+export class HarnessContextResolveError extends Data.TaggedError("HarnessContextResolveError")<{
+  readonly cause: unknown
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown }) {
     super({
       ...args,
       message: `Resolving harness context failed: ${formatCause(args.cause)}`,
@@ -80,11 +80,13 @@ export class HarnessContextResolveError extends TaggedError("HarnessContextResol
   }
 }
 
-export class CodexExampleConfigMissingError extends TaggedError("CodexExampleConfigMissingError")<{
-  message: string
-  sourcePath: string
-}>() {
-  constructor(args: { sourcePath: string }) {
+export class CodexExampleConfigMissingError extends Data.TaggedError(
+  "CodexExampleConfigMissingError"
+)<{
+  readonly message: string
+  readonly sourcePath: string
+}> {
+  constructor(args: { readonly sourcePath: string }) {
     super({
       ...args,
       message: `Codex example config is missing: ${args.sourcePath}`,
@@ -92,11 +94,13 @@ export class CodexExampleConfigMissingError extends TaggedError("CodexExampleCon
   }
 }
 
-export class HarnessRuntimeEnvMissingError extends TaggedError("HarnessRuntimeEnvMissingError")<{
-  filePath: string
-  message: string
-}>() {
-  constructor(args: { filePath: string }) {
+export class HarnessRuntimeEnvMissingError extends Data.TaggedError(
+  "HarnessRuntimeEnvMissingError"
+)<{
+  readonly filePath: string
+  readonly message: string
+}> {
+  constructor(args: { readonly filePath: string }) {
     super({
       ...args,
       message: [
@@ -108,14 +112,14 @@ export class HarnessRuntimeEnvMissingError extends TaggedError("HarnessRuntimeEn
   }
 }
 
-export class HarnessRuntimeEnvIncompleteError extends TaggedError(
+export class HarnessRuntimeEnvIncompleteError extends Data.TaggedError(
   "HarnessRuntimeEnvIncompleteError"
 )<{
-  filePath: string
-  message: string
-  missingKeys: string[]
-}>() {
-  constructor(args: { filePath: string; missingKeys: string[] }) {
+  readonly filePath: string
+  readonly message: string
+  readonly missingKeys: readonly string[]
+}> {
+  constructor(args: { readonly filePath: string; readonly missingKeys: readonly string[] }) {
     super({
       ...args,
       message: [
@@ -128,11 +132,13 @@ export class HarnessRuntimeEnvIncompleteError extends TaggedError(
   }
 }
 
-export class HarnessRuntimeEnvInvalidError extends TaggedError("HarnessRuntimeEnvInvalidError")<{
-  cause: unknown
-  message: string
-}>() {
-  constructor(args: { cause: unknown }) {
+export class HarnessRuntimeEnvInvalidError extends Data.TaggedError(
+  "HarnessRuntimeEnvInvalidError"
+)<{
+  readonly cause: unknown
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown }) {
     super({
       ...args,
       message: formatCause(args.cause),
@@ -140,12 +146,12 @@ export class HarnessRuntimeEnvInvalidError extends TaggedError("HarnessRuntimeEn
   }
 }
 
-export class HarnessDoctorCheckError extends TaggedError("HarnessDoctorCheckError")<{
-  cause: unknown
-  check: string
-  message: string
-}>() {
-  constructor(args: { cause: unknown; check: string }) {
+export class HarnessDoctorCheckError extends Data.TaggedError("HarnessDoctorCheckError")<{
+  readonly cause: unknown
+  readonly check: string
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly check: string }) {
     super({
       ...args,
       message: `Harness doctor check failed (${args.check}): ${formatCause(args.cause)}`,
@@ -153,11 +159,11 @@ export class HarnessDoctorCheckError extends TaggedError("HarnessDoctorCheckErro
   }
 }
 
-export class PostgresMcpDatabaseUrlMissingError extends TaggedError(
+export class PostgresMcpDatabaseUrlMissingError extends Data.TaggedError(
   "PostgresMcpDatabaseUrlMissingError"
 )<{
-  message: string
-}>() {
+  readonly message: string
+}> {
   constructor() {
     super({
       message: "DATABASE_URL is required to start the Postgres MCP server.",
@@ -165,21 +171,21 @@ export class PostgresMcpDatabaseUrlMissingError extends TaggedError(
   }
 }
 
-export class PostgresMcpDatabaseUrlInvalidError extends TaggedError(
+export class PostgresMcpDatabaseUrlInvalidError extends Data.TaggedError(
   "PostgresMcpDatabaseUrlInvalidError"
 )<{
-  cause?: unknown
-  databaseUrl: string
-  message: string
-}>() {}
+  readonly cause?: unknown
+  readonly databaseUrl: string
+  readonly message: string
+}> {}
 
-export class PostgresMcpRemoteDatabaseUrlError extends TaggedError(
+export class PostgresMcpRemoteDatabaseUrlError extends Data.TaggedError(
   "PostgresMcpRemoteDatabaseUrlError"
 )<{
-  host: string
-  message: string
-}>() {
-  constructor(args: { host: string }) {
+  readonly host: string
+  readonly message: string
+}> {
+  constructor(args: { readonly host: string }) {
     super({
       ...args,
       message: [
@@ -191,12 +197,12 @@ export class PostgresMcpRemoteDatabaseUrlError extends TaggedError(
   }
 }
 
-export class HarnessProcessKillError extends TaggedError("HarnessProcessKillError")<{
-  cause: unknown
-  message: string
-  pid: number
-}>() {
-  constructor(args: { cause: unknown; pid: number }) {
+export class HarnessProcessKillError extends Data.TaggedError("HarnessProcessKillError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly pid: number
+}> {
+  constructor(args: { readonly cause: unknown; readonly pid: number }) {
     super({
       ...args,
       message: `Failed to stop process ${args.pid}: ${formatCause(args.cause)}`,

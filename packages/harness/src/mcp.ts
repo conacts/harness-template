@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process"
 
-import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import {
@@ -10,12 +9,7 @@ import {
   PostgresMcpRemoteDatabaseUrlError,
   type PostgresMcpError,
 } from "./errors.js"
-import {
-  runPromiseEffectAsResult,
-  runPromiseEffectOrThrow,
-  runSyncEffectAsResult,
-  runSyncEffectOrThrow,
-} from "./internal/effect-result.js"
+import { runPromiseEffectOrThrow, runSyncEffectOrThrow } from "./internal/effect-runtime.js"
 
 const LOCAL_POSTGRES_HOSTS = new Set([
   "localhost",
@@ -34,10 +28,6 @@ export type McpCommand = {
 export type McpProcessResult = {
   readonly exitCode: number
 }
-
-export type PostgresMcpCommandResult = ResultType<McpCommand, PostgresMcpError>
-
-export type McpProcessRunResult = ResultType<McpProcessResult, HarnessChildProcessError>
 
 export type PostgresMcpCommandEffect = Effect.Effect<McpCommand, PostgresMcpError>
 
@@ -61,12 +51,6 @@ export const buildPostgresMcpCommandEffect = Effect.fn("harness.mcp.buildPostgre
     }
   }
 )
-
-export function buildPostgresMcpCommand(runtimeEnv: {
-  readonly DATABASE_URL?: string
-}): PostgresMcpCommandResult {
-  return runSyncEffectAsResult(buildPostgresMcpCommandEffect(runtimeEnv))
-}
 
 export function buildPostgresMcpCommandOrThrow(runtimeEnv: {
   readonly DATABASE_URL?: string
@@ -102,10 +86,6 @@ export const assertLocalPostgresUrlEffect = Effect.fn("harness.mcp.assertLocalPo
     return url
   }
 )
-
-export function assertLocalPostgresUrl(databaseUrl: string): ResultType<URL, PostgresMcpError> {
-  return runSyncEffectAsResult(assertLocalPostgresUrlEffect(databaseUrl))
-}
 
 export function assertLocalPostgresUrlOrThrow(databaseUrl: string): URL {
   return runSyncEffectOrThrow(assertLocalPostgresUrlEffect(databaseUrl))
@@ -145,10 +125,6 @@ function runMcpCommandProcess(command: McpCommand): Promise<McpProcessResult> {
       })
     })
   })
-}
-
-export async function runMcpCommand(command: McpCommand): Promise<McpProcessRunResult> {
-  return runPromiseEffectAsResult(runMcpCommandEffect(command))
 }
 
 export async function runMcpCommandOrThrow(command: McpCommand): Promise<void> {

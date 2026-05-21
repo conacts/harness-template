@@ -1,13 +1,12 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
 import { HarnessFileSystemError, type HarnessSetupError } from "./errors.js"
-import { runSyncEffectAsResult, runSyncEffectOrThrow } from "./internal/effect-result.js"
+import { runSyncEffectOrThrow } from "./internal/effect-runtime.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"
 
 export type HarnessSetupResult = {
@@ -33,8 +32,6 @@ export type HarnessSetupResult = {
   }
 }
 
-export type HarnessSetupOperationResult = ResultType<HarnessSetupResult, HarnessSetupError>
-
 export type HarnessSetupEffect = Effect.Effect<HarnessSetupResult, HarnessSetupError>
 
 export const writeHarnessRuntimeFilesEffect = Effect.fn("harness.setup.writeRuntimeFiles")(
@@ -49,10 +46,6 @@ export const writeHarnessRuntimeFilesEffect = Effect.fn("harness.setup.writeRunt
     })
   }
 )
-
-export function writeHarnessRuntimeFiles(context: HarnessContext): HarnessSetupOperationResult {
-  return runSyncEffectAsResult(writeHarnessRuntimeFilesEffect(context))
-}
 
 export function writeHarnessRuntimeFilesOrThrow(context: HarnessContext): HarnessSetupResult {
   return runSyncEffectOrThrow(writeHarnessRuntimeFilesEffect(context))

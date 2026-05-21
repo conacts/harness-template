@@ -3,10 +3,9 @@ import os from "node:os"
 import path from "node:path"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Result } from "better-result"
 import { Effect } from "effect"
 
-import { setupCodexConfig, setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
+import { setupCodexConfigEffect, setupCodexConfigOrThrow } from "./codex-setup.js"
 import { CodexExampleConfigMissingError } from "./errors.js"
 
 describe("setupCodexConfig", () => {
@@ -57,20 +56,6 @@ describe("setupCodexConfig", () => {
       assert.include(error.message, "Codex example config is missing:")
     })
   )
-
-  it("keeps Result compatibility wrappers for missing example configs", () => {
-    const repoRoot = createTempRepo()
-    const result = setupCodexConfig({ repoRoot })
-
-    assert.isTrue(Result.isError(result))
-
-    if (!Result.isError(result)) {
-      throw new Error("Expected setupCodexConfig to fail.")
-    }
-
-    assert.instanceOf(result.error, CodexExampleConfigMissingError)
-    assert.include(result.error.message, "Codex example config is missing:")
-  })
 
   it("throws tagged errors from OrThrow compatibility wrappers", () => {
     const repoRoot = createTempRepo()

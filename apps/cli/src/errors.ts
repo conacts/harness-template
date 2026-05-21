@@ -1,35 +1,35 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
-export class ApiFetchError extends TaggedError("ApiFetchError")<{
-  cause: unknown
-  message: string
-  target: string
-}>() {}
+export class ApiFetchError extends Data.TaggedError("ApiFetchError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly target: string
+}> {}
 
-export class ApiResponseReadError extends TaggedError("ApiResponseReadError")<{
-  cause: unknown
-  message: string
-  target: string
-}>() {}
+export class ApiResponseReadError extends Data.TaggedError("ApiResponseReadError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly target: string
+}> {}
 
-export class ApiResponseStatusError extends TaggedError("ApiResponseStatusError")<{
-  body: unknown
-  message: string
-  status: number
-  target: string
-}>() {}
+export class ApiResponseStatusError extends Data.TaggedError("ApiResponseStatusError")<{
+  readonly body: unknown
+  readonly message: string
+  readonly status: number
+  readonly target: string
+}> {}
 
-export class ApiInvalidJsonResponseError extends TaggedError("ApiInvalidJsonResponseError")<{
-  body: unknown
-  message: string
-  status: number
-  target: string
-}>() {}
+export class ApiInvalidJsonResponseError extends Data.TaggedError("ApiInvalidJsonResponseError")<{
+  readonly body: unknown
+  readonly message: string
+  readonly status: number
+  readonly target: string
+}> {}
 
-export class ApiRequestConfigError extends TaggedError("ApiRequestConfigError")<{
-  cause: unknown
-  message: string
-}>() {}
+export class ApiRequestConfigError extends Data.TaggedError("ApiRequestConfigError")<{
+  readonly cause: unknown
+  readonly message: string
+}> {}
 
 export type ApiClientError =
   | ApiFetchError

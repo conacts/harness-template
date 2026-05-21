@@ -1,16 +1,16 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
-export class QueueEventInvalidError extends TaggedError("QueueEventInvalidError")<{
-  issues: Array<{
-    message: string
-    path: Array<number | string>
+export class QueueEventInvalidError extends Data.TaggedError("QueueEventInvalidError")<{
+  readonly issues: ReadonlyArray<{
+    readonly message: string
+    readonly path: ReadonlyArray<number | string>
   }>
-  message: string
-}>() {
+  readonly message: string
+}> {
   constructor(args: {
-    issues: Array<{
-      message: string
-      path: Array<number | string>
+    readonly issues: ReadonlyArray<{
+      readonly message: string
+      readonly path: ReadonlyArray<number | string>
     }>
   }) {
     super({
@@ -20,11 +20,11 @@ export class QueueEventInvalidError extends TaggedError("QueueEventInvalidError"
   }
 }
 
-export class QueueEventUnhandledError extends TaggedError("QueueEventUnhandledError")<{
-  event: string
-  message: string
-}>() {
-  constructor(args: { event: string }) {
+export class QueueEventUnhandledError extends Data.TaggedError("QueueEventUnhandledError")<{
+  readonly event: string
+  readonly message: string
+}> {
+  constructor(args: { readonly event: string }) {
     super({
       ...args,
       message: `No queue event handler is registered for ${args.event}.`,
@@ -32,21 +32,21 @@ export class QueueEventUnhandledError extends TaggedError("QueueEventUnhandledEr
   }
 }
 
-export class QueuePublishRequestInvalidError extends TaggedError(
+export class QueuePublishRequestInvalidError extends Data.TaggedError(
   "QueuePublishRequestInvalidError"
 )<{
-  cause: unknown
-  issues: Array<{
-    message: string
-    path: Array<number | string>
+  readonly cause: unknown
+  readonly issues: ReadonlyArray<{
+    readonly message: string
+    readonly path: ReadonlyArray<number | string>
   }>
-  message: string
-}>() {
+  readonly message: string
+}> {
   constructor(args: {
-    cause: unknown
-    issues: Array<{
-      message: string
-      path: Array<number | string>
+    readonly cause: unknown
+    readonly issues: ReadonlyArray<{
+      readonly message: string
+      readonly path: ReadonlyArray<number | string>
     }>
   }) {
     super({
@@ -56,12 +56,12 @@ export class QueuePublishRequestInvalidError extends TaggedError(
   }
 }
 
-export class QueuePublishError extends TaggedError("QueuePublishError")<{
-  cause: unknown
-  message: string
-  topicName: string
-}>() {
-  constructor(args: { cause: unknown; topicName: string }) {
+export class QueuePublishError extends Data.TaggedError("QueuePublishError")<{
+  readonly cause: unknown
+  readonly message: string
+  readonly topicName: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly topicName: string }) {
     super({
       ...args,
       message: `Failed to publish queue event to ${args.topicName}.`,

@@ -108,8 +108,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   exception.
 - Use Effect as the default internal execution model for non-trivial package
   behavior. Run Effects only at framework, process, CLI, or compatibility
-  boundaries. Do not introduce new `better-result` composition inside Effect
-  modules; keep it only for deliberate compatibility or plain-value surfaces.
+  boundaries. Do not introduce a separate Result library unless a repo doc
+  explicitly justifies a deliberate public plain-value contract.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.

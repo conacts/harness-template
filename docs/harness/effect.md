@@ -30,8 +30,8 @@ The opinionated end state is:
 - Frameworks run Effect programs at the edge.
 - Provider SDKs are wrapped only where the wrapper adds typed failures,
   dependency injection, retry policy, redaction, or testability.
-- `better-result` is a compatibility and value-boundary tool, not the primary
-  execution model for new Effect-backed internals.
+- Do not add a separate Result library to new packages unless the package API
+  explicitly needs that consumer contract.
 - Raw throws are defects or framework escape hatches, not routine control flow.
 
 This is intentionally strict. A template should encode the best path by
@@ -53,14 +53,16 @@ Effect's model is strongest:
 - logs, spans, metrics, and redaction can be attached consistently
 - tests can use deterministic clocks, consoles, and service doubles
 
-The current repository has already been moving toward this shape with
-framework-edge, typed-core architecture and `better-result`. Effect is the more
-complete version of that direction.
+The current repository has already been moving toward this shape with a
+framework-edge, typed-core architecture. Effect is the complete version of that
+direction because it covers typed failures, dependencies, interruption,
+resource lifecycles, observability, and deterministic tests in one model.
 
-## Effect and Better Result
+## Effect and Plain Result Boundaries
 
-`better-result` and Effect can coexist, but they should not compete inside the
-same internal flow.
+Effect should be the default model for application internals. A plain Result
+type can still be useful at an intentional public boundary, but it should not
+compete with Effect inside the same flow.
 
 Use Effect when the operation has:
 
@@ -71,7 +73,7 @@ Use Effect when the operation has:
 - observability needs
 - test services, clocks, consoles, or other deterministic runtime concerns
 
-Use `better-result` when the operation is:
+Use a plain Result boundary only when the operation is:
 
 - a simple synchronous value transformation
 - a compatibility surface for existing callers
@@ -84,18 +86,14 @@ Do not wrap every Effect failure in `Result` and continue composing inside the
 same module; that loses Effect's dependency channel, interruption semantics,
 scoped resource model, cause information, schedules, and observability context.
 
-Compatibility wrappers should remain until their callers migrate. Public
-`Result` helpers may stay indefinitely when they are a useful consumer contract.
-Private `...OrThrow` helpers should be removed package-by-package as soon as the
-framework seam no longer needs them.
+Compatibility wrappers should remain only while callers migrate. Public Result
+helpers may be added later if they are genuinely the clearest consumer contract,
+but that should be a deliberate API decision rather than a default.
 
-Do not add `better-result` to a new package or module unless the API
-intentionally exposes a plain value result for compatibility or consumer
-ergonomics. The current repository is not ready to remove `better-result`
-globally because CLI, harness, API service compatibility wrappers, and several
-tagged error classes still depend on it. Remove it package-by-package only after
-the package no longer exposes Result compatibility and its errors have moved to
-Effect `Data.TaggedError` or schema-backed errors.
+Do not add `better-result` or another Result library to a new package or module
+unless the API intentionally exposes a plain value result for compatibility or
+consumer ergonomics. The current codebase no longer depends on `better-result`;
+keep that as the default until a real public API need proves otherwise.
 
 ## Adoption Boundaries
 
@@ -221,8 +219,8 @@ these conditions:
   parameters instead of hidden global imports.
 - Operational behavior such as retries, polling, timeout, cleanup, and
   redaction is expressed once in the owning module and covered by tests.
-- `better-result` remains only where it provides a deliberate plain-value
-  boundary or migration adapter.
+- Plain Result wrappers are absent by default and may be reintroduced only for
+  deliberate public boundary contracts.
 - New generated modules follow the hand-written gold standard after it is
   proven, rather than creating weaker code than humans would write.
 - A developer can inspect a module and quickly answer: what can fail, what it
@@ -244,12 +242,10 @@ Complete these before the first production Effect migration:
    `@effect/*` packages version-aligned.
 4. Define the boundary rule in code reviews: Effect programs may exist inside
    packages, but framework adapters run them at the edge and translate failures
-   into HTTP responses, CLI output, `Result` values, or thrown compatibility
-   errors.
-5. Pick one compatibility strategy for existing `better-result` code. During
-   migration, unsuffixed internal functions should become Effect programs,
-   `Result` wrappers may remain as compatibility adapters, and `...OrThrow`
-   wrappers should remain only at framework or legacy seams.
+   into HTTP responses, CLI output, or thrown compatibility errors.
+5. Keep compatibility strategy narrow. Unsuffixed internal functions should
+   become Effect programs, and `...OrThrow` wrappers should remain only at
+   framework or legacy seams.
 6. Add a small reference migration before touching broad surfaces. The first
    slice should be one contained harness subsystem, such as MCP command
    construction or a doctor check.
@@ -286,8 +282,8 @@ The strong target after the full adoption effort is:
   keeping Vercel Queues and Vercel Workflow as the outer runtimes
 - provider packages use Effect for network SDK wrappers only where retry,
   typed errors, redaction, and deterministic tests are valuable
-- `better-result` remains only for compatibility surfaces, simple value
-  results, and public APIs where exposing Effect would be heavier than useful
+- plain Result wrappers are not present by default; add one only when exposing
+  Effect would be heavier than useful for a specific public API
 
 ## Migration Phases
 
@@ -319,7 +315,8 @@ The first slice contract is:
 - install only `effect@beta` unless the implementation proves another Effect
   package is necessary
 - preserve current public exports
-- keep existing `better-result` and `...OrThrow` wrappers as adapters
+- keep only `...OrThrow` wrappers that serve a concrete process or framework
+  boundary
 - expose Effect-native internals clearly enough that later harness code can copy
   the pattern
 - update tests for both Effect-native internals and wrapper behavior
@@ -396,10 +393,9 @@ final outcome back into the Vercel contract:
 Goal: keep `projects` and generated API modules aligned around the
 Effect-backed reference shape.
 
-`projects` is the hand-written reference API module. It may keep temporary
-`Result` compatibility wrappers while callers migrate, but its internal
-direction is Effect-first. New generated API modules should follow that shape
-instead of creating new `better-result` service internals.
+`projects` is the hand-written reference API module. It is Effect-first and no
+longer keeps temporary Result compatibility wrappers. New generated API modules
+should follow that shape instead of creating weaker service internals.
 
 Once the harness and queue patterns are stable:
 
@@ -463,8 +459,8 @@ exporters and providers.
 
 Current state:
 
-- `better-result` is used for expected typed failures in several packages.
-- throwing wrappers exist for compatibility and framework seams.
+- Effect is used for expected typed failures in migrated packages.
+- throwing wrappers exist only for compatibility and framework seams.
 - package and domain errors are co-located with their owner.
 
 Target state:
@@ -475,7 +471,8 @@ Target state:
 - `Data.TaggedError` is reserved for local in-memory errors
 - framework adapters run Effects and translate failures into transport-specific
   output
-- `Result` wrappers remain only where needed for compatibility during migration
+- Result wrappers are absent by default and require a deliberate public API
+  reason
 - `...OrThrow` wrappers remain only at framework seams, CLI process seams, or
   legacy compatibility boundaries
 
@@ -504,8 +501,8 @@ co-located unless duplication proves a small shared primitive is necessary.
 Generators should encode the current standard, not yesterday's migration
 scaffolding. The package and API module generators should emit Effect-backed
 service internals and Effect-native errors by default. They should not add
-`better-result` to new packages or modules unless the generated API explicitly
-exists to expose a plain-value compatibility contract.
+`better-result` or another Result library to new packages or modules unless the
+generated API explicitly exists to expose a plain-value compatibility contract.
 
 Keep generated code conservative, explicit, and easy to delete. The workflow
 module generator should stay aligned with the hand-written workflow module
@@ -575,9 +572,9 @@ TypeScript.
 
 ## Resolved Planning Questions
 
-- `better-result` wrappers remain until callers migrate. Public Result helpers
-  can stay when they are the clearest public contract. Private compatibility
-  wrappers should be removed as each package becomes Effect-native.
+- Public Result helpers can exist only when they are the clearest public
+  contract. Private compatibility wrappers should be removed as each package
+  becomes Effect-native.
 - Package and API module generators emit Effect-backed internals by default.
   Workflow generator output should continue tracking the hand-written workflow
   module shape.

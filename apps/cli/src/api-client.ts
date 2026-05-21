@@ -1,4 +1,3 @@
-import { type Result as ResultType } from "better-result"
 import { Effect } from "effect"
 
 import {
@@ -8,25 +7,22 @@ import {
   ApiResponseStatusError,
   type ApiClientError,
 } from "./errors.js"
-import { runPromiseEffectAsResult } from "./effect-result.js"
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
 export type ApiClient = {
-  deleteJson<T>(path: string): Promise<ApiClientResult<T>>
-  deleteJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError>
-  getJson<T>(path: string): Promise<ApiClientResult<T>>
-  getJsonEffect<T>(path: string): Effect.Effect<ApiClientResponse<T>, ApiClientError>
-  patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
-  patchJsonEffect<T>(
+  readonly deleteJsonEffect: <T>(
+    path: string
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly getJsonEffect: <T>(path: string) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly patchJsonEffect: <T>(
     path: string,
     body: unknown
-  ): Effect.Effect<ApiClientResponse<T>, ApiClientError>
-  postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>>
-  postJsonEffect<T>(
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  readonly postJsonEffect: <T>(
     path: string,
     body: unknown
-  ): Effect.Effect<ApiClientResponse<T>, ApiClientError>
+  ) => Effect.Effect<ApiClientResponse<T>, ApiClientError>
 }
 
 export type ApiClientResponse<T> = {
@@ -34,8 +30,6 @@ export type ApiClientResponse<T> = {
   status: number
   target: string
 }
-
-export type ApiClientResult<T> = ResultType<ApiClientResponse<T>, ApiClientError>
 
 export function createApiClient(options: {
   apiKey?: string
@@ -85,21 +79,9 @@ export function createApiClient(options: {
     })
 
   return {
-    deleteJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(deleteJsonEffect<T>(path))
-    },
     deleteJsonEffect,
-    getJson<T>(path: string): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(getJsonEffect<T>(path))
-    },
     getJsonEffect,
-    patchJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(patchJsonEffect<T>(path, body))
-    },
     patchJsonEffect,
-    postJson<T>(path: string, body: unknown): Promise<ApiClientResult<T>> {
-      return runPromiseEffectAsResult(postJsonEffect<T>(path, body))
-    },
     postJsonEffect,
   }
 }
