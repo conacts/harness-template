@@ -2,7 +2,8 @@ import os from "node:os"
 import path from "node:path"
 
 import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
-import { Effect } from "effect"
+import { Effect, Ref } from "effect"
+import { Argument, CliError, Command, Flag } from "effect/unstable/cli"
 
 import { setupCodexConfigEffect } from "../codex-setup.js"
 import { resolveHarnessContextEffect } from "../context.js"
@@ -15,6 +16,7 @@ import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
+import { BufferedCliError, runBufferedCliCommandEffect } from "./effect-cli-runtime.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -31,51 +33,21 @@ type HarnessCliRunResult = {
   exitCode: number
 }
 
-function usage(): string {
-  return (
-    [
-      "Usage: pnpm harness <command>",
-      "",
-      "Commands:",
-      "  setup            Derive and write worktree runtime files",
-      "  doctor           Print a redacted JSON harness readiness report",
-      "  db setup         Create the current worktree Postgres database if missing",
-      "  cleanup-dev      Stop current worktree portless dev service processes",
-      "  codex setup      Copy .codex.example/config.toml to .codex/config.toml",
-      "  mcp postgres     Start the local-read-only Postgres MCP server",
-      "  exec [--] <command> Run a command with the resolved worktree runtime env",
-    ].join("\n") + "\n"
-  )
-}
+type SetExitCode = (exitCode: number) => Effect.Effect<void>
 
 export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
   options: HarnessCliOptions
 ) {
-  const command = options.argv[0]
-
-  if (!command || command === "--help" || command === "-h") {
-    yield* writeStdout(options, usage())
-    return ok()
+  if (isExecPassthroughRequest(options.argv)) {
+    return yield* runExecEffect(options)
   }
 
-  switch (command) {
-    case "cleanup-dev":
-      return yield* runCleanupDevEffect(options)
-    case "codex":
-      return yield* runCodexEffect(options)
-    case "doctor":
-      return yield* runDoctorEffect(options)
-    case "db":
-      return yield* runDbEffect(options)
-    case "exec":
-      return yield* runExecEffect(options)
-    case "mcp":
-      return yield* runMcpEffect(options)
-    case "setup":
-      return yield* runSetupEffect(options)
-    default:
-      return yield* usageError(usage())
-  }
+  const exitCodeRef = yield* Ref.make(0)
+  const command = makeHarnessCommand(options, (exitCode) => Ref.set(exitCodeRef, exitCode))
+
+  yield* runEffectCliCommandEffect(options, command)
+
+  return ok(yield* Ref.get(exitCodeRef))
 })
 
 export function formatHarnessCliError(error: HarnessCliError): string {
@@ -108,6 +80,119 @@ function writeStdout(options: HarnessCliOptions, output: string): Effect.Effect<
   return Effect.sync(() => {
     options.stdout.write(output)
   })
+}
+
+function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode) {
+  const toHandler = (effect: Effect.Effect<HarnessCliRunResult, HarnessCliError>) =>
+    Effect.flatMap(effect, (result) => setExitCode(result.exitCode))
+
+  const setup = Command.make("setup", {}, () => toHandler(runSetupEffect(options))).pipe(
+    Command.withDescription("Derive and write current worktree runtime files")
+  )
+
+  const doctor = Command.make("doctor", {}, () => toHandler(runDoctorEffect(options))).pipe(
+    Command.withDescription("Print a redacted JSON harness readiness report")
+  )
+
+  const dbSetup = Command.make("setup", {}, () => toHandler(runDbSetupEffect(options))).pipe(
+    Command.withDescription("Create the current worktree Postgres database if missing")
+  )
+
+  const db = Command.make("db").pipe(
+    Command.withDescription("Manage current worktree database resources"),
+    Command.withSubcommands([dbSetup])
+  )
+
+  const cleanupDev = Command.make("cleanup-dev", {}, () =>
+    toHandler(runCleanupDevEffect(options))
+  ).pipe(Command.withDescription("Stop current worktree portless dev service processes"))
+
+  const codexSetup = Command.make(
+    "setup",
+    {
+      force: Flag.boolean("force").pipe(
+        Flag.withDescription("Overwrite an existing local Codex config")
+      ),
+    },
+    (config) => toHandler(runCodexSetupEffect(options, { force: config.force }))
+  ).pipe(Command.withDescription("Copy .codex.example/config.toml to .codex/config.toml"))
+
+  const codex = Command.make("codex").pipe(
+    Command.withDescription("Manage repo-scoped Codex setup"),
+    Command.withSubcommands([codexSetup])
+  )
+
+  const mcpPostgres = Command.make("postgres", {}, () =>
+    toHandler(runMcpPostgresEffect(options))
+  ).pipe(Command.withDescription("Start the local-read-only Postgres MCP server"))
+
+  const mcp = Command.make("mcp").pipe(
+    Command.withDescription("Run harness-managed MCP servers"),
+    Command.withSubcommands([mcpPostgres])
+  )
+
+  const exec = Command.make(
+    "exec",
+    {
+      command: Argument.string("command").pipe(
+        Argument.withDescription("Command and arguments to execute"),
+        Argument.variadic({ min: 1 })
+      ),
+    },
+    (config) => toHandler(runExecCommandEffect(options, config.command))
+  ).pipe(
+    Command.withDescription("Run a command with the resolved worktree runtime env"),
+    Command.withExamples([
+      {
+        command: "pnpm harness exec -- pnpm --filter web dev:next",
+        description: "Use -- before child commands that contain flags",
+      },
+    ])
+  )
+
+  return Command.make("harness").pipe(
+    Command.withDescription("Manage harness worktree runtime state"),
+    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, exec]),
+    Command.withExamples([
+      {
+        command: "pnpm harness setup",
+        description: "Prepare current worktree runtime files",
+      },
+      {
+        command: "pnpm harness doctor",
+        description: "Print machine-readable harness diagnostics",
+      },
+    ])
+  )
+}
+
+const runEffectCliCommandEffect = Effect.fn("harness.cli.effect.run")(function* (
+  options: HarnessCliOptions,
+  command: ReturnType<typeof makeHarnessCommand>
+) {
+  const bufferedOutput = yield* runBufferedCliCommandEffect({
+    argv: options.argv,
+    command,
+    version: "0.0.0",
+  }).pipe(
+    Effect.catchIf(
+      (error): error is BufferedCliError => error instanceof BufferedCliError,
+      (error) => {
+        return usageError(error.output.length > 0 ? error.output : `${error.message}\n`)
+      }
+    ),
+    Effect.catchIf(CliError.isCliError, (error) => {
+      return usageError(`${error.message}\n`)
+    })
+  )
+
+  if (bufferedOutput.length > 0) {
+    yield* writeStdout(options, bufferedOutput)
+  }
+})
+
+function isExecPassthroughRequest(argv: readonly string[]): boolean {
+  return argv[0] === "exec" && argv[1] !== undefined && argv[1] !== "--help" && argv[1] !== "-h"
 }
 
 const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
@@ -155,13 +240,7 @@ const runDoctorEffect = Effect.fn("harness.cli.doctor")(function* (options: Harn
   return ok(report.ok ? 0 : 1)
 })
 
-const runDbEffect = Effect.fn("harness.cli.db")(function* (options: HarnessCliOptions) {
-  const subcommand = options.argv[1]
-
-  if (subcommand !== "setup") {
-    return yield* usageError("Usage: pnpm harness db setup\n")
-  }
-
+const runDbSetupEffect = Effect.fn("harness.cli.db.setup")(function* (options: HarnessCliOptions) {
   const context = yield* resolveContextEffect({
     options,
   })
@@ -203,18 +282,15 @@ const runCleanupDevEffect = Effect.fn("harness.cli.cleanupDev")(function* (
   return ok()
 })
 
-const runCodexEffect = Effect.fn("harness.cli.codex")(function* (options: HarnessCliOptions) {
-  const subcommand = options.argv[1]
-
-  if (subcommand !== "setup") {
-    return yield* usageError("Usage: pnpm harness codex setup [--force]\n")
-  }
-
+const runCodexSetupEffect = Effect.fn("harness.cli.codex.setup")(function* (
+  options: HarnessCliOptions,
+  config: { readonly force: boolean }
+) {
   const context = yield* resolveContextEffect({
     options,
   })
   const result = yield* setupCodexConfigEffect({
-    force: options.argv.includes("--force"),
+    force: config.force,
     repoRoot: context.repoRoot,
   })
 
@@ -231,13 +307,9 @@ const runCodexEffect = Effect.fn("harness.cli.codex")(function* (options: Harnes
   return ok()
 })
 
-const runMcpEffect = Effect.fn("harness.cli.mcp")(function* (options: HarnessCliOptions) {
-  const subcommand = options.argv[1]
-
-  if (subcommand !== "postgres") {
-    return yield* usageError("Usage: pnpm harness mcp postgres\n")
-  }
-
+const runMcpPostgresEffect = Effect.fn("harness.cli.mcp.postgres")(function* (
+  options: HarnessCliOptions
+) {
   const context = yield* resolveContextEffect({
     options,
   })
@@ -253,10 +325,17 @@ const runMcpEffect = Effect.fn("harness.cli.mcp")(function* (options: HarnessCli
   return ok(processResult.exitCode)
 })
 
-const runExecEffect = Effect.fn("harness.cli.exec")(function* (options: HarnessCliOptions) {
+const runExecEffect = Effect.fn("harness.cli.exec.raw")(function* (options: HarnessCliOptions) {
   const args = options.argv.slice(1)
   const commandArgs = args[0] === "--" ? args.slice(1) : args
 
+  return yield* runExecCommandEffect(options, commandArgs)
+})
+
+const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
+  options: HarnessCliOptions,
+  commandArgs: readonly string[]
+) {
   if (commandArgs.length === 0 || !commandArgs[0]) {
     return yield* usageError("Usage: pnpm harness exec [--] <command>\n")
   }

@@ -131,13 +131,6 @@ export type ManagedApiKeyEffectOptions = {
   readonly database?: ManagedApiKeyDatabase
 }
 
-export async function createManagedApiKey(
-  input: CreateManagedApiKeyInput,
-  options: ManagedApiKeyEffectOptions = {}
-): Promise<CreatedManagedApiKey> {
-  return Effect.runPromise(createManagedApiKeyEffect(input, options))
-}
-
 export const createManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.create")(function* (
   input: CreateManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
@@ -165,13 +158,6 @@ export const createManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.create")
 
   return yield* serializeCreatedApiKeyEffect(created)
 })
-
-export async function listManagedApiKeys(
-  input: ListManagedApiKeysInput,
-  options: ManagedApiKeyEffectOptions = {}
-): Promise<ManagedApiKeyList> {
-  return Effect.runPromise(listManagedApiKeysEffect(input, options))
-}
 
 export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(function* (
   input: ListManagedApiKeysInput,
@@ -214,13 +200,6 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
   }
 })
 
-export async function revokeManagedApiKey(
-  input: RevokeManagedApiKeyInput,
-  options: ManagedApiKeyEffectOptions = {}
-): Promise<ManagedApiKey> {
-  return Effect.runPromise(revokeManagedApiKeyEffect(input, options))
-}
-
 export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")(function* (
   input: RevokeManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
@@ -249,12 +228,12 @@ const resolveManagedApiKeyAuthApiEffect = Effect.fn("auth.managedApiKeys.resolve
       return authApi
     }
 
-    const { auth } = yield* Effect.tryPromise({
-      try: () => import("./better-auth.js"),
-      catch: (cause) => createApiKeyOperationFailedError("resolveAuthApi", cause),
-    })
-
-    return auth.api
+    return yield* Effect.fail(
+      createApiKeyOperationFailedError(
+        "resolveAuthApi",
+        new Error("Missing Better Auth API dependency. Use @repo/auth/server or pass authApi.")
+      )
+    )
   }
 )
 

@@ -1,13 +1,125 @@
-export { auth } from "./better-auth.js"
-export {
-  createManagedApiKey,
-  createManagedApiKeyEffect,
-  listManagedApiKeys,
-  listManagedApiKeysEffect,
-  revokeManagedApiKey,
-  revokeManagedApiKeyEffect,
+import { Effect } from "effect"
+
+import { auth } from "./better-auth.js"
+import {
+  type CreateManagedApiKeyInput,
+  type ListManagedApiKeysInput,
+  type ManagedApiKeyAuthApi,
+  type ManagedApiKeyEffectOptions,
+  type RevokeManagedApiKeyInput,
 } from "./managed-api-keys.js"
-export { verifyApiKey, verifyApiKeyEffect } from "./verify-api-key.js"
+import {
+  type VerifyApiKeyAuthApi,
+  type VerifyApiKeyEffectOptions,
+  type VerifyApiKeyInput,
+} from "./verify-api-key.js"
+import { createAuthServerService, type AuthServerService } from "./server-service.js"
+
+export { auth }
+export { createAuthServerService } from "./server-service.js"
+export type {
+  AuthServerDependencies,
+  AuthServerManagedApiKeyOptions,
+  AuthServerService,
+} from "./server-service.js"
+
+export const authServerService = createAuthServerService({
+  managedApiKeyAuthApi: auth.api,
+  verifyApiKeyAuthApi: auth.api,
+})
+
+export async function createManagedApiKey(
+  input: CreateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return Effect.runPromise(createManagedApiKeyEffect(input, options))
+}
+
+export const createManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.create")(function* (
+  input: CreateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.createManagedApiKeyEffect(input, {
+    database: options.database,
+  })
+})
+
+export async function listManagedApiKeys(
+  input: ListManagedApiKeysInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return Effect.runPromise(listManagedApiKeysEffect(input, options))
+}
+
+export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.list")(function* (
+  input: ListManagedApiKeysInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.listManagedApiKeysEffect(input, {
+    database: options.database,
+  })
+})
+
+export async function revokeManagedApiKey(
+  input: RevokeManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return Effect.runPromise(revokeManagedApiKeyEffect(input, options))
+}
+
+export const revokeManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.revoke")(function* (
+  input: RevokeManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.revokeManagedApiKeyEffect(input, {
+    database: options.database,
+  })
+})
+
+export async function verifyApiKey(
+  input: VerifyApiKeyInput,
+  options: VerifyApiKeyEffectOptions = {}
+) {
+  return Effect.runPromise(verifyApiKeyEffect(input, options))
+}
+
+export const verifyApiKeyEffect = Effect.fn("auth.server.verifyApiKey")(function* (
+  input: VerifyApiKeyInput,
+  options: VerifyApiKeyEffectOptions = {}
+) {
+  const service = createVerifyApiKeyService(options.authApi)
+
+  return yield* service.verifyApiKeyEffect(input)
+})
+
+function createManagedApiKeyService(authApi: ManagedApiKeyAuthApi | undefined): AuthServerService {
+  if (!authApi) {
+    return authServerService
+  }
+
+  return createAuthServerService({
+    managedApiKeyAuthApi: authApi,
+    verifyApiKeyAuthApi: auth.api,
+  })
+}
+
+function createVerifyApiKeyService(authApi: VerifyApiKeyAuthApi | undefined): AuthServerService {
+  if (!authApi) {
+    return authServerService
+  }
+
+  return createAuthServerService({
+    managedApiKeyAuthApi: auth.api,
+    verifyApiKeyAuthApi: authApi,
+  })
+}
+
 export type { Auth, AuthSession } from "./better-auth.js"
 export type {
   BetterAuthApiKey,

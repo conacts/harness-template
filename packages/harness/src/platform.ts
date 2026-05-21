@@ -35,6 +35,13 @@ export type ChildProcessResult = {
   readonly exitCode: number
 }
 
+const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
+  SIGHUP: 129,
+  SIGINT: 130,
+  SIGQUIT: 131,
+  SIGTERM: 143,
+}
+
 export type TcpPortCheckOptions = {
   readonly host: string
   readonly port: number
@@ -271,7 +278,9 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
           child.on("error", reject)
           child.on("exit", (code, signal) => {
             if (signal) {
-              process.kill(process.pid, signal)
+              resolve({
+                exitCode: SIGNAL_EXIT_CODES[signal] ?? 1,
+              })
               return
             }
 

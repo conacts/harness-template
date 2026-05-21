@@ -1,5 +1,6 @@
 import { createApiActorContext } from "./context.js"
 import { Effect } from "effect"
+
 import { createApiKeyVerificationFailedError, createUnknownApiKeyConfigError } from "./errors.js"
 import {
   isApiKeyConfigId,
@@ -32,13 +33,6 @@ export type VerifyApiKeyAuthApi = {
 
 export type VerifyApiKeyEffectOptions = {
   readonly authApi?: VerifyApiKeyAuthApi
-}
-
-export async function verifyApiKey(
-  input: VerifyApiKeyInput,
-  options: VerifyApiKeyEffectOptions = {}
-): Promise<ApiActorContext | null> {
-  return Effect.runPromise(verifyApiKeyEffect(input, options))
 }
 
 export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
@@ -80,12 +74,11 @@ const resolveVerifyApiKeyAuthApiEffect = Effect.fn("auth.verifyApiKey.resolveAut
     return authApi
   }
 
-  const { auth } = yield* Effect.tryPromise({
-    try: () => import("./better-auth.js"),
-    catch: (cause) => createApiKeyVerificationFailedError(cause),
-  })
-
-  return auth.api
+  return yield* Effect.fail(
+    createApiKeyVerificationFailedError(
+      new Error("Missing Better Auth API dependency. Use @repo/auth/server or pass authApi.")
+    )
+  )
 })
 
 const parseExplicitApiKeyConfigIdEffect = Effect.fn("auth.verifyApiKey.parseExplicitConfigId")(

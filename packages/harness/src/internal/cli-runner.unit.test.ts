@@ -20,7 +20,9 @@ describe("runHarnessCli", () => {
       })
 
       assert.strictEqual(result.exitCode, 0)
-      assert.include(stdout.value(), "Usage: pnpm harness <command>")
+      assert.include(stdout.value(), "USAGE")
+      assert.include(stdout.value(), "harness <subcommand> [flags]")
+      assert.include(stdout.value(), "SUBCOMMANDS")
     })
   )
 
@@ -36,7 +38,8 @@ describe("runHarnessCli", () => {
       )
 
       assert.instanceOf(error, HarnessUsageError)
-      assert.include(formatHarnessCliError(error), "Usage: pnpm harness <command>")
+      assert.include(formatHarnessCliError(error), "harness <subcommand> [flags]")
+      assert.include(formatHarnessCliError(error), 'Unknown subcommand "missing"')
     })
   )
 
