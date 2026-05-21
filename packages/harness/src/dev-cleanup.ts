@@ -1,9 +1,7 @@
-import { execFileSync } from "node:child_process"
-
 import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
-import { HarnessProcessKillError } from "./errors.js"
+import { HarnessProcess, type HarnessProcessService, provideHarnessPlatform } from "./platform.js"
 import { HARNESS_SERVICE_KEYS } from "./resources.js"
 
 export type DevProcessMatch = {
@@ -14,57 +12,45 @@ export type DevProcessMatch = {
 
 export const cleanupHarnessDevProcessesEffect = Effect.fn("harness.cleanup.devProcesses")(
   function* (context: HarnessContext) {
+    return yield* provideHarnessPlatform(cleanupHarnessDevProcessesProgram(context))
+  }
+)
+
+const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesses.program")(
+  function* (context: HarnessContext) {
+    const processService = yield* HarnessProcess
     const serviceNames = HARNESS_SERVICE_KEYS.map(
       (serviceKey) => context.resources.services[serviceKey].serviceName
     )
-    const psOutput = yield* Effect.sync(() => readProcessList())
+    const psOutput = yield* processService.readProcessList().pipe(Effect.option)
+    const processList = psOutput._tag === "Some" ? psOutput.value : ""
     const portlessProcesses = findPortlessDevProcesses({
       currentPid: process.pid,
-      psOutput,
+      psOutput: processList,
       repoRoot: context.repoRoot,
       serviceNames,
     })
     const portListenerProcesses = findHarnessPortListenerProcesses({
       currentPid: process.pid,
-      listenersByPort: yield* Effect.sync(() =>
-        readHarnessPortListeners(
-          HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
-        )
+      listenersByPort: yield* readHarnessPortListenersEffect(
+        processService,
+        HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
       ),
-      psOutput,
+      psOutput: processList,
     })
     const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
 
     for (const processMatch of processes) {
-      yield* killProcessEffect(processMatch.pid)
+      yield* processService.kill(processMatch.pid)
     }
 
-    yield* Effect.sync(() => prunePortlessState(context.repoRoot))
+    yield* prunePortlessStateEffect(processService, context.repoRoot)
 
     return {
       killed: processes,
     }
   }
 )
-
-const killProcessEffect = Effect.fn("harness.cleanup.killProcess")(function* (pid: number) {
-  return yield* Effect.suspend(() => {
-    try {
-      process.kill(pid, "SIGTERM")
-      return Effect.void
-    } catch (cause) {
-      if (getProcessKillErrorCode(cause) === "ESRCH") {
-        return Effect.void
-      }
-
-      return Effect.fail(new HarnessProcessKillError({ cause, pid }))
-    }
-  })
-})
-
-function getProcessKillErrorCode(error: unknown): unknown {
-  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined
-}
 
 export function findHarnessPortListenerProcesses(options: {
   currentPid?: number
@@ -128,15 +114,15 @@ export function findPortlessDevProcesses(options: {
   })
 }
 
-function readProcessList(): string {
-  try {
-    return execFileSync("ps", ["-axo", "pid=,command="], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-  } catch {
-    return ""
-  }
+function readHarnessPortListenersEffect(
+  process: HarnessProcessService,
+  ports: number[]
+): Effect.Effect<Map<number, number[]>> {
+  return Effect.all(
+    ports.map((port) =>
+      readListeningProcessIdsEffect(process, port).pipe(Effect.map((pids) => [port, pids] as const))
+    )
+  ).pipe(Effect.map((entries) => new Map(entries)))
 }
 
 function parseProcessCommands(psOutput: string): Map<number, string> {
@@ -159,24 +145,15 @@ function parseProcessCommands(psOutput: string): Map<number, string> {
   return commandsByPid
 }
 
-function readHarnessPortListeners(ports: number[]): Map<number, number[]> {
-  return new Map(ports.map((port) => [port, readListeningProcessIds(port)]))
-}
+function readListeningProcessIdsEffect(
+  process: HarnessProcessService,
+  port: number
+): Effect.Effect<number[]> {
+  return Effect.gen(function* () {
+    const pids = yield* process.readListeningProcessIds(port).pipe(Effect.option)
 
-function readListeningProcessIds(port: number): number[] {
-  try {
-    const output = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-
-    return output
-      .split("\n")
-      .flatMap((line) => (line.startsWith("p") ? [Number(line.slice(1))] : []))
-      .filter((pid) => Number.isInteger(pid))
-  } catch {
-    return []
-  }
+    return pids._tag === "Some" ? [...pids.value] : []
+  })
 }
 
 function uniqueProcessMatches(processes: DevProcessMatch[]): DevProcessMatch[] {
@@ -192,13 +169,22 @@ function uniqueProcessMatches(processes: DevProcessMatch[]): DevProcessMatch[] {
   return [...matchesByPid.values()]
 }
 
-function prunePortlessState(repoRoot: string): void {
-  try {
-    execFileSync("pnpm", ["exec", "portless", "prune"], {
+function prunePortlessStateEffect(
+  process: HarnessProcessService,
+  repoRoot: string
+): Effect.Effect<void> {
+  return process
+    .execFileText({
+      args: ["exec", "portless", "prune"],
+      command: "pnpm",
       cwd: repoRoot,
       stdio: ["ignore", "ignore", "ignore"],
     })
-  } catch {
-    // Cleanup should still kill known local processes when portless is unavailable.
-  }
+    .pipe(
+      Effect.matchEffect({
+        // Cleanup should still kill known local processes when portless is unavailable.
+        onFailure: () => Effect.void,
+        onSuccess: () => Effect.void,
+      })
+    )
 }

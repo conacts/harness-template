@@ -3,16 +3,17 @@ import { Effect } from "effect"
 import { type HarnessContext } from "../context.js"
 import { redactUrl } from "../env.js"
 import { HarnessDoctorCheckError } from "../errors.js"
+import { provideHarnessPlatform } from "../platform.js"
 import {
-  inspectLocalEnv,
-  inspectRuntimeEnv,
-  inspectRuntimeFiles,
-  inspectWorkspaceManifest,
+  inspectLocalEnvEffect,
+  inspectRuntimeEnvEffect,
+  inspectRuntimeFilesEffect,
+  inspectWorkspaceManifestEffect,
 } from "./files.js"
-import { checkPortlessState, checkServiceUrl } from "./portless.js"
-import { checkDrizzleMigrations, checkPostgresConnection } from "./postgres.js"
-import { checkDirectServices, checkTcpPort } from "./services.js"
-import { checkRequiredTools, checkTool } from "./tools.js"
+import { checkPortlessStateEffect } from "./portless.js"
+import { checkDrizzleMigrationsEffect, checkPostgresConnectionEffect } from "./postgres.js"
+import { checkDirectServices, checkDirectServicesEffect, checkTcpPort } from "./services.js"
+import { checkRequiredTools, checkRequiredToolsEffect } from "./tools.js"
 import {
   type HarnessDoctorReport,
   type MigrationsChecker,
@@ -35,36 +36,64 @@ export const createDoctorReportEffect = Effect.fn("harness.doctor.createReport")
   context: HarnessContext,
   options: CreateDoctorReportOptions = {}
 ) {
-  const files = yield* syncDoctorCheck("runtime-files", () => inspectRuntimeFiles(context))
-  const localEnv = yield* syncDoctorCheck("local-env", () => inspectLocalEnv(context))
-  const runtimeEnv = yield* syncDoctorCheck("runtime-env", () => inspectRuntimeEnv(context))
-  const manifest = yield* syncDoctorCheck("workspace-manifest", () =>
-    inspectWorkspaceManifest(context)
+  return yield* provideHarnessPlatform(createDoctorReportProgram(context, options))
+})
+
+const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program")(function* (
+  context: HarnessContext,
+  options: CreateDoctorReportOptions = {}
+) {
+  const files = yield* doctorCheckEffect("runtime-files", inspectRuntimeFilesEffect(context))
+  const localEnv = yield* doctorCheckEffect("local-env", inspectLocalEnvEffect(context))
+  const runtimeEnv = yield* doctorCheckEffect("runtime-env", inspectRuntimeEnvEffect(context))
+  const manifest = yield* doctorCheckEffect(
+    "workspace-manifest",
+    inspectWorkspaceManifestEffect(context)
   )
-  const tools = yield* syncDoctorCheck("required-tools", () =>
-    checkRequiredTools(context, options.checkTool ?? checkTool)
-  )
-  const services = yield* promiseDoctorCheck("direct-services", () =>
-    checkDirectServices(context, options.checkTcpPort ?? checkTcpPort)
-  )
+  const toolChecker = options.checkTool
+  const tcpPortChecker = options.checkTcpPort
+  const postgresChecker = options.checkPostgres
+  const migrationsChecker = options.checkMigrations
+  const portlessChecker = options.checkPortless
+  const tools = toolChecker
+    ? yield* syncDoctorCheck("required-tools", () => checkRequiredTools(context, toolChecker))
+    : yield* doctorCheckEffect("required-tools", checkRequiredToolsEffect(context))
+  const services = tcpPortChecker
+    ? yield* promiseDoctorCheck("direct-services", () =>
+        checkDirectServices(context, tcpPortChecker ?? checkTcpPort)
+      )
+    : yield* doctorCheckEffect("direct-services", checkDirectServicesEffect(context))
   const urlValid = isPostgresUrl(context.resources.databaseUrl)
-  const postgresConnection = yield* promiseDoctorCheck("postgres-connection", () =>
-    (options.checkPostgres ?? checkPostgresConnection)(context.resources.databaseUrl)
-  )
-  const migrations = yield* promiseDoctorCheck("drizzle-migrations", () =>
-    (options.checkMigrations ?? checkDrizzleMigrations)({
-      databaseUrl: context.resources.databaseUrl,
-      repoRoot: context.repoRoot,
-    })
-  )
-  const portless = yield* promiseDoctorCheck("portless-state", () =>
-    options.checkPortless
-      ? options.checkPortless(context)
-      : checkPortlessState(context, {
-          checkPort: options.checkTcpPort ?? checkTcpPort,
-          checkUrl: checkServiceUrl,
+  const postgresConnection = postgresChecker
+    ? yield* promiseDoctorCheck("postgres-connection", () =>
+        postgresChecker(context.resources.databaseUrl)
+      )
+    : yield* doctorCheckEffect(
+        "postgres-connection",
+        checkPostgresConnectionEffect(context.resources.databaseUrl)
+      )
+  const migrations = migrationsChecker
+    ? yield* promiseDoctorCheck("drizzle-migrations", () =>
+        migrationsChecker({
+          databaseUrl: context.resources.databaseUrl,
+          repoRoot: context.repoRoot,
         })
-  )
+      )
+    : yield* doctorCheckEffect(
+        "drizzle-migrations",
+        checkDrizzleMigrationsEffect({
+          databaseUrl: context.resources.databaseUrl,
+          repoRoot: context.repoRoot,
+        })
+      )
+  const portless = portlessChecker
+    ? yield* promiseDoctorCheck("portless-state", () => portlessChecker(context))
+    : yield* doctorCheckEffect(
+        "portless-state",
+        checkPortlessStateEffect(context, {
+          checkPort: tcpPortChecker,
+        })
+      )
 
   return {
     ok:
@@ -153,4 +182,11 @@ function promiseDoctorCheck<A>(
     try: run,
     catch: (cause) => new HarnessDoctorCheckError({ cause, check }),
   })
+}
+
+function doctorCheckEffect<A, E, R>(
+  check: string,
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, HarnessDoctorCheckError, R> {
+  return Effect.mapError(effect, (cause) => new HarnessDoctorCheckError({ cause, check }))
 }

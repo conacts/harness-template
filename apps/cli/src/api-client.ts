@@ -103,6 +103,18 @@ type ResponseBody =
       ok: false
     }
 
+const maximumTextResponseBodyLength = 1_000
+
+function summarizeTextResponseBody(body: string): string {
+  if (body.length <= maximumTextResponseBodyLength) {
+    return body
+  }
+
+  const truncatedCharacterCount = body.length - maximumTextResponseBodyLength
+
+  return `${body.slice(0, maximumTextResponseBodyLength)}... [truncated ${truncatedCharacterCount} characters]`
+}
+
 async function readResponseBody(response: Response): Promise<ResponseBody> {
   const rawBody = await response.text()
 
@@ -117,7 +129,7 @@ async function readResponseBody(response: Response): Promise<ResponseBody> {
 
   if (!contentType.includes("application/json")) {
     return {
-      body: rawBody,
+      body: summarizeTextResponseBody(rawBody),
       ok: true,
     }
   }
@@ -129,7 +141,7 @@ async function readResponseBody(response: Response): Promise<ResponseBody> {
     }
   } catch {
     return {
-      body: rawBody,
+      body: summarizeTextResponseBody(rawBody),
       ok: false,
     }
   }

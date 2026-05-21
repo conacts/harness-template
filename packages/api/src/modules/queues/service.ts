@@ -1,9 +1,12 @@
 import {
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
+  type DispatchQueueEventError,
   dispatchQueueEventEffect,
   type QueueEventDispatcher,
   type QueueEventHandlers,
+  QueueEventInvalidError,
+  QueueHandlerError,
   type UnknownQueueEventPolicy,
 } from "@repo/queues"
 import { Effect } from "effect"
@@ -11,7 +14,12 @@ import { ZodError } from "zod"
 
 import { createQueueEventPayloadInvalidError } from "./errors.js"
 
-export type ApiQueueEventDispatchEffect = Effect.Effect<DispatchQueueEventResult, unknown>
+export type ApiQueueEventDispatchError = DispatchQueueEventError | QueueEventInvalidError
+
+export type ApiQueueEventDispatchEffect = Effect.Effect<
+  DispatchQueueEventResult,
+  ApiQueueEventDispatchError
+>
 
 export type ApiQueueEventDispatcher = QueueEventDispatcher & {
   readonly dispatchQueueEventEffect: (input: DispatchQueueEventInput) => ApiQueueEventDispatchEffect
@@ -39,13 +47,15 @@ export const dispatchApiQueueEventEffect = Effect.fn("api.queues.service.dispatc
   options: CreateApiQueueEventDispatcherOptions = {}
 ) {
   return yield* dispatchQueueEventEffect(input, options).pipe(
-    Effect.catch((error: unknown) => normalizeQueueDispatchError(error))
+    Effect.catch((error: DispatchQueueEventError) => normalizeQueueDispatchError(error))
   )
 })
 
-function normalizeQueueDispatchError(error: unknown): Effect.Effect<never, unknown> {
-  if (error instanceof ZodError) {
-    return Effect.fail(createQueueEventPayloadInvalidError(error))
+function normalizeQueueDispatchError(
+  error: DispatchQueueEventError
+): Effect.Effect<never, ApiQueueEventDispatchError> {
+  if (error instanceof QueueHandlerError && error.cause instanceof ZodError) {
+    return Effect.fail(createQueueEventPayloadInvalidError(error.cause))
   }
 
   return Effect.fail(error)

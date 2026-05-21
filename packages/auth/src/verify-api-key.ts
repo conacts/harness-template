@@ -1,45 +1,66 @@
-import { auth } from "./better-auth.js"
 import { createApiActorContext } from "./context.js"
-import { parseOptionalApiKeyConfigId } from "./api-key-config-validation.js"
 import { Effect } from "effect"
-import { AuthError, createApiKeyVerificationFailedError } from "./errors.js"
+import { createApiKeyVerificationFailedError, createUnknownApiKeyConfigError } from "./errors.js"
 import {
+  isApiKeyConfigId,
   resolveApiKeyConfigIdFromKey,
   type ApiActorContext,
+  type ApiKeyConfigId,
   type ApiPermissionSet,
 } from "./policy.js"
 
-export async function verifyApiKey(options: {
+export type VerifyApiKeyInput = {
   configId?: string
   key: string
   permissions?: ApiPermissionSet
-}): Promise<ApiActorContext | null> {
-  return Effect.runPromise(verifyApiKeyEffect(options))
 }
 
-export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (options: {
-  configId?: string
-  key: string
-  permissions?: ApiPermissionSet
-}) {
-  const configId = options.configId
-    ? yield* Effect.try({
-        try: () => parseOptionalApiKeyConfigId(options.configId),
-        catch: toAuthVerificationError,
-      })
-    : resolveApiKeyConfigIdFromKey(options.key)
+type VerifiedApiKey = Parameters<typeof createApiActorContext>[0]
+
+export type VerifyApiKeyAuthApi = {
+  readonly verifyApiKey: (input: {
+    readonly body: {
+      readonly configId: ApiKeyConfigId
+      readonly key: string
+      readonly permissions?: ApiPermissionSet
+    }
+  }) => Promise<{
+    readonly key?: VerifiedApiKey | null
+    readonly valid: boolean
+  }>
+}
+
+export type VerifyApiKeyEffectOptions = {
+  readonly authApi?: VerifyApiKeyAuthApi
+}
+
+export async function verifyApiKey(
+  input: VerifyApiKeyInput,
+  options: VerifyApiKeyEffectOptions = {}
+): Promise<ApiActorContext | null> {
+  return Effect.runPromise(verifyApiKeyEffect(input, options))
+}
+
+export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
+  input: VerifyApiKeyInput,
+  options: VerifyApiKeyEffectOptions = {}
+) {
+  const configId = input.configId
+    ? yield* parseExplicitApiKeyConfigIdEffect(input.configId)
+    : resolveApiKeyConfigIdFromKey(input.key)
 
   if (!configId) {
     return null
   }
 
+  const authApi = yield* resolveVerifyApiKeyAuthApiEffect(options.authApi)
   const result = yield* Effect.tryPromise({
     try: () =>
-      auth.api.verifyApiKey({
+      authApi.verifyApiKey({
         body: {
           configId,
-          key: options.key,
-          permissions: options.permissions,
+          key: input.key,
+          permissions: input.permissions,
         },
       }),
     catch: (cause) => createApiKeyVerificationFailedError(cause),
@@ -52,10 +73,27 @@ export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (opti
   return createApiActorContext(result.key)
 })
 
-function toAuthVerificationError(cause: unknown): AuthError {
-  if (cause instanceof AuthError) {
-    return cause
+const resolveVerifyApiKeyAuthApiEffect = Effect.fn("auth.verifyApiKey.resolveAuthApi")(function* (
+  authApi: VerifyApiKeyAuthApi | undefined
+) {
+  if (authApi) {
+    return authApi
   }
 
-  return createApiKeyVerificationFailedError(cause)
-}
+  const { auth } = yield* Effect.tryPromise({
+    try: () => import("./better-auth.js"),
+    catch: (cause) => createApiKeyVerificationFailedError(cause),
+  })
+
+  return auth.api
+})
+
+const parseExplicitApiKeyConfigIdEffect = Effect.fn("auth.verifyApiKey.parseExplicitConfigId")(
+  function* (configId: string) {
+    if (isApiKeyConfigId(configId)) {
+      return configId
+    }
+
+    return yield* Effect.fail(createUnknownApiKeyConfigError(configId))
+  }
+)

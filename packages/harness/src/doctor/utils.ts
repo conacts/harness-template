@@ -17,12 +17,3 @@ export function isPostgresUrl(value: string): boolean {
     return false
   }
 }
-
-export function processExists(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return getErrorCode(error) === "EPERM"
-  }
-}

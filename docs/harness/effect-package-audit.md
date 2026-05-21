@@ -1,0 +1,536 @@
+# Effect Package Audit
+
+This document grades Effect adoption package by package. It is intentionally
+critical: the goal is not to put Effect everywhere, but to make the packages
+that own runtime behavior use Effect consistently, explicitly, and in a way
+future modules can copy.
+
+Read this alongside `docs/harness/effect.md`.
+
+## Grading Rubric
+
+- `A`: Effect is the package's internal runtime model. Business operations are
+  `Effect.fn`, errors are typed, effects run only at boundaries, and tests use
+  `@effect/vitest` where they exercise Effect code.
+- `B`: Effect is used in the right parts of the package, but there are still
+  compatibility wrappers, weaker error channels, direct dependency imports, or
+  mixed testing patterns.
+- `C`: Effect is present but not yet the package's dominant model. It mainly
+  wraps promises or thrown errors.
+- `Deferred`: The package owns provider IO that should become Effect-backed
+  when real product behavior is added, but current code is mostly env/client
+  setup.
+- `N/A`: Effect would be ceremony today. The package is pure config, types,
+  React presentation, or static constants.
+
+## Overall Read
+
+Effect is already concentrated in the correct places: `packages/api`,
+`packages/auth`, `packages/harness`, `packages/queues`, and
+`packages/workflows`. The strongest pattern is `packages/api/src/modules/projects`.
+It has a clear route/service/repository split, typed domain failures, effectful
+service methods, and focused tests.
+
+The largest remaining gaps are cross-cutting:
+
+- Several packages still use `Data.TaggedError` for failures that cross package,
+  route, queue, or workflow boundaries. `Schema.TaggedErrorClass` is a better
+  long-term default for serializable boundary errors.
+- Dependency injection is mostly closure or options based. That is pragmatic,
+  but packages with many operational dependencies should graduate to
+  `Context.Service` and `Layer`.
+- Compatibility promise wrappers remain in a few packages. They are useful at
+  framework boundaries, but internal callers should prefer the `*Effect`
+  variants.
+- Some error channels outside the queue package may still be wider than they
+  need to be. Keep narrowing these to named failures as each package is touched.
+- Tests are mixed between plain Vitest plus `Effect.runPromise` and
+  `@effect/vitest`. Effect-heavy code should use `it.effect` as the default.
+- Provider packages like email, payments, and storage are intentionally not
+  Effect-backed yet. That is correct while they only expose env/client
+  factories. Their first real send, checkout, upload, delete, or verification
+  operations should introduce package-local services with typed provider
+  failures.
+
+## Package Summary
+
+| Package | Grade | Current stance | Highest-value target |
+| --- | --- | --- | --- |
+| `@repo/analytics` | Deferred | Client/server analytics setup is mostly env and provider wiring. | Add an Effect-backed server analytics service only when server capture or feature evaluation becomes product-critical IO. |
+| `@repo/api` | A- | Deepest adoption. Projects is the reference module; cron, queues, and system are solid but lighter. | Tighten boundary errors, dependency services, and queue error channels. |
+| `@repo/api-client` | N/A | Generated OpenAPI types only. | Add Effect only if this becomes a runtime fetch/decode client. |
+| `@repo/auth` | B+ | Key use cases use Effect, auth failures are tagged schema errors, and Better Auth/DB seams exist. | Decide whether auth should graduate from explicit options to Context services once dependencies grow. |
+| `@repo/cron` | N/A | Pure cron definitions and validation. | Keep pure unless cron generation starts doing runtime IO. |
+| `@repo/db` | Deferred | Drizzle schema/client/testing package. No domain repositories live here. | Add Effect only around future transaction helpers or reusable DB services. |
+| `@repo/deployment` | N/A | Pure deployment URL/runtime helpers. | Keep pure and fail fast through env contracts at app boundaries. |
+| `@repo/email` | Deferred | Env contract, React templates, Resend client getter. | First send operation should introduce `EmailService` with typed provider failures. |
+| `@repo/feature-flags` | N/A | Mostly Vercel Flags and toolbar setup. | Keep pure unless async flag providers are abstracted here. |
+| `@repo/harness` | A | Broad Effect adoption across CLI, setup, context, MCP, cleanup, doctor, and focused platform services/layers. | Keep new runtime IO behind platform services; split services only if the single platform file becomes hard to scan. |
+| `@repo/next-config` | N/A | Pure Next.js config composition. | No Effect target. |
+| `packages/observability` | N/A | Docs-only directory, not a workspace package. | No Effect target. |
+| `@repo/payments` | Deferred | Stripe env/client factory only. | Checkout, webhook, and customer operations should introduce `PaymentsService` with typed Stripe failures and idempotency rules. |
+| `@repo/queues` | B+ | Good Effect wrappers around Vercel Queue publishing and consuming; dispatch and polling config failures are now typed. | Add service/layer seams only if queue dependencies become more complex. |
+| `@repo/seo` | N/A | Pure metadata and JSON-LD helpers. | No Effect target. |
+| `@repo/storage` | Deferred | Vercel Blob env/client exports only. | Upload/delete/list operations should introduce `StorageService` with retry and object idempotency policy. |
+| `@repo/typescript-config` | N/A | Shared config files. | No Effect target. |
+| `@repo/ui` | N/A | Presentation components. | Do not introduce Effect. |
+| `@repo/vitest-config` | N/A | Shared test config. | No Effect target. |
+| `@repo/workflows` | A- | Correct starter shape with schema-backed errors, a WorkflowRuntime service seam, and a documented dependency standard. | Add module-local dependency services only when real workflow step IO exists. |
+
+## Package Details
+
+### `@repo/analytics`
+
+Grade: `Deferred`
+
+Current depth: no Effect dependency. The package owns T3 env validation,
+PostHog/Vercel/Google Analytics wiring, and a server PostHog client export.
+
+What looks right:
+
+- Current code is mostly declarative setup, so adding Effect now would add
+  ceremony.
+- Analytics initialization is optional and app-facing. Missing PostHog token
+  disables PostHog rather than failing the app, which matches analytics as a
+  non-critical provider.
+
+Targets:
+
+- If server analytics grows beyond client construction, add an
+  `AnalyticsService` with operations like `captureEffect` and
+  `isFeatureEnabledEffect`.
+- Provider calls should fail with typed analytics errors and use retry only for
+  idempotent telemetry writes.
+- Keep browser instrumentation free of Effect. Client boot code should stay
+  minimal.
+
+### `@repo/api`
+
+Grade: `A-`
+
+Current depth: Effect is the dominant model in product modules. `projects` is
+the current reference module. `cron`, `queues`, and `system` use Effect at the
+route/service boundary. Middleware remains Hono-native and mostly exception
+based.
+
+What looks right:
+
+- `projects` has a strong route/service/repository/event split.
+- Domain service operations are named with `Effect.fn`.
+- Route-specific error translators keep HTTP wire errors separate from domain
+  errors.
+- Routes run effects at the framework boundary instead of pushing Hono through
+  the domain.
+- `@effect/vitest` is already used in the most important module tests.
+
+Targets:
+
+- Move route-crossing domain errors from `Data.TaggedError` to
+  `Schema.TaggedErrorClass`, or document why a local `Data.TaggedError` is
+  sufficient for each module.
+- Replace `runPromiseEffectOrThrow` with an `Exit`/`Cause` based helper like
+  the harness runtime helper so defects and failures are unwrapped consistently.
+- Remove unused promise compatibility methods from project repositories if all
+  internal callers use `*Effect`.
+- Avoid throwing inside repository `Effect.tryPromise` blocks when a typed
+  failure is easy to return directly. `expectSingleProject` is the concrete
+  example.
+- Promote repository/events dependency injection from closure options to
+  `Context.Service` and `Layer` once the project module becomes the official
+  generator standard.
+- Narrow `ApiQueueEventDispatchEffect` from `unknown` to a named queue/API
+  dispatch error union.
+- Keep `system` readiness as dependency-report data unless it starts owning
+  policy. A readiness failure does not need to be a typed domain failure today.
+- Keep `identity` simple. It is Better Auth metadata and API key context wiring,
+  not a real domain service yet.
+- Consider an Effect-native middleware helper only if multiple middleware
+  functions need typed policy failures. Hono-native middleware is acceptable at
+  the framework edge.
+
+### `@repo/api-client`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package exports OpenAPI-generated
+types and type utilities.
+
+Targets:
+
+- Do not add Effect while this package is type-only.
+- If it becomes a runtime client, the client should expose operations like
+  `getProjectEffect` with typed HTTP/decode failures and optional promise
+  wrappers for scripts.
+- Decode responses with schema-backed validation instead of trusting generated
+  types at runtime.
+
+### `@repo/auth`
+
+Grade: `A-`
+
+Current depth: managed API key and verification use cases expose Effect
+operations and promise wrappers. Expected auth failures are schema-backed
+tagged errors, and tests use `@effect/vitest`.
+
+What looks right:
+
+- Public use cases have `*Effect` variants.
+- Better Auth calls and DB calls are wrapped at the IO boundary.
+- Better Auth and DB dependencies can be injected through explicit options,
+  which keeps unit tests free from runtime env bootstrapping.
+- The stable `code` field is preserved for API and integration consumers while
+  individual errors now have concrete tags.
+- Tests already load and run Effect operations explicitly.
+
+Targets:
+
+- Decide whether explicit dependency options are enough or whether the package
+  should graduate to `Context.Service` and `Layer` once auth dependencies grow.
+- Keep pure validation helper throws only at plain TypeScript boundaries. Effect
+  internals should continue returning typed failures directly.
+- Keep promise wrappers only at package boundaries. Internal callers should use
+  `createManagedApiKeyEffect`, `listManagedApiKeysEffect`,
+  `revokeManagedApiKeyEffect`, and `verifyApiKeyEffect`.
+- Consider exporting schema codecs for auth errors only if another package needs
+  to encode/decode them.
+
+### `@repo/cron`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package defines cron IDs, paths,
+schedules, and Vercel cron config validation.
+
+What looks right:
+
+- This package is pure data and pure validation. Throwing in definition-time
+  assertions is reasonable because bad cron definitions should fail immediately.
+
+Targets:
+
+- Keep Effect out unless cron setup begins reading files, calling Vercel APIs,
+  or scheduling runtime work.
+- Do not confuse this package with Effect's `Cron` and `Schedule` modules.
+  Vercel cron definitions are deployment config, not retry schedules.
+
+### `@repo/db`
+
+Grade: `Deferred`
+
+Current depth: no Effect dependency. The package owns Drizzle schema, client
+creation, migrations, and test builders/factories.
+
+What looks right:
+
+- Keeping Drizzle schema and table types pure is the right boundary.
+- Repositories live in domain packages, not the DB package.
+
+Targets:
+
+- Add Effect only if this package grows reusable transaction/session helpers or
+  database lifecycle operations.
+- If added, model the database as a `DbService` layer instead of replacing
+  Drizzle.
+- Keep schema definitions, builders, and factories pure.
+- `cleanupTestDatabaseResources` could become Effect-backed if it starts being
+  reused by e2e suites that already run inside Effect, but it does not need that
+  today.
+
+### `@repo/deployment`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package contains pure Vercel runtime
+and related project URL helpers.
+
+What looks right:
+
+- Keeping deployment detection as pure functions makes apps deterministic and
+  easy to test.
+- Effect would not improve this package unless it starts calling Vercel APIs.
+
+Targets:
+
+- Keep URL/environment validation at application env boundaries.
+- If remote deployment inspection is added later, isolate it as an Effect
+  service separate from these pure helpers.
+
+### `@repo/email`
+
+Grade: `Deferred`
+
+Current depth: no Effect dependency. The package owns env validation, React
+Email templates, a Resend client getter, and sender address lookup.
+
+Targets:
+
+- Add `EmailService` only when the first real send operation is introduced.
+- Provider failures should be typed as email errors with recipient/template
+  context, but without leaking API keys or full payloads.
+- Use retry only for idempotent email operations with an idempotency key or
+  provider guarantee.
+- Keep templates pure React. Do not push Effect into template components.
+
+### `@repo/feature-flags`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package wraps Vercel Flags, toolbar
+setup, flag discovery, and flag secret validation.
+
+What looks right:
+
+- Flag definitions and toolbar wiring are framework-level declarations.
+- Missing `FLAGS_SECRET` disables the toolbar wrapper rather than breaking core
+  application behavior.
+
+Targets:
+
+- Keep current code pure unless the package begins owning a general asynchronous
+  flag evaluation service.
+- If PostHog flag evaluation becomes critical domain behavior, that belongs in
+  analytics or a feature-flag provider service with typed provider failures.
+
+### `@repo/harness`
+
+Grade: `A`
+
+Current depth: broad Effect adoption across the CLI runner, workspace context,
+runtime file generation, MCP command construction, dev cleanup, doctor
+reporting, and package-local platform services for filesystem, process, git,
+TCP port checks, HTTP HEAD checks, and Postgres operations.
+
+What looks right:
+
+- CLI commands are named `Effect.fn` programs.
+- Effects run at CLI boundaries.
+- The package has a better `Exit`/`Cause` runtime helper than the API package.
+- Harness errors are tagged and domain-specific.
+- Runtime IO now routes through package-local `Context.Service`/`Layer` seams
+  instead of being embedded directly in every command or doctor checker.
+- Postgres doctor checks use scoped client acquisition/release inside the
+  platform service.
+- Tests use `@effect/vitest` in important areas.
+
+Targets:
+
+- Keep new runtime IO behind platform services. This remains the best package
+  for deeper `Context.Service` and `Layer` adoption.
+- Split `platform.ts` into focused files only if the single platform file
+  becomes hard to scan.
+- Continue converting any remaining doctor helper into composable Effect
+  programs when it starts owning meaningful IO or policy.
+- Review silent diagnostic fallbacks. `resolveRepoRootEffect` falling back to
+  `cwd` and `readGitBranchEffect` swallowing errors may be acceptable for
+  diagnostics, but they should be deliberate and documented.
+- Consider `Schema.TaggedErrorClass` for errors that are rendered into JSON
+  diagnostics. CLI-only local failures can stay `Data.TaggedError`.
+- Keep the CLI framework-light. The current custom parser is acceptable while
+  the command surface is small.
+
+### `@repo/next-config`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package composes shared Next.js
+configuration.
+
+Targets:
+
+- No Effect target. Keep it pure and easy to import from Next config files.
+
+### `packages/observability`
+
+Grade: `N/A`
+
+Current depth: docs-only directory, not a workspace package.
+
+Targets:
+
+- No Effect target.
+- If observability grows code later, prefer small helpers that integrate with
+  Vercel Observability first. Add Effect only for structured logging, spans, or
+  telemetry services that are reused across runtime packages.
+
+### `@repo/payments`
+
+Grade: `Deferred`
+
+Current depth: no Effect dependency. The package owns Stripe env validation,
+key helpers, and Stripe client construction.
+
+Targets:
+
+- The first checkout, customer, subscription, or webhook operation should be
+  Effect-backed through `PaymentsService`.
+- Model Stripe SDK failures as typed payment errors with operation names and
+  safe public context.
+- Add idempotency and retry policy deliberately. Do not retry non-idempotent
+  payment operations without a Stripe idempotency key.
+- Keep env key helpers pure. They already fail loudly through T3 Env and typed
+  prefix schemas.
+
+### `@repo/queues`
+
+Grade: `B+`
+
+Current depth: publisher and consumer paths use Effect around Vercel Queue
+publishing and callback dispatch. Handler, unknown-event, publish, invalid
+event, and polling config failures have named error types. Tests cover the
+effectful publisher and dispatcher paths with `@effect/vitest`.
+
+What looks right:
+
+- Vercel Queue SDK callbacks are treated as framework boundaries.
+- Queue publish validation, handler failures, provider send failures, and
+  polling client config failures are typed.
+- Event envelope construction is centralized and deterministic.
+
+Targets:
+
+- Add service/layer seams only if queue publishing or consuming needs more
+  replaceable dependencies than the current explicit options.
+- Add more Effect-native tests when new event families introduce payload-level
+  behavior.
+- Consider Effect Schema for queue envelopes if the repo moves boundary
+  schemas from Zod to Effect Schema. Until then, Zod is acceptable because
+  Hono/OpenAPI already depends on it.
+
+### `@repo/seo`
+
+Grade: `N/A`
+
+Current depth: no Effect dependency. The package creates metadata and JSON-LD
+helpers.
+
+Targets:
+
+- No Effect target. Keep SEO helpers pure.
+- If remote CMS metadata lookup is added, that belongs in a separate provider
+  service, not in these pure helpers.
+
+### `@repo/storage`
+
+Grade: `Deferred`
+
+Current depth: no Effect dependency. The package exports Vercel Blob clients and
+validates `BLOB_READ_WRITE_TOKEN`.
+
+Targets:
+
+- Add `StorageService` only when the package owns uploads, deletes, signed
+  URLs, or listing.
+- Use typed storage errors and safe redaction. Never include blob tokens in
+  failures.
+- Add retry policy only for idempotent operations.
+- Keep client re-exports pure until real behavior exists.
+
+### `@repo/typescript-config`
+
+Grade: `N/A`
+
+Current depth: shared TypeScript config files.
+
+Targets:
+
+- No Effect target.
+
+### `@repo/ui`
+
+Grade: `N/A`
+
+Current depth: React presentation components and CSS.
+
+Targets:
+
+- Do not introduce Effect into shared UI components.
+- Effects belong in app/server/module logic, not button variants or style
+  utilities.
+
+### `@repo/vitest-config`
+
+Grade: `N/A`
+
+Current depth: shared Vitest config helpers.
+
+Targets:
+
+- No runtime Effect target.
+- Keep exporting config profiles that make `@effect/vitest` easy to use in
+  packages that own Effect code.
+
+### `@repo/workflows`
+
+Grade: `B+`
+
+Current depth: workflow starter and organization digest workflow steps expose
+Effect operations. The workflow itself runs Effect at Workflow SDK step
+boundaries. Workflow startup now goes through a package-local `WorkflowRuntime`
+service, so tests and future modules can inject workflow-start behavior without
+mocking `workflow/api`. The workflow dependency standard now explicitly keeps
+generated modules free of module-local services/layers until step code owns real
+IO.
+
+What looks right:
+
+- Workflow SDK remains the outer durable runtime.
+- Effect is used inside workflow and starter steps rather than replacing the
+  workflow framework.
+- Starter input/result validation errors are typed and schema-backed.
+- Workflow start failures include retry/fatal classification.
+- Starter dependencies have a concrete `Context.Service`/`Layer` pattern.
+- The package has one shared starter-runtime provider instead of repeating the
+  same provider helper in every module.
+- Generator insertion points exist for future workflow modules.
+
+Targets:
+
+- Add module-local `dependencies.ts` files for data loading, storage, email,
+  queues, and agent execution only once those dependencies become real workflow
+  IO.
+- Keep workflow SDK functions as framework boundaries. Do not import provider
+  clients directly into workflow modules when a package service is the clearer
+  dependency.
+- Add retry/fatal classification around future provider calls. Workflows may
+  retry at the platform level, but package code still needs to identify
+  retryable versus non-retryable failures.
+- Add `@effect/vitest` coverage for failure paths, not just successful starter
+  and step flows.
+
+## Recommended Migration Order
+
+1. Keep `@repo/harness` strict about platform services and scoped resources.
+   This is the strongest candidate for real `Context.Service` and `Layer`
+   adoption.
+2. Revisit `@repo/api` after those patterns are clearer. Projects should then
+   become the formal generator standard with typed services, typed boundary
+   errors, and no unnecessary promise wrappers.
+3. Extend the `@repo/workflows` module-local dependency pattern only as
+   workflows gain real product IO.
+4. Add Effect to provider packages only when they own real operations:
+   `@repo/email` for sending, `@repo/payments` for Stripe calls, and
+   `@repo/storage` for blob mutations. Do not create placeholder services just
+   to make thin provider packages look Effect-native.
+
+## Final Product Rules
+
+- Effect is for runtime behavior, IO, dependencies, typed failures, retries,
+  interruption, scoped resources, and testable services.
+- Pure config, schema declarations, React components, metadata helpers, and
+  static constants should stay pure.
+- Internal business operations should be named with `Effect.fn`.
+- Frameworks run effects at the boundary: Hono routes, Vercel Queue callbacks,
+  Workflow SDK steps, CLI entrypoints, and scripts.
+- Error channels must be explicit. Avoid `unknown` unless the effect is
+  immediately normalized before leaving the function.
+- Use `Schema.TaggedErrorClass` for errors that cross process, API, queue,
+  workflow, or JSON diagnostic boundaries. Use `Data.TaggedError` for local
+  in-memory failures.
+- Use `Context.Service` and `Layer` when a package has real replaceable
+  dependencies. Do not create layers for tiny pure helpers.
+- Provider packages should stay plain until they own real provider operations.
+  At that point, add package-local services with typed provider failures,
+  retry classification, and explicit idempotency rules.
+- Tests for Effect internals should default to `@effect/vitest`.
+- Promise wrappers are acceptable at external boundaries, but they should not be
+  the internal standard.

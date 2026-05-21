@@ -1,5 +1,6 @@
 import { queueEventNames } from "@repo/queues"
 import { QueueEventInvalidError } from "@repo/queues"
+import { QueueHandlerError } from "@repo/queues"
 import { assert, describe, expect, it, vi } from "@effect/vitest"
 import { Effect } from "effect"
 import { z } from "zod"
@@ -90,13 +91,39 @@ describe("api queue event dispatcher", () => {
       .catch((caught) => caught)
 
     expect(error).toBeInstanceOf(QueueEventInvalidError)
-    expect((error as QueueEventInvalidError).issues).toEqual([
+
+    if (!(error instanceof QueueEventInvalidError)) {
+      throw new Error("Expected QueueEventInvalidError.")
+    }
+
+    expect(error.issues).toEqual([
       {
         message: expect.any(String),
         path: ["projectId"],
       },
     ])
   })
+
+  it.effect("preserves non-validation handler failures as typed queue handler errors", () =>
+    Effect.gen(function* () {
+      const cause = new Error("handler failed")
+      const dispatcher = createApiQueueEventDispatcher({
+        handlers: {
+          [queueEventNames.project.created]: () => {
+            throw cause
+          },
+        },
+      })
+
+      const error = yield* Effect.flip(dispatcher.dispatchQueueEventEffect(createDispatchInput()))
+
+      assert.instanceOf(error, QueueHandlerError)
+      assert.strictEqual(error.cause, cause)
+      assert.strictEqual(error.event, queueEventNames.project.created)
+      assert.strictEqual(error.messageId, "msg_123")
+      assert.strictEqual(error.topicName, "project-events")
+    })
+  )
 })
 
 function createDispatchInput(

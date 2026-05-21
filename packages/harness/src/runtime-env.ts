@@ -1,16 +1,14 @@
-import fs from "node:fs"
-
 import { createEnv } from "@t3-oss/env-core"
 import { Effect } from "effect"
 import { z } from "zod"
 
 import { type EnvRecord, parseEnvFile } from "./env.js"
 import {
-  HarnessFileSystemError,
   HarnessRuntimeEnvIncompleteError,
   HarnessRuntimeEnvInvalidError,
   HarnessRuntimeEnvMissingError,
 } from "./errors.js"
+import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
 import { type HarnessResources } from "./resources.js"
 
 const portSchema = z.string().refine(
@@ -170,21 +168,28 @@ export const readHarnessRuntimeEnvEffect = Effect.fn("harness.runtimeEnv.read")(
       resolvedEnv: string
     }
   }) {
+    return yield* provideHarnessPlatform(readHarnessRuntimeEnvProgram(context))
+  }
+)
+
+const readHarnessRuntimeEnvProgram = Effect.fn("harness.runtimeEnv.read.program")(
+  function* (context: {
+    paths: {
+      resolvedEnv: string
+    }
+  }) {
+    const fs = yield* HarnessFileSystem
     const filePath = context.paths.resolvedEnv
-    const fileExists = yield* Effect.sync(() => fs.existsSync(filePath))
+    const fileExists = yield* fs.exists(filePath)
 
     if (!fileExists) {
       return yield* Effect.fail(new HarnessRuntimeEnvMissingError({ filePath }))
     }
 
-    const env = yield* Effect.try({
-      try: () => parseEnvFile(fs.readFileSync(filePath, "utf8")),
-      catch: (cause) =>
-        new HarnessFileSystemError({
-          cause,
-          operation: `Reading harness runtime env ${filePath}`,
-        }),
+    const contents = yield* fs.readText(filePath, {
+      operation: `Reading harness runtime env ${filePath}`,
     })
+    const env = parseEnvFile(contents)
     const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter((key) => !env[key])
 
     if (missingKeys.length > 0) {

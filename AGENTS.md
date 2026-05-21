@@ -30,12 +30,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     Flags Explorer, or toolbar behavior.
 16. `packages/observability/README.md` before adding custom observability code.
 17. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-18. `docs/harness/agent-automation.md` before changing cron, workflow, or
+18. `docs/harness/workflows.md` before changing workflow modules, workflow
+    step IO, or workflow dependency services.
+19. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-19. `docs/harness/deployment.md` before changing Vercel deployment, project
+20. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-20. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-21. `docs/harness/effect.md` before introducing or migrating Effect-based
+21. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+22. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -70,12 +72,13 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
   config, exports, typed error/service files, testing folders, and cleanup
-  defaults; modify the generated package only for domain-specific dependencies
-  and source code.
+  defaults for packages that own behavior. Thin provider packages may remove
+  generated service/error scaffolding until they own real provider operations.
 - Use `pnpm gen workflow-module` when adding a new
   `packages/workflows/src/modules/*` workflow. The generated shape is the
   workflow module standard: schemas, Effect-backed workflow steps, starter
-  service, tests, and root starter wiring.
+  service, tests, and root starter wiring. Do not add module-local workflow
+  dependency services or layers until a workflow step owns real IO.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the projects
   standard: schemas, local errors, repository boundary, Effect-backed service,
@@ -113,6 +116,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   behavior. Run Effects only at framework, process, CLI, or compatibility
   boundaries. Do not introduce a separate Result library unless a repo doc
   explicitly justifies a deliberate public plain-value contract.
+- Keep provider packages plain while they only expose environment contracts,
+  constants, templates, or SDK client factories. Introduce `EmailService`,
+  `PaymentsService`, `StorageService`, or another Effect-backed provider
+  service only when the package owns real send, checkout, upload, delete,
+  verification, or remote API behavior with typed failures.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.

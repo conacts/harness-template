@@ -1,12 +1,11 @@
-import { execFileSync } from "node:child_process"
-import fs from "node:fs"
 import path from "node:path"
 
 import { Effect } from "effect"
 
 import { type ResolvedHarnessConfig, loadHarnessConfigEffect } from "./config.js"
 import { type EnvRecord, mergeEnvRecords, parseEnvFile } from "./env.js"
-import { HarnessContextResolveError, HarnessFileSystemError } from "./errors.js"
+import { HarnessContextResolveError } from "./errors.js"
+import { HarnessFileSystem, HarnessGit, provideHarnessPlatform } from "./platform.js"
 import { type HarnessResources, buildHarnessResources } from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
 import { resolveWorkspaceSlug } from "./workspace.js"
@@ -43,6 +42,12 @@ export async function resolveHarnessContext(options: {
 }
 
 export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
+  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
+    return yield* provideHarnessPlatform(resolveHarnessContextProgram(options))
+  }
+)
+
+const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program")(
   function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
     const repoRoot = yield* resolveRepoRootEffect(options.cwd)
     const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
@@ -123,77 +128,59 @@ export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
 )
 
 const resolveRepoRootEffect = Effect.fn("harness.context.resolveRepoRoot")((cwd: string) =>
-  Effect.sync(() => {
-    try {
-      return execFileSync("git", ["rev-parse", "--show-toplevel"], {
-        cwd,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim()
-    } catch {
-      return path.resolve(cwd)
-    }
+  Effect.gen(function* () {
+    const git = yield* HarnessGit
+    const repoRoot = yield* git.readRepoRoot(cwd).pipe(Effect.option)
+
+    // Harness diagnostics should still work before git is initialized.
+    return repoRoot._tag === "Some" ? repoRoot.value.trim() : path.resolve(cwd)
   })
 )
 
 const readGitBranchEffect = Effect.fn("harness.context.readGitBranch")((cwd: string) =>
-  Effect.sync(() => {
-    try {
-      const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-        cwd,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim()
+  Effect.gen(function* () {
+    const git = yield* HarnessGit
+    const branch = yield* git.readCurrentBranch(cwd).pipe(Effect.option)
 
-      return branch || undefined
-    } catch {
-      return undefined
-    }
+    // Detached checkouts and non-git directories still derive resources from the workspace path.
+    return branch._tag === "Some" ? branch.value.trim() || undefined : undefined
   })
 )
 
-function mapContextError<A, E>(
-  effect: Effect.Effect<A, E>
-): Effect.Effect<A, HarnessContextResolveError> {
+function mapContextError<A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, HarnessContextResolveError, R> {
   return Effect.mapError(effect, (cause) => new HarnessContextResolveError({ cause }))
 }
 
 const readRootLocalOverlayEnvEffect = Effect.fn("harness.context.readRootLocalOverlayEnv")(
-  (
-    filePath: string,
-    config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">
-  ): Effect.Effect<
-    {
-      ignoredKeys: string[]
-      values: EnvRecord
-    },
-    HarnessFileSystemError
-  > =>
-    Effect.try({
-      try: () => readRootLocalOverlayEnv(filePath, config),
-      catch: (cause) =>
-        new HarnessFileSystemError({
-          cause,
-          operation: "Reading root harness .env.local overlay",
-        }),
+  function* (filePath: string, config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">) {
+    const fs = yield* HarnessFileSystem
+    const fileExists = yield* fs.exists(filePath)
+
+    if (!fileExists) {
+      return {
+        ignoredKeys: [],
+        values: {},
+      }
+    }
+
+    const contents = yield* fs.readText(filePath, {
+      operation: "Reading root harness .env.local overlay",
     })
+
+    return readRootLocalOverlayEnv(contents, config)
+  }
 )
 
 function readRootLocalOverlayEnv(
-  filePath: string,
+  contents: string,
   config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">
 ): {
   ignoredKeys: string[]
   values: EnvRecord
 } {
-  if (!fs.existsSync(filePath)) {
-    return {
-      ignoredKeys: [],
-      values: {},
-    }
-  }
-
-  const env = parseEnvFile(fs.readFileSync(filePath, "utf8"))
+  const env = parseEnvFile(contents)
   const allowedKeys = new Set([config.postgres.baseUrlEnvVar, config.workspace.envVar])
   const ignoredKeys = Object.keys(env)
     .filter((key) => !allowedKeys.has(key))

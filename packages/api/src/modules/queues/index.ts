@@ -14,6 +14,7 @@ export type {
 } from "./consumer.js"
 export type {
   ApiQueueEventDispatcher,
+  ApiQueueEventDispatchError,
   ApiQueueEventDispatchEffect,
   CreateApiQueueEventDispatcherOptions,
 } from "./service.js"

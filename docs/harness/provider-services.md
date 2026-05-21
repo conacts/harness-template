@@ -61,6 +61,52 @@ at API routes that verify the provider signature. Those routes may publish
 internal queue events after validation, but the queue package should not own
 public callback semantics.
 
+## Effect Boundary
+
+Provider packages should not become Effect-shaped just because they import a
+network SDK. Keep provider code plain while it only owns:
+
+- T3 Env contracts;
+- provider constants;
+- React templates;
+- SDK client factories;
+- direct SDK re-exports.
+
+Add an Effect-backed provider service only when the package owns real behavior
+that can fail in a way callers need to handle:
+
+- `EmailService` when `packages/email` owns Resend sends, template rendering for
+  delivery, suppression checks, or delivery status reads.
+- `PaymentsService` when `packages/payments` owns Stripe checkout, customer,
+  subscription, refund, or webhook verification operations.
+- `StorageService` when `packages/storage` owns Blob uploads, deletes, signed
+  URLs, listing, metadata reads, or copy/move behavior.
+
+The first real operation should introduce the smallest package-local service
+surface that matches the application capability, not the provider SDK class.
+Use `Context.Service` and `Layer` when the dependency needs test doubles or
+multiple implementations. If the operation has only explicit function options
+and no replaceable dependency, keep the implementation local until a service
+actually removes complexity.
+
+Provider errors must be typed and safe to log. Include operation names,
+resource identifiers, retry classification, and public provider codes when
+available. Do not include API keys, bearer tokens, full request bodies, raw
+email contents, card data, or Blob tokens in error payloads.
+
+Retries are allowed only when the provider operation is idempotent or has a real
+idempotency key:
+
+- email sends need a provider guarantee or app idempotency key before retrying;
+- Stripe mutations must use Stripe idempotency keys before retrying;
+- Blob writes need deterministic object keys, overwrite semantics, or a
+  content-addressed strategy before retrying;
+- reads and metadata lookups may retry transport failures when permission and
+  validation errors are excluded.
+
+Never retry missing environment variables, invalid input, permission failures,
+malformed payloads, signature failures, or deterministic provider rejections.
+
 ## Environment
 
 Provider packages should use T3 Env and fail loudly when a workflow requires

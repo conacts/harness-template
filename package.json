@@ -43,7 +43,7 @@
     "test:e2e": "pnpm harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec turbo test:e2e'",
     "test:int": "turbo test:int",
     "test:unit": "turbo test:unit",
-    "test:watch": "turbo test:watch --concurrency=16",
+    "test:watch": "turbo test:watch --concurrency=32",
     "typecheck": "turbo typecheck",
     "vercel:env:ls:api": "pnpm --dir apps/api exec vercel env ls",
     "vercel:env:ls:web": "pnpm --dir apps/web exec vercel env ls",

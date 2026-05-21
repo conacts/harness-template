@@ -5,7 +5,7 @@ import { ZodError } from "zod"
 import { createVercelQueueClient } from "./client.js"
 import { env, type QueuesEnv } from "./env.js"
 import { parseQueueEventEnvelope, type QueueEventEnvelope } from "./events.js"
-import { QueueEventInvalidError, QueueEventUnhandledError } from "./errors.js"
+import { QueueEventInvalidError, QueueEventUnhandledError, QueueHandlerError } from "./errors.js"
 
 export type QueueMessageMetadata = {
   readonly consumerGroup: string
@@ -39,6 +39,10 @@ export type UnknownQueueEventPolicy = "accept" | "reject"
 export type QueueEventDispatcher = {
   readonly dispatchQueueEvent: (input: DispatchQueueEventInput) => Promise<DispatchQueueEventResult>
 }
+
+export type DispatchQueueEventError = QueueEventUnhandledError | QueueHandlerError
+
+export type DispatchVercelQueueMessageError = DispatchQueueEventError | QueueEventInvalidError
 
 export type CreateQueueEventDispatcherOptions = {
   readonly handlers?: QueueEventHandlers
@@ -96,10 +100,12 @@ export function createQueueEventDispatcher(
   }
 }
 
-export const dispatchQueueEventEffect = Effect.fn("queues.consumer.dispatchEvent")(function* (
+export const dispatchQueueEventEffect: (
   input: DispatchQueueEventInput,
-  options: CreateQueueEventDispatcherOptions = {}
-) {
+  options?: CreateQueueEventDispatcherOptions
+) => Effect.Effect<DispatchQueueEventResult, DispatchQueueEventError> = Effect.fn(
+  "queues.consumer.dispatchEvent"
+)(function* (input: DispatchQueueEventInput, options: CreateQueueEventDispatcherOptions = {}) {
   const unknownEventPolicy = options.unknownEventPolicy ?? "accept"
   const handler = options.handlers?.[input.envelope.event]
 
@@ -110,7 +116,13 @@ export const dispatchQueueEventEffect = Effect.fn("queues.consumer.dispatchEvent
   if (handler) {
     yield* Effect.tryPromise({
       try: async () => handler(input),
-      catch: (cause) => cause,
+      catch: (cause) =>
+        new QueueHandlerError({
+          cause,
+          event: input.envelope.event,
+          messageId: input.metadata.messageId,
+          topicName: input.metadata.topicName,
+        }),
     })
   }
 
@@ -178,29 +190,39 @@ export function normalizeVercelQueueMetadata(metadata: MessageMetadata): QueueMe
   }
 }
 
-const dispatchVercelQueueMessageEffect = Effect.fn("queues.consumer.dispatchVercelMessage")(
-  function* (
-    message: unknown,
-    metadata: MessageMetadata,
-    dispatcher: QueueEventDispatcher,
-    options: { readonly now?: () => Date } = {}
-  ) {
-    const envelope = yield* Effect.try({
-      try: () => parseVercelQueueMessage(message),
-      catch: (cause) => cause,
-    })
+const dispatchVercelQueueMessageEffect: (
+  message: unknown,
+  metadata: MessageMetadata,
+  dispatcher: QueueEventDispatcher,
+  options?: { readonly now?: () => Date }
+) => Effect.Effect<void, DispatchVercelQueueMessageError> = Effect.fn(
+  "queues.consumer.dispatchVercelMessage"
+)(function* (
+  message: unknown,
+  metadata: MessageMetadata,
+  dispatcher: QueueEventDispatcher,
+  options: { readonly now?: () => Date } = {}
+) {
+  const envelope = yield* Effect.try({
+    try: () => parseVercelQueueMessage(message),
+    catch: toQueueEventInvalidError,
+  })
+  const normalizedMetadata = normalizeVercelQueueMetadata(metadata)
 
-    yield* Effect.tryPromise({
-      try: () =>
-        dispatcher.dispatchQueueEvent({
-          envelope,
-          metadata: normalizeVercelQueueMetadata(metadata),
-          receivedAt: options.now?.() ?? new Date(),
-        }),
-      catch: (cause) => cause,
-    })
-  }
-)
+  yield* Effect.tryPromise({
+    try: () =>
+      dispatcher.dispatchQueueEvent({
+        envelope,
+        metadata: normalizedMetadata,
+        receivedAt: options.now?.() ?? new Date(),
+      }),
+    catch: (cause) =>
+      normalizeQueueDispatchError(cause, {
+        envelope,
+        metadata: normalizedMetadata,
+      }),
+  })
+})
 
 function parseVercelQueueMessage(message: unknown): QueueEventEnvelope {
   try {
@@ -217,4 +239,47 @@ function parseVercelQueueMessage(message: unknown): QueueEventEnvelope {
 
     throw error
   }
+}
+
+function toQueueEventInvalidError(cause: unknown): QueueEventInvalidError {
+  if (cause instanceof QueueEventInvalidError) {
+    return cause
+  }
+
+  if (cause instanceof ZodError) {
+    return new QueueEventInvalidError({
+      issues: cause.issues.map((issue) => ({
+        message: issue.message,
+        path: issue.path.map((path) => (typeof path === "symbol" ? path.toString() : path)),
+      })),
+    })
+  }
+
+  return new QueueEventInvalidError({
+    issues: [
+      {
+        message: cause instanceof Error ? cause.message : String(cause),
+        path: [],
+      },
+    ],
+  })
+}
+
+function normalizeQueueDispatchError(
+  cause: unknown,
+  input: {
+    readonly envelope: QueueEventEnvelope
+    readonly metadata: QueueMessageMetadata
+  }
+): DispatchQueueEventError {
+  if (cause instanceof QueueEventUnhandledError || cause instanceof QueueHandlerError) {
+    return cause
+  }
+
+  return new QueueHandlerError({
+    cause,
+    event: input.envelope.event,
+    messageId: input.metadata.messageId,
+    topicName: input.metadata.topicName,
+  })
 }

@@ -241,7 +241,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/workflows/src/service.ts",
         pattern: /\/\/ Generator insertion point: workflow starter factories\./,
         template:
-          "...create{{ workflowPascalName }}WorkflowStarter(),\n    // Generator insertion point: workflow starter factories.",
+          "...create{{ workflowPascalName }}WorkflowStarter(options),\n    // Generator insertion point: workflow starter factories.",
       },
       {
         type: "modify",

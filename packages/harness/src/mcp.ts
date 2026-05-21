@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process"
-
 import { Effect } from "effect"
 
 import {
@@ -10,6 +8,7 @@ import {
   type PostgresMcpError,
 } from "./errors.js"
 import { runPromiseEffectOrThrow, runSyncEffectOrThrow } from "./internal/effect-runtime.js"
+import { HarnessProcess, provideHarnessPlatform } from "./platform.js"
 
 const LOCAL_POSTGRES_HOSTS = new Set([
   "localhost",
@@ -94,38 +93,19 @@ export function assertLocalPostgresUrlOrThrow(databaseUrl: string): URL {
 export const runMcpCommandEffect = Effect.fn("harness.mcp.runMcpCommand")(function* (
   command: McpCommand
 ) {
-  return yield* Effect.tryPromise({
-    try: () => runMcpCommandProcess(command),
-    catch: (cause) =>
-      new HarnessChildProcessError({
-        cause,
-        command: [command.command, ...command.args].join(" "),
-      }),
-  })
-})
+  return yield* provideHarnessPlatform(
+    Effect.gen(function* () {
+      const processService = yield* HarnessProcess
 
-function runMcpCommandProcess(command: McpCommand): Promise<McpProcessResult> {
-  return new Promise<McpProcessResult>((resolve, reject) => {
-    const child = spawn(command.command, [...command.args], {
-      cwd: command.cwd,
-      env: process.env,
-      shell: process.platform === "win32",
-      stdio: "inherit",
-    })
-
-    child.on("error", reject)
-    child.on("exit", (code, signal) => {
-      if (signal) {
-        process.kill(process.pid, signal)
-        return
-      }
-
-      resolve({
-        exitCode: code ?? 1,
+      return yield* processService.spawnInherited({
+        args: command.args,
+        command: command.command,
+        cwd: command.cwd ?? process.cwd(),
+        env: process.env,
       })
     })
-  })
-}
+  )
+})
 
 export async function runMcpCommandOrThrow(command: McpCommand): Promise<void> {
   const result = await runPromiseEffectOrThrow(runMcpCommandEffect(command))

@@ -1,4 +1,9 @@
-export { createVercelPollingQueueClient, createVercelQueueClient } from "./client.js"
+export {
+  createVercelPollingQueueClient,
+  createVercelPollingQueueClientEffect,
+  createVercelQueueClient,
+  type CreateVercelPollingQueueClientError,
+} from "./client.js"
 export {
   createQueueEventDispatcher,
   createVercelQueueHandler,
@@ -8,8 +13,10 @@ export {
   type CreateQueueEventDispatcherOptions,
   type CreateVercelQueueHandlerOptions,
   type CreateVercelQueueNodeHandlerOptions,
+  type DispatchQueueEventError,
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
+  type DispatchVercelQueueMessageError,
   type QueueEventDispatcher,
   type QueueEventHandler,
   type QueueEventHandlers,
@@ -25,6 +32,7 @@ export {
   env as queuesEnv,
   getQueueTopicPrefix,
   getVercelPollingQueueClientConfig,
+  getVercelPollingQueueClientConfigEffect,
   getVercelQueueClientConfig,
   vercelDeploymentIdSchema,
   vercelRegionSchema,
@@ -33,8 +41,10 @@ export {
   type QueuesRuntimeEnv,
 } from "./env.js"
 export {
+  QueueClientConfigError,
   QueueEventInvalidError,
   QueueEventUnhandledError,
+  QueueHandlerError,
   QueuePublishError,
   QueuePublishRequestInvalidError,
   type QueueError,

@@ -116,9 +116,11 @@ Keep workflow step inputs and outputs serializable and schema-validated.
 workflow belongs in `packages/workflows/src/modules/<workflow-name>/`, with
 `schemas.ts` for input/result contracts, `workflow.ts` for `"use workflow"` and
 `"use step"` functions, and `service.ts` for the starter that calls
-`workflow/api`. API routes should call a small starter interface rather than
-importing `workflow/api` directly throughout the route layer. `apps/api` wires
-the real starter into the Hono app composition root.
+`workflow/api` through the package-local `WorkflowRuntime` service. API routes
+should call a small starter interface rather than importing `workflow/api`
+directly throughout the route layer. `apps/api` wires the real starter into the
+Hono app composition root. Read `docs/harness/workflows.md` before adding
+module-local workflow dependency services or real workflow step IO.
 
 Use `pnpm gen workflow-module --args name=<workflow-name>` when adding a new
 workflow module. The generator creates the module-local contract, workflow,
@@ -126,7 +128,9 @@ starter service, unit tests, and starter composition wiring. Treat the generated
 workflow as the minimum structure every future workflow module should preserve:
 schema-validated input and output, typed Effect errors, Effect-backed step
 programs, a Promise compatibility starter, an Effect-native starter, and
-`@effect/vitest` coverage.
+`@effect/vitest` coverage. Generated modules do not include module-local
+services or layers because the starter is intentionally pure until a step owns a
+real dependency.
 
 The API app uses Nitro with `workflow/nitro` so Hono routes and Workflow DevKit
 directives compile together. Keep `apps/api/nitro.config.ts` small and route all

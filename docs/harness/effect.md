@@ -7,6 +7,9 @@ It means using Effect in every layer where typed failures, explicit
 dependencies, resource ownership, retries, schedules, observability, and
 testable async workflows improve the code.
 
+For a package-by-package adoption grade and target list, see
+`docs/harness/effect-package-audit.md`.
+
 ## Decision
 
 Adopt Effect deliberately and deeply in the typed core of the repository.
@@ -349,9 +352,16 @@ Auth:
 
 Provider packages:
 
-- use Effect for network SDK wrappers, verification, retries, and typed failure
-  handling
-- keep simple exports and pure helpers plain
+- stay plain while they only expose env contracts, constants, templates, SDK
+  client factories, or direct SDK re-exports
+- introduce Effect only when the package owns a real provider operation such as
+  send, checkout, upload, delete, signed URL creation, status lookup, or webhook
+  verification
+- use package-local services such as `EmailService`, `PaymentsService`, and
+  `StorageService` only once those services express real behavior and typed
+  provider failures
+- keep retry and idempotency policy next to the operation that understands the
+  provider semantics
 
 ### Observability And Testing
 
@@ -413,7 +423,7 @@ co-located unless duplication proves a small shared primitive is necessary.
 | `packages/api` | High | Migrate after harness patterns are proven. Keep Hono and OpenAPI at the edge. |
 | `packages/db` | Medium | Keep Drizzle. Consider Effect repositories after API services are Effect-backed. |
 | `packages/auth` | Medium | Keep Better Auth. Use Effect for supporting helpers only where typed failures improve clarity. |
-| `packages/payments`, `packages/storage`, `packages/email` | Medium | Useful for provider SDK wrappers, retries, and verification. Avoid wrapping simple exports. |
+| `packages/payments`, `packages/storage`, `packages/email` | Medium, deferred | Useful once real provider operations exist. Do not wrap simple env/client exports. |
 | `packages/deployment` | Medium | Useful for URL/environment resolution if logic grows. |
 | `packages/analytics`, `packages/seo`, `packages/next-config`, `packages/ui` | Low | Keep mostly plain unless meaningful IO or failure handling is added. |
 | `apps/web`, `apps/email`, `apps/studio`, `apps/api` | Low to medium | Apps stay framework shells. Use Effect only behind package calls, not as the app framework. |
@@ -454,6 +464,13 @@ until the code proves the need. Vercel owns the outer queue and workflow
 runtimes. Effect should first live in the local operation being performed by the
 handler or step.
 
+For workflow modules, `packages/workflows/src/runtime.ts` is the package-local
+service boundary for starting workflow runs through `workflow/api`. Generated
+workflow modules should not emit module-local dependency layers. Add
+`dependencies.ts` only when a workflow step owns real IO such as storage, email,
+queues, API clients, or agent execution. See `docs/harness/workflows.md` for
+the full workflow dependency standard.
+
 ## Retry Policy
 
 Retry policy belongs where the failure semantics are understood.
@@ -465,16 +482,35 @@ class is known to be transient.
 First useful candidates:
 
 - API client fetches with transport failures and response decoding failures
-- Resend sends when the operation has an idempotency strategy or safe duplicate
-  behavior
-- Blob uploads and reads with clear retryable network failures
-- Stripe API calls that use Stripe idempotency keys
+- Resend sends only when the operation has an idempotency strategy or safe
+  duplicate behavior
+- Blob uploads and reads with clear retryable network failures and deterministic
+  object semantics
+- Stripe API calls only when mutating operations use Stripe idempotency keys
 - queue and workflow internal provider calls, while leaving Vercel to own queue
   delivery and workflow step durability
 
 Do not retry permission errors, validation errors, malformed payloads, missing
 environment variables, or deterministic provider rejections. Those should fail
 loudly.
+
+## Provider Package Trigger Rule
+
+Do not add placeholder Effect services to `packages/email`, `packages/payments`,
+or `packages/storage`. Their current env contracts and SDK factories are already
+clear and fail loudly where credentials are required.
+
+When a real operation is added, the implementation must include:
+
+- a package-local service named for the application capability, such as
+  `EmailService`, `PaymentsService`, or `StorageService`;
+- typed provider failures with safe, redacted context;
+- explicit retry classification;
+- an idempotency rule for every retried mutation;
+- `@effect/vitest` tests for success, provider failure, missing credential, and
+  non-retryable failure paths;
+- promise or framework wrappers only at application, route, workflow, queue, or
+  compatibility boundaries.
 
 ## Acceptance Criteria
 

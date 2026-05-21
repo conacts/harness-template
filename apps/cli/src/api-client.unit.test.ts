@@ -167,6 +167,32 @@ describe("createApiClient", () => {
     })
   )
 
+  it.effect("truncates large non-JSON error response bodies", () =>
+    Effect.gen(function* () {
+      const largeHtmlBody = `<html>${"x".repeat(1_200)}</html>`
+      const client = createApiClient({
+        baseUrl: "https://api.example.test",
+        fetch: async () =>
+          new Response(largeHtmlBody, {
+            headers: {
+              "content-type": "text/html",
+            },
+            status: 404,
+          }),
+      })
+
+      const error = yield* expectApiClientError(client.getJsonEffect("/health"))
+
+      assert.instanceOf(error, ApiResponseStatusError)
+      if (typeof error.body !== "string") {
+        assert.fail("Expected a string response body.")
+      }
+      expect(error.body).not.toBe(largeHtmlBody)
+      expect(error.body).toContain("[truncated ")
+      expect(error.body.length).toBeLessThan(1_100)
+    })
+  )
+
   it.effect("returns malformed JSON success responses as typed errors", () =>
     Effect.gen(function* () {
       const client = createApiClient({

@@ -1,9 +1,12 @@
 import { createOrganizationDigestWorkflowStarter } from "./modules/organization-digest/index.js"
 // Generator insertion point: workflow module imports.
+import type { WorkflowStarterRuntimeOptions } from "./runtime.js"
 
-export function createWorkflowStarter() {
+export type WorkflowStarterOptions = WorkflowStarterRuntimeOptions
+
+export function createWorkflowStarter(options: WorkflowStarterOptions = {}) {
   return {
-    ...createOrganizationDigestWorkflowStarter(),
+    ...createOrganizationDigestWorkflowStarter(options),
     // Generator insertion point: workflow starter factories.
   }
 }

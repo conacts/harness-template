@@ -1,10 +1,12 @@
 import type { MessageHandler, MessageMetadata } from "@vercel/queue"
-import { describe, expect, it, vi } from "vitest"
+import { assert, describe, expect, it, vi } from "@effect/vitest"
+import { Effect } from "effect"
 
 import {
   createQueueEventDispatcher,
   createVercelQueueHandler,
   createVercelQueueNodeHandler,
+  dispatchQueueEventEffect,
   normalizeVercelQueueMetadata,
   type QueueEventDispatcher,
   type QueueEventHandler,
@@ -12,7 +14,7 @@ import {
   type VercelQueueNodeHandlerClient,
 } from "./consumer.js"
 import { queueEventNames } from "./events.js"
-import { QueueEventInvalidError, QueueEventUnhandledError } from "./errors.js"
+import { QueueEventInvalidError, QueueEventUnhandledError, QueueHandlerError } from "./errors.js"
 
 const receivedAt = new Date("2026-05-19T00:00:00.000Z")
 const metadata = {
@@ -96,6 +98,39 @@ describe("createQueueEventDispatcher", () => {
       })
     ).rejects.toBeInstanceOf(QueueEventUnhandledError)
   })
+
+  it.effect("wraps handler failures with queue metadata", () =>
+    Effect.gen(function* () {
+      const cause = new Error("handler failed")
+      const error = yield* Effect.flip(
+        dispatchQueueEventEffect(
+          {
+            envelope: {
+              id: "evt_00000000-0000-4000-8000-000000000000",
+              event: queueEventNames.project.created,
+              version: 1,
+              occurredAt: "2026-05-19T00:00:00.000Z",
+            },
+            metadata,
+            receivedAt,
+          },
+          {
+            handlers: {
+              [queueEventNames.project.created]: () => {
+                throw cause
+              },
+            },
+          }
+        )
+      )
+
+      assert.instanceOf(error, QueueHandlerError)
+      assert.strictEqual(error.cause, cause)
+      assert.strictEqual(error.event, queueEventNames.project.created)
+      assert.strictEqual(error.messageId, "msg_123")
+      assert.strictEqual(error.topicName, "project-events")
+    })
+  )
 })
 
 describe("normalizeVercelQueueMetadata", () => {
@@ -159,6 +194,48 @@ describe("createVercelQueueHandler", () => {
       QueueEventInvalidError
     )
     expect(dispatcher.dispatchQueueEvent).not.toHaveBeenCalled()
+  })
+
+  it("normalizes injected dispatcher failures before leaving the SDK callback", async () => {
+    const cause = new Error("dispatcher failed")
+    const dispatcher: QueueEventDispatcher = {
+      dispatchQueueEvent: vi.fn<QueueEventDispatcher["dispatchQueueEvent"]>(async () => {
+        throw cause
+      }),
+    }
+    const queueClient = createQueueClientStub()
+
+    createVercelQueueHandler({
+      dispatcher,
+      queueClient,
+    })
+
+    let error: unknown
+
+    try {
+      await queueClient.invoke(
+        {
+          id: "evt_00000000-0000-4000-8000-000000000000",
+          event: queueEventNames.project.created,
+          version: 1,
+          occurredAt: "2026-05-19T00:00:00.000Z",
+        },
+        metadata
+      )
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QueueHandlerError)
+
+    if (!(error instanceof QueueHandlerError)) {
+      throw new Error("Expected QueueHandlerError.")
+    }
+
+    expect(error.cause).toBe(cause)
+    expect(error.event).toBe(queueEventNames.project.created)
+    expect(error.messageId).toBe("msg_123")
+    expect(error.topicName).toBe("project-events")
   })
 })
 

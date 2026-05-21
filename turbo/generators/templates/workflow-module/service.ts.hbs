@@ -1,4 +1,3 @@
-import { start } from "workflow/api"
 import { Effect } from "effect"
 
 import {
@@ -7,7 +6,11 @@ import {
   WorkflowResultInvalidError,
   WorkflowStartError,
 } from "../../errors.js"
-
+import {
+  provideWorkflowStarterRuntime,
+  WorkflowRuntime,
+  type WorkflowStarterRuntimeOptions,
+} from "../../runtime.js"
 import {
   {{ workflowCamelName }}WorkflowInputSchema,
   {{ workflowCamelName }}WorkflowName,
@@ -22,6 +25,8 @@ export type {{ workflowPascalName }}WorkflowStarterEffect<T> = Effect.Effect<
   WorkflowInputInvalidError | WorkflowResultInvalidError | WorkflowStartError
 >
 
+export type {{ workflowPascalName }}WorkflowStarterOptions = WorkflowStarterRuntimeOptions
+
 export type {{ workflowPascalName }}WorkflowStarter = {
   readonly start{{ workflowPascalName }}: (
     input: {{ workflowPascalName }}WorkflowInput
@@ -31,56 +36,65 @@ export type {{ workflowPascalName }}WorkflowStarter = {
   ) => {{ workflowPascalName }}WorkflowStarterEffect<{{ workflowPascalName }}WorkflowRun>
 }
 
-export function create{{ workflowPascalName }}WorkflowStarter(): {{ workflowPascalName }}WorkflowStarter {
+export function create{{ workflowPascalName }}WorkflowStarter(
+  options: {{ workflowPascalName }}WorkflowStarterOptions = {}
+): {{ workflowPascalName }}WorkflowStarter {
   return {
-    start{{ workflowPascalName }}: (input) => Effect.runPromise(start{{ workflowPascalName }}Effect(input)),
-    start{{ workflowPascalName }}Effect,
+    start{{ workflowPascalName }}: (input) =>
+      Effect.runPromise(start{{ workflowPascalName }}Effect(input, options)),
+    start{{ workflowPascalName }}Effect: (input) => start{{ workflowPascalName }}Effect(input, options),
   }
 }
 
-export const start{{ workflowPascalName }}Effect = Effect.fn("workflows.{{ workflowCamelName }}.start")(function* (
-  input: {{ workflowPascalName }}WorkflowInput
-) {
-  const workflowInput = yield* parse{{ workflowPascalName }}InputEffect(input)
-  const run = yield* Effect.tryPromise({
-    try: () => start({{ workflowCamelName }}Workflow, [workflowInput]),
-    catch: (cause) =>
-      new WorkflowStartError({
-        cause,
-        message: "Failed to start {{ workflowLabelName }} workflow.",
-        workflow: {{ workflowCamelName }}WorkflowName,
-      }),
-  })
+export const start{{ workflowPascalName }}Effect = Effect.fn("workflows.{{ workflowCamelName }}.start")(
+  function* (
+    input: {{ workflowPascalName }}WorkflowInput,
+    options: {{ workflowPascalName }}WorkflowStarterOptions = {}
+  ) {
+    return yield* provideWorkflowStarterRuntime(start{{ workflowPascalName }}Program(input), options)
+  }
+)
 
-  return yield* parse{{ workflowPascalName }}RunEffect(run)
-})
+const start{{ workflowPascalName }}Program = Effect.fn("workflows.{{ workflowCamelName }}.start.program")(
+  function* (input: {{ workflowPascalName }}WorkflowInput) {
+    const workflowInput = yield* parse{{ workflowPascalName }}InputEffect(input)
+    const workflowRuntime = yield* WorkflowRuntime
+    const run = yield* workflowRuntime.start({
+      args: [workflowInput],
+      workflow: {{ workflowCamelName }}Workflow,
+      workflowName: {{ workflowCamelName }}WorkflowName,
+    })
 
-const parse{{ workflowPascalName }}InputEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseInput")(function* (
-  input: unknown
-) {
-  return yield* Effect.try({
-    try: () => {{ workflowCamelName }}WorkflowInputSchema.parse(input),
-    catch: (cause) =>
-      new WorkflowInputInvalidError({
-        cause,
-        issues: createWorkflowValidationIssues(cause),
-        message: "{{ workflowTitleName }} workflow input is invalid.",
-        workflow: {{ workflowCamelName }}WorkflowName,
-      }),
-  })
-})
+    return yield* parse{{ workflowPascalName }}RunEffect(run)
+  }
+)
 
-const parse{{ workflowPascalName }}RunEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseRun")(function* (
-  input: unknown
-) {
-  return yield* Effect.try({
-    try: () => {{ workflowCamelName }}WorkflowRunSchema.parse(input),
-    catch: (cause) =>
-      new WorkflowResultInvalidError({
-        cause,
-        issues: createWorkflowValidationIssues(cause),
-        message: "{{ workflowTitleName }} workflow run response is invalid.",
-        workflow: {{ workflowCamelName }}WorkflowName,
-      }),
-  })
-})
+const parse{{ workflowPascalName }}InputEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseInput")(
+  function* (input: unknown) {
+    return yield* Effect.try({
+      try: () => {{ workflowCamelName }}WorkflowInputSchema.parse(input),
+      catch: (cause) =>
+        new WorkflowInputInvalidError({
+          cause,
+          issues: createWorkflowValidationIssues(cause),
+          message: "{{ workflowTitleName }} workflow input is invalid.",
+          workflow: {{ workflowCamelName }}WorkflowName,
+        }),
+    })
+  }
+)
+
+const parse{{ workflowPascalName }}RunEffect = Effect.fn("workflows.{{ workflowCamelName }}.parseRun")(
+  function* (input: unknown) {
+    return yield* Effect.try({
+      try: () => {{ workflowCamelName }}WorkflowRunSchema.parse(input),
+      catch: (cause) =>
+        new WorkflowResultInvalidError({
+          cause,
+          issues: createWorkflowValidationIssues(cause),
+          message: "{{ workflowTitleName }} workflow run response is invalid.",
+          workflow: {{ workflowCamelName }}WorkflowName,
+        }),
+    })
+  }
+)

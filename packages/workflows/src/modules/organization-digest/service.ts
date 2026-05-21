@@ -1,4 +1,3 @@
-import { start } from "workflow/api"
 import { Effect } from "effect"
 
 import {
@@ -7,6 +6,11 @@ import {
   WorkflowResultInvalidError,
   WorkflowStartError,
 } from "../../errors.js"
+import {
+  provideWorkflowStarterRuntime,
+  WorkflowRuntime,
+  type WorkflowStarterRuntimeOptions,
+} from "../../runtime.js"
 import {
   organizationDigestWorkflowInputSchema,
   organizationDigestWorkflowName,
@@ -21,6 +25,8 @@ export type OrganizationDigestWorkflowStarterEffect<T> = Effect.Effect<
   WorkflowInputInvalidError | WorkflowResultInvalidError | WorkflowStartError
 >
 
+export type OrganizationDigestWorkflowStarterOptions = WorkflowStarterRuntimeOptions
+
 export type OrganizationDigestWorkflowStarter = {
   readonly startOrganizationDigest: (
     input: OrganizationDigestWorkflowInput
@@ -30,24 +36,33 @@ export type OrganizationDigestWorkflowStarter = {
   ) => OrganizationDigestWorkflowStarterEffect<OrganizationDigestWorkflowRun>
 }
 
-export function createOrganizationDigestWorkflowStarter(): OrganizationDigestWorkflowStarter {
+export function createOrganizationDigestWorkflowStarter(
+  options: OrganizationDigestWorkflowStarterOptions = {}
+): OrganizationDigestWorkflowStarter {
   return {
-    startOrganizationDigest: (input) => Effect.runPromise(startOrganizationDigestEffect(input)),
-    startOrganizationDigestEffect,
+    startOrganizationDigest: (input) =>
+      Effect.runPromise(startOrganizationDigestEffect(input, options)),
+    startOrganizationDigestEffect: (input) => startOrganizationDigestEffect(input, options),
   }
 }
 
 export const startOrganizationDigestEffect = Effect.fn("workflows.organizationDigest.start")(
+  function* (
+    input: OrganizationDigestWorkflowInput,
+    options: OrganizationDigestWorkflowStarterOptions = {}
+  ) {
+    return yield* provideWorkflowStarterRuntime(startOrganizationDigestProgram(input), options)
+  }
+)
+
+const startOrganizationDigestProgram = Effect.fn("workflows.organizationDigest.start.program")(
   function* (input: OrganizationDigestWorkflowInput) {
     const workflowInput = yield* parseOrganizationDigestInputEffect(input)
-    const run = yield* Effect.tryPromise({
-      try: () => start(organizationDigestWorkflow, [workflowInput]),
-      catch: (cause) =>
-        new WorkflowStartError({
-          cause,
-          message: "Failed to start organization digest workflow.",
-          workflow: organizationDigestWorkflowName,
-        }),
+    const workflowRuntime = yield* WorkflowRuntime
+    const run = yield* workflowRuntime.start({
+      args: [workflowInput],
+      workflow: organizationDigestWorkflow,
+      workflowName: organizationDigestWorkflowName,
     })
 
     return yield* parseOrganizationDigestRunEffect(run)

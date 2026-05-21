@@ -1,9 +1,9 @@
-import fs from "node:fs"
 import path from "node:path"
 
-import pg from "pg"
+import { Effect } from "effect"
 
 import { redactUrl } from "../env.js"
+import { HarnessFileSystem, HarnessPostgres, provideHarnessPlatform } from "../platform.js"
 import {
   type MigrationDoctorReport,
   type MigrationDoctorStatus,
@@ -12,62 +12,88 @@ import {
 } from "./types.js"
 import { getErrorCode, isPostgresUrl } from "./utils.js"
 
-const { Client } = pg
-
 export async function checkDrizzleMigrations(options: {
   databaseUrl: string
   repoRoot: string
 }): Promise<MigrationDoctorReport> {
-  const expected = readExpectedDrizzleMigrations(options.repoRoot)
+  return Effect.runPromise(provideHarnessPlatform(checkDrizzleMigrationsEffect(options)))
+}
 
-  if (!expected.ok) {
-    return {
-      appliedCount: null,
-      current: false,
-      error: expected.error,
-      expectedCount: null,
-      latestAppliedAt: null,
-      latestExpectedAt: null,
-      status: "missing-journal",
+export const checkDrizzleMigrationsEffect = Effect.fn("harness.doctor.checkDrizzleMigrations")(
+  function* (options: { databaseUrl: string; repoRoot: string }) {
+    const expected = yield* readExpectedDrizzleMigrationsEffect(options.repoRoot)
+
+    if (!expected.ok) {
+      const report: MigrationDoctorReport = {
+        appliedCount: null,
+        current: false,
+        error: expected.error,
+        expectedCount: null,
+        latestAppliedAt: null,
+        latestExpectedAt: null,
+        status: "missing-journal",
+      }
+
+      return report
     }
-  }
 
-  if (!isPostgresUrl(options.databaseUrl)) {
-    return {
-      appliedCount: null,
-      current: false,
-      error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
-      expectedCount: expected.count,
-      latestAppliedAt: null,
-      latestExpectedAt: expected.latestCreatedAt,
-      status: "unreachable",
+    if (!isPostgresUrl(options.databaseUrl)) {
+      const report: MigrationDoctorReport = {
+        appliedCount: null,
+        current: false,
+        error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
+        expectedCount: expected.count,
+        latestAppliedAt: null,
+        latestExpectedAt: expected.latestCreatedAt,
+        status: "unreachable",
+      }
+
+      return report
     }
-  }
 
-  const client = new Client({
-    connectionString: options.databaseUrl,
-    connectionTimeoutMillis: 2000,
-  })
+    const postgres = yield* HarnessPostgres
+    const result = yield* postgres
+      .query<{
+        applied_count: string
+        latest_applied_at: string | null
+      }>({
+        databaseUrl: options.databaseUrl,
+        query: [
+          "select",
+          "count(*)::text as applied_count,",
+          "max(created_at)::text as latest_applied_at",
+          "from public.__drizzle_migrations",
+        ].join(" "),
+      })
+      .pipe(
+        Effect.match({
+          onFailure: operationFailure,
+          onSuccess: operationSuccess,
+        })
+      )
 
-  try {
-    await client.connect()
-    const result = await client.query<{
-      applied_count: string
-      latest_applied_at: string | null
-    }>(
-      [
-        "select",
-        "count(*)::text as applied_count,",
-        "max(created_at)::text as latest_applied_at",
-        "from public.__drizzle_migrations",
-      ].join(" ")
-    )
-    const row = result.rows[0]
+    if (!result.ok) {
+      const code = getErrorCode(result.error.cause)
+
+      const report: MigrationDoctorReport = {
+        appliedCount: null,
+        current: false,
+        error: formatPostgresError(result.error.cause, options.databaseUrl),
+        expectedCount: expected.count,
+        latestAppliedAt: null,
+        latestExpectedAt: expected.latestCreatedAt,
+        status: code === "42P01" ? "missing-table" : classifyMigrationError(result.error.cause),
+      }
+
+      return report
+    }
+
+    const row = result.value[0]
     const appliedCount = row ? Number(row.applied_count) : 0
     const latestAppliedAt = row?.latest_applied_at ? Number(row.latest_applied_at) : null
     const current = appliedCount === expected.count && latestAppliedAt === expected.latestCreatedAt
 
-    return {
+    const report: MigrationDoctorReport = {
       appliedCount,
       current,
       error: null,
@@ -76,58 +102,56 @@ export async function checkDrizzleMigrations(options: {
       latestExpectedAt: expected.latestCreatedAt,
       status: current ? "current" : appliedCount > expected.count ? "ahead" : "pending",
     }
-  } catch (error) {
-    const code = getErrorCode(error)
 
-    return {
-      appliedCount: null,
-      current: false,
-      error: formatPostgresError(error, options.databaseUrl),
-      expectedCount: expected.count,
-      latestAppliedAt: null,
-      latestExpectedAt: expected.latestCreatedAt,
-      status: code === "42P01" ? "missing-table" : classifyMigrationError(error),
-    }
-  } finally {
-    await client.end().catch(() => undefined)
+    return report
   }
-}
+)
 
 export async function checkPostgresConnection(
   databaseUrl: string
 ): Promise<PostgresConnectionReport> {
-  if (!isPostgresUrl(databaseUrl)) {
-    return {
-      error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
-      reachable: false,
-      status: "invalid-url",
+  return Effect.runPromise(provideHarnessPlatform(checkPostgresConnectionEffect(databaseUrl)))
+}
+
+export const checkPostgresConnectionEffect = Effect.fn("harness.doctor.checkPostgresConnection")(
+  function* (databaseUrl: string) {
+    if (!isPostgresUrl(databaseUrl)) {
+      const report: PostgresConnectionReport = {
+        error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
+        reachable: false,
+        status: "invalid-url",
+      }
+
+      return report
     }
-  }
 
-  const client = new Client({
-    connectionString: databaseUrl,
-    connectionTimeoutMillis: 2000,
-  })
+    const postgres = yield* HarnessPostgres
+    const result = yield* postgres.ping({ databaseUrl }).pipe(
+      Effect.match({
+        onFailure: operationFailure,
+        onSuccess: operationSuccess,
+      })
+    )
 
-  try {
-    await client.connect()
-    await client.query("select 1")
+    if (!result.ok) {
+      const report: PostgresConnectionReport = {
+        error: formatPostgresError(result.error.cause, databaseUrl),
+        reachable: false,
+        status: classifyPostgresError(result.error.cause),
+      }
 
-    return {
+      return report
+    }
+
+    const report: PostgresConnectionReport = {
       error: null,
       reachable: true,
       status: "connected",
     }
-  } catch (error) {
-    return {
-      error: formatPostgresError(error, databaseUrl),
-      reachable: false,
-      status: classifyPostgresError(error),
-    }
-  } finally {
-    await client.end().catch(() => undefined)
+
+    return report
   }
-}
+)
 
 export function classifyPostgresError(error: unknown): PostgresDoctorStatus {
   const code = getErrorCode(error)
@@ -175,21 +199,45 @@ type ExpectedDrizzleMigrationsResult =
       ok: false
     }
 
-function readExpectedDrizzleMigrations(repoRoot: string): ExpectedDrizzleMigrationsResult {
+const readExpectedDrizzleMigrationsEffect = Effect.fn(
+  "harness.doctor.readExpectedDrizzleMigrations"
+)(function* (repoRoot: string) {
+  const fs = yield* HarnessFileSystem
   const journalPath = path.join(repoRoot, "packages", "db", "migrations", "meta", "_journal.json")
+  const journalFile = yield* fs
+    .readText(journalPath, {
+      operation: "Reading Drizzle migration journal",
+    })
+    .pipe(
+      Effect.match({
+        onFailure: operationFailure,
+        onSuccess: operationSuccess,
+      })
+    )
+
+  if (!journalFile.ok) {
+    const result: ExpectedDrizzleMigrationsResult = {
+      error: journalFile.error.message,
+      ok: false,
+    }
+
+    return result
+  }
 
   try {
-    const journal = JSON.parse(fs.readFileSync(journalPath, "utf8")) as unknown
+    const journal = JSON.parse(journalFile.value) as unknown
 
     if (
       typeof journal !== "object" ||
       journal === null ||
       !Array.isArray((journal as { entries?: unknown }).entries)
     ) {
-      return {
+      const result: ExpectedDrizzleMigrationsResult = {
         error: `Drizzle migration journal is invalid at ${journalPath}.`,
         ok: false,
       }
+
+      return result
     }
 
     const entries = (journal as { entries: unknown[] }).entries
@@ -205,15 +253,43 @@ function readExpectedDrizzleMigrations(repoRoot: string): ExpectedDrizzleMigrati
       return (entry as { when: number }).when
     })
 
-    return {
+    const result: ExpectedDrizzleMigrationsResult = {
       count: entries.length,
       latestCreatedAt: createdAtValues.length > 0 ? Math.max(...createdAtValues) : null,
       ok: true,
     }
+
+    return result
   } catch (error) {
-    return {
+    const result: ExpectedDrizzleMigrationsResult = {
       error: error instanceof Error ? error.message : String(error),
       ok: false,
     }
+
+    return result
+  }
+})
+
+type OperationResult<Value, Error> =
+  | {
+      readonly ok: false
+      readonly error: Error
+    }
+  | {
+      readonly ok: true
+      readonly value: Value
+    }
+
+function operationFailure<Error>(error: Error): OperationResult<never, Error> {
+  return {
+    error,
+    ok: false,
+  }
+}
+
+function operationSuccess<Value>(value: Value): OperationResult<Value, never> {
+  return {
+    ok: true,
+    value,
   }
 }

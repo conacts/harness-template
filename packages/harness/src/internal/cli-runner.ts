@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process"
-import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -10,8 +8,9 @@ import { setupCodexConfigEffect } from "../codex-setup.js"
 import { resolveHarnessContextEffect } from "../context.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReportEffect } from "../doctor.js"
-import { HarnessChildProcessError, HarnessUsageError, type HarnessCliError } from "../errors.js"
+import { HarnessUsageError, type HarnessCliError } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
+import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 
@@ -290,15 +289,20 @@ const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* (
 })
 
 function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<string | undefined> {
-  return Effect.sync(() => {
-    if (env.NODE_EXTRA_CA_CERTS) {
-      return env.NODE_EXTRA_CA_CERTS
-    }
+  return provideHarnessPlatform(
+    Effect.gen(function* () {
+      const fs = yield* HarnessFileSystem
 
-    const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+      if (env.NODE_EXTRA_CA_CERTS) {
+        return env.NODE_EXTRA_CA_CERTS
+      }
 
-    return fs.existsSync(portlessCaPath) ? portlessCaPath : undefined
-  })
+      const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+      const portlessCaExists = yield* fs.exists(portlessCaPath)
+
+      return portlessCaExists ? portlessCaPath : undefined
+    })
+  )
 }
 
 const runInheritedChildProcessEffect = Effect.fn("harness.cli.runInheritedChildProcess")(
@@ -313,33 +317,17 @@ const runInheritedChildProcessEffect = Effect.fn("harness.cli.runInheritedChildP
     cwd: string
     env: NodeJS.ProcessEnv
   }) {
-    return yield* Effect.tryPromise({
-      try: () =>
-        new Promise<HarnessCliRunResult>((resolve, reject) => {
-          const child = spawn(command, args, {
-            cwd,
-            env,
-            shell: process.platform === "win32",
-            stdio: "inherit",
-          })
+    return yield* provideHarnessPlatform(
+      Effect.gen(function* () {
+        const process = yield* HarnessProcess
 
-          child.on("error", reject)
-          child.on("exit", (code, signal) => {
-            if (signal) {
-              process.kill(process.pid, signal)
-              return
-            }
-
-            resolve({
-              exitCode: code ?? 1,
-            })
-          })
-        }),
-      catch: (cause) =>
-        new HarnessChildProcessError({
-          cause,
-          command: [command, ...args].join(" "),
-        }),
-    })
+        return yield* process.spawnInherited({
+          args,
+          command,
+          cwd,
+          env,
+        })
+      })
+    )
   }
 )

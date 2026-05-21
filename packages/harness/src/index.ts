@@ -89,6 +89,7 @@ export {
   HarnessDoctorCheckError,
   HarnessFileSystemError,
   HarnessContextResolveError,
+  HarnessPostgresError,
   HarnessProcessKillError,
   HarnessRuntimeEnvIncompleteError,
   HarnessRuntimeEnvInvalidError,

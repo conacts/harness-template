@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process"
+import { Effect } from "effect"
 
 import { type HarnessContext } from "../context.js"
+import { HarnessProcess } from "../platform.js"
 import { type ToolChecker, type ToolDoctorReport, type ToolName, type ToolSpec } from "./types.js"
 
 const TOOL_SPECS: ToolSpec[] = [
@@ -52,26 +53,44 @@ export function checkRequiredTools(
   >
 }
 
-export function checkTool(spec: ToolSpec, context: HarnessContext): ToolDoctorReport {
-  try {
-    const version = execFileSync(spec.command, spec.args, {
-      cwd: context.repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim()
+export const checkRequiredToolsEffect = Effect.fn("harness.doctor.checkRequiredTools")(function* (
+  context: HarnessContext
+) {
+  const entries = yield* Effect.all(
+    TOOL_SPECS.map((spec) =>
+      checkToolEffect(spec, context).pipe(Effect.map((report) => [spec.name, report] as const))
+    )
+  )
 
-    return {
-      available: true,
-      command: spec.displayCommand,
-      error: null,
-      version,
-    }
-  } catch (error) {
-    return {
-      available: false,
-      command: spec.displayCommand,
-      error: error instanceof Error ? error.message : String(error),
-      version: null,
-    }
-  }
-}
+  return Object.fromEntries(entries) as Record<ToolName, ToolDoctorReport>
+})
+
+const checkToolEffect = Effect.fn("harness.doctor.checkTool")(function* (
+  spec: ToolSpec,
+  context: HarnessContext
+) {
+  const process = yield* HarnessProcess
+  return yield* process
+    .execFileText({
+      args: spec.args,
+      command: spec.command,
+      cwd: context.repoRoot,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    .pipe(
+      Effect.match({
+        onFailure: (error) => ({
+          available: false,
+          command: spec.displayCommand,
+          error: error.message,
+          version: null,
+        }),
+        onSuccess: (version) => ({
+          available: true,
+          command: spec.displayCommand,
+          error: null,
+          version: version.trim(),
+        }),
+      })
+    )
+})

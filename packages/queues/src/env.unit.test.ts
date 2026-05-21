@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
 
 import {
   createQueuesEnv,
   getQueueTopicPrefix,
   getVercelPollingQueueClientConfig,
+  getVercelPollingQueueClientConfigEffect,
   getVercelQueueClientConfig,
 } from "./env.js"
+import { QueueClientConfigError } from "./errors.js"
 
 describe("createQueuesEnv", () => {
   it("accepts optional Vercel Queues configuration", () => {
@@ -33,6 +36,16 @@ describe("createQueuesEnv", () => {
   it("fails loudly when a polling client is requested without a region", () => {
     expect(() => getVercelPollingQueueClientConfig(createQueuesEnv({}))).toThrow(/VERCEL_REGION/)
   })
+
+  it.effect("returns a typed config error when the polling client region is missing", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(getVercelPollingQueueClientConfigEffect(createQueuesEnv({})))
+
+      assert.instanceOf(error, QueueClientConfigError)
+      assert.strictEqual(error.missingKey, "VERCEL_REGION")
+      assert.strictEqual(error.operation, "getVercelPollingQueueClientConfig")
+    })
+  )
 
   it("leaves authentication to the Vercel Queues SDK OIDC flow", () => {
     expect(getVercelQueueClientConfig(createQueuesEnv({ VERCEL_REGION: "iad1" }))).toEqual({

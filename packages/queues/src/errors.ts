@@ -32,6 +32,40 @@ export class QueueEventUnhandledError extends Data.TaggedError("QueueEventUnhand
   }
 }
 
+export class QueueHandlerError extends Data.TaggedError("QueueHandlerError")<{
+  readonly cause: unknown
+  readonly event: string
+  readonly message: string
+  readonly messageId: string
+  readonly topicName: string
+}> {
+  constructor(args: {
+    readonly cause: unknown
+    readonly event: string
+    readonly messageId: string
+    readonly topicName: string
+  }) {
+    super({
+      ...args,
+      message: `Queue event handler failed for ${args.event}.`,
+    })
+  }
+}
+
+export class QueueClientConfigError extends Data.TaggedError("QueueClientConfigError")<{
+  readonly message: string
+  readonly missingKey: "VERCEL_REGION"
+  readonly operation: string
+}> {
+  constructor(args: { readonly operation: string }) {
+    super({
+      ...args,
+      message: "VERCEL_REGION is required to create a polling Vercel Queue client.",
+      missingKey: "VERCEL_REGION",
+    })
+  }
+}
+
 export class QueuePublishRequestInvalidError extends Data.TaggedError(
   "QueuePublishRequestInvalidError"
 )<{
@@ -70,7 +104,9 @@ export class QueuePublishError extends Data.TaggedError("QueuePublishError")<{
 }
 
 export type QueueError =
+  | QueueClientConfigError
   | QueueEventInvalidError
   | QueueEventUnhandledError
+  | QueueHandlerError
   | QueuePublishError
   | QueuePublishRequestInvalidError

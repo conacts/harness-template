@@ -210,6 +210,24 @@ export class HarnessProcessKillError extends Data.TaggedError("HarnessProcessKil
   }
 }
 
+export class HarnessPostgresError extends Data.TaggedError("HarnessPostgresError")<{
+  readonly cause: unknown
+  readonly databaseUrl: string
+  readonly message: string
+  readonly operation: string
+}> {
+  constructor(args: {
+    readonly cause: unknown
+    readonly databaseUrl: string
+    readonly operation: string
+  }) {
+    super({
+      ...args,
+      message: `Postgres ${args.operation} failed: ${formatCause(args.cause)}`,
+    })
+  }
+}
+
 export type CodexSetupError = CodexExampleConfigMissingError | HarnessFileSystemError
 
 export type HarnessConfigError = HarnessConfigLoadError
