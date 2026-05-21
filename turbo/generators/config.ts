@@ -378,7 +378,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/errors.ts",
         pattern: /\/\/ Generator insertion point: API error codes\./,
         template:
-          '"{{ singularConstantName }}_NOT_FOUND",\n  "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ singularConstantName }}_ORGANIZATION_REQUIRED",\n  "{{ singularConstantName }}_UPDATE_EMPTY",\n  // Generator insertion point: API error codes.',
+          '"{{ singularConstantName }}_NOT_FOUND",\n  "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ singularConstantName }}_ORGANIZATION_REQUIRED",\n  "{{ singularConstantName }}_REPOSITORY_FAILED",\n  "{{ singularConstantName }}_UPDATE_EMPTY",\n  // Generator insertion point: API error codes.',
       },
       {
         type: "modify",
@@ -413,7 +413,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module type exports\./,
         template:
-          'export type {\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
+          'export type {\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
       },
     ],
   })

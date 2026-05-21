@@ -85,6 +85,8 @@ pnpm vercel:env:pull:web
 
 Vitest is the standard test runner for TypeScript and React code in this repo.
 T3 Env is the standard for typed environment variable contracts.
+Effect is the standard internal model for non-trivial typed failures,
+orchestration, resource ownership, and deterministic runtime behavior.
 Tracked `.env.example` files document expected values. Local `.env.local`
 files are private and ignored at every workspace level.
 

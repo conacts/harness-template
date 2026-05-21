@@ -1,8 +1,8 @@
-import { TaggedError } from "better-result"
+import { Data } from "effect"
 
-export class CronSecretMissingError extends TaggedError("CronSecretMissingError")<{
+export class CronSecretMissingError extends Data.TaggedError("CronSecretMissingError")<{
   readonly message: string
-}>() {
+}> {
   constructor() {
     super({
       message: "Cron secret is not configured.",
@@ -10,9 +10,9 @@ export class CronSecretMissingError extends TaggedError("CronSecretMissingError"
   }
 }
 
-export class CronUnauthorizedError extends TaggedError("CronUnauthorizedError")<{
+export class CronUnauthorizedError extends Data.TaggedError("CronUnauthorizedError")<{
   readonly message: string
-}>() {
+}> {
   constructor() {
     super({
       message: "Unauthorized cron request.",
@@ -20,11 +20,11 @@ export class CronUnauthorizedError extends TaggedError("CronUnauthorizedError")<
   }
 }
 
-export class CronWorkflowStarterMissingError extends TaggedError(
+export class CronWorkflowStarterMissingError extends Data.TaggedError(
   "CronWorkflowStarterMissingError"
 )<{
   readonly message: string
-}>() {
+}> {
   constructor() {
     super({
       message: "Cron workflow starter is not configured.",
@@ -32,10 +32,10 @@ export class CronWorkflowStarterMissingError extends TaggedError(
   }
 }
 
-export class CronWorkflowStartError extends TaggedError("CronWorkflowStartError")<{
+export class CronWorkflowStartError extends Data.TaggedError("CronWorkflowStartError")<{
   readonly cause: unknown
   readonly message: string
-}>() {
+}> {
   constructor(args: { readonly cause: unknown }) {
     super({
       ...args,

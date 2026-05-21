@@ -5,6 +5,7 @@ export {
   {{ singularPascalName }}NotFoundError,
   {{ singularPascalName }}OrganizationForbiddenError,
   {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}RepositoryError,
   {{ singularPascalName }}UpdateEmptyError,
 } from "./errors.js"
 export {
@@ -25,7 +26,7 @@ export type {
 } from "./repository.js"
 export type {
   Create{{ pluralPascalName }}ServiceOptions,
-  {{ singularPascalName }}ServiceResult,
+  {{ singularPascalName }}ServiceEffect,
   {{ pluralPascalName }}Service,
 } from "./service.js"
 export type {

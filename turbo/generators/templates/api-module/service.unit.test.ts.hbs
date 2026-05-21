@@ -1,7 +1,7 @@
-import { Result } from "better-result"
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
 
-import { create{{ pluralPascalName }}Service, type {{ singularPascalName }}ServiceResult } from "./service.js"
+import { create{{ pluralPascalName }}Service, type {{ singularPascalName }}ServiceEffect } from "./service.js"
 import type { {{ singularPascalName }}ServiceError } from "./errors.js"
 import {
   build{{ singularPascalName }}ActorContext,
@@ -17,217 +17,210 @@ const organizationActor = build{{ singularPascalName }}ActorContext()
 const userActor = build{{ singularPascalName }}UserActorContext()
 
 describe("{{ pluralLabelName }} service", () => {
-  it("creates {{ pluralLabelName }} for the current organization", async () => {
-    const { calls, repository } = createInMemory{{ singularPascalName }}Repository()
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
-    })
+  it.effect("creates {{ pluralLabelName }} for the current organization", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemory{{ singularPascalName }}Repository()
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
 
-    const {{ singularCamelName }} = unwrap{{ singularPascalName }}Result(
-      await service.create{{ singularPascalName }}(organizationActor, {
+      const {{ singularCamelName }} = yield* service.create{{ singularPascalName }}Effect(organizationActor, {
         name: "{{ singularTitleName }}",
         organizationId: "org_123",
       })
-    )
+      const createdInput = calls.create{{ singularPascalName }}[0]
 
-    expect({{ singularCamelName }}).toEqual({
-      createdAt: now.toISOString(),
-      description: null,
-      id: calls.create{{ singularPascalName }}[0]?.id,
-      name: "{{ singularTitleName }}",
-      organizationId: "org_123",
-      updatedAt: now.toISOString(),
-    })
-    expect(calls.create{{ singularPascalName }}).toHaveLength(1)
-    expect(calls.create{{ singularPascalName }}[0]).toEqual({
-      description: null,
-      id: expect.stringMatching(/^{{ singularIdPrefix }}_/),
-      name: "{{ singularTitleName }}",
-      organizationId: "org_123",
-    })
-  })
+      assert.ok(createdInput)
 
-  it("lists only {{ pluralLabelName }} visible to the organization actor", async () => {
-    const { repository } = createInMemory{{ singularPascalName }}Repository([
-      build{{ singularPascalName }}Record({
-        id: "{{ singularIdPrefix }}_1",
-        organizationId: "org_123",
-      }),
-      build{{ singularPascalName }}Record({
-        id: "{{ singularIdPrefix }}_2",
-        organizationId: "org_other",
-      }),
-    ])
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
-    })
-
-    const result = unwrap{{ singularPascalName }}Result(
-      await service.list{{ pluralPascalName }}(organizationActor, {})
-    )
-
-    expect(result).toEqual({
-      {{ pluralCamelName }}: [
-        {
-          createdAt: now.toISOString(),
-          description: null,
-          id: "{{ singularIdPrefix }}_1",
-          name: "{{ singularTitleName }}",
-          organizationId: "org_123",
-          updatedAt: now.toISOString(),
-        },
-      ],
-      total: 1,
-    })
-  })
-
-  it("updates and deletes {{ pluralLabelName }} inside the actor organization", async () => {
-    const { repository } = createInMemory{{ singularPascalName }}Repository([
-      build{{ singularPascalName }}Record({
-        id: "{{ singularIdPrefix }}_1",
-        organizationId: "org_123",
-      }),
-    ])
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
-    })
-
-    expect(
-      unwrap{{ singularPascalName }}Result(
-        await service.update{{ singularPascalName }}(organizationActor, {
-          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-          values: {
-            description: "Updated description.",
-            name: "Updated {{ singularTitleName }}",
-          },
-        })
-      )
-    ).toEqual({
-      createdAt: now.toISOString(),
-      description: "Updated description.",
-      id: "{{ singularIdPrefix }}_1",
-      name: "Updated {{ singularTitleName }}",
-      organizationId: "org_123",
-      updatedAt: now.toISOString(),
-    })
-
-    expect(
-      unwrap{{ singularPascalName }}Result(
-        await service.delete{{ singularPascalName }}(organizationActor, {
-          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-        })
-      )
-    ).toEqual({
-      deleted: true,
-      {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-    })
-  })
-
-  it("rejects empty updates before persistence", async () => {
-    const { calls, repository } = createInMemory{{ singularPascalName }}Repository([
-      build{{ singularPascalName }}Record({
-        id: "{{ singularIdPrefix }}_1",
-        organizationId: "org_123",
-      }),
-    ])
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
-    })
-
-    await expect{{ singularPascalName }}Error(
-      service.update{{ singularPascalName }}(organizationActor, {
-        {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-        values: {},
-      }),
-      "{{ singularPascalName }}UpdateEmptyError"
-    )
-    expect(calls.update{{ singularPascalName }}).toHaveLength(0)
-  })
-
-  it("fails closed for cross-organization access", async () => {
-    const { calls, repository } = createInMemory{{ singularPascalName }}Repository()
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
-    })
-
-    await expect{{ singularPascalName }}Error(
-      service.create{{ singularPascalName }}(organizationActor, {
+      assert.deepStrictEqual({{ singularCamelName }}, {
+        createdAt: now.toISOString(),
+        description: null,
+        id: createdInput.id,
         name: "{{ singularTitleName }}",
-        organizationId: "org_other",
-      }),
-      "{{ singularPascalName }}OrganizationForbiddenError"
-    )
-    await expect{{ singularPascalName }}Error(
-      service.list{{ pluralPascalName }}(organizationActor, {
-        organizationId: "org_other",
-      }),
-      "{{ singularPascalName }}OrganizationForbiddenError"
-    )
-    await expect{{ singularPascalName }}Error(
-      service.get{{ singularPascalName }}(userActor, {
-        {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-      }),
-      "{{ singularPascalName }}OrganizationRequiredError"
-    )
-    expect(calls.create{{ singularPascalName }}).toHaveLength(0)
-  })
-
-  it("returns not found when a {{ singularLabelName }} is outside the actor organization", async () => {
-    const { repository } = createInMemory{{ singularPascalName }}Repository([
-      build{{ singularPascalName }}Record({
-        id: "{{ singularIdPrefix }}_1",
-        organizationId: "org_other",
-      }),
-    ])
-    const service = create{{ pluralPascalName }}Service({
-      getRepository: () => repository,
+        organizationId: "org_123",
+        updatedAt: now.toISOString(),
+      })
+      expect(calls.create{{ singularPascalName }}).toHaveLength(1)
+      expect(createdInput).toEqual({
+        description: null,
+        id: expect.stringMatching(/^{{ singularIdPrefix }}_/),
+        name: "{{ singularTitleName }}",
+        organizationId: "org_123",
+      })
     })
+  )
 
-    await expect{{ singularPascalName }}Error(
-      service.get{{ singularPascalName }}(organizationActor, {
-        {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-      }),
-      "{{ singularPascalName }}NotFoundError"
-    )
-    await expect{{ singularPascalName }}Error(
-      service.update{{ singularPascalName }}(organizationActor, {
+  it.effect("lists only {{ pluralLabelName }} visible to the organization actor", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemory{{ singularPascalName }}Repository([
+        build{{ singularPascalName }}Record({
+          id: "{{ singularIdPrefix }}_1",
+          organizationId: "org_123",
+        }),
+        build{{ singularPascalName }}Record({
+          id: "{{ singularIdPrefix }}_2",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
+
+      const result = yield* service.list{{ pluralPascalName }}Effect(organizationActor, {})
+
+      assert.deepStrictEqual(result, {
+        {{ pluralCamelName }}: [
+          {
+            createdAt: now.toISOString(),
+            description: null,
+            id: "{{ singularIdPrefix }}_1",
+            name: "{{ singularTitleName }}",
+            organizationId: "org_123",
+            updatedAt: now.toISOString(),
+          },
+        ],
+        total: 1,
+      })
+    })
+  )
+
+  it.effect("updates and deletes {{ pluralLabelName }} inside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemory{{ singularPascalName }}Repository([
+        build{{ singularPascalName }}Record({
+          id: "{{ singularIdPrefix }}_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
+
+      const updated = yield* service.update{{ singularPascalName }}Effect(organizationActor, {
         {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
         values: {
+          description: "Updated description.",
           name: "Updated {{ singularTitleName }}",
         },
-      }),
-      "{{ singularPascalName }}NotFoundError"
-    )
-    await expect{{ singularPascalName }}Error(
-      service.delete{{ singularPascalName }}(organizationActor, {
+      })
+
+      assert.deepStrictEqual(updated, {
+        createdAt: now.toISOString(),
+        description: "Updated description.",
+        id: "{{ singularIdPrefix }}_1",
+        name: "Updated {{ singularTitleName }}",
+        organizationId: "org_123",
+        updatedAt: now.toISOString(),
+      })
+
+      const deleted = yield* service.delete{{ singularPascalName }}Effect(organizationActor, {
         {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
-      }),
-      "{{ singularPascalName }}NotFoundError"
-    )
-  })
+      })
+
+      assert.deepStrictEqual(deleted, {
+        deleted: true,
+        {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+      })
+    })
+  )
+
+  it.effect("rejects empty updates before persistence", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemory{{ singularPascalName }}Repository([
+        build{{ singularPascalName }}Record({
+          id: "{{ singularIdPrefix }}_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
+
+      yield* expect{{ singularPascalName }}Error(
+        service.update{{ singularPascalName }}Effect(organizationActor, {
+          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+          values: {},
+        }),
+        "{{ singularPascalName }}UpdateEmptyError"
+      )
+      expect(calls.update{{ singularPascalName }}).toHaveLength(0)
+    })
+  )
+
+  it.effect("fails closed for cross-organization access", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemory{{ singularPascalName }}Repository()
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
+
+      yield* expect{{ singularPascalName }}Error(
+        service.create{{ singularPascalName }}Effect(organizationActor, {
+          name: "{{ singularTitleName }}",
+          organizationId: "org_other",
+        }),
+        "{{ singularPascalName }}OrganizationForbiddenError"
+      )
+      yield* expect{{ singularPascalName }}Error(
+        service.list{{ pluralPascalName }}Effect(organizationActor, {
+          organizationId: "org_other",
+        }),
+        "{{ singularPascalName }}OrganizationForbiddenError"
+      )
+      yield* expect{{ singularPascalName }}Error(
+        service.get{{ singularPascalName }}Effect(userActor, {
+          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+        }),
+        "{{ singularPascalName }}OrganizationRequiredError"
+      )
+      expect(calls.create{{ singularPascalName }}).toHaveLength(0)
+    })
+  )
+
+  it.effect("returns not found when a {{ singularLabelName }} is outside the actor organization", () =>
+    Effect.gen(function* () {
+      const { repository } = createInMemory{{ singularPascalName }}Repository([
+        build{{ singularPascalName }}Record({
+          id: "{{ singularIdPrefix }}_1",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = create{{ pluralPascalName }}Service({
+        getRepository: () => repository,
+      })
+
+      yield* expect{{ singularPascalName }}Error(
+        service.get{{ singularPascalName }}Effect(organizationActor, {
+          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+        }),
+        "{{ singularPascalName }}NotFoundError"
+      )
+      yield* expect{{ singularPascalName }}Error(
+        service.update{{ singularPascalName }}Effect(organizationActor, {
+          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+          values: {
+            name: "Updated {{ singularTitleName }}",
+          },
+        }),
+        "{{ singularPascalName }}NotFoundError"
+      )
+      yield* expect{{ singularPascalName }}Error(
+        service.delete{{ singularPascalName }}Effect(organizationActor, {
+          {{ singularCamelName }}Id: "{{ singularIdPrefix }}_1",
+        }),
+        "{{ singularPascalName }}NotFoundError"
+      )
+    })
+  )
 })
 
-function unwrap{{ singularPascalName }}Result<T>(result: {{ singularPascalName }}ServiceResult<T>): T {
-  expect(Result.isOk(result)).toBe(true)
-
-  if (!Result.isOk(result)) {
-    throw result.error
-  }
-
-  return result.value
-}
-
-async function expect{{ singularPascalName }}Error(
-  promise: Promise<{{ singularPascalName }}ServiceResult<unknown>>,
+function expect{{ singularPascalName }}Error(
+  effect: {{ singularPascalName }}ServiceEffect<unknown>,
   tag: {{ singularPascalName }}ServiceError["_tag"]
-): Promise<void> {
-  const result = await promise
+) {
+  return Effect.gen(function* () {
+    const error = yield* Effect.flip(effect)
 
-  expect(Result.isError(result)).toBe(true)
-
-  if (!Result.isError(result)) {
-    throw new Error(`Expected {{ singularLabelName }} service to return ${tag}.`)
-  }
-
-  expect(result.error._tag).toBe(tag)
+    assert.strictEqual(error._tag, tag)
+  })
 }

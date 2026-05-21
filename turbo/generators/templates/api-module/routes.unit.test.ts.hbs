@@ -1,5 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
-import { Result } from "better-result"
+import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
@@ -34,7 +34,7 @@ describe("{{ pluralLabelName }} routes", () => {
       total: 0,
     })
     expect(response.status).toBe(200)
-    expect(service.list{{ pluralPascalName }}).toHaveBeenCalledWith(validActor, {})
+    expect(service.list{{ pluralPascalName }}Effect).toHaveBeenCalledWith(validActor, {})
   })
 
   it("rejects missing API keys before calling the service", async () => {
@@ -53,7 +53,7 @@ describe("{{ pluralLabelName }} routes", () => {
     })
     expect(response.status).toBe(401)
     expect(verifyApiKey).not.toHaveBeenCalled()
-    expect(service.list{{ pluralPascalName }}).not.toHaveBeenCalled()
+    expect(service.list{{ pluralPascalName }}Effect).not.toHaveBeenCalled()
   })
 })
 
@@ -74,29 +74,31 @@ function create{{ pluralPascalName }}ServiceStub(
   const {{ singularCamelName }} = build{{ singularPascalName }}Response()
 
   return {
-    create{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["create{{ singularPascalName }}"]>(
-      async () => Result.ok({{ singularCamelName }})
+    create{{ singularPascalName }}Effect: vi.fn<
+      {{ pluralPascalName }}Service["create{{ singularPascalName }}Effect"]
+    >(() => Effect.succeed({{ singularCamelName }})),
+    delete{{ singularPascalName }}Effect: vi.fn<
+      {{ pluralPascalName }}Service["delete{{ singularPascalName }}Effect"]
+    >((_actor, input) =>
+      Effect.succeed({
+        deleted: true,
+        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+      })
     ),
-    delete{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["delete{{ singularPascalName }}"]>(
-      async (_actor, input) =>
-        Result.ok({
-          deleted: true,
-          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
-        })
+    get{{ singularPascalName }}Effect: vi.fn<
+      {{ pluralPascalName }}Service["get{{ singularPascalName }}Effect"]
+    >(() => Effect.succeed({{ singularCamelName }})),
+    list{{ pluralPascalName }}Effect: vi.fn<
+      {{ pluralPascalName }}Service["list{{ pluralPascalName }}Effect"]
+    >(() =>
+      Effect.succeed({
+        {{ pluralCamelName }}: [],
+        total: 0,
+      })
     ),
-    get{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["get{{ singularPascalName }}"]>(
-      async () => Result.ok({{ singularCamelName }})
-    ),
-    list{{ pluralPascalName }}: vi.fn<{{ pluralPascalName }}Service["list{{ pluralPascalName }}"]>(
-      async () =>
-        Result.ok({
-          {{ pluralCamelName }}: [],
-          total: 0,
-        })
-    ),
-    update{{ singularPascalName }}: vi.fn<{{ pluralPascalName }}Service["update{{ singularPascalName }}"]>(
-      async () => Result.ok({{ singularCamelName }})
-    ),
+    update{{ singularPascalName }}Effect: vi.fn<
+      {{ pluralPascalName }}Service["update{{ singularPascalName }}Effect"]
+    >(() => Effect.succeed({{ singularCamelName }})),
     ...overrides,
   }
 }

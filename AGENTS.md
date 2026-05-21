@@ -75,8 +75,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   root starter wiring.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the projects
-  standard: schemas, local errors, repository boundary, Result-returning
-  service, route-error mapping, OpenAPI routes, tests, and app wiring.
+  standard: schemas, local errors, repository boundary, Effect-backed service,
+  route-error mapping, OpenAPI routes, tests, and app wiring.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs
@@ -103,8 +103,13 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   process shell for environment validation and server startup.
 - Treat `packages/api/src/modules/projects` as the golden-standard app-owned
   domain module. Future app-owned modules should follow its errors, schemas,
-  service, repository, route-error mapping, testing helpers, unit tests, and
-  integration test structure unless a repo doc explains the exception.
+  Effect-backed service, repository, route-error mapping, testing helpers, unit
+  tests, and integration test structure unless a repo doc explains the
+  exception.
+- Use Effect as the default internal execution model for non-trivial package
+  behavior. Run Effects only at framework, process, CLI, or compatibility
+  boundaries. Do not introduce new `better-result` composition inside Effect
+  modules; keep it only for deliberate compatibility or plain-value surfaces.
 - Keep CLI behavior in `apps/cli` API-first. CLI commands should call the
   running API and return JSON by default; do not import database repositories
   into CLI runtime commands.

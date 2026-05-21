@@ -81,13 +81,13 @@ keeps new modules obvious without pretending a database table already exists.
 
 The expected module shape is:
 
-- `errors.ts`: domain-specific errors used by service `Result` values.
+- `errors.ts`: domain-specific errors used by service Effects.
 - `route-errors.ts`: route-side translation from domain errors to API wire
   errors.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
 - `service.ts`: use cases, authorization checks, transactions, and typed
-  `Result` returns for expected domain failures.
+  Effect returns for expected domain failures.
 - `repository.ts`: Drizzle persistence functions for this domain.
 - `testing/*`: module-local actors, records, in-memory repositories, and other
   helpers once setup starts repeating across tests.
@@ -95,10 +95,16 @@ The expected module shape is:
 - `*.int.test.ts`: tests that require real harness resources.
 
 Services should not throw HTTP-shaped errors for expected domain failures. Keep
-domain errors in the module's `errors.ts`, return them as typed `Result` values
-from `service.ts`, and let `route-errors.ts` translate those errors into API
-wire responses for `routes.ts`. Infrastructure and programmer defects may still
-throw through the framework error handler.
+domain errors in the module's `errors.ts`, return them through typed Effect
+error channels from `service.ts`, and let `route-errors.ts` translate those
+errors into API wire responses for `routes.ts`. Infrastructure and programmer
+defects may still throw through the framework error handler.
+
+New app-owned domain modules should be Effect-first internally. Existing
+`Result`-returning methods may remain as compatibility wrappers while callers
+migrate, but new route code should call the `*Effect` service methods and run
+them through the module's route-error adapter. Do not compose `Result` inside a
+new Effect-backed service just to avoid returning an Effect.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

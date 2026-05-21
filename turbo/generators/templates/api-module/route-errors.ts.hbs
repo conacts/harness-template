@@ -1,18 +1,15 @@
-import { Result } from "better-result"
+import { Effect } from "effect"
 
+import { runPromiseEffectOrThrow } from "../../effect.js"
 import { ApiError } from "../../errors.js"
 
 import type { {{ singularPascalName }}ServiceError } from "./errors.js"
-import type { {{ singularPascalName }}ServiceResult } from "./service.js"
+import type { {{ singularPascalName }}ServiceEffect } from "./service.js"
 
-export function unwrap{{ singularPascalName }}Result<T>(
-  result: {{ singularPascalName }}ServiceResult<T>
-): T {
-  if (Result.isError(result)) {
-    throw to{{ singularPascalName }}ApiError(result.error)
-  }
-
-  return result.value
+export function run{{ singularPascalName }}RouteEffect<T>(
+  effect: {{ singularPascalName }}ServiceEffect<T>
+): Promise<T> {
+  return runPromiseEffectOrThrow(Effect.mapError(effect, to{{ singularPascalName }}ApiError))
 }
 
 export function to{{ singularPascalName }}ApiError(error: {{ singularPascalName }}ServiceError): ApiError {
@@ -23,6 +20,8 @@ export function to{{ singularPascalName }}ApiError(error: {{ singularPascalName 
       return new ApiError(403, "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN", error.message)
     case "{{ singularPascalName }}OrganizationRequiredError":
       return new ApiError(403, "{{ singularConstantName }}_ORGANIZATION_REQUIRED", error.message)
+    case "{{ singularPascalName }}RepositoryError":
+      return new ApiError(500, "{{ singularConstantName }}_REPOSITORY_FAILED", error.message)
     case "{{ singularPascalName }}UpdateEmptyError":
       return new ApiError(400, "{{ singularConstantName }}_UPDATE_EMPTY", error.message)
   }

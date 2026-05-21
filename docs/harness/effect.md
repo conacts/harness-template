@@ -89,6 +89,14 @@ Compatibility wrappers should remain until their callers migrate. Public
 Private `...OrThrow` helpers should be removed package-by-package as soon as the
 framework seam no longer needs them.
 
+Do not add `better-result` to a new package or module unless the API
+intentionally exposes a plain value result for compatibility or consumer
+ergonomics. The current repository is not ready to remove `better-result`
+globally because CLI, harness, API service compatibility wrappers, and several
+tagged error classes still depend on it. Remove it package-by-package only after
+the package no longer exposes Result compatibility and its errors have moved to
+Effect `Data.TaggedError` or schema-backed errors.
+
 ## Adoption Boundaries
 
 Use Effect in:
@@ -385,7 +393,13 @@ final outcome back into the Vercel contract:
 
 ### Phase 5: API Gold Standard Domain
 
-Goal: update `projects` into the Effect-backed reference API module.
+Goal: keep `projects` and generated API modules aligned around the
+Effect-backed reference shape.
+
+`projects` is the hand-written reference API module. It may keep temporary
+`Result` compatibility wrappers while callers migrate, but its internal
+direction is Effect-first. New generated API modules should follow that shape
+instead of creating new `better-result` service internals.
 
 Once the harness and queue patterns are stable:
 
@@ -395,8 +409,6 @@ Once the harness and queue patterns are stable:
   errors
 - preserve Zod/OpenAPI route contracts
 - keep module-local error definitions in `errors.ts`
-- update the API module generator only after the hand-written `projects`
-  module feels right
 
 The `projects` module should remain the example future API modules copy.
 
@@ -489,21 +501,16 @@ co-located unless duplication proves a small shared primitive is necessary.
 
 ## Generator Impact
 
-Do not update generators until the hand-written reference modules are stable.
-After `packages/harness` and `packages/api/src/modules/projects` demonstrate a
-clean pattern:
+Generators should encode the current standard, not yesterday's migration
+scaffolding. The package and API module generators should emit Effect-backed
+service internals and Effect-native errors by default. They should not add
+`better-result` to new packages or modules unless the generated API explicitly
+exists to expose a plain-value compatibility contract.
 
-- update `pnpm gen api-module` to emit Effect-backed service internals
-- update `pnpm gen workflow-module` only if the workflow module pattern has
-  proven better with Effect
-- keep generated code conservative, explicit, and easy to delete
-
-Generators should encode a proven standard, not an experiment.
-
-The API module generator should eventually emit Effect-backed services only
-after `projects` is migrated by hand and accepted as the gold standard. The
-workflow module generator should follow the same rule. Generator output should
-be authoritarian only after the hand-written pattern proves it is truly better.
+Keep generated code conservative, explicit, and easy to delete. The workflow
+module generator should stay aligned with the hand-written workflow module
+shape: Effect inside the domain service and workflow boundary code only where it
+clarifies the Vercel Workflow contract.
 
 ## Effect Runtime Placement
 
@@ -571,8 +578,9 @@ TypeScript.
 - `better-result` wrappers remain until callers migrate. Public Result helpers
   can stay when they are the clearest public contract. Private compatibility
   wrappers should be removed as each package becomes Effect-native.
-- API and workflow generators should eventually emit Effect-backed internals,
-  but only after hand-written reference modules prove the shape.
+- Package and API module generators emit Effect-backed internals by default.
+  Workflow generator output should continue tracking the hand-written workflow
+  module shape.
 - Queue and workflow modules should keep Effect runtime helpers module-local or
   package-local until repeated code proves a shared helper is worth the
   abstraction.

@@ -42,15 +42,17 @@ Keep domain and package-specific errors co-located with their owner:
 - Do not create a shared error package until duplication proves a small shared
   primitive is needed.
 
-Effect is the preferred long-term model for expected failures inside typed
-internals when the code involves IO, dependencies, resource ownership,
-concurrency, retries, scheduling, or deterministic tests. `better-result` may
-remain at compatibility surfaces, simple value boundaries, and package APIs that
-have not migrated to Effect yet.
+Effect is the preferred model for expected failures inside typed internals when
+the code involves IO, dependencies, resource ownership, concurrency, retries,
+scheduling, or deterministic tests. `better-result` may remain at compatibility
+surfaces, simple value boundaries, and package APIs that have not migrated to
+Effect yet, but it is not the default composition model for new internals.
 
 Unsuffixed functions should use the package's typed error model when a caller
-can reasonably handle failure. Throwing compatibility helpers must use the
-`...OrThrow` suffix.
+can reasonably handle failure. In Effect-backed packages, unsuffixed internal
+operations should return Effects. Plain Promise, `Result`, or throwing wrappers
+are adapters and must make that boundary explicit. Throwing compatibility
+helpers must use the `...OrThrow` suffix.
 
 Throw only at framework seams, compatibility wrappers, or hard programmer
 invariants. Prefer returning typed errors everywhere else.
@@ -80,3 +82,7 @@ the projects-style module shape, wires the route into `createApiApp`, exports
 the module from `packages/api`, and inserts the module's API error codes into
 the shared wire-error union. Generated repositories intentionally fail loudly
 until replaced with domain-specific Drizzle persistence.
+
+Generators should teach the current standard. If the hand-written reference
+module moves to Effect-backed internals, generator output must move with it
+before the old style spreads into new packages.

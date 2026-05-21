@@ -1,10 +1,11 @@
 import type { ApiActorContext } from "@repo/auth"
-import { Result, type Result as ResultType } from "better-result"
+import { Effect } from "effect"
 
 import {
   {{ singularPascalName }}NotFoundError,
   {{ singularPascalName }}OrganizationForbiddenError,
   {{ singularPascalName }}OrganizationRequiredError,
+  {{ singularPascalName }}RepositoryError,
   {{ singularPascalName }}UpdateEmptyError,
   type {{ singularPascalName }}ServiceError,
 } from "./errors.js"
@@ -22,214 +23,231 @@ import type {
   Update{{ singularPascalName }}Request,
 } from "./schemas.js"
 
-export type {{ singularPascalName }}ServiceResult<T> = ResultType<T, {{ singularPascalName }}ServiceError>
+export type {{ singularPascalName }}ServiceEffect<T> = Effect.Effect<T, {{ singularPascalName }}ServiceError>
 
 export type {{ pluralPascalName }}Service = {
-  create{{ singularPascalName }}: (
+  readonly create{{ singularPascalName }}Effect: (
     actor: ApiActorContext,
     input: Create{{ singularPascalName }}Request
-  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
-  delete{{ singularPascalName }}: (
+  ) => {{ singularPascalName }}ServiceEffect<{{ singularPascalName }}Response>
+  readonly delete{{ singularPascalName }}Effect: (
     actor: ApiActorContext,
-    input: { {{ singularCamelName }}Id: string }
-  ) => Promise<
-    {{ singularPascalName }}ServiceResult<{ deleted: true; {{ singularCamelName }}Id: string }>
-  >
-  get{{ singularPascalName }}: (
+    input: { readonly {{ singularCamelName }}Id: string }
+  ) => {{ singularPascalName }}ServiceEffect<{ readonly deleted: true; readonly {{ singularCamelName }}Id: string }>
+  readonly get{{ singularPascalName }}Effect: (
     actor: ApiActorContext,
-    input: { {{ singularCamelName }}Id: string }
-  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
-  list{{ pluralPascalName }}: (
+    input: { readonly {{ singularCamelName }}Id: string }
+  ) => {{ singularPascalName }}ServiceEffect<{{ singularPascalName }}Response>
+  readonly list{{ pluralPascalName }}Effect: (
     actor: ApiActorContext,
     input: {{ pluralPascalName }}ListQuery
-  ) => Promise<
-    {{ singularPascalName }}ServiceResult<{ {{ pluralCamelName }}: {{ singularPascalName }}Response[]; total: number }>
-  >
-  update{{ singularPascalName }}: (
+  ) => {{ singularPascalName }}ServiceEffect<{
+    readonly {{ pluralCamelName }}: {{ singularPascalName }}Response[]
+    readonly total: number
+  }>
+  readonly update{{ singularPascalName }}Effect: (
     actor: ApiActorContext,
-    input: { {{ singularCamelName }}Id: string; values: Update{{ singularPascalName }}Request }
-  ) => Promise<{{ singularPascalName }}ServiceResult<{{ singularPascalName }}Response>>
+    input: {
+      readonly {{ singularCamelName }}Id: string
+      readonly values: Update{{ singularPascalName }}Request
+    }
+  ) => {{ singularPascalName }}ServiceEffect<{{ singularPascalName }}Response>
 }
 
 export type Create{{ pluralPascalName }}ServiceOptions = {
-  getRepository?: () => Promise<{{ pluralPascalName }}Repository> | {{ pluralPascalName }}Repository
+  readonly getRepository?: () => Promise<{{ pluralPascalName }}Repository> | {{ pluralPascalName }}Repository
 }
 
 export function create{{ pluralPascalName }}Service(
   options: Create{{ pluralPascalName }}ServiceOptions = {}
 ): {{ pluralPascalName }}Service {
   const getRepository = options.getRepository ?? createDefault{{ singularPascalName }}Repository
-
-  return {
-    async create{{ singularPascalName }}(actor, input) {
-      const access = assertOrganizationAccess(actor, input.organizationId)
-
-      if (Result.isError(access)) {
-        return Result.err(access.error)
-      }
-
-      const repository = await getRepository()
-      const record = await repository.create{{ singularPascalName }}({
-        description: input.description ?? null,
-        id: create{{ singularPascalName }}Id(),
-        name: input.name,
-        organizationId: input.organizationId,
-      } satisfies Create{{ singularPascalName }}RecordInput)
-
-      return Result.ok(serialize{{ singularPascalName }}(record))
-    },
-
-    async delete{{ singularPascalName }}(actor, input) {
-      const organization = requireOrganizationActor(actor)
-
-      if (Result.isError(organization)) {
-        return Result.err(organization.error)
-      }
-
-      const repository = await getRepository()
-      const deleted = await repository.delete{{ singularPascalName }}({
-        organizationId: organization.value,
-        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+  const resolveRepositoryEffect = Effect.fn("api.{{ pluralCamelName }}.service.resolveRepository")(
+    function* () {
+      return yield* Effect.tryPromise({
+        try: () => Promise.resolve(getRepository()),
+        catch: (cause) =>
+          new {{ singularPascalName }}RepositoryError({
+            cause,
+            operation: "resolve{{ singularPascalName }}Repository",
+          }),
       })
+    }
+  )
+  const create{{ singularPascalName }}Effect = Effect.fn("api.{{ pluralCamelName }}.service.create")(
+    function* (actor: ApiActorContext, input: Create{{ singularPascalName }}Request) {
+      yield* assertOrganizationAccessEffect(actor, input.organizationId)
+
+      const repository = yield* resolveRepositoryEffect()
+      const record = yield* runRepositoryEffect("create{{ singularPascalName }}", () =>
+        repository.create{{ singularPascalName }}({
+          description: input.description ?? null,
+          id: create{{ singularPascalName }}Id(),
+          name: input.name,
+          organizationId: input.organizationId,
+        } satisfies Create{{ singularPascalName }}RecordInput)
+      )
+
+      return serialize{{ singularPascalName }}(record)
+    }
+  )
+  const delete{{ singularPascalName }}Effect = Effect.fn("api.{{ pluralCamelName }}.service.delete")(
+    function* (actor: ApiActorContext, input: { readonly {{ singularCamelName }}Id: string }) {
+      const organizationId = yield* requireOrganizationActorEffect(actor)
+      const repository = yield* resolveRepositoryEffect()
+      const deleted = yield* runRepositoryEffect("delete{{ singularPascalName }}", () =>
+        repository.delete{{ singularPascalName }}({
+          organizationId,
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        })
+      )
 
       if (!deleted) {
-        return Result.err(
+        return yield* Effect.fail(
           new {{ singularPascalName }}NotFoundError({
             {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
           })
         )
       }
 
-      return Result.ok({
+      return {
         deleted: true,
         {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
-      })
-    },
-
-    async get{{ singularPascalName }}(actor, input) {
-      const organization = requireOrganizationActor(actor)
-
-      if (Result.isError(organization)) {
-        return Result.err(organization.error)
-      }
-
-      const repository = await getRepository()
-      const record = await repository.find{{ singularPascalName }}ById({
-        organizationId: organization.value,
-        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
-      })
+      } satisfies { readonly deleted: true; readonly {{ singularCamelName }}Id: string }
+    }
+  )
+  const get{{ singularPascalName }}Effect = Effect.fn("api.{{ pluralCamelName }}.service.get")(
+    function* (actor: ApiActorContext, input: { readonly {{ singularCamelName }}Id: string }) {
+      const organizationId = yield* requireOrganizationActorEffect(actor)
+      const repository = yield* resolveRepositoryEffect()
+      const record = yield* runRepositoryEffect("find{{ singularPascalName }}ById", () =>
+        repository.find{{ singularPascalName }}ById({
+          organizationId,
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+        })
+      )
 
       if (!record) {
-        return Result.err(
+        return yield* Effect.fail(
           new {{ singularPascalName }}NotFoundError({
             {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
           })
         )
       }
 
-      return Result.ok(serialize{{ singularPascalName }}(record))
-    },
+      return serialize{{ singularPascalName }}(record)
+    }
+  )
+  const list{{ pluralPascalName }}Effect = Effect.fn("api.{{ pluralCamelName }}.service.list")(
+    function* (actor: ApiActorContext, input: {{ pluralPascalName }}ListQuery) {
+      const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
 
-    async list{{ pluralPascalName }}(actor, input) {
-      const organization = input.organizationId
-        ? Result.ok(input.organizationId)
-        : requireOrganizationActor(actor)
+      yield* assertOrganizationAccessEffect(actor, organizationId)
 
-      if (Result.isError(organization)) {
-        return Result.err(organization.error)
-      }
+      const repository = yield* resolveRepositoryEffect()
+      const {{ pluralCamelName }} = yield* runRepositoryEffect("list{{ pluralPascalName }}", () =>
+        repository.list{{ pluralPascalName }}({
+          organizationId,
+        })
+      )
 
-      const access = assertOrganizationAccess(actor, organization.value)
-
-      if (Result.isError(access)) {
-        return Result.err(access.error)
-      }
-
-      const repository = await getRepository()
-      const {{ pluralCamelName }} = await repository.list{{ pluralPascalName }}({
-        organizationId: organization.value,
-      })
-
-      return Result.ok({
+      return {
         {{ pluralCamelName }}: {{ pluralCamelName }}.map(serialize{{ singularPascalName }}),
         total: {{ pluralCamelName }}.length,
-      })
-    },
-
-    async update{{ singularPascalName }}(actor, input) {
-      const updateValues = assert{{ singularPascalName }}UpdateValues(input.values)
-
-      if (Result.isError(updateValues)) {
-        return Result.err(updateValues.error)
       }
-
-      const organization = requireOrganizationActor(actor)
-
-      if (Result.isError(organization)) {
-        return Result.err(organization.error)
+    }
+  )
+  const update{{ singularPascalName }}Effect = Effect.fn("api.{{ pluralCamelName }}.service.update")(
+    function* (
+      actor: ApiActorContext,
+      input: {
+        readonly {{ singularCamelName }}Id: string
+        readonly values: Update{{ singularPascalName }}Request
       }
+    ) {
+      yield* assert{{ singularPascalName }}UpdateValuesEffect(input.values)
 
-      const repository = await getRepository()
+      const organizationId = yield* requireOrganizationActorEffect(actor)
+      const repository = yield* resolveRepositoryEffect()
       const values = {
         ...input.values,
       } satisfies Update{{ singularPascalName }}RecordInput
-      const record = await repository.update{{ singularPascalName }}({
-        organizationId: organization.value,
-        {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
-        values,
-      })
+      const record = yield* runRepositoryEffect("update{{ singularPascalName }}", () =>
+        repository.update{{ singularPascalName }}({
+          organizationId,
+          {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
+          values,
+        })
+      )
 
       if (!record) {
-        return Result.err(
+        return yield* Effect.fail(
           new {{ singularPascalName }}NotFoundError({
             {{ singularCamelName }}Id: input.{{ singularCamelName }}Id,
           })
         )
       }
 
-      return Result.ok(serialize{{ singularPascalName }}(record))
-    },
+      return serialize{{ singularPascalName }}(record)
+    }
+  )
+
+  return {
+    create{{ singularPascalName }}Effect,
+    delete{{ singularPascalName }}Effect,
+    get{{ singularPascalName }}Effect,
+    list{{ pluralPascalName }}Effect,
+    update{{ singularPascalName }}Effect,
   }
 }
 
-function assert{{ singularPascalName }}UpdateValues(
-  values: Update{{ singularPascalName }}Request
-): ResultType<void, {{ singularPascalName }}UpdateEmptyError> {
+function runRepositoryEffect<T>(
+  operation: string,
+  run: () => Promise<T>
+): Effect.Effect<T, {{ singularPascalName }}RepositoryError> {
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) =>
+      new {{ singularPascalName }}RepositoryError({
+        cause,
+        operation,
+      }),
+  })
+}
+
+const assert{{ singularPascalName }}UpdateValuesEffect = Effect.fn(
+  "api.{{ pluralCamelName }}.service.assertUpdateValues"
+)(function* (values: Update{{ singularPascalName }}Request) {
   if (Object.values(values).every((field) => field === undefined)) {
-    return Result.err(new {{ singularPascalName }}UpdateEmptyError())
+    return yield* Effect.fail(new {{ singularPascalName }}UpdateEmptyError())
   }
+})
 
-  return Result.ok(undefined)
-}
-
-function assertOrganizationAccess(
-  actor: ApiActorContext,
-  organizationId: string
-): ResultType<void, {{ singularPascalName }}OrganizationForbiddenError> {
+const assertOrganizationAccessEffect = Effect.fn(
+  "api.{{ pluralCamelName }}.service.assertOrganizationAccess"
+)(function* (actor: ApiActorContext, organizationId: string) {
   if (actor.organizationId !== organizationId) {
-    return Result.err(
+    return yield* Effect.fail(
       new {{ singularPascalName }}OrganizationForbiddenError({
         actorOrganizationId: actor.organizationId,
         organizationId,
       })
     )
   }
+})
 
-  return Result.ok(undefined)
-}
+const requireOrganizationActorEffect = Effect.fn(
+  "api.{{ pluralCamelName }}.service.requireOrganizationActor"
+)(function* (actor: ApiActorContext) {
+  if (!actor.organizationId) {
+    return yield* Effect.fail(new {{ singularPascalName }}OrganizationRequiredError())
+  }
+
+  return actor.organizationId
+})
 
 function create{{ singularPascalName }}Id(): string {
   return `{{ singularIdPrefix }}_${crypto.randomUUID()}`
-}
-
-function requireOrganizationActor(
-  actor: ApiActorContext
-): ResultType<string, {{ singularPascalName }}OrganizationRequiredError> {
-  if (!actor.organizationId) {
-    return Result.err(new {{ singularPascalName }}OrganizationRequiredError())
-  }
-
-  return Result.ok(actor.organizationId)
 }
 
 function serialize{{ singularPascalName }}({{ singularCamelName }}: {{ singularPascalName }}Record): {{ singularPascalName }}Response {
