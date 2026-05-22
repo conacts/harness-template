@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   buildAiGeneration,
+  buildConversation,
+  buildConversationMessage,
+  buildConversationStream,
   buildMember,
   buildOrganization,
   buildWorkspace,
@@ -65,6 +68,56 @@ describe("database factories", () => {
       operationKind: "generate_text",
       organizationId: "organization_0001",
       provider: "fake",
+      status: "pending",
+    })
+  })
+
+  it("creates conversation inserts with explicit organization and owner", () => {
+    expect(
+      buildConversation({
+        organizationId: "organization_0001",
+        ownerUserId: "user_0001",
+      })
+    ).toEqual({
+      createdByActorId: "user_0001",
+      createdByActorType: "user",
+      id: "conv_0001",
+      organizationId: "organization_0001",
+      origin: "user",
+      ownerUserId: "user_0001",
+      status: "active",
+      title: "Test Conversation conv_0001",
+      visibility: "private",
+    })
+  })
+
+  it("creates immutable conversation message inserts with text parts", () => {
+    expect(
+      buildConversationMessage({
+        conversationId: "conv_0001",
+        organizationId: "organization_0001",
+      })
+    ).toEqual({
+      conversationId: "conv_0001",
+      createdByActorType: "user",
+      id: "convmsg_0001",
+      organizationId: "organization_0001",
+      partsJson: [{ text: "Hello", type: "text" }],
+      role: "user",
+      source: "human",
+    })
+  })
+
+  it("creates pending conversation stream inserts", () => {
+    expect(
+      buildConversationStream({
+        conversationId: "conv_0001",
+        organizationId: "organization_0001",
+      })
+    ).toEqual({
+      conversationId: "conv_0001",
+      id: "convstream_0001",
+      organizationId: "organization_0001",
       status: "pending",
     })
   })

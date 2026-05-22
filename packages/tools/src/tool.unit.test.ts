@@ -1,0 +1,242 @@
+import { assert, describe, it } from "@effect/vitest"
+import { jsonSchema } from "ai"
+import { Effect, Schema } from "effect"
+import { z } from "zod/v4"
+
+import {
+  createRegisteredTool,
+  createToolName,
+  defineTool,
+  describeTool,
+  executeToolEffect,
+} from "./tool.js"
+import {
+  ToolExecutionError,
+  ToolInputValidationError,
+  ToolOutputValidationError,
+} from "./errors.js"
+import { buildToolExecutionContext } from "./testing/index.js"
+
+class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()(
+  "TestToolDomainError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({ message: "The test tool failed." })
+  }
+}
+
+type TextValueValidationResult =
+  | {
+      readonly success: true
+      readonly value: {
+        readonly value: string
+      }
+    }
+  | {
+      readonly success: false
+      readonly error: Error
+    }
+
+function validateTextValue(value: unknown): TextValueValidationResult {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    typeof value.value === "string"
+  ) {
+    return {
+      success: true,
+      value: {
+        value: value.value,
+      },
+    }
+  }
+
+  return {
+    success: false,
+    error: new Error("Expected an object with a string value."),
+  }
+}
+
+const textValueJsonSchema = jsonSchema<{ value: string }>(
+  {
+    type: "object",
+    properties: {
+      value: {
+        type: "string",
+      },
+    },
+    required: ["value"],
+    additionalProperties: false,
+  },
+  {
+    validate: validateTextValue,
+  }
+)
+
+describe("tools", () => {
+  it.effect("defines descriptors with safe defaults", () =>
+    Effect.sync(() => {
+      const tool = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+
+      assert.deepStrictEqual(describeTool(tool), {
+        description: null,
+        id: "documents.parse",
+        needsApproval: false,
+        requiredPermissions: [],
+        strict: false,
+        toolName: "documents_parse",
+      })
+    })
+  )
+
+  it.effect("supports AI SDK tool metadata", () =>
+    Effect.sync(() => {
+      const tool = defineTool({
+        id: "documents.parse-file",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        needsApproval: true,
+        strict: true,
+        toolName: "parseDocument",
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+
+      assert.strictEqual(createToolName("documents.parse-file"), "documents_parse_file")
+      assert.deepStrictEqual(describeTool(tool), {
+        description: null,
+        id: "documents.parse-file",
+        needsApproval: true,
+        requiredPermissions: [],
+        strict: true,
+        toolName: "parseDocument",
+      })
+    })
+  )
+
+  it.effect("supports AI SDK flexible schemas with runtime validation", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.extract",
+        inputSchema: textValueJsonSchema,
+        outputSchema: textValueJsonSchema,
+        executeEffect: ({ input }) =>
+          Effect.succeed({
+            value: input.value.toUpperCase(),
+          }),
+      })
+
+      const output = yield* executeToolEffect(tool, {
+        context: buildToolExecutionContext(),
+        input: {
+          value: "policy",
+        },
+      })
+
+      assert.deepStrictEqual(output, {
+        value: "POLICY",
+      })
+    })
+  )
+
+  it.effect("preserves typed domain failures for direct tool execution", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: () => Effect.fail(new TestToolDomainError()),
+      })
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: buildToolExecutionContext(),
+          input: {
+            value: "policy",
+          },
+        })
+      )
+
+      assert.instanceOf(error, TestToolDomainError)
+    })
+  )
+
+  it.effect("validates input before execution", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: buildToolExecutionContext(),
+          input: {
+            value: 123,
+          },
+        })
+      )
+
+      assert.instanceOf(error, ToolInputValidationError)
+      assert.strictEqual(error.toolId, "documents.parse")
+    })
+  )
+
+  it.effect("validates tool output", () =>
+    Effect.gen(function* () {
+      const invalidOutput: unknown = {
+        value: 123,
+      }
+      const tool = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: () => Effect.succeed(invalidOutput),
+      })
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: buildToolExecutionContext(),
+          input: {
+            value: "policy",
+          },
+        })
+      )
+
+      assert.instanceOf(error, ToolOutputValidationError)
+      assert.strictEqual(error.toolId, "documents.parse")
+    })
+  )
+
+  it.effect("wraps domain failures for dynamic registered execution", () =>
+    Effect.gen(function* () {
+      const tool = createRegisteredTool(
+        defineTool({
+          id: "documents.parse",
+          inputSchema: z.object({ value: z.string() }),
+          outputSchema: z.object({ value: z.string() }),
+          executeEffect: () => Effect.fail(new TestToolDomainError()),
+        })
+      )
+      const error = yield* Effect.flip(
+        tool.executeEffect({
+          context: buildToolExecutionContext(),
+          input: {
+            value: "policy",
+          },
+        })
+      )
+
+      assert.instanceOf(error, ToolExecutionError)
+      assert.strictEqual(error.toolId, "documents.parse")
+      assert.instanceOf(error.cause, TestToolDomainError)
+    })
+  )
+})

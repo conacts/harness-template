@@ -1,0 +1,29 @@
+import { defineTool } from "@repo/tools"
+import { Effect } from "effect"
+import { z } from "zod/v4"
+
+export const {{ toolCamelName }}Tool = defineTool({
+  id: {{{ toolIdLiteral }}},
+  description: {{{ toolDescriptionLiteral }}},
+  inputSchema: z.object({
+    value: z.string(),
+  }),
+  outputSchema: z.object({
+    value: z.string(),
+  }),
+  requiredPermissions: [
+    {
+      resource: {{{ permissionResourceLiteral }}},
+      permissions: ["use"],
+    },
+  ],
+  needsApproval: {{ needsApprovalLiteral }},
+  strict: true,
+  executeEffect: ({ input }) =>
+    Effect.gen(function* () {
+      // Call package-local services here; do not import API routes or app runtime code.
+      return {
+        value: input.value,
+      }
+    }),
+})

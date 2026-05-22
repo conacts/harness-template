@@ -120,6 +120,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   standard: schemas, local errors, repository boundary, Effect-backed service,
   route-error mapping, OpenAPI routes, tests, local module `AGENTS.md`, and app
   wiring.
+- Use `pnpm gen tool` when adding a product-owned AI SDK tool to an existing
+  package. Generated tools live under `packages/<owner>/src/tools/`, import the
+  `@repo/tools` primitive, include descriptor/direct-execution/AI-SDK-adapter
+  tests, and do not create audit, queue, or tool-set scaffolding.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs

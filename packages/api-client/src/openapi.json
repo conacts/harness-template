@@ -123,6 +123,14 @@
           "AI_PROVIDER_FAILED",
           "AI_REPOSITORY_FAILED",
           "AI_VALIDATION_FAILED",
+          "CHAT_AUDIT_FAILED",
+          "CHAT_CONFIGURATION_FAILED",
+          "CHAT_INVALID_STATE",
+          "CHAT_ORGANIZATION_REQUIRED",
+          "CHAT_REPOSITORY_FAILED",
+          "CHAT_RESOURCE_NOT_FOUND",
+          "CHAT_SDK_FAILED",
+          "CHAT_VALIDATION_FAILED",
           "CRON_SECRET_MISSING",
           "CRON_UNAUTHORIZED",
           "CRON_WORKFLOW_START_FAILED",
@@ -1014,6 +1022,874 @@
           }
         },
         "required": ["organizationId", "prompt"]
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdByActor": {
+            "$ref": "#/components/schemas/ConversationActor"
+          },
+          "forkedFromConversationId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "id": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["user", "agent", "workflow", "system"],
+            "example": "user"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "example": "user_123"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "archived"],
+            "example": "active"
+          },
+          "title": {
+            "type": "string",
+            "example": "Questionnaire intake"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "organization"],
+            "example": "private"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "archivedAt",
+          "createdAt",
+          "createdByActor",
+          "forkedFromConversationId",
+          "id",
+          "organizationId",
+          "origin",
+          "ownerUserId",
+          "status",
+          "title",
+          "updatedAt",
+          "visibility",
+          "workspaceId"
+        ]
+      },
+      "ConversationActor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "example": "key_123"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["user", "api_key", "agent", "system", "workflow"],
+            "example": "api_key"
+          }
+        },
+        "required": ["id", "type"]
+      },
+      "CreateConversationRequest": {
+        "type": "object",
+        "properties": {
+          "forkedFromConversationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": null
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["user", "agent", "workflow", "system"],
+            "example": "user"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "user_123"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Questionnaire intake"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "organization"],
+            "example": "private"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["ownerUserId", "title"]
+      },
+      "ConversationListResponse": {
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["conversations", "total"]
+      },
+      "ConversationParticipant": {
+        "type": "object",
+        "properties": {
+          "agentProfileId": {
+            "type": "string",
+            "nullable": true,
+            "example": "agent_profile_123"
+          },
+          "conversationId": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Review assistant"
+          },
+          "id": {
+            "type": "string",
+            "example": "convpart_123"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "leftAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "participantType": {
+            "type": "string",
+            "enum": ["user", "assistant", "agent", "system"],
+            "example": "user"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "agentProfileId",
+          "conversationId",
+          "displayName",
+          "id",
+          "joinedAt",
+          "leftAt",
+          "organizationId",
+          "participantType",
+          "userId",
+          "workspaceId"
+        ]
+      },
+      "AddConversationParticipantRequest": {
+        "type": "object",
+        "properties": {
+          "agentProfileId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "agent_profile_123"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Review assistant"
+          },
+          "participantType": {
+            "type": "string",
+            "enum": ["user", "assistant", "agent", "system"],
+            "example": "user"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "user_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["participantType"]
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "aigen_123"
+          },
+          "conversationId": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdByActor": {
+            "$ref": "#/components/schemas/ConversationActor"
+          },
+          "id": {
+            "type": "string",
+            "example": "convmsg_123"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "channel": "api"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "example": "text"
+                }
+              },
+              "required": ["type"],
+              "additionalProperties": {
+                "nullable": true
+              }
+            },
+            "minItems": 1,
+            "example": [
+              {
+                "text": "Summarize this document.",
+                "type": "text"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": ["user", "assistant", "system", "agent", "tool"],
+            "example": "user"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["human", "ai", "agent", "system", "tool"],
+            "example": "human"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "agentRunId",
+          "aiGenerationId",
+          "conversationId",
+          "createdAt",
+          "createdByActor",
+          "id",
+          "metadata",
+          "organizationId",
+          "parts",
+          "role",
+          "source",
+          "workspaceId"
+        ]
+      },
+      "PostConversationMessageRequest": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": null
+          },
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "aigen_123"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "channel": "api"
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "example": "text"
+                }
+              },
+              "required": ["type"],
+              "additionalProperties": {
+                "nullable": true
+              }
+            },
+            "minItems": 1,
+            "example": [
+              {
+                "text": "Summarize this document.",
+                "type": "text"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": ["user", "assistant", "system", "agent", "tool"],
+            "example": "user"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["human", "ai", "agent", "system", "tool"],
+            "example": "human"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["parts", "role", "source"]
+      },
+      "ConversationMessageListResponse": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["messages", "total"]
+      },
+      "ConversationAttachment": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "conversationMessageId": {
+            "type": "string",
+            "example": "convmsg_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "id": {
+            "type": "string",
+            "example": "convatt_123"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "Policy"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "source": "upload"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "resourceId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "example": "document"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "nullable": true,
+            "example": "stobj_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "conversationId",
+          "conversationMessageId",
+          "createdAt",
+          "id",
+          "label",
+          "metadata",
+          "organizationId",
+          "resourceId",
+          "resourceType",
+          "storageObjectId",
+          "workspaceId"
+        ]
+      },
+      "AttachConversationResourceRequest": {
+        "type": "object",
+        "properties": {
+          "conversationMessageId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "convmsg_123"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Policy"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "source": "upload"
+            }
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "doc_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "minLength": 1,
+            "example": "document"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "stobj_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["conversationMessageId", "resourceId", "resourceType"]
+      },
+      "ConversationCitation": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "conversationMessageId": {
+            "type": "string",
+            "example": "convmsg_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentChunkId": {
+            "type": "string",
+            "nullable": true,
+            "example": "docchunk_123"
+          },
+          "documentId": {
+            "type": "string",
+            "nullable": true,
+            "example": "doc_123"
+          },
+          "documentSourceSpanId": {
+            "type": "string",
+            "nullable": true,
+            "example": "docspan_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "convcite_123"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "confidence": "high"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "partIndex": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 0
+          },
+          "quoteHash": {
+            "type": "string",
+            "nullable": true,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "resourceId": {
+            "type": "string",
+            "example": "docchunk_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "example": "document_chunk"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "conversationId",
+          "conversationMessageId",
+          "createdAt",
+          "documentChunkId",
+          "documentId",
+          "documentSourceSpanId",
+          "id",
+          "metadata",
+          "organizationId",
+          "partIndex",
+          "quoteHash",
+          "resourceId",
+          "resourceType",
+          "workspaceId"
+        ]
+      },
+      "RecordConversationCitationRequest": {
+        "type": "object",
+        "properties": {
+          "conversationMessageId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "convmsg_123"
+          },
+          "documentChunkId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "docchunk_123"
+          },
+          "documentId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "doc_123"
+          },
+          "documentSourceSpanId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "docspan_123"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "confidence": "high"
+            }
+          },
+          "partIndex": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 0
+          },
+          "quoteHash": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "docchunk_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "minLength": 1,
+            "example": "document_chunk"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["conversationMessageId", "resourceId", "resourceType"]
+      },
+      "ConversationStream": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": "string",
+            "nullable": true,
+            "example": "agent_run_123"
+          },
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "aigen_123"
+          },
+          "canceledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "conversationId": {
+            "type": "string",
+            "example": "conv_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "failedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "id": {
+            "type": "string",
+            "example": "convstream_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "responseMessageId": {
+            "type": "string",
+            "nullable": true,
+            "example": "convmsg_123"
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "streaming", "completed", "failed", "canceled"],
+            "example": "streaming"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "agentRunId",
+          "aiGenerationId",
+          "canceledAt",
+          "completedAt",
+          "conversationId",
+          "createdAt",
+          "errorCode",
+          "errorMessage",
+          "failedAt",
+          "id",
+          "organizationId",
+          "responseMessageId",
+          "startedAt",
+          "status",
+          "updatedAt",
+          "workspaceId"
+        ]
+      },
+      "StartConversationStreamRequest": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "agent_run_123"
+          },
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "aigen_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        }
+      },
+      "CompleteConversationStreamRequest": {
+        "type": "object",
+        "properties": {
+          "responseMessageId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "convmsg_123"
+          }
+        },
+        "required": ["responseMessageId"]
+      },
+      "FailConversationStreamRequest": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "provider_error"
+          },
+          "errorMessage": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Provider failed."
+          }
+        },
+        "required": ["errorMessage"]
       }
     },
     "parameters": {}
@@ -1948,6 +2824,1290 @@
           },
           "502": {
             "description": "The AI provider operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations": {
+      "post": {
+        "operationId": "createConversation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create an AI conversation in the API key organization.",
+        "tags": ["Conversations"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConversationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listConversations",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List conversations for the API key organization.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 500,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "user_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "ownerUserId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["active", "archived"],
+              "example": "active"
+            },
+            "required": false,
+            "in": "query",
+            "name": "status"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["private", "organization"],
+              "example": "private"
+            },
+            "required": false,
+            "in": "query",
+            "name": "visibility"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "workspace_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "workspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversations for the API key organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}": {
+      "get": {
+        "operationId": "getConversation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get a conversation by ID.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/archive": {
+      "post": {
+        "operationId": "archiveConversation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Archive a conversation.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The archived conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/participants": {
+      "post": {
+        "operationId": "addConversationParticipant",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Add a participant to a conversation.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddConversationParticipantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The added conversation participant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationParticipant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages": {
+      "post": {
+        "operationId": "postConversationMessage",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Post an immutable message to a conversation.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostConversationMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The posted conversation message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listConversationMessages",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List messages in transcript order.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages for the requested conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessageListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/attachments": {
+      "post": {
+        "operationId": "attachConversationResource",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Attach a resource to a conversation message.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachConversationResourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The attached conversation resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAttachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/citations": {
+      "post": {
+        "operationId": "recordConversationCitation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Record a citation for a conversation message.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordConversationCitationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The recorded message citation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationCitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/streams": {
+      "post": {
+        "operationId": "startConversationStream",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Start a mutable conversation stream.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartConversationStreamRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The started conversation stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/streams/{streamId}/complete": {
+      "post": {
+        "operationId": "completeConversationStream",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Complete a conversation stream with an immutable assistant message.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "convstream_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "streamId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteConversationStreamRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed conversation stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/streams/{streamId}/fail": {
+      "post": {
+        "operationId": "failConversationStream",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Fail a conversation stream.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "convstream_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "streamId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailConversationStreamRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The failed conversation stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/streams/{streamId}/cancel": {
+      "post": {
+        "operationId": "cancelConversationStream",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Cancel a conversation stream.",
+        "tags": ["Conversations"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conv_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "conversationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "convstream_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "streamId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The canceled conversation stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStream"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested conversation resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested conversation transition conflicts with current conversation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The conversation operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {

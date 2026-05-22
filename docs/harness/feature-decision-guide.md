@@ -143,7 +143,8 @@ Use generators when they encode the current standard:
 
 - `pnpm gen package` for reusable packages that own behavior;
 - `pnpm gen api-module` for app-owned API modules;
-- `pnpm gen workflow-module` for workflow modules.
+- `pnpm gen workflow-module` for workflow modules;
+- `pnpm gen tool` for product-owned AI SDK tools inside an existing package.
 
 Generated packages include a README and local `AGENTS.md`. Generated API
 modules include local `AGENTS.md`. Generators do not create empty `src/audit/`

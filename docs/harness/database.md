@@ -105,6 +105,17 @@ usage; redacted input/output metadata; and failure summaries. No server-side
 model call should bypass this ledger once the AI service slice owns live or
 recorded execution.
 
+`conversation`, `conversation_participant`, `conversation_message`,
+`conversation_message_attachment`, `conversation_message_citation`, and
+`conversation_stream` are the durable AI conversation ledger. `packages/db` owns
+the schema and migration, while `packages/chat` owns repositories and services.
+Conversations are organization-scoped and owned by a single user. A conversation
+can be private or visible to the organization, and organization-visible
+continuation should use `forked_from_conversation_id` rather than multi-user
+editing until that feature is intentionally designed. Committed conversation
+messages are append-only records with JSON message parts; mutable streaming
+state belongs in `conversation_stream` until the assistant message is completed.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

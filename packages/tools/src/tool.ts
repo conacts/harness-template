@@ -1,0 +1,243 @@
+import { Effect } from "effect"
+import { asSchema, type FlexibleSchema, type ModelMessage, type Tool } from "ai"
+
+import {
+  ToolExecutionError,
+  ToolInputValidationError,
+  ToolOutputValidationError,
+  isToolPrimitiveError,
+  type ToolsServiceError,
+} from "./errors.js"
+
+export type ToolActor = {
+  readonly id?: string
+  readonly type: "agent" | "api_key" | "system" | "user" | "workflow"
+}
+
+export type ToolExecutionContext = {
+  readonly actor?: ToolActor
+  readonly agentRunId?: string | null
+  readonly conversationId?: string | null
+  readonly correlationId?: string | null
+  readonly idempotencyKey?: string | null
+  readonly messageId?: string | null
+  readonly organizationId: string
+  readonly requestId?: string | null
+  readonly workspaceId?: string | null
+  readonly workflowRunId?: string | null
+}
+
+export type ToolExecutionRequest<TInput> = {
+  readonly context: ToolExecutionContext
+  readonly input: TInput
+}
+
+export type ToolApprovalOptions = {
+  readonly experimental_context?: unknown
+  readonly messages: ModelMessage[]
+  readonly toolCallId: string
+}
+
+export type ToolApprovalInput<TInput> = [TInput] extends [never] ? unknown : TInput
+
+export type ToolNeedsApproval<TInput> =
+  | boolean
+  | ((
+      input: ToolApprovalInput<TInput>,
+      options: ToolApprovalOptions
+    ) => boolean | PromiseLike<boolean>)
+
+export type ToolPermissionRequirement = {
+  readonly permissions: readonly string[]
+  readonly resource: string
+}
+
+export type ToolSchema<TValue> = FlexibleSchema<TValue>
+
+export type ToolAiSdkOptions<TInput, TOutput> = Pick<
+  Tool<TInput, TOutput>,
+  | "inputExamples"
+  | "onInputAvailable"
+  | "onInputDelta"
+  | "onInputStart"
+  | "providerOptions"
+  | "title"
+  | "toModelOutput"
+>
+
+export type ToolDefinition<TInput, TOutput, TError = never> = ToolAiSdkOptions<TInput, TOutput> & {
+  readonly description?: string
+  readonly executeEffect: (request: ToolExecutionRequest<TInput>) => Effect.Effect<TOutput, TError>
+  readonly id: string
+  readonly inputSchema: ToolSchema<TInput>
+  readonly needsApproval: ToolNeedsApproval<TInput>
+  readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredPermissions: readonly ToolPermissionRequirement[]
+  readonly strict: boolean
+  readonly toolName: string
+}
+
+export type DefineToolInput<TInput, TOutput, TError = never> = ToolAiSdkOptions<TInput, TOutput> & {
+  readonly description?: string
+  readonly executeEffect: (request: ToolExecutionRequest<TInput>) => Effect.Effect<TOutput, TError>
+  readonly id: string
+  readonly inputSchema: ToolSchema<TInput>
+  readonly needsApproval?: ToolNeedsApproval<TInput>
+  readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredPermissions?: readonly ToolPermissionRequirement[]
+  readonly strict?: boolean
+  readonly toolName?: string
+}
+
+export type ToolDescriptor = {
+  readonly description: string | null
+  readonly id: string
+  readonly needsApproval: boolean | "dynamic"
+  readonly requiredPermissions: readonly ToolPermissionRequirement[]
+  readonly strict: boolean
+  readonly toolName: string
+}
+
+export type RegisteredTool = {
+  readonly descriptor: ToolDescriptor
+  readonly executeEffect: (
+    request: ToolExecutionRequest<unknown>
+  ) => Effect.Effect<unknown, ToolsServiceError>
+}
+
+export function defineTool<TInput, TOutput, TError = never>(
+  input: DefineToolInput<TInput, TOutput, TError>
+): ToolDefinition<TInput, TOutput, TError> {
+  return {
+    description: input.description,
+    executeEffect: input.executeEffect,
+    id: input.id,
+    inputExamples: input.inputExamples,
+    inputSchema: input.inputSchema,
+    needsApproval: input.needsApproval ?? false,
+    onInputAvailable: input.onInputAvailable,
+    onInputDelta: input.onInputDelta,
+    onInputStart: input.onInputStart,
+    outputSchema: input.outputSchema,
+    providerOptions: input.providerOptions,
+    requiredPermissions: input.requiredPermissions ?? [],
+    strict: input.strict ?? false,
+    title: input.title,
+    toModelOutput: input.toModelOutput,
+    toolName: input.toolName ?? createToolName(input.id),
+  }
+}
+
+export function describeTool<TInput, TOutput, TError>(
+  tool: Pick<
+    ToolDefinition<TInput, TOutput, TError>,
+    "description" | "id" | "needsApproval" | "requiredPermissions" | "strict" | "toolName"
+  >
+): ToolDescriptor {
+  return {
+    description: tool.description ?? null,
+    id: tool.id,
+    needsApproval: typeof tool.needsApproval === "function" ? "dynamic" : tool.needsApproval,
+    requiredPermissions: tool.requiredPermissions,
+    strict: tool.strict,
+    toolName: tool.toolName,
+  }
+}
+
+export function createToolName(toolId: string): string {
+  return toolId.replaceAll(".", "_").replaceAll("-", "_")
+}
+
+export function createRegisteredTool<TInput, TOutput, TError = never>(
+  tool: ToolDefinition<TInput, TOutput, TError>
+): RegisteredTool {
+  return {
+    descriptor: describeTool(tool),
+    executeEffect: (request) =>
+      executeToolEffect(tool, request).pipe(
+        Effect.mapError((error) =>
+          isToolPrimitiveError(error)
+            ? error
+            : new ToolExecutionError({
+                toolId: tool.id,
+                cause: error,
+              })
+        )
+      ),
+  }
+}
+
+export function executeToolEffect<TInput, TOutput, TError = never>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  request: ToolExecutionRequest<unknown>
+): Effect.Effect<TOutput, ToolInputValidationError | ToolOutputValidationError | TError> {
+  return Effect.gen(function* () {
+    const input = yield* parseToolInputEffect(tool, request.input)
+    const output = yield* tool.executeEffect({
+      context: request.context,
+      input,
+    })
+
+    return yield* parseToolOutputEffect(tool, output)
+  })
+}
+
+const parseToolInputEffect = Effect.fn("tools.tool.parseInput")(function* <TInput>(
+  tool: Pick<ToolDefinition<TInput, unknown>, "id" | "inputSchema">,
+  value: unknown
+) {
+  const schema = asSchema(tool.inputSchema)
+  const validate = schema.validate
+
+  if (!validate) {
+    return yield* Effect.fail(
+      new ToolInputValidationError({
+        toolId: tool.id,
+        reason: "Tool input schema must include runtime validation for direct execution.",
+      })
+    )
+  }
+
+  const result = yield* Effect.promise(() => Promise.resolve(validate(value)))
+
+  if (!result.success) {
+    return yield* Effect.fail(
+      new ToolInputValidationError({
+        toolId: tool.id,
+        reason: result.error.message,
+      })
+    )
+  }
+
+  return result.value
+})
+
+const parseToolOutputEffect = Effect.fn("tools.tool.parseOutput")(function* <TOutput>(
+  tool: Pick<ToolDefinition<unknown, TOutput>, "id" | "outputSchema">,
+  value: unknown
+) {
+  const schema = asSchema(tool.outputSchema)
+  const validate = schema.validate
+
+  if (!validate) {
+    return yield* Effect.fail(
+      new ToolOutputValidationError({
+        toolId: tool.id,
+        reason: "Tool output schema must include runtime validation for direct execution.",
+      })
+    )
+  }
+
+  const result = yield* Effect.promise(() => Promise.resolve(validate(value)))
+
+  if (!result.success) {
+    return yield* Effect.fail(
+      new ToolOutputValidationError({
+        toolId: tool.id,
+        reason: result.error.message,
+      })
+    )
+  }
+
+  return result.value
+})

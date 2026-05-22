@@ -6,6 +6,12 @@ export type CleanupTestDatabaseResourcesInput = {
   aiGenerationIds?: string[]
   auditEventIds?: string[]
   apiKeyIds?: string[]
+  conversationAttachmentIds?: string[]
+  conversationCitationIds?: string[]
+  conversationIds?: string[]
+  conversationMessageIds?: string[]
+  conversationParticipantIds?: string[]
+  conversationStreamIds?: string[]
   documentChunkIds?: string[]
   documentIds?: string[]
   documentParseRunIds?: string[]
@@ -24,6 +30,12 @@ export async function cleanupTestDatabaseResources(
   const auditEventIds = unique(input.auditEventIds)
   const aiGenerationIds = unique(input.aiGenerationIds)
   const apiKeyIds = unique(input.apiKeyIds)
+  const conversationAttachmentIds = unique(input.conversationAttachmentIds)
+  const conversationCitationIds = unique(input.conversationCitationIds)
+  const conversationIds = unique(input.conversationIds)
+  const conversationMessageIds = unique(input.conversationMessageIds)
+  const conversationParticipantIds = unique(input.conversationParticipantIds)
+  const conversationStreamIds = unique(input.conversationStreamIds)
   const documentChunkIds = unique(input.documentChunkIds)
   const documentIds = unique(input.documentIds)
   const documentParseRunIds = unique(input.documentParseRunIds)
@@ -63,6 +75,96 @@ export async function cleanupTestDatabaseResources(
   await deleteWhereAny(
     database,
     'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
+    userIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_attachment" where "id" = any($1::text[])',
+    conversationAttachmentIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_attachment" where "conversation_id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_attachment" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_citation" where "id" = any($1::text[])',
+    conversationCitationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_citation" where "conversation_id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message_citation" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_stream" where "id" = any($1::text[])',
+    conversationStreamIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_stream" where "conversation_id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_stream" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_participant" where "id" = any($1::text[])',
+    conversationParticipantIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_participant" where "conversation_id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_participant" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message" where "id" = any($1::text[])',
+    conversationMessageIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message" where "conversation_id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation_message" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation" where "id" = any($1::text[])',
+    conversationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "conversation" where "owner_user_id" = any($1::text[])',
     userIds
   )
   await deleteWhereAny(

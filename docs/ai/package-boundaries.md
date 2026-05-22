@@ -9,11 +9,12 @@ needs small primitives with clear responsibilities.
 AI package       = model/provider execution primitive
 Chat package     = durable AI conversation primitive
 Agents package   = delegated work primitive
+Tools package    = AI SDK-aligned product tool contract primitive
 ```
 
 AI generates text, structured output, and eventually streams. Chat records and
 contextualizes interaction. Agents perform bounded work with durable policy and
-steps.
+steps. Tools describe the product capabilities agents are allowed to invoke.
 
 ## Shared Security Invariants
 
@@ -75,7 +76,7 @@ It should not own:
 - assistant personas;
 - agent runs;
 - user-visible transcript policy;
-- product action execution;
+- product tool execution;
 - product-specific prompt text;
 - evidence semantics.
 
@@ -110,7 +111,7 @@ It should not own:
 
 - provider SDK calls directly;
 - product state mutation;
-- action execution;
+- tool execution;
 - agent permission policy;
 - UI rendering components.
 
@@ -132,7 +133,7 @@ It should own:
 - agent runs;
 - permission snapshots;
 - run steps;
-- tool/action invocation ledgers;
+- tool invocation ledgers;
 - approval requests;
 - artifacts produced by agent work;
 - links to conversations and messages when a run is interactive.
@@ -141,30 +142,64 @@ It should not own:
 
 - low-level provider execution that belongs in `packages/ai`;
 - durable conversation message storage that belongs in `packages/chat`;
-- product-specific action logic;
+- product-specific tool logic;
 - raw access to arbitrary product services.
 
-Agents should invoke registered actions or explicitly injected temporary tool
-adapters. The template should not allow an agent run to call random package
-services without a durable action id, policy, and audit trail.
+Agents should invoke registered tools. The template should not allow an agent
+run to call random package services without a durable tool id, policy, and
+audit trail.
 
-Do not defer the action boundary so far that agents are designed around
-arbitrary service calls. Before a full `packages/actions` exists, agents should
-still use a minimal registered tool/action interface in tests:
+## packages/tools
 
-```ts
-type RegisteredAgentAction = {
-  readonly id: string
-  readonly inputSchema: unknown
-  readonly outputSchema: unknown
-  readonly requiredPermissions: readonly string[]
-  readonly requiresApproval: boolean
-  readonly executeEffect: unknown
-}
+`packages/tools` owns the reusable AI SDK-aligned tool contract.
+
+It should own:
+
+- durable tool ids;
+- AI SDK tool names;
+- AI SDK `FlexibleSchema` input schemas;
+- AI SDK `FlexibleSchema` output schemas;
+- permission requirements;
+- `needsApproval` metadata;
+- `strict` metadata;
+- safe `toModelOutput` conversion hooks when model-facing output differs from
+  product-facing output;
+- descriptor validation;
+- AI SDK `tool(...)` adapter helpers;
+- dynamic tool registration;
+- agent-safe execution boundaries.
+
+It should not own:
+
+- product tool implementations;
+- product prompt text;
+- product-specific permission decisions beyond metadata shape;
+- tool UI components;
+- provider SDK calls;
+- audit or queue behavior for product tools.
+
+Keep audit out of `packages/tools` until the owning package is clear. Product
+packages should emit product lifecycle audit events. `packages/agents` should
+own the durable record that an agent invoked a tool. `packages/tools` should
+remain the reusable contract and validation layer between those systems and the
+AI SDK.
+
+Concrete product tools should be co-located with their owning package:
+
+```text
+packages/documents/src/tools/parse-document.ts
+packages/invoices/src/tools/send-invoice.ts
 ```
 
-The exact implementation can change later, but the mental model should be
-present from the first agent slice.
+Those tools can import `defineTool` from `@repo/tools`, keep their schemas
+and permission metadata next to product behavior, and use
+`@repo/tools/ai-sdk` only at the model or agent boundary that needs AI SDK
+`tool(...)` objects.
+
+Use `pnpm gen tool` to create this shape. The generator should be preferred
+over hand-written starter files because it encodes descriptor tests, direct
+Effect execution tests, AI SDK adapter tests, package exports, and the current
+no-audit/no-tool-set boundary.
 
 ## Product Packages
 
@@ -175,7 +210,7 @@ Product packages own product meaning:
 - prompt text;
 - schemas requested from AI;
 - product output interpretation;
-- product actions;
+- product tools;
 - product state changes.
 
 They may call `packages/ai` directly when they only need model execution. They

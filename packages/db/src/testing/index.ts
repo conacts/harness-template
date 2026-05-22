@@ -1,12 +1,16 @@
 export { cleanupTestDatabaseResources } from "./cleanup.js"
 export {
   AiGenerationBuilder,
+  ConversationBuilder,
+  ConversationMessageBuilder,
   MemberBuilder,
   OrganizationBuilder,
   WorkspaceBuilder,
   StorageObjectBuilder,
   UserBuilder,
   aiGenerationBuilder,
+  conversationBuilder,
+  conversationMessageBuilder,
   memberBuilder,
   organizationBuilder,
   workspaceBuilder,
@@ -15,6 +19,12 @@ export {
 } from "./builders/index.js"
 export {
   buildAiGeneration,
+  buildConversation,
+  buildConversationMessage,
+  buildConversationMessageAttachment,
+  buildConversationMessageCitation,
+  buildConversationParticipant,
+  buildConversationStream,
   buildMember,
   buildOrganization,
   buildWorkspace,
@@ -27,6 +37,12 @@ export {
 export type { CleanupTestDatabaseResourcesInput } from "./cleanup.js"
 export type {
   AiGenerationInsert,
+  ConversationInsert,
+  ConversationMessageAttachmentInsert,
+  ConversationMessageCitationInsert,
+  ConversationMessageInsert,
+  ConversationParticipantInsert,
+  ConversationStreamInsert,
   MemberInsert,
   OrganizationInsert,
   WorkspaceInsert,

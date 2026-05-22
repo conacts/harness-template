@@ -21,6 +21,12 @@ describe("database cleanup helpers", () => {
       aiGenerationIds: ["ai_gen_1", "ai_gen_1"],
       auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
+      conversationAttachmentIds: ["convatt_1", "convatt_1"],
+      conversationCitationIds: ["convcite_1", "convcite_1"],
+      conversationIds: ["conv_1", "conv_1"],
+      conversationMessageIds: ["convmsg_1", "convmsg_1"],
+      conversationParticipantIds: ["convpart_1", "convpart_1"],
+      conversationStreamIds: ["convstream_1", "convstream_1"],
       documentChunkIds: ["docchunk_1", "docchunk_1"],
       documentIds: ["doc_1", "doc_1"],
       documentParseRunIds: ["docparse_1", "docparse_1"],
@@ -55,6 +61,78 @@ describe("database cleanup helpers", () => {
       },
       {
         sql: 'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
+        values: [["user_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_attachment" where "id" = any($1::text[])',
+        values: [["convatt_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_attachment" where "conversation_id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_attachment" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_citation" where "id" = any($1::text[])',
+        values: [["convcite_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_citation" where "conversation_id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message_citation" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation_stream" where "id" = any($1::text[])',
+        values: [["convstream_1"]],
+      },
+      {
+        sql: 'delete from "conversation_stream" where "conversation_id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation_stream" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation_participant" where "id" = any($1::text[])',
+        values: [["convpart_1"]],
+      },
+      {
+        sql: 'delete from "conversation_participant" where "conversation_id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation_participant" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message" where "id" = any($1::text[])',
+        values: [["convmsg_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message" where "conversation_id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation_message" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation" where "id" = any($1::text[])',
+        values: [["conv_1"]],
+      },
+      {
+        sql: 'delete from "conversation" where "organization_id" = any($1::text[])',
+        values: [["org_1"]],
+      },
+      {
+        sql: 'delete from "conversation" where "owner_user_id" = any($1::text[])',
         values: [["user_1"]],
       },
       {

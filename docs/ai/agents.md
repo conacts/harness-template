@@ -13,12 +13,12 @@ Agents may:
 - respond in a conversation;
 - run from cron or workflow triggers;
 - call model operations through `packages/ai`;
-- invoke registered product actions;
+- invoke registered product tools;
 - request approval;
 - write artifacts;
 - summarize work back into a conversation.
 
-Agents should not call arbitrary services without a registered action/tool
+Agents should not call arbitrary services without a registered tool
 boundary. The package should make allowed work explicit and inspectable.
 
 Every durable agent record should be scoped to an organization. Workspace scope
@@ -45,7 +45,7 @@ Headless background work:
 ```text
 cron/workflow/api trigger
   -> agent run starts without conversation
-  -> agent steps and action invocations run
+  -> agent steps and tool invocations run
   -> artifacts are recorded
   -> optional conversation summary is posted later
 ```
@@ -54,7 +54,7 @@ Every AI/tool-backed assistant turn should have an execution ledger, preferably
 an `agent_run`. The first chat implementation may create assistant messages
 without agents while the agent package is being built, but the intended final
 model is one execution ledger for assistant behavior that uses models, tools,
-actions, approvals, or delegated work.
+approvals, or delegated work.
 
 ## Initial Tables
 
@@ -116,7 +116,7 @@ status: pending | running | waiting_for_approval | completed | failed | canceled
 initiating_actor_type
 initiating_actor_id
 model_profile
-allowed_actions_json
+allowed_tools_json
 budget_json
 created_at
 started_at nullable
@@ -129,7 +129,7 @@ error_message nullable
 The run should snapshot important policy. Do not depend only on current user or
 profile state to explain what the agent was allowed to do historically.
 
-## Permissions And Actions
+## Permissions And Tools
 
 Each run should snapshot:
 
@@ -137,21 +137,21 @@ Each run should snapshot:
 - organization id;
 - workspace id;
 - delegated permissions;
-- allowed action ids;
+- allowed tool ids;
 - approval requirements;
 - budget or time limits.
 
-Allowed action ids should be explicit:
+Allowed tool ids should be explicit:
 
 ```ts
-allowedActions: [
+allowedTools: [
   "sec1.questionnaire.import",
   "sec1.answer.generate",
   "sec1.review.assign",
 ]
 ```
 
-Dangerous actions should require approval or be unavailable to the agent:
+Dangerous tools should require approval or be unavailable to the agent:
 
 ```ts
 [
@@ -160,28 +160,30 @@ Dangerous actions should require approval or be unavailable to the agent:
 ]
 ```
 
-Do not create the full `packages/actions` until the action shape is clearer.
-Agents v1 should still use a minimal registered tool/action boundary for tests
-so the package does not grow around arbitrary service calls.
+Agents should consume registered tools from `packages/tools` rather than calling
+arbitrary services directly.
 
-Minimum test boundary:
+Minimum tool boundary:
 
 ```ts
-type RegisteredAgentAction = {
+type RegisteredAgentTool = {
   readonly id: string
+  readonly toolName: string
   readonly inputSchema: unknown
   readonly outputSchema: unknown
-  readonly requiredPermissions: readonly string[]
-  readonly requiresApproval: boolean
+  readonly requiredPermissions: readonly {
+    readonly permissions: readonly string[]
+    readonly resource: string
+  }[]
+  readonly needsApproval: boolean | "dynamic"
+  readonly strict: boolean
   readonly executeEffect: unknown
 }
 ```
 
-The future action registry can refine this into a real package.
-
-Action invocations should record the durable action id, approval state, input
+Tool invocations should record the durable tool id, AI SDK tool name, approval state, input
 hash, output hash, and sanitized error summary. Do not store raw documents,
-secrets, cookies, or provider bodies in action invocation rows by default.
+secrets, cookies, or provider bodies in tool invocation rows by default.
 Inputs and outputs that must be retained should live behind their owning package
 or storage adapter and be referenced by id or hash.
 
@@ -235,7 +237,7 @@ The template should wrap agent execution so it can record:
 
 - durable run status;
 - steps;
-- tool/action inputs and outputs;
+- tool inputs and outputs;
 - approval state;
 - AI generation ids;
 - conversation message ids;

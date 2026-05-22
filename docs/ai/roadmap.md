@@ -15,7 +15,7 @@ Outputs:
 - streaming state rule.
 - execution ledger direction for AI/tool-backed assistant turns.
 - citations model direction.
-- tenant, retention, reasoning, and action-boundary safety defaults.
+- tenant, retention, reasoning, and tool-boundary safety defaults.
 
 ## Slice 1: Chat Ledger
 
@@ -107,24 +107,28 @@ verify audit + AI generation + transcript
 
 This can start as package tests before API streaming exists.
 
-## Slice 6: Minimal Action Boundary
+## Slice 6: Minimal Tool Boundary
 
-Add the smallest registered action/tool boundary before agent runs start calling
-product code.
+Status: `packages/tools` shell exists.
+
+Use `packages/tools` as the smallest registered tool boundary before agent
+runs start calling product code.
 
 Minimum outputs:
 
-- action id;
+- durable tool id;
+- AI SDK tool name;
 - input schema;
 - output schema;
 - required permissions;
-- approval requirement;
-- execution function placeholder;
-- input/output hash recording policy;
-- no full `packages/actions` yet.
+- `needsApproval`;
+- `strict`;
+- execution function;
+- descriptor validation;
+- dynamic registry/service for tests and future agents.
 
-This can live inside `packages/agents` tests at first. The point is to prevent
-agent execution from being designed around arbitrary service calls.
+The point is to prevent agent execution from being designed around arbitrary
+service calls.
 
 ## Slice 7: Agents Ledger
 
@@ -136,16 +140,16 @@ Minimum outputs:
 - agent run table;
 - permission snapshot table or JSON field;
 - run step table;
-- tool/action invocation table;
+- tool invocation table;
 - approval request table;
 - artifact table;
-- minimal registered tool/action boundary for tests;
+- `packages/tools` integration for tool invocation descriptors;
 - Effect service and repository;
 - memory test repository;
 - package-local audit behavior;
 - unit and repository integration tests.
 
-No full action registry yet.
+No browser tool UI yet.
 
 ## Slice 8: Agent Turn Integration
 
@@ -182,22 +186,25 @@ Use AI Elements in the React surface:
 
 Do not build custom markdown rendering from scratch.
 
-## Slice 10: Product Actions
+## Slice 10: Product Tools
 
-Design action registration after chat and agents prove the execution model.
+Design product tool registration after chat and agents prove the execution
+model.
 
-The future action registry should define:
+The tool registry should define:
 
-- action id;
+- durable tool id;
+- AI SDK tool name;
 - input schema;
 - output schema;
 - required permissions;
-- approval policy;
+- `needsApproval` policy;
+- `strict` schema mode;
 - idempotency behavior;
 - audit behavior;
 - optional queue/workflow behavior.
 
-Until then, agents should use explicitly injected fake actions in tests.
+Until then, agents should use explicitly injected fake tools in tests.
 
 ## First End-To-End Kernel Journey
 
@@ -209,8 +216,8 @@ create workspace
 create conversation
 post user request
 start agent run from conversation
-agent invokes fake action
-record action result
+agent invokes fake tool
+record tool result
 post assistant summary
 verify audit + AI generation + agent steps + transcript
 ```
@@ -221,7 +228,7 @@ This should become a deterministic Vitest journey before UI work.
 
 - chat votes;
 - public/private chat visibility;
-- full action registry;
+- full MCP tool registry;
 - full MCP tool registry;
 - product-specific agent profiles;
 - UI artifact side panels;

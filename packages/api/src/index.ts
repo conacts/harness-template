@@ -7,6 +7,10 @@ export {
 } from "./middleware/request-logging.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
+export {
+  createConversationsApiService,
+  createConversationRoutes,
+} from "./modules/conversations/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
   createWorkspacesDependenciesLayer,
@@ -36,6 +40,19 @@ export type {
   GenerateAiTextRequest,
   GenerateAiTextResponse,
 } from "./modules/ai/index.js"
+export type {
+  ConversationCitationResponse,
+  ConversationListQuery,
+  ConversationListResponse,
+  ConversationMessageListResponse,
+  ConversationMessageResponse,
+  ConversationResponse,
+  ConversationsApiService,
+  ConversationsApiServiceEffect,
+  CreateConversationRequest,
+  PostConversationMessageRequest,
+  RecordConversationCitationRequest,
+} from "./modules/conversations/index.js"
 export type {
   CronJobResponse,
   CronService,

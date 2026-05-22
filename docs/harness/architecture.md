@@ -113,6 +113,16 @@ module's API error codes into the shared wire-error union. For durable domains,
 prefer pairing that adapter with an owning package like `packages/workspaces`
 instead of leaving repositories and services inside `packages/api`.
 
+Use `pnpm gen tool` for interactive product-tool creation or
+`pnpm gen tool --args packageName=<package-name> toolId=<domain.tool-name>` for
+non-interactive agent work. Pass `fileName=<file-name>` when the file name
+should not be derived from the final tool-id segment. The tool generator creates
+`packages/<owner>/src/tools/<file>.ts`, a unit test proving the descriptor,
+direct Effect execution, and AI SDK adapter, ensures the owning package depends
+on `@repo/tools`, and exports the tool through `src/tools/index.ts` and package
+root `src/index.ts`. It intentionally does not add audit, queue, registry
+composition, or tool-set scaffolding.
+
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it
 before the old style spreads into new packages.

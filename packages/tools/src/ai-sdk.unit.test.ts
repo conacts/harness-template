@@ -1,0 +1,180 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import { z } from "zod/v4"
+
+import { toAiSdkTool, toAiSdkTools } from "./ai-sdk.js"
+import { ToolExecutionError, ToolInputValidationError } from "./errors.js"
+import { defineTool } from "./tool.js"
+import { buildToolExecutionContext } from "./testing/index.js"
+
+class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()(
+  "TestToolDomainError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({ message: "The test tool failed." })
+  }
+}
+
+const toolExecutionOptions = {
+  messages: [],
+  toolCallId: "tool_call_123",
+}
+
+describe("AI SDK tool adapter", () => {
+  it.effect("adapts an Effect-backed tool to an AI SDK tool", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        id: "documents.parse",
+        description: "Parse a document.",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ organizationId: z.string(), value: z.string() }),
+        needsApproval: true,
+        strict: true,
+        executeEffect: ({ context, input }) =>
+          Effect.succeed({
+            organizationId: context.organizationId,
+            value: input.value.toUpperCase(),
+          }),
+      })
+      const aiTool = toAiSdkTool(definition, {
+        getExecutionContext: () => buildToolExecutionContext(),
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+      assert.strictEqual(aiTool.description, "Parse a document.")
+      assert.strictEqual(aiTool.needsApproval, true)
+      assert.strictEqual(aiTool.strict, true)
+      assert.deepStrictEqual(aiTool.metadata, {
+        package: "@repo/tools",
+        requiredPermissions: [],
+        toolId: "documents.parse",
+      })
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            {
+              value: "policy",
+            },
+            toolExecutionOptions
+          )
+        )
+      )
+
+      assert.deepStrictEqual(output, {
+        organizationId: "org_123",
+        value: "POLICY",
+      })
+    })
+  )
+
+  it.effect("keeps dynamic approval functions compatible with AI SDK tools", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        id: "payments.refund",
+        inputSchema: z.object({ amount: z.number() }),
+        outputSchema: z.object({ approved: z.boolean() }),
+        needsApproval: ({ amount }) => amount > 100,
+        executeEffect: () => Effect.succeed({ approved: true }),
+      })
+      const aiTool = toAiSdkTool(definition, {
+        getExecutionContext: () => buildToolExecutionContext(),
+      })
+      const needsApproval = aiTool.needsApproval
+
+      assert.strictEqual(typeof needsApproval, "function")
+
+      if (typeof needsApproval === "function") {
+        const approval = yield* Effect.promise(() =>
+          Promise.resolve(needsApproval({ amount: 101 }, toolExecutionOptions))
+        )
+
+        assert.strictEqual(approval, true)
+      }
+    })
+  )
+
+  it.effect("wraps Effect domain failures for AI SDK execution", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: () => Effect.fail(new TestToolDomainError()),
+      })
+      const aiTool = toAiSdkTool(definition, {
+        getExecutionContext: () => buildToolExecutionContext(),
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            Promise.resolve(
+              execute(
+                {
+                  value: "policy",
+                },
+                toolExecutionOptions
+              )
+            ),
+          catch: (cause) => cause,
+        })
+      )
+
+      assert.instanceOf(error, ToolExecutionError)
+      assert.strictEqual(error.toolId, "documents.parse")
+      assert.instanceOf(error.cause, TestToolDomainError)
+    })
+  )
+
+  it.effect("preserves primitive validation failures for AI SDK execution", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+      const aiTool = toAiSdkTool(definition, {
+        getExecutionContext: () => buildToolExecutionContext(),
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const invalidToolInput = yield* Effect.sync(() => JSON.parse('{"value":123}'))
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () => Promise.resolve(execute(invalidToolInput, toolExecutionOptions)),
+          catch: (cause) => cause,
+        })
+      )
+
+      assert.instanceOf(error, ToolInputValidationError)
+      assert.strictEqual(error.toolId, "documents.parse")
+    })
+  )
+
+  it.effect("creates AI SDK tool sets keyed by toolName", () =>
+    Effect.sync(() => {
+      const definition = defineTool({
+        id: "documents.parse",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+      const tools = toAiSdkTools([definition], {
+        getExecutionContext: () => buildToolExecutionContext(),
+      })
+
+      assert.deepStrictEqual(Object.keys(tools), ["documents_parse"])
+    })
+  )
+})

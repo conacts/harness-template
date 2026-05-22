@@ -26,9 +26,9 @@ It should support:
 - links to agent runs;
 - transcript reconstruction for API, CLI, harness, and future UI surfaces.
 
-Chat should not mutate product state. It can record that a user requested an
-action, or that an agent produced a result, but product packages own the actual
-domain mutation.
+Chat should not mutate product state. It can record that a user requested a
+tool invocation, or that an agent produced a result, but product packages own
+the actual domain mutation.
 
 ## Initial Tables
 
@@ -43,16 +43,16 @@ conversation_message_citation
 conversation_stream
 ```
 
-Defer these until agents/actions need them:
+Defer these until agents/tools need them:
 
 ```text
-conversation_action_request
-conversation_action_result
+conversation_tool_request
+conversation_tool_result
 conversation_context_snapshot
 ```
 
-The AI SDK UI message part payload can carry early tool/action state while the
-normalized action package shape is still being designed.
+The AI SDK UI message part payload can carry early tool state while the
+normalized tools package shape is still being designed.
 
 All tables in this package should include `organization_id` unless a table is a
 pure static lookup. Child tables should either include `organization_id`
@@ -70,6 +70,7 @@ organization_id
 workspace_id nullable
 title
 status: active | archived
+visibility: private | organization
 origin: user | agent | workflow | system
 created_by_actor_type
 created_by_actor_id
@@ -78,8 +79,7 @@ updated_at
 archived_at nullable
 ```
 
-No visibility or voting fields in v1. Those are UI/product features, not
-template primitives.
+Voting and reaction fields are UI/product features, not template primitives.
 
 ## conversation_message
 
@@ -105,6 +105,18 @@ Messages are immutable after creation. If edits become necessary later, add a
 revision model or append a correction message. Do not update committed message
 parts in place.
 
+Message role/source pairs must describe a coherent authoring path:
+
+- `user` role uses `human` source;
+- `assistant` role uses `ai` or `agent` source;
+- `agent` role uses `agent` source;
+- `system` role uses `system` source;
+- `tool` role uses `tool` source.
+
+AI-sourced messages require `ai_generation_id`. Agent- and tool-sourced
+messages require `agent_run_id`. These links make generated transcript entries
+traceable to the execution ledger that produced them.
+
 ## conversation_stream
 
 Suggested fields:
@@ -128,6 +140,18 @@ error_message nullable
 Stream rows can be mutable because they represent in-progress work. Completed
 messages remain immutable.
 
+Starting or completing a stream requires an active conversation. Failing or
+canceling a streaming row is allowed after archive so cleanup can finish without
+reopening the transcript.
+
+## Participants
+
+Participant identity must match `participant_type`:
+
+- user participants require `user_id` and no `agent_profile_id`;
+- agent participants require `agent_profile_id` and no `user_id`;
+- assistant and system participants should not store either id.
+
 ## Tenant Invariants
 
 All chat service methods should receive an explicit organization context.
@@ -139,6 +163,13 @@ When `workspace_id` is present, service logic should verify the workspace
 belongs to the same organization and that list/get operations apply the same
 workspace boundary consistently. Attachments and citations must not link a
 message to resources from another organization.
+
+Product code should not insert conversation child rows directly. The tables
+duplicate `organization_id` and `workspace_id` for cleanup, audit, and
+debugging, but package service/repository methods are the source of truth for
+parent/child consistency while workspace scope remains nullable. Add composite
+database constraints and DB-backed tests before introducing any lower-level
+write path.
 
 ## Citations
 
@@ -190,12 +221,12 @@ Later, once agents exist:
 ```ts
 generateAssistantTurnEffect
 startAgentTurnEffect
-recordActionRequestEffect
-recordActionResultEffect
+recordToolRequestEffect
+recordToolResultEffect
 ```
 
 `generateAssistantTurnEffect` should only produce an assistant message or
-action request. It should not directly mutate product state.
+tool request. It should not directly mutate product state.
 
 AI/tool-backed assistant turns should link to an execution ledger. In the final
 model that ledger should usually be an `agent_run`; before `packages/agents`
@@ -216,6 +247,7 @@ conversation.citation.recorded
 conversation.stream.started
 conversation.stream.completed
 conversation.stream.failed
+conversation.stream.canceled
 ```
 
 Required audit events should fail loudly. Do not make lifecycle audit

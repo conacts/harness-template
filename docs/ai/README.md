@@ -15,6 +15,9 @@ packages/chat
 
 packages/agents
   -> durable delegated work primitive
+
+packages/tools
+  -> AI SDK-aligned product tool contract primitive
 ```
 
 `packages/ai` should stay low-level and broadly reusable. Product packages
@@ -26,8 +29,13 @@ messages, streaming state, attachments, citations, transcript reconstruction,
 and links to AI generations or agent runs.
 
 `packages/agents` should own durable execution identity: reusable profiles,
-agent runs, permission snapshots, steps, tool/action invocations, approvals,
+agent runs, permission snapshots, steps, tool invocations, approvals,
 and artifacts.
+
+`packages/tools` should own the reusable AI SDK-aligned tool contract: durable
+ids, AI SDK tool names, schemas, permission metadata, `needsApproval`, `strict`,
+validation, and registry primitives. Concrete product tools stay co-located with
+the package that owns the product behavior.
 
 ## Non-Negotiable Defaults
 
@@ -40,9 +48,8 @@ and artifacts.
   message is validated and committed.
 - Persist only visible/safe reasoning summaries or model-exposed reasoning
   parts. Never persist hidden chain-of-thought or raw provider internals.
-- Agents must invoke registered actions/tools, even before a full
-  `packages/actions` exists. Do not let agent runs grow around arbitrary service
-  calls.
+- Agents must invoke registered tools through `packages/tools`. Do not let
+  agent runs grow around arbitrary service calls.
 
 ## Reading Order
 

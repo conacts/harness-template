@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+
 import type { PlopTypes } from "@turbo/gen"
 
 function toPascalCase(value: string): string {
@@ -24,8 +26,18 @@ function toTitleCase(value: string): string {
     .join(" ")
 }
 
+function stripArgPrefix(value: string): string {
+  return value.trim().replace(/^[A-Za-z][A-Za-z0-9_-]*=/, "")
+}
+
+function toSentenceCase(value: string): string {
+  const titleName = toTitleCase(value)
+
+  return `${titleName.charAt(0).toUpperCase()}${titleName.slice(1)}`
+}
+
 function normalizeDashedName(rawName: string, prefixes: Array<string>): string {
-  let name = rawName.trim().replace(/^name=/, "")
+  let name = stripArgPrefix(rawName)
 
   for (const prefix of prefixes) {
     if (name.startsWith(prefix)) {
@@ -52,6 +64,105 @@ function singularizeDashedName(value: string): string {
   }
 
   return value
+}
+
+function normalizeToolId(rawToolId: string): string {
+  const toolId = stripArgPrefix(rawToolId)
+
+  if (!/^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)+$/.test(toolId)) {
+    throw new Error(
+      "Tool id must use lowercase dot-separated segments, for example documents.parse."
+    )
+  }
+
+  return toolId
+}
+
+function normalizeOptionalDashedName(rawName: string, fallback: string): string {
+  const normalized = stripArgPrefix(rawName)
+
+  if (!normalized) {
+    return fallback
+  }
+
+  return normalizeDashedName(normalized, [])
+}
+
+function deriveToolFileName(toolId: string): string {
+  const segments = toolId.split(".")
+  const finalSegment = segments[segments.length - 1] ?? toolId
+
+  return finalSegment.replaceAll("_", "-")
+}
+
+function deriveToolName(toolId: string): string {
+  return toolId.replaceAll(".", "_").replaceAll("-", "_")
+}
+
+function parseBooleanAnswer(value: unknown): boolean {
+  if (typeof value === "boolean") {
+    return value
+  }
+
+  if (typeof value === "string") {
+    return ["1", "true", "yes", "y"].includes(stripArgPrefix(value).toLowerCase())
+  }
+
+  return false
+}
+
+function toTypeScriptStringLiteral(value: string): string {
+  return JSON.stringify(value)
+}
+
+type WorkspacePackageJson = {
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  [key: string]: unknown
+}
+
+function isWorkspacePackageJson(value: unknown): value is WorkspacePackageJson {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function readWorkspacePackageJson(path: string): WorkspacePackageJson {
+  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"))
+
+  if (!isWorkspacePackageJson(parsed)) {
+    throw new Error(`${path} must contain a JSON object.`)
+  }
+
+  return parsed
+}
+
+function sortRecord(record: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(record).sort(([left], [right]) => left.localeCompare(right))
+  )
+}
+
+function addDependency(
+  packageJson: WorkspacePackageJson,
+  field: "dependencies" | "devDependencies",
+  name: string,
+  version: string
+): void {
+  const dependencies = packageJson[field] ?? {}
+
+  dependencies[name] = version
+  packageJson[field] = sortRecord(dependencies)
+}
+
+function appendExport(path: string, exportLine: string): void {
+  const current = existsSync(path) ? readFileSync(path, "utf8") : ""
+
+  if (current.includes(exportLine)) {
+    return
+  }
+
+  const prefix = current.length === 0 || current.endsWith("\n") ? current : `${current}\n`
+
+  writeFileSync(path, `${prefix}${exportLine}\n`)
 }
 
 export default function generator(plop: PlopTypes.NodePlopAPI): void {
@@ -168,6 +279,142 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/{{ name }}/vitest.unit.config.ts",
         templateFile: "templates/package/vitest.unit.config.ts.hbs",
+      },
+    ],
+  })
+
+  plop.setGenerator("tool", {
+    description: "Generate an AI SDK-aligned product tool in an existing package",
+    prompts: [
+      {
+        type: "input",
+        name: "packageName",
+        message: "What package owns this tool? You can omit the @repo/ or packages/ prefix.",
+      },
+      {
+        type: "input",
+        name: "toolId",
+        message: "What is the durable tool id? Use dot notation, e.g. documents.parse.",
+      },
+      {
+        type: "input",
+        name: "fileName",
+        message: "What file name should be used? Leave blank to derive from the tool id.",
+      },
+      {
+        type: "input",
+        name: "description",
+        message: "What should the AI SDK tool description say?",
+      },
+      {
+        type: "input",
+        name: "needsApproval",
+        message: "Should this tool require approval by default? Use true or false.",
+        default: "false",
+      },
+    ],
+    actions: [
+      (answers) => {
+        if (!("packageName" in answers) || typeof answers.packageName !== "string") {
+          throw new Error("Package name is required.")
+        }
+
+        if (!("toolId" in answers) || typeof answers.toolId !== "string") {
+          throw new Error("Tool id is required.")
+        }
+
+        const packageName = normalizeDashedName(answers.packageName, ["@repo/", "packages/"])
+        const toolId = normalizeToolId(answers.toolId)
+        const defaultFileName = deriveToolFileName(toolId)
+        const rawFileName =
+          "fileName" in answers && typeof answers.fileName === "string" ? answers.fileName : ""
+        const fileName = normalizeOptionalDashedName(rawFileName, defaultFileName)
+        const packageDirectory = `packages/${packageName}`
+        const toolPath = `${packageDirectory}/src/tools/${fileName}.ts`
+        const testPath = `${packageDirectory}/src/tools/${fileName}.unit.test.ts`
+        const description =
+          "description" in answers && typeof answers.description === "string"
+            ? stripArgPrefix(answers.description)
+            : ""
+        const toolDescription =
+          description || `TODO: Describe the ${toSentenceCase(fileName)} tool.`
+        const needsApproval = parseBooleanAnswer(answers.needsApproval)
+
+        if (packageName === "tools") {
+          throw new Error(
+            "Product tools must be generated in their owning package, not packages/tools."
+          )
+        }
+
+        if (!existsSync(`${packageDirectory}/package.json`)) {
+          throw new Error(`Package ${packageDirectory} does not exist.`)
+        }
+
+        if (!existsSync(`${packageDirectory}/src/index.ts`)) {
+          throw new Error(
+            `Package ${packageDirectory} must expose src/index.ts before adding tools.`
+          )
+        }
+
+        if (existsSync(toolPath) || existsSync(testPath)) {
+          throw new Error(`Tool ${fileName} already exists in ${packageDirectory}/src/tools.`)
+        }
+
+        answers.packageName = packageName
+        answers.toolId = toolId
+        answers.toolName = deriveToolName(toolId)
+        answers.fileName = fileName
+        answers.toolCamelName = toCamelCase(fileName)
+        answers.toolPascalName = toPascalCase(fileName)
+        answers.toolTitleName = toTitleCase(fileName)
+        answers.toolDescription = toolDescription
+        answers.toolDescriptionLiteral = toTypeScriptStringLiteral(toolDescription)
+        answers.toolIdLiteral = toTypeScriptStringLiteral(toolId)
+        answers.toolNameLiteral = toTypeScriptStringLiteral(deriveToolName(toolId))
+        answers.permissionResourceLiteral = toTypeScriptStringLiteral(packageName)
+        answers.needsApprovalLiteral = needsApproval ? "true" : "false"
+        answers.permissionResource = packageName
+
+        return `Configured ${toolId} in ${packageDirectory}`
+      },
+      (answers) => {
+        const packageJsonPath = `packages/${answers.packageName}/package.json`
+        const packageJson = readWorkspacePackageJson(packageJsonPath)
+
+        addDependency(packageJson, "dependencies", "@repo/tools", "workspace:*")
+        addDependency(packageJson, "dependencies", "effect", "4.0.0-beta.69")
+        addDependency(packageJson, "dependencies", "zod", "^4.4.3")
+        addDependency(packageJson, "devDependencies", "@effect/vitest", "4.0.0-beta.69")
+
+        writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`)
+
+        return `Updated @repo/${answers.packageName} tool dependencies`
+      },
+      {
+        type: "add",
+        path: "packages/{{ packageName }}/src/tools/{{ fileName }}.ts",
+        templateFile: "templates/tool/tool.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/{{ packageName }}/src/tools/{{ fileName }}.unit.test.ts",
+        templateFile: "templates/tool/tool.unit.test.ts.hbs",
+      },
+      (answers) => {
+        appendExport(
+          `packages/${answers.packageName}/src/tools/index.ts`,
+          'export * from "./{{ fileName }}.js"'.replace("{{ fileName }}", `${answers.fileName}`)
+        )
+
+        return `Updated @repo/${answers.packageName} tools index`
+      },
+      (answers) => {
+        appendExport(
+          `packages/${answers.packageName}/src/index.ts`,
+          'export * from "./tools/index.js"'
+        )
+
+        return `Exported @repo/${answers.packageName} tools`
       },
     ],
   })

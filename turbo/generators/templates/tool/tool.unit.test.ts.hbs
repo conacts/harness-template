@@ -1,0 +1,82 @@
+import { assert, describe, it } from "@effect/vitest"
+import { toAiSdkTool } from "@repo/tools/ai-sdk"
+import { describeTool, executeToolEffect, type ToolExecutionContext } from "@repo/tools"
+import { Effect } from "effect"
+
+import { {{ toolCamelName }}Tool } from "./{{ fileName }}.js"
+
+const toolContext = {
+  organizationId: "org_tool_test",
+  actor: {
+    type: "system",
+    id: "system_tool_test",
+  },
+} satisfies ToolExecutionContext
+
+const toolExecutionOptions = {
+  messages: [],
+  toolCallId: "tool_call_test",
+}
+
+describe("{{ toolCamelName }}Tool", () => {
+  it.effect("exposes a stable tool descriptor", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(describeTool({{ toolCamelName }}Tool), {
+        description: {{{ toolDescriptionLiteral }}},
+        id: {{{ toolIdLiteral }}},
+        needsApproval: {{ needsApprovalLiteral }},
+        requiredPermissions: [
+          {
+            resource: {{{ permissionResourceLiteral }}},
+            permissions: ["use"],
+          },
+        ],
+        strict: true,
+        toolName: {{{ toolNameLiteral }}},
+      })
+    })
+  )
+
+  it.effect("validates input and output during direct Effect execution", () =>
+    Effect.gen(function* () {
+      const output = yield* executeToolEffect({{ toolCamelName }}Tool, {
+        context: toolContext,
+        input: {
+          value: "tool-input",
+        },
+      })
+
+      assert.deepStrictEqual(output, {
+        value: "tool-input",
+      })
+    })
+  )
+
+  it.effect("adapts to an executable AI SDK tool", () =>
+    Effect.gen(function* () {
+      const aiTool = toAiSdkTool({{ toolCamelName }}Tool, {
+        getExecutionContext: () => toolContext,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+      assert.strictEqual(aiTool.strict, true)
+      assert.strictEqual(aiTool.needsApproval, {{ needsApprovalLiteral }})
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            {
+              value: "ai-sdk-input",
+            },
+            toolExecutionOptions
+          )
+        )
+      )
+
+      assert.deepStrictEqual(output, {
+        value: "ai-sdk-input",
+      })
+    })
+  )
+})

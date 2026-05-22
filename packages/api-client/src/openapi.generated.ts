@@ -206,6 +206,195 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/conversations": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List conversations for the API key organization. */
+    get: operations["listConversations"]
+    put?: never
+    /** Create an AI conversation in the API key organization. */
+    post: operations["createConversation"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get a conversation by ID. */
+    get: operations["getConversation"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/archive": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Archive a conversation. */
+    post: operations["archiveConversation"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/participants": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Add a participant to a conversation. */
+    post: operations["addConversationParticipant"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/messages": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List messages in transcript order. */
+    get: operations["listConversationMessages"]
+    put?: never
+    /** Post an immutable message to a conversation. */
+    post: operations["postConversationMessage"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/attachments": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Attach a resource to a conversation message. */
+    post: operations["attachConversationResource"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/citations": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Record a citation for a conversation message. */
+    post: operations["recordConversationCitation"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/streams": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Start a mutable conversation stream. */
+    post: operations["startConversationStream"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/streams/{streamId}/complete": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Complete a conversation stream with an immutable assistant message. */
+    post: operations["completeConversationStream"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/streams/{streamId}/fail": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fail a conversation stream. */
+    post: operations["failConversationStream"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/conversations/{conversationId}/streams/{streamId}/cancel": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Cancel a conversation stream. */
+    post: operations["cancelConversationStream"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -275,6 +464,14 @@ export interface components {
       | "AI_PROVIDER_FAILED"
       | "AI_REPOSITORY_FAILED"
       | "AI_VALIDATION_FAILED"
+      | "CHAT_AUDIT_FAILED"
+      | "CHAT_CONFIGURATION_FAILED"
+      | "CHAT_INVALID_STATE"
+      | "CHAT_ORGANIZATION_REQUIRED"
+      | "CHAT_REPOSITORY_FAILED"
+      | "CHAT_RESOURCE_NOT_FOUND"
+      | "CHAT_SDK_FAILED"
+      | "CHAT_VALIDATION_FAILED"
       | "CRON_SECRET_MISSING"
       | "CRON_UNAUTHORIZED"
       | "CRON_WORKFLOW_START_FAILED"
@@ -702,6 +899,423 @@ export interface components {
       requestId?: string | null
       /** @example workspace_123 */
       workspaceId?: string | null
+    }
+    Conversation: {
+      /**
+       * Format: date-time
+       * @example null
+       */
+      archivedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      createdByActor: components["schemas"]["ConversationActor"]
+      /** @example null */
+      forkedFromConversationId: string | null
+      /** @example conv_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example user
+       * @enum {string}
+       */
+      origin: "user" | "agent" | "workflow" | "system"
+      /** @example user_123 */
+      ownerUserId: string
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "active" | "archived"
+      /** @example Questionnaire intake */
+      title: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /**
+       * @example private
+       * @enum {string}
+       */
+      visibility: "private" | "organization"
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    ConversationActor: {
+      /** @example key_123 */
+      id: string | null
+      /**
+       * @example api_key
+       * @enum {string}
+       */
+      type: "user" | "api_key" | "agent" | "system" | "workflow"
+    }
+    CreateConversationRequest: {
+      /** @example null */
+      forkedFromConversationId?: string | null
+      /**
+       * @example user
+       * @enum {string}
+       */
+      origin?: "user" | "agent" | "workflow" | "system"
+      /** @example user_123 */
+      ownerUserId: string
+      /** @example Questionnaire intake */
+      title: string
+      /**
+       * @example private
+       * @enum {string}
+       */
+      visibility?: "private" | "organization"
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    ConversationListResponse: {
+      conversations: components["schemas"]["Conversation"][]
+      /** @example 1 */
+      total: number
+    }
+    ConversationParticipant: {
+      /** @example agent_profile_123 */
+      agentProfileId: string | null
+      /** @example conv_123 */
+      conversationId: string
+      /** @example Review assistant */
+      displayName: string | null
+      /** @example convpart_123 */
+      id: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      joinedAt: string
+      /**
+       * Format: date-time
+       * @example null
+       */
+      leftAt: string | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example user
+       * @enum {string}
+       */
+      participantType: "user" | "assistant" | "agent" | "system"
+      /** @example user_123 */
+      userId: string | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    AddConversationParticipantRequest: {
+      /** @example agent_profile_123 */
+      agentProfileId?: string | null
+      /** @example Review assistant */
+      displayName?: string | null
+      /**
+       * @example user
+       * @enum {string}
+       */
+      participantType: "user" | "assistant" | "agent" | "system"
+      /** @example user_123 */
+      userId?: string | null
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    ConversationMessage: {
+      /** @example null */
+      agentRunId: string | null
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /** @example conv_123 */
+      conversationId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      createdByActor: components["schemas"]["ConversationActor"]
+      /** @example convmsg_123 */
+      id: string
+      /**
+       * @example {
+       *       "channel": "api"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example [
+       *       {
+       *         "text": "Summarize this document.",
+       *         "type": "text"
+       *       }
+       *     ]
+       */
+      parts: ({
+        /** @example text */
+        type: string
+      } & {
+        [key: string]: unknown
+      })[]
+      /**
+       * @example user
+       * @enum {string}
+       */
+      role: "user" | "assistant" | "system" | "agent" | "tool"
+      /**
+       * @example human
+       * @enum {string}
+       */
+      source: "human" | "ai" | "agent" | "system" | "tool"
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    PostConversationMessageRequest: {
+      /** @example null */
+      agentRunId?: string | null
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /**
+       * @example {
+       *       "channel": "api"
+       *     }
+       */
+      metadata?: {
+        [key: string]: unknown
+      } | null
+      /**
+       * @example [
+       *       {
+       *         "text": "Summarize this document.",
+       *         "type": "text"
+       *       }
+       *     ]
+       */
+      parts: ({
+        /** @example text */
+        type: string
+      } & {
+        [key: string]: unknown
+      })[]
+      /**
+       * @example user
+       * @enum {string}
+       */
+      role: "user" | "assistant" | "system" | "agent" | "tool"
+      /**
+       * @example human
+       * @enum {string}
+       */
+      source: "human" | "ai" | "agent" | "system" | "tool"
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    ConversationMessageListResponse: {
+      messages: components["schemas"]["ConversationMessage"][]
+      /** @example 1 */
+      total: number
+    }
+    ConversationAttachment: {
+      /** @example conv_123 */
+      conversationId: string
+      /** @example convmsg_123 */
+      conversationMessageId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example convatt_123 */
+      id: string
+      /** @example Policy */
+      label: string | null
+      /**
+       * @example {
+       *       "source": "upload"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example doc_123 */
+      resourceId: string
+      /** @example document */
+      resourceType: string
+      /** @example stobj_123 */
+      storageObjectId: string | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    AttachConversationResourceRequest: {
+      /** @example convmsg_123 */
+      conversationMessageId: string
+      /** @example Policy */
+      label?: string | null
+      /**
+       * @example {
+       *       "source": "upload"
+       *     }
+       */
+      metadata?: {
+        [key: string]: unknown
+      } | null
+      /** @example doc_123 */
+      resourceId: string
+      /** @example document */
+      resourceType: string
+      /** @example stobj_123 */
+      storageObjectId?: string | null
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    ConversationCitation: {
+      /** @example conv_123 */
+      conversationId: string
+      /** @example convmsg_123 */
+      conversationMessageId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example docchunk_123 */
+      documentChunkId: string | null
+      /** @example doc_123 */
+      documentId: string | null
+      /** @example docspan_123 */
+      documentSourceSpanId: string | null
+      /** @example convcite_123 */
+      id: string
+      /**
+       * @example {
+       *       "confidence": "high"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example 0 */
+      partIndex: number | null
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      quoteHash: string | null
+      /** @example docchunk_123 */
+      resourceId: string
+      /** @example document_chunk */
+      resourceType: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    RecordConversationCitationRequest: {
+      /** @example convmsg_123 */
+      conversationMessageId: string
+      /** @example docchunk_123 */
+      documentChunkId?: string | null
+      /** @example doc_123 */
+      documentId?: string | null
+      /** @example docspan_123 */
+      documentSourceSpanId?: string | null
+      /**
+       * @example {
+       *       "confidence": "high"
+       *     }
+       */
+      metadata?: {
+        [key: string]: unknown
+      } | null
+      /** @example 0 */
+      partIndex?: number | null
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      quoteHash?: string | null
+      /** @example docchunk_123 */
+      resourceId: string
+      /** @example document_chunk */
+      resourceType: string
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    ConversationStream: {
+      /** @example agent_run_123 */
+      agentRunId: string | null
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt: string | null
+      /** @example conv_123 */
+      conversationId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example convstream_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example convmsg_123 */
+      responseMessageId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example streaming
+       * @enum {string}
+       */
+      status: "pending" | "streaming" | "completed" | "failed" | "canceled"
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    StartConversationStreamRequest: {
+      /** @example agent_run_123 */
+      agentRunId?: string | null
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    CompleteConversationStreamRequest: {
+      /** @example convmsg_123 */
+      responseMessageId: string
+    }
+    FailConversationStreamRequest: {
+      /** @example provider_error */
+      errorCode?: string | null
+      /** @example Provider failed. */
+      errorMessage: string
     }
   }
   responses: never
@@ -1440,6 +2054,941 @@ export interface operations {
       }
       /** @description The AI provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listConversations: {
+    parameters: {
+      query?: {
+        limit?: number
+        ownerUserId?: string
+        status?: "active" | "archived"
+        visibility?: "private" | "organization"
+        workspaceId?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Conversations for the API key organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationListResponse"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createConversation: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateConversationRequest"]
+      }
+    }
+    responses: {
+      /** @description The created conversation. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Conversation"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getConversation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested conversation. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Conversation"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  archiveConversation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The archived conversation. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Conversation"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  addConversationParticipant: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddConversationParticipantRequest"]
+      }
+    }
+    responses: {
+      /** @description The added conversation participant. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationParticipant"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listConversationMessages: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Messages for the requested conversation. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationMessageListResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  postConversationMessage: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PostConversationMessageRequest"]
+      }
+    }
+    responses: {
+      /** @description The posted conversation message. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationMessage"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  attachConversationResource: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AttachConversationResourceRequest"]
+      }
+    }
+    responses: {
+      /** @description The attached conversation resource. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationAttachment"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  recordConversationCitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordConversationCitationRequest"]
+      }
+    }
+    responses: {
+      /** @description The recorded message citation. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationCitation"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  startConversationStream: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartConversationStreamRequest"]
+      }
+    }
+    responses: {
+      /** @description The started conversation stream. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationStream"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  completeConversationStream: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+        streamId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompleteConversationStreamRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed conversation stream. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationStream"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  failConversationStream: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+        streamId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FailConversationStreamRequest"]
+      }
+    }
+    responses: {
+      /** @description The failed conversation stream. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationStream"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  cancelConversationStream: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversationId: string
+        streamId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The canceled conversation stream. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConversationStream"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped conversations. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested conversation transition conflicts with current conversation state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The conversation operation failed unexpectedly. */
+      500: {
         headers: {
           [name: string]: unknown
         }
