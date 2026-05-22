@@ -1,0 +1,73 @@
+import { createAuditService, type AuditService } from "@repo/audit"
+import { Context, Effect, Layer } from "effect"
+
+import { {{ pascalName }}RepositoryError } from "./errors.js"
+import type { {{ pascalName }}Repository } from "./repository.js"
+import { createMemory{{ pascalName }}Repository } from "./repository.js"
+
+export type {{ pascalName }}RepositoryResolver = () =>
+  | Promise<{{ pascalName }}Repository>
+  | {{ pascalName }}Repository
+
+export type Create{{ pascalName }}RepositoryProviderLayerOptions = {
+  readonly getRepository?: {{ pascalName }}RepositoryResolver
+}
+
+export type Create{{ pascalName }}AuditLayerOptions = {
+  readonly audit?: AuditService
+}
+
+export type Create{{ pascalName }}DependenciesLayerOptions =
+  Create{{ pascalName }}AuditLayerOptions & Create{{ pascalName }}RepositoryProviderLayerOptions
+
+export class {{ pascalName }}RepositoryProvider extends Context.Service<
+  {{ pascalName }}RepositoryProvider,
+  {
+    readonly getRepositoryEffect: () => Effect.Effect<
+      {{ pascalName }}Repository,
+      {{ pascalName }}RepositoryError
+    >
+  }
+>()("{{ name }}.repositoryProvider") {}
+
+export class {{ pascalName }}AuditService extends Context.Service<
+  {{ pascalName }}AuditService,
+  AuditService
+>()("{{ name }}.audit") {}
+
+export function create{{ pascalName }}RepositoryProviderLayer(
+  options: Create{{ pascalName }}RepositoryProviderLayerOptions = {}
+) {
+  const getRepository = options.getRepository
+  const memoryRepository = createMemory{{ pascalName }}Repository()
+
+  return Layer.succeed({{ pascalName }}RepositoryProvider)({
+    getRepositoryEffect: Effect.fn("{{ name }}.dependencies.resolveRepository")(function* () {
+      if (!getRepository) {
+        return memoryRepository
+      }
+
+      return yield* Effect.tryPromise({
+        try: () => Promise.resolve(getRepository()),
+        catch: (cause) =>
+          new {{ pascalName }}RepositoryError({
+            cause,
+            operation: "resolve{{ pascalName }}Repository",
+          }),
+      })
+    }),
+  })
+}
+
+function create{{ pascalName }}AuditLayer(options: Create{{ pascalName }}AuditLayerOptions = {}) {
+  return Layer.succeed({{ pascalName }}AuditService)(options.audit ?? createAuditService())
+}
+
+export function create{{ pascalName }}DependenciesLayer(
+  options: Create{{ pascalName }}DependenciesLayerOptions = {}
+) {
+  return Layer.mergeAll(
+    create{{ pascalName }}RepositoryProviderLayer(options),
+    create{{ pascalName }}AuditLayer(options)
+  )
+}

@@ -1,0 +1,39 @@
+import type { AuditService } from "@repo/audit"
+import { Effect } from "effect"
+
+import type { {{ pascalName }}ActorContext } from "../actors.js"
+import { {{ pascalName }}AuditRecordError } from "../errors.js"
+import { {{ camelName }}ResourceType } from "../{{ name }}.js"
+import type { {{ pascalName }}Record } from "../repository.js"
+import { {{ camelName }}AuditActions } from "./actions.js"
+
+export function record{{ pascalName }}CreatedAuditEffect(
+  auditService: AuditService,
+  input: {
+    readonly actor: {{ pascalName }}ActorContext
+    readonly record: {{ pascalName }}Record
+  }
+) {
+  return auditService
+    .recordAuditEventEffect({
+      action: {{ camelName }}AuditActions.created,
+      actor: {
+        id: input.actor.actorId,
+        type: input.actor.actorType,
+      },
+      message: "{{ titleName }} record created.",
+      metadata: {
+        actorConfigId: input.actor.configId,
+        actorEnvironment: input.actor.environment,
+        slug: input.record.slug,
+        workspaceId: input.record.workspaceId,
+      },
+      organizationId: input.record.organizationId,
+      outcome: "success",
+      resource: {
+        id: input.record.id,
+        type: {{ camelName }}ResourceType,
+      },
+    })
+    .pipe(Effect.mapError((cause) => new {{ pascalName }}AuditRecordError({ cause })))
+}

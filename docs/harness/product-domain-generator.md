@@ -1,0 +1,288 @@
+# Product Domain Generator
+
+The product-domain generator is the high-level generator for a new product
+slice. It sits above the existing package, API module, workflow module, and
+tool generators. Its job is to create the rails for a product domain without
+pretending to understand the product's business logic.
+
+Use it when a domain is expected to own product behavior across multiple
+boundaries:
+
+```txt
+package service
+  -> API adapter
+  -> audit vocabulary
+  -> tool placeholders
+  -> journey/e2e path
+  -> product docs
+  -> database/migration checklist
+```
+
+Do not use it for tiny route additions, provider-only plumbing, or one-off test
+fixtures. Use the smaller generators for those changes.
+
+## Goal
+
+The generator should make the correct structure obvious before an agent or
+developer writes domain-specific code. It should create a compiling, boring,
+opinionated starter slice that teaches the repo standard:
+
+- durable behavior belongs in an owning `packages/<domain>` workspace;
+- HTTP behavior belongs in a thin `packages/api/src/modules/<domain>` adapter;
+- cross-package proof belongs in `packages/journeys`;
+- product docs belong in `docs/products/<domain>`;
+- audit, tools, queues, and workflows are explicit capability folders, not
+  hidden side effects;
+- database work is deliberate and reviewed instead of guessed by a generator.
+
+The generator should not invent business rules, table designs, permissions, or
+provider behavior.
+
+## Command Surface
+
+Primary interactive command:
+
+```sh
+pnpm gen product-domain
+```
+
+Primary non-interactive command:
+
+```sh
+pnpm gen product-domain --args name=sec1
+```
+
+The first version should require only `name`. The name should follow the same
+normalization rules as other generators: lowercase letters, numbers, and single
+dashes.
+
+Later versions may accept optional arguments:
+
+```sh
+pnpm gen product-domain --args name=sec1,route=questionnaires,withTools=true,withJourney=true
+```
+
+Optional arguments must never create non-compiling code. If a capability cannot
+be generated safely, generate documentation and TODO rails instead.
+
+## Generated Shape
+
+For `name=sec1`, the starter shape should look like this:
+
+```txt
+packages/sec1/
+  AGENTS.md
+  README.md
+  package.json
+  src/index.ts
+  src/actors.ts
+  src/errors.ts
+  src/service.ts
+  src/repository.ts
+  src/dependencies.ts
+  src/service.unit.test.ts
+  src/audit/actions.ts
+  src/audit/index.ts
+  src/audit/recorders.ts
+  src/testing/index.ts
+  src/testing/records.ts
+  src/testing/repository.ts
+  tsconfig.json
+  tsconfig.build.json
+  vitest.config.ts
+  vitest.unit.config.ts
+  vitest.int.config.ts
+
+packages/api/src/modules/sec1/
+  AGENTS.md
+  index.ts
+  schemas.ts
+  route-errors.ts
+  routes.ts
+  routes.unit.test.ts
+
+packages/journeys/src/journeys/sec1.e2e.test.ts
+packages/journeys/src/steps/sec1.ts
+
+docs/products/sec1/
+  blueprint.md
+  scenarios.md
+  database.md
+  flows.md
+```
+
+The generated package should follow the same broad structure as the workspaces
+package: Effect-backed service, typed errors, repository boundary, package-local
+audit helpers, package-local testing helpers, local README, and local
+`AGENTS.md`.
+
+The generated API module should be adapter-only: parse input, attach auth
+context, call the package service, map typed failures, and serialize output. It
+should not duplicate package persistence or business rules.
+
+The generated journey should prove one API-visible path through the running API
+and verify at least one durable side effect. The side-effect check may use
+direct database access only when no API visibility exists yet, matching the
+journeys package contract.
+
+## Default Generated Flow
+
+The first generated flow should be intentionally small:
+
+```mermaid
+flowchart TD
+  A["Journey fixture creates organization admin and workspace"] --> B["Journey calls product API"]
+  B --> C["API route parses request and attaches auth context"]
+  C --> D["Product package service runs use case"]
+  D --> E["Repository records product state or starter in-memory state"]
+  D --> F["Audit helper records product lifecycle event"]
+  E --> G["API route returns response"]
+  F --> H["Journey verifies audit side effect"]
+```
+
+The generated service can be a starter lifecycle such as `create<Domain>Record`
+or `record<Domain>Event`. The name is less important than the shape: package
+service first, API adapter second, journey proof third.
+
+## Capabilities
+
+The generator should create capability folders only when they contain real
+starter behavior.
+
+### Audit
+
+Product domains should get package-local audit scaffolding by default:
+
+```txt
+packages/<domain>/src/audit/actions.ts
+packages/<domain>/src/audit/index.ts
+```
+
+The starter service should emit one product-visible audit action and fail
+loudly if audit recording fails. This keeps audit as a product contract instead
+of optional logging.
+
+### Tools
+
+The generator may optionally create one product-owned AI SDK tool starter:
+
+```txt
+packages/<domain>/src/tools/example.ts
+packages/<domain>/src/tools/example.unit.test.ts
+```
+
+The tool should import the `@repo/tools` primitive and remain co-located with
+the product package. It should not be registered globally or wired into agents
+automatically.
+
+### Queues
+
+Do not generate `src/queues/` by default. Add queue scaffolding only when the
+domain owns an asynchronous topic or handler from day one.
+
+### Workflows
+
+Do not generate workflow modules by default. If a product domain needs durable
+long-running work, use `pnpm gen workflow-module` after the domain service has a
+real operation for the workflow to call.
+
+## Database Strategy
+
+The product-domain generator should not create live Drizzle schema or
+migrations in its first version. Database shape is too domain-specific, and a
+wrong generated schema spreads quickly.
+
+Instead, generate `docs/products/<domain>/database.md` with a concrete
+checklist:
+
+```txt
+- Add Drizzle schema in packages/db/src/schema/<domain>.ts.
+- Export the schema from packages/db/src/schema/index.ts.
+- Add relations in packages/db/src/schema/relations.ts if needed.
+- Add testing builder and factory helpers in packages/db/src/testing.
+- Add cleanup support for journey/e2e resources.
+- Generate and review a Drizzle migration.
+- Replace starter repository behavior with a DB-backed repository.
+- Add repository integration tests.
+```
+
+If a later generator version creates DB files, it must also generate cleanup,
+testing builders, repository integration tests, and migrations, or it should not
+create the DB files at all.
+
+## Files It May Modify
+
+The generator may safely modify these files:
+
+- `packages/api/src/app.ts` to mount the API module;
+- `packages/api/src/index.ts` to export the API module;
+- `packages/api/src/errors.ts` when new API wire error codes are needed;
+- `packages/journeys/src/steps/index.ts` to export product journey steps;
+- root or workspace manifests when needed for scripts or dependencies.
+
+The generator should avoid modifying these files until a later deliberate DB
+slice:
+
+- `packages/db/src/schema/index.ts`;
+- `packages/db/src/schema/relations.ts`;
+- `packages/db/migrations/*`;
+- app runtime shells beyond the existing API module mount path.
+
+## Generated Docs
+
+Each product domain should get product-local docs:
+
+```txt
+docs/products/<domain>/blueprint.md
+docs/products/<domain>/scenarios.md
+docs/products/<domain>/database.md
+docs/products/<domain>/flows.md
+```
+
+`blueprint.md` should define the domain boundary, owned lifecycle, package/API
+responsibilities, and what is intentionally out of scope.
+
+`scenarios.md` should define the first e2e journey and any future journeys the
+domain expects.
+
+`database.md` should hold the migration checklist until real schema work lands.
+
+`flows.md` should contain Mermaid diagrams only when they clarify real package,
+API, audit, queue, workflow, provider, or state-transition boundaries.
+
+## Validation
+
+After adding or changing this generator, run:
+
+```sh
+pnpm gen product-domain --args name=sample-domain
+pnpm install
+pnpm format
+pnpm workspace:check
+pnpm --filter @repo/sample-domain typecheck
+pnpm --filter @repo/sample-domain test:unit
+pnpm --filter @repo/api typecheck
+pnpm --filter @repo/api test:unit
+pnpm --filter @repo/journeys typecheck
+pnpm --filter @repo/journeys test:e2e
+pnpm verify
+```
+
+Then remove the generated `sample-domain` files before committing the generator
+change unless the sample is intentionally being added as a real product domain.
+
+## Success Criteria
+
+A generated product domain is successful when it:
+
+- compiles immediately;
+- has package-local unit tests;
+- has a mounted API adapter;
+- has a journey stub that proves the running API path;
+- emits one fail-loud audit event from the package service;
+- documents the database work that remains;
+- keeps generated code boring enough for an agent to replace safely;
+- follows the same package/API split as the workspaces standard.
+
+The generator should bias toward explicit TODO rails over fake completeness.
+The point is to prevent structure drift, not to ship a pretend product.

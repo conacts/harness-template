@@ -1,0 +1,71 @@
+import { Schema } from "effect"
+
+export class {{ pascalName }}AuditRecordError extends Schema.TaggedErrorClass<{{ pascalName }}AuditRecordError>()(
+  "{{ pascalName }}AuditRecordError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "{{ titleName }} audit event recording failed.",
+    })
+  }
+}
+
+export class {{ pascalName }}OrganizationForbiddenError extends Schema.TaggedErrorClass<{{ pascalName }}OrganizationForbiddenError>()(
+  "{{ pascalName }}OrganizationForbiddenError",
+  {
+    actorOrganizationId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    organizationId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly actorOrganizationId: string | null
+    readonly organizationId: string
+  }) {
+    super({
+      ...args,
+      message:
+        "{{ titleName }} operations require an organization-scoped actor for the requested organization.",
+    })
+  }
+}
+
+export class {{ pascalName }}OrganizationRequiredError extends Schema.TaggedErrorClass<{{ pascalName }}OrganizationRequiredError>()(
+  "{{ pascalName }}OrganizationRequiredError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({
+      message: "{{ titleName }} operations require an organization-scoped actor.",
+    })
+  }
+}
+
+export class {{ pascalName }}RepositoryError extends Schema.TaggedErrorClass<{{ pascalName }}RepositoryError>()(
+  "{{ pascalName }}RepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `{{ titleName }} repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export type {{ pascalName }}ServiceError =
+  | {{ pascalName }}AuditRecordError
+  | {{ pascalName }}OrganizationForbiddenError
+  | {{ pascalName }}OrganizationRequiredError
+  | {{ pascalName }}RepositoryError

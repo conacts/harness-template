@@ -1,0 +1,94 @@
+import { z } from "@hono/zod-openapi"
+
+export const {{ camelName }}SlugSchema = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .openapi({
+    example: "{{ name }}",
+  })
+
+export const {{ camelName }}ResponseSchema = z
+  .object({
+    createdAt: z.iso.datetime().openapi({
+      example: "2026-05-20T00:00:00.000Z",
+    }),
+    description: z.string().nullable().openapi({
+      example: "{{ titleName }} description.",
+    }),
+    id: z.string().openapi({
+      example: "{{ idPrefix }}_123",
+    }),
+    name: z.string().openapi({
+      example: "{{ titleName }}",
+    }),
+    organizationId: z.string().openapi({
+      example: "org_123",
+    }),
+    slug: {{ camelName }}SlugSchema,
+    updatedAt: z.iso.datetime().openapi({
+      example: "2026-05-20T00:00:00.000Z",
+    }),
+    workspaceId: z.string().nullable().openapi({
+      example: "workspace_123",
+    }),
+  })
+  .openapi("{{ pascalName }}Record")
+
+export const {{ camelName }}ListResponseSchema = z
+  .object({
+    records: z.array({{ camelName }}ResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("{{ pascalName }}ListResponse")
+
+export const create{{ pascalName }}RequestSchema = z
+  .object({
+    description: z.string().nullable().optional().openapi({
+      example: "{{ titleName }} description.",
+    }),
+    name: z.string().min(1).max(120).openapi({
+      example: "{{ titleName }}",
+    }),
+    organizationId: z.string().min(1).openapi({
+      example: "org_123",
+    }),
+    slug: {{ camelName }}SlugSchema,
+    workspaceId: z.string().min(1).nullable().optional().openapi({
+      example: "workspace_123",
+    }),
+  })
+  .openapi("Create{{ pascalName }}Request")
+
+export const {{ camelName }}ListQuerySchema = z.object({
+  organizationId: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({
+      example: "org_123",
+      param: {
+        in: "query",
+        name: "organizationId",
+      },
+    }),
+  workspaceId: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({
+      example: "workspace_123",
+      param: {
+        in: "query",
+        name: "workspaceId",
+      },
+    }),
+})
+
+export type Create{{ pascalName }}Request = z.infer<typeof create{{ pascalName }}RequestSchema>
+export type {{ pascalName }}ListQuery = z.infer<typeof {{ camelName }}ListQuerySchema>
+export type {{ pascalName }}ListResponse = z.infer<typeof {{ camelName }}ListResponseSchema>
+export type {{ pascalName }}Response = z.infer<typeof {{ camelName }}ResponseSchema>

@@ -145,6 +145,13 @@ the product actions happen through the public API, while harness-managed DB
 access is reserved for fixture setup, cleanup, and durable side-effect checks
 such as audit history.
 
+The product-domain generator creates a starter journey for every generated
+domain. Keep that journey as the first cross-package proof path, then expand it
+only when the domain owns real lifecycle behavior. Product-domain journeys
+should keep API calls public, keep reusable calls in `packages/journeys/src/steps`,
+and verify audit events or other durable side effects that prove the package
+service actually ran.
+
 Run API e2e tests with the root command:
 
 ```bash

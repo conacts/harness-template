@@ -1,0 +1,178 @@
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+import {
+  create{{ pascalName }}Service,
+  type List{{ pascalName }}Result,
+  type {{ pascalName }}ActorContext,
+  type {{ pascalName }}Record,
+  type {{ pascalName }}Service,
+} from "@repo/{{ name }}"
+import type { ApiActorContext } from "@repo/auth"
+
+import {
+  type ApiAuthVariables,
+  type ApiKeyVerifier,
+  getApiActor,
+  requireApiKey,
+} from "../../middleware/api-key-auth.js"
+import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonContentType, jsonResponse } from "../../openapi.js"
+import { errorResponseSchema } from "../../schemas.js"
+
+import { run{{ pascalName }}RouteEffect } from "./route-errors.js"
+import {
+  create{{ pascalName }}RequestSchema,
+  {{ camelName }}ListQuerySchema,
+  {{ camelName }}ListResponseSchema,
+  {{ camelName }}ResponseSchema,
+  type {{ pascalName }}ListResponse,
+  type {{ pascalName }}Response,
+} from "./schemas.js"
+
+type Create{{ pascalName }}RoutesOptions = {
+  readonly service?: {{ pascalName }}Service
+  readonly verifyApiKey: ApiKeyVerifier
+}
+
+const apiKeySecurity = [
+  {
+    ApiKeyAuth: [],
+  },
+]
+const read{{ pascalName }}Permissions = {
+  organization: ["read"],
+}
+const write{{ pascalName }}Permissions = {
+  organization: ["write"],
+}
+
+const missingApiKeyResponse = jsonResponse(
+  "The request is missing a valid API key.",
+  errorResponseSchema
+)
+const invalidBodyResponse = jsonResponse("The request body is invalid.", errorResponseSchema)
+
+function forbiddenResponse(description: string) {
+  return jsonResponse(description, errorResponseSchema)
+}
+
+const list{{ pascalName }}Route = createRoute({
+  method: "get",
+  operationId: "list{{ pascalName }}Records",
+  path: "/",
+  request: {
+    query: {{ camelName }}ListQuerySchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "{{ titleName }} records for the current organization.",
+      {{ camelName }}ListResponseSchema
+    ),
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot access the requested organization."),
+  },
+  security: apiKeySecurity,
+  summary: "List {{ titleName }} records for an organization.",
+  tags: ["{{ titleName }}"],
+})
+
+const create{{ pascalName }}Route = createRoute({
+  method: "post",
+  operationId: "create{{ pascalName }}Record",
+  path: "/",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: create{{ pascalName }}RequestSchema,
+        },
+      },
+      required: true,
+    },
+  },
+  responses: {
+    201: jsonResponse("The created {{ titleName }} record.", {{ camelName }}ResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: forbiddenResponse("The API key cannot create {{ titleName }} records."),
+  },
+  security: apiKeySecurity,
+  summary: "Create a {{ titleName }} starter record.",
+  tags: ["{{ titleName }}"],
+})
+
+export function create{{ pascalName }}Routes(options: Create{{ pascalName }}RoutesOptions) {
+  const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
+    defaultHook: validationErrorHook,
+  })
+  const service = options.service ?? create{{ pascalName }}Service()
+
+  app.openapi(
+    {
+      ...list{{ pascalName }}Route,
+      middleware: requireApiKey({
+        permissions: read{{ pascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const query = c.req.valid("query")
+      const result = await run{{ pascalName }}RouteEffect(
+        service.list{{ pascalName }}Effect(create{{ pascalName }}ActorContext(getApiActor(c)), query)
+      )
+
+      return c.json(serialize{{ pascalName }}ListResponse(result), 200)
+    }
+  )
+
+  app.openapi(
+    {
+      ...create{{ pascalName }}Route,
+      middleware: requireApiKey({
+        permissions: write{{ pascalName }}Permissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const body = c.req.valid("json")
+      const record = await run{{ pascalName }}RouteEffect(
+        service.create{{ pascalName }}Effect(create{{ pascalName }}ActorContext(getApiActor(c)), body)
+      )
+
+      return c.json(serialize{{ pascalName }}Response(record), 201)
+    }
+  )
+
+  return app
+}
+
+function create{{ pascalName }}ActorContext(actor: ApiActorContext): {{ pascalName }}ActorContext {
+  return {
+    actorId: actor.apiKeyId,
+    actorType: actor.actorType,
+    configId: actor.configId,
+    environment: actor.environment,
+    organizationId: actor.organizationId,
+  }
+}
+
+function serialize{{ pascalName }}ListResponse(
+  result: List{{ pascalName }}Result
+): {{ pascalName }}ListResponse {
+  return {
+    records: result.records.map(serialize{{ pascalName }}Response),
+    total: result.total,
+  }
+}
+
+function serialize{{ pascalName }}Response(record: {{ pascalName }}Record): {{ pascalName }}Response {
+  return {
+    createdAt: record.createdAt.toISOString(),
+    description: record.description,
+    id: record.id,
+    name: record.name,
+    organizationId: record.organizationId,
+    slug: record.slug,
+    updatedAt: record.updatedAt.toISOString(),
+    workspaceId: record.workspaceId,
+  }
+}

@@ -1,0 +1,20 @@
+# {{ titleName }} Package Rules
+
+`packages/{{ name }}` owns the {{ titleName }} product domain.
+
+## Do
+
+- Keep durable {{ titleName }} behavior in this package.
+- Keep HTTP transport in `packages/api/src/modules/{{ name }}`.
+- Keep cross-package e2e journeys in `packages/journeys`.
+- Keep package-specific audit action names and recorders in `src/audit/`.
+- Keep tests and fixtures in `src/testing/`.
+- Replace the starter repository with a DB-backed repository only when the
+  database checklist in `docs/products/{{ name }}/database.md` is complete.
+
+## Do Not
+
+- Do not put {{ titleName }} business rules in API routes.
+- Do not add provider SDK calls directly to routes.
+- Do not make required audit writes best-effort.
+- Do not treat the starter in-memory repository as durable product storage.

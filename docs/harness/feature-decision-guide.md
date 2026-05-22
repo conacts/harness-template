@@ -141,6 +141,8 @@ product-specific resource above or beside the workspace. Do not blur
 
 Use generators when they encode the current standard:
 
+- `pnpm gen product-domain` for product slices that need package + API +
+  journey + docs rails;
 - `pnpm gen package` for reusable packages that own behavior;
 - `pnpm gen api-module` for app-owned API modules;
 - `pnpm gen workflow-module` for workflow modules;
@@ -149,11 +151,22 @@ Use generators when they encode the current standard:
 Generated packages include a README and local `AGENTS.md`. Generated API
 modules include local `AGENTS.md`. Generators do not create empty `src/audit/`
 or `src/queues/` capability folders; add those folders only with real behavior.
+Generated product domains include audit rails and a journey because those are
+part of the product-domain contract, but they do not create database schema or
+migrations.
 
 If hand-written reference code has moved ahead of generator output, update the
 generator before using it for more work.
 
 ## Decision Outcomes
+
+### Create a Product Domain
+
+Choose this when the feature is a new product slice that should be visible
+across package service, API adapter, audit history, journey/e2e proof, and
+product docs. Start with `pnpm gen product-domain`, then replace the generated
+starter lifecycle with real domain behavior. Do not treat the generated
+in-memory repository as durable storage.
 
 ### Create or Extend a Package
 

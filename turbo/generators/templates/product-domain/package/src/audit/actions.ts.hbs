@@ -1,0 +1,6 @@
+export const {{ camelName }}AuditActions = {
+  created: "{{ name }}.created",
+} satisfies Record<"created", string>
+
+export type {{ pascalName }}AuditAction =
+  (typeof {{ camelName }}AuditActions)[keyof typeof {{ camelName }}AuditActions]

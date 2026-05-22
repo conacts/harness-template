@@ -1,0 +1,27 @@
+# {{ titleName }} Scenarios
+
+## Starter E2E
+
+The generated starter journey proves the minimal product-domain path:
+
+```txt
+create organization admin + workspace fixture
+  -> call POST /{{ name }}
+  -> call GET /{{ name }}
+  -> verify {{ name }}.created audit event
+```
+
+This journey is intentionally small. Expand it only when the domain owns real
+user-visible lifecycle behavior.
+
+## Future Scenario Notes
+
+Add scenarios here before implementing larger product flows. Each scenario
+should name:
+
+- actor and organization/workspace scope;
+- input resources;
+- API or workflow entrypoint;
+- expected package state changes;
+- expected audit events;
+- expected output or export.

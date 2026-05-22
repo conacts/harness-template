@@ -1,0 +1,26 @@
+import type { {{ pascalName }}ServiceEffect, {{ pascalName }}ServiceError } from "@repo/{{ name }}"
+import { Effect } from "effect"
+
+import { runPromiseEffectOrThrow } from "../../effect.js"
+import { ApiError } from "../../errors.js"
+
+export function run{{ pascalName }}RouteEffect<T>(effect: {{ pascalName }}ServiceEffect<T>): Promise<T> {
+  return runPromiseEffectOrThrow(Effect.mapError(effect, to{{ pascalName }}ApiError))
+}
+
+export function to{{ pascalName }}ApiError(error: {{ pascalName }}ServiceError): ApiError {
+  switch (error._tag) {
+    case "{{ pascalName }}AuditRecordError":
+      return new ApiError(500, "{{ constantName }}_AUDIT_RECORD_FAILED", error.message)
+    case "{{ pascalName }}OrganizationForbiddenError":
+      return new ApiError(403, "{{ constantName }}_ORGANIZATION_FORBIDDEN", error.message)
+    case "{{ pascalName }}OrganizationRequiredError":
+      return new ApiError(403, "{{ constantName }}_ORGANIZATION_REQUIRED", error.message)
+    case "{{ pascalName }}RepositoryError":
+      return new ApiError(500, "{{ constantName }}_REPOSITORY_FAILED", error.message)
+  }
+
+  const exhaustive: never = error
+
+  return exhaustive
+}

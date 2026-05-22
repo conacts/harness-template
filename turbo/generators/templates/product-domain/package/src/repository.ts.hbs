@@ -1,0 +1,97 @@
+import { Effect } from "effect"
+
+import { {{ pascalName }}RepositoryError } from "./errors.js"
+
+export type {{ pascalName }}Record = {
+  readonly createdAt: Date
+  readonly description: string | null
+  readonly id: string
+  readonly name: string
+  readonly organizationId: string
+  readonly slug: string
+  readonly updatedAt: Date
+  readonly workspaceId: string | null
+}
+
+export type Create{{ pascalName }}RecordInput = {
+  readonly description?: string | null
+  readonly id: string
+  readonly name: string
+  readonly organizationId: string
+  readonly slug: string
+  readonly workspaceId?: string | null
+}
+
+export type List{{ pascalName }}RecordsInput = {
+  readonly organizationId: string
+  readonly workspaceId?: string | null
+}
+
+export type {{ pascalName }}Repository = {
+  readonly create{{ pascalName }}Effect: (
+    input: Create{{ pascalName }}RecordInput
+  ) => Effect.Effect<{{ pascalName }}Record, {{ pascalName }}RepositoryError>
+  readonly list{{ pascalName }}Effect: (
+    input: List{{ pascalName }}RecordsInput
+  ) => Effect.Effect<{{ pascalName }}Record[], {{ pascalName }}RepositoryError>
+}
+
+export type CreateMemory{{ pascalName }}RepositoryOptions = {
+  readonly now?: () => Date
+  readonly records?: readonly {{ pascalName }}Record[]
+}
+
+export function createMemory{{ pascalName }}Repository(
+  options: CreateMemory{{ pascalName }}RepositoryOptions = {}
+): {{ pascalName }}Repository {
+  const now = options.now ?? (() => new Date())
+  const records = new Map<string, {{ pascalName }}Record>(
+    (options.records ?? []).map((record) => [record.id, record])
+  )
+
+  return {
+    create{{ pascalName }}Effect: (input) =>
+      Effect.sync(() => {
+        const date = now()
+        const record = {
+          createdAt: date,
+          description: input.description ?? null,
+          id: input.id,
+          name: input.name,
+          organizationId: input.organizationId,
+          slug: input.slug,
+          updatedAt: date,
+          workspaceId: input.workspaceId ?? null,
+        } satisfies {{ pascalName }}Record
+
+        records.set(record.id, record)
+
+        return record
+      }).pipe(
+        Effect.mapError(
+          (cause) =>
+            new {{ pascalName }}RepositoryError({
+              cause,
+              operation: "create{{ pascalName }}",
+            })
+        )
+      ),
+    list{{ pascalName }}Effect: (input) =>
+      Effect.sync(() =>
+        [...records.values()]
+          .filter((record) => record.organizationId === input.organizationId)
+          .filter((record) =>
+            input.workspaceId === undefined ? true : record.workspaceId === input.workspaceId
+          )
+          .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+      ).pipe(
+        Effect.mapError(
+          (cause) =>
+            new {{ pascalName }}RepositoryError({
+              cause,
+              operation: "list{{ pascalName }}",
+            })
+        )
+      ),
+  }
+}

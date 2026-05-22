@@ -1,0 +1,18 @@
+# {{ titleName }} Flows
+
+## Starter Lifecycle
+
+```mermaid
+flowchart TD
+  A["Journey fixture creates organization admin and workspace"] --> B["Journey calls POST /{{ name }}"]
+  B --> C["{{ titleName }} API route validates request and auth context"]
+  C --> D["packages/{{ name }} service creates starter record"]
+  D --> E["Repository records starter state"]
+  D --> F["Audit helper records {{ name }}.created"]
+  E --> G["API route returns {{ titleName }} response"]
+  F --> H["Journey verifies audit side effect"]
+```
+
+Replace or extend this diagram when {{ titleName }} coordinates real database
+state, provider calls, queues, workflows, tools, or multiple package
+boundaries.

@@ -21,40 +21,42 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    persistence, assistant turns, or agent execution primitives.
 10. `docs/harness/feature-decision-guide.md` before deciding where a new
    feature, module, provider, workflow, or package belongs.
-11. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+11. `docs/harness/product-domain-generator.md` before adding a product domain
+    that needs package, API, journey, audit, and docs rails.
+12. `docs/harness/architecture.md` for package layout, typed-core boundaries,
    error handling, and generator expectations.
-12. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+13. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-13. `docs/harness/cli.md` before changing CLI commands or output contracts.
-14. `docs/harness/api.md` before changing API route, service, repository, or CLI
+14. `docs/harness/cli.md` before changing CLI commands or output contracts.
+15. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-15. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+16. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-16. `docs/harness/testing.md` before adding or changing tests.
-17. `docs/harness/environment.md` before adding environment variables.
-18. `docs/harness/email.md` before changing email templates or delivery code.
-19. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+17. `docs/harness/testing.md` before adding or changing tests.
+18. `docs/harness/environment.md` before adding environment variables.
+19. `docs/harness/email.md` before changing email templates or delivery code.
+20. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-20. `docs/harness/storage.md` before changing storage object metadata,
+21. `docs/harness/storage.md` before changing storage object metadata,
     lifecycle, ownership, or Blob-backed storage behavior.
-21. `docs/harness/provider-services.md` before adding provider-backed local
+22. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-22. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+23. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-23. `packages/feature-flags/README.md` before changing Vercel Flags,
+24. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-24. `packages/observability/README.md` before adding custom observability code.
-25. `docs/harness/logger.md` before changing structured logging, local log
+25. `packages/observability/README.md` before adding custom observability code.
+26. `docs/harness/logger.md` before changing structured logging, local log
     drains, or logger framework adapters.
-26. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-27. `docs/harness/workflows.md` before changing workflow modules, workflow
+27. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+28. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-28. `docs/harness/agent-automation.md` before changing cron, workflow, or
+29. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-29. `docs/harness/deployment.md` before changing Vercel deployment, project
+30. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-30. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-31. `docs/harness/effect.md` before introducing or migrating Effect-based
+31. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+32. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -104,6 +106,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   variables, and use `pnpm codex:start` when Codex should inherit those local
   variables. Provider MCP servers should default to disabled or prompt-gated
   unless they are safe for every trusted checkout.
+- Use `pnpm gen product-domain` when adding a product slice that should own a
+  package, API adapter, audit vocabulary, journey/e2e proof, and product docs.
+  The generator creates rails, not final business logic or database schema. Read
+  `docs/harness/product-domain-generator.md` before using or changing it.
 - Use `pnpm gen package` when adding a new `packages/*` workspace. The
   generator encodes the repo's package scripts, TypeScript config, Vitest
   config, exports, typed error/service files, testing folders, local README,

@@ -1,0 +1,76 @@
+import { AuditRepositoryError, createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { {{ pascalName }}AuditRecordError } from "./errors.js"
+import { {{ camelName }}AuditActions } from "./audit/index.js"
+import { create{{ pascalName }}Service } from "./service.js"
+import { createTest{{ pascalName }}Actor } from "./testing/index.js"
+
+const testDate = new Date("2026-01-01T00:00:00.000Z")
+
+describe("{{ name }} service", () => {
+  it.effect("creates a record and emits an audit event", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository({
+        now: () => testDate,
+      })
+      const audit = createAuditService({
+        createId: () => "audit_1",
+        getRepository: () => auditRepository,
+        now: () => testDate,
+      })
+      const service = create{{ pascalName }}Service({
+        audit,
+      })
+      const actor = createTest{{ pascalName }}Actor()
+      const record = yield* service.create{{ pascalName }}Effect(actor, {
+        name: "{{ titleName }}",
+        organizationId: actor.organizationId ?? "",
+        slug: "{{ name }}",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        limit: 10,
+        organizationId: actor.organizationId ?? "",
+      })
+
+      assert.strictEqual(record.organizationId, actor.organizationId)
+      assert.strictEqual(record.slug, "{{ name }}")
+      assert.deepStrictEqual(
+        auditEvents.map((event) => event.action),
+        [{{ camelName }}AuditActions.created]
+      )
+    })
+  )
+
+  it.effect("fails loudly when required audit recording fails", () =>
+    Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => ({
+          createAuditEventEffect: () =>
+            Effect.fail(
+              new AuditRepositoryError({
+                cause: new Error("audit unavailable"),
+                operation: "createAuditEvent",
+              })
+            ),
+          listAuditEventsEffect: () => Effect.succeed([]),
+        }),
+      })
+      const service = create{{ pascalName }}Service({
+        audit,
+      })
+      const actor = createTest{{ pascalName }}Actor()
+      const error = yield* Effect.flip(
+        service.create{{ pascalName }}Effect(actor, {
+          name: "{{ titleName }}",
+          organizationId: actor.organizationId ?? "",
+          slug: "{{ name }}",
+        })
+      )
+
+      assert.instanceOf(error, {{ pascalName }}AuditRecordError)
+    })
+  )
+})

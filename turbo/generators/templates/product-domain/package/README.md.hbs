@@ -1,0 +1,32 @@
+# @repo/{{ name }}
+
+{{ titleName }} product domain package.
+
+This package owns the typed service, repository boundary, audit vocabulary, and
+testing helpers for {{ titleName }} behavior. The API module in
+`packages/api/src/modules/{{ name }}` should stay a thin HTTP adapter around
+this package.
+
+## Scope
+
+This package should own:
+
+- {{ titleName }} service methods;
+- typed {{ titleName }} errors;
+- repository interfaces and provider layers;
+- package-local audit actions;
+- package-local testing helpers;
+- product-owned tools when {{ titleName }} needs AI SDK tool access.
+
+This package should not own:
+
+- Hono routes;
+- CLI commands;
+- app process startup;
+- generated database migrations until the schema is intentionally designed.
+
+## Starter State
+
+The generated repository is intentionally memory-backed. It exists so the
+package, API adapter, and journey rails compile immediately. Replace it with a
+DB-backed repository after completing `docs/products/{{ name }}/database.md`.

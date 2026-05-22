@@ -1,0 +1,138 @@
+import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
+import {
+  assertRecord,
+  readNumberField,
+  readRecordArrayField,
+  readStringField,
+} from "../assertions.js"
+
+export type Create{{ pascalName }}RecordJourneyInput = {
+  readonly description?: string | null
+  readonly name: string
+  readonly organizationId: string
+  readonly slug: string
+  readonly workspaceId?: string | null
+}
+
+export type List{{ pascalName }}RecordsJourneyInput = {
+  readonly organizationId?: string
+  readonly workspaceId?: string
+}
+
+export type {{ pascalName }}RecordJourneyStep = {
+  readonly id: string
+  readonly organizationId: string
+  readonly slug: string
+  readonly workspaceId: string | null
+}
+
+export type {{ pascalName }}RecordListJourneyStep = {
+  readonly records: {{ pascalName }}RecordJourneyStep[]
+  readonly total: number
+}
+
+export async function create{{ pascalName }}RecordStep(
+  scenario: OrganizationAdminWorkspaceJourney,
+  input: Create{{ pascalName }}RecordJourneyInput
+): Promise<{{ pascalName }}RecordJourneyStep> {
+  const record = assertRecord(
+    await requestJson(scenario, {
+      body: input,
+      method: "POST",
+      path: "/{{ name }}",
+    }),
+    "create{{ pascalName }}Record response"
+  )
+
+  return parse{{ pascalName }}Record(record)
+}
+
+export async function list{{ pascalName }}RecordsStep(
+  scenario: OrganizationAdminWorkspaceJourney,
+  input: List{{ pascalName }}RecordsJourneyInput = {}
+): Promise<{{ pascalName }}RecordListJourneyStep> {
+  const response = assertRecord(
+    await requestJson(scenario, {
+      method: "GET",
+      path: "/{{ name }}",
+      query: {
+        organizationId: input.organizationId,
+        workspaceId: input.workspaceId,
+      },
+    }),
+    "list{{ pascalName }}Records response"
+  )
+  const records = readRecordArrayField(response, "records", "{{ name }}List")
+
+  return {
+    records: records.map(parse{{ pascalName }}Record),
+    total: readNumberField(response, "total", "{{ name }}List"),
+  }
+}
+
+function parse{{ pascalName }}Record(
+  record: Readonly<Record<string, unknown>>
+): {{ pascalName }}RecordJourneyStep {
+  const workspaceId = record.workspaceId
+
+  if (workspaceId !== null && typeof workspaceId !== "string") {
+    throw new Error("Expected {{ name }}.workspaceId to be a string or null.")
+  }
+
+  return {
+    id: readStringField(record, "id", "{{ name }}"),
+    organizationId: readStringField(record, "organizationId", "{{ name }}"),
+    slug: readStringField(record, "slug", "{{ name }}"),
+    workspaceId,
+  }
+}
+
+async function requestJson(
+  scenario: OrganizationAdminWorkspaceJourney,
+  options: {
+    readonly body?: unknown
+    readonly method: "GET" | "POST"
+    readonly path: string
+    readonly query?: Record<string, string | undefined>
+  }
+): Promise<unknown> {
+  const url = buildUrl(scenario.apiUrl, options.path, options.query)
+  const response = await fetch(url, {
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers: {
+      accept: "application/json",
+      ...(options.body === undefined
+        ? {}
+        : {
+            "content-type": "application/json",
+          }),
+      "x-api-key": scenario.apiKey,
+    },
+    method: options.method,
+  })
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => "")
+
+    throw new Error(`${options.method} ${url} failed with ${response.status}. ${body}`)
+  }
+
+  return await response.json()
+}
+
+function buildUrl(
+  baseUrl: string,
+  path: string,
+  query: Record<string, string | undefined> = {}
+): string {
+  const normalizedBaseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
+  const url = new URL(path.replace(/^\//, ""), normalizedBaseUrl)
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      url.searchParams.set(key, value)
+    }
+  }
+
+  return url.toString()
+}

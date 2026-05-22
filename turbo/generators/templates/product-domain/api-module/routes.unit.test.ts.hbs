@@ -1,0 +1,104 @@
+import { OpenAPIHono } from "@hono/zod-openapi"
+import { create{{ pascalName }}Service } from "@repo/{{ name }}"
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import type { ApiActorContext } from "@repo/auth"
+import { describe, expect, it } from "vitest"
+
+import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
+import { errorHandler } from "../../middleware/error-handler.js"
+
+import { create{{ pascalName }}Routes } from "./routes.js"
+import { {{ camelName }}ListResponseSchema, {{ camelName }}ResponseSchema } from "./schemas.js"
+
+const validActor = {
+  actorType: "api_key",
+  apiKeyId: "key_test",
+  configId: "org_test",
+  environment: "test",
+  organizationId: "org_test",
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+describe("{{ name }} routes", () => {
+  it("creates and lists {{ titleName }} records", async () => {
+    const auditRepository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      getRepository: () => auditRepository,
+    })
+    const app = createTestApp(
+      create{{ pascalName }}Service({
+        audit,
+      })
+    )
+    const created = {{ camelName }}ResponseSchema.parse(
+      await postJson(
+        app,
+        "/",
+        {
+          name: "{{ titleName }}",
+          organizationId: validActor.organizationId,
+          slug: "{{ name }}",
+        },
+        201
+      )
+    )
+    const listed = {{ camelName }}ListResponseSchema.parse(await getJson(app, "/"))
+
+    expect(created.organizationId).toBe(validActor.organizationId)
+    expect(created.slug).toBe("{{ name }}")
+    expect(listed.total).toBe(1)
+    expect(listed.records.map((record) => record.id)).toEqual([created.id])
+  })
+})
+
+type TestApp = ReturnType<typeof createTestApp>
+
+function createTestApp(service: ReturnType<typeof create{{ pascalName }}Service>) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route(
+    "/",
+    create{{ pascalName }}Routes({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+  )
+
+  return app
+}
+
+async function getJson(app: TestApp, path: string): Promise<unknown> {
+  const response = await app.request(path, {
+    headers: {
+      [apiKeyHeaderName]: "valid-key",
+    },
+  })
+
+  expect(response.status).toBe(200)
+
+  return await response.json()
+}
+
+async function postJson(
+  app: TestApp,
+  path: string,
+  body: unknown,
+  expectedStatus: number
+): Promise<unknown> {
+  const response = await app.request(path, {
+    body: JSON.stringify(body),
+    headers: {
+      [apiKeyHeaderName]: "valid-key",
+      "content-type": "application/json",
+    },
+    method: "POST",
+  })
+
+  expect(response.status).toBe(expectedStatus)
+
+  return await response.json()
+}

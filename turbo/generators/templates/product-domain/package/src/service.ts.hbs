@@ -1,0 +1,135 @@
+import { Effect } from "effect"
+
+import type { {{ pascalName }}ActorContext } from "./actors.js"
+import { record{{ pascalName }}CreatedAuditEffect } from "./audit/index.js"
+import {
+  create{{ pascalName }}DependenciesLayer,
+  {{ pascalName }}AuditService,
+  {{ pascalName }}RepositoryProvider,
+  type Create{{ pascalName }}DependenciesLayerOptions,
+} from "./dependencies.js"
+import {
+  {{ pascalName }}OrganizationForbiddenError,
+  {{ pascalName }}OrganizationRequiredError,
+  type {{ pascalName }}ServiceError,
+} from "./errors.js"
+import type { {{ pascalName }}Record } from "./repository.js"
+import { create{{ pascalName }}Id } from "./{{ name }}.js"
+
+export type Create{{ pascalName }}Input = {
+  readonly description?: string | null
+  readonly name: string
+  readonly organizationId: string
+  readonly slug: string
+  readonly workspaceId?: string | null
+}
+
+export type List{{ pascalName }}Input = {
+  readonly organizationId?: string
+  readonly workspaceId?: string | null
+}
+
+export type List{{ pascalName }}Result = {
+  readonly records: readonly {{ pascalName }}Record[]
+  readonly total: number
+}
+
+export type {{ pascalName }}ServiceEffect<T> = Effect.Effect<T, {{ pascalName }}ServiceError>
+
+export type {{ pascalName }}Service = {
+  readonly create{{ pascalName }}Effect: (
+    actor: {{ pascalName }}ActorContext,
+    input: Create{{ pascalName }}Input
+  ) => {{ pascalName }}ServiceEffect<{{ pascalName }}Record>
+  readonly list{{ pascalName }}Effect: (
+    actor: {{ pascalName }}ActorContext,
+    input: List{{ pascalName }}Input
+  ) => {{ pascalName }}ServiceEffect<List{{ pascalName }}Result>
+}
+
+export type Create{{ pascalName }}ServiceOptions = Create{{ pascalName }}DependenciesLayerOptions
+
+export function create{{ pascalName }}Service(
+  options: Create{{ pascalName }}ServiceOptions = {}
+): {{ pascalName }}Service {
+  const dependenciesLayer = create{{ pascalName }}DependenciesLayer(options)
+
+  return {
+    create{{ pascalName }}Effect: (actor, input) =>
+      Effect.provide(create{{ pascalName }}Effect(actor, input), dependenciesLayer),
+    list{{ pascalName }}Effect: (actor, input) =>
+      Effect.provide(list{{ pascalName }}Effect(actor, input), dependenciesLayer),
+  }
+}
+
+const create{{ pascalName }}Effect = Effect.fn("{{ name }}.service.create")(function* (
+  actor: {{ pascalName }}ActorContext,
+  input: Create{{ pascalName }}Input
+) {
+  yield* assertOrganizationAccessEffect(actor, input.organizationId)
+
+  const repositoryProvider = yield* {{ pascalName }}RepositoryProvider
+  const audit = yield* {{ pascalName }}AuditService
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const record = yield* repository.create{{ pascalName }}Effect({
+    description: input.description ?? null,
+    id: create{{ pascalName }}Id(),
+    name: input.name,
+    organizationId: input.organizationId,
+    slug: input.slug,
+    workspaceId: input.workspaceId ?? null,
+  })
+
+  yield* record{{ pascalName }}CreatedAuditEffect(audit, {
+    actor,
+    record,
+  })
+
+  return record
+})
+
+const list{{ pascalName }}Effect = Effect.fn("{{ name }}.service.list")(function* (
+  actor: {{ pascalName }}ActorContext,
+  input: List{{ pascalName }}Input
+) {
+  const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
+
+  yield* assertOrganizationAccessEffect(actor, organizationId)
+
+  const repositoryProvider = yield* {{ pascalName }}RepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const records = yield* repository.list{{ pascalName }}Effect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  return {
+    records,
+    total: records.length,
+  } satisfies List{{ pascalName }}Result
+})
+
+const requireOrganizationActorEffect = Effect.fn("{{ name }}.service.requireOrganizationActor")(
+  function* (actor: {{ pascalName }}ActorContext) {
+    if (!actor.organizationId) {
+      return yield* Effect.fail(new {{ pascalName }}OrganizationRequiredError())
+    }
+
+    return actor.organizationId
+  }
+)
+
+const assertOrganizationAccessEffect = Effect.fn("{{ name }}.service.assertOrganizationAccess")(
+  function* (actor: {{ pascalName }}ActorContext, organizationId: string) {
+    const actorOrganizationId = actor.organizationId
+
+    if (!actorOrganizationId || actorOrganizationId !== organizationId) {
+      return yield* Effect.fail(
+        new {{ pascalName }}OrganizationForbiddenError({
+          actorOrganizationId,
+          organizationId,
+        })
+      )
+    }
+  }
+)

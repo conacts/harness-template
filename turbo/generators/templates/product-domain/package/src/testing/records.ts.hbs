@@ -1,0 +1,33 @@
+import type { {{ pascalName }}ActorContext } from "../actors.js"
+import type { {{ pascalName }}Record } from "../repository.js"
+
+export const {{ camelName }}TestDate = new Date("2026-01-01T00:00:00.000Z")
+
+export function createTest{{ pascalName }}Actor(
+  overrides: Partial<{{ pascalName }}ActorContext> = {}
+): {{ pascalName }}ActorContext {
+  return {
+    actorId: "api_key_test",
+    actorType: "api_key",
+    configId: "org_test",
+    environment: "test",
+    organizationId: "org_test",
+    ...overrides,
+  }
+}
+
+export function createTest{{ pascalName }}Record(
+  overrides: Partial<{{ pascalName }}Record> = {}
+): {{ pascalName }}Record {
+  return {
+    createdAt: {{ camelName }}TestDate,
+    description: null,
+    id: "{{ idPrefix }}_test",
+    name: "{{ titleName }}",
+    organizationId: "org_test",
+    slug: "{{ name }}",
+    updatedAt: {{ camelName }}TestDate,
+    workspaceId: "workspace_test",
+    ...overrides,
+  }
+}

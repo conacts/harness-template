@@ -74,6 +74,26 @@ invariants. Prefer returning typed errors everywhere else.
 
 ## Generator Contract
 
+Use `pnpm gen product-domain` for a new product slice that needs an owning
+package, API adapter, audit vocabulary, product docs, and journey/e2e proof.
+Use `pnpm gen product-domain --args name=<domain-name>` for non-interactive
+agent work. The product-domain generator composes the repo standards into one
+starter shape:
+
+```txt
+packages/<domain>
+packages/api/src/modules/<domain>
+packages/journeys/src/steps/<domain>.ts
+packages/journeys/src/journeys/<domain>.e2e.test.ts
+docs/products/<domain>
+```
+
+Generated product domains intentionally start with an in-memory repository and a
+database checklist instead of generated Drizzle schema or migrations. Replace
+the starter repository with a DB-backed repository only after the product's
+schema, cleanup helpers, builders, migration, and integration tests are
+designed. See `docs/harness/product-domain-generator.md` for the full contract.
+
 Use `pnpm gen package` for interactive package creation or
 `pnpm gen package --args name=<package-name>` for non-interactive agent work.
 The package generator creates the baseline source layout, local error file,

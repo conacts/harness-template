@@ -1,0 +1,30 @@
+import { describe, expect, test } from "../test.js"
+import {
+  create{{ pascalName }}RecordStep,
+  list{{ pascalName }}RecordsStep,
+  listAuditActionsForOrganizationStep,
+} from "../steps/index.js"
+
+describe("{{ name }} API journey", () => {
+  test("records the starter {{ titleName }} lifecycle through the running API", async ({
+    scenario,
+  }) => {
+    const created = await create{{ pascalName }}RecordStep(scenario, {
+      name: "{{ titleName }}",
+      organizationId: scenario.organizationId,
+      slug: "{{ name }}",
+      workspaceId: scenario.workspaceId,
+    })
+    const listed = await list{{ pascalName }}RecordsStep(scenario, {
+      organizationId: scenario.organizationId,
+      workspaceId: scenario.workspaceId,
+    })
+    const auditActions = await listAuditActionsForOrganizationStep(scenario.organizationId)
+
+    expect(created.organizationId).toBe(scenario.organizationId)
+    expect(created.workspaceId).toBe(scenario.workspaceId)
+    expect(listed.total).toBe(1)
+    expect(listed.records.map((record) => record.id)).toContain(created.id)
+    expect(auditActions).toContain("{{ name }}.created")
+  })
+})

@@ -1,0 +1,7 @@
+export const {{ camelName }}IdPrefix = "{{ idPrefix }}_"
+
+export const {{ camelName }}ResourceType = "{{ name }}"
+
+export function create{{ pascalName }}Id(): string {
+  return {{ camelName }}IdPrefix + crypto.randomUUID()
+}

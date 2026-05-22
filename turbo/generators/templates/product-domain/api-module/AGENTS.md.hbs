@@ -1,0 +1,18 @@
+# {{ titleName }} API Module Rules
+
+`packages/api/src/modules/{{ name }}` is the HTTP adapter for
+`packages/{{ name }}`.
+
+## Do
+
+- Keep routes thin: parse input, attach auth context, call `@repo/{{ name }}`,
+  map typed errors, and serialize responses.
+- Keep OpenAPI request and response schemas in `schemas.ts`.
+- Keep API error translation in `route-errors.ts`.
+- Update the API client after route shape changes.
+
+## Do Not
+
+- Do not put {{ titleName }} business rules or persistence here.
+- Do not import database clients directly.
+- Do not bypass the package service.
