@@ -96,7 +96,7 @@ const createConversationRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Create an AI conversation in the API key organization.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const listConversationsRoute = createRoute({
@@ -118,7 +118,7 @@ const listConversationsRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "List conversations for the API key organization.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const getConversationRoute = createRoute({
@@ -137,7 +137,7 @@ const getConversationRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Get a conversation by ID.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const archiveConversationRoute = createRoute({
@@ -157,7 +157,7 @@ const archiveConversationRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Archive a conversation.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const addConversationParticipantRoute = createRoute({
@@ -186,7 +186,7 @@ const addConversationParticipantRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Add a participant to a conversation.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const postConversationMessageRoute = createRoute({
@@ -215,7 +215,7 @@ const postConversationMessageRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Post an immutable message to a conversation.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const listConversationMessagesRoute = createRoute({
@@ -237,7 +237,7 @@ const listConversationMessagesRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "List messages in transcript order.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const recordConversationCitationRoute = createRoute({
@@ -266,7 +266,7 @@ const recordConversationCitationRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Record a citation for a conversation message.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const attachConversationResourceRoute = createRoute({
@@ -295,7 +295,7 @@ const attachConversationResourceRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Attach a resource to a conversation message.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const startConversationStreamRoute = createRoute({
@@ -324,7 +324,7 @@ const startConversationStreamRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Start a mutable conversation stream.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const completeConversationStreamRoute = createRoute({
@@ -353,7 +353,7 @@ const completeConversationStreamRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Complete a conversation stream with an immutable assistant message.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const failConversationStreamRoute = createRoute({
@@ -382,7 +382,7 @@ const failConversationStreamRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Fail a conversation stream.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 const cancelConversationStreamRoute = createRoute({
@@ -402,7 +402,7 @@ const cancelConversationStreamRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Cancel a conversation stream.",
-  tags: ["Conversations"],
+  tags: ["Chats"],
 })
 
 export function createConversationRoutes(options: CreateConversationRoutesOptions) {

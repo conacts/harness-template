@@ -31,6 +31,7 @@
     "@repo/db": "workspace:*",
     "@repo/harness": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
+    "effect": "4.0.0-beta.69",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -135,7 +135,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   app.route(
-    "/conversations",
+    "/chats",
     createConversationRoutes({
       service: options.conversationsService,
       verifyApiKey,

@@ -432,6 +432,25 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    const chatsPath = document.paths["/chats"] ?? document.paths["/chats/"]
+
+    expect(chatsPath).toBeDefined()
+    expect(chatsPath.get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(chatsPath.post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/chats/{conversationId}"].get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/conversations"]).toBeUndefined()
     expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
       in: "header",
       name: "x-api-key",

@@ -105,6 +105,11 @@ Messages are immutable after creation. If edits become necessary later, add a
 revision model or append a correction message. Do not update committed message
 parts in place.
 
+Committed messages are the source of truth for transcript reconstruction. Do
+not persist partial stream chunks as committed messages. Keep in-progress
+assistant output in `conversation_stream` or another runtime state surface, then
+commit one immutable assistant message after validation succeeds.
+
 Message role/source pairs must describe a coherent authoring path:
 
 - `user` role uses `human` source;
@@ -116,6 +121,13 @@ Message role/source pairs must describe a coherent authoring path:
 AI-sourced messages require `ai_generation_id`. Agent- and tool-sourced
 messages require `agent_run_id`. These links make generated transcript entries
 traceable to the execution ledger that produced them.
+
+Assistant messages produced directly by `packages/ai` should carry
+`ai_generation_id`. Assistant, agent, or tool messages produced by
+`packages/agents` should carry `agent_run_id`, and may also carry
+`ai_generation_id` when the specific model call is known. This keeps chat as a
+ledger of what was said while AI and agents remain the ledgers of how the
+message was produced.
 
 ## conversation_stream
 
@@ -143,6 +155,11 @@ messages remain immutable.
 Starting or completing a stream requires an active conversation. Failing or
 canceling a streaming row is allowed after archive so cleanup can finish without
 reopening the transcript.
+
+Streams should be treated as runtime lifecycle records. They can transition
+from streaming to completed, failed, or canceled, but they should not become the
+durable transcript. Completion should link the stream to the committed response
+message through `response_message_id`.
 
 ## Participants
 

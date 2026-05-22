@@ -412,17 +412,11 @@ describe("AI SDK v7 agents adapter", () => {
             stepNumber: 0,
             steps: [],
             toolsContext: {},
-          } as Parameters<typeof callbacks.experimental_onStepStart>[0])
+          } satisfies Parameters<typeof callbacks.experimental_onStepStart>[0])
         )
       )
       yield* Effect.promise(() =>
-        Promise.resolve(
-          callbacks.onStepFinish({
-            runtimeContext,
-            stepNumber: 0,
-            toolsContext: {},
-          } as Parameters<typeof callbacks.onStepFinish>[0])
-        )
+        Promise.resolve(callbacks.onStepFinish(createStepFinishEvent(runtimeContext)))
       )
       const steps = [...repository.listSteps()].sort(
         (left, right) => left.sequence - right.sequence
@@ -509,6 +503,70 @@ describe("AI SDK v7 agents adapter", () => {
     })
   )
 })
+
+function createStepFinishEvent(
+  runtimeContext: ReturnType<typeof createAgentWorkflowRuntimeContext>
+): Parameters<ReturnType<typeof createAgentWorkflowCallbacks>["onStepFinish"]>[0] {
+  return {
+    callId: "call_1",
+    content: [],
+    dynamicToolCalls: [],
+    dynamicToolResults: [],
+    files: [],
+    finishReason: "stop",
+    model: {
+      modelId: "gpt-5",
+      provider: "openai",
+    },
+    performance: {
+      effectiveOutputTokensPerSecond: 0,
+      effectiveTotalTokensPerSecond: 0,
+      inputTokensPerSecond: undefined,
+      outputTokensPerSecond: undefined,
+      responseTimeMs: 0,
+      stepTimeMs: 0,
+      timeToFirstOutputTokenMs: undefined,
+      toolExecutionMs: {},
+    },
+    providerMetadata: undefined,
+    rawFinishReason: undefined,
+    reasoning: [],
+    reasoningText: undefined,
+    request: {
+      messages: [],
+    },
+    response: {
+      id: "response_1",
+      messages: [],
+      modelId: "gpt-5",
+      timestamp: new Date("2026-01-01T00:00:00.000Z"),
+    },
+    sources: [],
+    staticToolCalls: [],
+    staticToolResults: [],
+    stepNumber: 0,
+    text: "",
+    toolCalls: [],
+    toolResults: [],
+    toolsContext: {},
+    usage: {
+      inputTokenDetails: {
+        cacheReadTokens: undefined,
+        cacheWriteTokens: undefined,
+        noCacheTokens: undefined,
+      },
+      inputTokens: 0,
+      outputTokenDetails: {
+        reasoningTokens: undefined,
+        textTokens: 0,
+      },
+      outputTokens: 0,
+      totalTokens: 0,
+    },
+    runtimeContext,
+    warnings: undefined,
+  }
+}
 
 function createWeatherTool() {
   return defineTool({

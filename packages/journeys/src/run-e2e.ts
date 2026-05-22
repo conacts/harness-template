@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as delay } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 
-import { assertRecord } from "./assertions.js"
+import { Effect } from "effect"
+
+import { decodeRecordEffect } from "./assertions.js"
 import { readJourneysEnv } from "./env.js"
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url))
@@ -74,7 +76,9 @@ async function isApiReady(baseUrl: string): Promise<boolean> {
       return false
     }
 
-    const body = assertRecord(await response.json(), "health response")
+    const body = await Effect.runPromise(
+      decodeRecordEffect(await response.json(), "health response")
+    )
 
     return body.ok === true && body.service === "api"
   } catch {

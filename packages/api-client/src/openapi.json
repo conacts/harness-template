@@ -5590,7 +5590,7 @@
         }
       }
     },
-    "/conversations": {
+    "/chats": {
       "post": {
         "operationId": "createConversation",
         "security": [
@@ -5599,7 +5599,7 @@
           }
         ],
         "summary": "Create an AI conversation in the API key organization.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "requestBody": {
           "required": true,
           "content": {
@@ -5671,7 +5671,7 @@
           }
         ],
         "summary": "List conversations for the API key organization.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -5780,7 +5780,7 @@
         }
       }
     },
-    "/conversations/{conversationId}": {
+    "/chats/{conversationId}": {
       "get": {
         "operationId": "getConversation",
         "security": [
@@ -5789,7 +5789,7 @@
           }
         ],
         "summary": "Get a conversation by ID.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -5856,7 +5856,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/archive": {
+    "/chats/{conversationId}/archive": {
       "post": {
         "operationId": "archiveConversation",
         "security": [
@@ -5865,7 +5865,7 @@
           }
         ],
         "summary": "Archive a conversation.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -5942,7 +5942,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/participants": {
+    "/chats/{conversationId}/participants": {
       "post": {
         "operationId": "addConversationParticipant",
         "security": [
@@ -5951,7 +5951,7 @@
           }
         ],
         "summary": "Add a participant to a conversation.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6048,7 +6048,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/messages": {
+    "/chats/{conversationId}/messages": {
       "post": {
         "operationId": "postConversationMessage",
         "security": [
@@ -6057,7 +6057,7 @@
           }
         ],
         "summary": "Post an immutable message to a conversation.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6161,7 +6161,7 @@
           }
         ],
         "summary": "List messages in transcript order.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6228,7 +6228,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/attachments": {
+    "/chats/{conversationId}/attachments": {
       "post": {
         "operationId": "attachConversationResource",
         "security": [
@@ -6237,7 +6237,7 @@
           }
         ],
         "summary": "Attach a resource to a conversation message.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6334,7 +6334,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/citations": {
+    "/chats/{conversationId}/citations": {
       "post": {
         "operationId": "recordConversationCitation",
         "security": [
@@ -6343,7 +6343,7 @@
           }
         ],
         "summary": "Record a citation for a conversation message.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6440,7 +6440,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/streams": {
+    "/chats/{conversationId}/streams": {
       "post": {
         "operationId": "startConversationStream",
         "security": [
@@ -6449,7 +6449,7 @@
           }
         ],
         "summary": "Start a mutable conversation stream.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6546,7 +6546,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/streams/{streamId}/complete": {
+    "/chats/{conversationId}/streams/{streamId}/complete": {
       "post": {
         "operationId": "completeConversationStream",
         "security": [
@@ -6555,7 +6555,7 @@
           }
         ],
         "summary": "Complete a conversation stream with an immutable assistant message.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6662,7 +6662,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/streams/{streamId}/fail": {
+    "/chats/{conversationId}/streams/{streamId}/fail": {
       "post": {
         "operationId": "failConversationStream",
         "security": [
@@ -6671,7 +6671,7 @@
           }
         ],
         "summary": "Fail a conversation stream.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
@@ -6778,7 +6778,7 @@
         }
       }
     },
-    "/conversations/{conversationId}/streams/{streamId}/cancel": {
+    "/chats/{conversationId}/streams/{streamId}/cancel": {
       "post": {
         "operationId": "cancelConversationStream",
         "security": [
@@ -6787,7 +6787,7 @@
           }
         ],
         "summary": "Cancel a conversation stream.",
-        "tags": ["Conversations"],
+        "tags": ["Chats"],
         "parameters": [
           {
             "schema": {

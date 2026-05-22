@@ -223,6 +223,19 @@ serializable runtime/tool context, converts transcripts into model messages, and
 records model-step and tool-execution callbacks as append-only run steps. The
 durable run ledger should remain ours.
 
+The package export boundary should preserve that split:
+
+- import `@repo/agents` for profiles, runs, steps, approvals, artifacts,
+  repositories, service creation, and typed domain errors;
+- import `@repo/agents/sdk` only from runtime hosts that intentionally need the
+  AI SDK v7 `WorkflowAgent` adapter;
+- do not re-export AI SDK runtime helpers from the package root.
+
+SDK callbacks are translation points, not business logic. They should turn AI
+SDK step and tool events into durable run steps, tool invocations, approval
+requests, and sanitized error summaries. They should not decide product meaning
+or mutate product state directly.
+
 ## Audit Events
 
 Minimum lifecycle events:

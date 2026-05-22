@@ -344,10 +344,8 @@ function createDefaultAiGenerationId(): string {
 
 const loadVercelAiGatewayProviderEffect = Effect.fn("ai.service.loadVercelAiGatewayProvider")(
   function* () {
-    const moduleSpecifier = "./providers/vercel-gateway.js"
-
     return yield* Effect.tryPromise({
-      try: () => import(moduleSpecifier) as Promise<typeof import("./providers/vercel-gateway.js")>,
+      try: () => import("./providers/vercel-gateway.js"),
       catch: (cause) =>
         new AiConfigurationError({
           reason: `Failed to load the Vercel AI Gateway provider adapter: ${formatUnknownCause(

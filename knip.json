@@ -16,7 +16,8 @@
         "src/e2e/testing/run-e2e.ts",
         "vitest.e2e.config.ts"
       ],
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "ignoreDependencies": ["workflow"]
     },
     "apps/cli": {
       "entry": ["src/index.ts", "src/**/*.unit.test.ts"],
@@ -88,7 +89,12 @@
       "project": ["src/**/*.ts"]
     },
     "packages/journeys": {
-      "entry": ["src/**/index.ts", "src/run-e2e.ts", "src/**/*.e2e.test.ts"],
+      "entry": [
+        "src/**/index.ts",
+        "src/run-e2e.ts",
+        "src/**/*.unit.test.ts",
+        "src/**/*.e2e.test.ts"
+      ],
       "project": ["src/**/*.ts"],
       "ignoreDependencies": ["tsx"]
     },

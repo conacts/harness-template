@@ -11,17 +11,33 @@ type VercelConfig = {
   crons?: VercelCronDefinition[]
 }
 
+type NitroOutputOptionsWithCodeSplitting = {
+  inlineDynamicImports?: boolean
+  manualChunks?: unknown
+  codeSplitting?: boolean
+}
+
 const vercelConfig = JSON.parse(
   readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
 ) as VercelConfig
 const cronDefinitions = createVercelCronDefinitions()
+const workflowsEnabled = process.env.VERCEL === "1" || process.env.WORKFLOW_RUNTIME_ENABLED === "1"
 
 assertVercelCronDefinitions(vercelConfig.crons, cronDefinitions)
 
 export default defineConfig({
-  modules: ["workflow/nitro"],
+  modules: workflowsEnabled ? ["workflow/nitro"] : [],
   routes: {
     "/**": "./src/server.ts",
+  },
+  hooks: {
+    "rollup:before"(nitro, config) {
+      if (nitro.options.builder !== "rolldown" && nitro.options.builder !== "rolldown-vite") {
+        return
+      }
+
+      useRolldownCodeSplittingOption(config.output)
+    },
   },
   vercel: {
     config: {
@@ -29,3 +45,18 @@ export default defineConfig({
     },
   },
 })
+
+function useRolldownCodeSplittingOption(output: NitroOutputOptionsWithCodeSplitting) {
+  if (output.inlineDynamicImports === undefined) {
+    return
+  }
+
+  const inlineDynamicImports = output.inlineDynamicImports
+  delete output.inlineDynamicImports
+
+  if (inlineDynamicImports) {
+    delete output.manualChunks
+  }
+
+  output.codeSplitting = !inlineDynamicImports
+}

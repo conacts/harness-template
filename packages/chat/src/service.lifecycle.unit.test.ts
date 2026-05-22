@@ -459,6 +459,55 @@ describe("chat service lifecycle package tests", () => {
     })
   )
 
+  it.effect("attaches resources to messages and includes them in the transcript", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatService()
+      const context = createTestContext()
+      const conversation = yield* service.createConversationEffect(context, {
+        ownerUserId: "user_1",
+        title: "Evidence review",
+      })
+      const message = yield* service.postConversationMessageEffect(context, {
+        conversationId: conversation.id,
+        parts: [{ text: "Review this policy.", type: "text" }],
+        role: "user",
+        source: "human",
+      })
+
+      const attachment = yield* service.attachConversationMessageResourceEffect(context, {
+        conversationId: conversation.id,
+        conversationMessageId: message.id,
+        label: "Security policy",
+        metadata: {
+          source: "unit-test",
+        },
+        resourceId: "doc_1",
+        resourceType: "document",
+      })
+      const transcript = yield* service.getConversationTranscriptEffect(context, {
+        conversationId: conversation.id,
+      })
+      const invalidMetadataError = yield* Effect.flip(
+        service.attachConversationMessageResourceEffect(context, {
+          conversationId: conversation.id,
+          conversationMessageId: message.id,
+          metadata: ["not", "an", "object"],
+          resourceId: "doc_2",
+          resourceType: "document",
+        })
+      )
+
+      assert.strictEqual(attachment.id, "convatt_test_1")
+      assert.strictEqual(attachment.conversationMessageId, message.id)
+      assert.deepStrictEqual(
+        transcript.attachments.map((record) => record.id),
+        [attachment.id]
+      )
+      assert.ok(invalidMetadataError instanceof ChatInputError)
+      assert.strictEqual(invalidMetadataError.field, "metadata")
+    })
+  )
+
   it.effect("starts, completes, fails, and cancels streams with audit events", () =>
     Effect.gen(function* () {
       const { auditRepository, service } = createTestChatService()

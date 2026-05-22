@@ -411,7 +411,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations": {
+  "/chats": {
     parameters: {
       query?: never
       header?: never
@@ -429,7 +429,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}": {
+  "/chats/{conversationId}": {
     parameters: {
       query?: never
       header?: never
@@ -446,7 +446,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/archive": {
+  "/chats/{conversationId}/archive": {
     parameters: {
       query?: never
       header?: never
@@ -463,7 +463,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/participants": {
+  "/chats/{conversationId}/participants": {
     parameters: {
       query?: never
       header?: never
@@ -480,7 +480,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/messages": {
+  "/chats/{conversationId}/messages": {
     parameters: {
       query?: never
       header?: never
@@ -498,7 +498,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/attachments": {
+  "/chats/{conversationId}/attachments": {
     parameters: {
       query?: never
       header?: never
@@ -515,7 +515,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/citations": {
+  "/chats/{conversationId}/citations": {
     parameters: {
       query?: never
       header?: never
@@ -532,7 +532,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/streams": {
+  "/chats/{conversationId}/streams": {
     parameters: {
       query?: never
       header?: never
@@ -549,7 +549,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/streams/{streamId}/complete": {
+  "/chats/{conversationId}/streams/{streamId}/complete": {
     parameters: {
       query?: never
       header?: never
@@ -566,7 +566,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/streams/{streamId}/fail": {
+  "/chats/{conversationId}/streams/{streamId}/fail": {
     parameters: {
       query?: never
       header?: never
@@ -583,7 +583,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/conversations/{conversationId}/streams/{streamId}/cancel": {
+  "/chats/{conversationId}/streams/{streamId}/cancel": {
     parameters: {
       query?: never
       header?: never

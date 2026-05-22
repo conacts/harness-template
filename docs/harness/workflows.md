@@ -27,6 +27,12 @@ steps are pure placeholders.
 Vercel Workflow is the durable outer runtime. Effect is the internal execution
 model for validation, step programs, provider calls, typed failures, and tests.
 
+`apps/api` enables the `workflow/nitro` runtime automatically on Vercel.
+Local Nitro dev keeps it disabled by default so ordinary API and journey tests
+do not boot workflow workers. Set `WORKFLOW_RUNTIME_ENABLED=1` only when
+intentionally debugging workflow runtime routes locally; otherwise cron routes
+should fail loudly with the configured "workflow starter missing" API error.
+
 Use this split:
 
 - Starting a workflow run is real IO. Keep that dependency in

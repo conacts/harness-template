@@ -125,6 +125,12 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   `api-client.ts` directly under `packages/journeys/src`, and use direct
   database access only for setup, cleanup, or verifying durable side effects
   without API visibility.
+- `packages/journeys/src/flows`: composable e2e flow primitives. Use flows for
+  reusable scenario blocks such as creating an organization admin with a
+  workspace, building a chat transcript, exercising an agent lifecycle, or
+  asserting audit actions. Flow functions should return typed Effects and should
+  compose `src/steps/*` calls instead of duplicating HTTP details in journey
+  tests.
 - `packages/documents/src/testing`: document memory repositories, deterministic
   parser helpers, and document test constants. Use these helpers for lifecycle
   service tests instead of hand-assembling document/version/parse-run graphs.
@@ -144,6 +150,20 @@ Cross-package journeys live in `packages/journeys` and use the same principle:
 the product actions happen through the public API, while harness-managed DB
 access is reserved for fixture setup, cleanup, and durable side-effect checks
 such as audit history.
+
+Journey files should stay thin. Prefer this layering:
+
+```text
+src/api-client.ts    typed HTTP caller for the running API
+src/assertions.ts    typed response decoding and assertion failures
+src/steps/*          single API or durable-verification primitives
+src/flows/*          reusable scenario blocks composed from steps
+src/journeys/*       e2e narratives with final expectations
+```
+
+Do not skip the API by importing package services in journeys. If a journey
+needs data that has no API surface yet, read it directly only as a verification
+or fixture concern and keep that access inside a step or flow helper.
 
 The product-domain generator creates a starter journey for every generated
 domain. Keep that journey as the first cross-package proof path, then expand it

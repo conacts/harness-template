@@ -60,11 +60,11 @@ Expose the smallest API path.
 Potential endpoints:
 
 ```text
-POST /conversations
-GET /conversations/:id
-POST /conversations/:id/messages
-GET /conversations/:id/messages
-POST /conversations/:id/citations
+POST /chats
+GET /chats/:id
+POST /chats/:id/messages
+GET /chats/:id/messages
+POST /chats/:id/citations
 ```
 
 Keep the API routes thin. They should parse input, attach auth context, call

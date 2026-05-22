@@ -221,6 +221,35 @@ describe("createAgentsService", () => {
     })
   )
 
+  it.effect("rejects failed run steps and tool invocations without an error summary", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const stepError = yield* Effect.flip(
+        service.recordAgentStepEffect(testContext, {
+          agentRunId: result.run.id,
+          kind: "tool_result",
+          sequence: 0,
+          status: "failed",
+          title: "Failed without an error",
+        })
+      )
+      const toolError = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          status: "failed",
+          toolId: "weather.lookup",
+          toolName: "weather_lookup",
+        })
+      )
+
+      assert.instanceOf(stepError, AgentsInputError)
+      assert.strictEqual(stepError.field, "errorMessage")
+      assert.instanceOf(toolError, AgentsInputError)
+      assert.strictEqual(toolError.field, "errorMessage")
+    })
+  )
+
   it.effect("rejects provided tool names that do not match the descriptor", () =>
     Effect.gen(function* () {
       const { service } = createTestService()

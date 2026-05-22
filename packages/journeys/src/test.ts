@@ -1,8 +1,9 @@
 import { test as base } from "vitest"
+import { Effect } from "effect"
 
 import {
-  createOrganizationAdminWorkspaceJourney,
   type OrganizationAdminWorkspaceJourney,
+  withOrganizationAdminWorkspaceJourneyEffect,
 } from "./scenario.js"
 
 type JourneyFixtures = {
@@ -11,15 +12,12 @@ type JourneyFixtures = {
 
 export const test = base.extend<JourneyFixtures>({
   // eslint-disable-next-line no-empty-pattern -- Vitest fixtures require object destructuring even when no parent fixture is used.
-  scenario: async ({}, use) => {
-    const scenario = await createOrganizationAdminWorkspaceJourney()
-
-    try {
-      await use(scenario)
-    } finally {
-      await scenario.cleanup()
-    }
-  },
+  scenario: async ({}, use) =>
+    Effect.runPromise(
+      withOrganizationAdminWorkspaceJourneyEffect({}, (scenario) =>
+        Effect.promise(() => use(scenario))
+      )
+    ),
 })
 
 export { describe, expect } from "vitest"

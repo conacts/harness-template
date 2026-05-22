@@ -58,6 +58,7 @@ export const env = createEnv({
     NEXT_PUBLIC_WEB_URL: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
+    WORKFLOW_RUNTIME_ENABLED: z.enum(["1"]).optional(),
   },
   runtimeEnvStrict: {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
@@ -75,6 +76,7 @@ export const env = createEnv({
     NEXT_PUBLIC_WEB_URL: webUrl,
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,
+    WORKFLOW_RUNTIME_ENABLED: process.env.WORKFLOW_RUNTIME_ENABLED,
   },
   emptyStringAsUndefined: true,
   onValidationError: (issues) => {

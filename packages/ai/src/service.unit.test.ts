@@ -12,6 +12,7 @@ import {
   AiConfigurationError,
   AiInputError,
   AiOutputValidationError,
+  AiProviderError,
 } from "./errors.js"
 import { createSha256Hash } from "./hash.js"
 import { createFakeAiProvider } from "./providers/fake.js"
@@ -216,6 +217,52 @@ describe("createAiService", () => {
       assert.strictEqual(generation?.status, "failed")
       assert.strictEqual(generation?.errorCode, "AiOutputValidationError")
       assert.strictEqual(generation?.errorMessage, error.message)
+      assert.deepStrictEqual(auditEvents.map((event) => event.action).sort(), [
+        aiAuditActions.generationFailed,
+        aiAuditActions.generationStarted,
+      ])
+    })
+  )
+
+  it.effect("records provider failures without persisting raw provider causes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryAiGenerationRepository()
+      const service = createAiService({
+        createGenerationId: () => "ai_gen_provider_failure_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => aiTestDate,
+        provider: createFakeAiProvider({
+          text: () => {
+            throw new Error("Provider leaked sk_test_secret")
+          },
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.generateTextEffect({
+          organizationId: "org_1",
+          prompt: "Generate text",
+        })
+      )
+      const generation = repository.listGenerations()[0]
+      const auditEvents = yield* audit.service.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+        resource: {
+          id: "ai_gen_provider_failure_1",
+          type: "ai_generation",
+        },
+      })
+
+      assert.instanceOf(error, AiProviderError)
+      assert.strictEqual(generation?.status, "failed")
+      assert.strictEqual(generation?.errorCode, "AiProviderError")
+      assert.strictEqual(
+        generation?.errorMessage,
+        "AI provider operation failed: fake.generateText."
+      )
+      assert.strictEqual(JSON.stringify(generation).includes("sk_test_secret"), false)
       assert.deepStrictEqual(auditEvents.map((event) => event.action).sort(), [
         aiAuditActions.generationFailed,
         aiAuditActions.generationStarted,

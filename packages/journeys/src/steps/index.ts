@@ -1,3 +1,5 @@
+export * from "./ai.js"
 export * from "./audit.js"
 export * from "./agents.js"
+export * from "./chat.js"
 export * from "./workspaces.js"

@@ -16,6 +16,38 @@ AI generates text, structured output, and eventually streams. Chat records and
 contextualizes interaction. Agents perform bounded work with durable policy and
 steps. Tools describe the product capabilities agents are allowed to invoke.
 
+## Interaction Model
+
+```mermaid
+flowchart LR
+  User["User message"] --> Chat["packages/chat<br/>committed transcript"]
+  Chat --> Agents["packages/agents<br/>agent run ledger"]
+  Agents --> Tools["packages/tools<br/>registered tool contract"]
+  Agents --> AI["packages/ai<br/>model execution ledger"]
+  Tools --> Product["Product package<br/>domain mutation"]
+  AI --> Agents
+  Agents --> ChatResult["packages/chat<br/>assistant or tool message"]
+
+  Chat -. "message.aiGenerationId" .-> AI
+  Chat -. "message.agentRunId" .-> Agents
+  Agents -. "toolInvocation.aiGenerationId" .-> AI
+```
+
+The common interactive path is:
+
+```text
+user message
+  -> committed chat message
+  -> agent run starts
+  -> model/tool work records agent steps and tool invocations
+  -> AI generations record provider calls
+  -> assistant message commits after the run or stream succeeds
+```
+
+The same primitives also support headless work. A workflow, cron trigger, API
+call, or queue consumer may start an agent run without a conversation, then
+optionally attach artifacts or post a summary back to chat later.
+
 ## Shared Security Invariants
 
 Every durable AI, chat, and agent record should be organization-scoped. A
