@@ -1,16 +1,30 @@
-import { buildEvidenceRecord } from "../factories/evidence.js"
-import type { EvidenceTestRecord } from "../types.js"
+import type { EvidenceClaimRecord } from "../../repository.js"
+import { buildEvidenceClaimRecord } from "../factories/evidence.js"
 
-export type EvidenceBuilder = {
-  readonly id: (value: string) => EvidenceBuilder
-  readonly name: (value: string) => EvidenceBuilder
-  readonly build: () => EvidenceTestRecord
+export type EvidenceClaimBuilder = {
+  readonly build: () => EvidenceClaimRecord
+  readonly claimText: (value: string) => EvidenceClaimBuilder
+  readonly id: (value: string) => EvidenceClaimBuilder
+  readonly organizationId: (value: string) => EvidenceClaimBuilder
 }
 
-export function evidenceBuilder(overrides: Partial<EvidenceTestRecord> = {}): EvidenceBuilder {
-  let values = buildEvidenceRecord(overrides)
+export function evidenceClaimBuilder(
+  overrides: Partial<EvidenceClaimRecord> = {}
+): EvidenceClaimBuilder {
+  let values = buildEvidenceClaimRecord(overrides)
 
-  const builder: EvidenceBuilder = {
+  const builder: EvidenceClaimBuilder = {
+    build() {
+      return { ...values }
+    },
+    claimText(value) {
+      values = {
+        ...values,
+        claimText: value,
+      }
+
+      return builder
+    },
     id(value) {
       values = {
         ...values,
@@ -19,16 +33,13 @@ export function evidenceBuilder(overrides: Partial<EvidenceTestRecord> = {}): Ev
 
       return builder
     },
-    name(value) {
+    organizationId(value) {
       values = {
         ...values,
-        name: value,
+        organizationId: value,
       }
 
       return builder
-    },
-    build() {
-      return { ...values }
     },
   }
 
