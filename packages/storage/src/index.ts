@@ -76,4 +76,6 @@ export {
   type ReserveStorageObjectInput,
   type StorageService,
   type StorageServiceEffect,
+  type UploadReservedStorageObjectInput,
+  type UploadReservedStorageObjectResult,
 } from "./service.js"

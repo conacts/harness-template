@@ -78,6 +78,27 @@ The database stores lifecycle metadata in `storage_object`. Future audit events
 should record who transitioned an object and why; do not overload the object row
 with full audit history.
 
+`StorageService` owns the first upload-native object lifecycle:
+
+- `reserveStorageObjectEffect` creates a `pending` row with a deterministic
+  object key.
+- `uploadReservedStorageObjectEffect` loads the reserved row by owner scope,
+  uploads bytes to the reserved key, and marks the row `available` after the
+  provider write succeeds.
+- `markStorageObjectAvailableEffect` is available for non-Blob flows that have
+  already made bytes durable and need to complete the metadata transition.
+- `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
+  or generation does not produce durable bytes.
+- `deleteStorageObjectEffect` deletes provider bytes by object key, then marks
+  the row `deleted`.
+- `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
+  documented reason to handle byte deletion elsewhere.
+
+Storage lifecycle transitions are intentionally narrow. `pending` can become
+`available`, `failed`, or `deleted`; `available`, `failed`, and `quarantined`
+can become `deleted`. Do not add broad state rewrites unless a product flow
+needs a documented retry or quarantine policy.
+
 ## Blob Writes
 
 Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
@@ -101,6 +122,11 @@ Blob writes must be boring and deterministic:
   cannot silently overwrite existing bytes;
 - deletes operate by object key and should be paired with a metadata lifecycle
   transition.
+
+Product packages should prefer `uploadReservedStorageObjectEffect` and
+`deleteStorageObjectEffect` over calling the lower-level Blob adapter directly.
+The lower-level adapter remains useful for provider-specific tests or future
+flows that need a different metadata transaction boundary.
 
 Signed URL, listing, and read helpers should be added only when a product flow
 needs them. Keep those helpers behind storage-owned typed errors.

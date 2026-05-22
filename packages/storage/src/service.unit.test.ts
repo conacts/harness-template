@@ -1,7 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { StorageObjectInputError, StorageObjectNotFoundError } from "./errors.js"
+import {
+  StorageBlobProviderError,
+  StorageObjectInputError,
+  StorageObjectNotFoundError,
+} from "./errors.js"
+import type {
+  DeleteStorageObjectBlobInput,
+  StorageBlobService,
+  StorageProviderUploadResult,
+  UploadStorageObjectBlobInput,
+} from "./blob.js"
 import type {
   CreateStorageObjectRecordInput,
   StorageObjectRecord,
@@ -56,6 +66,141 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("uploads bytes to a reserved deterministic object key and marks it available", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const result = yield* service.uploadReservedStorageObjectEffect({
+        body: "hello",
+        checksumSha256: "2cf24dba",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const uploadCall = getOnlyUploadCall(blobService.uploadCalls)
+
+      assert.strictEqual(uploadCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(uploadCall.body, "hello")
+      assert.strictEqual(uploadCall.contentType, "text/plain")
+      assert.strictEqual(uploadCall.maximumSizeInBytes, 5)
+      assert.strictEqual(result.upload.pathname, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(result.storageObject.status, "available")
+      assert.strictEqual(result.storageObject.checksumSha256, "2cf24dba")
+      assert.deepStrictEqual(result.storageObject.availableAt, stableDate)
+    })
+  )
+
+  it.effect("marks a reserved object failed when provider upload fails", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService({
+        uploadError: new Error("blob unavailable"),
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const failedRecord = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(error, StorageBlobProviderError)
+      assert.strictEqual(failedRecord.status, "failed")
+      assert.deepStrictEqual(failedRecord.availableAt, null)
+    })
+  )
+
+  it.effect("deletes provider bytes by reserved key before marking metadata deleted", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      yield* service.markStorageObjectAvailableEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      const deletedRecord = yield* service.deleteStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const deleteCall = getOnlyDeleteCall(blobService.deleteCalls)
+
+      assert.strictEqual(deleteCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(deletedRecord.status, "deleted")
+      assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
+    })
+  )
+
   it.effect("marks storage objects available with checksum metadata", () =>
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
@@ -85,6 +230,73 @@ describe("createStorageService", () => {
       assert.strictEqual(record.checksumSha256, "abc123")
       assert.deepStrictEqual(record.availableAt, stableDate)
       assert.deepStrictEqual(record.deletedAt, null)
+    })
+  )
+
+  it.effect("marks pending storage objects failed", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 10,
+        contentType: "text/plain",
+        owner: {
+          type: "system",
+        },
+        purpose: "upload",
+      })
+      const record = yield* service.markStorageObjectFailedEffect({
+        owner: {
+          type: "system",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(record.status, "failed")
+      assert.deepStrictEqual(record.availableAt, null)
+      assert.deepStrictEqual(record.deletedAt, null)
+    })
+  )
+
+  it.effect("rejects invalid storage object lifecycle transitions", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 10,
+        contentType: "text/plain",
+        owner: {
+          type: "system",
+        },
+        purpose: "upload",
+      })
+      yield* service.markStorageObjectFailedEffect({
+        owner: {
+          type: "system",
+        },
+        storageObjectId: "obj_1",
+      })
+      const error = yield* Effect.flip(
+        service.markStorageObjectAvailableEffect({
+          owner: {
+            type: "system",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "status")
     })
   )
 
@@ -399,4 +611,100 @@ function updateStorageObjectRecord(
     status: input.status,
     updatedAt: stableDate,
   }
+}
+
+type UploadCall = UploadStorageObjectBlobInput
+type DeleteCall = DeleteStorageObjectBlobInput
+
+function createMemoryStorageBlobService(
+  options: {
+    readonly deleteError?: unknown
+    readonly uploadError?: unknown
+  } = {}
+): {
+  readonly deleteCalls: DeleteCall[]
+  readonly service: StorageBlobService
+  readonly uploadCalls: UploadCall[]
+} {
+  const deleteCalls: DeleteCall[] = []
+  const uploadCalls: UploadCall[] = []
+  const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
+    if (options.deleteError) {
+      return Effect.fail(
+        new StorageBlobProviderError({
+          cause: options.deleteError,
+          objectKey: input.objectKey,
+          operation: "deleteStorageObjectBlob",
+        })
+      )
+    }
+
+    return Effect.sync(() => {
+      deleteCalls.push(input)
+    })
+  }
+  const uploadEffect = (input: UploadStorageObjectBlobInput) => {
+    if (options.uploadError) {
+      return Effect.fail(
+        new StorageBlobProviderError({
+          cause: options.uploadError,
+          objectKey: input.objectKey,
+          operation: "uploadStorageObjectBlob",
+        })
+      )
+    }
+
+    return Effect.sync(() => {
+      uploadCalls.push(input)
+
+      return createStorageUploadResult(input.objectKey, input.contentType)
+    })
+  }
+
+  return {
+    deleteCalls,
+    service: {
+      deleteStorageObjectBlobEffect: deleteEffect,
+      deleteStorageObjectEffect: deleteEffect,
+      uploadStorageObjectBlobEffect: uploadEffect,
+      uploadStorageObjectEffect: uploadEffect,
+    },
+    uploadCalls,
+  }
+}
+
+function createStorageUploadResult(
+  objectKey: string,
+  contentType = "application/octet-stream"
+): StorageProviderUploadResult {
+  return {
+    contentDisposition: "inline",
+    contentType,
+    downloadUrl: `https://blob.example/${objectKey}?download=1`,
+    etag: "etag_1",
+    pathname: objectKey,
+    url: `https://blob.example/${objectKey}`,
+  }
+}
+
+function getOnlyUploadCall(calls: UploadCall[]): UploadCall {
+  assert.strictEqual(calls.length, 1)
+  const call = calls[0]
+
+  if (!call) {
+    throw new Error("Expected one upload call.")
+  }
+
+  return call
+}
+
+function getOnlyDeleteCall(calls: DeleteCall[]): DeleteCall {
+  assert.strictEqual(calls.length, 1)
+  const call = calls[0]
+
+  if (!call) {
+    throw new Error("Expected one delete call.")
+  }
+
+  return call
 }
