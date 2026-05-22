@@ -3,13 +3,18 @@ import { Effect } from "effect"
 import type {
   CreateDocumentRequest,
   CreateTextDocumentVersionRequest,
+  CreateUploadedTextDocumentVersionRequest,
   DocumentChunkListQuery,
+  FinalizeUploadedTextDocumentVersionRequest,
   JourneyApiClient,
+  ParseUploadedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
+  ReserveTextDocumentUploadRequest,
 } from "../api-client.js"
 import {
   decodeRecordEffect,
   readNumberFieldEffect,
+  readNullableStringFieldEffect,
   readRecordArrayFieldEffect,
   readRecordFieldEffect,
   readStringFieldEffect,
@@ -27,6 +32,22 @@ export type DocumentVersionJourneyStep = {
   readonly documentId: string
   readonly id: string
   readonly organizationId: string
+  readonly sourceType: string
+  readonly storageObjectId: string | null
+}
+
+export type DocumentStorageObjectJourneyStep = {
+  readonly byteSize: number
+  readonly contentType: string
+  readonly id: string
+  readonly objectKey: string
+  readonly organizationId: string | null
+  readonly status: string
+}
+
+export type UploadedTextDocumentVersionJourneyStep = {
+  readonly storageObject: DocumentStorageObjectJourneyStep
+  readonly version: DocumentVersionJourneyStep
 }
 
 export type DocumentParseRunJourneyStep = {
@@ -91,6 +112,67 @@ export async function createTextDocumentVersionStep(
   )
 }
 
+export async function reserveTextDocumentUploadStep(
+  api: JourneyApiClient,
+  input: {
+    readonly documentId: string
+    readonly values: ReserveTextDocumentUploadRequest
+  }
+): Promise<DocumentStorageObjectJourneyStep> {
+  const response = await api.reserveTextDocumentUpload(
+    {
+      documentId: input.documentId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(parseStorageObjectEnvelopeEffect(response, "reserveTextUpload response"))
+}
+
+export async function createUploadedTextDocumentVersionStep(
+  api: JourneyApiClient,
+  input: {
+    readonly documentId: string
+    readonly values: CreateUploadedTextDocumentVersionRequest
+  }
+): Promise<UploadedTextDocumentVersionJourneyStep> {
+  const response = await api.createUploadedTextDocumentVersion(
+    {
+      documentId: input.documentId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(
+    parseUploadedTextDocumentVersionEnvelopeEffect(
+      response,
+      "createUploadedTextDocumentVersion response"
+    )
+  )
+}
+
+export async function finalizeUploadedTextDocumentVersionStep(
+  api: JourneyApiClient,
+  input: {
+    readonly documentId: string
+    readonly values: FinalizeUploadedTextDocumentVersionRequest
+  }
+): Promise<UploadedTextDocumentVersionJourneyStep> {
+  const response = await api.finalizeUploadedTextDocumentVersion(
+    {
+      documentId: input.documentId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(
+    parseUploadedTextDocumentVersionEnvelopeEffect(
+      response,
+      "finalizeUploadedTextDocumentVersion response"
+    )
+  )
+}
+
 export async function parseTextDocumentVersionStep(
   api: JourneyApiClient,
   input: {
@@ -99,6 +181,23 @@ export async function parseTextDocumentVersionStep(
   }
 ): Promise<ParsedTextDocumentJourneyStep> {
   const parsed = await api.parseTextDocumentVersion(
+    {
+      documentVersionId: input.documentVersionId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(parseTextDocumentVersionEffect(parsed))
+}
+
+export async function parseUploadedTextDocumentVersionStep(
+  api: JourneyApiClient,
+  input: {
+    readonly documentVersionId: string
+    readonly values: ParseUploadedTextDocumentVersionRequest
+  }
+): Promise<ParsedTextDocumentJourneyStep> {
+  const parsed = await api.parseUploadedTextDocumentVersion(
     {
       documentVersionId: input.documentVersionId,
     },
@@ -151,6 +250,62 @@ function parseDocumentVersionEffect(
       documentId: yield* readStringFieldEffect(version, "documentId", "documentVersion"),
       id: yield* readStringFieldEffect(version, "id", "documentVersion"),
       organizationId: yield* readStringFieldEffect(version, "organizationId", "documentVersion"),
+      sourceType: yield* readStringFieldEffect(version, "sourceType", "documentVersion"),
+      storageObjectId: yield* readNullableStringFieldEffect(
+        version,
+        "storageObjectId",
+        "documentVersion"
+      ),
+    }
+  })
+}
+
+function parseStorageObjectEnvelopeEffect(
+  value: unknown,
+  label: string
+): Effect.Effect<DocumentStorageObjectJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const response = yield* decodeRecordEffect(value, label)
+
+    return yield* parseStorageObjectEffect(
+      yield* readRecordFieldEffect(response, "storageObject", label),
+      `${label}.storageObject`
+    )
+  })
+}
+
+function parseUploadedTextDocumentVersionEnvelopeEffect(
+  value: unknown,
+  label: string
+): Effect.Effect<UploadedTextDocumentVersionJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const response = yield* decodeRecordEffect(value, label)
+
+    return {
+      storageObject: yield* parseStorageObjectEffect(
+        yield* readRecordFieldEffect(response, "storageObject", label),
+        `${label}.storageObject`
+      ),
+      version: yield* parseDocumentVersionEffect(
+        yield* readRecordFieldEffect(response, "version", label),
+        `${label}.version`
+      ),
+    }
+  })
+}
+
+function parseStorageObjectEffect(
+  record: JsonRecord,
+  label: string
+): Effect.Effect<DocumentStorageObjectJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    return {
+      byteSize: yield* readNumberFieldEffect(record, "byteSize", label),
+      contentType: yield* readStringFieldEffect(record, "contentType", label),
+      id: yield* readStringFieldEffect(record, "id", label),
+      objectKey: yield* readStringFieldEffect(record, "objectKey", label),
+      organizationId: yield* readNullableStringFieldEffect(record, "organizationId", label),
+      status: yield* readStringFieldEffect(record, "status", label),
     }
   })
 }

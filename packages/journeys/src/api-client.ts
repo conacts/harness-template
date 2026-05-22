@@ -49,7 +49,14 @@ export type CompleteChatStreamRequest = OperationRequestBody<"completeChatStream
 export type FailChatStreamRequest = OperationRequestBody<"failChatStream">
 export type CreateDocumentRequest = OperationRequestBody<"createDocument">
 export type CreateTextDocumentVersionRequest = OperationRequestBody<"createTextDocumentVersion">
+export type CreateUploadedTextDocumentVersionRequest =
+  OperationRequestBody<"createUploadedTextDocumentVersion">
+export type FinalizeUploadedTextDocumentVersionRequest =
+  OperationRequestBody<"finalizeUploadedTextDocumentVersion">
+export type ParseUploadedTextDocumentVersionRequest =
+  OperationRequestBody<"parseUploadedTextDocumentVersion">
 export type ParseTextDocumentVersionRequest = OperationRequestBody<"parseTextDocumentVersion">
+export type ReserveTextDocumentUploadRequest = OperationRequestBody<"reserveTextDocumentUpload">
 export type DocumentChunkListQuery = OperationQuery<"listDocumentVersionChunks">
 export type CreateEvidenceClaimRequest = OperationRequestBody<"createEvidenceClaim">
 export type EvidenceClaimListQuery = OperationQuery<"listEvidenceClaims">
@@ -198,6 +205,16 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/documents/${encodeURIComponent(params.documentId)}/versions/text`,
       })
     },
+    createUploadedTextDocumentVersion(
+      params: OperationPathParams<"createUploadedTextDocumentVersion">,
+      body: CreateUploadedTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/${encodeURIComponent(params.documentId)}/versions/uploads/text`,
+      })
+    },
     createWorkspace(body: CreateWorkspaceRequest) {
       return request(options, {
         body,
@@ -217,6 +234,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/chats/${encodeURIComponent(params.chatId)}/streams/${encodeURIComponent(params.streamId)}/fail`,
+      })
+    },
+    finalizeUploadedTextDocumentVersion(
+      params: OperationPathParams<"finalizeUploadedTextDocumentVersion">,
+      body: FinalizeUploadedTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/${encodeURIComponent(params.documentId)}/versions/uploads/text/finalize`,
       })
     },
     generateAiText(body: GenerateAiTextRequest) {
@@ -347,6 +374,16 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/parse/text`,
       })
     },
+    parseUploadedTextDocumentVersion(
+      params: OperationPathParams<"parseUploadedTextDocumentVersion">,
+      body: ParseUploadedTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/parse/uploaded-text`,
+      })
+    },
     ready() {
       return request(options, {
         method: "GET",
@@ -405,6 +442,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/approvals`,
+      })
+    },
+    reserveTextDocumentUpload(
+      params: OperationPathParams<"reserveTextDocumentUpload">,
+      body: ReserveTextDocumentUploadRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/${encodeURIComponent(params.documentId)}/versions/uploads/text/reserve`,
       })
     },
     resolveAgentApproval(

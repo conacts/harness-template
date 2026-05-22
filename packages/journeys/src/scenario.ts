@@ -26,6 +26,7 @@ export type OrganizationAdminWorkspaceJourney = {
   readonly apiUrl: string
   readonly cleanup: () => Promise<void>
   readonly organizationId: string
+  readonly trackStorageObjectId: (storageObjectId: string) => void
   readonly userId: string
   readonly workspaceId: string
 }
@@ -37,8 +38,18 @@ export type CreateOrganizationAdminWorkspaceJourneyOptions = {
 type ScenarioResourceIds = {
   apiKeyId?: string
   organizationIds: string[]
+  storageObjects: ScenarioStorageObjectResource[]
   userId: string
   workspaceIds: string[]
+}
+
+type ScenarioCleanupEnv = {
+  readonly BLOB_READ_WRITE_TOKEN?: string
+}
+
+type ScenarioStorageObjectResource = {
+  readonly organizationId: string
+  readonly storageObjectId: string
 }
 
 export async function createOrganizationAdminWorkspaceJourney(
@@ -106,10 +117,17 @@ async function acquireOrganizationAdminWorkspaceJourney(
   const userId = `user_journey_${suffix}`
   const resourceIds: ScenarioResourceIds = {
     organizationIds: [organizationId],
+    storageObjects: [],
     userId,
     workspaceIds: [],
   }
-  const cleanup = createScenarioCleanup(pool, resourceIds)
+  const cleanup = createScenarioCleanup(
+    pool,
+    {
+      BLOB_READ_WRITE_TOKEN: env.BLOB_READ_WRITE_TOKEN,
+    },
+    resourceIds
+  )
 
   try {
     const user = await userBuilder()
@@ -162,6 +180,12 @@ async function acquireOrganizationAdminWorkspaceJourney(
       apiUrl: env.HARNESS_API_URL,
       cleanup,
       organizationId: organization.id,
+      trackStorageObjectId: (storageObjectId) => {
+        resourceIds.storageObjects.push({
+          organizationId: organization.id,
+          storageObjectId,
+        })
+      },
       userId: user.id,
       workspaceId: workspace.id,
     }
@@ -173,6 +197,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
 
 function createScenarioCleanup(
   pool: Parameters<typeof cleanupTestDatabaseResources>[0],
+  env: ScenarioCleanupEnv,
   resourceIds: ScenarioResourceIds
 ) {
   let cleaned = false
@@ -183,11 +208,90 @@ function createScenarioCleanup(
     }
 
     cleaned = true
-    await cleanupTestDatabaseResources(pool, {
-      apiKeyIds: resourceIds.apiKeyId ? [resourceIds.apiKeyId] : undefined,
-      organizationIds: resourceIds.organizationIds,
-      userIds: [resourceIds.userId],
-      workspaceIds: resourceIds.workspaceIds,
-    })
+    let storageCleanupError: unknown
+
+    try {
+      await cleanupStorageObjects(env, resourceIds.storageObjects)
+    } catch (error) {
+      storageCleanupError = error
+    }
+
+    try {
+      await cleanupTestDatabaseResources(pool, {
+        apiKeyIds: resourceIds.apiKeyId ? [resourceIds.apiKeyId] : undefined,
+        organizationIds: resourceIds.organizationIds,
+        storageObjectIds: resourceIds.storageObjects.map((resource) => resource.storageObjectId),
+        userIds: [resourceIds.userId],
+        workspaceIds: resourceIds.workspaceIds,
+      })
+    } catch (databaseCleanupError) {
+      if (storageCleanupError) {
+        throw new AggregateError(
+          [storageCleanupError, databaseCleanupError],
+          "Journey scenario cleanup failed for storage and database resources."
+        )
+      }
+
+      throw databaseCleanupError
+    }
+
+    if (storageCleanupError) {
+      throw storageCleanupError
+    }
   }
+}
+
+async function cleanupStorageObjects(
+  env: ScenarioCleanupEnv,
+  resources: readonly ScenarioStorageObjectResource[]
+): Promise<void> {
+  const storageObjects = uniqueStorageObjects(resources)
+
+  if (storageObjects.length === 0) {
+    return
+  }
+
+  const { createStorageEnv, createStorageService, getBlobReadWriteToken } =
+    await import("@repo/storage")
+  const storageEnv = createStorageEnv({
+    BLOB_READ_WRITE_TOKEN: env.BLOB_READ_WRITE_TOKEN,
+  })
+
+  if (!storageEnv.BLOB_READ_WRITE_TOKEN) {
+    return
+  }
+
+  const storage = createStorageService()
+  const token = getBlobReadWriteToken(storageEnv)
+
+  for (const resource of storageObjects) {
+    await Effect.runPromise(
+      storage.deleteStorageObjectEffect({
+        owner: {
+          organizationId: resource.organizationId,
+          type: "organization",
+        },
+        storageObjectId: resource.storageObjectId,
+        token,
+      })
+    )
+  }
+}
+
+function uniqueStorageObjects(
+  resources: readonly ScenarioStorageObjectResource[]
+): ScenarioStorageObjectResource[] {
+  const seen = new Set<string>()
+  const uniqueResources: ScenarioStorageObjectResource[] = []
+
+  for (const resource of resources) {
+    const key = `${resource.organizationId}:${resource.storageObjectId}`
+
+    if (!seen.has(key)) {
+      seen.add(key)
+      uniqueResources.push(resource)
+    }
+  }
+
+  return uniqueResources
 }
