@@ -34,5 +34,6 @@ export class ApiRequestConfigError extends Data.TaggedError("ApiRequestConfigErr
 export type ApiClientError =
   | ApiFetchError
   | ApiInvalidJsonResponseError
+  | ApiRequestConfigError
   | ApiResponseReadError
   | ApiResponseStatusError

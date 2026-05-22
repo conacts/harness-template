@@ -487,6 +487,9 @@ importers:
       '@repo/api':
         specifier: workspace:*
         version: link:../api
+      effect:
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*

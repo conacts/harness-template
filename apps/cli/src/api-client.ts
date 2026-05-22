@@ -1,14 +1,23 @@
+import {
+  buildApiClientUrl,
+  requestApiClientJsonEffect,
+  type ApiClientFetchLike,
+  type ApiClientRuntimeError,
+  type ApiClientRuntimeJsonResponse,
+  type ApiClientRuntimeRequest,
+} from "@repo/api-client/runtime"
 import { Effect } from "effect"
 
 import {
   ApiFetchError,
   ApiInvalidJsonResponseError,
+  ApiRequestConfigError,
   ApiResponseReadError,
   ApiResponseStatusError,
   type ApiClientError,
 } from "./errors.js"
 
-export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+export type FetchLike = ApiClientFetchLike
 
 export type ApiClient = {
   readonly deleteJsonEffect: <T>(
@@ -87,64 +96,7 @@ export function createApiClient(options: {
 }
 
 export function buildApiUrl(baseUrl: string, path: string): string {
-  const normalizedBaseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
-  const normalizedPath = path.replace(/^\/+/, "")
-
-  return new URL(normalizedPath, normalizedBaseUrl).toString()
-}
-
-type ResponseBody =
-  | {
-      body: unknown
-      ok: true
-    }
-  | {
-      body: string
-      ok: false
-    }
-
-const maximumTextResponseBodyLength = 1_000
-
-function summarizeTextResponseBody(body: string): string {
-  if (body.length <= maximumTextResponseBodyLength) {
-    return body
-  }
-
-  const truncatedCharacterCount = body.length - maximumTextResponseBodyLength
-
-  return `${body.slice(0, maximumTextResponseBodyLength)}... [truncated ${truncatedCharacterCount} characters]`
-}
-
-async function readResponseBody(response: Response): Promise<ResponseBody> {
-  const rawBody = await response.text()
-
-  if (rawBody === "") {
-    return {
-      body: null,
-      ok: true,
-    }
-  }
-
-  const contentType = response.headers.get("content-type") ?? ""
-
-  if (!contentType.includes("application/json")) {
-    return {
-      body: summarizeTextResponseBody(rawBody),
-      ok: true,
-    }
-  }
-
-  try {
-    return {
-      body: JSON.parse(rawBody),
-      ok: true,
-    }
-  } catch {
-    return {
-      body: summarizeTextResponseBody(rawBody),
-      ok: false,
-    }
-  }
+  return buildApiClientUrl(baseUrl, path)
 }
 
 const requestJsonEffect = Effect.fn("cli.apiClient.requestJson")(function* <T>(options: {
@@ -155,68 +107,58 @@ const requestJsonEffect = Effect.fn("cli.apiClient.requestJson")(function* <T>(o
   method: "DELETE" | "GET" | "PATCH" | "POST"
   path: string
 }) {
-  const target = buildApiUrl(options.baseUrl, options.path)
-  const headers = new Headers({
-    accept: "application/json",
-  })
-  const init: RequestInit = {
-    headers,
-    method: options.method,
-  }
+  const response = yield* requestApiClientJsonEffect<T>(
+    options satisfies ApiClientRuntimeRequest
+  ).pipe(Effect.mapError(toApiClientError))
 
-  if (options.apiKey) {
-    headers.set("x-api-key", options.apiKey)
-  }
-
-  if (options.body !== undefined) {
-    headers.set("content-type", "application/json")
-    init.body = JSON.stringify(options.body)
-  }
-
-  const response = yield* Effect.tryPromise({
-    try: () => options.fetch(target, init),
-    catch: (cause) =>
-      new ApiFetchError({
-        cause,
-        message: cause instanceof Error ? cause.message : String(cause),
-        target,
-      }),
-  })
-  const body = yield* Effect.tryPromise({
-    try: () => readResponseBody(response),
-    catch: (cause) =>
-      new ApiResponseReadError({
-        cause,
-        message: "Failed to read API response.",
-        target,
-      }),
-  })
-
-  if (response.ok && !body.ok) {
-    return yield* Effect.fail(
-      new ApiInvalidJsonResponseError({
-        body: body.body,
-        message: "Invalid JSON response.",
-        status: response.status,
-        target,
-      })
-    )
-  }
-
-  if (!response.ok) {
-    return yield* Effect.fail(
-      new ApiResponseStatusError({
-        body: body.body,
-        message: "Request failed.",
-        status: response.status,
-        target,
-      })
-    )
-  }
-
-  return {
-    data: body.body as T,
-    status: response.status,
-    target,
-  }
+  return toApiClientResponse(response)
 })
+
+function toApiClientResponse<T>(response: ApiClientRuntimeJsonResponse<T>): ApiClientResponse<T> {
+  return {
+    data: response.data,
+    status: response.status,
+    target: response.target,
+  }
+}
+
+function toApiClientError(error: ApiClientRuntimeError): ApiClientError {
+  switch (error._tag) {
+    case "ApiClientRuntimeFetchError":
+      return new ApiFetchError({
+        cause: error.cause,
+        message: error.message,
+        target: error.target,
+      })
+    case "ApiClientRuntimeInvalidJsonResponseError":
+      return new ApiInvalidJsonResponseError({
+        body: error.body,
+        message: error.message,
+        status: error.status,
+        target: error.target,
+      })
+    case "ApiClientRuntimeRequestBodyError":
+      return new ApiRequestConfigError({
+        cause: error.cause,
+        message: error.message,
+      })
+    case "ApiClientRuntimeResponseReadError":
+      return new ApiResponseReadError({
+        cause: error.cause,
+        message: error.message,
+        target: error.target,
+      })
+    case "ApiClientRuntimeResponseStatusError":
+      return new ApiResponseStatusError({
+        body: error.body,
+        message: error.message,
+        status: error.status,
+        target: error.target,
+      })
+    case "ApiClientRuntimeUrlError":
+      return new ApiRequestConfigError({
+        cause: error.cause,
+        message: error.message,
+      })
+  }
+}

@@ -4,6 +4,7 @@ import type {
   OperationRequestBody,
   OperationResponse,
 } from "@repo/api-client"
+import { requestApiClientJson, type ApiClientRuntimeError } from "@repo/api-client/runtime"
 
 export type HealthResponse = OperationResponse<"getHealth", 200>
 export type ReadinessResponse = OperationResponse<"getReady", 200>
@@ -103,48 +104,81 @@ async function requestJson<T>(
   clientOptions: E2eApiClientOptions,
   requestOptions: RequestOptions
 ): Promise<T> {
-  const url = buildUrl(clientOptions.baseUrl, requestOptions.path, requestOptions.query)
-  const response = await fetch(url, {
-    body: requestOptions.body === undefined ? undefined : JSON.stringify(requestOptions.body),
-    headers: {
-      accept: "application/json",
-      ...(requestOptions.body === undefined
-        ? {}
-        : {
-            "content-type": "application/json",
-          }),
-      "x-api-key": clientOptions.apiKey,
-    },
-    method: requestOptions.method,
-  })
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "")
-
-    throw new E2eApiError(`${requestOptions.method} ${url} failed with ${response.status}.`, {
-      body,
+  try {
+    const response = await requestApiClientJson<T>({
+      apiKey: clientOptions.apiKey,
+      baseUrl: clientOptions.baseUrl,
+      body: requestOptions.body,
       method: requestOptions.method,
-      status: response.status,
-      url,
+      path: requestOptions.path,
+      query: requestOptions.query,
     })
-  }
 
-  return (await response.json()) as T
+    return response.data
+  } catch (error) {
+    throw toE2eApiError(error)
+  }
 }
 
-function buildUrl(
-  baseUrl: string,
-  path: string,
-  query: Record<string, string | undefined> = {}
-): string {
-  const normalizedBaseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
-  const url = new URL(path.replace(/^\//, ""), normalizedBaseUrl)
-
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      url.searchParams.set(key, value)
+function toE2eApiError(error: unknown): E2eApiError {
+  if (isApiClientRuntimeError(error)) {
+    switch (error._tag) {
+      case "ApiClientRuntimeResponseStatusError":
+        return new E2eApiError(`${error.method} ${error.target} failed with ${error.status}.`, {
+          body: error.bodyText,
+          method: error.method,
+          status: error.status,
+          url: error.target,
+        })
+      case "ApiClientRuntimeFetchError":
+        return new E2eApiError(
+          `${error.method} ${error.target} failed before receiving an HTTP response.`,
+          {
+            body: "",
+            method: error.method,
+            status: 0,
+            url: error.target,
+          }
+        )
+      case "ApiClientRuntimeInvalidJsonResponseError":
+        return new E2eApiError(`${error.method} ${error.target} returned invalid JSON.`, {
+          body: error.body,
+          method: error.method,
+          status: error.status,
+          url: error.target,
+        })
+      case "ApiClientRuntimeRequestBodyError":
+      case "ApiClientRuntimeResponseReadError":
+        return new E2eApiError(error.message, {
+          body: "",
+          method: error.method,
+          status: 0,
+          url: error.target,
+        })
+      case "ApiClientRuntimeUrlError":
+        return new E2eApiError(error.message, {
+          body: "",
+          method: "GET",
+          status: 0,
+          url: `${error.baseUrl}${error.path}`,
+        })
     }
   }
 
-  return url.toString()
+  return new E2eApiError("Unexpected API client failure.", {
+    body: error instanceof Error ? error.message : String(error),
+    method: "GET",
+    status: 0,
+    url: "",
+  })
+}
+
+function isApiClientRuntimeError(error: unknown): error is ApiClientRuntimeError {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "_tag" in error &&
+    typeof error._tag === "string" &&
+    error._tag.startsWith("ApiClientRuntime")
+  )
 }

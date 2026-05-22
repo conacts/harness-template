@@ -20,10 +20,19 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./runtime": {
+      "production": {
+        "types": "./dist/runtime.d.ts",
+        "default": "./dist/runtime.js"
+      },
+      "types": "./src/runtime.ts",
+      "default": "./src/runtime.ts"
     }
   },
   "dependencies": {
-    "@repo/api": "workspace:*"
+    "@repo/api": "workspace:*",
+    "effect": "4.0.0-beta.69"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

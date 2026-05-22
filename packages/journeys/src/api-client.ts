@@ -1,4 +1,9 @@
 import type { OperationPathParams, OperationQuery, OperationRequestBody } from "@repo/api-client"
+import {
+  requestApiClientJsonEffect,
+  type ApiClientRuntimeError,
+  type ApiClientRuntimeRequest,
+} from "@repo/api-client/runtime"
 import { Effect } from "effect"
 
 import { JourneyDecodeError, JourneyHttpError, type JourneyHttpErrorDetails } from "./errors.js"
@@ -436,152 +441,58 @@ function requestJsonEffect(
   clientOptions: JourneyApiClientOptions,
   requestOptions: RequestOptions
 ): JourneyApiClientEffect {
-  return Effect.gen(function* () {
-    const url = yield* buildUrlEffect(
-      clientOptions.baseUrl,
-      requestOptions.path,
-      requestOptions.query
-    )
-    const body = yield* encodeRequestBodyEffect(requestOptions.body, requestOptions.method, url)
-    const response = yield* fetchResponseEffect(clientOptions, requestOptions, url, body)
-
-    if (!response.ok) {
-      const responseBody = yield* readResponseTextEffect(response, requestOptions.method, url)
-
-      return yield* Effect.fail(
-        new JourneyHttpError({
-          body: responseBody,
-          method: requestOptions.method,
-          requestId: getResponseRequestId(response),
-          status: response.status,
-          url,
-        })
-      )
-    }
-
-    const text = yield* readResponseTextEffect(response, requestOptions.method, url)
-
-    if (text.length === 0) {
-      return null
-    }
-
-    return yield* decodeJsonEffect(text, `${requestOptions.method} ${url} response`)
-  })
+  return requestApiClientJsonEffect<unknown>({
+    apiKey: clientOptions.apiKey,
+    baseUrl: clientOptions.baseUrl,
+    body: requestOptions.body,
+    method: requestOptions.method,
+    path: requestOptions.path,
+    query: requestOptions.query,
+  } satisfies ApiClientRuntimeRequest).pipe(
+    Effect.map((response) => response.data),
+    Effect.mapError(toJourneyApiClientError)
+  )
 }
 
-function buildUrlEffect(
-  baseUrl: string,
-  path: string,
-  query: Record<string, string | number | undefined> = {}
-): Effect.Effect<string, JourneyDecodeError> {
-  return Effect.try({
-    try: () => buildUrl(baseUrl, path, query),
-    catch: (cause) =>
-      new JourneyDecodeError({
-        cause,
-        label: "journey request URL",
-      }),
-  })
-}
-
-function encodeRequestBodyEffect(
-  body: unknown,
-  method: string,
-  url: string
-): Effect.Effect<string | undefined, JourneyDecodeError> {
-  if (body === undefined) {
-    return Effect.succeed(undefined)
-  }
-
-  return Effect.try({
-    try: () => JSON.stringify(body),
-    catch: (cause) =>
-      new JourneyDecodeError({
-        cause,
-        label: `${method} ${url} request body`,
-      }),
-  })
-}
-
-function fetchResponseEffect(
-  clientOptions: JourneyApiClientOptions,
-  requestOptions: RequestOptions,
-  url: string,
-  body: string | undefined
-): Effect.Effect<Response, JourneyHttpError> {
-  return Effect.tryPromise({
-    try: () =>
-      fetch(url, {
-        body,
-        headers: {
-          accept: "application/json",
-          ...(body === undefined
-            ? {}
-            : {
-                "content-type": "application/json",
-              }),
-          "x-api-key": clientOptions.apiKey,
-        },
-        method: requestOptions.method,
-      }),
-    catch: () =>
-      new JourneyHttpError({
+function toJourneyApiClientError(
+  error: ApiClientRuntimeError
+): JourneyDecodeError | JourneyHttpError {
+  switch (error._tag) {
+    case "ApiClientRuntimeFetchError":
+      return new JourneyHttpError({
         body: "",
-        message: `${requestOptions.method} ${url} failed before receiving an HTTP response.`,
-        method: requestOptions.method,
+        message: `${error.method} ${error.target} failed before receiving an HTTP response.`,
+        method: error.method,
         status: 0,
-        url,
-      }),
-  })
-}
-
-function readResponseTextEffect(
-  response: Response,
-  method: string,
-  url: string
-): Effect.Effect<string, JourneyDecodeError> {
-  return Effect.tryPromise({
-    try: () => response.text(),
-    catch: (cause) =>
-      new JourneyDecodeError({
-        cause,
-        label: `${method} ${url} response body`,
-      }),
-  })
-}
-
-function decodeJsonEffect(text: string, label: string): Effect.Effect<unknown, JourneyDecodeError> {
-  return Effect.try({
-    try: () => {
-      const parsed: unknown = JSON.parse(text)
-
-      return parsed
-    },
-    catch: (cause) =>
-      new JourneyDecodeError({
-        cause,
-        label,
-      }),
-  })
-}
-
-function getResponseRequestId(response: Response): string | null {
-  return response.headers.get("x-request-id") ?? response.headers.get("x-vercel-id")
-}
-
-function buildUrl(
-  baseUrl: string,
-  path: string,
-  query: Record<string, string | number | undefined> = {}
-): string {
-  const normalizedBaseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
-  const url = new URL(path.replace(/^\//, ""), normalizedBaseUrl)
-
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      url.searchParams.set(key, String(value))
-    }
+        url: error.target,
+      })
+    case "ApiClientRuntimeInvalidJsonResponseError":
+      return new JourneyDecodeError({
+        cause: error.body,
+        label: `${error.method} ${error.target} response`,
+      })
+    case "ApiClientRuntimeRequestBodyError":
+      return new JourneyDecodeError({
+        cause: error.cause,
+        label: `${error.method} ${error.target} request body`,
+      })
+    case "ApiClientRuntimeResponseReadError":
+      return new JourneyDecodeError({
+        cause: error.cause,
+        label: `${error.method} ${error.target} response body`,
+      })
+    case "ApiClientRuntimeResponseStatusError":
+      return new JourneyHttpError({
+        body: error.bodyText,
+        method: error.method,
+        requestId: error.requestId,
+        status: error.status,
+        url: error.target,
+      })
+    case "ApiClientRuntimeUrlError":
+      return new JourneyDecodeError({
+        cause: error.cause,
+        label: "journey request URL",
+      })
   }
-
-  return url.toString()
 }
