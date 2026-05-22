@@ -10,6 +10,10 @@ export const actionSurfaces = ["api", "cli", "sdk", "harness", "tool", "workflow
 
 export type ActionSurface = (typeof actionSurfaces)[number]
 
+export const actionVisibilities = ["public", "internal"] as const
+
+export type ActionVisibility = (typeof actionVisibilities)[number]
+
 export type ActionPermissionRequirement = {
   readonly permissions: readonly string[]
   readonly resource: string
@@ -32,4 +36,9 @@ export type ActionJourneyMode = (typeof actionJourneyModes)[number]
 export type ActionJourneyRequirement = {
   readonly journeyId: string
   readonly mode?: ActionJourneyMode
+}
+
+export type ActionToolLink = {
+  readonly id: string
+  readonly toolName: string
 }

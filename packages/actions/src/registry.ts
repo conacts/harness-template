@@ -7,6 +7,7 @@ import {
   actionJourneyModes,
   actionKinds,
   actionSurfaces,
+  actionVisibilities,
 } from "./vocabulary.js"
 
 export const actionIdPattern =
@@ -20,6 +21,8 @@ const actionJourneyIdPattern = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/
 
 const actionMetadataSegmentPattern = /^[a-z][a-z0-9]*(?:[-_:][a-z0-9]+)*$/
 
+const actionToolNamePattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
 const actionAuditOutcomeSet = new Set<string>(actionAuditOutcomes)
 
 const actionJourneyModeSet = new Set<string>(actionJourneyModes)
@@ -27,6 +30,8 @@ const actionJourneyModeSet = new Set<string>(actionJourneyModes)
 const actionKindSet = new Set<string>(actionKinds)
 
 const actionSurfaceSet = new Set<string>(actionSurfaces)
+
+const actionVisibilitySet = new Set<string>(actionVisibilities)
 
 export type ActionRegistry = {
   readonly getActionEffect: (
@@ -117,14 +122,25 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
     )
   }
 
-  if (action.surfaces.length === 0) {
+  if (!actionVisibilitySet.has(action.visibility)) {
     return yield* Effect.fail(
       new ActionDefinitionError({
         actionId: action.id,
-        reason: "Action must declare at least one invocation surface.",
+        reason: `Action visibility ${action.visibility} is invalid.`,
       })
     )
   }
+
+  if (action.visibility === "public" && action.surfaces.length === 0) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: "Public actions must declare at least one invocation surface.",
+      })
+    )
+  }
+
+  yield* validateAuditPolicyEffect(action)
 
   yield* validateUniqueValuesEffect({
     actionId: action.id,
@@ -143,6 +159,8 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
     }
   }
 
+  yield* validateToolLinkEffect(action)
+
   for (const requirement of action.requiredPermissions) {
     yield* validatePermissionRequirementEffect(action.id, requirement)
   }
@@ -153,6 +171,99 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
 
   for (const requirement of action.journeyRequirements) {
     yield* validateJourneyRequirementEffect(action.id, requirement)
+  }
+})
+
+const validateAuditPolicyEffect = Effect.fn("actions.registry.validateAuditPolicy")(function* (
+  action: ActionDefinition
+) {
+  if (action.auditOptOutReason !== undefined) {
+    if (action.auditOptOutReason.trim().length === 0) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId: action.id,
+          reason: "Audit opt-out reason must be a non-empty string.",
+        })
+      )
+    }
+
+    if (action.auditExpectations.length > 0) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId: action.id,
+          reason: "Action cannot declare audit expectations and an audit opt-out reason.",
+        })
+      )
+    }
+  }
+
+  if (action.kind !== "mutation") {
+    return
+  }
+
+  if (action.requiredPermissions.length === 0) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: "Mutation actions must declare permission expectations.",
+      })
+    )
+  }
+
+  if (action.auditExpectations.length === 0 && action.auditOptOutReason === undefined) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason:
+          "Mutation actions must declare audit expectations or explicitly opt out with an audit opt-out reason.",
+      })
+    )
+  }
+})
+
+const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(function* (
+  action: ActionDefinition
+) {
+  const hasToolSurface = action.surfaces.includes("tool")
+
+  if (hasToolSurface && action.tool === undefined) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: "Tool-linked actions must reference a tool id and tool name.",
+      })
+    )
+  }
+
+  if (!hasToolSurface && action.tool !== undefined) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: "Actions with tool metadata must declare the tool invocation surface.",
+      })
+    )
+  }
+
+  if (action.tool === undefined) {
+    return
+  }
+
+  if (!actionIdPattern.test(action.tool.id)) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: `Tool id ${action.tool.id} is invalid.`,
+      })
+    )
+  }
+
+  if (!actionToolNamePattern.test(action.tool.toolName)) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: `Tool name ${action.tool.toolName} is invalid.`,
+      })
+    )
   }
 })
 

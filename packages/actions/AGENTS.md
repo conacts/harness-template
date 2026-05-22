@@ -15,6 +15,9 @@ Package status: `durable-primitive`.
 - Keep action vocabulary in `src/vocabulary.ts`; validation and registry
   behavior should build on those exported types instead of creating parallel
   local unions.
+- Keep action manifests declarative. Validation belongs in `src/registry.ts`;
+  product execution belongs in the owning package, workflow, API adapter, CLI, or
+  tool.
 - Model API, CLI, SDK, harness, tool, workflow, cron, audit, permission, and
   journey links as metadata until a concrete executor is intentionally added.
 - Add checker behavior before adding broad registries.

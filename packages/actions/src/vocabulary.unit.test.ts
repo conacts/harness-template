@@ -6,6 +6,7 @@ import {
   actionJourneyModes,
   actionKinds,
   actionSurfaces,
+  actionVisibilities,
   type ActionAuditExpectation,
   type ActionAuditOutcome,
   type ActionId,
@@ -14,6 +15,8 @@ import {
   type ActionOwner,
   type ActionPermissionRequirement,
   type ActionSurface,
+  type ActionToolLink,
+  type ActionVisibility,
 } from "./index.js"
 
 describe("action vocabulary", () => {
@@ -45,6 +48,16 @@ describe("action vocabulary", () => {
     })
   )
 
+  it.effect("declares the stable action visibility vocabulary", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(actionVisibilities, ["public", "internal"])
+
+      const visibility: ActionVisibility = "public"
+
+      assert.strictEqual(visibility, "public")
+    })
+  )
+
   it.effect("declares permission, audit, and journey requirement shapes", () =>
     Effect.sync(() => {
       const actionId: ActionId = "documents.version.parse_text"
@@ -62,6 +75,10 @@ describe("action vocabulary", () => {
       const journey: ActionJourneyRequirement = {
         journeyId: "documents.parse-text",
         mode: "api-in-process",
+      }
+      const tool: ActionToolLink = {
+        id: "documents.parse",
+        toolName: "documents_parse",
       }
 
       assert.deepStrictEqual(actionAuditOutcomes, ["success", "failure", "denied", "skipped"])
@@ -86,6 +103,10 @@ describe("action vocabulary", () => {
       assert.deepStrictEqual(journey, {
         journeyId: "documents.parse-text",
         mode: "api-in-process",
+      })
+      assert.deepStrictEqual(tool, {
+        id: "documents.parse",
+        toolName: "documents_parse",
       })
     })
   )

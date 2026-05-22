@@ -51,9 +51,11 @@ The core vocabulary is available from `@repo/actions`:
 - `ActionKind`: `query`, `mutation`, `workflow`, or `system`
 - `ActionSurface`: `api`, `cli`, `sdk`, `harness`, `tool`, `workflow`, or
   `cron`
+- `ActionVisibility`: `public` or `internal`
 - `ActionPermissionRequirement`
 - `ActionAuditExpectation`
 - `ActionJourneyRequirement`
+- `ActionToolLink`
 
 The next real behavior should add coverage checks on top of this vocabulary and
 definition registry.
@@ -80,6 +82,7 @@ export const parseTextDocumentAction = defineAction({
   owner: "@repo/documents",
   requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
   surfaces: ["api", "workflow", "harness"],
+  visibility: "public",
 })
 
 export const actionsRegistryEffect = defineActionRegistry({
@@ -89,6 +92,18 @@ export const actionsRegistryEffect = defineActionRegistry({
 
 The registry validates source-declared manifests and returns typed Effect
 failures for malformed or missing actions. It does not execute product behavior.
+
+Current validation rules:
+
+- action ids must be stable lowercase dotted ids;
+- owners must be workspace package/app ids, such as `@repo/documents` or
+  `apps/api`;
+- public actions must declare at least one invocation surface;
+- mutations must declare permission expectations;
+- mutations must declare audit expectations or explicitly opt out with a
+  non-empty `auditOptOutReason`;
+- actions with the `tool` surface must declare a matching `tool` reference with
+  both a tool id and AI SDK-safe tool name.
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.

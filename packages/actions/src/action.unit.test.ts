@@ -21,6 +21,7 @@ describe("defineAction", () => {
         owner: "@repo/documents",
         requiredPermissions: [],
         surfaces: ["api", "sdk"],
+        visibility: "public",
       })
     })
   )
@@ -52,6 +53,7 @@ describe("defineAction", () => {
           },
         ],
         surfaces: ["api", "harness", "workflow"],
+        visibility: "public",
       })
 
       assert.deepStrictEqual(action, {
@@ -79,6 +81,7 @@ describe("defineAction", () => {
           },
         ],
         surfaces: ["api", "harness", "workflow"],
+        visibility: "public",
       })
     })
   )
