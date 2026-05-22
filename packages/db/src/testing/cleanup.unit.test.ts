@@ -18,6 +18,13 @@ describe("database cleanup helpers", () => {
     }
 
     await cleanupTestDatabaseResources(database, {
+      agentApprovalRequestIds: ["agent_approval_1", "agent_approval_1"],
+      agentArtifactIds: ["agent_artifact_1", "agent_artifact_1"],
+      agentPermissionSnapshotIds: ["agent_permission_1", "agent_permission_1"],
+      agentProfileIds: ["agent_profile_1", "agent_profile_1"],
+      agentRunIds: ["agent_run_1", "agent_run_1"],
+      agentRunStepIds: ["agent_step_1", "agent_step_1"],
+      agentToolInvocationIds: ["agent_tool_1", "agent_tool_1"],
       aiGenerationIds: ["ai_gen_1", "ai_gen_1"],
       auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
@@ -39,210 +46,107 @@ describe("database cleanup helpers", () => {
     })
 
     expect(calls).toEqual([
-      {
-        sql: 'delete from "audit_event" where "id" = any($1::text[])',
-        values: [["audit_1"]],
-      },
-      {
-        sql: 'delete from "audit_event" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "ai_generations" where "id" = any($1::text[])',
-        values: [["ai_gen_1"]],
-      },
-      {
-        sql: 'delete from "ai_generations" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "ai_generations" where "workspace_id" = any($1::text[])',
-        values: [["workspace_1"]],
-      },
-      {
-        sql: 'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_attachment" where "id" = any($1::text[])',
-        values: [["chatatt_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_attachment" where "chat_id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_attachment" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_citation" where "id" = any($1::text[])',
-        values: [["chatcite_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_citation" where "chat_id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat_message_citation" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat_stream" where "id" = any($1::text[])',
-        values: [["chatstream_1"]],
-      },
-      {
-        sql: 'delete from "chat_stream" where "chat_id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat_stream" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat_participant" where "id" = any($1::text[])',
-        values: [["chatpart_1"]],
-      },
-      {
-        sql: 'delete from "chat_participant" where "chat_id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat_participant" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat_message" where "id" = any($1::text[])',
-        values: [["chatmsg_1"]],
-      },
-      {
-        sql: 'delete from "chat_message" where "chat_id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat_message" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat" where "id" = any($1::text[])',
-        values: [["chat_1"]],
-      },
-      {
-        sql: 'delete from "chat" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "chat" where "owner_user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "document_source_span" where "id" = any($1::text[])',
-        values: [["docspan_1"]],
-      },
-      {
-        sql: 'delete from "document_source_span" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "document_chunk" where "id" = any($1::text[])',
-        values: [["docchunk_1"]],
-      },
-      {
-        sql: 'delete from "document_chunk" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "document_parse_run" where "id" = any($1::text[])',
-        values: [["docparse_1"]],
-      },
-      {
-        sql: 'delete from "document_parse_run" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "document_version" where "id" = any($1::text[])',
-        values: [["docver_1"]],
-      },
-      {
-        sql: 'delete from "document_version" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "document" where "id" = any($1::text[])',
-        values: [["doc_1"]],
-      },
-      {
-        sql: 'delete from "document" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "storage_object" where "id" = any($1::text[])',
-        values: [["obj_1"]],
-      },
-      {
-        sql: 'delete from "storage_object" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "storage_object" where "created_by_user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "workspace" where "id" = any($1::text[])',
-        values: [["workspace_1"]],
-      },
-      {
-        sql: 'delete from "workspace" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "apikey" where "id" = any($1::text[])',
-        values: [["key_1"]],
-      },
-      {
-        sql: 'delete from "apikey" where "reference_id" = any($1::text[])',
-        values: [["org_1", "user_1"]],
-      },
-      {
-        sql: 'delete from "invitation" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "invitation" where "inviter_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "member" where "organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "member" where "user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "session" where "active_organization_id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "session" where "user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "session" where "impersonated_by" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "account" where "user_id" = any($1::text[])',
-        values: [["user_1"]],
-      },
-      {
-        sql: 'delete from "organization" where "id" = any($1::text[])',
-        values: [["org_1"]],
-      },
-      {
-        sql: 'delete from "user" where "id" = any($1::text[])',
-        values: [["user_1"]],
-      },
+      query('delete from "audit_event" where "id" = any($1::text[])', ["audit_1"]),
+      query('delete from "audit_event" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "agent_artifact" where "id" = any($1::text[])', ["agent_artifact_1"]),
+      query('delete from "agent_artifact" where "agent_run_id" = any($1::text[])', ["agent_run_1"]),
+      query('delete from "agent_artifact" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "agent_run_step" where "id" = any($1::text[])', ["agent_step_1"]),
+      query('delete from "agent_run_step" where "agent_run_id" = any($1::text[])', ["agent_run_1"]),
+      query('delete from "agent_run_step" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "agent_approval_request" where "id" = any($1::text[])', [
+        "agent_approval_1",
+      ]),
+      query('delete from "agent_approval_request" where "agent_run_id" = any($1::text[])', [
+        "agent_run_1",
+      ]),
+      query('delete from "agent_approval_request" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "agent_tool_invocation" where "id" = any($1::text[])', ["agent_tool_1"]),
+      query('delete from "agent_tool_invocation" where "agent_run_id" = any($1::text[])', [
+        "agent_run_1",
+      ]),
+      query('delete from "agent_tool_invocation" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "agent_permission_snapshot" where "id" = any($1::text[])', [
+        "agent_permission_1",
+      ]),
+      query('delete from "agent_permission_snapshot" where "agent_run_id" = any($1::text[])', [
+        "agent_run_1",
+      ]),
+      query('delete from "agent_permission_snapshot" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "agent_run" where "id" = any($1::text[])', ["agent_run_1"]),
+      query('delete from "agent_run" where "agent_profile_id" = any($1::text[])', [
+        "agent_profile_1",
+      ]),
+      query('delete from "agent_run" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "agent_profile" where "id" = any($1::text[])', ["agent_profile_1"]),
+      query('delete from "agent_profile" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "chat_message_attachment" where "id" = any($1::text[])', ["chatatt_1"]),
+      query('delete from "chat_message_attachment" where "chat_id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat_message_attachment" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "chat_message_citation" where "id" = any($1::text[])', ["chatcite_1"]),
+      query('delete from "chat_message_citation" where "chat_id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat_message_citation" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "chat_stream" where "id" = any($1::text[])', ["chatstream_1"]),
+      query('delete from "chat_stream" where "chat_id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat_stream" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "chat_participant" where "id" = any($1::text[])', ["chatpart_1"]),
+      query('delete from "chat_participant" where "chat_id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat_participant" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "chat_message" where "id" = any($1::text[])', ["chatmsg_1"]),
+      query('delete from "chat_message" where "chat_id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat_message" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "chat" where "id" = any($1::text[])', ["chat_1"]),
+      query('delete from "chat" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "chat" where "owner_user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "ai_generations" where "id" = any($1::text[])', ["ai_gen_1"]),
+      query('delete from "ai_generations" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "ai_generations" where "workspace_id" = any($1::text[])', ["workspace_1"]),
+      query('delete from "ai_generations" where "created_by_user_id" = any($1::text[])', [
+        "user_1",
+      ]),
+      query('delete from "document_source_span" where "id" = any($1::text[])', ["docspan_1"]),
+      query('delete from "document_source_span" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "document_chunk" where "id" = any($1::text[])', ["docchunk_1"]),
+      query('delete from "document_chunk" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "document_parse_run" where "id" = any($1::text[])', ["docparse_1"]),
+      query('delete from "document_parse_run" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "document_version" where "id" = any($1::text[])', ["docver_1"]),
+      query('delete from "document_version" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "document" where "id" = any($1::text[])', ["doc_1"]),
+      query('delete from "document" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "storage_object" where "id" = any($1::text[])', ["obj_1"]),
+      query('delete from "storage_object" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "storage_object" where "created_by_user_id" = any($1::text[])', [
+        "user_1",
+      ]),
+      query('delete from "workspace" where "id" = any($1::text[])', ["workspace_1"]),
+      query('delete from "workspace" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "apikey" where "id" = any($1::text[])', ["key_1"]),
+      query('delete from "apikey" where "reference_id" = any($1::text[])', ["org_1", "user_1"]),
+      query('delete from "invitation" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "invitation" where "inviter_id" = any($1::text[])', ["user_1"]),
+      query('delete from "member" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "member" where "user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "session" where "active_organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "session" where "user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "session" where "impersonated_by" = any($1::text[])', ["user_1"]),
+      query('delete from "account" where "user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "organization" where "id" = any($1::text[])', ["org_1"]),
+      query('delete from "user" where "id" = any($1::text[])', ["user_1"]),
     ])
   })
 
@@ -261,3 +165,10 @@ describe("database cleanup helpers", () => {
     expect(calls).toEqual([])
   })
 })
+
+function query(sql: string, ids: string[]) {
+  return {
+    sql,
+    values: [ids],
+  }
+}
