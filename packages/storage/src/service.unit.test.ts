@@ -3,12 +3,15 @@ import { Effect } from "effect"
 
 import {
   StorageBlobProviderError,
+  StorageBlobNotFoundError,
   StorageObjectInputError,
   StorageObjectNotFoundError,
 } from "./errors.js"
 import type {
   DeleteStorageObjectBlobInput,
+  ReadStorageObjectBlobTextInput,
   StorageBlobService,
+  StorageProviderTextResult,
   StorageProviderUploadResult,
   UploadStorageObjectBlobInput,
 } from "./blob.js"
@@ -198,6 +201,89 @@ describe("createStorageService", () => {
       assert.strictEqual(deleteCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
       assert.strictEqual(deletedRecord.status, "deleted")
       assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
+    })
+  )
+
+  it.effect("reads available storage object text through owner-scoped metadata", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService({
+        textByObjectKey: new Map([["orgs/org_1/documents/obj_1/notes.txt", "hello\nworld"]]),
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 11,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      yield* service.markStorageObjectAvailableEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      const result = yield* service.readStorageObjectTextEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const readCall = getOnlyReadCall(blobService.readCalls)
+
+      assert.strictEqual(readCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(result.contentText, "hello\nworld")
+      assert.strictEqual(result.storageObject.id, "obj_1")
+    })
+  )
+
+  it.effect("rejects text reads for unavailable storage objects", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 11,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.readStorageObjectTextEffect({
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "status")
+      assert.strictEqual(blobService.readCalls.length, 0)
     })
   )
 
@@ -615,18 +701,23 @@ function updateStorageObjectRecord(
 
 type UploadCall = UploadStorageObjectBlobInput
 type DeleteCall = DeleteStorageObjectBlobInput
+type ReadCall = ReadStorageObjectBlobTextInput
 
 function createMemoryStorageBlobService(
   options: {
     readonly deleteError?: unknown
+    readonly readError?: unknown
+    readonly textByObjectKey?: ReadonlyMap<string, string>
     readonly uploadError?: unknown
   } = {}
 ): {
   readonly deleteCalls: DeleteCall[]
+  readonly readCalls: ReadCall[]
   readonly service: StorageBlobService
   readonly uploadCalls: UploadCall[]
 } {
   const deleteCalls: DeleteCall[] = []
+  const readCalls: ReadCall[] = []
   const uploadCalls: UploadCall[] = []
   const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
     if (options.deleteError) {
@@ -641,6 +732,32 @@ function createMemoryStorageBlobService(
 
     return Effect.sync(() => {
       deleteCalls.push(input)
+    })
+  }
+  const readEffect = (input: ReadStorageObjectBlobTextInput) => {
+    if (options.readError) {
+      return Effect.fail(
+        new StorageBlobProviderError({
+          cause: options.readError,
+          objectKey: input.objectKey,
+          operation: "readStorageObjectBlobText",
+        })
+      )
+    }
+
+    return Effect.gen(function* () {
+      readCalls.push(input)
+      const contentText = options.textByObjectKey?.get(input.objectKey)
+
+      if (contentText === undefined) {
+        return yield* Effect.fail(
+          new StorageBlobNotFoundError({
+            objectKey: input.objectKey,
+          })
+        )
+      }
+
+      return createStorageTextResult(input.objectKey, contentText)
     })
   }
   const uploadEffect = (input: UploadStorageObjectBlobInput) => {
@@ -663,13 +780,28 @@ function createMemoryStorageBlobService(
 
   return {
     deleteCalls,
+    readCalls,
     service: {
       deleteStorageObjectBlobEffect: deleteEffect,
       deleteStorageObjectEffect: deleteEffect,
+      readStorageObjectBlobTextEffect: readEffect,
+      readStorageObjectTextEffect: readEffect,
       uploadStorageObjectBlobEffect: uploadEffect,
       uploadStorageObjectEffect: uploadEffect,
     },
     uploadCalls,
+  }
+}
+
+function createStorageTextResult(
+  objectKey: string,
+  contentText: string
+): StorageProviderTextResult {
+  return {
+    byteSize: new TextEncoder().encode(contentText).length,
+    contentText,
+    contentType: "text/plain",
+    etag: `etag_${objectKey}`,
   }
 }
 
@@ -693,6 +825,17 @@ function getOnlyUploadCall(calls: UploadCall[]): UploadCall {
 
   if (!call) {
     throw new Error("Expected one upload call.")
+  }
+
+  return call
+}
+
+function getOnlyReadCall(calls: ReadCall[]): ReadCall {
+  assert.strictEqual(calls.length, 1)
+  const call = calls[0]
+
+  if (!call) {
+    throw new Error("Expected one read call.")
   }
 
   return call

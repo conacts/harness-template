@@ -1,19 +1,28 @@
 import {
   del,
+  get,
   put,
   type BlobAccessType,
   type DeleteCommandOptions,
+  type GetBlobResult,
+  type GetCommandOptions,
   type PutBlobResult,
   type PutCommandOptions,
 } from "@vercel/blob"
 import { Effect } from "effect"
 
-import { StorageBlobProviderError, type StorageBlobError } from "../../errors.js"
+import {
+  StorageBlobNotFoundError,
+  StorageBlobProviderError,
+  type StorageBlobError,
+} from "../../errors.js"
 import { getBlobReadWriteToken, type BlobReadWriteToken } from "../../env.js"
 import { assertStorageProviderObjectKeyEffect } from "../object-key.js"
 import type {
   DeleteStorageProviderObjectInput,
+  ReadStorageProviderObjectTextInput,
   StorageProviderService,
+  StorageProviderTextResult,
   StorageProviderUploadResult,
   UploadStorageProviderObjectInput,
 } from "../types.js"
@@ -28,8 +37,14 @@ export type UploadStorageObjectBlobInput = UploadStorageProviderObjectInput<
 
 export type DeleteStorageObjectBlobInput = DeleteStorageProviderObjectInput<BlobReadWriteToken>
 
+export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<
+  BlobReadWriteToken,
+  BlobAccessType
+>
+
 export type VercelBlobClient = {
   readonly delete: (objectKey: string, options: DeleteCommandOptions) => Promise<void>
+  readonly get: (objectKey: string, options: GetCommandOptions) => Promise<GetBlobResult | null>
   readonly put: (
     objectKey: string,
     body: StorageBlobBody,
@@ -44,11 +59,15 @@ export type StorageBlobServiceEffect<T> = Effect.Effect<T, StorageBlobError>
 export type VercelBlobProvider = StorageProviderService<
   UploadStorageObjectBlobInput,
   DeleteStorageObjectBlobInput,
+  ReadStorageObjectBlobTextInput,
   StorageProviderUploadResult
 > & {
   readonly deleteStorageObjectBlobEffect: (
     input: DeleteStorageObjectBlobInput
   ) => StorageBlobServiceEffect<void>
+  readonly readStorageObjectBlobTextEffect: (
+    input: ReadStorageObjectBlobTextInput
+  ) => StorageBlobServiceEffect<StorageProviderTextResult>
   readonly uploadStorageObjectBlobEffect: (
     input: UploadStorageObjectBlobInput
   ) => StorageBlobServiceEffect<StorageProviderUploadResult>
@@ -63,11 +82,15 @@ export type CreateVercelBlobProviderOptions = {
 
 export type CreateStorageBlobServiceOptions = CreateVercelBlobProviderOptions
 
-type StorageBlobOperation = "uploadStorageObjectBlob" | "deleteStorageObjectBlob"
+type StorageBlobOperation =
+  | "uploadStorageObjectBlob"
+  | "deleteStorageObjectBlob"
+  | "readStorageObjectBlobText"
 
 export function createVercelBlobClient(): VercelBlobClient {
   return {
     delete: (objectKey, options) => del(objectKey, options),
+    get: (objectKey, options) => get(objectKey, options),
     put: (objectKey, body, options) => put(objectKey, body, options),
   }
 }
@@ -132,6 +155,57 @@ export function createVercelBlobProvider(
     })
   })
 
+  const readStorageObjectBlobTextEffect = Effect.fn("storage.provider.vercelBlob.readText")(
+    function* (input: ReadStorageObjectBlobTextInput) {
+      yield* assertStorageProviderObjectKeyEffect(input.objectKey)
+      const token = yield* resolveTokenEffect({
+        objectKey: input.objectKey,
+        operation: "readStorageObjectBlobText",
+        token: input.token,
+      })
+      const result = yield* Effect.tryPromise({
+        try: () =>
+          client.get(input.objectKey, {
+            abortSignal: input.abortSignal,
+            access: input.access ?? "private",
+            token,
+            useCache: input.useCache ?? false,
+          }),
+        catch: (cause) =>
+          new StorageBlobProviderError({
+            cause,
+            objectKey: input.objectKey,
+            operation: "readStorageObjectBlobText",
+          }),
+      })
+
+      if (!result || result.statusCode !== 200) {
+        return yield* Effect.fail(
+          new StorageBlobNotFoundError({
+            objectKey: input.objectKey,
+          })
+        )
+      }
+
+      const contentText = yield* Effect.tryPromise({
+        try: () => readUtf8StreamText(result.stream),
+        catch: (cause) =>
+          new StorageBlobProviderError({
+            cause,
+            objectKey: input.objectKey,
+            operation: "readStorageObjectBlobText",
+          }),
+      })
+
+      return {
+        byteSize: result.blob.size,
+        contentText,
+        contentType: result.blob.contentType,
+        etag: result.blob.etag,
+      } satisfies StorageProviderTextResult
+    }
+  )
+
   const deleteStorageObjectBlobEffect = Effect.fn("storage.provider.vercelBlob.delete")(function* (
     input: DeleteStorageObjectBlobInput
   ) {
@@ -160,6 +234,8 @@ export function createVercelBlobProvider(
   return {
     deleteStorageObjectEffect: deleteStorageObjectBlobEffect,
     deleteStorageObjectBlobEffect,
+    readStorageObjectBlobTextEffect,
+    readStorageObjectTextEffect: readStorageObjectBlobTextEffect,
     uploadStorageObjectEffect: uploadStorageObjectBlobEffect,
     uploadStorageObjectBlobEffect,
   }
@@ -172,3 +248,23 @@ export function createStorageBlobService(
 }
 
 export const assertStorageObjectBlobKeyEffect = assertStorageProviderObjectKeyEffect
+
+async function readUtf8StreamText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let text = ""
+
+  while (true) {
+    const result = await reader.read()
+
+    if (result.done) {
+      break
+    }
+
+    text += decoder.decode(result.value, { stream: true })
+  }
+
+  text += decoder.decode()
+
+  return text
+}

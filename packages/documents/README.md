@@ -38,6 +38,8 @@ Use `createDocumentsService` for lifecycle behavior:
 - `completeParseRunEffect`
 - `failParseRunEffect`
 - `listDocumentChunksEffect`
+- `parseUploadedTextDocumentVersionEffect` for storage-backed `text/plain`
+  versions
 
 Repository calls are package-local implementation details. Consumers should use
 the service unless they are testing repository behavior directly.
@@ -72,6 +74,13 @@ metadata from the storage object into the document version. The generic
 `createDocumentVersionEffect` intentionally rejects `sourceType: "upload"` so
 callers cannot skip storage validation.
 
+Upload-backed text parsing starts with `parseUploadedTextDocumentVersionEffect`.
+It currently accepts only upload versions whose content type resolves to
+`text/plain`, reads text through the owner-scoped storage service, runs the
+plain text parser, and marks the parse run failed if storage or parser execution
+fails after the run starts. PDF, OCR, image, CSV, and Markdown upload parsing
+are intentionally not implemented yet.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/documents`, not in this package.
@@ -94,10 +103,10 @@ POST /documents/versions/{documentVersionId}/parse/text
 GET  /documents/versions/{documentVersionId}/chunks
 ```
 
-Storage-backed upload metadata now plugs into the package service boundary.
-Upload parsing, provider read/download helpers, connector imports, OCR, and
-broader API visibility should be added later only when the package has the
-corresponding parser input path.
+Storage-backed upload metadata and text parsing now plug into the package
+service boundary. API visibility for direct uploads, connector imports, OCR,
+PDF parsing, and broader parser routes should be added later only when the
+package has the corresponding input path.
 
 ## Parser Surface
 

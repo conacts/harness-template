@@ -59,6 +59,20 @@ export type UploadReservedStorageObjectResult = {
   readonly upload: StorageProviderUploadResult
 }
 
+export type ReadStorageObjectTextInput = {
+  readonly abortSignal?: AbortSignal
+  readonly access?: StorageProviderAccess
+  readonly owner: StorageObjectOwner
+  readonly storageObjectId: string
+  readonly token?: BlobReadWriteToken
+  readonly useCache?: boolean
+}
+
+export type ReadStorageObjectTextResult = {
+  readonly contentText: string
+  readonly storageObject: StorageObjectRecord
+}
+
 export type StorageService = {
   readonly deleteStorageObjectEffect: (input: {
     readonly abortSignal?: AbortSignal
@@ -86,6 +100,9 @@ export type StorageService = {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
   }) => StorageServiceEffect<StorageObjectRecord>
+  readonly readStorageObjectTextEffect: (
+    input: ReadStorageObjectTextInput
+  ) => StorageServiceEffect<ReadStorageObjectTextResult>
   readonly reserveStorageObjectEffect: (
     input: ReserveStorageObjectInput
   ) => StorageServiceEffect<StorageObjectRecord>
@@ -335,6 +352,34 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       upload,
     } satisfies UploadReservedStorageObjectResult
   })
+  const readStorageObjectTextEffect = Effect.fn("storage.service.readText")(function* (
+    input: ReadStorageObjectTextInput
+  ) {
+    const blobService = yield* resolveBlobServiceEffect()
+    const storageObject = yield* getStorageObjectEffect(input)
+
+    if (storageObject.status !== "available") {
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: "status",
+          message: `Storage object ${storageObject.id} must be available before reading bytes.`,
+        })
+      )
+    }
+
+    const result = yield* blobService.readStorageObjectBlobTextEffect({
+      abortSignal: input.abortSignal,
+      access: input.access,
+      objectKey: storageObject.objectKey,
+      token: input.token,
+      useCache: input.useCache,
+    })
+
+    return {
+      contentText: result.contentText,
+      storageObject,
+    } satisfies ReadStorageObjectTextResult
+  })
   const deleteStorageObjectEffect = Effect.fn("storage.service.delete")(function* (input: {
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
@@ -362,6 +407,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     markStorageObjectAvailableEffect,
     markStorageObjectDeletedEffect,
     markStorageObjectFailedEffect,
+    readStorageObjectTextEffect,
     reserveStorageObjectEffect,
     uploadReservedStorageObjectEffect,
   }

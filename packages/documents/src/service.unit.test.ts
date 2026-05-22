@@ -13,7 +13,9 @@ import { createFakeAiProvider } from "@repo/ai/providers/fake"
 import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
 import {
   normalizeStorageObjectOwner,
+  StorageBlobNotFoundError,
   StorageObjectNotFoundError,
+  StorageObjectInputError,
   type StorageObjectRecord,
   type StorageService,
 } from "@repo/storage"
@@ -25,6 +27,7 @@ import {
   DocumentsNotFoundError,
   DocumentsParseRunStateError,
   DocumentsParserError,
+  DocumentsStorageObjectError,
 } from "./errors.js"
 import {
   aiExtractionParserType,
@@ -297,6 +300,185 @@ describe("createDocumentsService", () => {
 
       assert.instanceOf(error, DocumentsInputError)
       assert.strictEqual(error.field, "sourceType")
+    })
+  )
+
+  it.effect("parses upload-backed text/plain versions from storage content", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService(
+        [
+          createStorageObjectRecord({
+            byteSize: 43,
+            contentType: "text/plain; charset=utf-8",
+            id: "obj_text_1",
+            objectKey: "orgs/org_1/documents/obj_text_1/policy.txt",
+            organizationId: "org_1",
+            originalFilename: "policy.txt",
+            ownerId: "org_1",
+            ownerType: "organization",
+            status: "available",
+          }),
+        ],
+        {
+          contentByStorageObjectId: new Map([
+            ["obj_text_1", "Access reviews happen quarterly.\n\nIncidents are tracked."],
+          ]),
+        }
+      )
+      const service = createDocumentsService({
+        createChunkId: createIdSequence(["docchunk_1", "docchunk_2"]),
+        createDocumentId: () => "doc_1",
+        createParseRunId: () => "docparse_1",
+        createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Security Policy",
+      })
+      const version = yield* service.createUploadDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        storageObjectId: "obj_text_1",
+      })
+      const result = yield* service.parseUploadedTextDocumentVersionEffect({
+        documentVersionId: version.id,
+        organizationId: document.organizationId,
+      })
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 20,
+        organizationId: document.organizationId,
+      })
+
+      assert.strictEqual(result.parseRun.status, "completed")
+      assert.strictEqual(result.parseRun.parserType, "plain_text")
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.contentText),
+        ["Access reviews happen quarterly.", "Incidents are tracked."]
+      )
+      assert.deepStrictEqual(events.map((event) => event.action).sort(), [
+        "document.created",
+        "document.parse.completed",
+        "document.parse.started",
+        "document.version.created",
+      ])
+    })
+  )
+
+  it.effect("rejects uploaded parsing for non-text storage-backed versions", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService([
+        createStorageObjectRecord({
+          contentType: "application/pdf",
+          id: "obj_pdf_1",
+          objectKey: "orgs/org_1/documents/obj_pdf_1/policy.pdf",
+          organizationId: "org_1",
+          originalFilename: "policy.pdf",
+          ownerId: "org_1",
+          ownerType: "organization",
+          status: "available",
+        }),
+      ])
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Security Policy",
+      })
+      const version = yield* service.createUploadDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        storageObjectId: "obj_pdf_1",
+      })
+      const error = yield* Effect.flip(
+        service.parseUploadedTextDocumentVersionEffect({
+          documentVersionId: version.id,
+          organizationId: document.organizationId,
+        })
+      )
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 20,
+        organizationId: document.organizationId,
+      })
+
+      assert.instanceOf(error, DocumentsInputError)
+      assert.strictEqual(error.field, "contentType")
+      assert.deepStrictEqual(events.map((event) => event.action).sort(), [
+        "document.created",
+        "document.version.created",
+      ])
+    })
+  )
+
+  it.effect("marks uploaded text parse runs failed when storage content cannot be read", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService([
+        createStorageObjectRecord({
+          contentType: "text/plain",
+          id: "obj_missing_text_1",
+          objectKey: "orgs/org_1/documents/obj_missing_text_1/policy.txt",
+          organizationId: "org_1",
+          originalFilename: "policy.txt",
+          ownerId: "org_1",
+          ownerType: "organization",
+          status: "available",
+        }),
+      ])
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        createParseRunId: () => "docparse_1",
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Security Policy",
+      })
+      const version = yield* service.createUploadDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        storageObjectId: "obj_missing_text_1",
+      })
+      const error = yield* Effect.flip(
+        service.parseUploadedTextDocumentVersionEffect({
+          documentVersionId: version.id,
+          organizationId: document.organizationId,
+        })
+      )
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 20,
+        organizationId: document.organizationId,
+      })
+
+      assert.instanceOf(error, DocumentsStorageObjectError)
+      assert.deepStrictEqual(events.map((event) => event.action).sort(), [
+        "document.created",
+        "document.parse.failed",
+        "document.parse.started",
+        "document.version.created",
+      ])
     })
   )
 
@@ -909,31 +1091,37 @@ function createFailingAuditService(): AuditService {
   } satisfies AuditService
 }
 
-function createStorageValidationService(records: readonly StorageObjectRecord[]): StorageService {
+function createStorageValidationService(
+  records: readonly StorageObjectRecord[],
+  options: {
+    readonly contentByStorageObjectId?: ReadonlyMap<string, string>
+  } = {}
+): StorageService {
   const recordsById = new Map(records.map((record) => [record.id, record]))
+  const getScopedRecordEffect = (input: Parameters<StorageService["getStorageObjectEffect"]>[0]) =>
+    Effect.gen(function* () {
+      const record = recordsById.get(input.storageObjectId)
+      const owner = normalizeStorageObjectOwner(input.owner)
+
+      if (
+        !record ||
+        record.organizationId !== owner.organizationId ||
+        record.ownerId !== owner.ownerId ||
+        record.ownerType !== owner.ownerType
+      ) {
+        return yield* Effect.fail(
+          new StorageObjectNotFoundError({
+            storageObjectId: input.storageObjectId,
+          })
+        )
+      }
+
+      return record
+    })
 
   return {
     deleteStorageObjectEffect: () => Effect.die(new Error("Storage delete is not used in tests.")),
-    getStorageObjectEffect: (input) =>
-      Effect.gen(function* () {
-        const record = recordsById.get(input.storageObjectId)
-        const owner = normalizeStorageObjectOwner(input.owner)
-
-        if (
-          !record ||
-          record.organizationId !== owner.organizationId ||
-          record.ownerId !== owner.ownerId ||
-          record.ownerType !== owner.ownerType
-        ) {
-          return yield* Effect.fail(
-            new StorageObjectNotFoundError({
-              storageObjectId: input.storageObjectId,
-            })
-          )
-        }
-
-        return record
-      }),
+    getStorageObjectEffect: getScopedRecordEffect,
     listStorageObjectsEffect: (input) =>
       Effect.sync(() => {
         const owner = normalizeStorageObjectOwner(input.owner)
@@ -951,6 +1139,34 @@ function createStorageValidationService(records: readonly StorageObjectRecord[])
       Effect.die(new Error("Storage mark deleted is not used in tests.")),
     markStorageObjectFailedEffect: () =>
       Effect.die(new Error("Storage mark failed is not used in tests.")),
+    readStorageObjectTextEffect: (input) =>
+      Effect.gen(function* () {
+        const record = yield* getScopedRecordEffect(input)
+
+        if (record.status !== "available") {
+          return yield* Effect.fail(
+            new StorageObjectInputError({
+              field: "status",
+              message: "Storage object must be available before reading bytes.",
+            })
+          )
+        }
+
+        const contentText = options.contentByStorageObjectId?.get(record.id)
+
+        if (contentText === undefined) {
+          return yield* Effect.fail(
+            new StorageBlobNotFoundError({
+              objectKey: record.objectKey,
+            })
+          )
+        }
+
+        return {
+          contentText,
+          storageObject: record,
+        }
+      }),
     reserveStorageObjectEffect: () =>
       Effect.die(new Error("Storage reservation is not used in tests.")),
     uploadReservedStorageObjectEffect: () =>

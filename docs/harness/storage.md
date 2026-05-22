@@ -93,6 +93,10 @@ with full audit history.
   the row `deleted`.
 - `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
   documented reason to handle byte deletion elsewhere.
+- `readStorageObjectTextEffect` loads an `available` row by owner scope, reads
+  UTF-8 text from the provider by reserved object key, and returns typed storage
+  failures. This helper exists for the initial uploaded `text/plain` document
+  parser path; it is not a generic PDF/OCR/download abstraction.
 
 Storage lifecycle transitions are intentionally narrow. `pending` can become
 `available`, `failed`, or `deleted`; `available`, `failed`, and `quarantined`
@@ -128,8 +132,9 @@ Product packages should prefer `uploadReservedStorageObjectEffect` and
 The lower-level adapter remains useful for provider-specific tests or future
 flows that need a different metadata transaction boundary.
 
-Signed URL, listing, and read helpers should be added only when a product flow
-needs them. Keep those helpers behind storage-owned typed errors.
+Signed URL, listing, and broader binary download helpers should be added only
+when a product flow needs them. Keep those helpers behind storage-owned typed
+errors.
 
 ## Database
 

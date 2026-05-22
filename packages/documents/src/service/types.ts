@@ -85,6 +85,12 @@ export type CompleteParseRunResult = {
   readonly sourceSpans: readonly DocumentSourceSpanRecord[]
 }
 
+export type ParseUploadedTextDocumentVersionInput = {
+  readonly documentVersionId: string
+  readonly maxChunkCharacters?: number
+  readonly organizationId: string
+} & DocumentsAuditContext
+
 export type FailParseRunInput = {
   readonly errorMessage: string
   readonly organizationId: string
@@ -127,6 +133,9 @@ export type DocumentsService = {
   readonly listDocumentsEffect: (
     input: ListDocumentsInput
   ) => DocumentsServiceEffect<DocumentRecord[]>
+  readonly parseUploadedTextDocumentVersionEffect: (
+    input: ParseUploadedTextDocumentVersionInput
+  ) => DocumentsServiceEffect<CompleteParseRunResult>
   readonly startParseRunEffect: (
     input: StartParseRunInput
   ) => DocumentsServiceEffect<DocumentParseRunRecord>

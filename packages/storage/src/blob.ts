@@ -6,6 +6,7 @@ export {
   type CreateStorageBlobServiceOptions,
   type CreateVercelBlobProviderOptions,
   type DeleteStorageObjectBlobInput,
+  type ReadStorageObjectBlobTextInput,
   type StorageBlobBody,
   type StorageBlobClient,
   type StorageBlobService,
@@ -17,9 +18,11 @@ export {
 export {
   assertStorageProviderObjectKeyEffect,
   type DeleteStorageProviderObjectInput,
+  type ReadStorageProviderObjectTextInput,
   type StorageProviderAccess,
   type StorageProviderEffect,
   type StorageProviderService,
+  type StorageProviderTextResult,
   type StorageProviderUploadResult,
   type UploadStorageProviderObjectInput,
 } from "./providers/index.js"

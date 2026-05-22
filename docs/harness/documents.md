@@ -81,10 +81,18 @@ organization as the document, requires the object to be `available`, and copies
 content type, byte size, checksum, filename, and storage object id into an
 immutable document version.
 
-Do not add provider read/download helpers until an uploaded parse path actually
-needs bytes. When that path exists, the helper should stay provider-owned in
+The initial uploaded parse path is text-only. Use
+`parseUploadedTextDocumentVersionEffect` to parse an upload-backed version whose
+content type resolves to `text/plain`. The method starts a parse run, reads text
+through the owner-scoped storage service, runs the plain text parser, persists
+chunks and source spans, and marks the run failed if storage read or parser
+execution fails after the run starts.
+
+Provider read/download helpers should stay provider-owned in
 `packages/storage`, remain scoped by storage object ownership, and return typed
-storage failures instead of leaking provider SDK errors.
+storage failures instead of leaking provider SDK errors. Do not add PDF, OCR,
+image, CSV, or Markdown upload parsing until a specific parser boundary needs
+it.
 
 Chunks are product state, not raw file storage. It is acceptable for
 `document_chunk.content_text` to store normalized text that downstream AI,
@@ -152,6 +160,8 @@ Use `createDocumentsService` for document lifecycle behavior:
   completed.
 - `failParseRunEffect`: mark the run failed and record the failure audit event.
 - `listDocumentChunksEffect`: list normalized chunks by version or parse run.
+- `parseUploadedTextDocumentVersionEffect`: parse a storage-backed `text/plain`
+  upload version through the plain text parser.
 
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
