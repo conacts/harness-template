@@ -40,12 +40,18 @@ export type ListStorageObjectsInput = {
   readonly ownerType: StorageObjectOwnerType
 }
 
-export type UpdateStorageObjectStatusInput = {
+export type StorageObjectScopeInput = {
+  readonly organizationId: string | null
+  readonly ownerId: string
+  readonly ownerType: StorageObjectOwnerType
+  readonly storageObjectId: string
+}
+
+export type UpdateStorageObjectStatusInput = StorageObjectScopeInput & {
   readonly availableAt?: Date | null
   readonly checksumSha256?: string | null
   readonly deletedAt?: Date | null
   readonly status: StorageObjectStatus
-  readonly storageObjectId: string
 }
 
 export type StorageObjectRepository = {
@@ -53,7 +59,7 @@ export type StorageObjectRepository = {
     input: CreateStorageObjectRecordInput
   ) => Effect.Effect<StorageObjectRecord, StorageObjectRepositoryError>
   readonly findStorageObjectByIdEffect: (
-    storageObjectId: string
+    input: StorageObjectScopeInput
   ) => Effect.Effect<StorageObjectRecord | null, StorageObjectRepositoryError>
   readonly listStorageObjectsEffect: (
     input: ListStorageObjectsInput
@@ -83,14 +89,14 @@ export function createDrizzleStorageObjectRepository(
     })
   })
   const findStorageObjectByIdEffect = Effect.fn("storage.repository.findById")(function* (
-    storageObjectId: string
+    input: StorageObjectScopeInput
   ) {
     return yield* Effect.tryPromise({
       try: async () => {
         const rows = await database
           .select()
           .from(storageObject)
-          .where(eq(storageObject.id, storageObjectId))
+          .where(storageObjectScopeWhere(input))
           .limit(1)
 
         return rows[0] ?? null
@@ -140,7 +146,7 @@ export function createDrizzleStorageObjectRepository(
             deletedAt: input.deletedAt,
             status: input.status,
           })
-          .where(eq(storageObject.id, input.storageObjectId))
+          .where(storageObjectScopeWhere(input))
           .returning()
 
         return rows[0] ?? null
@@ -187,4 +193,15 @@ function expectSingleStorageObject(
   }
 
   return row
+}
+
+function storageObjectScopeWhere(input: StorageObjectScopeInput) {
+  return and(
+    eq(storageObject.id, input.storageObjectId),
+    input.organizationId === null
+      ? isNull(storageObject.organizationId)
+      : eq(storageObject.organizationId, input.organizationId),
+    eq(storageObject.ownerType, input.ownerType),
+    eq(storageObject.ownerId, input.ownerId)
+  )
 }

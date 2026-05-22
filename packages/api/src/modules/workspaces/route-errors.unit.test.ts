@@ -10,6 +10,7 @@ import {
   WorkspaceOrganizationRequiredError,
   WorkspaceQueuePublishError,
   WorkspaceRepositoryError,
+  WorkspaceSlugConflictError,
   WorkspaceUpdateEmptyError,
   type WorkspaceServiceError,
 } from "@repo/workspaces"
@@ -77,6 +78,18 @@ describe("workspace route errors", () => {
         status: 500,
       },
       tag: "WorkspaceRepositoryError",
+    },
+    {
+      domainError: new WorkspaceSlugConflictError({
+        organizationId: "org_123",
+        slug: "control-plane",
+      }),
+      expected: {
+        code: "WORKSPACE_SLUG_CONFLICT",
+        message: "Workspace slug already exists in this organization.",
+        status: 409,
+      },
+      tag: "WorkspaceSlugConflictError",
     },
     {
       domainError: new WorkspaceUpdateEmptyError(),

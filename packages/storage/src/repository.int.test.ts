@@ -65,18 +65,41 @@ describe("Drizzle storage object repository", () => {
         ownerId: primaryOrganization.id,
         ownerType: "organization",
       })
-      const found = yield* repository.findStorageObjectByIdEffect(primaryStorageObject.id)
+      const found = yield* repository.findStorageObjectByIdEffect({
+        organizationId: primaryOrganization.id,
+        ownerId: primaryOrganization.id,
+        ownerType: "organization",
+        storageObjectId: primaryStorageObject.id,
+      })
+      const foundByOtherOwner = yield* repository.findStorageObjectByIdEffect({
+        organizationId: otherOrganization.id,
+        ownerId: otherOrganization.id,
+        ownerType: "organization",
+        storageObjectId: primaryStorageObject.id,
+      })
       const availableAt = new Date("2026-05-20T00:00:00.000Z")
       const updated = yield* repository.updateStorageObjectStatusEffect({
         availableAt,
         checksumSha256: "checksum",
         deletedAt: null,
+        organizationId: primaryOrganization.id,
+        ownerId: primaryOrganization.id,
+        ownerType: "organization",
         status: "available",
+        storageObjectId: primaryStorageObject.id,
+      })
+      const updatedByOtherOwner = yield* repository.updateStorageObjectStatusEffect({
+        deletedAt: new Date("2026-05-21T00:00:00.000Z"),
+        organizationId: otherOrganization.id,
+        ownerId: otherOrganization.id,
+        ownerType: "organization",
+        status: "deleted",
         storageObjectId: primaryStorageObject.id,
       })
 
       assert.strictEqual(created.id, primaryStorageObject.id)
       assert.strictEqual(found?.id, primaryStorageObject.id)
+      assert.strictEqual(foundByOtherOwner, null)
       assert.deepStrictEqual(
         visibleObjects.map((storageObject) => storageObject.id),
         [primaryStorageObject.id]
@@ -84,6 +107,7 @@ describe("Drizzle storage object repository", () => {
       assert.strictEqual(updated?.status, "available")
       assert.strictEqual(updated?.checksumSha256, "checksum")
       assert.deepStrictEqual(updated?.availableAt, availableAt)
+      assert.strictEqual(updatedByOtherOwner, null)
     }).pipe(
       Effect.ensuring(
         Effect.promise(async () => {

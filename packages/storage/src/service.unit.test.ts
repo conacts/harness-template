@@ -75,6 +75,9 @@ describe("createStorageService", () => {
       })
       const record = yield* service.markStorageObjectAvailableEffect({
         checksumSha256: "abc123",
+        owner: {
+          type: "system",
+        },
         storageObjectId: "obj_1",
       })
 
@@ -113,6 +116,10 @@ describe("createStorageService", () => {
       })
 
       const record = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
         storageObjectId: "obj_1",
       })
       const list = yield* service.listStorageObjectsEffect({
@@ -127,6 +134,57 @@ describe("createStorageService", () => {
         list.map((item) => item.id),
         ["obj_1"]
       )
+    })
+  )
+
+  it.effect("requires owner scope for reads and lifecycle transitions", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 10,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "upload",
+      })
+
+      const getError = yield* Effect.flip(
+        service.getStorageObjectEffect({
+          owner: {
+            organizationId: "org_2",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const updateError = yield* Effect.flip(
+        service.markStorageObjectAvailableEffect({
+          owner: {
+            organizationId: "org_2",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const record = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(getError, StorageObjectNotFoundError)
+      assert.instanceOf(updateError, StorageObjectNotFoundError)
+      assert.strictEqual(record.status, "pending")
     })
   )
 
@@ -215,6 +273,9 @@ describe("createStorageService", () => {
       })
       const error = yield* Effect.flip(
         service.markStorageObjectDeletedEffect({
+          owner: {
+            type: "system",
+          },
           storageObjectId: "obj_missing",
         })
       )
@@ -254,8 +315,12 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
 
         return record
       }),
-    findStorageObjectByIdEffect: (storageObjectId) =>
-      Effect.sync(() => records.get(storageObjectId) ?? null),
+    findStorageObjectByIdEffect: (input) =>
+      Effect.sync(() => {
+        const record = records.get(input.storageObjectId)
+
+        return record && storageObjectMatchesScope(record, input) ? record : null
+      }),
     listStorageObjectsEffect: (input) =>
       Effect.sync(() =>
         [...records.values()].filter(
@@ -269,7 +334,7 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
       Effect.sync(() => {
         const record = records.get(input.storageObjectId)
 
-        if (!record) {
+        if (!record || !storageObjectMatchesScope(record, input)) {
           return null
         }
 
@@ -280,6 +345,21 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
         return updated
       }),
   }
+}
+
+function storageObjectMatchesScope(
+  record: StorageObjectRecord,
+  input: {
+    readonly organizationId: string | null
+    readonly ownerId: string
+    readonly ownerType: string
+  }
+): boolean {
+  return (
+    record.organizationId === input.organizationId &&
+    record.ownerId === input.ownerId &&
+    record.ownerType === input.ownerType
+  )
 }
 
 function createStorageObjectRecord(input: CreateStorageObjectRecordInput): StorageObjectRecord {

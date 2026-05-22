@@ -63,8 +63,13 @@ describe("Drizzle workspace repository", () => {
       name: "Repository Other",
       slug: `repo-other-${runId}`,
     })
+    const primarySiblingWorkspace = createWorkspaceInput(primaryOrganization.id, {
+      id: `workspace_repo_${runId}_primary_sibling`,
+      name: "Repository Primary Sibling",
+      slug: `repo-primary-sibling-${runId}`,
+    })
 
-    createdWorkspaceIds.push(primaryWorkspace.id, otherWorkspace.id)
+    createdWorkspaceIds.push(primaryWorkspace.id, otherWorkspace.id, primarySiblingWorkspace.id)
 
     await expect(
       Effect.runPromise(repository.createWorkspaceEffect(primaryWorkspace))
@@ -75,6 +80,22 @@ describe("Drizzle workspace repository", () => {
       slug: primaryWorkspace.slug,
     })
     await Effect.runPromise(repository.createWorkspaceEffect(otherWorkspace))
+    await Effect.runPromise(repository.createWorkspaceEffect(primarySiblingWorkspace))
+
+    await expect(
+      Effect.runPromise(
+        repository.createWorkspaceEffect(
+          createWorkspaceInput(primaryOrganization.id, {
+            id: `workspace_repo_${runId}_duplicate`,
+            slug: primaryWorkspace.slug,
+          })
+        )
+      )
+    ).rejects.toMatchObject({
+      _tag: "WorkspaceSlugConflictError",
+      organizationId: primaryOrganization.id,
+      slug: primaryWorkspace.slug,
+    })
 
     await expect(
       Effect.runPromise(
@@ -112,6 +133,22 @@ describe("Drizzle workspace repository", () => {
       name: "Repository Primary Updated",
       organizationId: primaryOrganization.id,
       slug: `repo-primary-updated-${runId}`,
+    })
+
+    await expect(
+      Effect.runPromise(
+        repository.updateWorkspaceEffect({
+          organizationId: primaryOrganization.id,
+          workspaceId: primaryWorkspace.id,
+          values: {
+            slug: primarySiblingWorkspace.slug,
+          },
+        })
+      )
+    ).rejects.toMatchObject({
+      _tag: "WorkspaceSlugConflictError",
+      organizationId: primaryOrganization.id,
+      slug: primarySiblingWorkspace.slug,
     })
 
     await expect(

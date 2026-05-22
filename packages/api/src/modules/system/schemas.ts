@@ -14,7 +14,7 @@ export const healthResponseSchema = z
 export const readinessDependencySchema = z
   .object({
     error: z.string().optional().openapi({
-      example: "database unavailable",
+      example: "Database dependency is unavailable.",
     }),
     ok: z.boolean().openapi({
       example: true,

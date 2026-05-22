@@ -622,7 +622,7 @@ export interface components {
       ok: boolean
     }
     ReadinessDependency: {
-      /** @example database unavailable */
+      /** @example Database dependency is unavailable. */
       error?: string
       /** @example true */
       ok: boolean
@@ -710,6 +710,7 @@ export interface components {
       | "WORKSPACE_ORGANIZATION_FORBIDDEN"
       | "WORKSPACE_ORGANIZATION_REQUIRED"
       | "WORKSPACE_REPOSITORY_FAILED"
+      | "WORKSPACE_SLUG_CONFLICT"
       | "WORKSPACE_UPDATE_EMPTY"
       | "VALIDATION_FAILED"
     ValidationIssue: {

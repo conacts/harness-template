@@ -83,6 +83,11 @@ Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.
 
+Use `@repo/db/postgres-errors` when repository code needs to classify expected
+Postgres SQLSTATE failures. Domain repositories should translate expected
+constraint failures, such as unique conflicts, into typed domain errors instead
+of returning generic repository failures that become API `500`s.
+
 `storage_object` is the template-level object metadata table. `packages/db` owns
 the table and migration, while `packages/storage` owns the repository and
 service that reserve and transition storage-object lifecycle state. Domain

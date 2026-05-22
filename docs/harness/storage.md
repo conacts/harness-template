@@ -115,3 +115,8 @@ owns the repository and service that operate on that table.
 Application code should call `packages/storage` instead of writing
 `storage_object` rows directly unless a module has a documented reason to own a
 specialized storage transaction.
+
+Storage object reads and lifecycle transitions must be scoped by the normalized
+owner, not only by object id. Service calls such as get, mark-available, and
+mark-deleted require the same owner scope used for listing so future API routes
+or product packages cannot accidentally cross tenant boundaries.

@@ -22,6 +22,8 @@ export function toWorkspaceApiError(error: WorkspaceServiceError): ApiError {
       return new ApiError(403, "WORKSPACE_ORGANIZATION_REQUIRED", error.message)
     case "WorkspaceRepositoryError":
       return new ApiError(500, "WORKSPACE_REPOSITORY_FAILED", error.message)
+    case "WorkspaceSlugConflictError":
+      return new ApiError(409, "WORKSPACE_SLUG_CONFLICT", error.message)
     case "WorkspaceUpdateEmptyError":
       return new ApiError(400, "WORKSPACE_UPDATE_EMPTY", error.message)
   }

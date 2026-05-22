@@ -24,14 +24,10 @@ export function createSystemService(options: CreateSystemServiceOptions = {}): S
   const getReadinessEffect = Effect.fn("api.system.service.readiness")(function* () {
     const database = yield* Effect.tryPromise({
       try: () => checkDatabase(),
-      catch: (cause) => getErrorMessage(cause),
+      catch: () => undefined,
     }).pipe(
-      Effect.catch((message: string) =>
-        Effect.succeed({
-          error: message,
-          ok: false,
-        } satisfies ReadinessCheck)
-      )
+      Effect.map(toPublicDatabaseReadinessCheck),
+      Effect.catch(() => Effect.succeed(createDatabaseUnavailableReadinessCheck()))
     )
 
     return {
@@ -56,10 +52,19 @@ async function defaultCheckDatabase(): Promise<ReadinessCheck> {
   return { ok: true }
 }
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message
+function toPublicDatabaseReadinessCheck(check: ReadinessCheck): ReadinessCheck {
+  if (check.ok) {
+    return {
+      ok: true,
+    }
   }
 
-  return "Unknown readiness error."
+  return createDatabaseUnavailableReadinessCheck()
+}
+
+function createDatabaseUnavailableReadinessCheck(): ReadinessCheck {
+  return {
+    error: "Database dependency is unavailable.",
+    ok: false,
+  }
 }

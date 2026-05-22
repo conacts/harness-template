@@ -116,6 +116,49 @@ describe("workspaces service", () => {
     })
   )
 
+  it.effect("returns a typed conflict for duplicate workspace slugs", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_existing",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        buildWorkspaceRecord({
+          id: "workspace_other",
+          organizationId: "org_123",
+          slug: "operations",
+        }),
+      ])
+      const queuePublisher = createWorkspaceQueuePublisherStub()
+      const service = createWorkspacesService({
+        queuePublisher,
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Duplicate Workspace",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "WorkspaceSlugConflictError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_other",
+          values: {
+            slug: "control-plane",
+          },
+        }),
+        "WorkspaceSlugConflictError"
+      )
+      expect(calls.createWorkspace).toHaveLength(1)
+      expect(calls.updateWorkspace).toHaveLength(1)
+      expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+    })
+  )
+
   it.effect("fails loudly when workspace.created publishing fails after persistence", () =>
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService()
