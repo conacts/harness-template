@@ -126,9 +126,11 @@ context, call the package service, map typed failures, and serialize output. It
 should not duplicate package persistence or business rules.
 
 The generated journey should prove one API-visible path through the running API
-and verify at least one durable side effect. The side-effect check may use
-direct database access only when no API visibility exists yet, matching the
-journeys package contract.
+and verify at least one durable side effect. Generated journey steps must use the
+shared `packages/journeys` API runtime or an explicit `JourneyApiClient` method;
+they must not create local `fetch`, URL-building, API-key header, or JSON-error
+helpers. The side-effect check may use direct database access only when no API
+visibility exists yet, matching the journeys package contract.
 
 ## Default Generated Flow
 
@@ -246,8 +248,10 @@ repo-local knowledge:
   each `getRepository` call;
 - API visibility still requires manual app wiring, route schemas, route-error
   mapping, central API error-code updates, and OpenAPI generation;
-- journey visibility still requires manual API-client methods, step decoders,
-  flow composition, and e2e assertions;
+- journey visibility starts with generated operation adapters backed by the
+  shared journey API runtime, then graduates to explicit `JourneyApiClient`
+  methods, richer step decoders, flow composition, and e2e assertions once the
+  API route stabilizes;
 - final journey hardening should exercise more than the happy path: conflict
   responses, read models, and audit side-effect counts are part of the package
   contract when the service owns those semantics;

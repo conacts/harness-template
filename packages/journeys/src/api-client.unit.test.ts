@@ -5,6 +5,8 @@ import {
   createJourneyApiClient,
   createJourneyEffectApiClient,
   JourneyApiError,
+  requestJourneyApiJson,
+  requestJourneyApiJsonEffect,
 } from "./api-client.js"
 import { JourneyDecodeError, JourneyHttpError } from "./errors.js"
 
@@ -37,6 +39,47 @@ describe("journey Effect API client", () => {
         method: "GET",
       })
     )
+  })
+
+  test("exposes a shared request helper for generated journey operation adapters", async () => {
+    const fetchMock = stubFetch(
+      new Response(JSON.stringify({ id: "starter_123" }), {
+        status: 200,
+      })
+    )
+    const response = await requestJourneyApiJson(createClientOptions(), {
+      body: {
+        name: "Starter",
+      },
+      method: "POST",
+      path: "/starter-domain",
+    })
+
+    expect(response).toEqual({ id: "starter_123" })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.test/starter-domain",
+      expect.objectContaining({
+        method: "POST",
+      })
+    )
+  })
+
+  test("exposes the shared request helper as typed Effect", async () => {
+    stubFetch(
+      new Response("nope", {
+        status: 500,
+      })
+    )
+    const error = await Effect.runPromise(
+      Effect.flip(
+        requestJourneyApiJsonEffect(createClientOptions(), {
+          method: "GET",
+          path: "/starter-domain",
+        })
+      )
+    )
+
+    expect(error).toBeInstanceOf(JourneyHttpError)
   })
 
   test("builds evidence claim bundle requests", async () => {

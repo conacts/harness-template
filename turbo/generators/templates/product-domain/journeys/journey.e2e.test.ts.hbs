@@ -1,5 +1,6 @@
 import { describe, expect, test } from "../test.js"
 import {
+  create{{ pascalName }}JourneyApi,
   create{{ pascalName }}RecordStep,
   list{{ pascalName }}RecordsStep,
   listAuditActionsForOrganizationStep,
@@ -9,13 +10,14 @@ describe("{{ name }} API journey", () => {
   test("records the starter {{ titleName }} lifecycle through the running API", async ({
     scenario,
   }) => {
-    const created = await create{{ pascalName }}RecordStep(scenario, {
+    const {{ camelName }}Api = create{{ pascalName }}JourneyApi(scenario.apiClientOptions)
+    const created = await create{{ pascalName }}RecordStep({{ camelName }}Api, {
       name: "{{ titleName }}",
       organizationId: scenario.organizationId,
       slug: "{{ name }}",
       workspaceId: scenario.workspaceId,
     })
-    const listed = await list{{ pascalName }}RecordsStep(scenario, {
+    const listed = await list{{ pascalName }}RecordsStep({{ camelName }}Api, {
       organizationId: scenario.organizationId,
       workspaceId: scenario.workspaceId,
     })

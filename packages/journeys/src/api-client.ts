@@ -1,6 +1,7 @@
 import type { OperationPathParams, OperationQuery, OperationRequestBody } from "@repo/api-client"
 import {
   requestApiClientJsonEffect,
+  type ApiClientQuery,
   type ApiClientRuntimeError,
   type ApiClientRuntimeRequest,
 } from "@repo/api-client/runtime"
@@ -13,18 +14,18 @@ export type JourneyApiClientOptions = {
   readonly baseUrl: string
 }
 
-type RequestOptions = {
+export type JourneyApiRequestOptions = {
   readonly body?: unknown
   readonly method: "DELETE" | "GET" | "PATCH" | "POST"
   readonly path: string
-  readonly query?: Record<string, string | number | undefined>
+  readonly query?: ApiClientQuery
 }
 
 export type JourneyApiClientEffect = Effect.Effect<unknown, JourneyDecodeError | JourneyHttpError>
 
 type JourneyApiRequester<Result> = (
   clientOptions: JourneyApiClientOptions,
-  requestOptions: RequestOptions
+  requestOptions: JourneyApiRequestOptions
 ) => Result
 
 export type CreateAgentProfileRequest = OperationRequestBody<"createAgentProfile">
@@ -84,6 +85,20 @@ export function createJourneyEffectApiClient(options: JourneyApiClientOptions) {
 }
 
 export type JourneyEffectApiClient = ReturnType<typeof createJourneyEffectApiClient>
+
+export function requestJourneyApiJson(
+  clientOptions: JourneyApiClientOptions,
+  requestOptions: JourneyApiRequestOptions
+): Promise<unknown> {
+  return requestJson(clientOptions, requestOptions)
+}
+
+export function requestJourneyApiJsonEffect(
+  clientOptions: JourneyApiClientOptions,
+  requestOptions: JourneyApiRequestOptions
+): JourneyApiClientEffect {
+  return requestJsonEffect(clientOptions, requestOptions)
+}
 
 function createJourneyApiClientWithRequester<Result>(
   options: JourneyApiClientOptions,
@@ -431,7 +446,7 @@ function createJourneyApiClientWithRequester<Result>(
 
 async function requestJson(
   clientOptions: JourneyApiClientOptions,
-  requestOptions: RequestOptions
+  requestOptions: JourneyApiRequestOptions
 ): Promise<unknown> {
   return Effect.runPromise(
     requestJsonEffect(clientOptions, requestOptions).pipe(
@@ -452,7 +467,7 @@ async function requestJson(
 
 function requestJsonEffect(
   clientOptions: JourneyApiClientOptions,
-  requestOptions: RequestOptions
+  requestOptions: JourneyApiRequestOptions
 ): JourneyApiClientEffect {
   return requestApiClientJsonEffect<unknown>({
     apiKey: clientOptions.apiKey,

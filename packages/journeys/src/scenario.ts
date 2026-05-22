@@ -9,13 +9,18 @@ import {
 } from "@repo/db/testing"
 import { Effect, Scope } from "effect"
 
-import { createJourneyApiClient, type JourneyApiClient } from "./api-client.js"
+import {
+  createJourneyApiClient,
+  type JourneyApiClient,
+  type JourneyApiClientOptions,
+} from "./api-client.js"
 import { readJourneysEnv } from "./env.js"
 import { JourneyCleanupError, JourneySetupError } from "./errors.js"
 import { createWorkspaceStep } from "./steps/workspaces.js"
 
 export type OrganizationAdminWorkspaceJourney = {
   readonly api: JourneyApiClient
+  readonly apiClientOptions: JourneyApiClientOptions
   readonly apiKey: string
   readonly apiKeyId: string
   readonly apiUrl: string
@@ -137,10 +142,11 @@ async function acquireOrganizationAdminWorkspaceJourney(
     })
     resourceIds.apiKeyId = apiKey.id
 
-    const api = createJourneyApiClient({
+    const apiClientOptions = {
       apiKey: apiKey.key,
       baseUrl: env.HARNESS_API_URL,
-    })
+    } satisfies JourneyApiClientOptions
+    const api = createJourneyApiClient(apiClientOptions)
     const workspace = await createWorkspaceStep(api, {
       name: "Journey Workspace",
       organizationId: organization.id,
@@ -150,6 +156,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
 
     return {
       api,
+      apiClientOptions,
       apiKey: apiKey.key,
       apiKeyId: apiKey.id,
       apiUrl: env.HARNESS_API_URL,

@@ -1,5 +1,8 @@
 import { Effect } from "effect"
-import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
+import {
+  requestJourneyApiJson,
+  type JourneyApiClientOptions,
+} from "../api-client.js"
 import {
   decodeRecordEffect,
   readNullableStringFieldEffect,
@@ -35,15 +38,44 @@ export type {{ pascalName }}RecordListJourneyStep = {
   readonly total: number
 }
 
+export type {{ pascalName }}JourneyApi = {
+  readonly create{{ pascalName }}Record: (
+    input: Create{{ pascalName }}RecordJourneyInput
+  ) => Promise<unknown>
+  readonly list{{ pascalName }}Records: (
+    input?: List{{ pascalName }}RecordsJourneyInput
+  ) => Promise<unknown>
+}
+
+export function create{{ pascalName }}JourneyApi(
+  options: JourneyApiClientOptions
+): {{ pascalName }}JourneyApi {
+  return {
+    create{{ pascalName }}Record(input) {
+      return requestJourneyApiJson(options, {
+        body: input,
+        method: "POST",
+        path: "/{{ name }}",
+      })
+    },
+    list{{ pascalName }}Records(input: List{{ pascalName }}RecordsJourneyInput = {}) {
+      return requestJourneyApiJson(options, {
+        method: "GET",
+        path: "/{{ name }}",
+        query: {
+          organizationId: input.organizationId,
+          workspaceId: input.workspaceId,
+        },
+      })
+    },
+  }
+}
+
 export async function create{{ pascalName }}RecordStep(
-  scenario: OrganizationAdminWorkspaceJourney,
+  api: {{ pascalName }}JourneyApi,
   input: Create{{ pascalName }}RecordJourneyInput
 ): Promise<{{ pascalName }}RecordJourneyStep> {
-  const response = await requestJson(scenario, {
-    body: input,
-    method: "POST",
-    path: "/{{ name }}",
-  })
+  const response = await api.create{{ pascalName }}Record(input)
 
   return Effect.runPromise(
     parse{{ pascalName }}RecordResponseEffect(response, "create{{ pascalName }}Record response")
@@ -51,17 +83,10 @@ export async function create{{ pascalName }}RecordStep(
 }
 
 export async function list{{ pascalName }}RecordsStep(
-  scenario: OrganizationAdminWorkspaceJourney,
+  api: {{ pascalName }}JourneyApi,
   input: List{{ pascalName }}RecordsJourneyInput = {}
 ): Promise<{{ pascalName }}RecordListJourneyStep> {
-  const response = await requestJson(scenario, {
-    method: "GET",
-    path: "/{{ name }}",
-    query: {
-      organizationId: input.organizationId,
-      workspaceId: input.workspaceId,
-    },
-  })
+  const response = await api.list{{ pascalName }}Records(input)
 
   return Effect.runPromise(parse{{ pascalName }}RecordListEffect(response))
 }
@@ -103,54 +128,4 @@ function decode{{ pascalName }}RecordEffect(
       workspaceId: yield* readNullableStringFieldEffect(record, "workspaceId", "{{ name }}"),
     }
   })
-}
-
-async function requestJson(
-  scenario: OrganizationAdminWorkspaceJourney,
-  options: {
-    readonly body?: unknown
-    readonly method: "GET" | "POST"
-    readonly path: string
-    readonly query?: Record<string, string | undefined>
-  }
-): Promise<unknown> {
-  const url = buildUrl(scenario.apiUrl, options.path, options.query)
-  const response = await fetch(url, {
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    headers: {
-      accept: "application/json",
-      ...(options.body === undefined
-        ? {}
-        : {
-            "content-type": "application/json",
-          }),
-      "x-api-key": scenario.apiKey,
-    },
-    method: options.method,
-  })
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "")
-
-    throw new Error(`${options.method} ${url} failed with ${response.status}. ${body}`)
-  }
-
-  return await response.json()
-}
-
-function buildUrl(
-  baseUrl: string,
-  path: string,
-  query: Record<string, string | undefined> = {}
-): string {
-  const normalizedBaseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
-  const url = new URL(path.replace(/^\//, ""), normalizedBaseUrl)
-
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      url.searchParams.set(key, value)
-    }
-  }
-
-  return url.toString()
 }
