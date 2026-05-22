@@ -52,6 +52,7 @@ export type ParseTextDocumentVersionRequest = OperationRequestBody<"parseTextDoc
 export type DocumentChunkListQuery = OperationQuery<"listDocumentVersionChunks">
 export type CreateEvidenceClaimRequest = OperationRequestBody<"createEvidenceClaim">
 export type EvidenceClaimListQuery = OperationQuery<"listEvidenceClaims">
+export type EvidenceClaimBundleQuery = OperationQuery<"getEvidenceClaimBundle">
 export type EvidenceOrganizationQuery = OperationQuery<"getEvidenceClaim">
 export type AttachEvidenceCitationRequest = OperationRequestBody<"attachEvidenceCitation">
 export type EvidenceCitationListQuery = OperationQuery<"listEvidenceCitations">
@@ -229,6 +230,18 @@ function createJourneyApiClientWithRequester<Result>(
       return request(options, {
         method: "GET",
         path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}`,
+        query: {
+          organizationId: query.organizationId,
+        },
+      })
+    },
+    getEvidenceClaimBundle(
+      params: OperationPathParams<"getEvidenceClaimBundle">,
+      query: EvidenceClaimBundleQuery
+    ) {
+      return request(options, {
+        method: "GET",
+        path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}/bundle`,
         query: {
           organizationId: query.organizationId,
         },

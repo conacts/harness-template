@@ -1,0 +1,87 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { EvidenceCitationConflictError } from "./errors.js"
+import { createMemoryEvidenceRepository, evidenceTestDate } from "./testing/index.js"
+
+describe("memory evidence repository", () => {
+  it.effect("lists all citations when no limit is provided", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+
+      yield* repository.createEvidenceCitationEffect({
+        documentChunkId: "docchunk_1",
+        documentId: "doc_1",
+        documentVersionId: "docver_1",
+        evidenceClaimId: "eclaim_1",
+        id: "ecite_1",
+        organizationId: "org_1",
+        relation: "supports",
+      })
+      yield* repository.createEvidenceCitationEffect({
+        documentChunkId: "docchunk_2",
+        documentId: "doc_1",
+        documentVersionId: "docver_1",
+        evidenceClaimId: "eclaim_1",
+        id: "ecite_2",
+        organizationId: "org_1",
+        relation: "related",
+      })
+
+      const allCitations = yield* repository.listEvidenceCitationsEffect({
+        evidenceClaimId: "eclaim_1",
+        organizationId: "org_1",
+      })
+      const limitedCitations = yield* repository.listEvidenceCitationsEffect({
+        evidenceClaimId: "eclaim_1",
+        limit: 1,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        allCitations.map((citation) => citation.id),
+        ["ecite_1", "ecite_2"]
+      )
+      assert.deepStrictEqual(
+        limitedCitations.map((citation) => citation.id),
+        ["ecite_1"]
+      )
+    })
+  )
+
+  it.effect("rejects duplicate citations for the same claim source and relation", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+      const baseCitation = {
+        documentChunkId: "docchunk_1",
+        documentId: "doc_1",
+        documentSourceSpanId: null,
+        documentVersionId: "docver_1",
+        evidenceClaimId: "eclaim_1",
+        organizationId: "org_1",
+        quoteHash: null,
+        quoteText: null,
+        relation: "supports" as const,
+        workspaceId: null,
+      }
+
+      yield* repository.createEvidenceCitationEffect({
+        ...baseCitation,
+        createdAt: evidenceTestDate,
+        id: "ecite_1",
+      })
+      const error = yield* Effect.flip(
+        repository.createEvidenceCitationEffect({
+          ...baseCitation,
+          createdAt: evidenceTestDate,
+          id: "ecite_2",
+        })
+      )
+      const lookup = yield* repository.getEvidenceCitationBySourceEffect(baseCitation)
+
+      assert.strictEqual(error._tag, "EvidenceCitationConflictError")
+      assert.ok(error instanceof EvidenceCitationConflictError)
+      assert.strictEqual(lookup?.id, "ecite_1")
+    })
+  )
+})

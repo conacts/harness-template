@@ -51,6 +51,17 @@ smoke checks. There are no dedicated CLI commands yet because product-specific
 AI flows should be designed in the product package that owns the prompt and
 output contract.
 
+The evidence API is available for agents through direct HTTP/OpenAPI use, but
+there are no dedicated CLI commands yet. Use the documented routes to exercise
+the no-UI support lifecycle:
+
+- create evidence claim;
+- attach citation to a parsed document chunk/source span;
+- reject duplicate citation attempts;
+- update support status;
+- reject no-op support updates;
+- read the claim bundle.
+
 CLI output should be JSON by default so agents can parse smoke-test results
 without scraping prose. Use `pnpm --silent cli ...` when stdout is consumed by
 another tool, otherwise pnpm may print script lifecycle banners before the JSON

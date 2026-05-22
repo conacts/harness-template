@@ -129,6 +129,7 @@ The first service surface should be small:
 
 - `createClaimEffect`
 - `getClaimEffect`
+- `getClaimBundleEffect`
 - `listClaimsEffect`
 - `attachCitationEffect`
 - `listCitationsEffect`
@@ -137,6 +138,22 @@ The first service surface should be small:
 Repository calls are implementation details. API routes, workflows, journeys,
 and product packages should call the evidence service unless they are testing
 repository behavior directly.
+
+Claim bundles are the first read model for downstream packages. They return the
+claim, all citations for that claim, the source-resource pointer, support
+status, and citation count. Bundles are read-only and should not emit audit
+events.
+
+Citation writes are idempotency-sensitive. A claim cannot have two citations
+with the same document chunk, optional source span, and relation. Duplicate
+attempts should fail with `EvidenceCitationConflictError` and map to
+`EVIDENCE_CITATION_CONFLICT` over HTTP.
+
+Support-status updates must be meaningful. Changing `supportStatus`, changing
+`confidenceScore`, or explicitly clearing `confidenceScore` is valid. Repeating
+the same support status while omitting confidence, or repeating the same
+confidence score, should fail with `EvidenceClaimUnchangedError` and map to
+`EVIDENCE_CLAIM_UNCHANGED` over HTTP.
 
 ## Audit Integration
 
@@ -164,6 +181,7 @@ The first HTTP path is intentionally narrow and exposed through
 - `POST /evidence/claims`
 - `GET /evidence/claims`
 - `GET /evidence/claims/{evidenceClaimId}`
+- `GET /evidence/claims/{evidenceClaimId}/bundle`
 - `POST /evidence/claims/{evidenceClaimId}/citations`
 - `GET /evidence/claims/{evidenceClaimId}/citations`
 - `PATCH /evidence/claims/{evidenceClaimId}/support-status`
@@ -182,10 +200,15 @@ Evidence tests should cover:
 - service behavior using memory repositories;
 - required audit writes and fail-loud audit behavior;
 - tenant mismatch rejection for cross-organization citations;
-- repository integration tests once DB schema exists;
+- duplicate citation rejection and no-op support update rejection;
+- repository integration tests for DB-backed persistence and constraints;
+- vocabulary drift tests to keep package constants aligned with DB checks;
+- import boundary tests so evidence does not pull app, API, AI, chat, agent,
+  provider, or raw environment behavior into the package core;
 - `packages/journeys/src/journeys/evidence.e2e.test.ts`, which proves the
   no-UI path: create a document, parse text into chunks/source spans, create an
-  evidence claim, attach a citation, update support status, and verify audit
+  evidence claim, attach a citation, reject duplicate citations, update support
+  status, reject no-op support updates, read the claim bundle, and verify audit
   events.
 
 ## Implementation DX Notes

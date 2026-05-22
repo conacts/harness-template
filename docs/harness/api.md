@@ -153,6 +153,13 @@ packages that own those use cases. The shared AI route should remain a narrow
 way for agents to verify the package boundary through real API key auth,
 OpenAPI validation, and stable API error mapping.
 
+The evidence API exposes the durable claim and citation ledger from
+`packages/evidence`. It is a package-backed adapter, not a product answer API.
+Keep product-specific questionnaire, proposal, or review semantics in the
+product package that creates the claim. The shared evidence route should stay
+focused on creating claims, attaching citations, updating support status,
+listing claims/citations, and reading claim bundles.
+
 ## Audit Integration
 
 Product-visible API use cases should emit audit events through `packages/audit`

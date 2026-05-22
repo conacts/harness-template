@@ -20,6 +20,14 @@ export type EvidenceSourceResourceInput = {
   readonly type: string
 }
 
+export type EvidenceClaimBundle = {
+  readonly citationCount: number
+  readonly citations: readonly EvidenceCitationRecord[]
+  readonly claim: EvidenceClaimRecord
+  readonly sourceResource: EvidenceSourceResourceInput | null
+  readonly supportStatus: EvidenceClaimSupportStatus
+}
+
 export type CreateEvidenceClaimInput = {
   readonly aiGenerationId?: string | null
   readonly claimKey?: string | null
@@ -84,6 +92,9 @@ export type EvidenceService = {
   readonly getClaimEffect: (
     input: GetEvidenceClaimInput
   ) => EvidenceServiceEffect<EvidenceClaimRecord>
+  readonly getClaimBundleEffect: (
+    input: GetEvidenceClaimInput
+  ) => EvidenceServiceEffect<EvidenceClaimBundle>
   readonly listCitationsEffect: (
     input: ListEvidenceCitationsInput
   ) => EvidenceServiceEffect<EvidenceCitationRecord[]>

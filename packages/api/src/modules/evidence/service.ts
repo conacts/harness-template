@@ -3,6 +3,7 @@ import type { ApiActorContext } from "@repo/auth"
 import {
   createEvidenceService,
   type EvidenceCitationRecord,
+  type EvidenceClaimBundle,
   type EvidenceClaimRecord,
   type EvidenceService,
 } from "@repo/evidence"
@@ -15,6 +16,7 @@ import type {
   EvidenceCitationListQuery,
   EvidenceCitationListResponse,
   EvidenceCitationResponse,
+  EvidenceClaimBundleResponse,
   EvidenceClaimListQuery,
   EvidenceClaimListResponse,
   EvidenceClaimResponse,
@@ -43,6 +45,13 @@ export type EvidenceApiService = {
       readonly query: EvidenceOrganizationQuery
     }
   ) => EvidenceApiServiceEffect<EvidenceClaimResponse>
+  readonly getClaimBundleEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly evidenceClaimId: string
+      readonly query: EvidenceOrganizationQuery
+    }
+  ) => EvidenceApiServiceEffect<EvidenceClaimBundleResponse>
   readonly listCitationsEffect: (
     actor: ApiActorContext,
     input: {
@@ -75,6 +84,7 @@ export function createEvidenceApiService(
   return {
     attachCitationEffect: (actor, input) => attachCitationEffect(evidence, actor, input),
     createClaimEffect: (actor, input) => createClaimEffect(evidence, actor, input),
+    getClaimBundleEffect: (actor, input) => getClaimBundleEffect(evidence, actor, input),
     getClaimEffect: (actor, input) => getClaimEffect(evidence, actor, input),
     listCitationsEffect: (actor, input) => listCitationsEffect(evidence, actor, input),
     listClaimsEffect: (actor, query) => listClaimsEffect(evidence, actor, query),
@@ -147,6 +157,24 @@ const getClaimEffect = Effect.fn("api.evidence.service.getClaim")(function* (
   })
 
   return serializeEvidenceClaim(claim)
+})
+
+const getClaimBundleEffect = Effect.fn("api.evidence.service.getClaimBundle")(function* (
+  evidence: EvidenceService,
+  actor: ApiActorContext,
+  input: {
+    readonly evidenceClaimId: string
+    readonly query: EvidenceOrganizationQuery
+  }
+) {
+  yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
+
+  const bundle = yield* evidence.getClaimBundleEffect({
+    evidenceClaimId: input.evidenceClaimId,
+    organizationId: input.query.organizationId,
+  })
+
+  return serializeEvidenceClaimBundle(bundle)
 })
 
 const attachCitationEffect = Effect.fn("api.evidence.service.attachCitation")(function* (
@@ -259,6 +287,16 @@ function serializeEvidenceClaim(claim: EvidenceClaimRecord): EvidenceClaimRespon
     supportStatus: claim.supportStatus,
     updatedAt: claim.updatedAt.toISOString(),
     workspaceId: claim.workspaceId,
+  }
+}
+
+function serializeEvidenceClaimBundle(bundle: EvidenceClaimBundle): EvidenceClaimBundleResponse {
+  return {
+    citationCount: bundle.citationCount,
+    citations: bundle.citations.map(serializeEvidenceCitation),
+    claim: serializeEvidenceClaim(bundle.claim),
+    sourceResource: bundle.sourceResource,
+    supportStatus: bundle.supportStatus,
   }
 }
 

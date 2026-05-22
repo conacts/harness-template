@@ -12,6 +12,7 @@ import type {
   ListEvidenceClaimRecordsInput,
   UpdateEvidenceClaimSupportStatusRecordInput,
 } from "../repository.js"
+import { EvidenceCitationConflictError } from "../errors.js"
 import { evidenceTestDate } from "./types.js"
 
 export type CreateMemoryEvidenceRepositoryOptions = {
@@ -37,8 +38,26 @@ export function createMemoryEvidenceRepository(
 
   return {
     createEvidenceCitationEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const record = createEvidenceCitationRecord(input, now())
+        const duplicate = findCitationBySource([...citations.values()], {
+          documentChunkId: record.documentChunkId,
+          documentSourceSpanId: record.documentSourceSpanId,
+          evidenceClaimId: record.evidenceClaimId,
+          organizationId: record.organizationId,
+          relation: record.relation,
+        })
+
+        if (duplicate) {
+          return yield* Effect.fail(
+            new EvidenceCitationConflictError({
+              documentChunkId: record.documentChunkId,
+              documentSourceSpanId: record.documentSourceSpanId,
+              evidenceClaimId: record.evidenceClaimId,
+              relation: record.relation,
+            })
+          )
+        }
 
         citations.set(record.id, record)
 
@@ -54,6 +73,8 @@ export function createMemoryEvidenceRepository(
       }),
     getEvidenceCitationSourceEffect: (input) =>
       Effect.sync(() => sources.get(createSourceLookupKey(input)) ?? null),
+    getEvidenceCitationBySourceEffect: (input) =>
+      Effect.sync(() => findCitationBySource([...citations.values()], input)),
     getEvidenceClaimEffect: (input) =>
       Effect.sync(() => {
         const record = claims.get(input.evidenceClaimId)
@@ -65,12 +86,17 @@ export function createMemoryEvidenceRepository(
         return record
       }),
     listEvidenceCitationsEffect: (input) =>
-      Effect.sync(() =>
-        [...citations.values()]
+      Effect.sync(() => {
+        const records = [...citations.values()]
           .filter((record) => matchesCitationInput(record, input))
           .sort(sortCitationsAscending)
-          .slice(0, input.limit)
-      ),
+
+        if (input.limit === undefined) {
+          return records
+        }
+
+        return records.slice(0, input.limit)
+      }),
     listEvidenceClaimsEffect: (input) =>
       Effect.sync(() =>
         [...claims.values()]
@@ -93,6 +119,28 @@ export function createMemoryEvidenceRepository(
         return updated
       }),
   }
+}
+
+function findCitationBySource(
+  records: readonly EvidenceCitationRecord[],
+  input: {
+    readonly documentChunkId: string
+    readonly documentSourceSpanId?: string | null
+    readonly evidenceClaimId: string
+    readonly organizationId: string
+    readonly relation: string
+  }
+): EvidenceCitationRecord | null {
+  return (
+    records.find(
+      (record) =>
+        record.evidenceClaimId === input.evidenceClaimId &&
+        record.organizationId === input.organizationId &&
+        record.documentChunkId === input.documentChunkId &&
+        record.documentSourceSpanId === (input.documentSourceSpanId ?? null) &&
+        record.relation === input.relation
+    ) ?? null
+  )
 }
 
 export function createEvidenceCitationSourceRecord(

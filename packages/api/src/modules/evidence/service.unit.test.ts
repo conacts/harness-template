@@ -95,6 +95,12 @@ describe("createEvidenceApiService", () => {
           organizationId: "org_123",
         },
       })
+      const bundle = yield* service.getClaimBundleEffect(validActor, {
+        evidenceClaimId: claim.id,
+        query: {
+          organizationId: "org_123",
+        },
+      })
       const events = yield* audit.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_123",
@@ -122,6 +128,17 @@ describe("createEvidenceApiService", () => {
         citations.citations.map((record) => record.id),
         ["ecite_1"]
       )
+      assert.strictEqual(bundle.claim.id, "eclaim_1")
+      assert.strictEqual(bundle.citationCount, 1)
+      assert.deepStrictEqual(
+        bundle.citations.map((record) => record.id),
+        ["ecite_1"]
+      )
+      assert.deepStrictEqual(bundle.sourceResource, {
+        id: "answer_1",
+        type: "sec1_answer",
+      })
+      assert.strictEqual(bundle.supportStatus, "supported")
       assert.deepStrictEqual(events.map((event) => event.action).sort(), [
         "evidence.citation.attached",
         "evidence.claim.created",

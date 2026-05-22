@@ -110,6 +110,20 @@ export const evidenceCitationResponseSchema = z
   })
   .openapi("EvidenceCitation")
 
+export const evidenceClaimBundleResponseSchema = z
+  .object({
+    citationCount: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+    citations: z.array(evidenceCitationResponseSchema),
+    claim: evidenceClaimResponseSchema,
+    sourceResource: evidenceSourceResourceSchema.nullable(),
+    supportStatus: z.enum(evidenceClaimSupportStatuses).openapi({
+      example: "supported",
+    }),
+  })
+  .openapi("EvidenceClaimBundle")
+
 export const createEvidenceClaimRequestSchema = z
   .object({
     aiGenerationId: nonBlankStringSchema.nullable().optional().openapi({
@@ -293,6 +307,7 @@ export type CreateEvidenceClaimRequest = z.infer<typeof createEvidenceClaimReque
 export type EvidenceCitationListQuery = z.infer<typeof evidenceCitationListQuerySchema>
 export type EvidenceCitationListResponse = z.infer<typeof evidenceCitationListResponseSchema>
 export type EvidenceCitationResponse = z.infer<typeof evidenceCitationResponseSchema>
+export type EvidenceClaimBundleResponse = z.infer<typeof evidenceClaimBundleResponseSchema>
 export type EvidenceClaimListQuery = z.infer<typeof evidenceClaimListQuerySchema>
 export type EvidenceClaimListResponse = z.infer<typeof evidenceClaimListResponseSchema>
 export type EvidenceClaimResponse = z.infer<typeof evidenceClaimResponseSchema>

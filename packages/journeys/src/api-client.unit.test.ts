@@ -39,6 +39,56 @@ describe("journey Effect API client", () => {
     )
   })
 
+  test("builds evidence claim bundle requests", async () => {
+    const fetchMock = stubFetch(
+      new Response(
+        JSON.stringify({
+          citationCount: 0,
+          citations: [],
+          claim: {
+            aiGenerationId: null,
+            claimKey: null,
+            claimText: "Customer data is encrypted at rest.",
+            confidenceScore: null,
+            createdAt: "2026-05-21T00:00:00.000Z",
+            createdByUserId: null,
+            id: "eclaim_123",
+            organizationId: "org_123",
+            sourceResource: null,
+            supportStatus: "unassessed",
+            updatedAt: "2026-05-21T00:00:00.000Z",
+            workspaceId: null,
+          },
+          sourceResource: null,
+          supportStatus: "unassessed",
+        }),
+        {
+          status: 200,
+        }
+      )
+    )
+    const client = createJourneyApiClient(createClientOptions())
+    const response = await client.getEvidenceClaimBundle(
+      {
+        evidenceClaimId: "eclaim_123",
+      },
+      {
+        organizationId: "org_123",
+      }
+    )
+
+    expect(response).toMatchObject({
+      citationCount: 0,
+      supportStatus: "unassessed",
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.test/evidence/claims/eclaim_123/bundle?organizationId=org_123",
+      expect.objectContaining({
+        method: "GET",
+      })
+    )
+  })
+
   test("fails with a typed HTTP error for non-OK responses", async () => {
     stubFetch(
       new Response(JSON.stringify({ code: "CONFLICT" }), {

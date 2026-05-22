@@ -4,10 +4,11 @@ import {
   recordEvidenceClaimCreatedAuditEffect,
   recordEvidenceSupportStatusUpdatedAuditEffect,
 } from "../audit/index.js"
-import { EvidenceNotFoundError } from "../errors.js"
+import { EvidenceClaimUnchangedError, EvidenceNotFoundError } from "../errors.js"
 import type { EvidenceServiceDependencies } from "./dependencies.js"
 import type {
   CreateEvidenceClaimInput,
+  EvidenceClaimBundle,
   EvidenceService,
   GetEvidenceClaimInput,
   ListEvidenceClaimsInput,
@@ -30,7 +31,11 @@ export function createEvidenceClaimOperations(
   dependencies: EvidenceServiceDependencies
 ): Pick<
   EvidenceService,
-  "createClaimEffect" | "getClaimEffect" | "listClaimsEffect" | "updateClaimSupportStatusEffect"
+  | "createClaimEffect"
+  | "getClaimBundleEffect"
+  | "getClaimEffect"
+  | "listClaimsEffect"
+  | "updateClaimSupportStatusEffect"
 > {
   const createClaimEffect = Effect.fn("evidence.service.createClaim")(function* (
     input: CreateEvidenceClaimInput
@@ -58,6 +63,19 @@ export function createEvidenceClaimOperations(
     const repository = yield* dependencies.resolveRepositoryEffect()
 
     return yield* getEvidenceClaimRecordEffect(repository, input)
+  })
+
+  const getClaimBundleEffect = Effect.fn("evidence.service.getClaimBundle")(function* (
+    input: GetEvidenceClaimInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const claim = yield* getEvidenceClaimRecordEffect(repository, input)
+    const citations = yield* repository.listEvidenceCitationsEffect({
+      evidenceClaimId: claim.id,
+      organizationId: claim.organizationId,
+    })
+
+    return createEvidenceClaimBundle(claim, citations)
   })
 
   const listClaimsEffect = Effect.fn("evidence.service.listClaims")(function* (
@@ -104,6 +122,15 @@ export function createEvidenceClaimOperations(
         input,
         now: dependencies.now,
       })
+
+      if (!hasMeaningfulSupportUpdate(claim, normalized)) {
+        return yield* Effect.fail(
+          new EvidenceClaimUnchangedError({
+            evidenceClaimId: claim.id,
+          })
+        )
+      }
+
       const updated = yield* repository.updateEvidenceClaimSupportStatusEffect({
         evidenceClaimId: claim.id,
         organizationId: claim.organizationId,
@@ -123,6 +150,7 @@ export function createEvidenceClaimOperations(
         actor: input.actor,
         claim: updated,
         context: input.context,
+        previousConfidenceScore: claim.confidenceScore,
         previousSupportStatus: claim.supportStatus,
       })
 
@@ -132,8 +160,45 @@ export function createEvidenceClaimOperations(
 
   return {
     createClaimEffect,
+    getClaimBundleEffect,
     getClaimEffect,
     listClaimsEffect,
     updateClaimSupportStatusEffect,
   }
+}
+
+function createEvidenceClaimBundle(
+  claim: EvidenceClaimBundle["claim"],
+  citations: EvidenceClaimBundle["citations"]
+): EvidenceClaimBundle {
+  return {
+    citationCount: citations.length,
+    citations,
+    claim,
+    sourceResource:
+      claim.sourceResourceId && claim.sourceResourceType
+        ? {
+            id: claim.sourceResourceId,
+            type: claim.sourceResourceType,
+          }
+        : null,
+    supportStatus: claim.supportStatus,
+  }
+}
+
+function hasMeaningfulSupportUpdate(
+  claim: {
+    readonly confidenceScore: number | null
+    readonly supportStatus: string
+  },
+  values: {
+    readonly confidenceScore?: number | null
+    readonly supportStatus: string
+  }
+): boolean {
+  if (values.supportStatus !== claim.supportStatus) {
+    return true
+  }
+
+  return values.confidenceScore !== undefined && values.confidenceScore !== claim.confidenceScore
 }

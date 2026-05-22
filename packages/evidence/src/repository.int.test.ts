@@ -12,6 +12,7 @@ import {
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
+import { EvidenceCitationConflictError } from "./errors.js"
 import { createDrizzleEvidenceRepository, type EvidenceRepository } from "./repository.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -132,6 +133,43 @@ describe("Drizzle evidence repository", () => {
         relation: "supports",
       })
     )
+    const duplicateCitationError = await Effect.runPromise(
+      Effect.flip(
+        repository.createEvidenceCitationEffect({
+          documentChunkId: chunkId,
+          documentId,
+          documentSourceSpanId: sourceSpanId,
+          documentVersionId,
+          evidenceClaimId: claim.id,
+          id: `ecite_repo_${runId}_duplicate`,
+          organizationId: primaryOrganization.id,
+          quoteHash: "sha256:quote-duplicate",
+          quoteText: "All customer data is encrypted at rest.",
+          relation: "supports",
+        })
+      )
+    )
+    const citationBySource = await Effect.runPromise(
+      repository.getEvidenceCitationBySourceEffect({
+        documentChunkId: chunkId,
+        documentSourceSpanId: sourceSpanId,
+        evidenceClaimId: claim.id,
+        organizationId: primaryOrganization.id,
+        relation: "supports",
+      })
+    )
+    const relatedCitation = await Effect.runPromise(
+      repository.createEvidenceCitationEffect({
+        documentChunkId: chunkId,
+        documentId,
+        documentSourceSpanId: sourceSpanId,
+        documentVersionId,
+        evidenceClaimId: claim.id,
+        id: `ecite_repo_${runId}_related`,
+        organizationId: primaryOrganization.id,
+        relation: "related",
+      })
+    )
     const updated = await Effect.runPromise(
       repository.updateEvidenceClaimSupportStatusEffect({
         evidenceClaimId: claim.id,
@@ -153,7 +191,13 @@ describe("Drizzle evidence repository", () => {
     const citations = await Effect.runPromise(
       repository.listEvidenceCitationsEffect({
         evidenceClaimId: claim.id,
-        limit: 10,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const limitedCitations = await Effect.runPromise(
+      repository.listEvidenceCitationsEffect({
+        evidenceClaimId: claim.id,
+        limit: 1,
         organizationId: primaryOrganization.id,
       })
     )
@@ -166,10 +210,15 @@ describe("Drizzle evidence repository", () => {
 
     expect(source?.documentSourceSpanId).toBe(sourceSpanId)
     expect(citation.evidenceClaimId).toBe(claim.id)
+    expect(duplicateCitationError).toBeInstanceOf(EvidenceCitationConflictError)
+    expect(duplicateCitationError._tag).toBe("EvidenceCitationConflictError")
+    expect(citationBySource?.id).toBe(citation.id)
+    expect(relatedCitation.relation).toBe("related")
     expect(updated?.supportStatus).toBe("supported")
     expect(updated?.confidenceScore).toBe(95)
     expect(claims.map((record) => record.id)).toEqual([claim.id])
-    expect(citations.map((record) => record.id)).toEqual([citation.id])
+    expect(citations.map((record) => record.id)).toEqual([citation.id, relatedCitation.id])
+    expect(limitedCitations.map((record) => record.id)).toEqual([citation.id])
     expect(otherOrganizationClaim).toBeNull()
   })
 })

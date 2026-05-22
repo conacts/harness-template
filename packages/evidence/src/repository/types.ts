@@ -4,7 +4,7 @@ import type { Effect } from "effect"
 import type { db as databaseClient } from "@repo/db/client"
 import { evidenceCitation, evidenceClaim } from "@repo/db/schema"
 
-import type { EvidenceRepositoryError } from "../errors.js"
+import type { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
 
 export type EvidenceClaimRecord = InferSelectModel<typeof evidenceClaim>
@@ -78,7 +78,7 @@ export type CreateEvidenceCitationRecordInput = {
 
 export type ListEvidenceCitationRecordsInput = {
   readonly evidenceClaimId: string
-  readonly limit: number
+  readonly limit?: number
   readonly organizationId: string
 }
 
@@ -90,13 +90,26 @@ export type GetEvidenceCitationSourceRecordInput = {
   readonly organizationId: string
 }
 
+export type GetEvidenceCitationBySourceRecordInput = {
+  readonly documentChunkId: string
+  readonly documentSourceSpanId?: string | null
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+  readonly relation: EvidenceCitationRelation
+}
+
+export type EvidenceCitationWriteError = EvidenceCitationConflictError | EvidenceRepositoryError
+
 export type EvidenceRepository = {
   readonly createEvidenceCitationEffect: (
     input: CreateEvidenceCitationRecordInput
-  ) => Effect.Effect<EvidenceCitationRecord, EvidenceRepositoryError>
+  ) => Effect.Effect<EvidenceCitationRecord, EvidenceCitationWriteError>
   readonly createEvidenceClaimEffect: (
     input: CreateEvidenceClaimRecordInput
   ) => Effect.Effect<EvidenceClaimRecord, EvidenceRepositoryError>
+  readonly getEvidenceCitationBySourceEffect: (
+    input: GetEvidenceCitationBySourceRecordInput
+  ) => Effect.Effect<EvidenceCitationRecord | null, EvidenceRepositoryError>
   readonly getEvidenceCitationSourceEffect: (
     input: GetEvidenceCitationSourceRecordInput
   ) => Effect.Effect<EvidenceCitationSourceRecord | null, EvidenceRepositoryError>

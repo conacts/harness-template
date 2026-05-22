@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import type {
   AttachEvidenceCitationRequest,
   CreateEvidenceClaimRequest,
+  EvidenceClaimBundleQuery,
   EvidenceCitationListQuery,
   EvidenceClaimListQuery,
   EvidenceOrganizationQuery,
@@ -29,6 +30,11 @@ export type EvidenceClaimJourneyStep = {
   readonly workspaceId: string | null
 }
 
+export type EvidenceSourceResourceJourneyStep = {
+  readonly id: string
+  readonly type: string
+}
+
 export type EvidenceCitationJourneyStep = {
   readonly documentChunkId: string
   readonly documentId: string
@@ -48,6 +54,14 @@ export type EvidenceClaimListJourneyStep = {
 export type EvidenceCitationListJourneyStep = {
   readonly citations: EvidenceCitationJourneyStep[]
   readonly total: number
+}
+
+export type EvidenceClaimBundleJourneyStep = {
+  readonly citationCount: number
+  readonly citations: EvidenceCitationJourneyStep[]
+  readonly claim: EvidenceClaimJourneyStep
+  readonly sourceResource: EvidenceSourceResourceJourneyStep | null
+  readonly supportStatus: string
 }
 
 export async function createEvidenceClaimStep(
@@ -74,6 +88,23 @@ export async function getEvidenceClaimStep(
   )
 
   return Effect.runPromise(parseEvidenceClaimEffect(claim, "getEvidenceClaim response"))
+}
+
+export async function getEvidenceClaimBundleStep(
+  api: JourneyApiClient,
+  input: {
+    readonly evidenceClaimId: string
+    readonly query: EvidenceClaimBundleQuery
+  }
+): Promise<EvidenceClaimBundleJourneyStep> {
+  const bundle = await api.getEvidenceClaimBundle(
+    {
+      evidenceClaimId: input.evidenceClaimId,
+    },
+    input.query
+  )
+
+  return Effect.runPromise(parseEvidenceClaimBundleEffect(bundle))
 }
 
 export async function listEvidenceClaimsStep(
@@ -174,6 +205,44 @@ function parseEvidenceCitationListEffect(
   })
 }
 
+function parseEvidenceClaimBundleEffect(
+  value: unknown
+): Effect.Effect<EvidenceClaimBundleJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const bundle = yield* decodeRecordEffect(value, "getEvidenceClaimBundle response")
+    const citationRecords = yield* readRecordArrayFieldEffect(
+      bundle,
+      "citations",
+      "evidenceClaimBundle"
+    )
+    const sourceResource = yield* readNullableRecordFieldEffect(
+      bundle,
+      "sourceResource",
+      "evidenceClaimBundle"
+    )
+
+    return {
+      citationCount: yield* readNumberFieldEffect(bundle, "citationCount", "evidenceClaimBundle"),
+      citations: yield* Effect.all(
+        citationRecords.map((citation) =>
+          parseEvidenceCitationEffect(citation, "evidenceClaimBundle.citation")
+        )
+      ),
+      claim: yield* parseEvidenceClaimEffect(
+        yield* readRecordFieldEffect(bundle, "claim", "evidenceClaimBundle"),
+        "evidenceClaimBundle.claim"
+      ),
+      sourceResource: sourceResource
+        ? yield* parseEvidenceSourceResourceEffect(
+            sourceResource,
+            "evidenceClaimBundle.sourceResource"
+          )
+        : null,
+      supportStatus: yield* readStringFieldEffect(bundle, "supportStatus", "evidenceClaimBundle"),
+    }
+  })
+}
+
 function parseEvidenceClaimEffect(
   value: unknown,
   label: string
@@ -197,6 +266,18 @@ function parseEvidenceClaimEffect(
         : null,
       supportStatus: yield* readStringFieldEffect(claim, "supportStatus", "evidenceClaim"),
       workspaceId: yield* readNullableStringFieldEffect(claim, "workspaceId", "evidenceClaim"),
+    }
+  })
+}
+
+function parseEvidenceSourceResourceEffect(
+  record: JsonRecord,
+  label: string
+): Effect.Effect<EvidenceSourceResourceJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    return {
+      id: yield* readStringFieldEffect(record, "id", label),
+      type: yield* readStringFieldEffect(record, "type", label),
     }
   })
 }

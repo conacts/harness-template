@@ -17,6 +17,7 @@ import {
   evidenceCitationListQuerySchema,
   evidenceCitationListResponseSchema,
   evidenceCitationResponseSchema,
+  evidenceClaimBundleResponseSchema,
   evidenceClaimListQuerySchema,
   evidenceClaimListResponseSchema,
   evidenceClaimParamsSchema,
@@ -58,6 +59,10 @@ const evidenceNotFoundResponse = jsonResponse(
 )
 const evidenceUnexpectedFailureResponse = jsonResponse(
   "The evidence operation failed unexpectedly.",
+  errorResponseSchema
+)
+const evidenceConflictResponse = jsonResponse(
+  "The evidence operation conflicts with the current resource state.",
   errorResponseSchema
 )
 
@@ -126,6 +131,26 @@ const getClaimRoute = createRoute({
   tags: ["Evidence"],
 })
 
+const getClaimBundleRoute = createRoute({
+  method: "get",
+  operationId: "getEvidenceClaimBundle",
+  path: "/claims/{evidenceClaimId}/bundle",
+  request: {
+    params: evidenceClaimParamsSchema,
+    query: evidenceOrganizationQuerySchema,
+  },
+  responses: {
+    200: jsonResponse("The requested evidence claim bundle.", evidenceClaimBundleResponseSchema),
+    401: missingApiKeyResponse,
+    403: evidenceForbiddenResponse,
+    404: evidenceNotFoundResponse,
+    500: evidenceUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Get an evidence claim with its citations.",
+  tags: ["Evidence"],
+})
+
 const attachCitationRoute = createRoute({
   method: "post",
   operationId: "attachEvidenceCitation",
@@ -146,6 +171,7 @@ const attachCitationRoute = createRoute({
     400: invalidBodyResponse,
     401: missingApiKeyResponse,
     403: evidenceForbiddenResponse,
+    409: evidenceConflictResponse,
     404: evidenceNotFoundResponse,
     500: evidenceUnexpectedFailureResponse,
   },
@@ -194,6 +220,7 @@ const updateSupportStatusRoute = createRoute({
     400: invalidBodyResponse,
     401: missingApiKeyResponse,
     403: evidenceForbiddenResponse,
+    409: evidenceConflictResponse,
     404: evidenceNotFoundResponse,
     500: evidenceUnexpectedFailureResponse,
   },
@@ -258,6 +285,29 @@ export function createEvidenceRoutes(options: CreateEvidenceRoutesOptions) {
       return c.json(
         await runEvidenceRouteEffect(
           service.getClaimEffect(getApiActor(c), {
+            evidenceClaimId,
+            query: c.req.valid("query"),
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...getClaimBundleRoute,
+      middleware: requireApiKey({
+        permissions: readEvidencePermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { evidenceClaimId } = c.req.valid("param")
+
+      return c.json(
+        await runEvidenceRouteEffect(
+          service.getClaimBundleEffect(getApiActor(c), {
             evidenceClaimId,
             query: c.req.valid("query"),
           })

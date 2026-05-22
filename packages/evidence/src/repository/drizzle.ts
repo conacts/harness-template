@@ -1,10 +1,12 @@
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
+import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import { documentChunk, documentSourceSpan, evidenceCitation, evidenceClaim } from "@repo/db/schema"
 
-import { EvidenceRepositoryError } from "../errors.js"
+import { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type {
+  EvidenceCitationWriteError,
   EvidenceCitationSourceRecord,
   EvidenceDatabase,
   EvidenceRepository,
@@ -13,6 +15,7 @@ import type {
 import type {
   CreateEvidenceCitationRecordInput,
   CreateEvidenceClaimRecordInput,
+  GetEvidenceCitationBySourceRecordInput,
   GetEvidenceCitationSourceRecordInput,
   GetEvidenceClaimRecordInput,
   ListEvidenceCitationRecordsInput,
@@ -113,9 +116,12 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
     const rows = yield* Effect.tryPromise({
       try: () => database.insert(evidenceCitation).values(input).returning(),
       catch: (cause) =>
-        new EvidenceRepositoryError({
-          cause,
+        createEvidenceCitationWriteError(cause, {
+          documentChunkId: input.documentChunkId,
+          documentSourceSpanId: input.documentSourceSpanId ?? null,
+          evidenceClaimId: input.evidenceClaimId,
           operation: "createEvidenceCitation",
+          relation: input.relation,
         }),
     })
 
@@ -125,12 +131,42 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
     })
   })
 
+  const getEvidenceCitationBySourceEffect = Effect.fn("evidence.repository.getCitationBySource")(
+    function* (input: GetEvidenceCitationBySourceRecordInput) {
+      const rows = yield* Effect.tryPromise({
+        try: () =>
+          database
+            .select()
+            .from(evidenceCitation)
+            .where(
+              and(
+                eq(evidenceCitation.evidenceClaimId, input.evidenceClaimId),
+                eq(evidenceCitation.organizationId, input.organizationId),
+                eq(evidenceCitation.documentChunkId, input.documentChunkId),
+                input.documentSourceSpanId
+                  ? eq(evidenceCitation.documentSourceSpanId, input.documentSourceSpanId)
+                  : isNull(evidenceCitation.documentSourceSpanId),
+                eq(evidenceCitation.relation, input.relation)
+              )
+            )
+            .limit(1),
+        catch: (cause) =>
+          new EvidenceRepositoryError({
+            cause,
+            operation: "getEvidenceCitationBySource",
+          }),
+      })
+
+      return rows[0] ?? null
+    }
+  )
+
   const listEvidenceCitationsEffect = Effect.fn("evidence.repository.listCitations")(function* (
     input: ListEvidenceCitationRecordsInput
   ) {
     return yield* Effect.tryPromise({
-      try: () =>
-        database
+      try: async () => {
+        const query = database
           .select()
           .from(evidenceCitation)
           .where(
@@ -140,7 +176,13 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
             )
           )
           .orderBy(asc(evidenceCitation.createdAt))
-          .limit(input.limit),
+
+        if (input.limit !== undefined) {
+          return query.limit(input.limit)
+        }
+
+        return query
+      },
       catch: (cause) =>
         new EvidenceRepositoryError({
           cause,
@@ -228,12 +270,39 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
   return {
     createEvidenceCitationEffect,
     createEvidenceClaimEffect,
+    getEvidenceCitationBySourceEffect,
     getEvidenceCitationSourceEffect,
     getEvidenceClaimEffect,
     listEvidenceCitationsEffect,
     listEvidenceClaimsEffect,
     updateEvidenceClaimSupportStatusEffect,
   }
+}
+
+function createEvidenceCitationWriteError(
+  cause: unknown,
+  args: {
+    readonly documentChunkId: string
+    readonly documentSourceSpanId: string | null
+    readonly evidenceClaimId: string
+    readonly operation: string
+    readonly relation: string
+  }
+): EvidenceCitationWriteError {
+  if (
+    isPostgresError(
+      cause,
+      POSTGRES_SQLSTATE.uniqueViolation,
+      "evidence_citation_claim_source_relation_unique"
+    )
+  ) {
+    return new EvidenceCitationConflictError(args)
+  }
+
+  return new EvidenceRepositoryError({
+    cause,
+    operation: args.operation,
+  })
 }
 
 function createEvidenceClaimConditions(input: ListEvidenceClaimRecordsInput) {

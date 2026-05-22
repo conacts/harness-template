@@ -14,6 +14,10 @@ function toEvidenceApiError(error: EvidenceApiServiceError): ApiError {
   switch (error._tag) {
     case "EvidenceAuditRecordError":
       return new ApiError(500, "EVIDENCE_AUDIT_RECORD_FAILED", error.message)
+    case "EvidenceClaimUnchangedError":
+      return new ApiError(409, "EVIDENCE_CLAIM_UNCHANGED", error.message)
+    case "EvidenceCitationConflictError":
+      return new ApiError(409, "EVIDENCE_CITATION_CONFLICT", error.message)
     case "EvidenceInputError":
       return new ApiError(400, "EVIDENCE_VALIDATION_FAILED", error.message)
     case "EvidenceNotFoundError":

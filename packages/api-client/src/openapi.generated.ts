@@ -224,6 +224,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/evidence/claims/{evidenceClaimId}/bundle": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get an evidence claim with its citations. */
+    get: operations["getEvidenceClaimBundle"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/evidence/claims/{evidenceClaimId}/citations": {
     parameters: {
       query?: never
@@ -772,6 +789,8 @@ export interface components {
       | "DOCUMENT_VALIDATION_FAILED"
       | "DOCUMENT_VERSION_CONTENT_MISMATCH"
       | "EVIDENCE_AUDIT_RECORD_FAILED"
+      | "EVIDENCE_CLAIM_UNCHANGED"
+      | "EVIDENCE_CITATION_CONFLICT"
       | "EVIDENCE_ORGANIZATION_FORBIDDEN"
       | "EVIDENCE_REPOSITORY_FAILED"
       | "EVIDENCE_RESOURCE_NOT_FOUND"
@@ -1191,6 +1210,23 @@ export interface components {
       claims: components["schemas"]["EvidenceClaim"][]
       /** @example 1 */
       total: number
+    }
+    EvidenceClaimBundle: {
+      /** @example 1 */
+      citationCount: number
+      citations: components["schemas"]["EvidenceCitation"][]
+      claim: components["schemas"]["EvidenceClaim"]
+      sourceResource: components["schemas"]["EvidenceSourceResource"]
+      /**
+       * @example supported
+       * @enum {string}
+       */
+      supportStatus:
+        | "unassessed"
+        | "supported"
+        | "partially_supported"
+        | "unsupported"
+        | "contradicted"
     }
     EvidenceCitation: {
       /** @example aigen_123 */
@@ -3388,6 +3424,66 @@ export interface operations {
       }
     }
   }
+  getEvidenceClaimBundle: {
+    parameters: {
+      query: {
+        organizationId: string
+      }
+      header?: never
+      path: {
+        evidenceClaimId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested evidence claim bundle. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceClaimBundle"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested evidence resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
   listEvidenceCitations: {
     parameters: {
       query: {
@@ -3509,6 +3605,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The evidence operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
@@ -3573,6 +3678,15 @@ export interface operations {
       }
       /** @description The requested evidence resource does not exist for the current organization. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation conflicts with the current resource state. */
+      409: {
         headers: {
           [name: string]: unknown
         }

@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import { recordEvidenceCitationAttachedAuditEffect } from "../audit/index.js"
-import { EvidenceNotFoundError } from "../errors.js"
+import { EvidenceCitationConflictError, EvidenceNotFoundError } from "../errors.js"
 import type { EvidenceServiceDependencies } from "./dependencies.js"
 import type {
   AttachEvidenceCitationInput,
@@ -46,6 +46,25 @@ export function createEvidenceCitationOperations(
         new EvidenceNotFoundError({
           resourceId: recordInput.documentSourceSpanId ?? recordInput.documentChunkId,
           resourceType: "evidence_citation_source",
+        })
+      )
+    }
+
+    const existingCitation = yield* repository.getEvidenceCitationBySourceEffect({
+      documentChunkId: recordInput.documentChunkId,
+      documentSourceSpanId: recordInput.documentSourceSpanId,
+      evidenceClaimId: recordInput.evidenceClaimId,
+      organizationId: recordInput.organizationId,
+      relation: recordInput.relation,
+    })
+
+    if (existingCitation) {
+      return yield* Effect.fail(
+        new EvidenceCitationConflictError({
+          documentChunkId: recordInput.documentChunkId,
+          documentSourceSpanId: recordInput.documentSourceSpanId ?? null,
+          evidenceClaimId: recordInput.evidenceClaimId,
+          relation: recordInput.relation,
         })
       )
     }

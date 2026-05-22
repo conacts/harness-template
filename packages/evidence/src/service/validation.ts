@@ -8,6 +8,7 @@ import type {
   CreateEvidenceClaimRecordInput,
   EvidenceClaimRecord,
   EvidenceRepository,
+  UpdateEvidenceClaimSupportStatusRecordInput,
 } from "../repository/index.js"
 import type {
   AttachEvidenceCitationInput,
@@ -112,14 +113,22 @@ export const normalizeUpdateSupportStatusInputEffect = Effect.fn(
   readonly input: UpdateEvidenceClaimSupportStatusInput
   readonly now: () => Date
 }) {
-  return {
-    confidenceScore: yield* normalizeConfidenceScoreEffect(
-      "confidenceScore",
-      args.input.confidenceScore
-    ),
+  const normalized = {
     supportStatus: yield* normalizeSupportStatusEffect(args.input.supportStatus),
     updatedAt: yield* normalizeDateEffect("updatedAt", args.now()),
+  } satisfies UpdateEvidenceClaimSupportStatusRecordInput["values"]
+
+  if (args.input.confidenceScore !== undefined) {
+    return {
+      ...normalized,
+      confidenceScore: yield* normalizeConfidenceScoreEffect(
+        "confidenceScore",
+        args.input.confidenceScore
+      ),
+    } satisfies UpdateEvidenceClaimSupportStatusRecordInput["values"]
   }
+
+  return normalized
 })
 
 export const getEvidenceClaimRecordEffect = Effect.fn("evidence.service.getClaimRecord")(function* (

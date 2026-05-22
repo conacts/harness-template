@@ -156,6 +156,8 @@
           "DOCUMENT_VALIDATION_FAILED",
           "DOCUMENT_VERSION_CONTENT_MISMATCH",
           "EVIDENCE_AUDIT_RECORD_FAILED",
+          "EVIDENCE_CLAIM_UNCHANGED",
+          "EVIDENCE_CITATION_CONFLICT",
           "EVIDENCE_ORGANIZATION_FORBIDDEN",
           "EVIDENCE_REPOSITORY_FAILED",
           "EVIDENCE_RESOURCE_NOT_FOUND",
@@ -1042,6 +1044,40 @@
           }
         },
         "required": ["claims", "total"]
+      },
+      "EvidenceClaimBundle": {
+        "type": "object",
+        "properties": {
+          "citationCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceCitation"
+            }
+          },
+          "claim": {
+            "$ref": "#/components/schemas/EvidenceClaim"
+          },
+          "sourceResource": {
+            "$ref": "#/components/schemas/EvidenceSourceResource"
+          },
+          "supportStatus": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "supported",
+              "partially_supported",
+              "unsupported",
+              "contradicted"
+            ],
+            "example": "supported"
+          }
+        },
+        "required": ["citationCount", "citations", "claim", "sourceResource", "supportStatus"]
       },
       "EvidenceCitation": {
         "type": "object",
@@ -4856,6 +4892,92 @@
         }
       }
     },
+    "/evidence/claims/{evidenceClaimId}/bundle": {
+      "get": {
+        "operationId": "getEvidenceClaimBundle",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get an evidence claim with its citations.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "eclaim_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "evidenceClaimId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested evidence claim bundle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceClaimBundle"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/evidence/claims/{evidenceClaimId}/citations": {
       "post": {
         "operationId": "attachEvidenceCitation",
@@ -4931,6 +5053,16 @@
           },
           "404": {
             "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The evidence operation conflicts with the current resource state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5123,6 +5255,16 @@
           },
           "404": {
             "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The evidence operation conflicts with the current resource state.",
             "content": {
               "application/json": {
                 "schema": {

@@ -38,9 +38,31 @@ describe("evidence API journey", () => {
     expect(result.citation.evidenceClaimId).toBe(result.claim.id)
     expect(result.citation.documentChunkId).toBe(result.chunk.id)
     expect(result.citation.documentSourceSpanId).toBe(result.sourceSpan.id)
+    expect(result.duplicateCitationConflict).toEqual({
+      code: "EVIDENCE_CITATION_CONFLICT",
+      status: 409,
+    })
     expect(result.supportedClaim.supportStatus).toBe("supported")
+    expect(result.unchangedSupportConflict).toEqual({
+      code: "EVIDENCE_CLAIM_UNCHANGED",
+      status: 409,
+    })
+    expect(result.bundle.claim.id).toBe(result.claim.id)
+    expect(result.bundle.citationCount).toBe(1)
+    expect(result.bundle.citations.map((citation) => citation.id)).toEqual([result.citation.id])
+    expect(result.bundle.sourceResource).toEqual({
+      id: result.document.id,
+      type: "document",
+    })
+    expect(result.bundle.supportStatus).toBe("supported")
     expect(result.claims.claims.map((claim) => claim.id)).toContain(result.claim.id)
     expect(result.citations.citations.map((citation) => citation.id)).toContain(result.citation.id)
+    expect(
+      result.auditActions.filter((action) => action === "evidence.citation.attached")
+    ).toHaveLength(1)
+    expect(
+      result.auditActions.filter((action) => action === "evidence.claim.support_status.updated")
+    ).toHaveLength(1)
     expect(result.auditActions).toEqual(
       expect.arrayContaining([
         "document.created",

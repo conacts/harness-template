@@ -49,3 +49,14 @@ user
 
 Use this as the base for future flows unless a journey is intentionally testing
 unauthenticated behavior or authorization failures.
+
+## Evidence Journey
+
+`src/journeys/evidence.e2e.test.ts` is the first full artifact-workflow kernel
+journey. It uses the standard fixture, creates and parses a text document,
+creates an evidence claim, attaches a citation to the parsed chunk/source span,
+checks duplicate citation and no-op support update conflicts, reads the claim
+bundle, and verifies audit events.
+
+Keep this journey API-first. Direct database access belongs only in setup,
+cleanup, or audit verification until those side effects have API visibility.

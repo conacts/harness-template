@@ -211,6 +211,101 @@ Generate text through the AI service boundary.
 - **Response 501**: requested AI operation mode is not implemented.
 - **Response 502**: provider or output-validation failure.
 
+## Evidence
+
+Evidence routes expose the shared claim and citation ledger from
+`packages/evidence`. They are intended for product packages and agents that need
+to make a statement inspectable without owning citation persistence.
+
+### POST /evidence/claims
+
+Create an evidence claim.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "workspaceId": "workspace_123", "claimText": "Customer data is encrypted at rest.", "claimKey": "answer.encryption", "sourceResource": { "type": "document", "id": "doc_123" } }`
+- **Response 201**: created claim.
+- **Response 400**: invalid request body or evidence input validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 500**: evidence repository or audit failure.
+
+### GET /evidence/claims
+
+List evidence claims for an organization.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: `organizationId`, optional `workspaceId`, optional
+  `supportStatus`, optional `sourceResourceType` plus `sourceResourceId`,
+  optional `limit`.
+- **Response 200**: `{ "claims": [...], "total": 1 }`
+- **Response 400**: invalid query parameters.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+
+### GET /evidence/claims/{evidenceClaimId}
+
+Return one evidence claim.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: `organizationId`.
+- **Response 200**: evidence claim.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: evidence claim not found inside the organization.
+
+### GET /evidence/claims/{evidenceClaimId}/bundle
+
+Return the claim read model with its citations.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: `organizationId`.
+- **Response 200**: claim, citations, source-resource pointer, support status,
+  and citation count.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: evidence claim not found inside the organization.
+
+### POST /evidence/claims/{evidenceClaimId}/citations
+
+Attach a citation to an evidence claim.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "relation": "supports", "source": { "documentId": "doc_123", "documentVersionId": "docver_123", "documentChunkId": "docchunk_123", "documentSourceSpanId": "docspan_123" }, "quoteHash": "sha256:...", "quoteText": "Customer data is encrypted at rest." }`
+- **Response 201**: attached citation.
+- **Response 400**: invalid body or evidence input validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: claim or citation source not found inside the organization.
+- **Response 409**: duplicate citation for the same claim, source, and relation.
+
+### GET /evidence/claims/{evidenceClaimId}/citations
+
+List citations for one evidence claim.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: `organizationId`, optional `limit`.
+- **Response 200**: `{ "citations": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: evidence claim not found inside the organization.
+
+### PATCH /evidence/claims/{evidenceClaimId}/support-status
+
+Update an evidence claim support status.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "supportStatus": "supported", "confidenceScore": 95 }`
+- **Response 200**: updated claim.
+- **Response 400**: invalid body or evidence input validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: evidence claim not found inside the organization.
+- **Response 409**: support status and confidence score did not change.
+- **Response 500**: evidence repository or audit failure.
+
 ## Cron
 
 Cron routes are internal API routes invoked by Vercel Cron.

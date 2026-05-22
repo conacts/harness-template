@@ -1,6 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import type { ApiActorContext } from "@repo/auth"
-import { EvidenceNotFoundError } from "@repo/evidence"
+import {
+  EvidenceClaimUnchangedError,
+  EvidenceCitationConflictError,
+  EvidenceNotFoundError,
+} from "@repo/evidence"
 import { buildEvidenceCitationRecord, buildEvidenceClaimRecord } from "@repo/evidence/testing"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -9,7 +13,11 @@ import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-
 import { errorHandler } from "../../middleware/error-handler.js"
 
 import { createEvidenceRoutes } from "./routes.js"
-import type { EvidenceCitationResponse, EvidenceClaimResponse } from "./schemas.js"
+import type {
+  EvidenceCitationResponse,
+  EvidenceClaimBundleResponse,
+  EvidenceClaimResponse,
+} from "./schemas.js"
 import type { EvidenceApiService } from "./service.js"
 
 const validActor = {
@@ -62,7 +70,7 @@ describe("evidence routes", () => {
     })
   })
 
-  it("lists and reads evidence claims through the service", async () => {
+  it("lists, reads, and bundles evidence claims through the service", async () => {
     const service = createEvidenceServiceStub()
     const app = createTestEvidenceApp({
       service,
@@ -81,6 +89,11 @@ describe("evidence routes", () => {
         [apiKeyHeaderName]: "valid-key",
       },
     })
+    const bundleResponse = await app.request("/claims/eclaim_123/bundle?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
 
     await expect(listResponse.json()).resolves.toEqual({
       claims: [buildClaimResponse()],
@@ -95,6 +108,14 @@ describe("evidence routes", () => {
     await expect(getResponse.json()).resolves.toEqual(buildClaimResponse())
     expect(getResponse.status).toBe(200)
     expect(service.getClaimEffect).toHaveBeenCalledWith(validActor, {
+      evidenceClaimId: "eclaim_123",
+      query: {
+        organizationId: "org_123",
+      },
+    })
+    await expect(bundleResponse.json()).resolves.toEqual(buildClaimBundleResponse())
+    expect(bundleResponse.status).toBe(200)
+    expect(service.getClaimBundleEffect).toHaveBeenCalledWith(validActor, {
       evidenceClaimId: "eclaim_123",
       query: {
         organizationId: "org_123",
@@ -248,6 +269,81 @@ describe("evidence routes", () => {
     expect(response.status).toBe(404)
   })
 
+  it("maps duplicate evidence citation attempts to JSON conflict responses", async () => {
+    const service = createEvidenceServiceStub({
+      attachCitationEffect: vi.fn<EvidenceApiService["attachCitationEffect"]>(() =>
+        Effect.fail(
+          new EvidenceCitationConflictError({
+            documentChunkId: "docchunk_123",
+            documentSourceSpanId: "docspan_123",
+            evidenceClaimId: "eclaim_123",
+            relation: "supports",
+          })
+        )
+      ),
+    })
+    const app = createTestEvidenceApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/claims/eclaim_123/citations", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        relation: "supports",
+        source: {
+          documentChunkId: "docchunk_123",
+          documentId: "doc_123",
+          documentSourceSpanId: "docspan_123",
+          documentVersionId: "docver_123",
+        },
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "EVIDENCE_CITATION_CONFLICT",
+      error: "Evidence citation already exists for this claim, source, and relation.",
+    })
+    expect(response.status).toBe(409)
+  })
+
+  it("maps unchanged evidence support updates to JSON conflict responses", async () => {
+    const service = createEvidenceServiceStub({
+      updateSupportStatusEffect: vi.fn<EvidenceApiService["updateSupportStatusEffect"]>(() =>
+        Effect.fail(
+          new EvidenceClaimUnchangedError({
+            evidenceClaimId: "eclaim_123",
+          })
+        )
+      ),
+    })
+    const app = createTestEvidenceApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/claims/eclaim_123/support-status", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        supportStatus: "unassessed",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "PATCH",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "EVIDENCE_CLAIM_UNCHANGED",
+      error: "Evidence claim support update did not change status or confidence score.",
+    })
+    expect(response.status).toBe(409)
+  })
+
   it("rejects missing API keys before calling the service", async () => {
     const service = createEvidenceServiceStub()
     const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validActor)
@@ -292,6 +388,11 @@ function createEvidenceServiceStub(
     getClaimEffect:
       overrides.getClaimEffect ??
       vi.fn<EvidenceApiService["getClaimEffect"]>(() => Effect.succeed(claim)),
+    getClaimBundleEffect:
+      overrides.getClaimBundleEffect ??
+      vi.fn<EvidenceApiService["getClaimBundleEffect"]>(() =>
+        Effect.succeed(buildClaimBundleResponse())
+      ),
     listCitationsEffect:
       overrides.listCitationsEffect ??
       vi.fn<EvidenceApiService["listCitationsEffect"]>(() =>
@@ -346,6 +447,22 @@ function buildClaimResponse(overrides: Partial<EvidenceClaimResponse> = {}): Evi
     supportStatus: claim.supportStatus,
     updatedAt: claim.updatedAt.toISOString(),
     workspaceId: claim.workspaceId,
+    ...overrides,
+  }
+}
+
+function buildClaimBundleResponse(
+  overrides: Partial<EvidenceClaimBundleResponse> = {}
+): EvidenceClaimBundleResponse {
+  const claim = buildClaimResponse()
+  const citation = buildCitationResponse()
+
+  return {
+    citationCount: 1,
+    citations: [citation],
+    claim,
+    sourceResource: claim.sourceResource,
+    supportStatus: claim.supportStatus,
     ...overrides,
   }
 }

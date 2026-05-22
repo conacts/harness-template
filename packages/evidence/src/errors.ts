@@ -24,6 +24,44 @@ export class EvidenceNotFoundError extends Schema.TaggedErrorClass<EvidenceNotFo
   }
 }
 
+export class EvidenceCitationConflictError extends Schema.TaggedErrorClass<EvidenceCitationConflictError>()(
+  "EvidenceCitationConflictError",
+  {
+    documentChunkId: Schema.String,
+    documentSourceSpanId: Schema.NullOr(Schema.String),
+    evidenceClaimId: Schema.String,
+    message: Schema.String,
+    relation: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly documentChunkId: string
+    readonly documentSourceSpanId: string | null
+    readonly evidenceClaimId: string
+    readonly relation: string
+  }) {
+    super({
+      ...args,
+      message: "Evidence citation already exists for this claim, source, and relation.",
+    })
+  }
+}
+
+export class EvidenceClaimUnchangedError extends Schema.TaggedErrorClass<EvidenceClaimUnchangedError>()(
+  "EvidenceClaimUnchangedError",
+  {
+    evidenceClaimId: Schema.String,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly evidenceClaimId: string }) {
+    super({
+      ...args,
+      message: "Evidence claim support update did not change status or confidence score.",
+    })
+  }
+}
+
 export class EvidenceRepositoryError extends Schema.TaggedErrorClass<EvidenceRepositoryError>()(
   "EvidenceRepositoryError",
   {
@@ -57,6 +95,8 @@ export class EvidenceAuditRecordError extends Schema.TaggedErrorClass<EvidenceAu
 
 export type EvidenceServiceError =
   | EvidenceAuditRecordError
+  | EvidenceClaimUnchangedError
+  | EvidenceCitationConflictError
   | EvidenceInputError
   | EvidenceNotFoundError
   | EvidenceRepositoryError

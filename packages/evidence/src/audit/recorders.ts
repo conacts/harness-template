@@ -110,6 +110,7 @@ export function recordEvidenceSupportStatusUpdatedAuditEffect(
   auditService: AuditService,
   input: EvidenceAuditContext & {
     readonly claim: EvidenceClaimRecord
+    readonly previousConfidenceScore: number | null
     readonly previousSupportStatus: string
   }
 ) {
@@ -122,8 +123,9 @@ export function recordEvidenceSupportStatusUpdatedAuditEffect(
       }),
       context: input.context,
       metadata: {
-        confidenceScore: input.claim.confidenceScore,
+        nextConfidenceScore: input.claim.confidenceScore,
         nextSupportStatus: input.claim.supportStatus,
+        previousConfidenceScore: input.previousConfidenceScore,
         previousSupportStatus: input.previousSupportStatus,
         workspaceId: input.claim.workspaceId,
       },

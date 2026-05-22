@@ -248,6 +248,9 @@ repo-local knowledge:
   mapping, central API error-code updates, and OpenAPI generation;
 - journey visibility still requires manual API-client methods, step decoders,
   flow composition, and e2e assertions;
+- final journey hardening should exercise more than the happy path: conflict
+  responses, read models, and audit side-effect counts are part of the package
+  contract when the service owns those semantics;
 - generated durable packages should point developers toward package-local
   `src/audit/` only when the package owns required audit events.
 
