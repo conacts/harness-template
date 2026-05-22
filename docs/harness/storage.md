@@ -37,11 +37,16 @@ The storage package must not parse PDFs, understand a product-specific artifact,
 or decide document semantics. Product packages must not bypass storage metadata
 for ordinary uploads, generated files, imports, reports, or workflow artifacts.
 
-The current documents API has a pasted-text path that does not create a storage
-object. That path stores version metadata and a checksum only, then requires the
-parse request to resubmit matching text. Uploads, connector imports, generated
-files, and large parser artifacts should use storage objects once those flows
-exist.
+The documents API has two source paths:
+
+- pasted text, which stores version metadata and a checksum only, then requires
+  the parse request to resubmit matching text;
+- upload-backed text, which reserves a storage object, writes bytes through
+  storage, creates an immutable document version that references the storage
+  object, and parses by reading text back through storage.
+
+Connector imports, generated files, and large parser artifacts should follow
+the upload-backed model once those flows exist.
 
 ## Ownership
 
@@ -151,3 +156,17 @@ Storage object reads and lifecycle transitions must be scoped by the normalized
 owner, not only by object id. Service calls such as get, mark-available, and
 mark-deleted require the same owner scope used for listing so future API routes
 or product packages cannot accidentally cross tenant boundaries.
+
+## Product Actions
+
+Storage is a provider primitive, not the product capability manifest. The
+upload-native product actions currently live in `packages/documents` because
+users and agents are creating, finalizing, and parsing document versions. Storage
+should get its own action manifest only when storage objects become directly
+user-facing product capabilities.
+
+The current upload-native proof path is
+`packages/journeys/src/journeys/documents.e2e.test.ts`: create an organization
+and workspace, create a document, write a text artifact through the storage
+path, create an upload-backed version, parse it, verify chunks, and verify
+document audit events.

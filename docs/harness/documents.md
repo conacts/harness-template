@@ -258,6 +258,19 @@ GET /documents/versions/{documentVersionId}/chunks
   -> read-only chunk inspection
 ```
 
+The corresponding action declarations live in `packages/documents/src/actions.ts`.
+The upload-native path is intentionally more specific than the older generic
+version actions:
+
+- `documents.version.upload.text.reserve`
+- `documents.version.upload.text.create`
+- `documents.version.upload.text.finalize`
+- `documents.version.upload.text.parse`
+
+`documents.version.upload.text.create` and
+`documents.version.upload.text.parse` are covered by the
+`documents.uploaded-text` journey in `packages/journeys`.
+
 All routes are organization-scoped and require Better Auth API keys. Write
 routes require `organization: ["write"]`; chunk listing requires
 `organization: ["read"]`.
@@ -292,6 +305,7 @@ primitive and emits document lifecycle audit events.
 
 The API visibility slice exposes document creation, pasted text versions,
 upload-backed text versions, pasted/uploaded text parsing, and chunk listing
-through organization-scoped API key routes. The next larger slice should add
-browser upload UX or connector-backed source registration only after the storage
-and document contracts stay stable.
+through organization-scoped API key routes. `packages/journeys` now proves the
+upload-backed text path through the running API and verifies chunks plus audit
+events. The next larger slice should add browser upload UX or connector-backed
+source registration only after the storage and document contracts stay stable.
