@@ -638,6 +638,26 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       },
       {
         type: "add",
+        path: "packages/{{ name }}/src/testing/builders/index.ts",
+        templateFile: "templates/product-domain/package/src/testing/builders/index.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/testing/builders/{{ name }}.ts",
+        templateFile: "templates/product-domain/package/src/testing/builders/domain.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/testing/factories/index.ts",
+        templateFile: "templates/product-domain/package/src/testing/factories/index.ts.hbs",
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/testing/factories/{{ name }}.ts",
+        templateFile: "templates/product-domain/package/src/testing/factories/domain.ts.hbs",
+      },
+      {
+        type: "add",
         path: "packages/{{ name }}/src/testing/records.ts",
         templateFile: "templates/product-domain/package/src/testing/records.ts.hbs",
       },
@@ -720,6 +740,11 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "docs/products/{{ name }}/database.md",
         templateFile: "templates/product-domain/docs/database.md.hbs",
+      },
+      {
+        type: "add",
+        path: "docs/products/{{ name }}/durability.md",
+        templateFile: "templates/product-domain/docs/durability.md.hbs",
       },
       {
         type: "add",

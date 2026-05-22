@@ -1,0 +1,74 @@
+import { build{{ pascalName }}Record } from "../factories/{{ name }}.js"
+import type { {{ pascalName }}Record } from "../../repository.js"
+
+export type {{ pascalName }}RecordBuilder = {
+  readonly description: (value: string | null) => {{ pascalName }}RecordBuilder
+  readonly id: (value: string) => {{ pascalName }}RecordBuilder
+  readonly name: (value: string) => {{ pascalName }}RecordBuilder
+  readonly organizationId: (value: string) => {{ pascalName }}RecordBuilder
+  readonly slug: (value: string) => {{ pascalName }}RecordBuilder
+  readonly workspaceId: (value: string | null) => {{ pascalName }}RecordBuilder
+  readonly build: () => {{ pascalName }}Record
+}
+
+export function {{ camelName }}RecordBuilder(
+  overrides: Partial<{{ pascalName }}Record> = {}
+): {{ pascalName }}RecordBuilder {
+  let values = build{{ pascalName }}Record(overrides)
+
+  const builder: {{ pascalName }}RecordBuilder = {
+    description(value) {
+      values = {
+        ...values,
+        description: value,
+      }
+
+      return builder
+    },
+    id(value) {
+      values = {
+        ...values,
+        id: value,
+      }
+
+      return builder
+    },
+    name(value) {
+      values = {
+        ...values,
+        name: value,
+      }
+
+      return builder
+    },
+    organizationId(value) {
+      values = {
+        ...values,
+        organizationId: value,
+      }
+
+      return builder
+    },
+    slug(value) {
+      values = {
+        ...values,
+        slug: value,
+      }
+
+      return builder
+    },
+    workspaceId(value) {
+      values = {
+        ...values,
+        workspaceId: value,
+      }
+
+      return builder
+    },
+    build() {
+      return { ...values }
+    },
+  }
+
+  return builder
+}

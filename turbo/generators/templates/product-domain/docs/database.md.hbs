@@ -1,22 +1,57 @@
-# {{ titleName }} Database Checklist
+# {{ titleName }} Database Notes
 
 The generated {{ titleName }} package starts with an in-memory repository so the
 package, API adapter, and journey rails compile immediately. It is not durable
 product storage.
 
-Complete this checklist before treating {{ titleName }} as durable:
+Use this document to design the actual {{ titleName }} data model before
+creating schema. The mechanical upgrade checklist lives in `durability.md`.
+
+## Schema Questions
+
+Answer these before adding tables:
+
+- What is the canonical aggregate root for {{ titleName }}?
+- Which rows are organization-scoped, and which are workspace-scoped?
+- Which lifecycle events must be reconstructable through audit?
+- Which fields are user-visible state versus provider/internal metadata?
+- Which fields contain sensitive data and should be redacted, hashed, or stored
+  elsewhere?
+- Which reads need first-class API visibility?
+- Which uniqueness constraints are product invariants rather than convenience
+  indexes?
+
+## Initial Table Sketch
+
+Keep this section as a design sketch until schema work is approved.
+
+```txt
+{{ name }}_record
+  id
+  organization_id
+  workspace_id
+  name
+  slug
+  status
+  metadata_json
+  created_at
+  updated_at
+```
+
+## Durability Checklist
+
+Complete `docs/products/{{ name }}/durability.md` before treating
+{{ titleName }} as durable:
 
 - Add Drizzle schema in `packages/db/src/schema/{{ name }}.ts`.
 - Export the schema from `packages/db/src/schema/index.ts`.
 - Add relations in `packages/db/src/schema/relations.ts` if needed.
-- Add testing builders and factories in `packages/db/src/testing`.
-- Add cleanup support for journey/e2e resources.
+- Add DB testing builders and factories in `packages/db/src/testing`.
+- Add cleanup support in `packages/db/src/testing/cleanup.ts`.
 - Generate and review a Drizzle migration.
-- Replace the starter repository in `packages/{{ name }}/src/repository.ts`
-  with a DB-backed repository.
-- Add repository integration tests.
-- Update the API journey to verify durable records through either API
-  visibility or a narrowly scoped side-effect query.
+- Replace the starter repository with a DB-backed repository.
+- Add `packages/{{ name }}/src/repository.int.test.ts`.
+- Update journey side-effect checks.
 
 Do not create migrations by hand unless the generated SQL is reviewed against
 the schema and current database state.

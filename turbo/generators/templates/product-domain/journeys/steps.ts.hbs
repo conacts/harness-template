@@ -1,10 +1,14 @@
+import { Effect } from "effect"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
-  assertRecord,
-  readNumberField,
-  readRecordArrayField,
-  readStringField,
+  decodeRecordEffect,
+  readNullableStringFieldEffect,
+  readNumberFieldEffect,
+  readRecordArrayFieldEffect,
+  readStringFieldEffect,
+  type JsonRecord,
 } from "../assertions.js"
+import type { JourneyDecodeError } from "../errors.js"
 
 export type Create{{ pascalName }}RecordJourneyInput = {
   readonly description?: string | null
@@ -35,56 +39,70 @@ export async function create{{ pascalName }}RecordStep(
   scenario: OrganizationAdminWorkspaceJourney,
   input: Create{{ pascalName }}RecordJourneyInput
 ): Promise<{{ pascalName }}RecordJourneyStep> {
-  const record = assertRecord(
-    await requestJson(scenario, {
-      body: input,
-      method: "POST",
-      path: "/{{ name }}",
-    }),
-    "create{{ pascalName }}Record response"
-  )
+  const response = await requestJson(scenario, {
+    body: input,
+    method: "POST",
+    path: "/{{ name }}",
+  })
 
-  return parse{{ pascalName }}Record(record)
+  return Effect.runPromise(
+    parse{{ pascalName }}RecordResponseEffect(response, "create{{ pascalName }}Record response")
+  )
 }
 
 export async function list{{ pascalName }}RecordsStep(
   scenario: OrganizationAdminWorkspaceJourney,
   input: List{{ pascalName }}RecordsJourneyInput = {}
 ): Promise<{{ pascalName }}RecordListJourneyStep> {
-  const response = assertRecord(
-    await requestJson(scenario, {
-      method: "GET",
-      path: "/{{ name }}",
-      query: {
-        organizationId: input.organizationId,
-        workspaceId: input.workspaceId,
-      },
-    }),
-    "list{{ pascalName }}Records response"
-  )
-  const records = readRecordArrayField(response, "records", "{{ name }}List")
+  const response = await requestJson(scenario, {
+    method: "GET",
+    path: "/{{ name }}",
+    query: {
+      organizationId: input.organizationId,
+      workspaceId: input.workspaceId,
+    },
+  })
 
-  return {
-    records: records.map(parse{{ pascalName }}Record),
-    total: readNumberField(response, "total", "{{ name }}List"),
-  }
+  return Effect.runPromise(parse{{ pascalName }}RecordListEffect(response))
 }
 
-function parse{{ pascalName }}Record(
-  record: Readonly<Record<string, unknown>>
-): {{ pascalName }}RecordJourneyStep {
-  const workspaceId = record.workspaceId
+function parse{{ pascalName }}RecordResponseEffect(
+  value: unknown,
+  responseLabel: string
+): Effect.Effect<{{ pascalName }}RecordJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const record = yield* decodeRecordEffect(value, responseLabel)
 
-  if (workspaceId !== null && typeof workspaceId !== "string") {
-    throw new Error("Expected {{ name }}.workspaceId to be a string or null.")
-  }
+    return yield* decode{{ pascalName }}RecordEffect(record)
+  })
+}
 
-  return {
-    id: readStringField(record, "id", "{{ name }}"),
-    organizationId: readStringField(record, "organizationId", "{{ name }}"),
-    slug: readStringField(record, "slug", "{{ name }}"),
-    workspaceId,
-  }
+function parse{{ pascalName }}RecordListEffect(
+  value: unknown
+): Effect.Effect<{{ pascalName }}RecordListJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const response = yield* decodeRecordEffect(value, "list{{ pascalName }}Records response")
+    const records = yield* readRecordArrayFieldEffect(response, "records", "{{ name }}List")
+    const decodedRecords = yield* Effect.all(records.map(decode{{ pascalName }}RecordEffect))
+
+    return {
+      records: decodedRecords,
+      total: yield* readNumberFieldEffect(response, "total", "{{ name }}List"),
+    }
+  })
+}
+
+function decode{{ pascalName }}RecordEffect(
+  record: JsonRecord
+): Effect.Effect<{{ pascalName }}RecordJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    return {
+      id: yield* readStringFieldEffect(record, "id", "{{ name }}"),
+      organizationId: yield* readStringFieldEffect(record, "organizationId", "{{ name }}"),
+      slug: yield* readStringFieldEffect(record, "slug", "{{ name }}"),
+      workspaceId: yield* readNullableStringFieldEffect(record, "workspaceId", "{{ name }}"),
+    }
+  })
 }
 
 async function requestJson(

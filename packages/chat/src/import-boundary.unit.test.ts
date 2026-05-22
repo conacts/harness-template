@@ -20,6 +20,15 @@ describe("chat import boundaries", () => {
     vi.doMock("@chat-adapter/state-memory", () => {
       throw new Error("Root @repo/chat imports must not load the memory state adapter.")
     })
+    vi.doMock("@repo/ai", () => {
+      throw new Error("Root @repo/chat imports must not load @repo/ai.")
+    })
+    vi.doMock("@repo/agents", () => {
+      throw new Error("Root @repo/chat imports must not load @repo/agents.")
+    })
+    vi.doMock("@repo/tools", () => {
+      throw new Error("Root @repo/chat imports must not load @repo/tools.")
+    })
 
     const root = await import("@repo/chat")
 
@@ -34,6 +43,17 @@ describe("chat import boundaries", () => {
     const offenders = collectTypeScriptFiles(chatSourceDirectory)
       .filter((file) => !relative(chatSourceDirectory, file).startsWith("sdk/"))
       .filter((file) => hasRawAiSdkImport(readFileSync(file, "utf8")))
+      .map((file) => relative(chatSourceDirectory, file))
+
+    expect(offenders).toEqual([])
+  })
+
+  it("keeps chat ledger files independent from AI, agents, and tools packages", () => {
+    const offenders = collectTypeScriptFiles(chatSourceDirectory)
+      .filter((file) => !relative(chatSourceDirectory, file).startsWith("sdk/"))
+      .filter((file) =>
+        hasForbiddenImport(readFileSync(file, "utf8"), ["@repo/ai", "@repo/agents", "@repo/tools"])
+      )
       .map((file) => relative(chatSourceDirectory, file))
 
     expect(offenders).toEqual([])
@@ -67,4 +87,19 @@ function hasRawAiSdkImport(source: string): boolean {
     /from\s+["']@ai-sdk\//.test(source) ||
     /import\s*\(\s*["']@ai-sdk\//.test(source)
   )
+}
+
+function hasForbiddenImport(source: string, modules: readonly string[]): boolean {
+  return modules.some((moduleName) => {
+    const escapedModule = escapeRegExp(moduleName)
+    const importPattern = new RegExp(
+      String.raw`from\s+["']${escapedModule}(?:/[^"']*)?["']|import\s*\(\s*["']${escapedModule}(?:/[^"']*)?["']\s*\)`
+    )
+
+    return importPattern.test(source)
+  })
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }

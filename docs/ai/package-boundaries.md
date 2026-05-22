@@ -156,6 +156,12 @@ contract. Do not import raw `ai` or `@ai-sdk/*` types into the durable ledger;
 use repo-owned JSON schemas there. Chat SDK helpers, including `chat/ai`
 conversion helpers, belong under `@repo/chat/sdk`.
 
+The version split is intentional and must remain tested. `@repo/chat` can carry
+Chat SDK 4.29 and AI SDK v6 only because `@repo/chat/sdk` is isolated from the
+durable ledger and package root. `@repo/ai`, `@repo/agents`, and `@repo/tools`
+should align on the same AI SDK v7 canary version until the Chat SDK can move
+forward without pulling that dependency into the ledger.
+
 ## packages/agents
 
 `packages/agents` owns durable delegated work.
@@ -190,6 +196,10 @@ audit trail.
 `packages/agents` owns the AI SDK v7 runtime boundary. Translate durable chat
 transcripts into v7 model messages here or in another runtime adapter, not by
 sharing Chat SDK v6 message types through the package graph.
+
+AI SDK runtime imports belong under `packages/agents/src/sdk/`. The root package
+export and ledger/service files should not import `ai`, `@ai-sdk/*`,
+`@repo/chat`, or `@repo/ai`.
 
 ## packages/tools
 
@@ -237,6 +247,10 @@ Those tools can import `defineTool` from `@repo/tools`, keep their schemas
 and permission metadata next to product behavior, and use
 `@repo/tools/ai-sdk` only at the model or agent boundary that needs AI SDK
 `tool(...)` objects.
+
+The root `@repo/tools` export should stay runtime-adapter free. AI SDK runtime
+imports belong in `@repo/tools/ai-sdk`, while root types may stay aligned with
+AI SDK tool vocabulary.
 
 Use `pnpm gen tool` to create this shape. The generator should be preferred
 over hand-written starter files because it encodes descriptor tests, direct

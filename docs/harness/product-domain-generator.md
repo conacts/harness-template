@@ -84,6 +84,10 @@ packages/sec1/
   src/audit/actions.ts
   src/audit/index.ts
   src/audit/recorders.ts
+  src/testing/builders/index.ts
+  src/testing/builders/sec1.ts
+  src/testing/factories/index.ts
+  src/testing/factories/sec1.ts
   src/testing/index.ts
   src/testing/records.ts
   src/testing/repository.ts
@@ -108,13 +112,14 @@ docs/products/sec1/
   blueprint.md
   scenarios.md
   database.md
+  durability.md
   flows.md
 ```
 
 The generated package should follow the same broad structure as the workspaces
 package: Effect-backed service, typed errors, repository boundary, package-local
-audit helpers, package-local testing helpers, local README, and local
-`AGENTS.md`.
+audit helpers, package-local testing records, builders, factories, memory
+repository helpers, local README, and local `AGENTS.md`.
 
 The generated API module should be adapter-only: parse input, attach auth
 context, call the package service, map typed failures, and serialize output. It
@@ -192,18 +197,19 @@ The product-domain generator should not create live Drizzle schema or
 migrations in its first version. Database shape is too domain-specific, and a
 wrong generated schema spreads quickly.
 
-Instead, generate `docs/products/<domain>/database.md` with a concrete
-checklist:
+Instead, generate `docs/products/<domain>/database.md` for data-model notes and
+`docs/products/<domain>/durability.md` with a concrete upgrade checklist:
 
 ```txt
 - Add Drizzle schema in packages/db/src/schema/<domain>.ts.
 - Export the schema from packages/db/src/schema/index.ts.
 - Add relations in packages/db/src/schema/relations.ts if needed.
-- Add testing builder and factory helpers in packages/db/src/testing.
-- Add cleanup support for journey/e2e resources.
+- Add DB testing builders and factories in packages/db/src/testing.
+- Add cleanup fields and delete ordering in packages/db/src/testing/cleanup.ts.
 - Generate and review a Drizzle migration.
 - Replace starter repository behavior with a DB-backed repository.
 - Add repository integration tests.
+- Update journeys to verify the durable side effect.
 ```
 
 If a later generator version creates DB files, it must also generate cleanup,
@@ -236,6 +242,7 @@ Each product domain should get product-local docs:
 docs/products/<domain>/blueprint.md
 docs/products/<domain>/scenarios.md
 docs/products/<domain>/database.md
+docs/products/<domain>/durability.md
 docs/products/<domain>/flows.md
 ```
 
@@ -245,7 +252,11 @@ responsibilities, and what is intentionally out of scope.
 `scenarios.md` should define the first e2e journey and any future journeys the
 domain expects.
 
-`database.md` should hold the migration checklist until real schema work lands.
+`database.md` should hold domain data-model notes until real schema work lands.
+
+`durability.md` should hold the mechanical upgrade checklist for schema,
+cleanup, DB testing builders/factories, DB-backed repository work, repository
+integration tests, and journey side-effect verification.
 
 `flows.md` should contain Mermaid diagrams only when they clarify real package,
 API, audit, queue, workflow, provider, or state-transition boundaries.
@@ -280,7 +291,7 @@ A generated product domain is successful when it:
 - has a mounted API adapter;
 - has a journey stub that proves the running API path;
 - emits one fail-loud audit event from the package service;
-- documents the database work that remains;
+- documents the database and durability work that remains;
 - keeps generated code boring enough for an agent to replace safely;
 - follows the same package/API split as the workspaces standard.
 

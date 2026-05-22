@@ -15,7 +15,7 @@ This package should own:
 - typed {{ titleName }} errors;
 - repository interfaces and provider layers;
 - package-local audit actions;
-- package-local testing helpers;
+- package-local testing builders, factories, memory repository, and fixtures;
 - product-owned tools when {{ titleName }} needs AI SDK tool access.
 
 This package should not own:
@@ -29,4 +29,17 @@ This package should not own:
 
 The generated repository is intentionally memory-backed. It exists so the
 package, API adapter, and journey rails compile immediately. Replace it with a
-DB-backed repository after completing `docs/products/{{ name }}/database.md`.
+DB-backed repository after completing `docs/products/{{ name }}/durability.md`.
+
+## Testing Rails
+
+Generated tests should start with package-local helpers:
+
+- `src/testing/records.ts` for stable record and actor fixtures;
+- `src/testing/factories/` for plain object creation;
+- `src/testing/builders/` for fluent test setup in larger scenarios;
+- `src/testing/repository.ts` for the starter memory repository export.
+
+When {{ titleName }} becomes durable, add DB-level testing builders/factories in
+`packages/db/src/testing`, cleanup support in `packages/db/src/testing/cleanup.ts`,
+and a DB-backed `src/repository.int.test.ts`.

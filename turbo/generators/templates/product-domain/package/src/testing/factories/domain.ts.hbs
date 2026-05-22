@@ -1,0 +1,29 @@
+import type { {{ pascalName }}ActorContext } from "../../actors.js"
+import type { Create{{ pascalName }}RecordInput, {{ pascalName }}Record } from "../../repository.js"
+import { createTest{{ pascalName }}Actor, createTest{{ pascalName }}Record } from "../records.js"
+
+export function build{{ pascalName }}Actor(
+  overrides: Partial<{{ pascalName }}ActorContext> = {}
+): {{ pascalName }}ActorContext {
+  return createTest{{ pascalName }}Actor(overrides)
+}
+
+export function build{{ pascalName }}Record(
+  overrides: Partial<{{ pascalName }}Record> = {}
+): {{ pascalName }}Record {
+  return createTest{{ pascalName }}Record(overrides)
+}
+
+export function buildCreate{{ pascalName }}RecordInput(
+  overrides: Partial<Create{{ pascalName }}RecordInput> = {}
+): Create{{ pascalName }}RecordInput {
+  return {
+    description: null,
+    id: "{{ idPrefix }}_test",
+    name: "{{ titleName }}",
+    organizationId: "org_test",
+    slug: "{{ name }}",
+    workspaceId: "workspace_test",
+    ...overrides,
+  }
+}

@@ -1,0 +1,89 @@
+# {{ titleName }} Durability Upgrade Checklist
+
+The generated {{ titleName }} package is intentionally memory-backed. Complete
+this checklist before treating it as durable product storage.
+
+## Package Testing Rails
+
+The generated package starts with local helpers:
+
+- `packages/{{ name }}/src/testing/records.ts` for stable actor and record
+  fixtures;
+- `packages/{{ name }}/src/testing/factories/` for plain object creation;
+- `packages/{{ name }}/src/testing/builders/` for fluent scenario setup;
+- `packages/{{ name }}/src/testing/repository.ts` for the starter memory
+  repository export.
+
+Keep these helpers package-local. When a DB schema lands, add DB-level helpers
+in `packages/db/src/testing` instead of importing package internals into the DB
+package.
+
+## DB Schema
+
+- Add `packages/db/src/schema/{{ name }}.ts`.
+- Export the schema from `packages/db/src/schema/index.ts`.
+- Add relations in `packages/db/src/schema/relations.ts` when relation helpers
+  are useful.
+- Use organization and workspace foreign keys consistently.
+- Add DB checks for status, JSON object shape, non-empty text, and terminal
+  timestamp invariants.
+- Generate and review a Drizzle migration.
+- Verify custom `updated_at` behavior still exists after regeneration.
+
+## DB Testing Helpers
+
+- Add `packages/db/src/testing/factories/{{ name }}.ts`.
+- Export the factory from `packages/db/src/testing/factories/index.ts`.
+- Add `packages/db/src/testing/builders/{{ name }}.ts` only when fluent setup
+  makes tests clearer than factories.
+- Export any new builders from `packages/db/src/testing/builders/index.ts`.
+- Add cleanup fields to `CleanupTestDatabaseResourcesInput`.
+- Delete child rows before parent rows in `cleanupTestDatabaseResources`.
+- Keep cleanup scoped by explicit IDs and organization IDs.
+
+## Repository Upgrade
+
+- Split the starter repository if the file grows beyond one obvious boundary.
+- Add a Drizzle repository that accepts an injected DB client.
+- Keep the memory repository available for unit tests.
+- Keep service code dependent on the repository interface, not Drizzle.
+- Add `@repo/db` as a package dependency only when the Drizzle repository lands.
+- Add `@repo/harness` as a dev dependency if the integration test needs
+  `loadResolvedHarnessEnv`.
+
+## Repository Integration Test Stub
+
+Create `packages/{{ name }}/src/repository.int.test.ts` when the schema lands.
+Use `packages/chat/src/repository.int.test.ts` and
+`packages/agents/src/repository.int.test.ts` as the reference shape.
+
+The integration test should prove:
+
+- records persist through the Drizzle repository;
+- organization scoping prevents cross-tenant reads and writes;
+- list ordering is deterministic;
+- status or lifecycle updates modify `updated_at` where applicable;
+- child rows are created, fetched, and cleaned up correctly;
+- cleanup deletes all resources created by the test.
+
+## Journey Upgrade
+
+- Keep API journeys API-first.
+- Use direct DB queries only for side effects that have no API visibility yet.
+- Verify the audit event emitted by the package service.
+- Verify at least one durable row written by the package repository.
+
+## Required Checks
+
+Run these after the durability upgrade:
+
+```sh
+pnpm db:generate
+pnpm db:migrate
+pnpm --filter @repo/{{ name }} test:unit
+pnpm --filter @repo/{{ name }} test:int
+pnpm --filter @repo/{{ name }} typecheck
+pnpm --filter @repo/db typecheck
+pnpm --filter @repo/journeys test:e2e
+pnpm verify
+```

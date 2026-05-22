@@ -3,6 +3,13 @@ type Queryable = {
 }
 
 export type CleanupTestDatabaseResourcesInput = {
+  agentApprovalRequestIds?: string[]
+  agentArtifactIds?: string[]
+  agentPermissionSnapshotIds?: string[]
+  agentProfileIds?: string[]
+  agentRunIds?: string[]
+  agentRunStepIds?: string[]
+  agentToolInvocationIds?: string[]
   aiGenerationIds?: string[]
   auditEventIds?: string[]
   apiKeyIds?: string[]
@@ -27,6 +34,13 @@ export async function cleanupTestDatabaseResources(
   database: Queryable,
   input: CleanupTestDatabaseResourcesInput
 ): Promise<void> {
+  const agentApprovalRequestIds = unique(input.agentApprovalRequestIds)
+  const agentArtifactIds = unique(input.agentArtifactIds)
+  const agentPermissionSnapshotIds = unique(input.agentPermissionSnapshotIds)
+  const agentProfileIds = unique(input.agentProfileIds)
+  const agentRunIds = unique(input.agentRunIds)
+  const agentRunStepIds = unique(input.agentRunStepIds)
+  const agentToolInvocationIds = unique(input.agentToolInvocationIds)
   const auditEventIds = unique(input.auditEventIds)
   const aiGenerationIds = unique(input.aiGenerationIds)
   const apiKeyIds = unique(input.apiKeyIds)
@@ -59,23 +73,103 @@ export async function cleanupTestDatabaseResources(
   )
   await deleteWhereAny(
     database,
-    'delete from "ai_generations" where "id" = any($1::text[])',
-    aiGenerationIds
+    'delete from "agent_artifact" where "id" = any($1::text[])',
+    agentArtifactIds
   )
   await deleteWhereAny(
     database,
-    'delete from "ai_generations" where "organization_id" = any($1::text[])',
+    'delete from "agent_artifact" where "agent_run_id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_artifact" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "ai_generations" where "workspace_id" = any($1::text[])',
-    workspaceIds
+    'delete from "agent_run_step" where "id" = any($1::text[])',
+    agentRunStepIds
   )
   await deleteWhereAny(
     database,
-    'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
-    userIds
+    'delete from "agent_run_step" where "agent_run_id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_run_step" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_approval_request" where "id" = any($1::text[])',
+    agentApprovalRequestIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_approval_request" where "agent_run_id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_approval_request" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_tool_invocation" where "id" = any($1::text[])',
+    agentToolInvocationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_tool_invocation" where "agent_run_id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_tool_invocation" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_permission_snapshot" where "id" = any($1::text[])',
+    agentPermissionSnapshotIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_permission_snapshot" where "agent_run_id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_permission_snapshot" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_run" where "id" = any($1::text[])',
+    agentRunIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_run" where "agent_profile_id" = any($1::text[])',
+    agentProfileIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_run" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_profile" where "id" = any($1::text[])',
+    agentProfileIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "agent_profile" where "organization_id" = any($1::text[])',
+    organizationIds
   )
   await deleteWhereAny(
     database,
@@ -161,6 +255,26 @@ export async function cleanupTestDatabaseResources(
   await deleteWhereAny(
     database,
     'delete from "chat" where "owner_user_id" = any($1::text[])',
+    userIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "id" = any($1::text[])',
+    aiGenerationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "workspace_id" = any($1::text[])',
+    workspaceIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "ai_generations" where "created_by_user_id" = any($1::text[])',
     userIds
   )
   await deleteWhereAny(

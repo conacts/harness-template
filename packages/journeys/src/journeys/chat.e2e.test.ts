@@ -1,6 +1,10 @@
 import { Effect } from "effect"
 
-import { createChatTranscriptFlow, expectAuditActionsFlow } from "../flows/index.js"
+import {
+  createAgentLinkedChatFlow,
+  createChatTranscriptFlow,
+  expectAuditActionsFlow,
+} from "../flows/index.js"
 import { runJourneyStepEffect } from "../flows/effect.js"
 import { archiveChatStep, listChatsStep } from "../steps/index.js"
 import { describe, expect, test } from "../test.js"
@@ -108,6 +112,63 @@ describe("chat API journey", () => {
         "chat.stream.canceled",
         "chat.stream.completed",
         "chat.stream.failed",
+        "chat.stream.started",
+        "workspace.created",
+      ])
+    )
+  })
+
+  test("records an assistant message linked to a chat-origin agent run", async ({ scenario }) => {
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const linkedChat = yield* createAgentLinkedChatFlow({ scenario })
+        const audit = yield* expectAuditActionsFlow({
+          expectedActions: [
+            "agent.profile.created",
+            "agent.run.completed",
+            "agent.run.started",
+            "chat.created",
+            "chat.message.posted",
+            "chat.participant.added",
+            "chat.stream.completed",
+            "chat.stream.started",
+            "workspace.created",
+          ],
+          organizationId: scenario.organizationId,
+        })
+
+        return {
+          ...linkedChat,
+          auditActions: audit.actions,
+        }
+      })
+    )
+
+    expect(result.profile.organizationId).toBe(scenario.organizationId)
+    expect(result.agentParticipant.participantType).toBe("agent")
+    expect(result.startedRun.chatId).toBe(result.chat.id)
+    expect(result.startedRun.triggerMessageId).toBe(result.userMessage.id)
+    expect(result.startedRun.workspaceId).toBe(scenario.workspaceId)
+    expect(result.stream.agentRunId).toBe(result.startedRun.id)
+    expect(result.assistantMessage.agentRunId).toBe(result.startedRun.id)
+    expect(result.assistantMessage.aiGenerationId).toBeNull()
+    expect(result.assistantMessage.role).toBe("assistant")
+    expect(result.assistantMessage.source).toBe("agent")
+    expect(result.completedStream.responseMessageId).toBe(result.assistantMessage.id)
+    expect(result.completedRun.status).toBe("completed")
+    expect(result.transcript.messages.map((message) => message.id)).toEqual([
+      result.userMessage.id,
+      result.assistantMessage.id,
+    ])
+    expect(result.auditActions).toEqual(
+      expect.arrayContaining([
+        "agent.profile.created",
+        "agent.run.completed",
+        "agent.run.started",
+        "chat.created",
+        "chat.message.posted",
+        "chat.participant.added",
+        "chat.stream.completed",
         "chat.stream.started",
         "workspace.created",
       ])

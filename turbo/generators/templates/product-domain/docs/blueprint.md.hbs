@@ -9,7 +9,7 @@
 - typed service methods;
 - repository boundary;
 - package-local audit events;
-- package-local tests and fixtures;
+- package-local tests, builders, factories, and fixtures;
 - product-owned tools if needed later.
 
 `packages/api/src/modules/{{ name }}` owns the HTTP adapter:
@@ -41,4 +41,5 @@ the exception.
 
 The generator does not define final business logic, database schema,
 authorization policy beyond organization-scoped API keys, UI, provider calls,
-queues, or workflows.
+queues, or workflows. Complete `durability.md` before replacing the starter
+memory repository with durable storage.

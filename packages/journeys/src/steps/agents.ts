@@ -15,6 +15,7 @@ import { Effect } from "effect"
 import {
   decodeRecordEffect,
   readNumberFieldEffect,
+  readNullableStringFieldEffect,
   readRecordArrayFieldEffect,
   readRecordFieldEffect,
   readStringArrayFieldEffect,
@@ -31,9 +32,12 @@ export type AgentProfileJourneyStep = {
 
 export type AgentRunJourneyStep = {
   readonly allowedToolIds: string[]
+  readonly chatId: string | null
   readonly id: string
   readonly organizationId: string
   readonly status: string
+  readonly triggerMessageId: string | null
+  readonly workspaceId: string | null
 }
 
 export type AgentRunListJourneyStep = {
@@ -274,9 +278,12 @@ function decodeAgentRunRecordEffect(
   return Effect.gen(function* () {
     return {
       allowedToolIds: yield* readStringArrayFieldEffect(record, "allowedToolIdsJson", label),
+      chatId: yield* readNullableStringFieldEffect(record, "chatId", label),
       id: yield* readStringFieldEffect(record, "id", label),
       organizationId: yield* readStringFieldEffect(record, "organizationId", label),
       status: yield* readStringFieldEffect(record, "status", label),
+      triggerMessageId: yield* readNullableStringFieldEffect(record, "triggerMessageId", label),
+      workspaceId: yield* readNullableStringFieldEffect(record, "workspaceId", label),
     }
   })
 }
