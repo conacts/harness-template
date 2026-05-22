@@ -23,7 +23,7 @@ describe("evidence import boundaries", () => {
     expect(root.createDefaultEvidenceRepositoryEffect).toEqual(expect.any(Function))
   })
 
-  it("keeps evidence source free of raw process.env access", () => {
+  it("keeps evidence source free of raw environment access", () => {
     const offenders = collectBoundaryCheckedFiles(evidenceSourceDirectory)
       .filter((file) => hasRawProcessEnvAccess(readFileSync(file, "utf8")))
       .map((file) => relative(evidenceSourceDirectory, file))
