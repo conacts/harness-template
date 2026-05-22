@@ -131,6 +131,12 @@ processes. Use `--` before child commands that contain flags:
 pnpm harness exec -- pnpm --filter web dev:next
 ```
 
+`pnpm harness setup` may print advisory warnings, such as a missing root
+`.env.local` while the built-in `HARNESS_POSTGRES_URL` fallback is in use.
+`pnpm harness db setup` should keep failure output redacted and actionable; for
+unreachable Postgres it prints the attempted redacted URL plus recommended
+fixes instead of a bare driver error.
+
 ## Adding Commands
 
 When adding a command:

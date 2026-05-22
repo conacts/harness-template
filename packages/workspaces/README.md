@@ -42,8 +42,9 @@ the service unless they are testing repository behavior directly.
 Service methods return durable `WorkspaceRecord` values. HTTP adapters are
 responsible for serializing dates and shaping API responses.
 
-`createWorkspaceEffect` records `workspace.created` through `@repo/audit` after
-workspace persistence and before queue publication. Audit and queue failures are
+Workspace create, update, and delete operations record lifecycle audit events
+through `@repo/audit` after workspace persistence. Create records
+`workspace.created` before queue publication. Audit and queue failures are
 fail-loud so callers cannot mistake partial side effects for a fully completed
 lifecycle transition.
 

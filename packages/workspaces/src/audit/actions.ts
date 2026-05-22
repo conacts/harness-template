@@ -1,6 +1,8 @@
 export const workspaceAuditActions = {
   created: "workspace.created",
-} satisfies Record<"created", string>
+  deleted: "workspace.deleted",
+  updated: "workspace.updated",
+} satisfies Record<"created" | "deleted" | "updated", string>
 
 export type WorkspaceAuditAction =
   (typeof workspaceAuditActions)[keyof typeof workspaceAuditActions]

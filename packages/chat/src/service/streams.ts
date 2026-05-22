@@ -7,6 +7,7 @@ import {
   failInvalidStreamTransitionEffect,
   getChatMessageRecordEffect,
   getChatRecordEffect,
+  getChatStreamRecordEffect,
   normalizeContextEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
@@ -80,13 +81,21 @@ export function createStreamOperations(
     })
     yield* ensureChatInContextEffect(normalizedContext, chat)
     yield* ensureChatActiveEffect(chat, "complete stream on")
+    const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
+    const streamRecord = yield* getChatStreamRecordEffect(repository, {
+      chatId: input.chatId,
+      organizationId: normalizedContext.organizationId,
+      streamId,
+    })
     const responseMessage = yield* getChatMessageRecordEffect(repository, {
       chatId: input.chatId,
       chatMessageId: input.responseMessageId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* validateStreamResponseMessageEffect(responseMessage)
-    const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
+    yield* validateStreamResponseMessageEffect({
+      message: responseMessage,
+      stream: streamRecord,
+    })
     const stream = yield* repository.completeChatStreamEffect({
       completedAt: dependencies.now(),
       chatId: chat.id,

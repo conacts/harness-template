@@ -16,6 +16,7 @@ export type HarnessContext = {
     derived: EnvRecord
     ignoredLocalKeys: string[]
     local: EnvRecord
+    localOverlayExists: boolean
     resolved: EnvRecord
   }
   paths: {
@@ -28,6 +29,7 @@ export type HarnessContext = {
   }
   postgres: {
     baseDatabaseUrl: string
+    baseDatabaseUrlSource: HarnessPostgresBaseDatabaseUrlSource
   }
   repoRoot: string
   resources: HarnessResources
@@ -37,6 +39,8 @@ export type HarnessContext = {
     slug: string
   }
 }
+
+type HarnessPostgresBaseDatabaseUrlSource = "default" | "local" | "process"
 
 type HarnessWorkspaceDiagnostics = {
   gitBranch: HarnessGitBranchResolution
@@ -102,10 +106,20 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
       })
     )
     const stateDir = path.resolve(repoRoot, config.paths.stateDir)
+    const processBaseDatabaseUrl = processEnv[config.postgres.baseUrlEnvVar]
+    const localBaseDatabaseUrl = localEnv[config.postgres.baseUrlEnvVar]
+    const baseDatabaseUrlSource: HarnessPostgresBaseDatabaseUrlSource =
+      processBaseDatabaseUrl !== undefined
+        ? "process"
+        : localBaseDatabaseUrl !== undefined
+          ? "local"
+          : "default"
     const baseDatabaseUrl =
-      processEnv[config.postgres.baseUrlEnvVar] ??
-      localEnv[config.postgres.baseUrlEnvVar] ??
-      config.postgres.defaultBaseUrl
+      baseDatabaseUrlSource === "process"
+        ? (processBaseDatabaseUrl ?? "")
+        : baseDatabaseUrlSource === "local"
+          ? (localBaseDatabaseUrl ?? "")
+          : config.postgres.defaultBaseUrl
     const resources = yield* mapContextError(
       Effect.try({
         try: () =>
@@ -135,6 +149,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
         derived: derivedEnv,
         ignoredLocalKeys: localOverlay.ignoredKeys,
         local: localEnv,
+        localOverlayExists: localOverlay.exists,
         resolved: resolvedEnv,
       },
       paths: {
@@ -147,6 +162,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
       },
       postgres: {
         baseDatabaseUrl,
+        baseDatabaseUrlSource,
       },
       repoRoot,
       resources,
@@ -242,6 +258,7 @@ const readRootLocalOverlayEnvEffect = Effect.fn("harness.context.readRootLocalOv
 
     if (!fileExists) {
       return {
+        exists: false,
         ignoredKeys: [],
         values: {},
       }
@@ -259,6 +276,7 @@ function readRootLocalOverlayEnv(
   contents: string,
   config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">
 ): {
+  exists: boolean
   ignoredKeys: string[]
   values: EnvRecord
 } {
@@ -272,6 +290,7 @@ function readRootLocalOverlayEnv(
   ) as EnvRecord
 
   return {
+    exists: true,
     ignoredKeys,
     values,
   }

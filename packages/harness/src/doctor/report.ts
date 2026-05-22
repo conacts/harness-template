@@ -19,6 +19,7 @@ import {
   type MigrationsChecker,
   type PortlessChecker,
   type PostgresChecker,
+  type PostgresDoctorStatus,
   type TcpPortChecker,
   type ToolChecker,
 } from "./types.js"
@@ -119,6 +120,11 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
       databaseName: context.resources.databaseName,
       databaseUrl: redactUrl(context.resources.databaseUrl),
       error: postgresConnection.error,
+      recommendedFix: createPostgresRecommendedFix({
+        context,
+        status: postgresConnection.status,
+        urlValid,
+      }),
       reachable: postgresConnection.reachable,
       status: postgresConnection.status,
       urlValid,
@@ -157,6 +163,44 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
     },
   }
 })
+
+function createPostgresRecommendedFix(input: {
+  readonly context: HarnessContext
+  readonly status: PostgresDoctorStatus
+  readonly urlValid: boolean
+}): string[] {
+  if (input.status === "connected") {
+    return []
+  }
+
+  if (!input.urlValid || input.status === "invalid-url") {
+    return [
+      `Set ${input.context.config.postgres.baseUrlEnvVar} to a postgres:// or postgresql:// URL in root .env.local.`,
+      "Then run `pnpm runtime:setup && pnpm db:setup`.",
+    ]
+  }
+
+  if (input.status === "missing-database") {
+    return ["Run `pnpm db:setup` to create the current worktree database."]
+  }
+
+  const fix = [
+    "Ensure Docker or your local Postgres service is running.",
+    "Check whether Postgres is listening on another local port.",
+    `If the host or port differs, set ${input.context.config.postgres.baseUrlEnvVar} in root .env.local.`,
+    "Then run `pnpm runtime:setup && pnpm db:setup`.",
+  ]
+
+  if (!input.context.env.localOverlayExists) {
+    fix.splice(
+      3,
+      0,
+      "Copy .env.example to .env.local before first setup when this machine needs non-default harness values."
+    )
+  }
+
+  return fix
+}
 
 export async function createDoctorReport(
   context: HarnessContext,

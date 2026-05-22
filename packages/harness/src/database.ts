@@ -3,9 +3,12 @@ import { Effect } from "effect"
 import { type HarnessContext } from "./context.js"
 import {
   type HarnessDatabaseSetupError,
+  HarnessPostgresError,
+  HarnessPostgresSetupConnectionError,
   HarnessPostgresRemoteSetupUrlError,
   HarnessPostgresSetupUrlInvalidError,
 } from "./errors.js"
+import { redactUrl } from "./env.js"
 import { runPromiseEffectOrThrow } from "./internal/effect-runtime.js"
 import { HarnessPostgres, provideHarnessPlatform } from "./platform.js"
 
@@ -34,6 +37,24 @@ export function setupHarnessDatabase(context: HarnessContext): Promise<HarnessDa
 export const setupHarnessDatabaseEffect = Effect.fn("harness.database.setup")(function* (
   context: HarnessContext
 ) {
+  return yield* setupHarnessDatabaseProgram(context).pipe(
+    Effect.catchIf(
+      (error): error is HarnessPostgresError => error instanceof HarnessPostgresError,
+      (error) =>
+        Effect.fail(
+          new HarnessPostgresSetupConnectionError({
+            cause: error.cause,
+            recommendedFix: createPostgresSetupRecommendedFix(context),
+            redactedDatabaseUrl: redactUrl(error.databaseUrl),
+          })
+        )
+    )
+  )
+})
+
+const setupHarnessDatabaseProgram = Effect.fn("harness.database.setup.program")(function* (
+  context: HarnessContext
+) {
   yield* assertLocalPostgresUrlEffect(context.postgres.baseDatabaseUrl)
   yield* assertLocalPostgresUrlEffect(context.resources.databaseUrl)
 
@@ -58,6 +79,25 @@ export const setupHarnessDatabaseEffect = Effect.fn("harness.database.setup")(fu
     databaseUrl: context.resources.databaseUrl,
   }
 })
+
+function createPostgresSetupRecommendedFix(context: HarnessContext): readonly string[] {
+  const fix = [
+    "Ensure Docker or your local Postgres service is running.",
+    "Check whether Postgres is listening on another local port.",
+    `If the host or port differs, set ${context.config.postgres.baseUrlEnvVar} in root .env.local.`,
+    "Then run `pnpm runtime:setup && pnpm db:setup`.",
+  ]
+
+  if (!context.env.localOverlayExists) {
+    fix.splice(
+      3,
+      0,
+      "Copy .env.example to .env.local before first setup when this machine needs non-default harness values."
+    )
+  }
+
+  return fix
+}
 
 function assertLocalPostgresUrlEffect(
   databaseUrl: string

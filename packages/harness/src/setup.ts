@@ -17,6 +17,7 @@ export type HarnessSetupResult = {
     workspaceEnv: string
     workspaceJson: string
   }
+  warnings: string[]
   workspace: {
     apiDirectUrl: string
     apiUrl: string
@@ -137,6 +138,7 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       workspaceEnv: context.paths.workspaceEnv,
       workspaceJson: context.paths.workspaceJson,
     },
+    warnings: createHarnessSetupWarnings(context),
     workspace: {
       apiDirectUrl: context.resources.apiDirectUrl,
       apiUrl: context.resources.apiUrl,
@@ -151,4 +153,20 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       studioUrl: context.resources.studioUrl,
     },
   }
+}
+
+function createHarnessSetupWarnings(context: HarnessContext): string[] {
+  if (context.env.localOverlayExists || context.postgres.baseDatabaseUrlSource !== "default") {
+    return []
+  }
+
+  return [
+    [
+      `No root .env.local was loaded from ${context.paths.localOverlay}.`,
+      `Using the built-in ${context.config.postgres.baseUrlEnvVar} default: ${redactUrl(
+        context.config.postgres.defaultBaseUrl
+      )}.`,
+      `If local Postgres runs on another host or port, copy .env.example to .env.local and update ${context.config.postgres.baseUrlEnvVar}.`,
+    ].join(" "),
+  ]
 }

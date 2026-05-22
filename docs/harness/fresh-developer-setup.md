@@ -73,7 +73,9 @@ HARNESS_POSTGRES_URL=postgres://postgres:postgres@localhost:5433/postgres
 
 Edit root `.env.local` only when the local Postgres server uses a different
 host, port, user, password, or database. The harness does not discover a
-Postgres port for you.
+Postgres port for you. If `.env.local` is absent, the harness uses its built-in
+fallback URL and `pnpm runtime:setup` warns that machine-local Postgres settings
+may need to be copied from `.env.example`.
 
 Do not hand-author generated values such as `DATABASE_URL`,
 `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `HARNESS_API_URL`, or service ports.
@@ -101,7 +103,10 @@ same names on repeated runs.
 
 `pnpm db:setup` creates the derived local worktree database if it is missing and
 applies migrations. It is safe to run repeatedly and refuses remote Postgres
-hosts.
+hosts. If Postgres is unreachable, the command prints the redacted URL it tried
+and recommended fixes: ensure Docker or local Postgres is running, check whether
+Postgres is listening on another local port, update `HARNESS_POSTGRES_URL` in
+root `.env.local` when needed, then rerun setup.
 
 `pnpm runtime:setup` and `pnpm runtime:doctor` are the lower-level harness
 aliases behind these canonical commands. Use `pnpm run doctor`, not
@@ -349,8 +354,9 @@ Only pull Production env when intentionally debugging a Production-only issue.
 ## Common Failure Paths
 
 - Missing `.harness/local/resolved.env`: run `pnpm runtime:setup`.
-- Postgres connection failure: confirm root `.env.local` has the correct
-  `HARNESS_POSTGRES_URL` and the database server is running.
+- Postgres connection failure: confirm Docker or local Postgres is running,
+  check whether Postgres is listening on another local port, and confirm root
+  `.env.local` has the correct `HARNESS_POSTGRES_URL`.
 - Portless certificate or port error: run `pnpm portless:proxy:start` from an
   interactive terminal.
 - Stale local service registrations: run `pnpm dev:cleanup`.

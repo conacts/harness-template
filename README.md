@@ -148,6 +148,12 @@ The target local lifecycle is:
 
 These commands form the initial contract and will deepen as the harness grows.
 
+If local Postgres is unreachable, `pnpm db:setup` prints the redacted URL it
+tried and recommended fixes. `pnpm run doctor` exposes the same guidance as
+machine-readable `postgres.recommendedFix` entries. Machines that run Postgres
+on a non-default local port should set `HARNESS_POSTGRES_URL` in root
+`.env.local`.
+
 `pnpm runtime:setup` and `pnpm runtime:doctor` are explicit harness-owned
 commands. Use `pnpm runtime:setup`, not `pnpm setup`, because `pnpm setup` is
 pnpm's own setup command. Use `pnpm run doctor`, not `pnpm doctor`, because

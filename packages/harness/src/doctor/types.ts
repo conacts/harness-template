@@ -49,6 +49,7 @@ export type HarnessDoctorReport = {
     workspaceJson: boolean
   }
   localEnv: {
+    exists: boolean
     ignoredKeys: string[]
     loadedKeys: string[]
     sourcePath: string
@@ -66,6 +67,7 @@ export type HarnessDoctorReport = {
     databaseName: string
     databaseUrl: string
     error: string | null
+    recommendedFix: readonly string[]
     reachable: boolean
     status: PostgresDoctorStatus
     urlValid: boolean

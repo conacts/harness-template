@@ -21,6 +21,7 @@ export const inspectRuntimeFilesEffect = Effect.fn("harness.doctor.inspectRuntim
 
 function inspectLocalEnv(context: HarnessContext): HarnessDoctorReport["localEnv"] {
   return {
+    exists: context.env.localOverlayExists,
     ignoredKeys: context.env.ignoredLocalKeys,
     loadedKeys: Object.keys(context.env.local).sort(),
     sourcePath: context.paths.localOverlay,

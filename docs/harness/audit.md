@@ -126,9 +126,11 @@ When an API module records audit events:
 
 ## Current Reference
 
-`packages/workspaces` records `workspace.created` after workspace persistence and
-before queue publishing. Future durable app-owned packages should follow that
-shape unless their local docs explain a stronger transaction boundary.
+`packages/workspaces` records workspace lifecycle events after workspace
+persistence. `workspace.created` is recorded before queue publishing; update and
+delete currently have no queue fan-out. Future durable app-owned packages should
+follow that shape unless their local docs explain a stronger transaction
+boundary.
 
 `packages/documents` records document lifecycle events directly from the
 package service:

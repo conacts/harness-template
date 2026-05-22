@@ -5,7 +5,11 @@ import { Effect } from "effect"
 
 import { WorkspaceAuditRecordError } from "../errors.js"
 import { buildWorkspaceActorContext, buildWorkspaceRecord } from "../testing/index.js"
-import { recordWorkspaceCreatedAuditEffect } from "./recorders.js"
+import {
+  recordWorkspaceCreatedAuditEffect,
+  recordWorkspaceDeletedAuditEffect,
+  recordWorkspaceUpdatedAuditEffect,
+} from "./recorders.js"
 
 describe("workspace audit recorders", () => {
   it.effect("records workspace.created events", () =>
@@ -46,16 +50,83 @@ describe("workspace audit recorders", () => {
     })
   )
 
+  it.effect("records workspace.updated events", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const actor = buildWorkspaceActorContext()
+      const workspace = buildWorkspaceRecord()
+
+      const event = yield* recordWorkspaceUpdatedAuditEffect(audit, {
+        actor,
+        updatedFields: ["description", "name"],
+        workspace,
+      })
+
+      assert.strictEqual(event.action, "workspace.updated")
+      assert.strictEqual(event.message, "Workspace updated.")
+      assert.deepStrictEqual(event.metadataJson, {
+        actorConfigId: actor.configId,
+        actorEnvironment: actor.environment,
+        updatedFields: ["description", "name"],
+        workspaceSlug: workspace.slug,
+      })
+      assert.strictEqual(event.resourceId, workspace.id)
+      assert.strictEqual(event.resourceType, "workspace")
+    })
+  )
+
+  it.effect("records workspace.deleted events", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const actor = buildWorkspaceActorContext()
+      const workspace = buildWorkspaceRecord()
+
+      const event = yield* recordWorkspaceDeletedAuditEffect(audit, {
+        actor,
+        workspace,
+      })
+
+      assert.strictEqual(event.action, "workspace.deleted")
+      assert.strictEqual(event.message, "Workspace deleted.")
+      assert.deepStrictEqual(event.metadataJson, {
+        actorConfigId: actor.configId,
+        actorEnvironment: actor.environment,
+        workspaceSlug: workspace.slug,
+      })
+      assert.strictEqual(event.resourceId, workspace.id)
+      assert.strictEqual(event.resourceType, "workspace")
+    })
+  )
+
   it.effect("maps audit failures to workspace audit failures", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        recordWorkspaceCreatedAuditEffect(createFailingAuditService(), {
-          actor: buildWorkspaceActorContext(),
-          workspace: buildWorkspaceRecord(),
-        })
-      )
+      const actor = buildWorkspaceActorContext()
+      const workspace = buildWorkspaceRecord()
+      const errors = yield* Effect.all([
+        Effect.flip(
+          recordWorkspaceCreatedAuditEffect(createFailingAuditService(), {
+            actor,
+            workspace,
+          })
+        ),
+        Effect.flip(
+          recordWorkspaceUpdatedAuditEffect(createFailingAuditService(), {
+            actor,
+            updatedFields: ["name"],
+            workspace,
+          })
+        ),
+        Effect.flip(
+          recordWorkspaceDeletedAuditEffect(createFailingAuditService(), {
+            actor,
+            workspace,
+          })
+        ),
+      ])
 
-      assert.ok(error instanceof WorkspaceAuditRecordError)
+      for (const error of errors) {
+        assert.ok(error instanceof WorkspaceAuditRecordError)
+      }
     })
   )
 })

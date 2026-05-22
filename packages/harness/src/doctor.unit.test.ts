@@ -95,6 +95,7 @@ describe("createDoctorReport", () => {
     })
     expect(report.postgres).toMatchObject({
       databaseName: "example_agent_one",
+      recommendedFix: ["Run `pnpm db:setup` to create the current worktree database."],
       reachable: false,
       status: "missing-database",
       urlValid: true,
@@ -177,11 +178,53 @@ describe("createDoctorReport", () => {
     })
 
     expect(report.localEnv).toMatchObject({
+      exists: true,
       ignoredKeys: ["RESEND_API_KEY"],
       loadedKeys: ["HARNESS_WORKSPACE"],
       sourcePath: path.join(repoRoot, ".env.local"),
     })
     expect(report.runtimeEnv.mismatchedKeys).not.toContain("RESEND_API_KEY")
+  })
+
+  it("recommends local Postgres fixes when the database is unreachable", async () => {
+    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
+    fs.writeFileSync(
+      path.join(repoRoot, "harness.config.ts"),
+      "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+    )
+    const context = await resolveHarnessContext({
+      cwd: repoRoot,
+      env: {
+        HARNESS_WORKSPACE: "agent-one",
+      },
+    })
+
+    writeHarnessRuntimeFilesOrThrow(context)
+
+    const report = await createDoctorReport(context, {
+      checkTcpPort: async () => closedPort,
+      checkPostgres: async () => ({
+        error: "connect ECONNREFUSED 127.0.0.1:5432",
+        reachable: false,
+        status: "unreachable",
+      }),
+      checkMigrations: async () => ({
+        ...currentMigrations,
+        current: false,
+        status: "unreachable",
+      }),
+      checkTool,
+    })
+
+    expect(report.ok).toBe(false)
+    expect(report.localEnv.exists).toBe(false)
+    expect(report.postgres.recommendedFix).toEqual([
+      "Ensure Docker or your local Postgres service is running.",
+      "Check whether Postgres is listening on another local port.",
+      "If the host or port differs, set HARNESS_POSTGRES_URL in root .env.local.",
+      "Copy .env.example to .env.local before first setup when this machine needs non-default harness values.",
+      "Then run `pnpm runtime:setup && pnpm db:setup`.",
+    ])
   })
 
   it("includes migration readiness in the top-level status", async () => {

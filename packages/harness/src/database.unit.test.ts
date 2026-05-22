@@ -8,7 +8,9 @@ import { Context, Effect } from "effect"
 import { resolveHarnessContextEffect } from "./context.js"
 import { setupHarnessDatabaseEffect } from "./database.js"
 import {
+  HarnessPostgresError,
   HarnessPostgresRemoteSetupUrlError,
+  HarnessPostgresSetupConnectionError,
   HarnessPostgresSetupUrlInvalidError,
 } from "./errors.js"
 import { HarnessPostgres } from "./platform.js"
@@ -66,6 +68,53 @@ describe("setupHarnessDatabase", () => {
 
       assert.instanceOf(error, HarnessPostgresSetupUrlInvalidError)
       assert.include(error.message, "postgres://")
+    })
+  )
+
+  it.effect("explains local Postgres connection failures with recommended fixes", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+      })
+      const connectionError = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), {
+        code: "ECONNREFUSED",
+      })
+      const failingPostgres: Context.Service.Shape<typeof HarnessPostgres> = {
+        ping: (options) =>
+          Effect.fail(
+            new HarnessPostgresError({
+              cause: connectionError,
+              databaseUrl: options.databaseUrl,
+              operation: "ping",
+            })
+          ),
+        query: (options) =>
+          Effect.fail(
+            new HarnessPostgresError({
+              cause: connectionError,
+              databaseUrl: options.databaseUrl,
+              operation: "query",
+            })
+          ),
+      }
+
+      const error = yield* Effect.flip(
+        setupHarnessDatabaseEffect(context).pipe(
+          Effect.provideService(HarnessPostgres, failingPostgres)
+        )
+      )
+
+      assert.instanceOf(error, HarnessPostgresSetupConnectionError)
+      assert.include(error.message, "Postgres is unreachable at")
+      assert.include(error.message, "postgres://postgres:redacted@localhost:5432/postgres")
+      assert.include(error.message, "Ensure Docker or your local Postgres service is running.")
+      assert.include(error.message, "Check whether Postgres is listening on another local port.")
+      assert.include(error.message, "HARNESS_POSTGRES_URL")
+      assert.notInclude(error.message, "postgres:postgres@localhost")
     })
   )
 })

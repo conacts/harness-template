@@ -76,6 +76,10 @@ pending Drizzle migrations. Direct API, web, email, Studio ports, portless proxy
 state, current-worktree portless registrations, and canonical service URL
 reachability are reported as diagnostics so an agent can tell whether services
 are already listening without requiring dev servers to be running.
+When Postgres is unreachable, the doctor report includes a machine-readable
+`postgres.recommendedFix` array that points operators toward Docker/local
+Postgres, alternate local ports, and root `.env.local` `HARNESS_POSTGRES_URL`
+overrides.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, web app, React Email preview, and Studio
@@ -189,6 +193,12 @@ The exact loader can evolve, but the contract should stay predictable:
 4. explicit shell environment overrides
 
 The final resolved output must be redacted in logs and diagnostics.
+
+`pnpm runtime:setup` should warn when no root `.env.local` was loaded and the
+harness is using its built-in `HARNESS_POSTGRES_URL` fallback. The warning is
+advisory only: machines may run Postgres on different local ports, and the
+harness should ask the operator to set the correct URL rather than probing or
+silently switching ports.
 
 ## Lessons From `../coldets-v2`
 

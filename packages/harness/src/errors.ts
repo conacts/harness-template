@@ -275,6 +275,33 @@ export class HarnessPostgresSetupUrlInvalidError extends Data.TaggedError(
   }
 }
 
+export class HarnessPostgresSetupConnectionError extends Data.TaggedError(
+  "HarnessPostgresSetupConnectionError"
+)<{
+  readonly cause: unknown
+  readonly message: string
+  readonly recommendedFix: readonly string[]
+  readonly redactedDatabaseUrl: string
+}> {
+  constructor(args: {
+    readonly cause: unknown
+    readonly recommendedFix: readonly string[]
+    readonly redactedDatabaseUrl: string
+  }) {
+    const causeMessage = formatCause(args.cause)
+
+    super({
+      ...args,
+      message: [
+        `Postgres is unreachable at ${args.redactedDatabaseUrl}.`,
+        ...(causeMessage ? [`Underlying error: ${causeMessage}`] : []),
+        "Recommended fix:",
+        ...args.recommendedFix.map((fix) => `- ${fix}`),
+      ].join("\n"),
+    })
+  }
+}
+
 export type CodexSetupError = CodexExampleEnvMissingError | HarnessFileSystemError
 
 export type CodexStartError =
@@ -286,6 +313,7 @@ export type HarnessConfigError = HarnessConfigLoadError
 
 export type HarnessDatabaseSetupError =
   | HarnessPostgresError
+  | HarnessPostgresSetupConnectionError
   | HarnessPostgresRemoteSetupUrlError
   | HarnessPostgresSetupUrlInvalidError
 

@@ -28,7 +28,11 @@ without the d3k wrapper. These commands load
 
 Use `pnpm run doctor` to check whether the selected Postgres server, derived
 worktree database, and Drizzle migration state are ready. The harness does not
-discover or choose a Postgres port for the developer.
+discover or choose a Postgres port for the developer. If Postgres is
+unreachable, doctor reports a `postgres.recommendedFix` array. The setup command
+also prints the redacted URL it tried and points developers to Docker/local
+Postgres, alternate local ports, and root `.env.local` `HARNESS_POSTGRES_URL`
+overrides.
 
 `packages/db/src/env.ts` owns the database environment contract through T3 Env.
 Database scripts should import that file instead of reading `process.env`
