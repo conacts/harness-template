@@ -2,12 +2,14 @@ import { and, desc, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
 import type { db as databaseClient } from "@repo/db/client"
+import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import { workspace } from "@repo/db/schema"
 
-import { WorkspaceRepositoryError } from "./errors.js"
+import { WorkspaceRepositoryError, WorkspaceSlugConflictError } from "./errors.js"
 
 export type WorkspaceRecord = InferSelectModel<typeof workspace>
 type WorkspaceDatabase = typeof databaseClient
+type WorkspaceWriteError = WorkspaceRepositoryError | WorkspaceSlugConflictError
 
 export type CreateWorkspaceRecordInput = {
   description?: string | null
@@ -26,7 +28,7 @@ export type UpdateWorkspaceRecordInput = {
 export type WorkspaceRepository = {
   createWorkspaceEffect: (
     input: CreateWorkspaceRecordInput
-  ) => Effect.Effect<WorkspaceRecord, WorkspaceRepositoryError>
+  ) => Effect.Effect<WorkspaceRecord, WorkspaceWriteError>
   deleteWorkspaceEffect: (input: {
     organizationId: string
     workspaceId: string
@@ -42,7 +44,7 @@ export type WorkspaceRepository = {
     organizationId: string
     workspaceId: string
     values: UpdateWorkspaceRecordInput
-  }) => Effect.Effect<WorkspaceRecord | null, WorkspaceRepositoryError>
+  }) => Effect.Effect<WorkspaceRecord | null, WorkspaceWriteError>
 }
 
 export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): WorkspaceRepository {
@@ -52,9 +54,10 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
     const rows = yield* Effect.tryPromise({
       try: () => database.insert(workspace).values(input).returning(),
       catch: (cause) =>
-        new WorkspaceRepositoryError({
-          cause,
+        createWorkspaceWriteError(cause, {
           operation: "createWorkspace",
+          organizationId: input.organizationId,
+          slug: input.slug,
         }),
     })
 
@@ -154,9 +157,10 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
         return rows[0] ?? null
       },
       catch: (cause) =>
-        new WorkspaceRepositoryError({
-          cause,
+        createWorkspaceWriteError(cause, {
           operation: "updateWorkspace",
+          organizationId: input.organizationId,
+          slug: input.values.slug,
         }),
     })
   })
@@ -204,4 +208,32 @@ function requireSingleWorkspace(
   }
 
   return Effect.succeed(row)
+}
+
+function createWorkspaceWriteError(
+  cause: unknown,
+  args: {
+    readonly operation: string
+    readonly organizationId: string
+    readonly slug?: string
+  }
+): WorkspaceWriteError {
+  if (
+    args.slug &&
+    isPostgresError(
+      cause,
+      POSTGRES_SQLSTATE.uniqueViolation,
+      "workspace_organization_id_slug_unique"
+    )
+  ) {
+    return new WorkspaceSlugConflictError({
+      organizationId: args.organizationId,
+      slug: args.slug,
+    })
+  }
+
+  return new WorkspaceRepositoryError({
+    cause,
+    operation: args.operation,
+  })
 }

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { WorkspaceSlugConflictError } from "../errors.js"
 import type {
   CreateWorkspaceRecordInput,
   WorkspaceRecord,
@@ -25,8 +26,22 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
   }
   const repository: WorkspaceRepository = {
     createWorkspaceEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         calls.createWorkspace.push(input)
+        const conflict = workspaces.find(
+          (workspace) =>
+            workspace.organizationId === input.organizationId && workspace.slug === input.slug
+        )
+
+        if (conflict) {
+          return yield* Effect.fail(
+            new WorkspaceSlugConflictError({
+              organizationId: input.organizationId,
+              slug: input.slug,
+            })
+          )
+        }
+
         const record = buildWorkspaceRecord({
           ...input,
           description: input.description ?? null,
@@ -66,7 +81,7 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
       ),
 
     updateWorkspaceEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         calls.updateWorkspace.push({
           workspaceId: input.workspaceId,
           values: input.values,
@@ -84,6 +99,23 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
 
         if (!currentWorkspace) {
           return null
+        }
+
+        if (
+          input.values.slug &&
+          workspaces.some(
+            (workspace) =>
+              workspace.id !== input.workspaceId &&
+              workspace.organizationId === input.organizationId &&
+              workspace.slug === input.values.slug
+          )
+        ) {
+          return yield* Effect.fail(
+            new WorkspaceSlugConflictError({
+              organizationId: input.organizationId,
+              slug: input.values.slug,
+            })
+          )
         }
 
         const updatedWorkspace = buildWorkspaceRecord({

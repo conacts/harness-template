@@ -47,24 +47,17 @@ describe("system routes", () => {
   })
 
   it("returns not-ready status when a dependency report fails", async () => {
-    const service = createSystemServiceStub({
-      getReadiness: vi.fn<SystemService["getReadiness"]>(async () => ({
-        database: {
-          error: "database unavailable",
-          ok: false,
-        },
-        ok: false,
-      })),
-    })
     const app = createSystemRoutes({
-      service,
+      checkDatabase: async () => {
+        throw new Error("postgres://user:password@localhost:5432/app connection refused")
+      },
     })
 
     const response = await app.request("/ready")
 
     await expect(response.json()).resolves.toEqual({
       database: {
-        error: "database unavailable",
+        error: "Database dependency is unavailable.",
         ok: false,
       },
       ok: false,

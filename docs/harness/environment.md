@@ -86,6 +86,10 @@ Use T3 Env for typed environment variable contracts.
   and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
+- If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in
+  Postgres fallback and prints an advisory warning. Machines that run Postgres
+  on a different local host or port should copy `.env.example` to `.env.local`
+  and update `HARNESS_POSTGRES_URL`.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,
   `BETTER_AUTH_URL`, or service URLs in examples. They come from
   `pnpm runtime:setup`.

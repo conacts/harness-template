@@ -116,6 +116,49 @@ describe("workspaces service", () => {
     })
   )
 
+  it.effect("returns a typed conflict for duplicate workspace slugs", () =>
+    Effect.gen(function* () {
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_existing",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        buildWorkspaceRecord({
+          id: "workspace_other",
+          organizationId: "org_123",
+          slug: "operations",
+        }),
+      ])
+      const queuePublisher = createWorkspaceQueuePublisherStub()
+      const service = createWorkspacesService({
+        queuePublisher,
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationActor, {
+          name: "Duplicate Workspace",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "WorkspaceSlugConflictError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationActor, {
+          workspaceId: "workspace_other",
+          values: {
+            slug: "control-plane",
+          },
+        }),
+        "WorkspaceSlugConflictError"
+      )
+      expect(calls.createWorkspace).toHaveLength(1)
+      expect(calls.updateWorkspace).toHaveLength(1)
+      expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+    })
+  )
+
   it.effect("fails loudly when workspace.created publishing fails after persistence", () =>
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService()
@@ -208,6 +251,9 @@ describe("workspaces service", () => {
 
   it.effect("updates and deletes workspaces inside the actor organization", () =>
     Effect.gen(function* () {
+      const audit = createWorkspaceAuditService(
+        createIdSequence(["audit_workspace_updated", "audit_workspace_deleted"])
+      )
       const { repository } = createInMemoryWorkspaceRepository([
         buildWorkspaceRecord({
           id: "workspace_1",
@@ -215,6 +261,7 @@ describe("workspaces service", () => {
         }),
       ])
       const service = createWorkspacesService({
+        audit,
         getRepository: () => repository,
       })
 
@@ -244,7 +291,106 @@ describe("workspaces service", () => {
         deleted: true,
         workspaceId: "workspace_1",
       })
+      const auditEvents = yield* audit.getResourceTimelineEffect({
+        organizationId: organizationActor.organizationId ?? "",
+        resource: {
+          id: "workspace_1",
+          type: "workspace",
+        },
+      })
+
+      assert.deepStrictEqual(
+        auditEvents.map((event) => ({
+          action: event.action,
+          metadataJson: event.metadataJson,
+        })),
+        [
+          {
+            action: "workspace.updated",
+            metadataJson: {
+              actorConfigId: organizationActor.configId,
+              actorEnvironment: organizationActor.environment,
+              updatedFields: ["description", "name"],
+              workspaceSlug: "control-plane",
+            },
+          },
+          {
+            action: "workspace.deleted",
+            metadataJson: {
+              actorConfigId: organizationActor.configId,
+              actorEnvironment: organizationActor.environment,
+              workspaceSlug: "control-plane",
+            },
+          },
+        ]
+      )
     })
+  )
+
+  it.effect(
+    "fails loudly when workspace update and delete audit recording fails after persistence",
+    () =>
+      Effect.gen(function* () {
+        const { calls: updateCalls, repository: updateRepository } =
+          createInMemoryWorkspaceRepository([
+            buildWorkspaceRecord({
+              id: "workspace_update",
+              organizationId: "org_123",
+            }),
+          ])
+        const updateService = createWorkspacesService({
+          audit: createAuditServiceStub({
+            recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
+              Effect.fail(
+                new AuditInputError({
+                  field: "organizationId",
+                  message: "Audit organizationId must be a non-empty string.",
+                })
+              )
+            ),
+          }),
+          getRepository: () => updateRepository,
+        })
+        const { repository: deleteRepository, records: listDeleteRecords } =
+          createInMemoryWorkspaceRepository([
+            buildWorkspaceRecord({
+              id: "workspace_delete",
+              organizationId: "org_123",
+            }),
+          ])
+        const deleteService = createWorkspacesService({
+          audit: createAuditServiceStub({
+            recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
+              Effect.fail(
+                new AuditInputError({
+                  field: "organizationId",
+                  message: "Audit organizationId must be a non-empty string.",
+                })
+              )
+            ),
+          }),
+          getRepository: () => deleteRepository,
+        })
+
+        yield* expectWorkspaceError(
+          updateService.updateWorkspaceEffect(organizationActor, {
+            workspaceId: "workspace_update",
+            values: {
+              name: "Updated Workspace",
+            },
+          }),
+          "WorkspaceAuditRecordError"
+        )
+        yield* expectWorkspaceError(
+          deleteService.deleteWorkspaceEffect(organizationActor, {
+            workspaceId: "workspace_delete",
+          }),
+          "WorkspaceAuditRecordError"
+        )
+
+        expect(updateCalls.updateWorkspace).toHaveLength(1)
+        expect(listDeleteRecords()).toEqual([])
+      })
   )
 
   it.effect("rejects empty workspace updates before persistence", () =>
@@ -359,14 +505,22 @@ function createWorkspaceQueuePublisherStub(
   }
 }
 
-function createWorkspaceAuditService(): AuditService {
+function createWorkspaceAuditService(
+  createId: () => string = () => "audit_workspace_created"
+): AuditService {
   const repository = createMemoryAuditEventRepository()
 
   return createAuditService({
-    createId: () => "audit_workspace_created",
+    createId,
     getRepository: () => repository,
     now: () => auditTestDate,
   })
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  let index = 0
+
+  return () => values[index++] ?? values[values.length - 1] ?? "audit_workspace_test"
 }
 
 function createAuditServiceStub(overrides: Partial<AuditService> = {}): AuditService {

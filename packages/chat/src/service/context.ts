@@ -10,6 +10,7 @@ import {
   type ChatMessageSource,
   type ChatParticipantType,
   type ChatRecord,
+  type ChatStreamRecord,
 } from "../chat.js"
 import { ChatInputError, ChatInvalidStateError, ChatNotFoundError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
@@ -80,7 +81,7 @@ export const getChatMessageRecordEffect = Effect.fn("chat.service.getMessageReco
   return message
 })
 
-const getChatStreamRecordEffect = Effect.fn("chat.service.getStreamRecord")(function* (
+export const getChatStreamRecordEffect = Effect.fn("chat.service.getStreamRecord")(function* (
   repository: ChatRepository,
   input: {
     readonly chatId: string
@@ -256,8 +257,28 @@ export const validateParticipantIdentityEffect = Effect.fn(
 
 export const validateStreamResponseMessageEffect = Effect.fn(
   "chat.service.validateStreamResponseMessage"
-)(function* (message: ChatMessageRecord) {
+)(function* (input: { readonly message: ChatMessageRecord; readonly stream: ChatStreamRecord }) {
+  const { message, stream } = input
+
   if (message.role === "assistant" && (message.source === "ai" || message.source === "agent")) {
+    if (stream.aiGenerationId && message.aiGenerationId !== stream.aiGenerationId) {
+      return yield* Effect.fail(
+        new ChatInputError({
+          field: "responseMessageId",
+          message: "Chat stream responses must match the stream AI generation.",
+        })
+      )
+    }
+
+    if (stream.agentRunId && message.agentRunId !== stream.agentRunId) {
+      return yield* Effect.fail(
+        new ChatInputError({
+          field: "responseMessageId",
+          message: "Chat stream responses must match the stream agent run.",
+        })
+      )
+    }
+
     return message
   }
 

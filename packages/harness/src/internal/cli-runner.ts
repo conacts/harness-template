@@ -235,6 +235,7 @@ const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: Harnes
             "Only harness bootstrap keys are loaded from root .env.local.",
           ]
         : []),
+      ...result.warnings.map((warning) => `Warning: ${warning}`),
     ].join("\n") + "\n"
   )
 

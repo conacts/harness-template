@@ -196,4 +196,44 @@ describe("Drizzle documents repository", () => {
     expect(chunks.map((record) => record.id)).toEqual([chunk.id])
     expect(spans.map((record) => record.documentChunkId)).toEqual([chunk.id])
   })
+
+  it("allocates document version numbers under concurrent creation", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const primaryOrganization = buildOrganization({
+      id: `org_documents_next_${runId}`,
+      slug: `documents-next-${runId}`,
+    })
+
+    createdOrganizationIds.push(primaryOrganization.id)
+
+    await dbClient.db.insert(organization).values(primaryOrganization)
+
+    const document = await Effect.runPromise(
+      repository.createDocumentEffect(
+        buildCreateDocumentRecordInput({
+          id: `doc_next_${runId}`,
+          organizationId: primaryOrganization.id,
+          title: "Concurrent Version Policy",
+        })
+      )
+    )
+
+    createdDocumentIds.push(document.id)
+
+    const versions = await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        Effect.runPromise(
+          repository.createNextDocumentVersionEffect({
+            contentType: "text/plain",
+            documentId: document.id,
+            id: `docver_next_${runId}_${index}`,
+            organizationId: primaryOrganization.id,
+            sourceType: "fixture",
+          })
+        )
+      )
+    )
+
+    expect(versions.map((record) => record.versionNumber).sort()).toEqual([1, 2, 3, 4, 5])
+  })
 })

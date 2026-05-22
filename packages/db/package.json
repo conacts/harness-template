@@ -43,6 +43,14 @@
       "types": "./src/env.ts",
       "default": "./src/env.ts"
     },
+    "./postgres-errors": {
+      "production": {
+        "types": "./dist/src/postgres-errors.d.ts",
+        "default": "./dist/src/postgres-errors.js"
+      },
+      "types": "./src/postgres-errors.ts",
+      "default": "./src/postgres-errors.ts"
+    },
     "./schema": {
       "production": {
         "types": "./dist/src/schema/index.d.ts",

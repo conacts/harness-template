@@ -63,6 +63,22 @@ export class WorkspaceOrganizationRequiredError extends Schema.TaggedErrorClass<
   }
 }
 
+export class WorkspaceSlugConflictError extends Schema.TaggedErrorClass<WorkspaceSlugConflictError>()(
+  "WorkspaceSlugConflictError",
+  {
+    message: Schema.String,
+    organizationId: Schema.String,
+    slug: Schema.String,
+  }
+) {
+  constructor(args: { readonly organizationId: string; readonly slug: string }) {
+    super({
+      ...args,
+      message: "Workspace slug already exists in this organization.",
+    })
+  }
+}
+
 export class WorkspaceUpdateEmptyError extends Schema.TaggedErrorClass<WorkspaceUpdateEmptyError>()(
   "WorkspaceUpdateEmptyError",
   {
@@ -114,4 +130,5 @@ export type WorkspaceServiceError =
   | WorkspaceOrganizationForbiddenError
   | WorkspaceOrganizationRequiredError
   | WorkspaceRepositoryError
+  | WorkspaceSlugConflictError
   | WorkspaceUpdateEmptyError

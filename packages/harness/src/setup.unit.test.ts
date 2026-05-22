@@ -22,6 +22,9 @@ describe("writeHarnessRuntimeFiles", () => {
       const result = yield* writeHarnessRuntimeFilesEffect(context)
 
       assert.strictEqual(result.workspace.slug, "agent-one")
+      assert.lengthOf(result.warnings, 1)
+      assert.include(result.warnings[0] ?? "", "No root .env.local was loaded")
+      assert.include(result.warnings[0] ?? "", "HARNESS_POSTGRES_URL")
       assert.isTrue(fs.existsSync(result.paths.resolvedEnv))
       assert.isTrue(fs.existsSync(result.paths.workspaceEnv))
       assert.isTrue(fs.existsSync(result.paths.workspaceJson))
@@ -95,6 +98,7 @@ describe("writeHarnessRuntimeFiles", () => {
       const resolvedEnv = fs.readFileSync(result.paths.resolvedEnv, "utf8")
 
       assert.deepStrictEqual(result.ignoredLocalEnvKeys, ["NEXT_PUBLIC_API_URL", "RESEND_API_KEY"])
+      assert.deepStrictEqual(result.warnings, [])
       assert.deepStrictEqual(context.env.local, {
         HARNESS_POSTGRES_URL: "postgres://postgres:postgres@localhost:5433/postgres",
         HARNESS_WORKSPACE: "agent-one",

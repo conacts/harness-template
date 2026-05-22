@@ -22,7 +22,7 @@ import type {
   CreateDocumentChunkRecordInput,
   CreateDocumentRecordInput,
   CreateDocumentSourceSpanRecordInput,
-  CreateDocumentVersionRecordInput,
+  CreateNextDocumentVersionRecordInput,
   DocumentChunkRecord,
   DocumentParseRunRecord,
   DocumentRecord,
@@ -217,17 +217,16 @@ export function createDocumentsService(
       documentId: input.documentId,
       organizationId: input.organizationId,
     })
-    const versions = yield* repository.listDocumentVersionsEffect({
-      documentId: document.id,
-      organizationId: document.organizationId,
-    })
     const recordInput = yield* normalizeCreateDocumentVersionInputEffect({
       createVersionId,
-      input,
+      input: {
+        ...input,
+        documentId: document.id,
+        organizationId: document.organizationId,
+      },
       now,
-      versionNumber: getNextVersionNumber(versions),
     })
-    const version = yield* repository.createDocumentVersionEffect(recordInput)
+    const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
     yield* recordDocumentVersionCreatedAuditEffect(auditService, {
       actor: input.actor,
@@ -605,7 +604,6 @@ const normalizeCreateDocumentVersionInputEffect = Effect.fn(
   readonly createVersionId: () => string
   readonly input: CreateDocumentVersionInput
   readonly now: () => Date
-  readonly versionNumber: number
 }) {
   const organizationId = yield* normalizeRequiredTextEffect(
     "organizationId",
@@ -642,8 +640,7 @@ const normalizeCreateDocumentVersionInputEffect = Effect.fn(
     sourceType: args.input.sourceType,
     status: "available",
     storageObjectId,
-    versionNumber: args.versionNumber,
-  } satisfies CreateDocumentVersionRecordInput
+  } satisfies CreateNextDocumentVersionRecordInput
 })
 
 const normalizeListDocumentChunksInputEffect = Effect.fn("documents.service.normalizeListChunks")(
@@ -835,10 +832,6 @@ const assertParseRunCanTransitionEffect = Effect.fn("documents.service.assertPar
     }
   }
 )
-
-function getNextVersionNumber(versions: readonly DocumentVersionRecord[]): number {
-  return Math.max(0, ...versions.map((version) => version.versionNumber)) + 1
-}
 
 const normalizeRequiredTextEffect = Effect.fn("documents.service.normalizeRequiredText")(function* (
   field: string,

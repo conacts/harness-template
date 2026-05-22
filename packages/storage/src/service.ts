@@ -35,6 +35,7 @@ export type ReserveStorageObjectInput = {
 
 export type StorageService = {
   readonly getStorageObjectEffect: (input: {
+    readonly owner: StorageObjectOwner
     readonly storageObjectId: string
   }) => StorageServiceEffect<StorageObjectRecord>
   readonly listStorageObjectsEffect: (input: {
@@ -42,9 +43,11 @@ export type StorageService = {
   }) => StorageServiceEffect<StorageObjectRecord[]>
   readonly markStorageObjectAvailableEffect: (input: {
     readonly checksumSha256?: string | null
+    readonly owner: StorageObjectOwner
     readonly storageObjectId: string
   }) => StorageServiceEffect<StorageObjectRecord>
   readonly markStorageObjectDeletedEffect: (input: {
+    readonly owner: StorageObjectOwner
     readonly storageObjectId: string
   }) => StorageServiceEffect<StorageObjectRecord>
   readonly reserveStorageObjectEffect: (
@@ -112,10 +115,11 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     })
   })
   const getStorageObjectEffect = Effect.fn("storage.service.get")(function* (input: {
+    readonly owner: StorageObjectOwner
     readonly storageObjectId: string
   }) {
     const repository = yield* resolveRepositoryEffect()
-    const record = yield* repository.findStorageObjectByIdEffect(input.storageObjectId)
+    const record = yield* repository.findStorageObjectByIdEffect(createStorageObjectScope(input))
 
     if (!record) {
       return yield* Effect.fail(
@@ -142,15 +146,16 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
   const markStorageObjectAvailableEffect = Effect.fn("storage.service.markAvailable")(
     function* (input: {
       readonly checksumSha256?: string | null
+      readonly owner: StorageObjectOwner
       readonly storageObjectId: string
     }) {
       const repository = yield* resolveRepositoryEffect()
       const record = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
         availableAt: now(),
         checksumSha256: input.checksumSha256,
         deletedAt: null,
         status: "available",
-        storageObjectId: input.storageObjectId,
       })
 
       if (!record) {
@@ -165,13 +170,13 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     }
   )
   const markStorageObjectDeletedEffect = Effect.fn("storage.service.markDeleted")(
-    function* (input: { readonly storageObjectId: string }) {
+    function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
       const repository = yield* resolveRepositoryEffect()
       const record = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
         availableAt: null,
         deletedAt: now(),
         status: "deleted",
-        storageObjectId: input.storageObjectId,
       })
 
       if (!record) {
@@ -220,3 +225,17 @@ const assertStorageObjectContentEffect = Effect.fn("storage.service.assertConten
     )
   }
 })
+
+function createStorageObjectScope(input: {
+  readonly owner: StorageObjectOwner
+  readonly storageObjectId: string
+}) {
+  const owner = normalizeStorageObjectOwner(input.owner)
+
+  return {
+    organizationId: owner.organizationId,
+    ownerId: owner.ownerId,
+    ownerType: owner.ownerType,
+    storageObjectId: input.storageObjectId,
+  }
+}

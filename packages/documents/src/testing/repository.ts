@@ -90,6 +90,27 @@ export function createMemoryDocumentsRepository(
 
         return record
       }),
+    createNextDocumentVersionEffect: (input) =>
+      Effect.sync(() => {
+        const record = createDocumentVersionRecord(
+          {
+            ...input,
+            versionNumber: getNextDocumentVersionNumber(
+              [...versions.values()].filter((version) =>
+                matchesVersionInput(version, {
+                  documentId: input.documentId,
+                  organizationId: input.organizationId,
+                })
+              )
+            ),
+          },
+          now()
+        )
+
+        versions.set(record.id, record)
+
+        return record
+      }),
     getDocumentEffect: (input) =>
       Effect.sync(() => {
         const record = documents.get(input.documentId)
@@ -282,6 +303,10 @@ function matchesVersionInput(
   input: ListDocumentVersionRecordsInput
 ): boolean {
   return record.organizationId === input.organizationId && record.documentId === input.documentId
+}
+
+function getNextDocumentVersionNumber(versions: readonly DocumentVersionRecord[]): number {
+  return Math.max(0, ...versions.map((version) => version.versionNumber)) + 1
 }
 
 function matchesChunkInput(

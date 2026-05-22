@@ -167,4 +167,29 @@ describe("memory documents repository", () => {
       )
     })
   )
+
+  it.effect("allocates the next document version number inside the repository", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const document = yield* repository.createDocumentEffect(buildCreateDocumentRecordInput())
+
+      const firstVersion = yield* repository.createNextDocumentVersionEffect({
+        contentType: "text/plain",
+        documentId: document.id,
+        id: "docver_next_1",
+        organizationId: document.organizationId,
+        sourceType: "fixture",
+      })
+      const secondVersion = yield* repository.createNextDocumentVersionEffect({
+        contentType: "text/plain",
+        documentId: document.id,
+        id: "docver_next_2",
+        organizationId: document.organizationId,
+        sourceType: "fixture",
+      })
+
+      assert.strictEqual(firstVersion.versionNumber, 1)
+      assert.strictEqual(secondVersion.versionNumber, 2)
+    })
+  )
 })

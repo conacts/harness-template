@@ -74,6 +74,11 @@ export type CreateDocumentVersionRecordInput = {
   readonly versionNumber: number
 }
 
+export type CreateNextDocumentVersionRecordInput = Omit<
+  CreateDocumentVersionRecordInput,
+  "versionNumber"
+>
+
 export type ListDocumentVersionRecordsInput = {
   readonly documentId: string
   readonly organizationId: string
@@ -164,6 +169,9 @@ export type DocumentsRepository = {
   ) => Effect.Effect<DocumentSourceSpanRecord, DocumentsRepositoryError>
   readonly createDocumentVersionEffect: (
     input: CreateDocumentVersionRecordInput
+  ) => Effect.Effect<DocumentVersionRecord, DocumentsRepositoryError>
+  readonly createNextDocumentVersionEffect: (
+    input: CreateNextDocumentVersionRecordInput
   ) => Effect.Effect<DocumentVersionRecord, DocumentsRepositoryError>
   readonly getDocumentEffect: (
     input: GetDocumentRecordInput
@@ -268,6 +276,60 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
       operation: "createDocumentVersion",
     })
   })
+  const createNextDocumentVersionEffect = Effect.fn("documents.repository.createNextVersion")(
+    function* (input: CreateNextDocumentVersionRecordInput) {
+      const rows = yield* Effect.tryPromise({
+        try: () =>
+          database.transaction(async (tx) => {
+            const documentRows = await tx
+              .select({ id: document.id })
+              .from(document)
+              .where(
+                and(
+                  eq(document.id, input.documentId),
+                  eq(document.organizationId, input.organizationId)
+                )
+              )
+              .limit(1)
+              .for("update")
+
+            if (!documentRows[0]) {
+              return []
+            }
+
+            const latestVersionRows = await tx
+              .select({ versionNumber: documentVersion.versionNumber })
+              .from(documentVersion)
+              .where(
+                and(
+                  eq(documentVersion.documentId, input.documentId),
+                  eq(documentVersion.organizationId, input.organizationId)
+                )
+              )
+              .orderBy(desc(documentVersion.versionNumber))
+              .limit(1)
+
+            return tx
+              .insert(documentVersion)
+              .values({
+                ...input,
+                versionNumber: getNextDocumentVersionNumber(latestVersionRows[0]?.versionNumber),
+              })
+              .returning()
+          }),
+        catch: (cause) =>
+          new DocumentsRepositoryError({
+            cause,
+            operation: "createNextDocumentVersion",
+          }),
+      })
+
+      return yield* requireSingleRecord(rows, {
+        message: "Document version insert did not return a row.",
+        operation: "createNextDocumentVersion",
+      })
+    }
+  )
   const listDocumentVersionsEffect = Effect.fn("documents.repository.listVersions")(function* (
     input: ListDocumentVersionRecordsInput
   ) {
@@ -456,6 +518,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
     createDocumentParseRunEffect,
     createDocumentSourceSpanEffect,
     createDocumentVersionEffect,
+    createNextDocumentVersionEffect,
     getDocumentEffect,
     getDocumentParseRunEffect,
     getDocumentVersionEffect,
@@ -481,6 +544,10 @@ export const createDefaultDocumentsRepositoryEffect = Effect.fn(
 
   return createDrizzleDocumentsRepository(db)
 })
+
+function getNextDocumentVersionNumber(latestVersionNumber: number | undefined): number {
+  return (latestVersionNumber ?? 0) + 1
+}
 
 function createDocumentChunkConditions(input: ListDocumentChunkRecordsInput) {
   const conditions = [eq(documentChunk.organizationId, input.organizationId)]

@@ -29,6 +29,7 @@ export {
   WorkspaceOrganizationRequiredError,
   WorkspaceQueuePublishError,
   WorkspaceRepositoryError,
+  WorkspaceSlugConflictError,
   WorkspaceUpdateEmptyError,
 } from "@repo/workspaces"
 export type { WorkspaceServiceError } from "@repo/workspaces"

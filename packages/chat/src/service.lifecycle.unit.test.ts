@@ -505,6 +505,7 @@ describe("chat service lifecycle package tests", () => {
         title: "Evidence review",
       })
       const responseMessage = yield* service.postChatMessageEffect(context, {
+        agentRunId: "agent_run_1",
         aiGenerationId: "ai_gen_1",
         chatId: chat.id,
         parts: [{ text: "Streamed response.", type: "text" }],
@@ -588,6 +589,59 @@ describe("chat service lifecycle package tests", () => {
           chatAuditActions.streamStarted,
         ].sort()
       )
+    })
+  )
+
+  it.effect("rejects stream completion when the response message lineage does not match", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatService()
+      const context = createTestContext()
+      const chat = yield* service.createChatEffect(context, {
+        ownerUserId: "user_1",
+        title: "Evidence review",
+      })
+      const wrongAiMessage = yield* service.postChatMessageEffect(context, {
+        aiGenerationId: "ai_gen_other",
+        chatId: chat.id,
+        parts: [{ text: "Wrong AI response.", type: "text" }],
+        role: "assistant",
+        source: "ai",
+      })
+      const wrongAgentMessage = yield* service.postChatMessageEffect(context, {
+        agentRunId: "agent_run_other",
+        chatId: chat.id,
+        parts: [{ text: "Wrong agent response.", type: "text" }],
+        role: "assistant",
+        source: "agent",
+      })
+      const aiStream = yield* service.startChatStreamEffect(context, {
+        aiGenerationId: "ai_gen_stream",
+        chatId: chat.id,
+      })
+      const agentStream = yield* service.startChatStreamEffect(context, {
+        agentRunId: "agent_run_stream",
+        chatId: chat.id,
+      })
+
+      const aiLineageError = yield* Effect.flip(
+        service.completeChatStreamEffect(context, {
+          chatId: chat.id,
+          responseMessageId: wrongAiMessage.id,
+          streamId: aiStream.id,
+        })
+      )
+      const agentLineageError = yield* Effect.flip(
+        service.completeChatStreamEffect(context, {
+          chatId: chat.id,
+          responseMessageId: wrongAgentMessage.id,
+          streamId: agentStream.id,
+        })
+      )
+
+      assert.ok(aiLineageError instanceof ChatInputError)
+      assert.strictEqual(aiLineageError.field, "responseMessageId")
+      assert.ok(agentLineageError instanceof ChatInputError)
+      assert.strictEqual(agentLineageError.field, "responseMessageId")
     })
   )
 

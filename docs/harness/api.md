@@ -173,7 +173,9 @@ contract and the current transaction limitation.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain
-modules so `app.ts` remains a composition root.
+modules so `app.ts` remains a composition root. Public readiness responses
+should expose stable dependency status only; raw provider or database exception
+messages belong in local diagnostics, not the `/ready` JSON body.
 
 Cron endpoints such as `/api/cron/organization-digest` live in
 `packages/api/src/modules/cron`. Keep cron routes infrastructure-facing: verify

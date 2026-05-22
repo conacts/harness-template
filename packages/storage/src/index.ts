@@ -66,6 +66,7 @@ export {
   type ListStorageObjectsInput,
   type StorageObjectRecord,
   type StorageObjectRepository,
+  type StorageObjectScopeInput,
   type UpdateStorageObjectStatusInput,
 } from "./repository.js"
 export {

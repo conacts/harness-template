@@ -1,7 +1,11 @@
 import { Effect } from "effect"
 
 import type { WorkspaceActorContext } from "./actors.js"
-import { recordWorkspaceCreatedAuditEffect } from "./audit/index.js"
+import {
+  recordWorkspaceCreatedAuditEffect,
+  recordWorkspaceDeletedAuditEffect,
+  recordWorkspaceUpdatedAuditEffect,
+} from "./audit/index.js"
 import {
   WorkspaceNotFoundError,
   WorkspaceOrganizationForbiddenError,
@@ -132,7 +136,17 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
 ) {
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const audit = yield* WorkspaceAuditService
   const repository = yield* repositoryProvider.getRepositoryEffect()
+  const workspace = yield* repository.findWorkspaceByIdEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (!workspace) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
+
   const deleted = yield* repository.deleteWorkspaceEffect({
     organizationId,
     workspaceId: input.workspaceId,
@@ -141,6 +155,11 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
   if (!deleted) {
     return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
   }
+
+  yield* recordWorkspaceDeletedAuditEffect(audit, {
+    actor,
+    workspace,
+  })
 
   return {
     deleted: true,
@@ -195,6 +214,7 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
 
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const audit = yield* WorkspaceAuditService
   const repository = yield* repositoryProvider.getRepositoryEffect()
   const values = {
     ...input.values,
@@ -209,6 +229,12 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
     return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
   }
 
+  yield* recordWorkspaceUpdatedAuditEffect(audit, {
+    actor,
+    updatedFields: getUpdatedWorkspaceFields(input.values),
+    workspace: record,
+  })
+
   return record
 })
 
@@ -219,6 +245,13 @@ const assertWorkspaceUpdateValuesEffect = Effect.fn("workspaces.service.assertUp
     }
   }
 )
+
+function getUpdatedWorkspaceFields(values: UpdateWorkspaceInput): string[] {
+  return Object.entries(values)
+    .filter(([, value]) => value !== undefined)
+    .map(([field]) => field)
+    .sort()
+}
 
 const assertOrganizationAccessEffect = Effect.fn("workspaces.service.assertOrganizationAccess")(
   function* (actor: WorkspaceActorContext, organizationId: string) {
