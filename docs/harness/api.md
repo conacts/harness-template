@@ -93,6 +93,17 @@ The expected API adapter shape is:
   errors.
 - `routes.ts`: Hono OpenAPI routes and response mapping.
 - `schemas.ts`: Zod OpenAPI request and response contracts.
+- `index.ts`: API adapter exports only. Export route factories, API service
+  factories/types, route-error helpers, local API errors, and request/response
+  schemas. Do not re-export repositories, domain services, provider clients, or
+  owning-package errors through an API module barrel.
+
+The root `packages/api/src/index.ts` may export API app creation, middleware
+helpers, route factories, API service factories, queue infrastructure, and
+request/response types that external app shells or tests need. It must not act
+as a convenience barrel for owning packages such as `@repo/evidence`,
+`@repo/documents`, or `@repo/workspaces`. Import domain behavior from the owning
+package directly.
 
 The expected owning package shape is:
 

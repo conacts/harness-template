@@ -10,7 +10,7 @@ export function runEvidenceRouteEffect<T>(effect: EvidenceApiServiceEffect<T>): 
   return runPromiseEffectOrThrow(Effect.mapError(effect, toEvidenceApiError))
 }
 
-function toEvidenceApiError(error: EvidenceApiServiceError): ApiError {
+export function toEvidenceApiError(error: EvidenceApiServiceError): ApiError {
   switch (error._tag) {
     case "EvidenceAuditRecordError":
       return new ApiError(500, "EVIDENCE_AUDIT_RECORD_FAILED", error.message)

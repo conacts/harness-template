@@ -1,4 +1,5 @@
 export { createWorkspaceRoutes } from "./routes.js"
+export { runWorkspaceRouteEffect, toWorkspaceApiError } from "./route-errors.js"
 export {
   createWorkspaceRequestSchema,
   deleteWorkspaceResponseSchema,
@@ -12,6 +13,7 @@ export {
 export type {
   CreateWorkspaceRequest,
   WorkspaceListQuery,
+  WorkspaceListResponse,
   WorkspaceResponse,
   UpdateWorkspaceRequest,
 } from "./schemas.js"

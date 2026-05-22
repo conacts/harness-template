@@ -1,13 +1,7 @@
 export { createEvidenceRoutes } from "./routes.js"
-export {
-  createDefaultEvidenceRepositoryEffect,
-  createDrizzleEvidenceRepository,
-  createEvidenceService,
-  EvidenceAuditRecordError,
-  EvidenceInputError,
-  EvidenceNotFoundError,
-  EvidenceRepositoryError,
-} from "@repo/evidence"
+export { createEvidenceApiService } from "./service.js"
+export { runEvidenceRouteEffect, toEvidenceApiError } from "./route-errors.js"
+export { EvidenceOrganizationForbiddenError } from "./errors.js"
 export {
   attachEvidenceCitationRequestSchema,
   createEvidenceClaimRequestSchema,
@@ -15,6 +9,7 @@ export {
   evidenceCitationListResponseSchema,
   evidenceCitationResponseSchema,
   evidenceCitationSourceSchema,
+  evidenceClaimBundleResponseSchema,
   evidenceClaimListQuerySchema,
   evidenceClaimListResponseSchema,
   evidenceClaimParamsSchema,
@@ -23,26 +18,14 @@ export {
   evidenceSourceResourceSchema,
   updateEvidenceSupportStatusRequestSchema,
 } from "./schemas.js"
-export type {
-  AttachEvidenceCitationInput,
-  CreateEvidenceClaimInput,
-  EvidenceCitationRecord,
-  EvidenceClaimRecord,
-  EvidenceRepository,
-  EvidenceService,
-  EvidenceServiceEffect,
-  EvidenceServiceError,
-  GetEvidenceClaimInput,
-  ListEvidenceCitationsInput,
-  ListEvidenceClaimsInput,
-  UpdateEvidenceClaimSupportStatusInput,
-} from "@repo/evidence"
+export type { EvidenceApiServiceError } from "./errors.js"
 export type {
   AttachEvidenceCitationRequest,
   CreateEvidenceClaimRequest,
   EvidenceCitationListQuery,
   EvidenceCitationListResponse,
   EvidenceCitationResponse,
+  EvidenceClaimBundleResponse,
   EvidenceClaimListQuery,
   EvidenceClaimListResponse,
   EvidenceClaimResponse,

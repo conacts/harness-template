@@ -10,6 +10,8 @@ export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
 export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
+export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
+export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
 export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module exports.
 export {
@@ -55,7 +57,43 @@ export type {
   OrganizationDigestWorkflowRun,
   OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
-export type { WorkspaceResponse } from "./modules/workspaces/index.js"
+export type {
+  CreateDocumentRequest,
+  CreateTextDocumentVersionRequest,
+  DocumentChunkListQuery,
+  DocumentChunkListResponse,
+  DocumentChunkResponse,
+  DocumentParseRunResponse,
+  DocumentResponse,
+  DocumentsApiService,
+  DocumentsApiServiceEffect,
+  DocumentSourceSpanResponse,
+  DocumentVersionResponse,
+  ParseTextDocumentVersionRequest,
+  ParseTextDocumentVersionResponse,
+} from "./modules/documents/index.js"
+export type {
+  AttachEvidenceCitationRequest,
+  CreateEvidenceClaimRequest,
+  EvidenceApiService,
+  EvidenceApiServiceEffect,
+  EvidenceCitationListQuery,
+  EvidenceCitationListResponse,
+  EvidenceCitationResponse,
+  EvidenceClaimBundleResponse,
+  EvidenceClaimListQuery,
+  EvidenceClaimListResponse,
+  EvidenceClaimResponse,
+  EvidenceOrganizationQuery,
+  UpdateEvidenceSupportStatusRequest,
+} from "./modules/evidence/index.js"
+export type {
+  CreateWorkspaceRequest,
+  UpdateWorkspaceRequest,
+  WorkspaceListQuery,
+  WorkspaceListResponse,
+  WorkspaceResponse,
+} from "./modules/workspaces/index.js"
 // Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,
