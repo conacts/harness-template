@@ -28,7 +28,9 @@ provider SDK imports, evidence decisions, or export formats.
 Use `createDocumentsService` for lifecycle behavior:
 
 - `createDocumentEffect`
-- `createDocumentVersionEffect`
+- `createDocumentVersionEffect` for non-upload source versions
+- `createUploadDocumentVersionEffect` for storage-backed uploaded source
+  versions
 - `getDocumentEffect`
 - `getDocumentVersionEffect`
 - `listDocumentsEffect`
@@ -62,6 +64,14 @@ Document versions store source metadata, not raw content. Text callers should
 store or resend raw text at the adapter boundary and use checksums to prove the
 text being parsed still matches the durable version record.
 
+Upload-backed document versions must be created with
+`createUploadDocumentVersionEffect`. That method loads the storage object
+through `@repo/storage`, requires it to be organization-owned by the document
+organization, requires it to be `available`, and copies immutable source
+metadata from the storage object into the document version. The generic
+`createDocumentVersionEffect` intentionally rejects `sourceType: "upload"` so
+callers cannot skip storage validation.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/documents`, not in this package.
@@ -84,8 +94,10 @@ POST /documents/versions/{documentVersionId}/parse/text
 GET  /documents/versions/{documentVersionId}/chunks
 ```
 
-Storage-backed uploads, connector imports, OCR, and AI-backed parsing should
-plug into the same package service boundary later.
+Storage-backed upload metadata now plugs into the package service boundary.
+Upload parsing, provider read/download helpers, connector imports, OCR, and
+broader API visibility should be added later only when the package has the
+corresponding parser input path.
 
 ## Parser Surface
 

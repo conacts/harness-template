@@ -1,4 +1,5 @@
 import type { AuditService } from "@repo/audit"
+import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type { DocumentsAuditContext } from "../audit/index.js"
@@ -36,6 +37,12 @@ export type CreateDocumentVersionInput = {
   readonly originalFilename?: string | null
   readonly sourceType: DocumentSourceType
   readonly storageObjectId?: string | null
+} & DocumentsAuditContext
+
+export type CreateUploadDocumentVersionInput = {
+  readonly documentId: string
+  readonly organizationId: string
+  readonly storageObjectId: string
 } & DocumentsAuditContext
 
 export type GetDocumentInput = {
@@ -104,6 +111,9 @@ export type DocumentsService = {
   readonly createDocumentVersionEffect: (
     input: CreateDocumentVersionInput
   ) => DocumentsServiceEffect<DocumentVersionRecord>
+  readonly createUploadDocumentVersionEffect: (
+    input: CreateUploadDocumentVersionInput
+  ) => DocumentsServiceEffect<DocumentVersionRecord>
   readonly failParseRunEffect: (
     input: FailParseRunInput
   ) => DocumentsServiceEffect<DocumentParseRunRecord>
@@ -132,4 +142,5 @@ export type CreateDocumentsServiceOptions = {
   readonly getRepository?: () => Promise<DocumentsRepository> | DocumentsRepository
   readonly now?: () => Date
   readonly packageName?: string
+  readonly storage?: StorageService
 }

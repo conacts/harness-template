@@ -30,6 +30,8 @@ export function toDocumentsApiError(error: DocumentsApiServiceError): ApiError {
       return new ApiError(409, "DOCUMENT_PARSE_RUN_STATE", error.message)
     case "DocumentsRepositoryError":
       return new ApiError(500, "DOCUMENT_REPOSITORY_FAILED", error.message)
+    case "DocumentsStorageObjectError":
+      return new ApiError(500, "DOCUMENT_STORAGE_OBJECT_FAILED", error.message)
   }
 
   const exhaustive: never = error

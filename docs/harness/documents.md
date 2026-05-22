@@ -74,6 +74,18 @@ For that path, the version row stores byte size and SHA-256 checksum only. The
 parse adapter must receive the source text again and verify the checksum before
 writing parse runs, chunks, or source spans.
 
+Upload-backed document versions are created through
+`createUploadDocumentVersionEffect`. That method validates the storage object
+through `packages/storage`, requires organization ownership for the same
+organization as the document, requires the object to be `available`, and copies
+content type, byte size, checksum, filename, and storage object id into an
+immutable document version.
+
+Do not add provider read/download helpers until an uploaded parse path actually
+needs bytes. When that path exists, the helper should stay provider-owned in
+`packages/storage`, remain scoped by storage object ownership, and return typed
+storage failures instead of leaking provider SDK errors.
+
 Chunks are product state, not raw file storage. It is acceptable for
 `document_chunk.content_text` to store normalized text that downstream AI,
 evidence, and eval packages need to query and cite.
@@ -127,7 +139,11 @@ an expected parser failure breaks audit visibility and future retry logic.
 Use `createDocumentsService` for document lifecycle behavior:
 
 - `createDocumentEffect`: create an organization-scoped document.
-- `createDocumentVersionEffect`: append immutable source-version metadata.
+- `createDocumentVersionEffect`: append immutable non-upload source-version
+  metadata.
+- `createUploadDocumentVersionEffect`: append immutable upload source-version
+  metadata after validating the storage object belongs to the document
+  organization.
 - `getDocumentEffect`: read one document by organization and id.
 - `getDocumentVersionEffect`: read one version by organization and id.
 - `listDocumentsEffect`: list documents for an organization.

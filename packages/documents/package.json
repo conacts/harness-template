@@ -45,6 +45,7 @@
     "@repo/ai": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/storage": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69"
   },
