@@ -30,7 +30,6 @@
     "@repo/tools": "workspace:*",
     "@repo/workflows": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "effect": "4.0.0-beta.69",
     "workflow": "4.2.4",
     "zod": "^4.4.3"
   },

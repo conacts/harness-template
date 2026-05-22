@@ -1,15 +1,22 @@
 import { createApiApp, createVercelWorkspaceQueuePublisher } from "@repo/api"
 import { isVercelRuntime } from "@repo/deployment/vercel"
 
-import { createApiAgentsService } from "./agent-service.js"
+import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
 import { env } from "./env.js"
 
 const workflows = await createApiWorkflowStarter()
+const isDeploymentRuntime = isVercelRuntime()
+const agentsService = await createApiAgentsService({
+  includeHarnessDevTools: shouldIncludeHarnessDevTools({
+    isDeploymentRuntime,
+    nodeEnv: env.NODE_ENV,
+  }),
+})
 
 const app = createApiApp({
-  agentsService: createApiAgentsService(),
+  agentsService,
   cronSecret: env.CRON_SECRET,
-  workspaceQueuePublisher: isVercelRuntime() ? createVercelWorkspaceQueuePublisher() : undefined,
+  workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
   workflows,
 })
 

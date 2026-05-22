@@ -11,6 +11,7 @@
       "entry": [
         "src/server.ts",
         "src/queues/**/*.ts",
+        "src/**/*.unit.test.ts",
         "src/e2e/**/*.e2e.test.ts",
         "src/e2e/testing/run-e2e.ts",
         "vitest.e2e.config.ts"

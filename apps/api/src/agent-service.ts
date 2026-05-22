@@ -1,39 +1,33 @@
 import { createAgentsService } from "@repo/agents"
 import { createAgentsApiService, type AgentsApiService } from "@repo/api"
-import { createRegisteredTool, createToolsService, defineTool } from "@repo/tools"
-import { Effect } from "effect"
-import { z } from "zod"
+import type { ToolsService } from "@repo/tools"
 
-const harnessEchoTool = createRegisteredTool(
-  defineTool({
-    description: "A non-mutating harness smoke-test tool for agent lifecycle journeys.",
-    executeEffect: ({ input }) =>
-      Effect.succeed({
-        ok: input.message.length > 0,
-      }),
-    id: "harness.echo",
-    inputSchema: z.object({
-      message: z.string().min(1),
-    }),
-    outputSchema: z.object({
-      ok: z.boolean(),
-    }),
-    requiredPermissions: [
-      {
-        permissions: ["write"],
-        resource: "harness",
-      },
-    ],
-    strict: true,
-  })
-)
+export type CreateApiAgentsServiceOptions = {
+  readonly includeHarnessDevTools?: boolean
+}
 
-export function createApiAgentsService(): AgentsApiService {
+export async function createApiAgentsService(
+  options: CreateApiAgentsServiceOptions = {}
+): Promise<AgentsApiService> {
+  const tools = options.includeHarnessDevTools ? await createHarnessDevToolsService() : undefined
+
   return createAgentsApiService({
     agents: createAgentsService({
-      tools: createToolsService({
-        tools: [harnessEchoTool],
-      }),
+      tools,
     }),
   })
+}
+
+export function shouldIncludeHarnessDevTools(input: {
+  readonly isDeploymentRuntime: boolean
+  readonly nodeEnv: "development" | "production" | "test"
+}): boolean {
+  return !input.isDeploymentRuntime && input.nodeEnv !== "production"
+}
+
+async function createHarnessDevToolsService(): Promise<ToolsService> {
+  // Keep registry construction behind the explicit local/test runtime gate.
+  const tools = await import("@repo/tools/testing")
+
+  return tools.createHarnessDevToolsService()
 }
