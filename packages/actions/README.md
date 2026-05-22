@@ -108,6 +108,18 @@ Current validation rules:
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.
 
+## Checker
+
+Run:
+
+```sh
+pnpm actions:check
+```
+
+The checker validates the source-declared action manifest shape only. It does
+not yet prove that declared API routes, CLI commands, SDK methods, harness
+commands, tools, workflows, or cron jobs exist.
+
 ## Completion Bar
 
 `@repo/actions` is useful when:

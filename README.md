@@ -104,6 +104,7 @@ pnpm db:migrate
 pnpm db:studio
 pnpm lint
 pnpm knip
+pnpm actions:check
 pnpm docs:check
 pnpm generators:check
 pnpm logs
