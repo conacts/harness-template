@@ -96,6 +96,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm` and Turbo for workspace commands.
 - Run `pnpm workspace:check` after changing workspace package scripts,
   `turbo.json`, or generator templates that create workspaces.
+- Run `pnpm docs:check` after changing the README shape map or adding/removing
+  top-level `apps/*` or `packages/*` workspaces.
 - Treat `Dockerfile.agent` as a machine-baseline specification for disposable
   agent shells. Do not turn it into the application runtime or make Docker a
   required local workflow without updating `docs/harness/machine-requirements.md`.

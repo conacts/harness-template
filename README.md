@@ -11,9 +11,11 @@ debug in parallel without sharing mutable application state.
 - `apps/api`: Hono API surface.
 - `apps/cli`: agent-friendly smoke-test CLI for the API and harness.
 - `apps/email`: React Email preview surface.
-- `apps/web`: Next.js application shell.
 - `apps/studio`: Drizzle Studio dev surface.
+- `apps/web`: Next.js application shell.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
+- `packages/agents`: durable delegated-work ledger for agent profiles, runs,
+  steps, tool invocations, approvals, artifacts, and AI SDK runtime adapters.
 - `packages/ai`: sanctioned AI operation layer, runtime mode contract, and
   operation vocabulary.
 - `packages/api`: shared Hono app, middleware, OpenAPI routes, and API
@@ -22,30 +24,38 @@ debug in parallel without sharing mutable application state.
 - `packages/audit`: append-only audit event contracts, service, repository,
   redaction, and test helpers.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
+- `packages/chat`: durable AI chat transcript ledger, message parts, citations,
+  stream lifecycle, and Chat SDK boundary.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/deployment`: Vercel/local URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
 - `packages/email`: React Email templates and Resend client helpers.
+- `packages/evidence`: durable claim, citation, support-status, and source
+  bundle records for evidence-backed outputs.
 - `packages/feature-flags`: Vercel Flags definitions, access helpers, and
   toolbar wiring.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
+- `packages/journeys`: cross-package e2e fixtures, steps, flows, and API-backed
+  product journeys.
 - `packages/logger`: evlog-backed structured operational logging helpers,
   local drains, and framework adapters.
 - `packages/next-config`: shared Next.js configuration defaults.
 - `packages/observability`: repository stance for Vercel Observability.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
-- `packages/workspaces`: organization-scoped workspace service, repository, audit,
-  queue, and test helpers.
 - `packages/queues`: Vercel Queues event envelope, topic, publisher, and
   consumer helpers.
 - `packages/seo`: Next metadata and JSON-LD helpers.
 - `packages/storage`: Vercel Blob helpers and managed storage-object metadata.
-- `packages/ui`: shared shadcn/ui component package.
+- `packages/tools`: AI SDK-aligned tool descriptors, permission metadata,
+  direct execution, and adapter helpers.
 - `packages/typescript-config`: shared TypeScript configuration.
+- `packages/ui`: shared shadcn/ui component package.
 - `packages/vitest-config`: shared Vitest config presets.
 - `packages/workflows`: Vercel Workflow definitions and starter helpers.
+- `packages/workspaces`: organization-scoped workspace service, repository,
+  audit, queue, and test helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
 - `.oxlintrc.json`: root Oxlint configuration.
 - `lefthook.yml`: local git hook configuration.
@@ -92,6 +102,7 @@ pnpm db:migrate
 pnpm db:studio
 pnpm lint
 pnpm knip
+pnpm docs:check
 pnpm logs
 pnpm logs:errors
 pnpm openapi:generate

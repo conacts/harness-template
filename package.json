@@ -24,6 +24,7 @@
     "dev:direct": "LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev --filter=web --filter=api --filter=studio --filter=email",
     "dev:d3k:servers": "sh -c 'cleanup() { status=$?; trap - EXIT; pnpm harness cleanup-dev; exit $status; }; trap cleanup EXIT; trap \"\" INT; pnpm harness exec sh -c \"exec d3k --no-agent --no-tui --portless --servers-only -t --command \\\"pnpm dev:services\\\"\"'",
     "dev:services": "sh -c 'cleanup() { trap - EXIT INT TERM; pnpm harness cleanup-dev; }; trap cleanup EXIT INT TERM; pnpm harness cleanup-dev; pnpm portless:proxy:start && LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev:services'",
+    "docs:check": "node scripts/check-doc-shape.mjs",
     "format": "oxfmt",
     "gen": "turbo gen",
     "format:check": "oxfmt --check",
@@ -59,7 +60,7 @@
     "vercel:env:pull:web": "pnpm --dir apps/web exec vercel env pull .env.local --environment=development --yes",
     "vercel:link:api": "pnpm --dir apps/api exec vercel link",
     "vercel:link:web": "pnpm --dir apps/web exec vercel link",
-    "verify": "pnpm workspace:check && pnpm architecture:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify": "pnpm workspace:check && pnpm docs:check && pnpm architecture:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:full": "pnpm verify && pnpm test:e2e",
     "workspace:check": "node scripts/check-workspace-contract.mjs"
   },
