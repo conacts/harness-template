@@ -1,0 +1,526 @@
+import { and, desc, eq, isNull } from "drizzle-orm"
+import { Effect } from "effect"
+
+import {
+  agentApprovalRequest,
+  agentArtifact,
+  agentPermissionSnapshot,
+  agentProfile,
+  agentRun,
+  agentRunStep,
+  agentToolInvocation,
+  conversation,
+  conversationMessage,
+  conversationStream,
+} from "@repo/db/schema"
+
+import { AgentsRepositoryError } from "../errors.js"
+import type {
+  AgentsDatabase,
+  AgentsRepository,
+  CreateAgentApprovalRequestRecordInput,
+  CreateAgentArtifactRecordInput,
+  CreateAgentPermissionSnapshotRecordInput,
+  CreateAgentProfileRecordInput,
+  CreateAgentRunRecordInput,
+  CreateAgentRunStepRecordInput,
+  CreateAgentToolInvocationRecordInput,
+  ListAgentRunsRecordInput,
+  UpdateAgentApprovalRequestStatusRecordInput,
+  UpdateAgentRunStatusRecordInput,
+  UpdateAgentToolInvocationStatusRecordInput,
+} from "./types.js"
+
+export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsRepository {
+  const createAgentProfileEffect = insertSingleEffect(
+    "createAgentProfile",
+    (input: CreateAgentProfileRecordInput) =>
+      database
+        .insert(agentProfile)
+        .values({
+          defaultModelProfile: input.defaultModelProfile,
+          description: input.description ?? null,
+          id: input.id,
+          instructionsVersion: input.instructionsVersion ?? null,
+          metadataJson: input.metadataJson ?? null,
+          name: input.name,
+          organizationId: input.organizationId ?? null,
+          slug: input.slug,
+        })
+        .returning()
+  )
+  const createAgentRunEffect = insertSingleEffect(
+    "createAgentRun",
+    (input: CreateAgentRunRecordInput) =>
+      database
+        .insert(agentRun)
+        .values({
+          agentProfileId: input.agentProfileId ?? null,
+          allowedToolIdsJson: input.allowedToolIdsJson,
+          budgetJson: input.budgetJson ?? null,
+          conversationId: input.conversationId ?? null,
+          conversationStreamId: input.conversationStreamId ?? null,
+          correlationId: input.correlationId ?? null,
+          id: input.id,
+          idempotencyKey: input.idempotencyKey ?? null,
+          initiatingActorId: input.initiatingActorId ?? null,
+          initiatingActorType: input.initiatingActorType,
+          modelProfile: input.modelProfile,
+          objective: input.objective,
+          organizationId: input.organizationId,
+          origin: input.origin,
+          policyJson: input.policyJson ?? null,
+          requestId: input.requestId ?? null,
+          startedAt: input.startedAt,
+          status: "running",
+          triggerMessageId: input.triggerMessageId ?? null,
+          workflowRunId: input.workflowRunId ?? null,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const createAgentPermissionSnapshotEffect = insertSingleEffect(
+    "createAgentPermissionSnapshot",
+    (input: CreateAgentPermissionSnapshotRecordInput) =>
+      database
+        .insert(agentPermissionSnapshot)
+        .values({
+          actorId: input.actorId ?? null,
+          actorType: input.actorType,
+          agentRunId: input.agentRunId,
+          allowedToolIdsJson: input.allowedToolIdsJson,
+          approvalPolicyJson: input.approvalPolicyJson ?? null,
+          budgetJson: input.budgetJson ?? null,
+          id: input.id,
+          organizationId: input.organizationId,
+          permissionsJson: input.permissionsJson,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const createAgentRunStepEffect = insertSingleEffect(
+    "createAgentRunStep",
+    (input: CreateAgentRunStepRecordInput) =>
+      database
+        .insert(agentRunStep)
+        .values({
+          agentRunId: input.agentRunId,
+          aiGenerationId: input.aiGenerationId ?? null,
+          approvalRequestId: input.approvalRequestId ?? null,
+          completedAt: input.completedAt ?? null,
+          errorCode: input.errorCode ?? null,
+          errorMessage: input.errorMessage ?? null,
+          failedAt: input.failedAt ?? null,
+          id: input.id,
+          kind: input.kind,
+          metadataJson: input.metadataJson ?? null,
+          organizationId: input.organizationId,
+          sequence: input.sequence,
+          startedAt: input.startedAt ?? null,
+          status: input.status,
+          summary: input.summary ?? null,
+          title: input.title,
+          toolInvocationId: input.toolInvocationId ?? null,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const createAgentToolInvocationEffect = insertSingleEffect(
+    "createAgentToolInvocation",
+    (input: CreateAgentToolInvocationRecordInput) =>
+      database
+        .insert(agentToolInvocation)
+        .values({
+          agentRunId: input.agentRunId,
+          aiGenerationId: input.aiGenerationId ?? null,
+          approvalRequired: input.approvalRequired,
+          canceledAt: input.canceledAt ?? null,
+          completedAt: input.completedAt ?? null,
+          deniedAt: input.deniedAt ?? null,
+          errorCode: input.errorCode ?? null,
+          errorMessage: input.errorMessage ?? null,
+          failedAt: input.failedAt ?? null,
+          id: input.id,
+          inputHash: input.inputHash ?? null,
+          organizationId: input.organizationId,
+          outputHash: input.outputHash ?? null,
+          redactedInputJson: input.redactedInputJson ?? null,
+          redactedOutputJson: input.redactedOutputJson ?? null,
+          startedAt: input.startedAt ?? null,
+          status: input.status,
+          toolCallId: input.toolCallId ?? null,
+          toolId: input.toolId,
+          toolName: input.toolName,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const createAgentApprovalRequestEffect = insertSingleEffect(
+    "createAgentApprovalRequest",
+    (input: CreateAgentApprovalRequestRecordInput) =>
+      database
+        .insert(agentApprovalRequest)
+        .values({
+          agentRunId: input.agentRunId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt ?? null,
+          id: input.id,
+          metadataJson: input.metadataJson ?? null,
+          organizationId: input.organizationId,
+          reason: input.reason,
+          requestedByActorId: input.requestedByActorId ?? null,
+          requestedByActorType: input.requestedByActorType,
+          toolInvocationId: input.toolInvocationId ?? null,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const createAgentArtifactEffect = insertSingleEffect(
+    "createAgentArtifact",
+    (input: CreateAgentArtifactRecordInput) =>
+      database
+        .insert(agentArtifact)
+        .values({
+          agentRunId: input.agentRunId,
+          artifactType: input.artifactType,
+          conversationMessageId: input.conversationMessageId ?? null,
+          documentId: input.documentId ?? null,
+          id: input.id,
+          label: input.label ?? null,
+          metadataJson: input.metadataJson ?? null,
+          organizationId: input.organizationId,
+          resourceId: input.resourceId,
+          resourceType: input.resourceType,
+          storageObjectId: input.storageObjectId ?? null,
+          workspaceId: input.workspaceId ?? null,
+        })
+        .returning()
+  )
+  const findAgentProfileByIdEffect = Effect.fn("agents.repository.findProfile")(function* (input: {
+    readonly agentProfileId: string
+    readonly organizationId: string
+  }) {
+    const rows = yield* queryEffect("findAgentProfileById", () =>
+      database
+        .select()
+        .from(agentProfile)
+        .where(
+          and(
+            eq(agentProfile.id, input.agentProfileId),
+            eq(agentProfile.organizationId, input.organizationId)
+          )
+        )
+        .limit(1)
+    )
+
+    return rows[0] ?? null
+  })
+  const findAgentRunByIdEffect = Effect.fn("agents.repository.findRun")(function* (input: {
+    readonly agentRunId: string
+    readonly organizationId: string
+  }) {
+    const rows = yield* queryEffect("findAgentRunById", () =>
+      database
+        .select()
+        .from(agentRun)
+        .where(
+          and(eq(agentRun.id, input.agentRunId), eq(agentRun.organizationId, input.organizationId))
+        )
+        .limit(1)
+    )
+
+    return rows[0] ?? null
+  })
+  const findAgentPermissionSnapshotByRunIdEffect = Effect.fn(
+    "agents.repository.findPermissionSnapshot"
+  )(function* (input: { readonly agentRunId: string; readonly organizationId: string }) {
+    const rows = yield* queryEffect("findAgentPermissionSnapshotByRunId", () =>
+      database
+        .select()
+        .from(agentPermissionSnapshot)
+        .where(
+          and(
+            eq(agentPermissionSnapshot.agentRunId, input.agentRunId),
+            eq(agentPermissionSnapshot.organizationId, input.organizationId)
+          )
+        )
+        .orderBy(desc(agentPermissionSnapshot.createdAt))
+        .limit(1)
+    )
+
+    return rows[0] ?? null
+  })
+  const listAgentRunsEffect = Effect.fn("agents.repository.listRuns")(function* (
+    input: ListAgentRunsRecordInput
+  ) {
+    const rows = yield* queryEffect("listAgentRuns", () =>
+      database
+        .select()
+        .from(agentRun)
+        .where(and(...createAgentRunListConditions(input)))
+        .orderBy(desc(agentRun.createdAt), desc(agentRun.id))
+        .limit(input.limit)
+    )
+
+    return rows
+  })
+  const updateAgentRunStatusEffect = Effect.fn("agents.repository.updateRunStatus")(function* (
+    input: UpdateAgentRunStatusRecordInput
+  ) {
+    const rows = yield* queryEffect("updateAgentRunStatus", () =>
+      database
+        .update(agentRun)
+        .set(input.values)
+        .where(
+          and(eq(agentRun.id, input.agentRunId), eq(agentRun.organizationId, input.organizationId))
+        )
+        .returning()
+    )
+
+    return rows[0] ?? null
+  })
+  const findAgentToolInvocationByIdEffect = Effect.fn("agents.repository.findToolInvocation")(
+    function* (input: { readonly organizationId: string; readonly toolInvocationId: string }) {
+      const rows = yield* queryEffect("findAgentToolInvocationById", () =>
+        database
+          .select()
+          .from(agentToolInvocation)
+          .where(
+            and(
+              eq(agentToolInvocation.id, input.toolInvocationId),
+              eq(agentToolInvocation.organizationId, input.organizationId)
+            )
+          )
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
+  const findAgentToolInvocationByToolCallIdEffect = Effect.fn(
+    "agents.repository.findToolInvocationByToolCallId"
+  )(function* (input: {
+    readonly agentRunId: string
+    readonly organizationId: string
+    readonly toolCallId: string
+  }) {
+    const rows = yield* queryEffect("findAgentToolInvocationByToolCallId", () =>
+      database
+        .select()
+        .from(agentToolInvocation)
+        .where(
+          and(
+            eq(agentToolInvocation.agentRunId, input.agentRunId),
+            eq(agentToolInvocation.organizationId, input.organizationId),
+            eq(agentToolInvocation.toolCallId, input.toolCallId)
+          )
+        )
+        .limit(1)
+    )
+
+    return rows[0] ?? null
+  })
+  const updateAgentToolInvocationStatusEffect = Effect.fn(
+    "agents.repository.updateToolInvocationStatus"
+  )(function* (input: UpdateAgentToolInvocationStatusRecordInput) {
+    const rows = yield* queryEffect("updateAgentToolInvocationStatus", () =>
+      database
+        .update(agentToolInvocation)
+        .set(input.values)
+        .where(
+          and(
+            eq(agentToolInvocation.id, input.toolInvocationId),
+            eq(agentToolInvocation.organizationId, input.organizationId)
+          )
+        )
+        .returning()
+    )
+
+    return rows[0] ?? null
+  })
+  const findAgentApprovalRequestByIdEffect = Effect.fn("agents.repository.findApproval")(
+    function* (input: { readonly approvalRequestId: string; readonly organizationId: string }) {
+      const rows = yield* queryEffect("findAgentApprovalRequestById", () =>
+        database
+          .select()
+          .from(agentApprovalRequest)
+          .where(
+            and(
+              eq(agentApprovalRequest.id, input.approvalRequestId),
+              eq(agentApprovalRequest.organizationId, input.organizationId)
+            )
+          )
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
+  const findLatestAgentApprovalRequestByToolInvocationIdEffect = Effect.fn(
+    "agents.repository.findLatestApprovalByToolInvocation"
+  )(function* (input: { readonly organizationId: string; readonly toolInvocationId: string }) {
+    const rows = yield* queryEffect("findLatestAgentApprovalRequestByToolInvocationId", () =>
+      database
+        .select()
+        .from(agentApprovalRequest)
+        .where(
+          and(
+            eq(agentApprovalRequest.organizationId, input.organizationId),
+            eq(agentApprovalRequest.toolInvocationId, input.toolInvocationId)
+          )
+        )
+        .orderBy(desc(agentApprovalRequest.createdAt), desc(agentApprovalRequest.id))
+        .limit(1)
+    )
+
+    return rows[0] ?? null
+  })
+  const updateAgentApprovalRequestStatusEffect = Effect.fn(
+    "agents.repository.updateApprovalStatus"
+  )(function* (input: UpdateAgentApprovalRequestStatusRecordInput) {
+    const rows = yield* queryEffect("updateAgentApprovalRequestStatus", () =>
+      database
+        .update(agentApprovalRequest)
+        .set(input.values)
+        .where(
+          and(
+            eq(agentApprovalRequest.id, input.approvalRequestId),
+            eq(agentApprovalRequest.organizationId, input.organizationId)
+          )
+        )
+        .returning()
+    )
+
+    return rows[0] ?? null
+  })
+  const findConversationByIdEffect = Effect.fn("agents.repository.findConversation")(
+    function* (input: { readonly conversationId: string }) {
+      const rows = yield* queryEffect("findConversationById", () =>
+        database
+          .select({
+            id: conversation.id,
+            organizationId: conversation.organizationId,
+            workspaceId: conversation.workspaceId,
+          })
+          .from(conversation)
+          .where(eq(conversation.id, input.conversationId))
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
+  const findConversationMessageByIdEffect = Effect.fn("agents.repository.findMessage")(
+    function* (input: { readonly conversationMessageId: string }) {
+      const rows = yield* queryEffect("findConversationMessageById", () =>
+        database
+          .select({
+            conversationId: conversationMessage.conversationId,
+            id: conversationMessage.id,
+            organizationId: conversationMessage.organizationId,
+            workspaceId: conversationMessage.workspaceId,
+          })
+          .from(conversationMessage)
+          .where(eq(conversationMessage.id, input.conversationMessageId))
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
+  const findConversationStreamByIdEffect = Effect.fn("agents.repository.findStream")(
+    function* (input: { readonly conversationStreamId: string }) {
+      const rows = yield* queryEffect("findConversationStreamById", () =>
+        database
+          .select({
+            conversationId: conversationStream.conversationId,
+            id: conversationStream.id,
+            organizationId: conversationStream.organizationId,
+            workspaceId: conversationStream.workspaceId,
+          })
+          .from(conversationStream)
+          .where(eq(conversationStream.id, input.conversationStreamId))
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
+
+  return {
+    createAgentApprovalRequestEffect,
+    createAgentArtifactEffect,
+    createAgentPermissionSnapshotEffect,
+    createAgentProfileEffect,
+    createAgentRunEffect,
+    createAgentRunStepEffect,
+    createAgentToolInvocationEffect,
+    findAgentApprovalRequestByIdEffect,
+    findLatestAgentApprovalRequestByToolInvocationIdEffect,
+    findAgentPermissionSnapshotByRunIdEffect,
+    findAgentProfileByIdEffect,
+    findAgentRunByIdEffect,
+    findAgentToolInvocationByIdEffect,
+    findAgentToolInvocationByToolCallIdEffect,
+    findConversationByIdEffect,
+    findConversationMessageByIdEffect,
+    findConversationStreamByIdEffect,
+    listAgentRunsEffect,
+    updateAgentApprovalRequestStatusEffect,
+    updateAgentRunStatusEffect,
+    updateAgentToolInvocationStatusEffect,
+  }
+}
+
+function insertSingleEffect<TInput, TRecord>(
+  operation: string,
+  run: (input: TInput) => Promise<TRecord[]>
+): (input: TInput) => Effect.Effect<TRecord, AgentsRepositoryError> {
+  return Effect.fn(`agents.repository.${operation}`)(function* (input: TInput) {
+    const rows = yield* queryEffect(operation, () => run(input))
+    const row = rows[0]
+
+    if (!row) {
+      return yield* Effect.fail(
+        new AgentsRepositoryError({
+          cause: new Error(`${operation} did not return a row.`),
+          operation,
+        })
+      )
+    }
+
+    return row
+  })
+}
+
+function queryEffect<T>(
+  operation: string,
+  run: () => Promise<T>
+): Effect.Effect<T, AgentsRepositoryError> {
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) =>
+      new AgentsRepositoryError({
+        cause,
+        operation,
+      }),
+  })
+}
+
+function createAgentRunListConditions(input: ListAgentRunsRecordInput) {
+  const conditions = [eq(agentRun.organizationId, input.organizationId)]
+
+  if (input.status) {
+    conditions.push(eq(agentRun.status, input.status))
+  }
+
+  if (input.workspaceId !== undefined) {
+    conditions.push(
+      input.workspaceId === null
+        ? isNull(agentRun.workspaceId)
+        : eq(agentRun.workspaceId, input.workspaceId)
+    )
+  }
+
+  return conditions
+}

@@ -33,7 +33,7 @@ export type ToolExecutionRequest<TInput> = {
 }
 
 export type ToolApprovalOptions = {
-  readonly experimental_context?: unknown
+  readonly context: ToolExecutionContext
   readonly messages: ModelMessage[]
   readonly toolCallId: string
 }

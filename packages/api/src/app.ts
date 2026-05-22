@@ -11,6 +11,7 @@ import {
   type ApiRequestLoggingOptions,
 } from "./middleware/request-logging.js"
 import { validationErrorHook } from "./middleware/validation.js"
+import { createAgentRoutes, type AgentsApiService } from "./modules/agents/index.js"
 import { createAiRoutes, type AiApiService } from "./modules/ai/index.js"
 import {
   createConversationRoutes,
@@ -37,6 +38,7 @@ export type AuthRequestHandler = (request: Request) => Promise<Response> | Respo
 export type ApiAppVariables = ApiAuthVariables & ApiLoggerVariables & RequestIdVariables
 
 export type CreateApiAppOptions = {
+  agentsService?: AgentsApiService
   aiService?: AiApiService
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
@@ -115,6 +117,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/documents",
     createDocumentRoutes({
       service: options.documentsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/agents",
+    createAgentRoutes({
+      service: options.agentsService,
       verifyApiKey,
     })
   )

@@ -19,6 +19,7 @@ class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()
 }
 
 const toolExecutionOptions = {
+  context: buildToolExecutionContext(),
   messages: [],
   toolCallId: "tool_call_123",
 }

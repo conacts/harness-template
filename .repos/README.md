@@ -12,4 +12,6 @@ Example:
 ```bash
 git clone https://github.com/vercel/next-forge.git .repos/next-forge
 git clone https://github.com/withastro/flue.git .repos/flue
+git clone https://github.com/vercel/ai.git .repos/ai-sdk
+git clone https://github.com/earendil-works/pi.git .repos/pi
 ```

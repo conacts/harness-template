@@ -101,6 +101,12 @@ for tests, local shell workflows, and adapter-free package behavior. The
 production state adapter decision is deferred until we choose the real platform
 webhook surface, likely Redis or Postgres.
 
+Vercel Chat SDK 4.29 currently declares an AI SDK v6 peer dependency, so this
+package intentionally depends on `ai@6.0.190`. Keep that dependency isolated to
+this package. Do not import raw `ai` or `@ai-sdk/*` types into the durable
+ledger; use repo-owned message part schemas and convert platform/chat history at
+the SDK or agent runtime boundary.
+
 ## Durable Ledger
 
 The durable ledger tables are:

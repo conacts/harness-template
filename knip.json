@@ -42,6 +42,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/agents": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/tools": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]

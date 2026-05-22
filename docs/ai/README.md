@@ -51,6 +51,21 @@ the package that owns the product behavior.
 - Agents must invoke registered tools through `packages/tools`. Do not let
   agent runs grow around arbitrary service calls.
 
+## SDK Version Boundaries
+
+The repository intentionally uses dependency islands while Vercel Chat SDK and
+AI SDK agents are on different major tracks:
+
+- `packages/chat` uses `chat@4.29` with `ai@6.0.190` because the published Chat
+  SDK peer dependency still targets AI SDK v6.
+- `packages/ai`, `packages/tools`, and `packages/agents` use AI SDK v7 canary
+  for model execution, tool descriptors, and `WorkflowAgent`.
+
+Do not export raw AI SDK v6 types from the chat ledger. Chat should persist
+repo-owned message part JSON and expose Chat SDK helpers only from
+`@repo/chat/sdk`. Agent runtime adapters should translate durable chat
+transcripts into AI SDK v7 model messages at the boundary.
+
 ## Reading Order
 
 1. `package-boundaries.md` for the package ownership model.
@@ -62,7 +77,12 @@ the package that owns the product behavior.
 
 ## Source References
 
-- Vercel AI SDK v6 should be treated as the chat and agent protocol reference.
+- Vercel AI SDK v7 should be treated as the agent and model execution protocol
+  reference. The current agent runtime adapter uses the canary
+  `@ai-sdk/workflow` `WorkflowAgent` API behind
+  `packages/agents/src/sdk/ai-sdk`.
+- Vercel Chat SDK 4.29 should be treated as a separate v6 peer-dependency
+  island until a Chat SDK release targets AI SDK v7.
 - AI SDK `UIMessage.parts` should be treated as the durable message payload
   protocol.
 - AI Elements should be the first-choice renderer for browser UI.
@@ -73,7 +93,8 @@ Useful public references:
 
 - [AI SDK UI message streams](https://ai-sdk.dev/docs/reference/ai-sdk-ui/create-ui-message-stream)
 - [AI SDK validateUIMessages](https://ai-sdk.dev/docs/reference/ai-sdk-core/validate-ui-messages)
-- [AI SDK ToolLoopAgent](https://ai-sdk.dev/docs/reference/ai-sdk-core/tool-loop-agent)
+- [AI SDK v7 WorkflowAgent](https://ai-sdk.dev/v7/docs/agents/workflow-agent)
+- [AI SDK runtime and tool context](https://ai-sdk.dev/v7/docs/ai-sdk-core/runtime-and-tool-context)
 - [AI SDK agent UI stream response](https://ai-sdk.dev/docs/reference/ai-sdk-core/create-agent-ui-stream-response)
 - [AI Elements](https://elements.ai-sdk.dev/)
 - [AI Elements Conversation](https://elements.ai-sdk.dev/components/conversation)

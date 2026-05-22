@@ -143,6 +143,24 @@ The documents API adapter starts a parse run before parser execution and calls
 `failParseRunEffect` when parser execution fails. That keeps the audit timeline
 and durable parse-run state aligned even when parsing rejects expected input.
 
+`packages/agents` records delegated-work ledger events directly from the
+package service:
+
+- `agent.profile.created`
+- `agent.run.started`
+- `agent.run.step.recorded`
+- `agent.tool.invoked`
+- `agent.approval.requested`
+- `agent.approval.resolved`
+- `agent.artifact.recorded`
+- `agent.run.completed`
+- `agent.run.failed`
+- `agent.run.canceled`
+
+These audit writes are required. A failed audit write returns an
+`AgentsAuditRecordError` after the authoritative ledger write has succeeded,
+matching the current non-transactional audit limitation described above.
+
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages
 that own state, redaction, and cross-module integration.

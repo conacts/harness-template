@@ -189,6 +189,211 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/agents/profiles": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create an agent profile for the API key organization. */
+    post: operations["createAgentProfile"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List agent runs for the API key organization. */
+    get: operations["listAgentRuns"]
+    put?: never
+    /** Start an agent run ledger. */
+    post: operations["startAgentRun"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get an agent run by ID. */
+    get: operations["getAgentRun"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/complete": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Complete an agent run. */
+    post: operations["completeAgentRun"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/fail": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fail an agent run. */
+    post: operations["failAgentRun"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/cancel": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Cancel an agent run. */
+    post: operations["cancelAgentRun"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/steps": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Record an agent run step. */
+    post: operations["recordAgentStep"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/tool-invocations": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Record an agent tool invocation. */
+    post: operations["recordAgentToolInvocation"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/artifacts": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Record an artifact produced by an agent run. */
+    post: operations["recordAgentArtifact"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/approvals": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Request approval for an agent run or tool invocation. */
+    post: operations["requestAgentApproval"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/runs/{agentRunId}/tool-approvals": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Record an approval-required tool call and request approval. */
+    post: operations["requestAgentToolApproval"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/agents/approvals/{approvalRequestId}/resolve": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Resolve a pending agent approval request. */
+    post: operations["resolveAgentApproval"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/ai/generations/text": {
     parameters: {
       query?: never
@@ -464,6 +669,17 @@ export interface components {
       | "AI_PROVIDER_FAILED"
       | "AI_REPOSITORY_FAILED"
       | "AI_VALIDATION_FAILED"
+      | "AGENT_AUDIT_FAILED"
+      | "AGENT_INVALID_STATE"
+      | "AGENT_LINK_MISMATCH"
+      | "AGENT_ORGANIZATION_REQUIRED"
+      | "AGENT_REPOSITORY_FAILED"
+      | "AGENT_RESOURCE_NOT_FOUND"
+      | "AGENT_SCOPE_MISMATCH"
+      | "AGENT_TOOL_APPROVAL_REQUIRED"
+      | "AGENT_TOOL_PERMISSION_DENIED"
+      | "AGENT_TOOL_REGISTRY_FAILED"
+      | "AGENT_VALIDATION_FAILED"
       | "CHAT_AUDIT_FAILED"
       | "CHAT_CONFIGURATION_FAILED"
       | "CHAT_INVALID_STATE"
@@ -824,6 +1040,780 @@ export interface components {
       chunks: components["schemas"]["DocumentChunk"][]
       /** @example 1 */
       total: number
+    }
+    AgentProfile: {
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example fast */
+      defaultModelProfile: string
+      /** @example Handles questionnaire preparation. */
+      description: string | null
+      /** @example agent_profile_123 */
+      id: string
+      /** @example v1 */
+      instructionsVersion: string | null
+      /**
+       * @example {
+       *       "owner": "security"
+       *     }
+       */
+      metadataJson: {
+        [key: string]: unknown
+      } | null
+      /** @example Questionnaire Assistant */
+      name: string
+      /** @example org_123 */
+      organizationId: string | null
+      /** @example questionnaire-assistant */
+      slug: string
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "active" | "archived"
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    CreateAgentProfileRequest: {
+      /** @example fast */
+      defaultModelProfile: string
+      /** @example Handles questionnaire preparation. */
+      description?: string | null
+      /** @example v1 */
+      instructionsVersion?: string | null
+      /**
+       * @example {
+       *       "owner": "security"
+       *     }
+       */
+      metadataJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example Questionnaire Assistant */
+      name: string
+      /** @example questionnaire-assistant */
+      slug: string
+    }
+    StartAgentRunResponse: {
+      permissionSnapshot: components["schemas"]["AgentPermissionSnapshot"]
+      run: components["schemas"]["AgentRun"]
+    }
+    AgentPermissionSnapshot: {
+      actor: components["schemas"]["AgentActor"]
+      /** @example agent_run_123 */
+      agentRunId: string
+      /**
+       * @example [
+       *       "documents.parse"
+       *     ]
+       */
+      allowedToolIdsJson: string[]
+      /**
+       * @example {
+       *       "requireApprovalForWrites": true
+       *     }
+       */
+      approvalPolicyJson: {
+        [key: string]: unknown
+      } | null
+      /**
+       * @example {
+       *       "maxSteps": 8
+       *     }
+       */
+      budgetJson: {
+        [key: string]: unknown
+      } | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example agent_perm_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example [
+       *       "documents:read"
+       *     ]
+       */
+      permissionsJson: string[]
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    AgentActor: {
+      /** @example key_123 */
+      id: string | null
+      /**
+       * @example api_key
+       * @enum {string}
+       */
+      type: "user" | "api_key" | "agent" | "system" | "workflow"
+    }
+    AgentRun: {
+      /** @example agent_profile_123 */
+      agentProfileId: string | null
+      /**
+       * @example [
+       *       "documents.parse"
+       *     ]
+       */
+      allowedToolIdsJson: string[]
+      /**
+       * @example {
+       *       "maxSteps": 8
+       *     }
+       */
+      budgetJson: {
+        [key: string]: unknown
+      } | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt: string | null
+      /** @example conv_123 */
+      conversationId: string | null
+      /** @example convstream_123 */
+      conversationStreamId: string | null
+      /** @example corr_123 */
+      correlationId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example agent_run_123 */
+      id: string
+      /** @example request_123 */
+      idempotencyKey: string | null
+      initiatingActor: components["schemas"]["AgentActor"]
+      /** @example fast */
+      modelProfile: string
+      /** @example Draft questionnaire answers. */
+      objective: string
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example api
+       * @enum {string}
+       */
+      origin: "chat" | "workflow" | "cron" | "api" | "system"
+      /**
+       * @example {
+       *       "requireApprovalForWrites": true
+       *     }
+       */
+      policyJson: {
+        [key: string]: unknown
+      } | null
+      /** @example req_123 */
+      requestId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example running
+       * @enum {string}
+       */
+      status: "pending" | "running" | "waiting_for_approval" | "completed" | "failed" | "canceled"
+      /** @example convmsg_123 */
+      triggerMessageId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example null */
+      workflowRunId: string | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    StartAgentRunRequest: {
+      /** @example agent_profile_123 */
+      agentProfileId?: string | null
+      /**
+       * @example [
+       *       "documents.parse"
+       *     ]
+       */
+      allowedToolIds?: string[]
+      /**
+       * @example {
+       *       "requireApprovalForWrites": true
+       *     }
+       */
+      approvalPolicyJson?: {
+        [key: string]: unknown
+      } | null
+      /**
+       * @example {
+       *       "maxSteps": 8
+       *     }
+       */
+      budgetJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example conv_123 */
+      conversationId?: string | null
+      /** @example convstream_123 */
+      conversationStreamId?: string | null
+      /** @example corr_123 */
+      correlationId?: string | null
+      /** @example request_123 */
+      idempotencyKey?: string | null
+      /** @example fast */
+      modelProfile?: string | null
+      /** @example Draft questionnaire answers. */
+      objective: string
+      /**
+       * @example api
+       * @enum {string}
+       */
+      origin: "chat" | "workflow" | "cron" | "api" | "system"
+      /**
+       * @example [
+       *       "documents:read"
+       *     ]
+       */
+      permissions?: string[]
+      /**
+       * @example {
+       *       "mode": "read_only"
+       *     }
+       */
+      policyJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example req_123 */
+      requestId?: string | null
+      /** @example convmsg_123 */
+      triggerMessageId?: string | null
+      /** @example null */
+      workflowRunId?: string | null
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    AgentRunListResponse: {
+      runs: components["schemas"]["AgentRun"][]
+      /** @example 1 */
+      total: number
+    }
+    FailAgentRunRequest: {
+      /** @example provider_error */
+      errorCode?: string | null
+      /** @example Provider failed. */
+      errorMessage: string
+    }
+    CancelAgentRunRequest: {
+      /** @example user_canceled */
+      errorCode?: string | null
+      /** @example User canceled run. */
+      errorMessage?: string | null
+    }
+    AgentRunStep: {
+      /** @example agent_run_123 */
+      agentRunId: string
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /** @example null */
+      approvalRequestId: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example agent_step_123 */
+      id: string
+      /**
+       * @example tool_call
+       * @enum {string}
+       */
+      kind:
+        | "model_call"
+        | "tool_call"
+        | "tool_result"
+        | "approval"
+        | "artifact"
+        | "message"
+        | "system"
+      /**
+       * @example {
+       *       "provider": "fake"
+       *     }
+       */
+      metadataJson: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example 1 */
+      sequence: number
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "pending" | "running" | "completed" | "failed" | "skipped"
+      /** @example Fetched document chunks. */
+      summary: string | null
+      /** @example Fetch evidence */
+      title: string
+      /** @example agent_tool_123 */
+      toolInvocationId: string | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    RecordAgentStepRequest: {
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /** @example null */
+      approvalRequestId?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt?: string | null
+      /** @example null */
+      errorCode?: string | null
+      /** @example null */
+      errorMessage?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt?: string | null
+      /**
+       * @example tool_call
+       * @enum {string}
+       */
+      kind:
+        | "model_call"
+        | "tool_call"
+        | "tool_result"
+        | "approval"
+        | "artifact"
+        | "message"
+        | "system"
+      /**
+       * @example {
+       *       "provider": "fake"
+       *     }
+       */
+      metadataJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example 1 */
+      sequence: number
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt?: string | null
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "pending" | "running" | "completed" | "failed" | "skipped"
+      /** @example Fetched document chunks. */
+      summary?: string | null
+      /** @example Fetch evidence */
+      title: string
+      /** @example agent_tool_123 */
+      toolInvocationId?: string | null
+    }
+    AgentToolInvocation: {
+      /** @example agent_run_123 */
+      agentRunId: string
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /** @example true */
+      approvalRequired: boolean
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /**
+       * Format: date-time
+       * @example null
+       */
+      deniedAt: string | null
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example agent_tool_123 */
+      id: string
+      /** @example sha256:input */
+      inputHash: string | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example sha256:output */
+      outputHash: string | null
+      /**
+       * @example {
+       *       "documentId": "doc_123"
+       *     }
+       */
+      redactedInputJson: {
+        [key: string]: unknown
+      } | null
+      /** @example null */
+      redactedOutputJson: {
+        [key: string]: unknown
+      } | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt: string | null
+      /**
+       * @example waiting_for_approval
+       * @enum {string}
+       */
+      status:
+        | "pending"
+        | "waiting_for_approval"
+        | "running"
+        | "completed"
+        | "failed"
+        | "denied"
+        | "canceled"
+      /** @example call_123 */
+      toolCallId: string | null
+      /** @example documents.parse */
+      toolId: string
+      /** @example parseDocument */
+      toolName: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    RecordAgentToolInvocationRequest: {
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /** @example true */
+      approvalRequired?: boolean
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      deniedAt?: string | null
+      /** @example null */
+      errorCode?: string | null
+      /** @example null */
+      errorMessage?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt?: string | null
+      /**
+       * @example {
+       *       "documentId": "doc_123"
+       *     }
+       */
+      input?: unknown
+      /** @example sha256:input */
+      inputHash?: string | null
+      /**
+       * @example {
+       *       "ok": true
+       *     }
+       */
+      output?: unknown
+      /** @example sha256:output */
+      outputHash?: string | null
+      /**
+       * @example {
+       *       "documentId": "doc_123"
+       *     }
+       */
+      redactedInputJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example null */
+      redactedOutputJson?: {
+        [key: string]: unknown
+      } | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      startedAt?: string | null
+      /**
+       * @example waiting_for_approval
+       * @enum {string}
+       */
+      status?:
+        | "pending"
+        | "waiting_for_approval"
+        | "running"
+        | "completed"
+        | "failed"
+        | "denied"
+        | "canceled"
+      /** @example call_123 */
+      toolCallId?: string | null
+      /** @example documents.parse */
+      toolId: string
+      /** @example parseDocument */
+      toolName?: string
+    }
+    AgentArtifact: {
+      /** @example agent_run_123 */
+      agentRunId: string
+      /** @example document_summary */
+      artifactType: string
+      /** @example convmsg_123 */
+      conversationMessageId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example doc_123 */
+      documentId: string | null
+      /** @example agent_artifact_123 */
+      id: string
+      /** @example Draft answers */
+      label: string | null
+      /**
+       * @example {
+       *       "source": "agent"
+       *     }
+       */
+      metadataJson: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example doc_123 */
+      resourceId: string
+      /** @example document */
+      resourceType: string
+      /** @example stobj_123 */
+      storageObjectId: string | null
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    RecordAgentArtifactRequest: {
+      /** @example document_summary */
+      artifactType: string
+      /** @example convmsg_123 */
+      conversationMessageId?: string | null
+      /** @example doc_123 */
+      documentId?: string | null
+      /** @example Draft answers */
+      label?: string | null
+      /**
+       * @example {
+       *       "source": "agent"
+       *     }
+       */
+      metadataJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example doc_123 */
+      resourceId: string
+      /** @example document */
+      resourceType: string
+      /** @example stobj_123 */
+      storageObjectId?: string | null
+    }
+    AgentApprovalRequest: {
+      /** @example agent_run_123 */
+      agentRunId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /**
+       * Format: date-time
+       * @example null
+       */
+      expiresAt: string | null
+      /** @example agent_approval_123 */
+      id: string
+      /**
+       * @example {
+       *       "channel": "api"
+       *     }
+       */
+      metadataJson: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example Tool modifies external state. */
+      reason: string
+      requestedByActor: components["schemas"]["AgentActor"]
+      /**
+       * Format: date-time
+       * @example null
+       */
+      resolvedAt: string | null
+      /** @example null */
+      resolvedByUserId: string | null
+      /**
+       * @example pending
+       * @enum {string}
+       */
+      status: "pending" | "approved" | "denied" | "expired" | "canceled"
+      /** @example agent_tool_123 */
+      toolInvocationId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    RequestAgentApprovalRequest: {
+      /**
+       * Format: date-time
+       * @example null
+       */
+      expiresAt?: string | null
+      /**
+       * @example {
+       *       "channel": "api"
+       *     }
+       */
+      metadataJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example Tool modifies external state. */
+      reason: string
+      /** @example agent_tool_123 */
+      toolInvocationId?: string | null
+    }
+    RequestAgentToolApprovalResponse: {
+      approval: components["schemas"]["AgentApprovalRequest"]
+      toolInvocation: components["schemas"]["AgentToolInvocation"]
+    }
+    RequestAgentToolApprovalRequest: {
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      expiresAt?: string | null
+      /**
+       * @example {
+       *       "documentId": "doc_123"
+       *     }
+       */
+      input?: unknown
+      /** @example sha256:input */
+      inputHash?: string | null
+      /**
+       * @example {
+       *       "channel": "api"
+       *     }
+       */
+      metadataJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example Tool modifies external state. */
+      reason: string
+      /**
+       * @example {
+       *       "documentId": "doc_123"
+       *     }
+       */
+      redactedInputJson?: {
+        [key: string]: unknown
+      } | null
+      /** @example call_123 */
+      toolCallId: string
+      /** @example documents.parse */
+      toolId: string
+      /** @example parseDocument */
+      toolName?: string
+    }
+    ResolveAgentApprovalRequest: {
+      /** @example user_123 */
+      resolvedByUserId?: string | null
+      /**
+       * @example approved
+       * @enum {string}
+       */
+      status: "approved" | "denied" | "expired" | "canceled"
     }
     GenerateAiTextResponse: {
       generation: components["schemas"]["AiGeneration"]
@@ -1975,6 +2965,975 @@ export interface operations {
         }
       }
       /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createAgentProfile: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAgentProfileRequest"]
+      }
+    }
+    responses: {
+      /** @description The created agent profile. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentProfile"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listAgentRuns: {
+    parameters: {
+      query?: {
+        limit?: number
+        status?:
+          | "pending"
+          | "running"
+          | "waiting_for_approval"
+          | "completed"
+          | "failed"
+          | "canceled"
+        workspaceId?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Agent runs for the API key organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRunListResponse"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  startAgentRun: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartAgentRunRequest"]
+      }
+    }
+    responses: {
+      /** @description The started agent run. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["StartAgentRunResponse"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getAgentRun: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested agent run. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRun"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  completeAgentRun: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The completed agent run. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRun"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  failAgentRun: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FailAgentRunRequest"]
+      }
+    }
+    responses: {
+      /** @description The failed agent run. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRun"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  cancelAgentRun: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CancelAgentRunRequest"]
+      }
+    }
+    responses: {
+      /** @description The canceled agent run. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRun"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  recordAgentStep: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordAgentStepRequest"]
+      }
+    }
+    responses: {
+      /** @description The recorded agent run step. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentRunStep"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  recordAgentToolInvocation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordAgentToolInvocationRequest"]
+      }
+    }
+    responses: {
+      /** @description The recorded agent tool invocation. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentToolInvocation"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  recordAgentArtifact: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordAgentArtifactRequest"]
+      }
+    }
+    responses: {
+      /** @description The recorded agent artifact. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentArtifact"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  requestAgentApproval: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequestAgentApprovalRequest"]
+      }
+    }
+    responses: {
+      /** @description The requested agent approval. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentApprovalRequest"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  requestAgentToolApproval: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        agentRunId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequestAgentToolApprovalRequest"]
+      }
+    }
+    responses: {
+      /** @description The requested agent tool approval. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RequestAgentToolApprovalResponse"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  resolveAgentApproval: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        approvalRequestId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResolveAgentApprovalRequest"]
+      }
+    }
+    responses: {
+      /** @description The resolved agent approval. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AgentApprovalRequest"]
+        }
+      }
+      /** @description The request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access organization-scoped agents. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested agent transition conflicts with current agent state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown

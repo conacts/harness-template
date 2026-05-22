@@ -118,6 +118,12 @@ It should not own:
 The chat package is not a generic comments system. It is specifically for AI
 user conversations and agent-visible transcripts.
 
+`packages/chat` is also a dependency island for Vercel Chat SDK 4.29. Keep its
+direct `ai` dependency on the AI SDK v6 version required by the Chat SDK peer
+contract. Do not import raw `ai` or `@ai-sdk/*` types into the durable ledger;
+use repo-owned JSON schemas there. Chat SDK helpers, including `chat/ai`
+conversion helpers, belong under `@repo/chat/sdk`.
+
 ## packages/agents
 
 `packages/agents` owns durable delegated work.
@@ -148,6 +154,10 @@ It should not own:
 Agents should invoke registered tools. The template should not allow an agent
 run to call random package services without a durable tool id, policy, and
 audit trail.
+
+`packages/agents` owns the AI SDK v7 runtime boundary. Translate durable chat
+transcripts into v7 model messages here or in another runtime adapter, not by
+sharing Chat SDK v6 message types through the package graph.
 
 ## packages/tools
 

@@ -11,7 +11,7 @@ import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } fro
 
 export type AiSdkToolContextProvider<TInput> = (
   input: TInput,
-  options: ToolExecutionOptions
+  options: ToolExecutionOptions<ToolExecutionContext>
 ) => ToolExecutionContext | PromiseLike<ToolExecutionContext>
 
 export type ToAiSdkToolOptions<TInput> = {
@@ -24,7 +24,7 @@ export function toAiSdkTool<TInput, TOutput, TError = never>(
   definition: ToolDefinition<TInput, AiSdkToolOutput<TOutput>, TError>,
   options: ToAiSdkToolOptions<TInput>
 ): AiSdkTool<TInput, AiSdkToolOutput<TOutput>> {
-  return aiSdkTool<TInput, AiSdkToolOutput<TOutput>>({
+  return aiSdkTool<TInput, AiSdkToolOutput<TOutput>, ToolExecutionContext>({
     description: definition.description,
     inputExamples: definition.inputExamples,
     inputSchema: definition.inputSchema,
@@ -45,7 +45,10 @@ export function toAiSdkTool<TInput, TOutput, TError = never>(
     strict: definition.strict,
     title: definition.title,
     toModelOutput: definition.toModelOutput,
-    execute: async (input: TInput, executionOptions: ToolExecutionOptions) => {
+    execute: async (
+      input: TInput,
+      executionOptions: ToolExecutionOptions<ToolExecutionContext>
+    ) => {
       const context = await options.getExecutionContext(input, executionOptions)
 
       return await Effect.runPromise(

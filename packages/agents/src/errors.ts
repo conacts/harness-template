@@ -1,0 +1,217 @@
+import { Schema } from "effect"
+
+export class AgentsRepositoryError extends Schema.TaggedErrorClass<AgentsRepositoryError>()(
+  "AgentsRepositoryError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Agents repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class AgentsInputError extends Schema.TaggedErrorClass<AgentsInputError>()(
+  "AgentsInputError",
+  {
+    field: Schema.String,
+    message: Schema.String,
+  }
+) {}
+
+export class AgentsNotFoundError extends Schema.TaggedErrorClass<AgentsNotFoundError>()(
+  "AgentsNotFoundError",
+  {
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly resourceId: string; readonly resourceType: string }) {
+    super({
+      ...args,
+      message: `Agent ${args.resourceType} was not found: ${args.resourceId}.`,
+    })
+  }
+}
+
+export class AgentsScopeMismatchError extends Schema.TaggedErrorClass<AgentsScopeMismatchError>()(
+  "AgentsScopeMismatchError",
+  {
+    actualOrganizationId: Schema.NullOr(Schema.String),
+    actualWorkspaceId: Schema.NullOr(Schema.String),
+    expectedOrganizationId: Schema.String,
+    expectedWorkspaceId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly actualOrganizationId?: string | null
+    readonly actualWorkspaceId?: string | null
+    readonly expectedOrganizationId: string
+    readonly expectedWorkspaceId?: string | null
+    readonly resourceId: string
+    readonly resourceType: string
+  }) {
+    super({
+      actualOrganizationId: args.actualOrganizationId ?? null,
+      actualWorkspaceId: args.actualWorkspaceId ?? null,
+      expectedOrganizationId: args.expectedOrganizationId,
+      expectedWorkspaceId: args.expectedWorkspaceId ?? null,
+      message: `Agent ${args.resourceType} is outside the requested organization or workspace scope.`,
+      resourceId: args.resourceId,
+      resourceType: args.resourceType,
+    })
+  }
+}
+
+export class AgentsLinkMismatchError extends Schema.TaggedErrorClass<AgentsLinkMismatchError>()(
+  "AgentsLinkMismatchError",
+  {
+    leftResourceId: Schema.String,
+    leftResourceType: Schema.String,
+    message: Schema.String,
+    rightResourceId: Schema.String,
+    rightResourceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly leftResourceId: string
+    readonly leftResourceType: string
+    readonly rightResourceId: string
+    readonly rightResourceType: string
+  }) {
+    super({
+      ...args,
+      message: `Agent ${args.leftResourceType} ${args.leftResourceId} does not belong to ${args.rightResourceType} ${args.rightResourceId}.`,
+    })
+  }
+}
+
+export class AgentsStateError extends Schema.TaggedErrorClass<AgentsStateError>()(
+  "AgentsStateError",
+  {
+    action: Schema.String,
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+    status: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly action: string
+    readonly resourceId: string
+    readonly resourceType: string
+    readonly status: string
+  }) {
+    super({
+      ...args,
+      message: `Cannot ${args.action} ${args.resourceType} ${args.resourceId} while status is ${args.status}.`,
+    })
+  }
+}
+
+export class AgentsAuditRecordError extends Schema.TaggedErrorClass<AgentsAuditRecordError>()(
+  "AgentsAuditRecordError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      cause: args.cause,
+      message: "Agent audit recording failed.",
+    })
+  }
+}
+
+export class AgentsToolRegistryError extends Schema.TaggedErrorClass<AgentsToolRegistryError>()(
+  "AgentsToolRegistryError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+    toolId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly toolId: string
+  }) {
+    super({
+      ...args,
+      message: `Agent tool registry operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class AgentsToolPermissionError extends Schema.TaggedErrorClass<AgentsToolPermissionError>()(
+  "AgentsToolPermissionError",
+  {
+    message: Schema.String,
+    missingPermissions: Schema.Array(Schema.String),
+    toolId: Schema.String,
+  }
+) {
+  constructor(args: { readonly missingPermissions: readonly string[]; readonly toolId: string }) {
+    super({
+      ...args,
+      message: `Agent run is missing permissions required by tool ${args.toolId}.`,
+    })
+  }
+}
+
+export class AgentsToolApprovalRequiredError extends Schema.TaggedErrorClass<AgentsToolApprovalRequiredError>()(
+  "AgentsToolApprovalRequiredError",
+  {
+    message: Schema.String,
+    status: Schema.String,
+    toolId: Schema.String,
+  }
+) {
+  constructor(args: { readonly status: string; readonly toolId: string }) {
+    super({
+      ...args,
+      message: `Tool ${args.toolId} requires approval before it can reach status ${args.status}.`,
+    })
+  }
+}
+
+export class AgentsSdkAdapterError extends Schema.TaggedErrorClass<AgentsSdkAdapterError>()(
+  "AgentsSdkAdapterError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Agent AI SDK adapter operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export type AgentsSdkError = AgentsSdkAdapterError
+
+export type AgentsServiceError =
+  | AgentsAuditRecordError
+  | AgentsInputError
+  | AgentsLinkMismatchError
+  | AgentsNotFoundError
+  | AgentsRepositoryError
+  | AgentsScopeMismatchError
+  | AgentsStateError
+  | AgentsToolApprovalRequiredError
+  | AgentsToolPermissionError
+  | AgentsToolRegistryError

@@ -1,6 +1,6 @@
 # Streaming And Rendering
 
-The template should follow the AI SDK v6 message model for browser chat. The
+The template should follow the AI SDK message model for browser chat. The
 durable payload is a UI message, not a rendered React component.
 
 ## UIMessage Parts
@@ -78,6 +78,12 @@ If streaming fails before completion, record the stream failure and leave the
 conversation without a partial committed assistant message. Product UX may show
 failed stream state, but durable transcript history should stay clean.
 
+Approval-required agent tools are also stream state until resolved. The AI SDK
+emits `tool-approval-request` parts for UI approval, and the server resumes the
+same agent loop with a `tool-approval-response` tool message. The durable agent
+ledger links both sides through `toolCallId`; the committed chat transcript
+should still wait for the final assistant message.
+
 ## Server Shape
 
 The server route that powers browser chat should use the AI SDK UI message
@@ -89,7 +95,7 @@ Useful AI SDK primitives:
 - `convertToModelMessages` to convert UI messages before model execution.
 - `createUIMessageStream` for custom UI message streams.
 - `toUIMessageStreamResponse` for chat UIs using `useChat`.
-- `createAgentUIStreamResponse` when a `ToolLoopAgent` owns the response.
+- AI SDK agent stream helpers when a `WorkflowAgent` owns the response.
 
 Non-browser clients may use text streams or JSON responses, but browser chat
 should preserve UI message parts.

@@ -1,6 +1,15 @@
 import { relations } from "drizzle-orm"
 
 import { account } from "./accounts.js"
+import {
+  agentApprovalRequest,
+  agentArtifact,
+  agentPermissionSnapshot,
+  agentProfile,
+  agentRun,
+  agentRunStep,
+  agentToolInvocation,
+} from "./agents.js"
 import { aiGeneration } from "./ai-generations.js"
 import { auditEvent } from "./audit-events.js"
 import {
@@ -28,6 +37,7 @@ import { user } from "./users.js"
 
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
+  agentApprovalsResolved: many(agentApprovalRequest),
   aiGenerationsCreated: many(aiGeneration),
   conversationsOwned: many(conversation),
   conversationParticipants: many(conversationParticipant),
@@ -60,6 +70,13 @@ export const sessionRelations = relations(session, ({ one }) => ({
 }))
 
 export const organizationRelations = relations(organization, ({ many }) => ({
+  agentApprovalRequests: many(agentApprovalRequest),
+  agentArtifacts: many(agentArtifact),
+  agentPermissionSnapshots: many(agentPermissionSnapshot),
+  agentProfiles: many(agentProfile),
+  agentRuns: many(agentRun),
+  agentRunSteps: many(agentRunStep),
+  agentToolInvocations: many(agentToolInvocation),
   aiGenerations: many(aiGeneration),
   auditEvents: many(auditEvent),
   conversationMessageAttachments: many(conversationMessageAttachment),
@@ -103,6 +120,12 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
 }))
 
 export const workspaceRelations = relations(workspace, ({ many, one }) => ({
+  agentApprovalRequests: many(agentApprovalRequest),
+  agentArtifacts: many(agentArtifact),
+  agentPermissionSnapshots: many(agentPermissionSnapshot),
+  agentRuns: many(agentRun),
+  agentRunSteps: many(agentRunStep),
+  agentToolInvocations: many(agentToolInvocation),
   aiGenerations: many(aiGeneration),
   conversationMessageAttachments: many(conversationMessageAttachment),
   conversationMessageCitations: many(conversationMessageCitation),
@@ -117,6 +140,8 @@ export const workspaceRelations = relations(workspace, ({ many, one }) => ({
 }))
 
 export const aiGenerationRelations = relations(aiGeneration, ({ many, one }) => ({
+  agentRunSteps: many(agentRunStep),
+  agentToolInvocations: many(agentToolInvocation),
   conversationMessages: many(conversationMessage),
   conversationStreams: many(conversationStream),
   createdByUser: one(user, {
@@ -134,6 +159,7 @@ export const aiGenerationRelations = relations(aiGeneration, ({ many, one }) => 
 }))
 
 export const documentRelations = relations(document, ({ many, one }) => ({
+  agentArtifacts: many(agentArtifact),
   chunks: many(documentChunk),
   conversationMessageCitations: many(conversationMessageCitation),
   createdByUser: one(user, {
@@ -225,6 +251,7 @@ export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many
 }))
 
 export const storageObjectRelations = relations(storageObject, ({ many, one }) => ({
+  agentArtifacts: many(agentArtifact),
   conversationMessageAttachments: many(conversationMessageAttachment),
   createdByUser: one(user, {
     fields: [storageObject.createdByUserId],
@@ -244,6 +271,7 @@ export const auditEventRelations = relations(auditEvent, ({ one }) => ({
 }))
 
 export const conversationRelations = relations(conversation, ({ many, one }) => ({
+  agentRuns: many(agentRun),
   attachments: many(conversationMessageAttachment),
   citations: many(conversationMessageCitation),
   forkedFromConversation: one(conversation, {
@@ -291,6 +319,8 @@ export const conversationParticipantRelations = relations(conversationParticipan
 }))
 
 export const conversationMessageRelations = relations(conversationMessage, ({ many, one }) => ({
+  agentArtifacts: many(agentArtifact),
+  triggeredAgentRuns: many(agentRun),
   aiGeneration: one(aiGeneration, {
     fields: [conversationMessage.aiGenerationId],
     references: [aiGeneration.id],
@@ -372,7 +402,8 @@ export const conversationMessageCitationRelations = relations(
   })
 )
 
-export const conversationStreamRelations = relations(conversationStream, ({ one }) => ({
+export const conversationStreamRelations = relations(conversationStream, ({ many, one }) => ({
+  agentRuns: many(agentRun),
   aiGeneration: one(aiGeneration, {
     fields: [conversationStream.aiGenerationId],
     references: [aiGeneration.id],
@@ -391,6 +422,160 @@ export const conversationStreamRelations = relations(conversationStream, ({ one 
   }),
   workspace: one(workspace, {
     fields: [conversationStream.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentProfileRelations = relations(agentProfile, ({ many, one }) => ({
+  organization: one(organization, {
+    fields: [agentProfile.organizationId],
+    references: [organization.id],
+  }),
+  runs: many(agentRun),
+}))
+
+export const agentRunRelations = relations(agentRun, ({ many, one }) => ({
+  agentProfile: one(agentProfile, {
+    fields: [agentRun.agentProfileId],
+    references: [agentProfile.id],
+  }),
+  approvals: many(agentApprovalRequest),
+  artifacts: many(agentArtifact),
+  conversation: one(conversation, {
+    fields: [agentRun.conversationId],
+    references: [conversation.id],
+  }),
+  conversationStream: one(conversationStream, {
+    fields: [agentRun.conversationStreamId],
+    references: [conversationStream.id],
+  }),
+  organization: one(organization, {
+    fields: [agentRun.organizationId],
+    references: [organization.id],
+  }),
+  permissionSnapshots: many(agentPermissionSnapshot),
+  steps: many(agentRunStep),
+  toolInvocations: many(agentToolInvocation),
+  triggerMessage: one(conversationMessage, {
+    fields: [agentRun.triggerMessageId],
+    references: [conversationMessage.id],
+  }),
+  workspace: one(workspace, {
+    fields: [agentRun.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentPermissionSnapshotRelations = relations(agentPermissionSnapshot, ({ one }) => ({
+  agentRun: one(agentRun, {
+    fields: [agentPermissionSnapshot.agentRunId],
+    references: [agentRun.id],
+  }),
+  organization: one(organization, {
+    fields: [agentPermissionSnapshot.organizationId],
+    references: [organization.id],
+  }),
+  workspace: one(workspace, {
+    fields: [agentPermissionSnapshot.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentToolInvocationRelations = relations(agentToolInvocation, ({ many, one }) => ({
+  agentRun: one(agentRun, {
+    fields: [agentToolInvocation.agentRunId],
+    references: [agentRun.id],
+  }),
+  aiGeneration: one(aiGeneration, {
+    fields: [agentToolInvocation.aiGenerationId],
+    references: [aiGeneration.id],
+  }),
+  approvalRequests: many(agentApprovalRequest),
+  organization: one(organization, {
+    fields: [agentToolInvocation.organizationId],
+    references: [organization.id],
+  }),
+  steps: many(agentRunStep),
+  workspace: one(workspace, {
+    fields: [agentToolInvocation.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentApprovalRequestRelations = relations(agentApprovalRequest, ({ many, one }) => ({
+  agentRun: one(agentRun, {
+    fields: [agentApprovalRequest.agentRunId],
+    references: [agentRun.id],
+  }),
+  organization: one(organization, {
+    fields: [agentApprovalRequest.organizationId],
+    references: [organization.id],
+  }),
+  resolvedByUser: one(user, {
+    fields: [agentApprovalRequest.resolvedByUserId],
+    references: [user.id],
+  }),
+  steps: many(agentRunStep),
+  toolInvocation: one(agentToolInvocation, {
+    fields: [agentApprovalRequest.toolInvocationId],
+    references: [agentToolInvocation.id],
+  }),
+  workspace: one(workspace, {
+    fields: [agentApprovalRequest.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentRunStepRelations = relations(agentRunStep, ({ one }) => ({
+  agentRun: one(agentRun, {
+    fields: [agentRunStep.agentRunId],
+    references: [agentRun.id],
+  }),
+  aiGeneration: one(aiGeneration, {
+    fields: [agentRunStep.aiGenerationId],
+    references: [aiGeneration.id],
+  }),
+  approvalRequest: one(agentApprovalRequest, {
+    fields: [agentRunStep.approvalRequestId],
+    references: [agentApprovalRequest.id],
+  }),
+  organization: one(organization, {
+    fields: [agentRunStep.organizationId],
+    references: [organization.id],
+  }),
+  toolInvocation: one(agentToolInvocation, {
+    fields: [agentRunStep.toolInvocationId],
+    references: [agentToolInvocation.id],
+  }),
+  workspace: one(workspace, {
+    fields: [agentRunStep.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const agentArtifactRelations = relations(agentArtifact, ({ one }) => ({
+  agentRun: one(agentRun, {
+    fields: [agentArtifact.agentRunId],
+    references: [agentRun.id],
+  }),
+  conversationMessage: one(conversationMessage, {
+    fields: [agentArtifact.conversationMessageId],
+    references: [conversationMessage.id],
+  }),
+  document: one(document, {
+    fields: [agentArtifact.documentId],
+    references: [document.id],
+  }),
+  organization: one(organization, {
+    fields: [agentArtifact.organizationId],
+    references: [organization.id],
+  }),
+  storageObject: one(storageObject, {
+    fields: [agentArtifact.storageObjectId],
+    references: [storageObject.id],
+  }),
+  workspace: one(workspace, {
+    fields: [agentArtifact.workspaceId],
     references: [workspace.id],
   }),
 }))

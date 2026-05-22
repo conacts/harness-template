@@ -1,0 +1,790 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { createToolsService, type RegisteredTool } from "@repo/tools"
+
+import type { AgentOrganizationContext } from "./agents.js"
+import {
+  AgentsAuditRecordError,
+  AgentsInputError,
+  AgentsLinkMismatchError,
+  AgentsScopeMismatchError,
+  AgentsStateError,
+  AgentsToolApprovalRequiredError,
+  AgentsToolPermissionError,
+} from "./errors.js"
+import { createAgentsService } from "./service.js"
+import { createMemoryAgentsRepository } from "./testing/repository.js"
+
+const testDate = new Date("2026-01-01T00:00:00.000Z")
+
+const testContext = {
+  actor: {
+    id: "user_1",
+    type: "user",
+  },
+  correlationId: "corr_1",
+  organizationId: "org_1",
+  requestId: "req_1",
+  workspaceId: "workspace_1",
+} satisfies AgentOrganizationContext
+
+describe("createAgentsService", () => {
+  it.effect("returns a health result for the package", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* service.checkHealthEffect()
+
+      assert.deepStrictEqual(result, {
+        ok: true,
+        packageName: "@repo/agents",
+      })
+    })
+  )
+
+  it.effect("creates profiles and starts runs with permission snapshots", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const profile = yield* service.createAgentProfileEffect(testContext, {
+        defaultModelProfile: "fast",
+        description: "General assistant.",
+        name: "General Agent",
+        slug: "general",
+      })
+      const result = yield* service.startAgentRunEffect(testContext, {
+        agentProfileId: profile.id,
+        allowedToolIds: ["weather.lookup"],
+        budgetJson: { maxSteps: 3 },
+        objective: "Answer the weather question.",
+        origin: "chat",
+        permissions: ["weather:read"],
+      })
+
+      assert.strictEqual(profile.organizationId, "org_1")
+      assert.strictEqual(result.run.status, "running")
+      assert.strictEqual(result.run.modelProfile, "fast")
+      assert.strictEqual(result.run.initiatingActorId, "user_1")
+      assert.strictEqual(result.run.requestId, "req_1")
+      assert.deepStrictEqual(result.run.allowedToolIdsJson, ["weather.lookup"])
+      assert.deepStrictEqual(result.permissionSnapshot.permissionsJson, ["weather:read"])
+      assert.deepStrictEqual(result.permissionSnapshot.allowedToolIdsJson, ["weather.lookup"])
+      assert.strictEqual(repository.listPermissionSnapshots().length, 1)
+    })
+  )
+
+  it.effect("records required audit events for ledger lifecycle transitions", () =>
+    Effect.gen(function* () {
+      const { audit, service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "pending",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const approval = yield* service.requestAgentApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        reason: "The tool needs human approval.",
+        toolInvocationId: tool.id,
+      })
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: approval.id,
+        status: "approved",
+      })
+      yield* service.completeAgentRunEffect(testContext, {
+        agentRunId: result.run.id,
+      })
+
+      const events = yield* audit.listAuditEventsEffect({
+        limit: 20,
+        organizationId: testContext.organizationId,
+      })
+      const actions = events.map((event) => event.action)
+
+      assert.isTrue(actions.includes("agent.run.started"))
+      assert.isTrue(actions.includes("agent.tool.invoked"))
+      assert.isTrue(actions.includes("agent.approval.requested"))
+      assert.isTrue(actions.includes("agent.approval.resolved"))
+      assert.isTrue(actions.includes("agent.run.completed"))
+      assert.isTrue(
+        events.some(
+          (event) =>
+            event.action === "agent.run.started" &&
+            event.resourceId === result.run.id &&
+            event.actorType === "user" &&
+            event.requestId === testContext.requestId
+        )
+      )
+    })
+  )
+
+  it.effect("fails loudly when required audit writes fail", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService({}, createFailingAuditService())
+      const error = yield* Effect.flip(
+        service.startAgentRunEffect(testContext, {
+          modelProfile: "fast",
+          objective: "Run without audit persistence.",
+          origin: "api",
+        })
+      )
+
+      assert.instanceOf(error, AgentsAuditRecordError)
+      assert.strictEqual(repository.listRuns().length, 1)
+    })
+  )
+
+  it.effect("adopts conversation scope from trigger messages", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService({
+        conversationMessages: [
+          {
+            conversationId: "conversation_1",
+            id: "message_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          },
+        ],
+        conversations: [
+          {
+            id: "conversation_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          },
+        ],
+      })
+      const result = yield* service.startAgentRunEffect(testContext, {
+        modelProfile: "fast",
+        objective: "Answer a chat request.",
+        origin: "chat",
+        triggerMessageId: "message_1",
+      })
+
+      assert.strictEqual(result.run.conversationId, "conversation_1")
+      assert.strictEqual(result.run.triggerMessageId, "message_1")
+      assert.strictEqual(result.run.workspaceId, "workspace_1")
+    })
+  )
+
+  it.effect("rejects conversation links outside the organization", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService({
+        conversations: [
+          {
+            id: "conversation_1",
+            organizationId: "org_other",
+            workspaceId: "workspace_1",
+          },
+        ],
+      })
+      const error = yield* Effect.flip(
+        service.startAgentRunEffect(testContext, {
+          conversationId: "conversation_1",
+          modelProfile: "fast",
+          objective: "Cross tenant run.",
+          origin: "chat",
+        })
+      )
+
+      assert.instanceOf(error, AgentsScopeMismatchError)
+    })
+  )
+
+  it.effect("records run steps and tool invocations for active runs", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        outputHash: "sha256:output",
+        redactedOutputJson: { summary: "sunny" },
+        status: "completed",
+        toolId: "weather.lookup",
+      })
+      const step = yield* service.recordAgentStepEffect(testContext, {
+        agentRunId: result.run.id,
+        kind: "tool_result",
+        sequence: 0,
+        status: "completed",
+        title: "Looked up weather",
+        toolInvocationId: tool.id,
+      })
+
+      assert.strictEqual(tool.status, "completed")
+      assert.strictEqual(tool.completedAt?.toISOString(), testDate.toISOString())
+      assert.strictEqual(tool.toolName, "weather_lookup")
+      assert.strictEqual(step.toolInvocationId, tool.id)
+      assert.strictEqual(step.status, "completed")
+    })
+  )
+
+  it.effect("rejects provided tool names that do not match the descriptor", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          status: "running",
+          toolId: "weather.lookup",
+          toolName: "wrong_name",
+        })
+      )
+
+      assert.instanceOf(error, AgentsInputError)
+    })
+  )
+
+  it.effect("rejects tool invocations outside the allowed tool snapshot", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          status: "running",
+          toolId: "billing.charge",
+          toolName: "billing_charge",
+        })
+      )
+
+      assert.instanceOf(error, AgentsInputError)
+    })
+  )
+
+  it.effect("rejects tool invocations missing descriptor permissions", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["weather.lookup"],
+        modelProfile: "fast",
+        objective: "Run without delegated weather permissions.",
+        origin: "chat",
+        permissions: [],
+      })
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          status: "running",
+          toolId: "weather.lookup",
+          toolName: "weather_lookup",
+        })
+      )
+
+      assert.instanceOf(error, AgentsToolPermissionError)
+      assert.deepStrictEqual(error.missingPermissions, ["weather:read"])
+    })
+  )
+
+  it.effect("enforces descriptor approval requirements before terminal tool states", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge"],
+        modelProfile: "fast",
+        objective: "Charge a customer.",
+        origin: "chat",
+        permissions: ["billing:charge"],
+      })
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          status: "completed",
+          toolId: "billing.charge",
+          toolName: "billing_charge",
+        })
+      )
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        toolId: "billing.charge",
+      })
+
+      assert.instanceOf(error, AgentsToolApprovalRequiredError)
+      assert.strictEqual(tool.approvalRequired, true)
+      assert.strictEqual(tool.status, "waiting_for_approval")
+    })
+  )
+
+  it.effect("rejects inconsistent approval metadata", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          approvalRequired: false,
+          status: "waiting_for_approval",
+          toolId: "weather.lookup",
+          toolName: "weather_lookup",
+        })
+      )
+
+      assert.instanceOf(error, AgentsInputError)
+    })
+  )
+
+  it.effect("hashes tool inputs and outputs without storing raw values", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        input: {
+          city: "Austin",
+          token: "sk_test_secret",
+        },
+        output: {
+          forecast: "sunny",
+        },
+        status: "completed",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+
+      assert.match(tool.inputHash ?? "", /^sha256:[a-f0-9]{64}$/)
+      assert.match(tool.outputHash ?? "", /^sha256:[a-f0-9]{64}$/)
+      assert.strictEqual(tool.redactedInputJson, null)
+      assert.strictEqual(tool.redactedOutputJson, null)
+    })
+  )
+
+  it.effect("sanitizes tool error summaries before they enter the ledger", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        error: new Error("Provider rejected sk_test_secret with Bearer abc123"),
+        status: "failed",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+
+      assert.strictEqual(
+        tool.errorMessage,
+        "Error: Provider rejected [redacted] with Bearer [redacted]"
+      )
+    })
+  )
+
+  it.effect("requests and resolves approvals while updating run and tool state", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "pending",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const approval = yield* service.requestAgentApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        reason: "The tool needs human approval.",
+        toolInvocationId: tool.id,
+      })
+      const waitingRun = repository.listRuns().find((record) => record.id === result.run.id)
+      const waitingTool = repository.listToolInvocations().find((record) => record.id === tool.id)
+
+      assert.strictEqual(approval.status, "pending")
+      assert.strictEqual(waitingRun?.status, "waiting_for_approval")
+      assert.strictEqual(waitingTool?.status, "waiting_for_approval")
+      assert.strictEqual(waitingTool?.approvalRequired, true)
+
+      const resolved = yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: approval.id,
+        resolvedByUserId: "user_2",
+        status: "approved",
+      })
+      const runningRun = repository.listRuns().find((record) => record.id === result.run.id)
+      const runningTool = repository.listToolInvocations().find((record) => record.id === tool.id)
+
+      assert.strictEqual(resolved.status, "approved")
+      assert.strictEqual(runningRun?.status, "running")
+      assert.strictEqual(runningTool?.status, "running")
+      assert.strictEqual(runningTool?.startedAt?.toISOString(), testDate.toISOString())
+    })
+  )
+
+  it.effect("requests tool approvals by durable tool call id idempotently", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge"],
+        modelProfile: "fast",
+        objective: "Charge a customer.",
+        origin: "chat",
+        permissions: ["billing:charge"],
+      })
+      const first = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 100 },
+        reason: "Billing changes require approval.",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+      const second = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 100 },
+        reason: "Billing changes require approval.",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+
+      assert.strictEqual(first.toolInvocation.id, second.toolInvocation.id)
+      assert.strictEqual(first.approval.id, second.approval.id)
+      assert.strictEqual(repository.listToolInvocations().length, 1)
+      assert.strictEqual(repository.listApprovalRequests().length, 1)
+      assert.strictEqual(first.toolInvocation.toolCallId, "tool_call_approval_1")
+      assert.strictEqual(first.toolInvocation.status, "waiting_for_approval")
+    })
+  )
+
+  it.effect("allows approved tool calls to resume and complete by tool call id", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge"],
+        modelProfile: "fast",
+        objective: "Charge a customer.",
+        origin: "chat",
+        permissions: ["billing:charge"],
+      })
+      const requested = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 100 },
+        reason: "Billing changes require approval.",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const completed = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        completedAt: testDate,
+        output: { charged: true },
+        status: "completed",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+
+      assert.strictEqual(completed.id, requested.toolInvocation.id)
+      assert.strictEqual(completed.status, "completed")
+      assert.strictEqual(repository.listToolInvocations().length, 1)
+      assert.strictEqual(completed.outputHash?.startsWith("sha256:"), true)
+    })
+  )
+
+  it.effect("rejects completing tool calls while approval is still pending", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge"],
+        modelProfile: "fast",
+        objective: "Charge a customer.",
+        origin: "chat",
+        permissions: ["billing:charge"],
+      })
+
+      yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 100 },
+        reason: "Billing changes require approval.",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+
+      const error = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: result.run.id,
+          output: { charged: true },
+          status: "completed",
+          toolCallId: "tool_call_approval_1",
+          toolId: "billing.charge",
+          toolName: "billing_charge",
+        })
+      )
+
+      assert.instanceOf(error, AgentsStateError)
+    })
+  )
+
+  it.effect("marks linked tool invocations denied when approvals are denied", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "pending",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const approval = yield* service.requestAgentApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        reason: "The tool needs human approval.",
+        toolInvocationId: tool.id,
+      })
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: approval.id,
+        status: "denied",
+      })
+
+      const deniedTool = repository.listToolInvocations().find((record) => record.id === tool.id)
+
+      assert.strictEqual(deniedTool?.status, "denied")
+      assert.strictEqual(deniedTool?.deniedAt?.toISOString(), testDate.toISOString())
+    })
+  )
+
+  it.effect("rejects approval requests for terminal tool invocations", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const tool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "completed",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const error = yield* Effect.flip(
+        service.requestAgentApprovalEffect(testContext, {
+          agentRunId: result.run.id,
+          reason: "This should not be allowed.",
+          toolInvocationId: tool.id,
+        })
+      )
+
+      assert.instanceOf(error, AgentsStateError)
+    })
+  )
+
+  it.effect("records artifacts and enforces conversation message linkage", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService({
+        conversationMessages: [
+          {
+            conversationId: "conversation_1",
+            id: "message_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          },
+          {
+            conversationId: "conversation_other",
+            id: "message_other",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          },
+        ],
+        conversations: [
+          {
+            id: "conversation_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          },
+        ],
+      })
+      const result = yield* service.startAgentRunEffect(testContext, {
+        conversationId: "conversation_1",
+        modelProfile: "fast",
+        objective: "Create an artifact.",
+        origin: "chat",
+      })
+      const artifact = yield* service.recordAgentArtifactEffect(testContext, {
+        agentRunId: result.run.id,
+        artifactType: "markdown",
+        conversationMessageId: "message_1",
+        resourceId: "document_1",
+        resourceType: "document",
+      })
+      const error = yield* Effect.flip(
+        service.recordAgentArtifactEffect(testContext, {
+          agentRunId: result.run.id,
+          artifactType: "markdown",
+          conversationMessageId: "message_other",
+          resourceId: "document_2",
+          resourceType: "document",
+        })
+      )
+
+      assert.strictEqual(artifact.conversationMessageId, "message_1")
+      assert.instanceOf(error, AgentsLinkMismatchError)
+    })
+  )
+
+  it.effect("completes, fails, and cancels active runs", () =>
+    Effect.gen(function* () {
+      const completed = createTestService()
+      const completedRun = yield* startBasicRunEffect(completed.service)
+      const completedRecord = yield* completed.service.completeAgentRunEffect(testContext, {
+        agentRunId: completedRun.run.id,
+      })
+
+      const failed = createTestService()
+      const failedRun = yield* startBasicRunEffect(failed.service)
+      const failedRecord = yield* failed.service.failAgentRunEffect(testContext, {
+        agentRunId: failedRun.run.id,
+        errorCode: "provider_error",
+        errorMessage: "Provider failed.",
+      })
+
+      const canceled = createTestService()
+      const canceledRun = yield* startBasicRunEffect(canceled.service)
+      const canceledRecord = yield* canceled.service.cancelAgentRunEffect(testContext, {
+        agentRunId: canceledRun.run.id,
+      })
+
+      assert.strictEqual(completedRecord.status, "completed")
+      assert.strictEqual(completedRecord.completedAt?.toISOString(), testDate.toISOString())
+      assert.strictEqual(failedRecord.status, "failed")
+      assert.strictEqual(failedRecord.errorMessage, "Provider failed.")
+      assert.strictEqual(canceledRecord.status, "canceled")
+      assert.strictEqual(canceledRecord.canceledAt?.toISOString(), testDate.toISOString())
+    })
+  )
+
+  it.effect("rejects mutations after a run reaches a terminal state", () =>
+    Effect.gen(function* () {
+      const { service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+
+      yield* service.completeAgentRunEffect(testContext, {
+        agentRunId: result.run.id,
+      })
+
+      const error = yield* Effect.flip(
+        service.recordAgentStepEffect(testContext, {
+          agentRunId: result.run.id,
+          kind: "system",
+          sequence: 1,
+          status: "completed",
+          title: "Too late",
+        })
+      )
+
+      assert.instanceOf(error, AgentsStateError)
+    })
+  )
+})
+
+type TestServiceOptions = Parameters<typeof createMemoryAgentsRepository>[0]
+
+function createTestService(
+  options: TestServiceOptions = {},
+  audit: AuditService = createTestAuditService()
+) {
+  const repository = createMemoryAgentsRepository({
+    now: () => testDate,
+    ...options,
+  })
+  const service = createAgentsService({
+    createApprovalRequestId: createSequenceIdFactory("agent_approval"),
+    createArtifactId: createSequenceIdFactory("agent_artifact"),
+    createPermissionSnapshotId: createSequenceIdFactory("agent_perm"),
+    createProfileId: createSequenceIdFactory("agent_profile"),
+    createRunId: createSequenceIdFactory("agent_run"),
+    createStepId: createSequenceIdFactory("agent_step"),
+    createToolInvocationId: createSequenceIdFactory("agent_tool"),
+    audit,
+    getRepository: () => repository,
+    now: () => testDate,
+    tools: createToolsService({ tools: createTestTools() }),
+  })
+
+  return {
+    audit,
+    repository,
+    service,
+  }
+}
+
+function createTestAuditService(): AuditService {
+  const repository = createMemoryAuditEventRepository({
+    now: () => testDate,
+  })
+
+  return createAuditService({
+    createId: createSequenceIdFactory("audit"),
+    getRepository: () => repository,
+    now: () => testDate,
+  })
+}
+
+function createFailingAuditService(): AuditService {
+  const fail = () =>
+    Effect.fail(
+      new AuditInputError({
+        field: "organizationId",
+        message: "Audit write failed.",
+      })
+    )
+
+  return {
+    checkHealthEffect: () =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/audit",
+      }),
+    getResourceTimelineEffect: fail,
+    listAuditEventsEffect: fail,
+    recordAuditEventEffect: fail,
+  } satisfies AuditService
+}
+
+function startBasicRunEffect(service: ReturnType<typeof createAgentsService>) {
+  return service.startAgentRunEffect(testContext, {
+    allowedToolIds: ["weather.lookup"],
+    modelProfile: "fast",
+    objective: "Run a deterministic agent step.",
+    origin: "chat",
+    permissions: ["weather:read"],
+  })
+}
+
+function createTestTools(): readonly RegisteredTool[] {
+  return [
+    {
+      descriptor: {
+        description: "Look up weather.",
+        id: "weather.lookup",
+        needsApproval: false,
+        requiredPermissions: [{ resource: "weather", permissions: ["read"] }],
+        strict: true,
+        toolName: "weather_lookup",
+      },
+      executeEffect: () => Effect.succeed({ forecast: "sunny" }),
+    },
+    {
+      descriptor: {
+        description: "Charge a customer.",
+        id: "billing.charge",
+        needsApproval: true,
+        requiredPermissions: [{ resource: "billing", permissions: ["charge"] }],
+        strict: true,
+        toolName: "billing_charge",
+      },
+      executeEffect: () => Effect.succeed({ charged: true }),
+    },
+  ]
+}
+
+function createSequenceIdFactory(prefix: string) {
+  let sequence = 0
+
+  return () => {
+    sequence += 1
+
+    return `${prefix}_${sequence}`
+  }
+}

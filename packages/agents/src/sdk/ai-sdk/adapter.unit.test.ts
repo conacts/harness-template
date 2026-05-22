@@ -1,0 +1,580 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import { z } from "zod/v4"
+
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import {
+  createRegisteredTool,
+  createToolsService,
+  defineTool,
+  type ToolDefinition,
+} from "@repo/tools"
+
+import type { AgentOrganizationContext } from "../../agents.js"
+import { AgentsSdkAdapterError } from "../../errors.js"
+import { createAgentsService } from "../../service.js"
+import { createMemoryAgentsRepository } from "../../testing/repository.js"
+import {
+  createAgentAiSdkTool,
+  createAgentToolApprovalId,
+  createAgentToolApprovalResponseMessage,
+  createAgentToolExecutionContext,
+  createAgentToolsContext,
+  createAgentWorkflowCallbacks,
+  createAgentWorkflowAgent,
+  createAgentWorkflowRuntimeContext,
+  toAgentModelMessages,
+} from "./index.js"
+
+const testContext = {
+  actor: {
+    id: "user_1",
+    type: "user",
+  },
+  correlationId: "corr_1",
+  organizationId: "org_1",
+  requestId: "req_1",
+  workspaceId: "workspace_1",
+} satisfies AgentOrganizationContext
+
+class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()(
+  "TestToolDomainError",
+  {
+    message: Schema.String,
+  }
+) {
+  constructor() {
+    super({ message: "The test tool failed." })
+  }
+}
+
+describe("AI SDK v7 agents adapter", () => {
+  it.effect("builds serializable runtime and per-tool contexts", () =>
+    Effect.gen(function* () {
+      const { run } = yield* createStartedRunEffect(createWeatherTool())
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const toolsContext = createAgentToolsContext({
+        runtimeContext,
+        tools: [{ id: "weather.lookup", toolName: "weather_lookup" }],
+      })
+      const toolContext = toolsContext.weather_lookup
+
+      assert.ok(toolContext)
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(runtimeContext)), runtimeContext)
+      assert.strictEqual(runtimeContext.agentRunId, run.id)
+      assert.strictEqual(runtimeContext.conversationId, null)
+      assert.strictEqual(toolContext.toolId, "weather.lookup")
+      assert.deepStrictEqual(createAgentToolExecutionContext(toolContext), {
+        actor: testContext.actor,
+        agentRunId: run.id,
+        conversationId: null,
+        correlationId: "corr_1",
+        messageId: null,
+        organizationId: "org_1",
+        requestId: "req_1",
+        workspaceId: "workspace_1",
+        workflowRunId: null,
+      })
+    })
+  )
+
+  it("converts durable transcript messages into AI SDK model messages", () => {
+    assert.deepStrictEqual(
+      toAgentModelMessages([
+        {
+          content: "You are concise.",
+          role: "system",
+        },
+        {
+          content: "What is the weather?",
+          role: "user",
+        },
+      ]),
+      [
+        {
+          content: "You are concise.",
+          role: "system",
+        },
+        {
+          content: "What is the weather?",
+          role: "user",
+        },
+      ]
+    )
+  })
+
+  it.effect("executes Effect-backed tools and records completed invocations", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            { city: "Chicago" },
+            {
+              context: {
+                ...runtimeContext,
+                toolId: "weather.lookup",
+                toolName: "weather_lookup",
+              },
+              messages: [],
+              toolCallId: "tool_call_1",
+            }
+          )
+        )
+      )
+      const invocations = repository.listToolInvocations()
+
+      assert.deepStrictEqual(output, {
+        city: "Chicago",
+        forecast: "sunny",
+      })
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "completed")
+      assert.strictEqual(invocations[0]?.toolCallId, "tool_call_1")
+      assert.strictEqual(invocations[0]?.toolName, "weather_lookup")
+      assert.match(invocations[0]?.inputHash ?? "", /^sha256:/)
+      assert.match(invocations[0]?.outputHash ?? "", /^sha256:/)
+    })
+  )
+
+  it.effect("records failed tool invocations before surfacing adapter errors", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        id: "weather.lookup",
+        inputSchema: z.object({ city: z.string() }),
+        outputSchema: z.object({ city: z.string(), forecast: z.string() }),
+        requiredPermissions: [{ permissions: ["read"], resource: "weather" }],
+        executeEffect: () => Effect.fail(new TestToolDomainError()),
+      })
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            Promise.resolve(
+              execute(
+                { city: "Chicago" },
+                {
+                  context: {
+                    ...runtimeContext,
+                    toolId: "weather.lookup",
+                    toolName: "weather_lookup",
+                  },
+                  messages: [],
+                  toolCallId: "tool_call_1",
+                }
+              )
+            ),
+          catch: (cause) => cause,
+        })
+      )
+      const invocations = repository.listToolInvocations()
+
+      assert.instanceOf(error, AgentsSdkAdapterError)
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "failed")
+      assert.strictEqual(invocations[0]?.toolCallId, "tool_call_1")
+      assert.match(invocations[0]?.errorMessage ?? "", /test tool failed/i)
+    })
+  )
+
+  it.effect("records approval requests from AI SDK needsApproval before pausing", () =>
+    Effect.gen(function* () {
+      const definition = createBillingTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const needsApproval = aiTool.needsApproval
+
+      if (typeof needsApproval !== "function") {
+        assert.fail("Expected AI SDK tool approval to be dynamic.")
+      }
+
+      const approvalRequired = yield* Effect.promise(() =>
+        Promise.resolve(
+          needsApproval(
+            { amount: 100 },
+            {
+              context: {
+                ...runtimeContext,
+                toolId: "billing.charge",
+                toolName: "billing_charge",
+              },
+              messages: [],
+              toolCallId: "tool_call_approval_1",
+            }
+          )
+        )
+      )
+      const invocations = repository.listToolInvocations()
+      const approvals = repository.listApprovalRequests()
+
+      assert.strictEqual(approvalRequired, true)
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "waiting_for_approval")
+      assert.strictEqual(invocations[0]?.toolCallId, "tool_call_approval_1")
+      assert.strictEqual(approvals.length, 1)
+      assert.strictEqual(approvals[0]?.toolInvocationId, invocations[0]?.id)
+      assert.deepStrictEqual(approvals[0]?.metadataJson, {
+        aiSdkApprovalId: "approval-tool_call_approval_1",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+    })
+  )
+
+  it.effect("resumes approved AI SDK tool executions against existing tool calls", () =>
+    Effect.gen(function* () {
+      const definition = createBillingTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const needsApproval = aiTool.needsApproval
+      const execute = aiTool.execute
+
+      if (typeof needsApproval !== "function") {
+        assert.fail("Expected AI SDK tool approval to be dynamic.")
+      }
+      assert.ok(execute)
+
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          needsApproval(
+            { amount: 100 },
+            {
+              context: {
+                ...runtimeContext,
+                toolId: "billing.charge",
+                toolName: "billing_charge",
+              },
+              messages: [],
+              toolCallId: "tool_call_approval_1",
+            }
+          )
+        )
+      )
+
+      const approval = repository.listApprovalRequests()[0]
+
+      assert.ok(approval)
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: approval.id,
+        status: "approved",
+      })
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            { amount: 100 },
+            {
+              context: {
+                ...runtimeContext,
+                toolId: "billing.charge",
+                toolName: "billing_charge",
+              },
+              messages: [],
+              toolCallId: "tool_call_approval_1",
+            }
+          )
+        )
+      )
+      const invocations = repository.listToolInvocations()
+
+      assert.deepStrictEqual(output, {
+        charged: true,
+      })
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "completed")
+      assert.strictEqual(invocations[0]?.toolCallId, "tool_call_approval_1")
+    })
+  )
+
+  it("creates AI SDK approval response messages", () => {
+    assert.strictEqual(createAgentToolApprovalId("tool_call_1"), "approval-tool_call_1")
+    assert.deepStrictEqual(
+      createAgentToolApprovalResponseMessage({
+        approved: false,
+        reason: "Needs review.",
+        toolCallId: "tool_call_1",
+      }),
+      {
+        content: [
+          {
+            approvalId: "approval-tool_call_1",
+            approved: false,
+            reason: "Needs review.",
+            type: "tool-approval-response",
+          },
+        ],
+        role: "tool",
+      }
+    )
+  })
+
+  it.effect("creates a WorkflowAgent without starting provider work", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const { run, service } = yield* createStartedRunEffect(definition)
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const agent = createAgentWorkflowAgent({
+        id: "weather-agent",
+        instructions: "Answer weather questions.",
+        model: "openai/gpt-5",
+        runtimeContext,
+        tools: {
+          weather_lookup: aiTool,
+        },
+        toolsContext: {
+          weather_lookup: {
+            ...runtimeContext,
+            toolId: "weather.lookup",
+            toolName: "weather_lookup",
+          },
+        },
+      })
+
+      assert.strictEqual(agent.id, "weather-agent")
+    })
+  )
+
+  it.effect("records step callbacks as append-only ledger events", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const callbacks = createAgentWorkflowCallbacks({
+        agents: service,
+      })
+
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.experimental_onStepStart({
+            messages: [],
+            model: "openai/gpt-5",
+            runtimeContext,
+            stepNumber: 0,
+            steps: [],
+            toolsContext: {},
+          } as Parameters<typeof callbacks.experimental_onStepStart>[0])
+        )
+      )
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.onStepFinish({
+            runtimeContext,
+            stepNumber: 0,
+            toolsContext: {},
+          } as Parameters<typeof callbacks.onStepFinish>[0])
+        )
+      )
+      const steps = [...repository.listSteps()].sort(
+        (left, right) => left.sequence - right.sequence
+      )
+
+      assert.strictEqual(steps.length, 2)
+      assert.strictEqual(steps[0]?.status, "running")
+      assert.strictEqual(steps[0]?.sequence, 0)
+      assert.strictEqual(steps[1]?.status, "completed")
+      assert.strictEqual(steps[1]?.sequence, 1)
+    })
+  )
+
+  it.effect("records tool callback steps around execution", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const toolContext = {
+        ...runtimeContext,
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      }
+      const callbacks = createAgentWorkflowCallbacks<{ readonly weather_lookup: typeof aiTool }>({
+        agents: service,
+      })
+
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.onToolExecutionStart({
+            messages: [],
+            stepNumber: 0,
+            toolCall: {
+              input: { city: "Chicago" },
+              toolCallId: "tool_call_1",
+              toolName: "weather_lookup",
+              type: "tool-call",
+            },
+            toolContext,
+          })
+        )
+      )
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.onToolExecutionEnd({
+            durationMs: 12,
+            messages: [],
+            output: { city: "Chicago", forecast: "sunny" },
+            stepNumber: 0,
+            success: true,
+            toolCall: {
+              input: { city: "Chicago" },
+              toolCallId: "tool_call_1",
+              toolName: "weather_lookup",
+              type: "tool-call",
+            },
+            toolContext,
+          })
+        )
+      )
+
+      const invocations = repository.listToolInvocations()
+      const steps = [...repository.listSteps()].sort(
+        (left, right) => left.sequence - right.sequence
+      )
+
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "completed")
+      assert.strictEqual(invocations[0]?.toolCallId, "tool_call_1")
+      assert.strictEqual(steps.length, 2)
+      assert.strictEqual(steps[0]?.kind, "tool_call")
+      assert.strictEqual(steps[0]?.toolInvocationId, invocations[0]?.id)
+      assert.strictEqual(steps[1]?.kind, "tool_result")
+      assert.strictEqual(steps[1]?.status, "completed")
+      assert.strictEqual(steps[1]?.toolInvocationId, invocations[0]?.id)
+    })
+  )
+})
+
+function createWeatherTool() {
+  return defineTool({
+    id: "weather.lookup",
+    inputSchema: z.object({ city: z.string() }),
+    outputSchema: z.object({ city: z.string(), forecast: z.string() }),
+    requiredPermissions: [{ permissions: ["read"], resource: "weather" }],
+    executeEffect: ({ input }) =>
+      Effect.succeed({
+        city: input.city,
+        forecast: "sunny",
+      }),
+  })
+}
+
+function createBillingTool() {
+  return defineTool({
+    id: "billing.charge",
+    inputSchema: z.object({ amount: z.number() }),
+    needsApproval: true,
+    outputSchema: z.object({ charged: z.boolean() }),
+    requiredPermissions: [{ permissions: ["charge"], resource: "billing" }],
+    toolName: "billing_charge",
+    executeEffect: () =>
+      Effect.succeed({
+        charged: true,
+      }),
+  })
+}
+
+function createStartedRunEffect<TInput, TOutput, TError>(
+  definition: ToolDefinition<TInput, TOutput, TError>
+) {
+  return Effect.gen(function* () {
+    const repository = createMemoryAgentsRepository()
+    const auditRepository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      getRepository: () => auditRepository,
+    })
+    const service = createAgentsService({
+      audit,
+      getRepository: () => repository,
+      tools: createToolsService({
+        tools: [createRegisteredTool(definition)],
+      }),
+    })
+    const { run } = yield* service.startAgentRunEffect(testContext, {
+      allowedToolIds: [definition.id],
+      modelProfile: "fast",
+      objective: "Answer the weather question.",
+      origin: "chat",
+      permissions: createRequiredPermissionKeys(definition),
+    })
+
+    return {
+      repository,
+      run,
+      service,
+    }
+  })
+}
+
+function createRequiredPermissionKeys<TInput, TOutput, TError>(
+  definition: ToolDefinition<TInput, TOutput, TError>
+) {
+  return definition.requiredPermissions.flatMap((requirement) =>
+    requirement.permissions.map((permission) => `${requirement.resource}:${permission}`)
+  )
+}

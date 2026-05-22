@@ -116,6 +116,19 @@ editing until that feature is intentionally designed. Committed conversation
 messages are append-only records with JSON message parts; mutable streaming
 state belongs in `conversation_stream` until the assistant message is completed.
 
+`agent_profile`, `agent_run`, `agent_permission_snapshot`, `agent_run_step`,
+`agent_tool_invocation`, `agent_approval_request`, and `agent_artifact` are the
+durable delegated-work ledger. `packages/db` owns the schema and migration,
+while `packages/agents` owns repositories and services. Agent runs are
+organization-scoped, may optionally point at a workspace, and may reference a
+conversation, trigger message, or conversation stream when the run is attached
+to chat. Chat records keep loose `agent_run_id` text links so the transcript
+ledger does not depend on the agents package; the agents ledger owns foreign
+keys back to chat when an execution is chat-initiated. Permission snapshots,
+allowed tool ids, approval policy, budgets, tool invocations, run steps, and
+artifacts should explain what delegated work was allowed and what happened
+without storing raw provider bodies, secrets, or large customer payloads.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

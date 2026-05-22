@@ -163,6 +163,14 @@ Dangerous tools should require approval or be unavailable to the agent:
 Agents should consume registered tools from `packages/tools` rather than calling
 arbitrary services directly.
 
+The service should treat `packages/tools` descriptors as the source of truth for
+the durable tool id, AI SDK tool name, permission metadata, strictness, and
+approval requirement. A run can invoke a tool only when the tool id is present in
+the run's allowed-tool snapshot and every descriptor permission is present in
+the run permission snapshot. Permission snapshot entries use the canonical
+`resource:permission` format, for example `documents:parse` or
+`billing:charge`.
+
 Minimum tool boundary:
 
 ```ts
@@ -181,11 +189,13 @@ type RegisteredAgentTool = {
 }
 ```
 
-Tool invocations should record the durable tool id, AI SDK tool name, approval state, input
-hash, output hash, and sanitized error summary. Do not store raw documents,
-secrets, cookies, or provider bodies in tool invocation rows by default.
-Inputs and outputs that must be retained should live behind their owning package
-or storage adapter and be referenced by id or hash.
+Tool invocations should record the durable tool id, AI SDK tool name, AI SDK
+`toolCallId`, approval state, input hash, output hash, and sanitized error
+summary. `toolCallId` is the runtime resume key: a paused approval request and
+the later approved execution must update the same durable invocation row. Do not
+store raw documents, secrets, cookies, or provider bodies in tool invocation
+rows by default. Inputs and outputs that must be retained should live behind
+their owning package or storage adapter and be referenced by id or hash.
 
 ## Service Surface
 
@@ -197,8 +207,9 @@ startAgentRunEffect
 getAgentRunEffect
 listAgentRunsEffect
 recordAgentStepEffect
-recordToolInvocationEffect
+recordAgentToolInvocationEffect
 requestAgentApprovalEffect
+requestAgentToolApprovalEffect
 resolveAgentApprovalEffect
 recordAgentArtifactEffect
 completeAgentRunEffect
@@ -206,8 +217,11 @@ failAgentRunEffect
 cancelAgentRunEffect
 ```
 
-Later service methods can wrap AI SDK `ToolLoopAgent` for full agent loops, but
-the durable run ledger should remain ours.
+AI SDK runtime helpers should live under `packages/agents/src/sdk/`, not inside
+the core service. The current v7 adapter wraps `WorkflowAgent`, builds
+serializable runtime/tool context, converts transcripts into model messages, and
+records model-step and tool-execution callbacks as append-only run steps. The
+durable run ledger should remain ours.
 
 ## Audit Events
 
@@ -230,8 +244,8 @@ Run lifecycle audit failures should fail loudly.
 
 ## AI SDK Relationship
 
-The AI SDK `ToolLoopAgent` is a useful execution engine. It should not be the
-domain model itself.
+The AI SDK v7 `WorkflowAgent` is a useful execution engine for background and
+workflow-backed agent loops. It should not be the domain model itself.
 
 The template should wrap agent execution so it can record:
 
@@ -243,5 +257,40 @@ The template should wrap agent execution so it can record:
 - conversation message ids;
 - audit events.
 
-For browser chat routes, `createAgentUIStreamResponse` or
-`createAgentUIStream` should be considered when an agent owns the response.
+For browser chat routes, use the AI SDK UI message stream protocol when an agent
+owns the response. Commit the assistant message to `packages/chat` only after the
+stream completes and validation succeeds.
+
+Approval-required tools need explicit coordination between AI SDK approval
+parts and the agent approval ledger. The loop is:
+
+```mermaid
+sequenceDiagram
+  participant SDK as "AI SDK WorkflowAgent"
+  participant Agents as "packages/agents"
+  participant Tools as "packages/tools"
+
+  SDK->>Agents: needsApproval(toolCallId, input)
+  Agents->>Agents: create waiting tool invocation
+  Agents->>Agents: create approval request
+  SDK-->>SDK: emit tool-approval-request
+  Agents->>Agents: resolve approval
+  SDK->>Agents: resume with tool-approval-response
+  SDK->>Tools: execute approved tool
+  Tools-->>SDK: tool output or error
+  SDK->>Agents: record completed/failed invocation and run steps
+```
+
+Keep this coordination inside `packages/agents/src/sdk/`. Generic tool
+execution helpers should stay unaware of product approval state.
+
+## Local References
+
+Use `.repos/ai-sdk` as the local source reference for Vercel AI SDK runtime
+behavior before changing agent loop, tool, streaming, or WorkflowAgent adapters.
+
+Use `.repos/pi` as a reference for harness-oriented ideas: session trees,
+compaction, steering and follow-up queues, tool event ledgers, prompt templates,
+skills, and pluggable execution environments. Pi should not become a runtime
+dependency for this template unless a separate package-specific design document
+justifies that decision.
