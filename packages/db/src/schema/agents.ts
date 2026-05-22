@@ -17,36 +17,61 @@ import { document } from "./documents.js"
 import { organization } from "./organizations.js"
 import { storageObject } from "./storage-objects.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
 import { workspace } from "./workspaces.js"
 
-export type AgentProfileStatus = "active" | "archived"
-export type AgentRunStatus =
-  | "pending"
-  | "running"
-  | "waiting_for_approval"
-  | "completed"
-  | "failed"
-  | "canceled"
-export type AgentRunOrigin = "chat" | "workflow" | "cron" | "api" | "system"
-export type AgentActorType = "user" | "api_key" | "agent" | "system" | "workflow"
-export type AgentRunStepKind =
-  | "model_call"
-  | "tool_call"
-  | "tool_result"
-  | "approval"
-  | "artifact"
-  | "message"
-  | "system"
-export type AgentRunStepStatus = "pending" | "running" | "completed" | "failed" | "skipped"
-export type AgentToolInvocationStatus =
-  | "pending"
-  | "waiting_for_approval"
-  | "running"
-  | "completed"
-  | "failed"
-  | "denied"
-  | "canceled"
-export type AgentApprovalRequestStatus = "pending" | "approved" | "denied" | "expired" | "canceled"
+export const agentProfileStatusValues = ["active", "archived"] as const
+export const agentRunStatusValues = [
+  "pending",
+  "running",
+  "waiting_for_approval",
+  "completed",
+  "failed",
+  "canceled",
+] as const
+export const agentRunOriginValues = ["chat", "workflow", "cron", "api", "system"] as const
+export const agentActorTypeValues = ["user", "api_key", "agent", "system", "workflow"] as const
+export const agentRunStepKindValues = [
+  "model_call",
+  "tool_call",
+  "tool_result",
+  "approval",
+  "artifact",
+  "message",
+  "system",
+] as const
+export const agentRunStepStatusValues = [
+  "pending",
+  "running",
+  "completed",
+  "failed",
+  "skipped",
+] as const
+export const agentToolInvocationStatusValues = [
+  "pending",
+  "waiting_for_approval",
+  "running",
+  "completed",
+  "failed",
+  "denied",
+  "canceled",
+] as const
+export const agentApprovalRequestStatusValues = [
+  "pending",
+  "approved",
+  "denied",
+  "expired",
+  "canceled",
+] as const
+
+export type AgentProfileStatus = (typeof agentProfileStatusValues)[number]
+export type AgentRunStatus = (typeof agentRunStatusValues)[number]
+export type AgentRunOrigin = (typeof agentRunOriginValues)[number]
+export type AgentActorType = (typeof agentActorTypeValues)[number]
+export type AgentRunStepKind = (typeof agentRunStepKindValues)[number]
+export type AgentRunStepStatus = (typeof agentRunStepStatusValues)[number]
+export type AgentToolInvocationStatus = (typeof agentToolInvocationStatusValues)[number]
+export type AgentApprovalRequestStatus = (typeof agentApprovalRequestStatusValues)[number]
 export type AgentJsonObject = Readonly<Record<string, unknown>>
 export type AgentStringArrayJson = readonly string[]
 
@@ -78,7 +103,7 @@ export const agentProfile = pgTable(
       "agent_profile_instructions_version_check",
       sql`${table.instructionsVersion} is null or length(trim(${table.instructionsVersion})) > 0`
     ),
-    check("agent_profile_status_check", sql`${table.status} in ('active', 'archived')`),
+    check("agent_profile_status_check", columnInValues(table.status, agentProfileStatusValues)),
     check(
       "agent_profile_metadata_json_check",
       sql`${table.metadataJson} is null or jsonb_typeof(${table.metadataJson}) = 'object'`
@@ -134,17 +159,11 @@ export const agentRun = pgTable(
   },
   (table) => [
     check("agent_run_objective_check", sql`length(trim(${table.objective})) > 0`),
-    check(
-      "agent_run_status_check",
-      sql`${table.status} in ('pending', 'running', 'waiting_for_approval', 'completed', 'failed', 'canceled')`
-    ),
-    check(
-      "agent_run_origin_check",
-      sql`${table.origin} in ('chat', 'workflow', 'cron', 'api', 'system')`
-    ),
+    check("agent_run_status_check", columnInValues(table.status, agentRunStatusValues)),
+    check("agent_run_origin_check", columnInValues(table.origin, agentRunOriginValues)),
     check(
       "agent_run_initiating_actor_type_check",
-      sql`${table.initiatingActorType} in ('user', 'api_key', 'agent', 'system', 'workflow')`
+      columnInValues(table.initiatingActorType, agentActorTypeValues)
     ),
     check(
       "agent_run_initiating_actor_id_check",
@@ -232,7 +251,7 @@ export const agentPermissionSnapshot = pgTable(
   (table) => [
     check(
       "agent_permission_snapshot_actor_type_check",
-      sql`${table.actorType} in ('user', 'api_key', 'agent', 'system', 'workflow')`
+      columnInValues(table.actorType, agentActorTypeValues)
     ),
     check(
       "agent_permission_snapshot_actor_id_check",
@@ -304,7 +323,7 @@ export const agentToolInvocation = pgTable(
     ),
     check(
       "agent_tool_invocation_status_check",
-      sql`${table.status} in ('pending', 'waiting_for_approval', 'running', 'completed', 'failed', 'denied', 'canceled')`
+      columnInValues(table.status, agentToolInvocationStatusValues)
     ),
     check(
       "agent_tool_invocation_input_hash_check",
@@ -386,12 +405,12 @@ export const agentApprovalRequest = pgTable(
   (table) => [
     check(
       "agent_approval_request_status_check",
-      sql`${table.status} in ('pending', 'approved', 'denied', 'expired', 'canceled')`
+      columnInValues(table.status, agentApprovalRequestStatusValues)
     ),
     check("agent_approval_request_reason_check", sql`length(trim(${table.reason})) > 0`),
     check(
       "agent_approval_request_requested_by_actor_type_check",
-      sql`${table.requestedByActorType} in ('user', 'api_key', 'agent', 'system', 'workflow')`
+      columnInValues(table.requestedByActorType, agentActorTypeValues)
     ),
     check(
       "agent_approval_request_requested_by_actor_id_check",
@@ -450,14 +469,8 @@ export const agentRunStep = pgTable(
   },
   (table) => [
     check("agent_run_step_sequence_check", sql`${table.sequence} >= 0`),
-    check(
-      "agent_run_step_kind_check",
-      sql`${table.kind} in ('model_call', 'tool_call', 'tool_result', 'approval', 'artifact', 'message', 'system')`
-    ),
-    check(
-      "agent_run_step_status_check",
-      sql`${table.status} in ('pending', 'running', 'completed', 'failed', 'skipped')`
-    ),
+    check("agent_run_step_kind_check", columnInValues(table.kind, agentRunStepKindValues)),
+    check("agent_run_step_status_check", columnInValues(table.status, agentRunStepStatusValues)),
     check("agent_run_step_title_check", sql`length(trim(${table.title})) > 0`),
     check(
       "agent_run_step_summary_check",

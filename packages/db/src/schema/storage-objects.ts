@@ -3,6 +3,25 @@ import { bigint, check, index, text, timestamp, uniqueIndex, pgTable } from "dri
 
 import { organization } from "./organizations.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
+
+export const storageObjectOwnerTypeValues = ["organization", "user", "system"] as const
+export const storageObjectProviderValues = ["vercel_blob", "s3", "local_fake"] as const
+export const storageObjectStatusValues = [
+  "pending",
+  "available",
+  "deleted",
+  "quarantined",
+  "failed",
+] as const
+export const storageObjectVisibilityValues = ["private", "organization", "public_signed"] as const
+export const storageObjectPurposeValues = [
+  "upload",
+  "document",
+  "export",
+  "eval_artifact",
+  "ai_artifact",
+] as const
 
 export const storageObject = pgTable(
   "storage_object",
@@ -34,23 +53,20 @@ export const storageObject = pgTable(
   (table) => [
     check(
       "storage_object_owner_type_check",
-      sql`${table.ownerType} in ('organization', 'user', 'system')`
+      columnInValues(table.ownerType, storageObjectOwnerTypeValues)
     ),
     check(
       "storage_object_provider_check",
-      sql`${table.provider} in ('vercel_blob', 's3', 'local_fake')`
+      columnInValues(table.provider, storageObjectProviderValues)
     ),
-    check(
-      "storage_object_status_check",
-      sql`${table.status} in ('pending', 'available', 'deleted', 'quarantined', 'failed')`
-    ),
+    check("storage_object_status_check", columnInValues(table.status, storageObjectStatusValues)),
     check(
       "storage_object_visibility_check",
-      sql`${table.visibility} in ('private', 'organization', 'public_signed')`
+      columnInValues(table.visibility, storageObjectVisibilityValues)
     ),
     check(
       "storage_object_purpose_check",
-      sql`${table.purpose} in ('upload', 'document', 'export', 'eval_artifact', 'ai_artifact')`
+      columnInValues(table.purpose, storageObjectPurposeValues)
     ),
     check("storage_object_byte_size_check", sql`${table.byteSize} >= 0`),
     check("storage_object_content_type_check", sql`length(trim(${table.contentType})) > 0`),

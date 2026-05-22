@@ -3,11 +3,16 @@ import { check, index, integer, jsonb, text, timestamp, pgTable } from "drizzle-
 
 import { organization } from "./organizations.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
 import { workspace } from "./workspaces.js"
 
-export type AiGenerationOperationKind = "generate_text" | "generate_object"
-export type AiGenerationMode = "fake" | "recorded" | "live"
-export type AiGenerationStatus = "pending" | "completed" | "failed"
+export const aiGenerationOperationKindValues = ["generate_text", "generate_object"] as const
+export const aiGenerationModeValues = ["fake", "recorded", "live"] as const
+export const aiGenerationStatusValues = ["pending", "completed", "failed"] as const
+
+export type AiGenerationOperationKind = (typeof aiGenerationOperationKindValues)[number]
+export type AiGenerationMode = (typeof aiGenerationModeValues)[number]
+export type AiGenerationStatus = (typeof aiGenerationStatusValues)[number]
 export type AiGenerationMetadata = Readonly<Record<string, unknown>>
 
 export const aiGeneration = pgTable(
@@ -55,13 +60,10 @@ export const aiGeneration = pgTable(
   (table) => [
     check(
       "ai_generations_operation_kind_check",
-      sql`${table.operationKind} in ('generate_text', 'generate_object')`
+      columnInValues(table.operationKind, aiGenerationOperationKindValues)
     ),
-    check(
-      "ai_generations_status_check",
-      sql`${table.status} in ('pending', 'completed', 'failed')`
-    ),
-    check("ai_generations_mode_check", sql`${table.mode} in ('fake', 'recorded', 'live')`),
+    check("ai_generations_status_check", columnInValues(table.status, aiGenerationStatusValues)),
+    check("ai_generations_mode_check", columnInValues(table.mode, aiGenerationModeValues)),
     check("ai_generations_provider_check", sql`length(trim(${table.provider})) > 0`),
     check("ai_generations_model_check", sql`length(trim(${table.model})) > 0`),
     check("ai_generations_model_profile_check", sql`length(trim(${table.modelProfile})) > 0`),

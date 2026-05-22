@@ -13,12 +13,31 @@ import {
 import { organization } from "./organizations.js"
 import { storageObject } from "./storage-objects.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
 
-type DocumentSourceType = "upload" | "pasted_text" | "fixture" | "connector" | "generated"
-type DocumentStatus = "active" | "archived" | "deleted"
-type DocumentVersionStatus = "pending" | "available" | "failed" | "deleted"
-type DocumentParseRunStatus = "pending" | "running" | "completed" | "failed"
-type DocumentSourceSpanKind = "text_offset" | "page" | "row" | "cell" | "bounding_box"
+export const documentSourceTypeValues = [
+  "upload",
+  "pasted_text",
+  "fixture",
+  "connector",
+  "generated",
+] as const
+export const documentStatusValues = ["active", "archived", "deleted"] as const
+export const documentVersionStatusValues = ["pending", "available", "failed", "deleted"] as const
+export const documentParseRunStatusValues = ["pending", "running", "completed", "failed"] as const
+export const documentSourceSpanKindValues = [
+  "text_offset",
+  "page",
+  "row",
+  "cell",
+  "bounding_box",
+] as const
+
+type DocumentSourceType = (typeof documentSourceTypeValues)[number]
+type DocumentStatus = (typeof documentStatusValues)[number]
+type DocumentVersionStatus = (typeof documentVersionStatusValues)[number]
+type DocumentParseRunStatus = (typeof documentParseRunStatusValues)[number]
+type DocumentSourceSpanKind = (typeof documentSourceSpanKindValues)[number]
 
 export const document = pgTable(
   "document",
@@ -38,11 +57,8 @@ export const document = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      "document_source_type_check",
-      sql`${table.sourceType} in ('upload', 'pasted_text', 'fixture', 'connector', 'generated')`
-    ),
-    check("document_status_check", sql`${table.status} in ('active', 'archived', 'deleted')`),
+    check("document_source_type_check", columnInValues(table.sourceType, documentSourceTypeValues)),
+    check("document_status_check", columnInValues(table.status, documentStatusValues)),
     check("document_title_check", sql`length(trim(${table.title})) > 0`),
     check(
       "document_description_check",
@@ -80,11 +96,11 @@ export const documentVersion = pgTable(
     check("document_version_number_check", sql`${table.versionNumber} > 0`),
     check(
       "document_version_source_type_check",
-      sql`${table.sourceType} in ('upload', 'pasted_text', 'fixture', 'connector', 'generated')`
+      columnInValues(table.sourceType, documentSourceTypeValues)
     ),
     check(
       "document_version_status_check",
-      sql`${table.status} in ('pending', 'available', 'failed', 'deleted')`
+      columnInValues(table.status, documentVersionStatusValues)
     ),
     check("document_version_content_type_check", sql`length(trim(${table.contentType})) > 0`),
     check("document_version_byte_size_check", sql`${table.byteSize} >= 0`),
@@ -129,7 +145,7 @@ export const documentParseRun = pgTable(
     check("document_parse_run_parser_type_check", sql`length(trim(${table.parserType})) > 0`),
     check(
       "document_parse_run_status_check",
-      sql`${table.status} in ('pending', 'running', 'completed', 'failed')`
+      columnInValues(table.status, documentParseRunStatusValues)
     ),
     check("document_parse_run_chunk_count_check", sql`${table.chunkCount} >= 0`),
     check(
@@ -212,7 +228,7 @@ export const documentSourceSpan = pgTable(
   (table) => [
     check(
       "document_source_span_kind_check",
-      sql`${table.spanKind} in ('text_offset', 'page', 'row', 'cell', 'bounding_box')`
+      columnInValues(table.spanKind, documentSourceSpanKindValues)
     ),
     check(
       "document_source_span_offsets_check",

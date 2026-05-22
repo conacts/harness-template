@@ -15,16 +15,32 @@ import { document, documentChunk, documentSourceSpan } from "./documents.js"
 import { organization } from "./organizations.js"
 import { storageObject } from "./storage-objects.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
 import { workspace } from "./workspaces.js"
 
-export type ChatStatus = "active" | "archived"
-export type ChatVisibility = "private" | "organization"
-export type ChatOrigin = "user" | "agent" | "workflow" | "system"
-export type ChatActorType = "user" | "api_key" | "agent" | "system" | "workflow"
-export type ChatParticipantType = "user" | "assistant" | "agent" | "system"
-export type ChatMessageRole = "user" | "assistant" | "system" | "agent" | "tool"
-export type ChatMessageSource = "human" | "ai" | "agent" | "system" | "tool"
-export type ChatStreamStatus = "pending" | "streaming" | "completed" | "failed" | "canceled"
+export const chatStatusValues = ["active", "archived"] as const
+export const chatVisibilityValues = ["private", "organization"] as const
+export const chatOriginValues = ["user", "agent", "workflow", "system"] as const
+export const chatActorTypeValues = ["user", "api_key", "agent", "system", "workflow"] as const
+export const chatParticipantTypeValues = ["user", "assistant", "agent", "system"] as const
+export const chatMessageRoleValues = ["user", "assistant", "system", "agent", "tool"] as const
+export const chatMessageSourceValues = ["human", "ai", "agent", "system", "tool"] as const
+export const chatStreamStatusValues = [
+  "pending",
+  "streaming",
+  "completed",
+  "failed",
+  "canceled",
+] as const
+
+export type ChatStatus = (typeof chatStatusValues)[number]
+export type ChatVisibility = (typeof chatVisibilityValues)[number]
+export type ChatOrigin = (typeof chatOriginValues)[number]
+export type ChatActorType = (typeof chatActorTypeValues)[number]
+export type ChatParticipantType = (typeof chatParticipantTypeValues)[number]
+export type ChatMessageRole = (typeof chatMessageRoleValues)[number]
+export type ChatMessageSource = (typeof chatMessageSourceValues)[number]
+export type ChatStreamStatus = (typeof chatStreamStatusValues)[number]
 export type ChatJsonObject = Readonly<Record<string, unknown>>
 export type ChatMessagePartsJson = readonly ChatJsonObject[]
 
@@ -56,12 +72,12 @@ export const chat = pgTable(
   },
   (table) => [
     check("chat_title_check", sql`length(trim(${table.title})) > 0`),
-    check("chat_status_check", sql`${table.status} in ('active', 'archived')`),
-    check("chat_visibility_check", sql`${table.visibility} in ('private', 'organization')`),
-    check("chat_origin_check", sql`${table.origin} in ('user', 'agent', 'workflow', 'system')`),
+    check("chat_status_check", columnInValues(table.status, chatStatusValues)),
+    check("chat_visibility_check", columnInValues(table.visibility, chatVisibilityValues)),
+    check("chat_origin_check", columnInValues(table.origin, chatOriginValues)),
     check(
       "chat_created_by_actor_type_check",
-      sql`${table.createdByActorType} in ('user', 'api_key', 'agent', 'system', 'workflow')`
+      columnInValues(table.createdByActorType, chatActorTypeValues)
     ),
     check(
       "chat_created_by_actor_id_check",
@@ -102,7 +118,7 @@ export const chatParticipant = pgTable(
   (table) => [
     check(
       "chat_participant_type_check",
-      sql`${table.participantType} in ('user', 'assistant', 'agent', 'system')`
+      columnInValues(table.participantType, chatParticipantTypeValues)
     ),
     check(
       "chat_participant_agent_profile_id_check",
@@ -154,14 +170,8 @@ export const chatMessage = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      "chat_message_role_check",
-      sql`${table.role} in ('user', 'assistant', 'system', 'agent', 'tool')`
-    ),
-    check(
-      "chat_message_source_check",
-      sql`${table.source} in ('human', 'ai', 'agent', 'system', 'tool')`
-    ),
+    check("chat_message_role_check", columnInValues(table.role, chatMessageRoleValues)),
+    check("chat_message_source_check", columnInValues(table.source, chatMessageSourceValues)),
     check(
       "chat_message_ai_generation_id_required_check",
       sql`${table.source} <> 'ai' or ${table.aiGenerationId} is not null`
@@ -184,7 +194,7 @@ export const chatMessage = pgTable(
     ),
     check(
       "chat_message_created_by_actor_type_check",
-      sql`${table.createdByActorType} in ('user', 'api_key', 'agent', 'system', 'workflow')`
+      columnInValues(table.createdByActorType, chatActorTypeValues)
     ),
     check(
       "chat_message_created_by_actor_id_check",
@@ -330,10 +340,7 @@ export const chatStream = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check(
-      "chat_stream_status_check",
-      sql`${table.status} in ('pending', 'streaming', 'completed', 'failed', 'canceled')`
-    ),
+    check("chat_stream_status_check", columnInValues(table.status, chatStreamStatusValues)),
     check(
       "chat_stream_agent_run_id_check",
       sql`${table.agentRunId} is null or length(trim(${table.agentRunId})) > 0`

@@ -5,16 +5,20 @@ import { aiGeneration } from "./ai-generations.js"
 import { document, documentChunk, documentSourceSpan, documentVersion } from "./documents.js"
 import { organization } from "./organizations.js"
 import { user } from "./users.js"
+import { columnInValues } from "./vocabulary.js"
 import { workspace } from "./workspaces.js"
 
-export type EvidenceClaimSupportStatus =
-  | "unassessed"
-  | "supported"
-  | "partially_supported"
-  | "unsupported"
-  | "contradicted"
+export const evidenceClaimSupportStatusValues = [
+  "unassessed",
+  "supported",
+  "partially_supported",
+  "unsupported",
+  "contradicted",
+] as const
+export const evidenceCitationRelationValues = ["supports", "contradicts", "related"] as const
 
-export type EvidenceCitationRelation = "supports" | "contradicts" | "related"
+export type EvidenceClaimSupportStatus = (typeof evidenceClaimSupportStatusValues)[number]
+export type EvidenceCitationRelation = (typeof evidenceCitationRelationValues)[number]
 
 export const evidenceClaim = pgTable(
   "evidence_claim",
@@ -48,7 +52,7 @@ export const evidenceClaim = pgTable(
     check("evidence_claim_text_check", sql`length(trim(${table.claimText})) > 0`),
     check(
       "evidence_claim_support_status_check",
-      sql`${table.supportStatus} in ('unassessed', 'supported', 'partially_supported', 'unsupported', 'contradicted')`
+      columnInValues(table.supportStatus, evidenceClaimSupportStatusValues)
     ),
     check(
       "evidence_claim_confidence_score_check",
@@ -128,7 +132,7 @@ export const evidenceCitation = pgTable(
   (table) => [
     check(
       "evidence_citation_relation_check",
-      sql`${table.relation} in ('supports', 'contradicts', 'related')`
+      columnInValues(table.relation, evidenceCitationRelationValues)
     ),
     check(
       "evidence_citation_quote_text_check",

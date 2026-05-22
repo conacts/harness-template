@@ -70,6 +70,60 @@ before audit recording fails. Do not paper over that with best-effort audit
 writes. Prefer adding a transaction-aware repository boundary for workflows
 that require all-or-nothing semantics.
 
+## Transaction And Outbox Decision
+
+The current audit contract is fail-loud but not atomic across product writes and
+audit writes. That is acceptable for the present package surface because audit
+failures are visible, typed, and tested. It is not the final standard for
+high-value lifecycle transitions.
+
+When a package needs all-or-nothing semantics, use a single transaction boundary
+that performs these writes together:
+
+```text
+begin transaction
+  -> mutate authoritative product tables
+  -> insert required audit events
+  -> insert outbox rows for downstream fan-out, if needed
+commit transaction
+```
+
+If the audit insert fails, the product mutation must roll back. Queue publishing,
+email delivery, workflow starts, webhook calls, provider API calls, and other
+external effects must not happen inside the database transaction. They should be
+driven by an outbox row written in the same transaction, then dispatched after
+commit by a worker, workflow, queue consumer, or explicit process boundary.
+
+Do not implement package-local transaction patterns one package at a time. The
+first package that truly needs atomic product-write plus audit-write behavior
+should introduce the shared transaction boundary and outbox shape, then migrate
+other packages deliberately.
+
+The standard transaction boundary should:
+
+- live in the package that owns the durable behavior, not in `apps/*`;
+- accept a transaction-capable repository context explicitly;
+- keep audit required, typed, and package-local at the service boundary;
+- insert outbox records after required audit events and before commit;
+- never keep a transaction open while calling model providers, storage
+  providers, payment providers, email providers, or other remote systems;
+- expose tests proving product writes roll back when required audit inserts
+  fail;
+- expose tests proving downstream fan-out is not dispatched when the
+  transaction rolls back.
+
+Long-running workflows should be modeled as multiple small transactions rather
+than one large transaction. For example:
+
+```text
+transaction 1: mark parse run running -> audit document.parse.started -> outbox
+external work: parser/model/provider execution
+transaction 2: mark parse run completed/failed -> audit terminal event -> outbox
+```
+
+That keeps state, audit, and fan-out aligned without holding locks across slow
+or unreliable external work.
+
 ## Metadata Rules
 
 Audit metadata must be safe to expose in operator tools later. Keep it small,
