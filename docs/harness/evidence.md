@@ -183,8 +183,10 @@ Evidence tests should cover:
 - required audit writes and fail-loud audit behavior;
 - tenant mismatch rejection for cross-organization citations;
 - repository integration tests once DB schema exists;
-- one journey path that proves documents -> evidence -> audit can be exercised
-  without UI.
+- `packages/journeys/src/journeys/evidence.e2e.test.ts`, which proves the
+  no-UI path: create a document, parse text into chunks/source spans, create an
+  evidence claim, attach a citation, update support status, and verify audit
+  events.
 
 ## Non-Goals
 
