@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "actions:check": "pnpm --dir packages/harness exec tsx ../actions/src/check.ts",
+    "actions:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-actions.ts",
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "architecture:check": "node scripts/check-architecture-contract.mjs",
     "build": "turbo build",

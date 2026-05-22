@@ -23,6 +23,14 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./actions": {
+      "production": {
+        "types": "./dist/actions.d.ts",
+        "default": "./dist/actions.js"
+      },
+      "types": "./src/actions.ts",
+      "default": "./src/actions.ts"
+    },
     "./testing": {
       "production": {
         "types": "./dist/testing/index.d.ts",
@@ -33,6 +41,7 @@
     }
   },
   "dependencies": {
+    "@repo/actions": "workspace:*",
     "@repo/ai": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",

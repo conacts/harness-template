@@ -23,6 +23,14 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./actions": {
+      "production": {
+        "types": "./dist/actions.d.ts",
+        "default": "./dist/actions.js"
+      },
+      "types": "./src/actions.ts",
+      "default": "./src/actions.ts"
+    },
     "./sdk": {
       "production": {
         "types": "./dist/sdk/index.d.ts",
@@ -42,6 +50,7 @@
   },
   "dependencies": {
     "@ai-sdk/workflow": "1.0.0-canary.67",
+    "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/tools": "workspace:*",

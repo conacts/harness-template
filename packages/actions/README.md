@@ -120,6 +120,10 @@ The checker validates the source-declared action manifest shape only. It does
 not yet prove that declared API routes, CLI commands, SDK methods, harness
 commands, tools, workflows, or cron jobs exist.
 
+Package-owned declarations should live in `packages/<owner>/src/actions.ts`.
+The repo-level `actions.manifest.ts` file aggregates those package manifests for
+`pnpm actions:check`.
+
 ## Completion Bar
 
 `@repo/actions` is useful when:

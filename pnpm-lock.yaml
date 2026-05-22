@@ -307,6 +307,9 @@ importers:
       '@ai-sdk/workflow':
         specifier: 1.0.0-canary.67
         version: 1.0.0-canary.67(zod@4.4.3)
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -614,6 +617,9 @@ importers:
       '@chat-adapter/state-memory':
         specifier: ^4.29.0
         version: 4.29.0(ai@6.0.190(zod@4.4.3))(zod@4.4.3)
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -737,6 +743,9 @@ importers:
 
   packages/documents:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/ai':
         specifier: workspace:*
         version: link:../ai
@@ -817,6 +826,9 @@ importers:
 
   packages/evidence:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -1317,6 +1329,9 @@ importers:
 
   packages/workspaces:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit

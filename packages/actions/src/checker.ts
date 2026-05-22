@@ -24,6 +24,12 @@ export const checkActionManifestEffect = Effect.fn("actions.checker.checkManifes
   } satisfies ActionManifestCheckReport
 })
 
+export function checkActionManifest(
+  input: CheckActionManifestInput
+): Promise<ActionManifestCheckReport> {
+  return Effect.runPromise(checkActionManifestEffect(input))
+}
+
 export function formatActionManifestCheckReport(report: ActionManifestCheckReport): string {
   const noun = report.actionCount === 1 ? "action" : "actions"
   const summary = `Action manifest check passed. ${report.actionCount} ${noun} validated.`

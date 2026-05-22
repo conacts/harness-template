@@ -137,6 +137,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   package. Generated tools live under `packages/<owner>/src/tools/`, import the
   `@repo/tools` primitive, include descriptor/direct-execution/AI-SDK-adapter
   tests, and do not create audit, queue, or tool-set scaffolding.
+- Use package-local `src/actions.ts` files for durable product capability
+  manifests. Add those package manifests to the root `actions.manifest.ts` and
+  run `pnpm actions:check` after adding or changing public mutations, queries,
+  workflows, system actions, or tool-linked actions.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
 - Use Lefthook for local git hooks. The root `pre-commit` hook runs
