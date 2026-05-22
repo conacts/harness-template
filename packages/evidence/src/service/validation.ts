@@ -1,0 +1,281 @@
+import { Effect } from "effect"
+
+import { EvidenceInputError, EvidenceNotFoundError } from "../errors.js"
+import { evidenceCitationRelations, evidenceClaimSupportStatuses } from "../evidence.js"
+import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
+import type {
+  CreateEvidenceCitationRecordInput,
+  CreateEvidenceClaimRecordInput,
+  EvidenceClaimRecord,
+  EvidenceRepository,
+} from "../repository/index.js"
+import type {
+  AttachEvidenceCitationInput,
+  CreateEvidenceClaimInput,
+  EvidenceSourceResourceInput,
+  GetEvidenceClaimInput,
+  UpdateEvidenceClaimSupportStatusInput,
+} from "./types.js"
+
+export const defaultClaimListLimit = 100
+export const maxClaimListLimit = 500
+export const defaultCitationListLimit = 100
+export const maxCitationListLimit = 1000
+
+export const normalizeCreateClaimInputEffect = Effect.fn(
+  "evidence.service.normalizeCreateClaimInput"
+)(function* (args: {
+  readonly createClaimId: () => string
+  readonly input: CreateEvidenceClaimInput
+  readonly now: () => Date
+}) {
+  const sourceResource = args.input.sourceResource
+    ? yield* normalizeSourceResourceEffect(args.input.sourceResource)
+    : null
+  const createdAt = yield* normalizeDateEffect("createdAt", args.now())
+
+  return {
+    aiGenerationId: yield* normalizeOptionalTextEffect("aiGenerationId", args.input.aiGenerationId),
+    claimKey: yield* normalizeOptionalTextEffect("claimKey", args.input.claimKey),
+    claimText: yield* normalizeRequiredTextEffect("claimText", args.input.claimText),
+    confidenceScore: yield* normalizeConfidenceScoreEffect(
+      "confidenceScore",
+      args.input.confidenceScore
+    ),
+    createdAt,
+    createdByUserId: yield* normalizeOptionalTextEffect(
+      "createdByUserId",
+      args.input.createdByUserId
+    ),
+    id: yield* normalizeRequiredTextEffect("id", args.createClaimId()),
+    organizationId: yield* normalizeRequiredTextEffect("organizationId", args.input.organizationId),
+    sourceResourceId: sourceResource?.id ?? null,
+    sourceResourceType: sourceResource?.type ?? null,
+    supportStatus:
+      args.input.supportStatus === undefined
+        ? "unassessed"
+        : yield* normalizeSupportStatusEffect(args.input.supportStatus),
+    updatedAt: createdAt,
+    workspaceId: yield* normalizeOptionalTextEffect("workspaceId", args.input.workspaceId),
+  } satisfies CreateEvidenceClaimRecordInput
+})
+
+export const normalizeAttachCitationInputEffect = Effect.fn(
+  "evidence.service.normalizeAttachCitation"
+)(function* (args: {
+  readonly claim: EvidenceClaimRecord
+  readonly createCitationId: () => string
+  readonly input: AttachEvidenceCitationInput
+  readonly now: () => Date
+}) {
+  const quoteText = yield* normalizeOptionalTextEffect("quoteText", args.input.quoteText)
+  const quoteHash = yield* normalizeOptionalTextEffect("quoteHash", args.input.quoteHash)
+
+  if (quoteText !== null && quoteHash === null) {
+    return yield* Effect.fail(
+      new EvidenceInputError({
+        field: "quoteHash",
+        message: "Evidence quoteHash is required when quoteText is provided.",
+      })
+    )
+  }
+
+  return {
+    aiGenerationId: yield* normalizeOptionalTextEffect("aiGenerationId", args.input.aiGenerationId),
+    createdAt: yield* normalizeDateEffect("createdAt", args.now()),
+    documentChunkId: yield* normalizeRequiredTextEffect(
+      "documentChunkId",
+      args.input.documentChunkId
+    ),
+    documentId: yield* normalizeRequiredTextEffect("documentId", args.input.documentId),
+    documentSourceSpanId: yield* normalizeOptionalTextEffect(
+      "documentSourceSpanId",
+      args.input.documentSourceSpanId
+    ),
+    documentVersionId: yield* normalizeRequiredTextEffect(
+      "documentVersionId",
+      args.input.documentVersionId
+    ),
+    evidenceClaimId: args.claim.id,
+    id: yield* normalizeRequiredTextEffect("id", args.createCitationId()),
+    organizationId: args.claim.organizationId,
+    quoteHash,
+    quoteText,
+    relation: yield* normalizeCitationRelationEffect(args.input.relation),
+    workspaceId: args.claim.workspaceId,
+  } satisfies CreateEvidenceCitationRecordInput
+})
+
+export const normalizeUpdateSupportStatusInputEffect = Effect.fn(
+  "evidence.service.normalizeUpdateSupportStatus"
+)(function* (args: {
+  readonly input: UpdateEvidenceClaimSupportStatusInput
+  readonly now: () => Date
+}) {
+  return {
+    confidenceScore: yield* normalizeConfidenceScoreEffect(
+      "confidenceScore",
+      args.input.confidenceScore
+    ),
+    supportStatus: yield* normalizeSupportStatusEffect(args.input.supportStatus),
+    updatedAt: yield* normalizeDateEffect("updatedAt", args.now()),
+  }
+})
+
+export const getEvidenceClaimRecordEffect = Effect.fn("evidence.service.getClaimRecord")(function* (
+  repository: EvidenceRepository,
+  input: GetEvidenceClaimInput
+) {
+  const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
+  const evidenceClaimId = yield* normalizeRequiredTextEffect(
+    "evidenceClaimId",
+    input.evidenceClaimId
+  )
+  const claim = yield* repository.getEvidenceClaimEffect({
+    evidenceClaimId,
+    organizationId,
+  })
+
+  if (!claim) {
+    return yield* Effect.fail(
+      new EvidenceNotFoundError({
+        resourceId: evidenceClaimId,
+        resourceType: "evidence_claim",
+      })
+    )
+  }
+
+  return claim
+})
+
+export const normalizeSourceResourceEffect = Effect.fn("evidence.service.normalizeSourceResource")(
+  function* (input: EvidenceSourceResourceInput) {
+    return {
+      id: yield* normalizeRequiredTextEffect("sourceResource.id", input.id),
+      type: yield* normalizeRequiredTextEffect("sourceResource.type", input.type),
+    } satisfies EvidenceSourceResourceInput
+  }
+)
+
+export const normalizeSupportStatusEffect = Effect.fn("evidence.service.normalizeSupportStatus")(
+  function* (value: EvidenceClaimSupportStatus) {
+    if (!evidenceClaimSupportStatuses.includes(value)) {
+      return yield* Effect.fail(
+        new EvidenceInputError({
+          field: "supportStatus",
+          message: "Evidence supportStatus is invalid.",
+        })
+      )
+    }
+
+    return value
+  }
+)
+
+const normalizeCitationRelationEffect = Effect.fn("evidence.service.normalizeCitationRelation")(
+  function* (value: EvidenceCitationRelation) {
+    if (!evidenceCitationRelations.includes(value)) {
+      return yield* Effect.fail(
+        new EvidenceInputError({
+          field: "relation",
+          message: "Evidence relation is invalid.",
+        })
+      )
+    }
+
+    return value
+  }
+)
+
+const normalizeConfidenceScoreEffect = Effect.fn("evidence.service.normalizeConfidenceScore")(
+  function* (field: string, value: number | null | undefined) {
+    if (value === null || value === undefined) {
+      return null
+    }
+
+    if (!Number.isInteger(value) || value < 0 || value > 100) {
+      return yield* Effect.fail(
+        new EvidenceInputError({
+          field,
+          message: `Evidence ${field} must be an integer between 0 and 100.`,
+        })
+      )
+    }
+
+    return value
+  }
+)
+
+export const normalizeRequiredTextEffect = Effect.fn("evidence.service.normalizeRequiredText")(
+  function* (field: string, value: string) {
+    const normalized = value.trim()
+
+    if (!normalized) {
+      return yield* Effect.fail(
+        new EvidenceInputError({
+          field,
+          message: `Evidence ${field} must be a non-empty string.`,
+        })
+      )
+    }
+
+    return normalized
+  }
+)
+
+export const normalizeOptionalTextEffect = Effect.fn("evidence.service.normalizeOptionalText")(
+  function* (field: string, value: string | null | undefined) {
+    if (value === null || value === undefined) {
+      return null
+    }
+
+    const normalized = value.trim()
+
+    if (!normalized) {
+      return yield* Effect.fail(
+        new EvidenceInputError({
+          field,
+          message: `Evidence ${field} must be omitted or a non-empty string.`,
+        })
+      )
+    }
+
+    return normalized
+  }
+)
+
+const normalizeDateEffect = Effect.fn("evidence.service.normalizeDate")(function* (
+  field: string,
+  value: Date
+) {
+  if (!Number.isFinite(value.getTime())) {
+    return yield* Effect.fail(
+      new EvidenceInputError({
+        field,
+        message: `Evidence ${field} must be a valid Date.`,
+      })
+    )
+  }
+
+  return value
+})
+
+export const normalizeLimitEffect = Effect.fn("evidence.service.normalizeLimit")(function* (args: {
+  readonly defaultLimit: number
+  readonly field: string
+  readonly maxLimit: number
+  readonly value?: number
+}) {
+  const value = args.value ?? args.defaultLimit
+
+  if (!Number.isInteger(value) || value <= 0 || value > args.maxLimit) {
+    return yield* Effect.fail(
+      new EvidenceInputError({
+        field: args.field,
+        message: `Evidence ${args.field} must be an integer between 1 and ${args.maxLimit}.`,
+      })
+    )
+  }
+
+  return value
+})

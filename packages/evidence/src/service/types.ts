@@ -1,0 +1,105 @@
+import type { AuditService } from "@repo/audit"
+import type { Effect } from "effect"
+
+import type { EvidenceAuditContext } from "../audit/index.js"
+import type { EvidenceServiceError } from "../errors.js"
+import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
+import type {
+  EvidenceCitationRecord,
+  EvidenceClaimRecord,
+  EvidenceRepository,
+} from "../repository/index.js"
+
+export type EvidenceHealth = {
+  readonly ok: true
+  readonly packageName: string
+}
+
+export type EvidenceSourceResourceInput = {
+  readonly id: string
+  readonly type: string
+}
+
+export type CreateEvidenceClaimInput = {
+  readonly aiGenerationId?: string | null
+  readonly claimKey?: string | null
+  readonly claimText: string
+  readonly confidenceScore?: number | null
+  readonly createdByUserId?: string | null
+  readonly organizationId: string
+  readonly sourceResource?: EvidenceSourceResourceInput | null
+  readonly supportStatus?: EvidenceClaimSupportStatus
+  readonly workspaceId?: string | null
+} & EvidenceAuditContext
+
+export type GetEvidenceClaimInput = {
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+}
+
+export type ListEvidenceClaimsInput = {
+  readonly limit?: number
+  readonly organizationId: string
+  readonly sourceResource?: EvidenceSourceResourceInput | null
+  readonly supportStatus?: EvidenceClaimSupportStatus
+  readonly workspaceId?: string | null
+}
+
+export type AttachEvidenceCitationInput = {
+  readonly aiGenerationId?: string | null
+  readonly documentChunkId: string
+  readonly documentId: string
+  readonly documentSourceSpanId?: string | null
+  readonly documentVersionId: string
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+  readonly quoteHash?: string | null
+  readonly quoteText?: string | null
+  readonly relation: EvidenceCitationRelation
+} & EvidenceAuditContext
+
+export type ListEvidenceCitationsInput = {
+  readonly evidenceClaimId: string
+  readonly limit?: number
+  readonly organizationId: string
+}
+
+export type UpdateEvidenceClaimSupportStatusInput = {
+  readonly confidenceScore?: number | null
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+  readonly supportStatus: EvidenceClaimSupportStatus
+} & EvidenceAuditContext
+
+export type EvidenceServiceEffect<T> = Effect.Effect<T, EvidenceServiceError>
+
+export type EvidenceService = {
+  readonly attachCitationEffect: (
+    input: AttachEvidenceCitationInput
+  ) => EvidenceServiceEffect<EvidenceCitationRecord>
+  readonly checkHealthEffect: () => EvidenceServiceEffect<EvidenceHealth>
+  readonly createClaimEffect: (
+    input: CreateEvidenceClaimInput
+  ) => EvidenceServiceEffect<EvidenceClaimRecord>
+  readonly getClaimEffect: (
+    input: GetEvidenceClaimInput
+  ) => EvidenceServiceEffect<EvidenceClaimRecord>
+  readonly listCitationsEffect: (
+    input: ListEvidenceCitationsInput
+  ) => EvidenceServiceEffect<EvidenceCitationRecord[]>
+  readonly listClaimsEffect: (
+    input: ListEvidenceClaimsInput
+  ) => EvidenceServiceEffect<EvidenceClaimRecord[]>
+  readonly updateClaimSupportStatusEffect: (
+    input: UpdateEvidenceClaimSupportStatusInput
+  ) => EvidenceServiceEffect<EvidenceClaimRecord>
+}
+
+export type CreateEvidenceServiceOptions = {
+  readonly audit?: AuditService
+  readonly createCitationId?: () => string
+  readonly createClaimId?: () => string
+  readonly getRepository?: () => EvidenceRepository | Promise<EvidenceRepository>
+  readonly now?: () => Date
+  readonly packageName?: string
+}

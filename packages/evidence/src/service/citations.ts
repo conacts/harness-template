@@ -1,0 +1,91 @@
+import { Effect } from "effect"
+
+import { recordEvidenceCitationAttachedAuditEffect } from "../audit/index.js"
+import { EvidenceNotFoundError } from "../errors.js"
+import type { EvidenceServiceDependencies } from "./dependencies.js"
+import type {
+  AttachEvidenceCitationInput,
+  EvidenceService,
+  ListEvidenceCitationsInput,
+} from "./types.js"
+import {
+  defaultCitationListLimit,
+  getEvidenceClaimRecordEffect,
+  maxCitationListLimit,
+  normalizeAttachCitationInputEffect,
+  normalizeLimitEffect,
+} from "./validation.js"
+
+export function createEvidenceCitationOperations(
+  dependencies: EvidenceServiceDependencies
+): Pick<EvidenceService, "attachCitationEffect" | "listCitationsEffect"> {
+  const attachCitationEffect = Effect.fn("evidence.service.attachCitation")(function* (
+    input: AttachEvidenceCitationInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+      evidenceClaimId: input.evidenceClaimId,
+      organizationId: input.organizationId,
+    })
+    const recordInput = yield* normalizeAttachCitationInputEffect({
+      claim,
+      createCitationId: dependencies.createCitationId,
+      input,
+      now: dependencies.now,
+    })
+    const source = yield* repository.getEvidenceCitationSourceEffect({
+      documentChunkId: recordInput.documentChunkId,
+      documentId: recordInput.documentId,
+      documentSourceSpanId: recordInput.documentSourceSpanId,
+      documentVersionId: recordInput.documentVersionId,
+      organizationId: recordInput.organizationId,
+    })
+
+    if (!source) {
+      return yield* Effect.fail(
+        new EvidenceNotFoundError({
+          resourceId: recordInput.documentSourceSpanId ?? recordInput.documentChunkId,
+          resourceType: "evidence_citation_source",
+        })
+      )
+    }
+
+    const citation = yield* repository.createEvidenceCitationEffect(recordInput)
+
+    yield* recordEvidenceCitationAttachedAuditEffect(dependencies.auditService, {
+      actor: input.actor,
+      citation,
+      claim,
+      context: input.context,
+    })
+
+    return citation
+  })
+
+  const listCitationsEffect = Effect.fn("evidence.service.listCitations")(function* (
+    input: ListEvidenceCitationsInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+      evidenceClaimId: input.evidenceClaimId,
+      organizationId: input.organizationId,
+    })
+    const limit = yield* normalizeLimitEffect({
+      defaultLimit: defaultCitationListLimit,
+      field: "limit",
+      maxLimit: maxCitationListLimit,
+      value: input.limit,
+    })
+
+    return yield* repository.listEvidenceCitationsEffect({
+      evidenceClaimId: claim.id,
+      limit,
+      organizationId: claim.organizationId,
+    })
+  })
+
+  return {
+    attachCitationEffect,
+    listCitationsEffect,
+  }
+}
