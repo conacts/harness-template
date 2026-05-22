@@ -444,6 +444,9 @@ importers:
       '@repo/documents':
         specifier: workspace:*
         version: link:../documents
+      '@repo/evidence':
+        specifier: workspace:*
+        version: link:../evidence
       '@repo/logger':
         specifier: workspace:*
         version: link:../logger

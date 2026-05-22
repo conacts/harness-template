@@ -155,6 +155,11 @@
           "DOCUMENT_RESOURCE_NOT_FOUND",
           "DOCUMENT_VALIDATION_FAILED",
           "DOCUMENT_VERSION_CONTENT_MISMATCH",
+          "EVIDENCE_AUDIT_RECORD_FAILED",
+          "EVIDENCE_ORGANIZATION_FORBIDDEN",
+          "EVIDENCE_REPOSITORY_FAILED",
+          "EVIDENCE_RESOURCE_NOT_FOUND",
+          "EVIDENCE_VALIDATION_FAILED",
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
@@ -866,6 +871,349 @@
           }
         },
         "required": ["chunks", "total"]
+      },
+      "EvidenceClaim": {
+        "type": "object",
+        "properties": {
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "aigen_123"
+          },
+          "claimKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "answer.1"
+          },
+          "claimText": {
+            "type": "string",
+            "example": "Vendor encrypts customer data at rest."
+          },
+          "confidenceScore": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 90
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "createdByUserId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "eclaim_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "sourceResource": {
+            "$ref": "#/components/schemas/EvidenceSourceResource"
+          },
+          "supportStatus": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "supported",
+              "partially_supported",
+              "unsupported",
+              "contradicted"
+            ],
+            "example": "unassessed"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "aiGenerationId",
+          "claimKey",
+          "claimText",
+          "confidenceScore",
+          "createdAt",
+          "createdByUserId",
+          "id",
+          "organizationId",
+          "sourceResource",
+          "supportStatus",
+          "updatedAt",
+          "workspaceId"
+        ]
+      },
+      "EvidenceSourceResource": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "answer_123"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "example": "sec1_answer"
+          }
+        },
+        "required": ["id", "type"]
+      },
+      "CreateEvidenceClaimRequest": {
+        "type": "object",
+        "properties": {
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "aigen_123"
+          },
+          "claimKey": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "answer.1"
+          },
+          "claimText": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Vendor encrypts customer data at rest."
+          },
+          "confidenceScore": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 80
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "sourceResource": {
+            "$ref": "#/components/schemas/EvidenceSourceResource"
+          },
+          "supportStatus": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "supported",
+              "partially_supported",
+              "unsupported",
+              "contradicted"
+            ],
+            "example": "unassessed"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "workspace_123"
+          }
+        },
+        "required": ["claimText", "organizationId"]
+      },
+      "EvidenceClaimListResponse": {
+        "type": "object",
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceClaim"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["claims", "total"]
+      },
+      "EvidenceCitation": {
+        "type": "object",
+        "properties": {
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "aigen_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "evidenceClaimId": {
+            "type": "string",
+            "example": "eclaim_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "ecite_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "quoteHash": {
+            "type": "string",
+            "nullable": true,
+            "example": "sha256:quote"
+          },
+          "quoteText": {
+            "type": "string",
+            "nullable": true,
+            "example": "Customer data is encrypted at rest."
+          },
+          "relation": {
+            "type": "string",
+            "enum": ["supports", "contradicts", "related"],
+            "example": "supports"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EvidenceCitationSource"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "aiGenerationId",
+          "createdAt",
+          "evidenceClaimId",
+          "id",
+          "organizationId",
+          "quoteHash",
+          "quoteText",
+          "relation",
+          "source",
+          "workspaceId"
+        ]
+      },
+      "EvidenceCitationSource": {
+        "type": "object",
+        "properties": {
+          "documentChunkId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "docchunk_123"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "doc_123"
+          },
+          "documentSourceSpanId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "docspan_123"
+          },
+          "documentVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "docver_123"
+          }
+        },
+        "required": ["documentChunkId", "documentId", "documentSourceSpanId", "documentVersionId"]
+      },
+      "AttachEvidenceCitationRequest": {
+        "type": "object",
+        "properties": {
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "aigen_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "quoteHash": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "sha256:quote"
+          },
+          "quoteText": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Customer data is encrypted at rest."
+          },
+          "relation": {
+            "type": "string",
+            "enum": ["supports", "contradicts", "related"],
+            "example": "supports"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EvidenceCitationSource"
+          }
+        },
+        "required": ["organizationId", "relation", "source"]
+      },
+      "EvidenceCitationListResponse": {
+        "type": "object",
+        "properties": {
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceCitation"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["citations", "total"]
+      },
+      "UpdateEvidenceSupportStatusRequest": {
+        "type": "object",
+        "properties": {
+          "confidenceScore": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 95
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "supportStatus": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "supported",
+              "partially_supported",
+              "unsupported",
+              "contradicted"
+            ],
+            "example": "supported"
+          }
+        },
+        "required": ["organizationId", "supportStatus"]
       },
       "AgentProfile": {
         "type": "object",
@@ -4205,6 +4553,586 @@
           },
           "500": {
             "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evidence/claims": {
+      "post": {
+        "operationId": "createEvidenceClaim",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create an evidence claim.",
+        "tags": ["Evidence"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEvidenceClaimRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created evidence claim.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listEvidenceClaims",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List evidence claims.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 500,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "answer_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "sourceResourceId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "sec1_answer"
+            },
+            "required": false,
+            "in": "query",
+            "name": "sourceResourceType"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unassessed",
+                "supported",
+                "partially_supported",
+                "unsupported",
+                "contradicted"
+              ],
+              "example": "supported"
+            },
+            "required": false,
+            "in": "query",
+            "name": "supportStatus"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "workspace_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "workspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence claims for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceClaimListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evidence/claims/{evidenceClaimId}": {
+      "get": {
+        "operationId": "getEvidenceClaim",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get an evidence claim.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "eclaim_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "evidenceClaimId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested evidence claim.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceClaim"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evidence/claims/{evidenceClaimId}/citations": {
+      "post": {
+        "operationId": "attachEvidenceCitation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Attach a citation to an evidence claim.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "eclaim_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "evidenceClaimId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachEvidenceCitationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The attached evidence citation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceCitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listEvidenceCitations",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List citations for an evidence claim.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "eclaim_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "evidenceClaimId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 1000,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence citations for the claim.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceCitationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evidence/claims/{evidenceClaimId}/support-status": {
+      "patch": {
+        "operationId": "updateEvidenceSupportStatus",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Update an evidence claim support status.",
+        "tags": ["Evidence"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "eclaim_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "evidenceClaimId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEvidenceSupportStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated evidence claim.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested evidence resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The evidence operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {

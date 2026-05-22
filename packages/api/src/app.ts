@@ -20,6 +20,7 @@ import {
   type OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
 import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
+import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidence/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
   createWorkspaceRoutes,
@@ -43,6 +44,7 @@ export type CreateApiAppOptions = {
   cronSecret?: string
   cronService?: CronService
   documentsService?: DocumentsApiService
+  evidenceService?: EvidenceApiService
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   workspaceQueuePublisher?: WorkspaceQueuePublisher
@@ -114,6 +116,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/documents",
     createDocumentRoutes({
       service: options.documentsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/evidence",
+    createEvidenceRoutes({
+      service: options.evidenceService,
       verifyApiKey,
     })
   )

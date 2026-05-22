@@ -34,6 +34,7 @@
     "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/documents": "workspace:*",
+    "@repo/evidence": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/queues": "workspace:*",
     "@repo/workspaces": "workspace:*",

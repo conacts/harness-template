@@ -189,6 +189,76 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/evidence/claims": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List evidence claims. */
+    get: operations["listEvidenceClaims"]
+    put?: never
+    /** Create an evidence claim. */
+    post: operations["createEvidenceClaim"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/evidence/claims/{evidenceClaimId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get an evidence claim. */
+    get: operations["getEvidenceClaim"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/evidence/claims/{evidenceClaimId}/citations": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List citations for an evidence claim. */
+    get: operations["listEvidenceCitations"]
+    put?: never
+    /** Attach a citation to an evidence claim. */
+    post: operations["attachEvidenceCitation"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/evidence/claims/{evidenceClaimId}/support-status": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Update an evidence claim support status. */
+    patch: operations["updateEvidenceSupportStatus"]
+    trace?: never
+  }
   "/agents/profiles": {
     parameters: {
       query?: never
@@ -701,6 +771,11 @@ export interface components {
       | "DOCUMENT_RESOURCE_NOT_FOUND"
       | "DOCUMENT_VALIDATION_FAILED"
       | "DOCUMENT_VERSION_CONTENT_MISMATCH"
+      | "EVIDENCE_AUDIT_RECORD_FAILED"
+      | "EVIDENCE_ORGANIZATION_FORBIDDEN"
+      | "EVIDENCE_REPOSITORY_FAILED"
+      | "EVIDENCE_RESOURCE_NOT_FOUND"
+      | "EVIDENCE_VALIDATION_FAILED"
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
@@ -1041,6 +1116,155 @@ export interface components {
       chunks: components["schemas"]["DocumentChunk"][]
       /** @example 1 */
       total: number
+    }
+    EvidenceClaim: {
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /** @example answer.1 */
+      claimKey: string | null
+      /** @example Vendor encrypts customer data at rest. */
+      claimText: string
+      /** @example 90 */
+      confidenceScore: number | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example user_123 */
+      createdByUserId: string | null
+      /** @example eclaim_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      sourceResource: components["schemas"]["EvidenceSourceResource"]
+      /**
+       * @example unassessed
+       * @enum {string}
+       */
+      supportStatus:
+        | "unassessed"
+        | "supported"
+        | "partially_supported"
+        | "unsupported"
+        | "contradicted"
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    EvidenceSourceResource: {
+      /** @example answer_123 */
+      id: string
+      /** @example sec1_answer */
+      type: string
+    } | null
+    CreateEvidenceClaimRequest: {
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /** @example answer.1 */
+      claimKey?: string | null
+      /** @example Vendor encrypts customer data at rest. */
+      claimText: string
+      /** @example 80 */
+      confidenceScore?: number | null
+      /** @example org_123 */
+      organizationId: string
+      sourceResource?: components["schemas"]["EvidenceSourceResource"]
+      /**
+       * @example unassessed
+       * @enum {string}
+       */
+      supportStatus?:
+        | "unassessed"
+        | "supported"
+        | "partially_supported"
+        | "unsupported"
+        | "contradicted"
+      /** @example workspace_123 */
+      workspaceId?: string | null
+    }
+    EvidenceClaimListResponse: {
+      claims: components["schemas"]["EvidenceClaim"][]
+      /** @example 1 */
+      total: number
+    }
+    EvidenceCitation: {
+      /** @example aigen_123 */
+      aiGenerationId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example eclaim_123 */
+      evidenceClaimId: string
+      /** @example ecite_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example sha256:quote */
+      quoteHash: string | null
+      /** @example Customer data is encrypted at rest. */
+      quoteText: string | null
+      /**
+       * @example supports
+       * @enum {string}
+       */
+      relation: "supports" | "contradicts" | "related"
+      source: components["schemas"]["EvidenceCitationSource"]
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    EvidenceCitationSource: {
+      /** @example docchunk_123 */
+      documentChunkId: string
+      /** @example doc_123 */
+      documentId: string
+      /** @example docspan_123 */
+      documentSourceSpanId: string | null
+      /** @example docver_123 */
+      documentVersionId: string
+    }
+    AttachEvidenceCitationRequest: {
+      /** @example aigen_123 */
+      aiGenerationId?: string | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example sha256:quote */
+      quoteHash?: string | null
+      /** @example Customer data is encrypted at rest. */
+      quoteText?: string | null
+      /**
+       * @example supports
+       * @enum {string}
+       */
+      relation: "supports" | "contradicts" | "related"
+      source: components["schemas"]["EvidenceCitationSource"]
+    }
+    EvidenceCitationListResponse: {
+      citations: components["schemas"]["EvidenceCitation"][]
+      /** @example 1 */
+      total: number
+    }
+    UpdateEvidenceSupportStatusRequest: {
+      /** @example 95 */
+      confidenceScore?: number | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example supported
+       * @enum {string}
+       */
+      supportStatus:
+        | "unassessed"
+        | "supported"
+        | "partially_supported"
+        | "unsupported"
+        | "contradicted"
     }
     AgentProfile: {
       /**
@@ -2966,6 +3190,397 @@ export interface operations {
         }
       }
       /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listEvidenceClaims: {
+    parameters: {
+      query: {
+        limit?: number
+        organizationId: string
+        sourceResourceId?: string
+        sourceResourceType?: string
+        supportStatus?:
+          | "unassessed"
+          | "supported"
+          | "partially_supported"
+          | "unsupported"
+          | "contradicted"
+        workspaceId?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Evidence claims for the organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceClaimListResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createEvidenceClaim: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateEvidenceClaimRequest"]
+      }
+    }
+    responses: {
+      /** @description The created evidence claim. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceClaim"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getEvidenceClaim: {
+    parameters: {
+      query: {
+        organizationId: string
+      }
+      header?: never
+      path: {
+        evidenceClaimId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested evidence claim. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceClaim"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested evidence resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listEvidenceCitations: {
+    parameters: {
+      query: {
+        organizationId: string
+        limit?: number
+      }
+      header?: never
+      path: {
+        evidenceClaimId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Evidence citations for the claim. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceCitationListResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested evidence resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  attachEvidenceCitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        evidenceClaimId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AttachEvidenceCitationRequest"]
+      }
+    }
+    responses: {
+      /** @description The attached evidence citation. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceCitation"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested evidence resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  updateEvidenceSupportStatus: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        evidenceClaimId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateEvidenceSupportStatusRequest"]
+      }
+    }
+    responses: {
+      /** @description The updated evidence claim. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["EvidenceClaim"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested evidence resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown

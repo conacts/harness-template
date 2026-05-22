@@ -158,18 +158,20 @@ small redacted labels.
 
 ## API Visibility
 
-The first HTTP path should be intentionally narrow:
+The first HTTP path is intentionally narrow and exposed through
+`packages/api/src/modules/evidence` under `/evidence`:
 
-- create claim;
-- attach citation to an existing claim;
-- update support status;
-- list claims;
-- list citations for a claim.
+- `POST /evidence/claims`
+- `GET /evidence/claims`
+- `GET /evidence/claims/{evidenceClaimId}`
+- `POST /evidence/claims/{evidenceClaimId}/citations`
+- `GET /evidence/claims/{evidenceClaimId}/citations`
+- `PATCH /evidence/claims/{evidenceClaimId}/support-status`
 
-The API adapter should stay organization-scoped, require API-key auth, and keep
-all cross-resource validation inside the evidence service. Do not add
-product-specific answer generation, export creation, or evidence evaluation to
-the evidence API module.
+The API adapter must stay organization-scoped, require API-key auth, serialize
+package records into stable wire shapes, and keep cross-resource validation
+inside the evidence service. Do not add product-specific answer generation,
+export creation, or evidence evaluation to the evidence API module.
 
 ## Testing Expectations
 
