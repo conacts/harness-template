@@ -13,52 +13,54 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    AI, evals, evidence, connector, or export primitives.
 6. `docs/harness/audit.md` before adding audit events or changing audit
    persistence, metadata redaction, or lifecycle history behavior.
-7. `docs/harness/documents.md` before changing document, version, parse-run,
+7. `docs/harness/actions.md` before adding product capability manifests,
+   tool-linked action metadata, or journey coverage expectations.
+8. `docs/harness/documents.md` before changing document, version, parse-run,
    chunk, source-span, or parser behavior.
-8. `docs/harness/ai.md` before changing AI operation, provider, model profile,
+9. `docs/harness/ai.md` before changing AI operation, provider, model profile,
    prompt execution, recording, or replay behavior.
-9. `docs/harness/evidence.md` before changing evidence claims, citations,
+10. `docs/harness/evidence.md` before changing evidence claims, citations,
    support status, source links, or evidence audit behavior.
-10. `docs/ai/README.md` before changing AI chat, AI agents, UI message
+11. `docs/ai/README.md` before changing AI chat, AI agents, UI message
    persistence, assistant turns, or agent execution primitives.
-11. `docs/harness/feature-decision-guide.md` before deciding where a new
+12. `docs/harness/feature-decision-guide.md` before deciding where a new
    feature, module, provider, workflow, or package belongs.
-12. `docs/harness/product-domain-generator.md` before adding a product domain
+13. `docs/harness/product-domain-generator.md` before adding a product domain
     that needs package, API, journey, audit, and docs rails.
-13. `docs/harness/architecture.md` for package layout, typed-core boundaries,
+14. `docs/harness/architecture.md` for package layout, typed-core boundaries,
    error handling, and generator expectations.
-14. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
+15. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
-15. `docs/harness/cli.md` before changing CLI commands or output contracts.
-16. `docs/harness/api.md` before changing API route, service, repository, or CLI
+16. `docs/harness/cli.md` before changing CLI commands or output contracts.
+17. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-17. `docs/harness/api-keys.md` before changing API key, auth context, or Better
+18. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
-18. `docs/harness/testing.md` before adding or changing tests.
-19. `docs/harness/environment.md` before adding environment variables.
-20. `docs/harness/email.md` before changing email templates or delivery code.
-21. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
+19. `docs/harness/testing.md` before adding or changing tests.
+20. `docs/harness/environment.md` before adding environment variables.
+21. `docs/harness/email.md` before changing email templates or delivery code.
+22. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before
     changing Stripe or payment behavior.
-22. `docs/harness/storage.md` before changing storage object metadata,
+23. `docs/harness/storage.md` before changing storage object metadata,
     lifecycle, ownership, or Blob-backed storage behavior.
-23. `docs/harness/provider-services.md` before adding provider-backed local
+24. `docs/harness/provider-services.md` before adding provider-backed local
     services.
-24. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
+25. `docs/harness/queues.md` before changing Vercel Queues topics, publishing,
     or consumer behavior.
-25. `packages/feature-flags/README.md` before changing Vercel Flags,
+26. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-26. `packages/observability/README.md` before adding custom observability code.
-27. `docs/harness/logger.md` before changing structured logging, local log
+27. `packages/observability/README.md` before adding custom observability code.
+28. `docs/harness/logger.md` before changing structured logging, local log
     drains, or logger framework adapters.
-28. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-29. `docs/harness/workflows.md` before changing workflow modules, workflow
+29. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+30. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-30. `docs/harness/agent-automation.md` before changing cron, workflow, or
+31. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-31. `docs/harness/deployment.md` before changing Vercel deployment, project
+32. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-32. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-33. `docs/harness/effect.md` before introducing or migrating Effect-based
+33. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+34. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules

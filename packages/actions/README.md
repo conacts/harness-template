@@ -42,6 +42,9 @@ Tool = AI/agent-callable adapter for a capability
 Journey = executable proof that capabilities work together
 ```
 
+See `docs/harness/actions.md` for the durable explanation of how actions,
+tools, and journeys fit together.
+
 ## Vocabulary
 
 The core vocabulary is available from `@repo/actions`:

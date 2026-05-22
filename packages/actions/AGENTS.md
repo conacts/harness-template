@@ -38,3 +38,6 @@ Action = product capability
 Tool = AI/agent-callable adapter for a capability
 Journey = executable proof that capabilities work together
 ```
+
+Read `docs/harness/actions.md` before changing action, tool-link, or journey
+coverage policy.
