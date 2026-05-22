@@ -283,6 +283,62 @@ describe("createDocumentsApiService", () => {
     })
   )
 
+  it.effect("rejects finalizing non-text storage objects through the text upload route", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+        now: () => documentsTestDate,
+      })
+      const storage = createMemoryStorageService({
+        createId: createIdSequence(["obj_pdf"]),
+      })
+      const documents = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        audit,
+        getRepository: () => repository,
+        storage,
+      })
+      const service = createDocumentsApiService({
+        documents,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect(validActor, {
+        organizationId: "org_123",
+        title: "Security Policy",
+      })
+      const reserved = yield* storage.reserveStorageObjectEffect({
+        byteSize: 10,
+        contentType: "application/pdf",
+        originalFilename: "policy.pdf",
+        owner: createOrganizationStorageOwner(document.organizationId),
+        purpose: "document",
+        visibility: "organization",
+      })
+      yield* storage.uploadReservedStorageObjectEffect({
+        body: "fake pdf",
+        owner: createOrganizationStorageOwner(document.organizationId),
+        storageObjectId: reserved.id,
+      })
+      const error = yield* Effect.flip(
+        service.finalizeUploadedTextVersionEffect(validActor, {
+          documentId: document.id,
+          values: {
+            organizationId: document.organizationId,
+            storageObjectId: reserved.id,
+          },
+        })
+      )
+
+      assert.strictEqual(error._tag, "DocumentsInputError")
+      if (error._tag !== "DocumentsInputError") {
+        throw error
+      }
+
+      assert.strictEqual(error.field, "storageObjectId")
+    })
+  )
+
   it.effect("rejects uploaded text work outside the actor organization", () =>
     Effect.gen(function* () {
       const documents = createDocumentsService({

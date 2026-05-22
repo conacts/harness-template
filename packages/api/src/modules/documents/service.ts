@@ -11,6 +11,7 @@ import {
   type DocumentRecord,
   type DocumentSourceSpanRecord,
   type DocumentVersionRecord,
+  DocumentsInputError,
   type DocumentsService,
 } from "@repo/documents"
 import {
@@ -316,6 +317,8 @@ const finalizeUploadedTextVersionEffect = Effect.fn(
         })
       )
     )
+  yield* assertTextStorageObjectEffect(storageObject)
+
   const version = yield* documents.createUploadDocumentVersionEffect({
     actor: createAuditActor(actor),
     documentId: input.documentId,
@@ -459,6 +462,20 @@ const assertOrganizationAccessEffect = Effect.fn("api.documents.service.assertOr
   }
 )
 
+const assertTextStorageObjectEffect = Effect.fn("api.documents.service.assertTextStorageObject")(
+  function* (storageObject: StorageObjectRecord) {
+    if (!isTextContentType(storageObject.contentType)) {
+      return yield* Effect.fail(
+        new DocumentsInputError({
+          field: "storageObjectId",
+          message:
+            "Finalizing uploaded text document versions requires a text/plain storage object.",
+        })
+      )
+    }
+  }
+)
+
 function createAuditActor(actor: ApiActorContext): AuditActor {
   return {
     id: actor.apiKeyId,
@@ -472,6 +489,12 @@ function getTextByteSize(contentText: string): number {
 
 function createTextChecksum(contentText: string): string {
   return createHash("sha256").update(contentText).digest("hex")
+}
+
+function isTextContentType(contentType: string): boolean {
+  const mediaType = contentType.trim().toLowerCase().split(";")[0]?.trim()
+
+  return mediaType === textContentType
 }
 
 function createOrganizationStorageOwner(organizationId: string): StorageObjectOwner {
