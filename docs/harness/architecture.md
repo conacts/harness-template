@@ -191,6 +191,8 @@ Current high-risk areas with local rules:
 - `packages/auth` for Better Auth, API keys, and auth policy.
 - `packages/db` for schema, migrations, and DB testing helpers.
 - `packages/documents` for durable artifact records and parser boundaries.
+- `packages/evidence` for durable claims, citations, support status, and source
+  links.
 - `packages/harness` for worktree runtime behavior.
 - `packages/journeys` for cross-package e2e journey fixtures and flows.
 - `packages/workspaces` for organization-scoped workspace domain behavior.

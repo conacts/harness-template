@@ -1,0 +1,200 @@
+# Evidence Standard
+
+`packages/evidence` owns durable support records for product outputs. It links
+claims to cited source material and tracks whether a claim is supported,
+unsupported, contradicted, or still unassessed.
+
+Evidence is the bridge between parsed artifacts and reviewable product output.
+It should make statements inspectable without taking over document parsing, AI
+execution, eval scoring, or product-specific answer logic.
+
+## Package Boundary
+
+`packages/evidence` owns:
+
+- evidence claim lifecycle behavior;
+- citation records that point to document chunks and source spans;
+- support-status transitions for claims;
+- evidence-specific typed errors;
+- evidence repository queries;
+- package-local audit action names and recorders;
+- package-local test builders, factories, and memory repositories.
+
+It does not own:
+
+- document parsing or chunk creation;
+- raw document storage;
+- AI prompt execution;
+- product-specific questionnaires, proposals, or answers;
+- final export formats;
+- eval scoring rules.
+
+Product packages should decide which statements need evidence. The evidence
+package should persist the claim, attach source links, and expose enough
+metadata for reviewers, evals, exports, and agents to inspect the support.
+
+## Vocabulary
+
+Use this language consistently:
+
+- `claim`: a statement or product output that needs support.
+- `citation`: a durable link from a claim to source material.
+- `source`: the cited document, version, chunk, and optional source span.
+- `supportStatus`: the current assessment of a claim.
+- `relation`: how a citation relates to a claim.
+
+The initial support statuses should stay boring:
+
+- `unassessed`: no support decision has been made.
+- `supported`: cited sources support the claim.
+- `partially_supported`: sources support part of the claim.
+- `unsupported`: no cited source supports the claim.
+- `contradicted`: cited sources conflict with the claim.
+
+The initial citation relations should be:
+
+- `supports`
+- `contradicts`
+- `related`
+
+Avoid product-specific labels such as `answered`, `compliant`, `exception`, or
+`remediation_required` in this package. Those belong in product packages that
+compose evidence.
+
+## Data Model
+
+The first durable model should be two core tables:
+
+- `evidence_claim`
+- `evidence_citation`
+
+`evidence_claim` should be organization-scoped and may be workspace-scoped. It
+should store:
+
+- id;
+- organization id;
+- optional workspace id;
+- optional created-by user id;
+- optional source resource type and id for the product object that produced the
+  claim;
+- optional AI generation id when the claim came from model output;
+- stable claim key when the product has one;
+- claim text;
+- support status;
+- confidence score when supplied by a product or evaluator;
+- timestamps.
+
+`evidence_citation` should be organization-scoped and should reference one
+claim. It should store:
+
+- id;
+- claim id;
+- organization id;
+- optional workspace id;
+- document id;
+- document version id;
+- document chunk id;
+- optional document source span id;
+- relation;
+- optional quote text or redacted snippet;
+- quote hash;
+- optional AI generation id when the citation was model-suggested;
+- timestamps.
+
+The service must validate tenant consistency across claim, document, chunk, and
+source-span references. Database-level composite constraints can follow once the
+first repository shape proves stable, but service writes must already reject
+cross-organization links.
+
+## Flow
+
+```mermaid
+flowchart TD
+  documentParse["documents parse version"] --> chunks["document chunks and source spans"]
+  aiGeneration["ai generation"] --> productOutput["product output"]
+  productOutput --> createClaim["evidence creates claim"]
+  chunks --> attachCitation["evidence attaches citation"]
+  createClaim --> supportStatus["evidence updates support status"]
+  attachCitation --> supportStatus
+  createClaim --> auditClaim["audit: evidence.claim.created"]
+  attachCitation --> auditCitation["audit: evidence.citation.attached"]
+  supportStatus --> auditStatus["audit: evidence.claim.support_status.updated"]
+  supportStatus --> evals["evals inspect support"]
+  supportStatus --> exports["exports include citations"]
+```
+
+## Service Lifecycle
+
+The first service surface should be small:
+
+- `createClaimEffect`
+- `getClaimEffect`
+- `listClaimsEffect`
+- `attachCitationEffect`
+- `listCitationsEffect`
+- `updateClaimSupportStatusEffect`
+
+Repository calls are implementation details. API routes, workflows, journeys,
+and product packages should call the evidence service unless they are testing
+repository behavior directly.
+
+## Audit Integration
+
+Product-visible evidence lifecycle transitions should emit audit events:
+
+- `evidence.claim.created`
+- `evidence.citation.attached`
+- `evidence.claim.support_status.updated`
+
+Audit writes are required. Emit audit after the authoritative evidence write
+succeeds and before downstream fan-out. Until a transaction-aware audit boundary
+exists, evidence has the same known limitation as documents and agents: the
+primary row may persist before audit recording fails. Do not convert required
+audit writes into best-effort logging.
+
+Audit metadata must not contain raw document chunks, raw prompts, raw model
+responses, or secrets. Prefer ids, counts, statuses, relation names, hashes, and
+small redacted labels.
+
+## API Visibility
+
+The first HTTP path should be intentionally narrow:
+
+- create claim;
+- attach citation to an existing claim;
+- update support status;
+- list claims;
+- list citations for a claim.
+
+The API adapter should stay organization-scoped, require API-key auth, and keep
+all cross-resource validation inside the evidence service. Do not add
+product-specific answer generation, export creation, or evidence evaluation to
+the evidence API module.
+
+## Testing Expectations
+
+Evidence tests should cover:
+
+- typed validation for claim text, support status, citation relation, and source
+  references;
+- service behavior using memory repositories;
+- required audit writes and fail-loud audit behavior;
+- tenant mismatch rejection for cross-organization citations;
+- repository integration tests once DB schema exists;
+- one journey path that proves documents -> evidence -> audit can be exercised
+  without UI.
+
+## Non-Goals
+
+Do not build these in the first evidence slice:
+
+- AI support scoring;
+- retrieval;
+- claim extraction from documents;
+- product-specific questionnaires or answer drafting;
+- export rendering;
+- human review queues;
+- multi-claim graph reasoning.
+
+Those are useful later, but evidence first needs to be a boring, durable ledger
+for claims, citations, and support status.
