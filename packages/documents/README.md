@@ -40,6 +40,10 @@ Use `createDocumentsService` for lifecycle behavior:
 Repository calls are package-local implementation details. Consumers should use
 the service unless they are testing repository behavior directly.
 
+The public `src/service.ts` file is a compatibility re-export. Service
+implementation lives under `src/service/`: factory/dependency wiring, lifecycle
+operation groups, record lookups, parse-run state checks, and normalization.
+
 `completeParseRunEffect` accepts parser chunks with source spans and persists
 both durable chunk records and citeable source-span records.
 

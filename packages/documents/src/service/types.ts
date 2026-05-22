@@ -1,0 +1,135 @@
+import type { AuditService } from "@repo/audit"
+import type { Effect } from "effect"
+
+import type { DocumentsAuditContext } from "../audit/index.js"
+import type { DocumentSourceType } from "../documents.js"
+import type { DocumentsServiceError } from "../errors.js"
+import type { DocumentParseSourceSpan } from "../parser.js"
+import type {
+  DocumentChunkRecord,
+  DocumentParseRunRecord,
+  DocumentRecord,
+  DocumentSourceSpanRecord,
+  DocumentVersionRecord,
+  DocumentsRepository,
+} from "../repository.js"
+
+export type DocumentsHealth = {
+  readonly ok: true
+  readonly packageName: string
+}
+
+export type CreateDocumentInput = {
+  readonly createdByUserId?: string | null
+  readonly description?: string | null
+  readonly organizationId: string
+  readonly sourceType: DocumentSourceType
+  readonly title: string
+} & DocumentsAuditContext
+
+export type CreateDocumentVersionInput = {
+  readonly byteSize?: number
+  readonly checksumSha256?: string | null
+  readonly contentType: string
+  readonly documentId: string
+  readonly organizationId: string
+  readonly originalFilename?: string | null
+  readonly sourceType: DocumentSourceType
+  readonly storageObjectId?: string | null
+} & DocumentsAuditContext
+
+export type GetDocumentInput = {
+  readonly documentId: string
+  readonly organizationId: string
+}
+
+export type GetDocumentVersionInput = {
+  readonly documentVersionId: string
+  readonly organizationId: string
+}
+
+export type ListDocumentsInput = {
+  readonly limit?: number
+  readonly organizationId: string
+}
+
+export type StartParseRunInput = {
+  readonly documentVersionId: string
+  readonly organizationId: string
+  readonly parserType: string
+} & DocumentsAuditContext
+
+export type CompleteParseRunChunkInput = {
+  readonly contentHash?: string | null
+  readonly contentText: string
+  readonly sourceSpans?: readonly DocumentParseSourceSpan[]
+  readonly tokenCount?: number | null
+}
+
+export type CompleteParseRunInput = {
+  readonly chunks: readonly CompleteParseRunChunkInput[]
+  readonly organizationId: string
+  readonly parseRunId: string
+} & DocumentsAuditContext
+
+export type CompleteParseRunResult = {
+  readonly chunks: readonly DocumentChunkRecord[]
+  readonly parseRun: DocumentParseRunRecord
+  readonly sourceSpans: readonly DocumentSourceSpanRecord[]
+}
+
+export type FailParseRunInput = {
+  readonly errorMessage: string
+  readonly organizationId: string
+  readonly parseRunId: string
+} & DocumentsAuditContext
+
+export type ListDocumentChunksInput = {
+  readonly documentVersionId?: string
+  readonly limit?: number
+  readonly organizationId: string
+  readonly parseRunId?: string
+}
+
+export type DocumentsServiceEffect<T> = Effect.Effect<T, DocumentsServiceError>
+
+export type DocumentsService = {
+  readonly checkHealthEffect: () => DocumentsServiceEffect<DocumentsHealth>
+  readonly completeParseRunEffect: (
+    input: CompleteParseRunInput
+  ) => DocumentsServiceEffect<CompleteParseRunResult>
+  readonly createDocumentEffect: (
+    input: CreateDocumentInput
+  ) => DocumentsServiceEffect<DocumentRecord>
+  readonly createDocumentVersionEffect: (
+    input: CreateDocumentVersionInput
+  ) => DocumentsServiceEffect<DocumentVersionRecord>
+  readonly failParseRunEffect: (
+    input: FailParseRunInput
+  ) => DocumentsServiceEffect<DocumentParseRunRecord>
+  readonly getDocumentEffect: (input: GetDocumentInput) => DocumentsServiceEffect<DocumentRecord>
+  readonly getDocumentVersionEffect: (
+    input: GetDocumentVersionInput
+  ) => DocumentsServiceEffect<DocumentVersionRecord>
+  readonly listDocumentChunksEffect: (
+    input: ListDocumentChunksInput
+  ) => DocumentsServiceEffect<DocumentChunkRecord[]>
+  readonly listDocumentsEffect: (
+    input: ListDocumentsInput
+  ) => DocumentsServiceEffect<DocumentRecord[]>
+  readonly startParseRunEffect: (
+    input: StartParseRunInput
+  ) => DocumentsServiceEffect<DocumentParseRunRecord>
+}
+
+export type CreateDocumentsServiceOptions = {
+  readonly createChunkId?: () => string
+  readonly createDocumentId?: () => string
+  readonly createParseRunId?: () => string
+  readonly createSourceSpanId?: () => string
+  readonly createVersionId?: () => string
+  readonly audit?: AuditService
+  readonly getRepository?: () => Promise<DocumentsRepository> | DocumentsRepository
+  readonly now?: () => Date
+  readonly packageName?: string
+}
