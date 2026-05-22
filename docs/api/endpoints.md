@@ -127,13 +127,14 @@ Delete one workspace by id.
 ## Documents
 
 Documents are durable artifact records scoped to Better Auth organizations. The
-current API path supports pasted text only so agents can exercise the lifecycle
-without upload UX, connectors, OCR, or AI parsing.
+current API path supports pasted text plus upload-backed `text/plain` versions
+so agents can exercise the lifecycle without upload UX, connectors, OCR, or AI
+parsing.
 
-Raw document content is not stored on the document version row. Until storage
-backed parser inputs exist, text versions store metadata and a checksum, and
-the parse endpoint requires the same text again. The API rejects parse requests
-whose submitted text does not match the recorded version checksum.
+Raw document content is not stored on the document version row. Pasted-text
+versions store metadata and a checksum, and the pasted-text parse endpoint
+requires the same text again. Upload-backed text versions read source content
+from `packages/storage` after the storage object is available.
 
 ### POST /documents
 
@@ -161,6 +162,47 @@ Create a pasted-text version for a document.
 - **Response 403**: valid API key without access to the requested organization.
 - **Response 404**: document not found inside the API key organization.
 
+### POST /documents/{documentId}/versions/uploads/text/reserve
+
+Reserve organization-scoped storage metadata for a future text upload.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "byteSize": 1024, "checksumSha256": "sha256...", "originalFilename": "policy.txt" }`
+- **Response 201**: `{ "storageObject": { ... } }` with `status: "pending"`.
+- **Response 400**: invalid request body.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: document not found inside the API key organization.
+
+### POST /documents/{documentId}/versions/uploads/text
+
+Create an upload-backed text version in one server-side step.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "contentText": "Plain text source.", "originalFilename": "policy.txt" }`
+- **Response 201**: `{ "storageObject": { ... }, "version": { ... } }` with an
+  available storage object and an upload-backed document version.
+- **Response 400**: invalid request body or storage/document validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: document not found inside the API key organization.
+
+### POST /documents/{documentId}/versions/uploads/text/finalize
+
+Create an upload-backed text version from an already available storage object.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "storageObjectId": "obj_123" }`
+- **Response 201**: `{ "storageObject": { ... }, "version": { ... } }`.
+- **Response 400**: invalid request body or storage/document validation failure.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: document or storage object not found inside the API key
+  organization.
+
 ### POST /documents/versions/{documentVersionId}/parse/text
 
 Parse a pasted-text version into chunks and source spans.
@@ -172,6 +214,22 @@ Parse a pasted-text version into chunks and source spans.
 - **Response 400**: invalid body, invalid parse result, or text that does not
   match the version checksum. Checksum mismatches return
   `DOCUMENT_VERSION_CONTENT_MISMATCH`.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization.
+- **Response 404**: document version not found inside the API key organization.
+- **Response 409**: parse run cannot transition from its current state.
+
+### POST /documents/versions/{documentVersionId}/parse/uploaded-text
+
+Parse an upload-backed `text/plain` document version into chunks and source
+spans.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "maxChunkCharacters": 2000 }`
+- **Response 200**: completed parse run, chunks, and source spans.
+- **Response 400**: invalid body, non-upload version, non-text storage object,
+  invalid parse result, or unreadable storage content.
 - **Response 401**: missing or invalid API key.
 - **Response 403**: valid API key without access to the requested organization.
 - **Response 404**: document version not found inside the API key organization.

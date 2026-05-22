@@ -89,8 +89,10 @@ The API module is intentionally thin:
 - require an organization-scoped API key;
 - adapt request bodies into documents service calls;
 - create pasted-text version metadata with byte size and SHA-256 checksum;
+- reserve and upload storage-backed `text/plain` source objects when requested;
+- finalize available storage objects into upload-backed document versions;
 - verify submitted parse text against the version checksum;
-- run the plain text parser;
+- run the plain text parser against pasted text or storage-backed uploaded text;
 - persist parse runs, chunks, source spans, and audit events through the
   documents service.
 
@@ -99,14 +101,17 @@ The current API-visible path is text-only:
 ```text
 POST /documents
 POST /documents/{documentId}/versions/text
+POST /documents/{documentId}/versions/uploads/text/reserve
+POST /documents/{documentId}/versions/uploads/text
+POST /documents/{documentId}/versions/uploads/text/finalize
 POST /documents/versions/{documentVersionId}/parse/text
+POST /documents/versions/{documentVersionId}/parse/uploaded-text
 GET  /documents/versions/{documentVersionId}/chunks
 ```
 
-Storage-backed upload metadata and text parsing now plug into the package
-service boundary. API visibility for direct uploads, connector imports, OCR,
-PDF parsing, and broader parser routes should be added later only when the
-package has the corresponding input path.
+This path supports pasted text and storage-backed `text/plain` uploads. Browser
+direct-upload UX, connector imports, OCR, PDF parsing, and broader parser routes
+should be added later only when the package has the corresponding input path.
 
 ## Parser Surface
 

@@ -202,14 +202,24 @@ workflows:
 - `POST /documents` creates a document shell.
 - `POST /documents/{documentId}/versions/text` creates pasted-text version
   metadata.
+- `POST /documents/{documentId}/versions/uploads/text/reserve` reserves
+  storage metadata for an upload-backed text version.
+- `POST /documents/{documentId}/versions/uploads/text` reserves storage,
+  uploads server-side text bytes, and creates an upload-backed version.
+- `POST /documents/{documentId}/versions/uploads/text/finalize` creates an
+  upload-backed version from an already available storage object.
 - `POST /documents/versions/{documentVersionId}/parse/text` parses the version
   into chunks and source spans.
+- `POST /documents/versions/{documentVersionId}/parse/uploaded-text` reads
+  `text/plain` content through `packages/storage` and parses it into chunks and
+  source spans.
 - `GET /documents/versions/{documentVersionId}/chunks` lists parsed chunks.
 
-This path is intentionally text-only. It proves the lifecycle without upload UX,
-connectors, OCR, or AI parsing. Because document versions do not store raw
-content, the text parse route requires the source text again and verifies it
-against the version checksum before writing chunks.
+This path is intentionally text-only. It proves the lifecycle without browser
+upload UX, connectors, OCR, or AI parsing. Because document versions do not
+store raw content, the pasted-text parse route requires the source text again
+and verifies it against the version checksum before writing chunks. Uploaded
+text versions read content from the owner-scoped storage service instead.
 
 The route sequence is:
 
@@ -220,10 +230,28 @@ POST /documents
 POST /documents/{documentId}/versions/text
   -> document.version.created
 
+POST /documents/{documentId}/versions/uploads/text/reserve
+  -> storage_object pending
+
+POST /documents/{documentId}/versions/uploads/text
+  -> storage_object pending
+  -> storage_object available
+  -> document.version.created
+
+POST /documents/{documentId}/versions/uploads/text/finalize
+  -> require available organization-owned storage_object
+  -> document.version.created
+
 POST /documents/versions/{documentVersionId}/parse/text
   -> document.parse.started
   -> document.parse.completed
   -> or document.parse.failed when parser execution rejects
+
+POST /documents/versions/{documentVersionId}/parse/uploaded-text
+  -> document.parse.started
+  -> read storage text
+  -> document.parse.completed
+  -> or document.parse.failed when storage/parser execution rejects
 
 GET /documents/versions/{documentVersionId}/chunks
   -> verify the version exists for the organization
@@ -234,9 +262,9 @@ All routes are organization-scoped and require Better Auth API keys. Write
 routes require `organization: ["write"]`; chunk listing requires
 `organization: ["read"]`.
 
-The API routes are not a full upload product. Do not add upload UX, connector
-imports, OCR, or AI parsing to the HTTP adapter until the package service has a
-durable source-input boundary for that behavior.
+The API routes are not a full upload product. Do not add browser upload UX,
+connector imports, OCR, or AI parsing to the HTTP adapter until the package
+service has a durable source-input boundary for that behavior.
 
 ## Testing Expectations
 
@@ -262,7 +290,8 @@ AI extraction parser seam, chunking rules, source-span shape, and parse result
 validation. The lifecycle service also consumes `packages/audit` as a kernel
 primitive and emits document lifecycle audit events.
 
-The API visibility slice exposes document creation, text version creation, text
-parsing, and chunk listing through organization-scoped API key routes. The next
-larger slice should introduce storage-backed parser inputs before adding upload
-or connector UX.
+The API visibility slice exposes document creation, pasted text versions,
+upload-backed text versions, pasted/uploaded text parsing, and chunk listing
+through organization-scoped API key routes. The next larger slice should add
+browser upload UX or connector-backed source registration only after the storage
+and document contracts stay stable.

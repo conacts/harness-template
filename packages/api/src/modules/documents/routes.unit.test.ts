@@ -12,8 +12,11 @@ import type {
   DocumentChunkListResponse,
   DocumentChunkResponse,
   DocumentResponse,
+  DocumentStorageObjectResponse,
   DocumentVersionResponse,
   ParseTextDocumentVersionResponse,
+  ReserveTextDocumentUploadResponse,
+  UploadedTextDocumentVersionResponse,
 } from "./schemas.js"
 import type { DocumentsApiService } from "./service.js"
 
@@ -136,6 +139,102 @@ describe("document routes", () => {
     expect(service.createTextVersionEffect).not.toHaveBeenCalled()
   })
 
+  it("handles uploaded text versions through the service", async () => {
+    const service = createDocumentsServiceStub()
+    const app = createTestDocumentApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const reserveResponse = await app.request("/doc_123/versions/uploads/text/reserve", {
+      body: JSON.stringify({
+        byteSize: 10,
+        organizationId: "org_123",
+        originalFilename: "policy.txt",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const createResponse = await app.request("/doc_123/versions/uploads/text", {
+      body: JSON.stringify({
+        contentText: "Alpha beta",
+        organizationId: "org_123",
+        originalFilename: "policy.txt",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const finalizeResponse = await app.request("/doc_123/versions/uploads/text/finalize", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        storageObjectId: "obj_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const parseResponse = await app.request("/versions/docver_123/parse/uploaded-text", {
+      body: JSON.stringify({
+        maxChunkCharacters: 100,
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(reserveResponse.json()).resolves.toEqual(buildReserveUploadResponse())
+    expect(reserveResponse.status).toBe(201)
+    expect(service.reserveTextUploadEffect).toHaveBeenCalledWith(validActor, {
+      documentId: "doc_123",
+      values: {
+        byteSize: 10,
+        organizationId: "org_123",
+        originalFilename: "policy.txt",
+      },
+    })
+
+    await expect(createResponse.json()).resolves.toEqual(buildUploadedTextVersionResponse())
+    expect(createResponse.status).toBe(201)
+    expect(service.createUploadedTextVersionEffect).toHaveBeenCalledWith(validActor, {
+      documentId: "doc_123",
+      values: {
+        contentText: "Alpha beta",
+        organizationId: "org_123",
+        originalFilename: "policy.txt",
+      },
+    })
+
+    await expect(finalizeResponse.json()).resolves.toEqual(buildUploadedTextVersionResponse())
+    expect(finalizeResponse.status).toBe(201)
+    expect(service.finalizeUploadedTextVersionEffect).toHaveBeenCalledWith(validActor, {
+      documentId: "doc_123",
+      values: {
+        organizationId: "org_123",
+        storageObjectId: "obj_123",
+      },
+    })
+
+    await expect(parseResponse.json()).resolves.toEqual(buildParseResponse())
+    expect(parseResponse.status).toBe(200)
+    expect(service.parseUploadedTextVersionEffect).toHaveBeenCalledWith(validActor, {
+      documentVersionId: "docver_123",
+      values: {
+        maxChunkCharacters: 100,
+        organizationId: "org_123",
+      },
+    })
+  })
+
   it("lists chunks through the service", async () => {
     const service = createDocumentsServiceStub()
     const app = createTestDocumentApp({
@@ -246,15 +345,35 @@ function createDocumentsServiceStub(
       vi.fn<DocumentsApiService["createTextVersionEffect"]>(() =>
         Effect.succeed(buildDocumentVersionResponse())
       ),
+    createUploadedTextVersionEffect:
+      overrides.createUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["createUploadedTextVersionEffect"]>(() =>
+        Effect.succeed(buildUploadedTextVersionResponse())
+      ),
+    finalizeUploadedTextVersionEffect:
+      overrides.finalizeUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["finalizeUploadedTextVersionEffect"]>(() =>
+        Effect.succeed(buildUploadedTextVersionResponse())
+      ),
     listChunksEffect:
       overrides.listChunksEffect ??
       vi.fn<DocumentsApiService["listChunksEffect"]>(() =>
         Effect.succeed(buildChunkListResponse())
       ),
+    parseUploadedTextVersionEffect:
+      overrides.parseUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["parseUploadedTextVersionEffect"]>(() =>
+        Effect.succeed(buildParseResponse())
+      ),
     parseTextVersionEffect:
       overrides.parseTextVersionEffect ??
       vi.fn<DocumentsApiService["parseTextVersionEffect"]>(() =>
         Effect.succeed(buildParseResponse())
+      ),
+    reserveTextUploadEffect:
+      overrides.reserveTextUploadEffect ??
+      vi.fn<DocumentsApiService["reserveTextUploadEffect"]>(() =>
+        Effect.succeed(buildReserveUploadResponse())
       ),
   }
 }
@@ -287,6 +406,44 @@ function buildDocumentVersionResponse(): DocumentVersionResponse {
     status: "available",
     storageObjectId: null,
     versionNumber: 1,
+  }
+}
+
+function buildUploadedDocumentVersionResponse(): DocumentVersionResponse {
+  return {
+    ...buildDocumentVersionResponse(),
+    sourceType: "upload",
+    storageObjectId: "obj_123",
+  }
+}
+
+function buildStorageObjectResponse(
+  status: DocumentStorageObjectResponse["status"] = "available"
+): DocumentStorageObjectResponse {
+  return {
+    byteSize: 10,
+    checksumSha256: "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1",
+    contentType: "text/plain",
+    createdAt: "2026-05-21T00:00:00.000Z",
+    id: "obj_123",
+    objectKey: "organizations/org_123/documents/obj_123/policy.txt",
+    organizationId: "org_123",
+    originalFilename: "policy.txt",
+    status,
+    updatedAt: "2026-05-21T00:00:00.000Z",
+  }
+}
+
+function buildReserveUploadResponse(): ReserveTextDocumentUploadResponse {
+  return {
+    storageObject: buildStorageObjectResponse("pending"),
+  }
+}
+
+function buildUploadedTextVersionResponse(): UploadedTextDocumentVersionResponse {
+  return {
+    storageObject: buildStorageObjectResponse(),
+    version: buildUploadedDocumentVersionResponse(),
   }
 }
 

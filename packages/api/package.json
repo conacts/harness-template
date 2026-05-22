@@ -37,6 +37,7 @@
     "@repo/evidence": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/queues": "workspace:*",
+    "@repo/storage": "workspace:*",
     "@repo/workspaces": "workspace:*",
     "effect": "4.0.0-beta.69",
     "hono": "^4.12.21",

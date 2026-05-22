@@ -13,14 +13,20 @@ import { errorResponseSchema } from "../../schemas.js"
 import {
   createDocumentRequestSchema,
   createTextDocumentVersionRequestSchema,
+  createUploadedTextDocumentVersionRequestSchema,
   documentChunkListQuerySchema,
   documentChunkListResponseSchema,
   documentParamsSchema,
   documentResponseSchema,
   documentVersionParamsSchema,
   documentVersionResponseSchema,
+  finalizeUploadedTextDocumentVersionRequestSchema,
+  parseUploadedTextDocumentVersionRequestSchema,
   parseTextDocumentVersionRequestSchema,
   parseTextDocumentVersionResponseSchema,
+  reserveTextDocumentUploadRequestSchema,
+  reserveTextDocumentUploadResponseSchema,
+  uploadedTextDocumentVersionResponseSchema,
 } from "./schemas.js"
 import { createDocumentsApiService, type DocumentsApiService } from "./service.js"
 import { runDocumentsRouteEffect } from "./route-errors.js"
@@ -52,7 +58,7 @@ const documentForbiddenResponse = jsonResponse(
   errorResponseSchema
 )
 const documentNotFoundResponse = jsonResponse(
-  "The requested document resource does not exist for the current organization.",
+  "The requested document or storage resource does not exist for the current organization.",
   errorResponseSchema
 )
 const documentStateConflictResponse = jsonResponse(
@@ -118,6 +124,99 @@ const createTextVersionRoute = createRoute({
   tags: ["Documents"],
 })
 
+const reserveTextUploadRoute = createRoute({
+  method: "post",
+  operationId: "reserveTextDocumentUpload",
+  path: "/{documentId}/versions/uploads/text/reserve",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: reserveTextDocumentUploadRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: documentParamsSchema,
+  },
+  responses: {
+    201: jsonResponse(
+      "The reserved text upload storage object.",
+      reserveTextDocumentUploadResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: documentForbiddenResponse,
+    404: documentNotFoundResponse,
+    500: documentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Reserve storage metadata for an uploaded text document version.",
+  tags: ["Documents"],
+})
+
+const createUploadedTextVersionRoute = createRoute({
+  method: "post",
+  operationId: "createUploadedTextDocumentVersion",
+  path: "/{documentId}/versions/uploads/text",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: createUploadedTextDocumentVersionRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: documentParamsSchema,
+  },
+  responses: {
+    201: jsonResponse(
+      "The created upload-backed text document version.",
+      uploadedTextDocumentVersionResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: documentForbiddenResponse,
+    404: documentNotFoundResponse,
+    500: documentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Create a text document version backed by storage content.",
+  tags: ["Documents"],
+})
+
+const finalizeUploadedTextVersionRoute = createRoute({
+  method: "post",
+  operationId: "finalizeUploadedTextDocumentVersion",
+  path: "/{documentId}/versions/uploads/text/finalize",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: finalizeUploadedTextDocumentVersionRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: documentParamsSchema,
+  },
+  responses: {
+    201: jsonResponse(
+      "The finalized upload-backed text document version.",
+      uploadedTextDocumentVersionResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: documentForbiddenResponse,
+    404: documentNotFoundResponse,
+    500: documentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Finalize an available uploaded text storage object as a document version.",
+  tags: ["Documents"],
+})
+
 const parseTextVersionRoute = createRoute({
   method: "post",
   operationId: "parseTextDocumentVersion",
@@ -147,6 +246,38 @@ const parseTextVersionRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Parse a text document version.",
+  tags: ["Documents"],
+})
+
+const parseUploadedTextVersionRoute = createRoute({
+  method: "post",
+  operationId: "parseUploadedTextDocumentVersion",
+  path: "/versions/{documentVersionId}/parse/uploaded-text",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: parseUploadedTextDocumentVersionRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: documentVersionParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "The completed uploaded-text parse run and chunks.",
+      parseTextDocumentVersionResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: documentForbiddenResponse,
+    404: documentNotFoundResponse,
+    409: documentStateConflictResponse,
+    500: documentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Parse an upload-backed text document version.",
   tags: ["Documents"],
 })
 
@@ -219,6 +350,75 @@ export function createDocumentRoutes(options: CreateDocumentRoutesOptions) {
 
   app.openapi(
     {
+      ...reserveTextUploadRoute,
+      middleware: requireApiKey({
+        permissions: writeDocumentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { documentId } = c.req.valid("param")
+
+      return c.json(
+        await runDocumentsRouteEffect(
+          service.reserveTextUploadEffect(getApiActor(c), {
+            documentId,
+            values: c.req.valid("json"),
+          })
+        ),
+        201
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...createUploadedTextVersionRoute,
+      middleware: requireApiKey({
+        permissions: writeDocumentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { documentId } = c.req.valid("param")
+
+      return c.json(
+        await runDocumentsRouteEffect(
+          service.createUploadedTextVersionEffect(getApiActor(c), {
+            documentId,
+            values: c.req.valid("json"),
+          })
+        ),
+        201
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...finalizeUploadedTextVersionRoute,
+      middleware: requireApiKey({
+        permissions: writeDocumentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { documentId } = c.req.valid("param")
+
+      return c.json(
+        await runDocumentsRouteEffect(
+          service.finalizeUploadedTextVersionEffect(getApiActor(c), {
+            documentId,
+            values: c.req.valid("json"),
+          })
+        ),
+        201
+      )
+    }
+  )
+
+  app.openapi(
+    {
       ...parseTextVersionRoute,
       middleware: requireApiKey({
         permissions: writeDocumentPermissions,
@@ -231,6 +431,29 @@ export function createDocumentRoutes(options: CreateDocumentRoutesOptions) {
       return c.json(
         await runDocumentsRouteEffect(
           service.parseTextVersionEffect(getApiActor(c), {
+            documentVersionId,
+            values: c.req.valid("json"),
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...parseUploadedTextVersionRoute,
+      middleware: requireApiKey({
+        permissions: writeDocumentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { documentVersionId } = c.req.valid("param")
+
+      return c.json(
+        await runDocumentsRouteEffect(
+          service.parseUploadedTextVersionEffect(getApiActor(c), {
             documentVersionId,
             values: c.req.valid("json"),
           })

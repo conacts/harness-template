@@ -16,6 +16,10 @@ export function toDocumentsApiError(error: DocumentsApiServiceError): ApiError {
       return new ApiError(500, "DOCUMENT_AUDIT_FAILED", error.message)
     case "DocumentOrganizationForbiddenError":
       return new ApiError(403, "DOCUMENT_ORGANIZATION_FORBIDDEN", error.message)
+    case "DocumentStorageOperationError":
+      return new ApiError(500, "DOCUMENT_STORAGE_OBJECT_FAILED", error.message)
+    case "DocumentStorageObjectNotFoundError":
+      return new ApiError(404, "DOCUMENT_STORAGE_OBJECT_NOT_FOUND", error.message)
     case "DocumentVersionContentMismatchError":
       return new ApiError(400, "DOCUMENT_VERSION_CONTENT_MISMATCH", error.message)
     case "DocumentsInputError":

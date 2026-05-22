@@ -154,6 +154,7 @@
           "DOCUMENT_REPOSITORY_FAILED",
           "DOCUMENT_RESOURCE_NOT_FOUND",
           "DOCUMENT_STORAGE_OBJECT_FAILED",
+          "DOCUMENT_STORAGE_OBJECT_NOT_FOUND",
           "DOCUMENT_VALIDATION_FAILED",
           "DOCUMENT_VERSION_CONTENT_MISMATCH",
           "EVIDENCE_AUDIT_RECORD_FAILED",
@@ -604,6 +605,157 @@
         },
         "required": ["contentText", "organizationId"]
       },
+      "ReserveTextDocumentUploadResponse": {
+        "type": "object",
+        "properties": {
+          "storageObject": {
+            "$ref": "#/components/schemas/DocumentStorageObject"
+          }
+        },
+        "required": ["storageObject"]
+      },
+      "DocumentStorageObject": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1024
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "text/plain"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "id": {
+            "type": "string",
+            "example": "obj_123"
+          },
+          "objectKey": {
+            "type": "string",
+            "example": "orgs/org_123/documents/obj_123/security-policy.txt"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "example": "security-policy.txt"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "available", "deleted", "quarantined", "failed"],
+            "example": "available"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "byteSize",
+          "checksumSha256",
+          "contentType",
+          "createdAt",
+          "id",
+          "objectKey",
+          "organizationId",
+          "originalFilename",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "ReserveTextDocumentUploadRequest": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1024
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "policy.txt"
+          }
+        },
+        "required": ["byteSize", "organizationId"]
+      },
+      "UploadedTextDocumentVersionResponse": {
+        "type": "object",
+        "properties": {
+          "storageObject": {
+            "$ref": "#/components/schemas/DocumentStorageObject"
+          },
+          "version": {
+            "$ref": "#/components/schemas/DocumentVersion"
+          }
+        },
+        "required": ["storageObject", "version"]
+      },
+      "CreateUploadedTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "contentText": {
+            "type": "string",
+            "minLength": 1,
+            "example": "This is uploaded text content."
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "policy.txt"
+          }
+        },
+        "required": ["contentText", "organizationId"]
+      },
+      "FinalizeUploadedTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "obj_123"
+          }
+        },
+        "required": ["organizationId", "storageObjectId"]
+      },
       "ParseTextDocumentVersionResponse": {
         "type": "object",
         "properties": {
@@ -857,6 +1009,23 @@
           }
         },
         "required": ["contentText", "organizationId"]
+      },
+      "ParseUploadedTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "maxChunkCharacters": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 2000
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["organizationId"]
       },
       "DocumentChunkListResponse": {
         "type": "object",
@@ -4375,7 +4544,295 @@
             }
           },
           "404": {
-            "description": "The requested document resource does not exist for the current organization.",
+            "description": "The requested document or storage resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/versions/uploads/text/reserve": {
+      "post": {
+        "operationId": "reserveTextDocumentUpload",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Reserve storage metadata for an uploaded text document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "doc_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveTextDocumentUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reserved text upload storage object.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReserveTextDocumentUploadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document or storage resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/versions/uploads/text": {
+      "post": {
+        "operationId": "createUploadedTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a text document version backed by storage content.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "doc_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadedTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created upload-backed text document version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedTextDocumentVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document or storage resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/versions/uploads/text/finalize": {
+      "post": {
+        "operationId": "finalizeUploadedTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Finalize an available uploaded text storage object as a document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "doc_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeUploadedTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The finalized upload-backed text document version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedTextDocumentVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document or storage resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4471,7 +4928,113 @@
             }
           },
           "404": {
-            "description": "The requested document resource does not exist for the current organization.",
+            "description": "The requested document or storage resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested document transition conflicts with current document state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/versions/{documentVersionId}/parse/uploaded-text": {
+      "post": {
+        "operationId": "parseUploadedTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Parse an upload-backed text document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "docver_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentVersionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseUploadedTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed uploaded-text parse run and chunks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseTextDocumentVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document or storage resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4579,7 +5142,7 @@
             }
           },
           "404": {
-            "description": "The requested document resource does not exist for the current organization.",
+            "description": "The requested document or storage resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {

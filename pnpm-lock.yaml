@@ -481,6 +481,9 @@ importers:
       '@repo/queues':
         specifier: workspace:*
         version: link:../queues
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@repo/workspaces':
         specifier: workspace:*
         version: link:../workspaces
