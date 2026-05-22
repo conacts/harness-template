@@ -15,6 +15,13 @@
       "when": 1779469376071,
       "tag": "0001_set_updated_at_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1779474334757,
+      "tag": "0002_add_evidence_tables",
+      "breakpoints": true
     }
   ]
 }

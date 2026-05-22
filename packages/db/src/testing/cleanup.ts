@@ -24,6 +24,8 @@ export type CleanupTestDatabaseResourcesInput = {
   documentParseRunIds?: string[]
   documentSourceSpanIds?: string[]
   documentVersionIds?: string[]
+  evidenceCitationIds?: string[]
+  evidenceClaimIds?: string[]
   organizationIds?: string[]
   workspaceIds?: string[]
   storageObjectIds?: string[]
@@ -55,6 +57,8 @@ export async function cleanupTestDatabaseResources(
   const documentParseRunIds = unique(input.documentParseRunIds)
   const documentSourceSpanIds = unique(input.documentSourceSpanIds)
   const documentVersionIds = unique(input.documentVersionIds)
+  const evidenceCitationIds = unique(input.evidenceCitationIds)
+  const evidenceClaimIds = unique(input.evidenceClaimIds)
   const organizationIds = unique(input.organizationIds)
   const workspaceIds = unique(input.workspaceIds)
   const storageObjectIds = unique(input.storageObjectIds)
@@ -255,6 +259,46 @@ export async function cleanupTestDatabaseResources(
   await deleteWhereAny(
     database,
     'delete from "chat" where "owner_user_id" = any($1::text[])',
+    userIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_citation" where "id" = any($1::text[])',
+    evidenceCitationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_citation" where "evidence_claim_id" = any($1::text[])',
+    evidenceClaimIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_citation" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_citation" where "workspace_id" = any($1::text[])',
+    workspaceIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_claim" where "id" = any($1::text[])',
+    evidenceClaimIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_claim" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_claim" where "workspace_id" = any($1::text[])',
+    workspaceIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "evidence_claim" where "created_by_user_id" = any($1::text[])',
     userIds
   )
   await deleteWhereAny(

@@ -1,16 +1,21 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { generateUpdatedAtTriggersSql, getUpdatedAtTableNames } from "./updated-at.js"
+import { getUpdatedAtTableNames } from "./updated-at.js"
+
+function readMigrationSql() {
+  const migrationDirectory = new URL("../../migrations/", import.meta.url)
+
+  return readdirSync(migrationDirectory)
+    .filter((fileName) => fileName.endsWith(".sql"))
+    .sort()
+    .map((fileName) => readFileSync(new URL(fileName, migrationDirectory), "utf8"))
+    .join("\n")
+}
 
 describe("database-managed updated_at triggers", () => {
-  it("keeps the custom trigger migration aligned with schema tables", () => {
-    const triggerMigration = readFileSync(
-      new URL("../../migrations/0001_set_updated_at_triggers.sql", import.meta.url),
-      "utf8"
-    )
-
+  it("keeps updated_at table discovery explicit", () => {
     expect(getUpdatedAtTableNames()).toEqual([
       "account",
       "agent_approval_request",
@@ -23,6 +28,7 @@ describe("database-managed updated_at triggers", () => {
       "chat_stream",
       "document",
       "document_parse_run",
+      "evidence_claim",
       "organization",
       "session",
       "storage_object",
@@ -30,19 +36,13 @@ describe("database-managed updated_at triggers", () => {
       "verification",
       "workspace",
     ])
-
-    for (const tableName of getUpdatedAtTableNames()) {
-      expect(triggerMigration).toContain(`CREATE TRIGGER ${tableName}_set_updated_at`)
-      expect(triggerMigration).toContain(`BEFORE UPDATE ON "${tableName}"`)
-    }
   })
 
-  it("can regenerate the custom trigger migration from the Drizzle schema", () => {
-    expect(
-      readFileSync(
-        new URL("../../migrations/0001_set_updated_at_triggers.sql", import.meta.url),
-        "utf8"
-      )
-    ).toBe(generateUpdatedAtTriggersSql())
+  it("keeps migrations aligned with schema tables that use updated_at", () => {
+    const migrationSql = readMigrationSql()
+    for (const tableName of getUpdatedAtTableNames()) {
+      expect(migrationSql).toContain(`CREATE TRIGGER ${tableName}_set_updated_at`)
+      expect(migrationSql).toContain(`BEFORE UPDATE ON "${tableName}"`)
+    }
   })
 })

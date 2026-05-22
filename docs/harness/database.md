@@ -148,8 +148,11 @@ When regenerating a fresh migration baseline, run
 `pnpm db:generate:updated-at` after creating the custom updated-at migration.
 The command introspects the Drizzle schema and rewrites
 `packages/db/migrations/0001_set_updated_at_triggers.sql` with triggers for
-every table that exposes an `updatedAt` column. The package-local unit test
-fails if the migration drifts from the current schema.
+every table that exposes an `updatedAt` column.
+
+For incremental schema additions, add the new table's trigger to the generated
+migration after the table exists. The package-local unit test scans all SQL
+migrations and fails if any current `updatedAt` table lacks a trigger.
 
 ## Testing
 

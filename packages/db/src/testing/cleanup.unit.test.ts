@@ -39,6 +39,8 @@ describe("database cleanup helpers", () => {
       documentParseRunIds: ["docparse_1", "docparse_1"],
       documentSourceSpanIds: ["docspan_1", "docspan_1"],
       documentVersionIds: ["docver_1", "docver_1"],
+      evidenceCitationIds: ["evidence_citation_1", "evidence_citation_1"],
+      evidenceClaimIds: ["evidence_claim_1", "evidence_claim_1"],
       organizationIds: ["org_1", "org_1"],
       workspaceIds: ["workspace_1"],
       storageObjectIds: ["obj_1", "obj_1"],
@@ -108,6 +110,22 @@ describe("database cleanup helpers", () => {
       query('delete from "chat" where "id" = any($1::text[])', ["chat_1"]),
       query('delete from "chat" where "organization_id" = any($1::text[])', ["org_1"]),
       query('delete from "chat" where "owner_user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "evidence_citation" where "id" = any($1::text[])', [
+        "evidence_citation_1",
+      ]),
+      query('delete from "evidence_citation" where "evidence_claim_id" = any($1::text[])', [
+        "evidence_claim_1",
+      ]),
+      query('delete from "evidence_citation" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "evidence_citation" where "workspace_id" = any($1::text[])', [
+        "workspace_1",
+      ]),
+      query('delete from "evidence_claim" where "id" = any($1::text[])', ["evidence_claim_1"]),
+      query('delete from "evidence_claim" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "evidence_claim" where "workspace_id" = any($1::text[])', ["workspace_1"]),
+      query('delete from "evidence_claim" where "created_by_user_id" = any($1::text[])', [
+        "user_1",
+      ]),
       query('delete from "ai_generations" where "id" = any($1::text[])', ["ai_gen_1"]),
       query('delete from "ai_generations" where "organization_id" = any($1::text[])', ["org_1"]),
       query('delete from "ai_generations" where "workspace_id" = any($1::text[])', ["workspace_1"]),
