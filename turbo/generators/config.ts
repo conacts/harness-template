@@ -192,7 +192,11 @@ function upsertKnipPackageWorkspace(packageName: string): void {
   const workspaceValue = workspaces[workspaceKey]
   const workspace = isJsonObject(workspaceValue) ? { ...workspaceValue } : {}
 
-  workspace.entry = mergeStringArray(workspace.entry, ["src/**/index.ts", "src/**/*.unit.test.ts"])
+  workspace.entry = mergeStringArray(workspace.entry, [
+    "src/**/index.ts",
+    "src/**/*.unit.test.ts",
+    "src/**/*.int.test.ts",
+  ])
   if (!isStringArray(workspace.project) || workspace.project.length === 0) {
     workspace.project = ["src/**/*.ts"]
   }

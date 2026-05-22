@@ -98,8 +98,9 @@ Use `pnpm gen package` for interactive package creation or
 `pnpm gen package --args name=<package-name>` for non-interactive agent work.
 The package generator creates the baseline source layout, local error file,
 service file, Vitest configs, scalable testing folders, package README, and
-local package `AGENTS.md`. It also registers generated unit tests as Knip
-entrypoints so the starter package can pass the root hygiene checks. Run
+local package `AGENTS.md`. It also registers generated unit and integration
+test patterns as Knip entrypoints so the starter package can pass the root
+hygiene checks as it grows into durable behavior. Run
 `pnpm install` after adding a workspace so pnpm refreshes workspace links and
 the lockfile importer. Domain-specific code can replace the starter service,
 but keep the same package shape unless there is a documented reason to diverge.

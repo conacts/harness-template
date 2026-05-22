@@ -274,6 +274,7 @@ pnpm workspace:check
 pnpm knip
 pnpm --filter @repo/sample-domain typecheck
 pnpm --filter @repo/sample-domain test:unit
+pnpm --filter @repo/sample-domain test:int
 pnpm --filter @repo/api typecheck
 pnpm --filter @repo/api test:unit
 pnpm --filter @repo/journeys typecheck
@@ -290,6 +291,8 @@ A generated product domain is successful when it:
 
 - compiles immediately;
 - has package-local unit tests;
+- is already registered for package-local integration tests once durable DB
+  behavior lands;
 - has a mounted API adapter;
 - has a journey stub that proves the running API path;
 - emits one fail-loud audit event from the package service;
