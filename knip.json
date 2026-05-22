@@ -4,7 +4,12 @@
   "ignoreWorkspaces": ["packages/typescript-config"],
   "workspaces": {
     ".": {
-      "entry": ["harness.config.ts", "scripts/*.mjs", "turbo/generators/config.ts"],
+      "entry": [
+        "harness.config.ts",
+        "scripts/*.mjs",
+        "turbo/generators/config.ts",
+        "turbo/generators/check-snapshots.ts"
+      ],
       "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"]
     },
     "apps/api": {

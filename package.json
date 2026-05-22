@@ -27,6 +27,8 @@
     "docs:check": "node scripts/check-doc-shape.mjs",
     "format": "oxfmt",
     "gen": "turbo gen",
+    "generators:check": "pnpm --dir packages/harness exec tsx ../../turbo/generators/check-snapshots.ts",
+    "generators:check:update": "pnpm --dir packages/harness exec tsx ../../turbo/generators/check-snapshots.ts --update",
     "format:check": "oxfmt --check",
     "format:staged": "lint-staged",
     "harness": "pnpm --dir packages/harness exec tsx src/cli.ts",
@@ -60,7 +62,7 @@
     "vercel:env:pull:web": "pnpm --dir apps/web exec vercel env pull .env.local --environment=development --yes",
     "vercel:link:api": "pnpm --dir apps/api exec vercel link",
     "vercel:link:web": "pnpm --dir apps/web exec vercel link",
-    "verify": "pnpm workspace:check && pnpm docs:check && pnpm architecture:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:full": "pnpm verify && pnpm test:e2e",
     "workspace:check": "node scripts/check-workspace-contract.mjs"
   },

@@ -213,6 +213,11 @@ fake scripts into thin workspaces:
 - `turbo.json` must define every shared workspace task the repo expects Turbo
   to orchestrate.
 
+Run `pnpm generators:check` after changing generator internals, registrations,
+or templates. The generator snapshot is a dry-run contract for prompt/action
+shape. Update it with `pnpm generators:check:update` only when the generated
+rails intentionally change.
+
 Thin config/tooling workspaces may stay intentionally smaller when their files
 do not trigger those requirements.
 

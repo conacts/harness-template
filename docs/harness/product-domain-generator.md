@@ -336,6 +336,8 @@ pnpm gen package --args name=sample-durable,kind=durable-primitive
 pnpm gen package --args name=sample-provider,kind=provider-shell
 pnpm install
 pnpm format
+pnpm generators:check:update
+pnpm generators:check
 pnpm workspace:check
 pnpm architecture:check
 pnpm knip

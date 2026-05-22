@@ -1,0 +1,794 @@
+{
+  "generators": [
+    {
+      "name": "package",
+      "description": "Generate a standards-ready @repo package",
+      "prompts": [
+        {
+          "name": "name",
+          "type": "input"
+        },
+        {
+          "name": "kind",
+          "type": "list"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/AGENTS.md",
+          "templateFile": "templates/package/AGENTS.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/README.md",
+          "templateFile": "templates/package/README.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/package.json",
+          "templateFile": "templates/package/package.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/index.ts",
+          "templateFile": "templates/package/src/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/errors.ts",
+          "templateFile": "templates/package/src/errors.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/repository.ts",
+          "templateFile": "templates/package/src/repository.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/repository/index.ts",
+          "templateFile": "templates/package/src/repository/index.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/repository/memory.ts",
+          "templateFile": "templates/package/src/repository/memory.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/repository/types.ts",
+          "templateFile": "templates/package/src/repository/types.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service.ts",
+          "templateFile": "templates/package/src/service.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service/factory.ts",
+          "templateFile": "templates/package/src/service/factory.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service/index.ts",
+          "templateFile": "templates/package/src/service/index.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service/types.ts",
+          "templateFile": "templates/package/src/service/types.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service.unit.test.ts",
+          "templateFile": "templates/package/src/service.unit.test.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/index.unit.test.ts",
+          "templateFile": "templates/package/src/index.unit.test.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/index.ts",
+          "templateFile": "templates/package/src/testing/index.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/types.ts",
+          "templateFile": "templates/package/src/testing/types.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/builders/index.ts",
+          "templateFile": "templates/package/src/testing/builders/index.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/builders/{{ name }}.ts",
+          "templateFile": "templates/package/src/testing/builders/domain.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/factories/index.ts",
+          "templateFile": "templates/package/src/testing/factories/index.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/factories/{{ name }}.ts",
+          "templateFile": "templates/package/src/testing/factories/domain.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/tsconfig.json",
+          "templateFile": "templates/package/tsconfig.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/tsconfig.build.json",
+          "templateFile": "templates/package/tsconfig.build.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.config.ts",
+          "templateFile": "templates/package/vitest.config.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.int.config.ts",
+          "templateFile": "templates/package/vitest.int.config.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.unit.config.ts",
+          "templateFile": "templates/package/vitest.unit.config.ts.hbs"
+        },
+        {
+          "kind": "function"
+        }
+      ]
+    },
+    {
+      "name": "tool",
+      "description": "Generate an AI SDK-aligned product tool in an existing package",
+      "prompts": [
+        {
+          "name": "packageName",
+          "type": "input"
+        },
+        {
+          "name": "toolId",
+          "type": "input"
+        },
+        {
+          "name": "fileName",
+          "type": "input"
+        },
+        {
+          "name": "description",
+          "type": "input"
+        },
+        {
+          "name": "needsApproval",
+          "type": "input"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ packageName }}/src/tools/{{ fileName }}.ts",
+          "templateFile": "templates/tool/tool.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ packageName }}/src/tools/{{ fileName }}.unit.test.ts",
+          "templateFile": "templates/tool/tool.unit.test.ts.hbs"
+        },
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "function"
+        }
+      ]
+    },
+    {
+      "name": "workflow-module",
+      "description": "Generate a packages/workflows module and wire it into the starter",
+      "prompts": [
+        {
+          "name": "name",
+          "type": "input"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/index.ts",
+          "templateFile": "templates/workflow-module/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/schemas.ts",
+          "templateFile": "templates/workflow-module/schemas.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/workflow.ts",
+          "templateFile": "templates/workflow-module/workflow.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/service.ts",
+          "templateFile": "templates/workflow-module/service.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/workflow.unit.test.ts",
+          "templateFile": "templates/workflow-module/workflow.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/service.unit.test.ts",
+          "templateFile": "templates/workflow-module/service.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/workflows/src/index.ts",
+          "template": "export * from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: workflow module exports.",
+          "pattern": "/\\/\\/ Generator insertion point: workflow module exports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/workflows/src/service.ts",
+          "template": "import { create{{ workflowPascalName }}WorkflowStarter } from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: workflow module imports.",
+          "pattern": "/\\/\\/ Generator insertion point: workflow module imports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/workflows/src/service.ts",
+          "template": "...create{{ workflowPascalName }}WorkflowStarter(options),\n    // Generator insertion point: workflow starter factories.",
+          "pattern": "/\\/\\/ Generator insertion point: workflow starter factories\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/workflows/src/service.unit.test.ts",
+          "template": "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
+          "pattern": "/\\/\\/ Generator insertion point: workflow starter expectations\\./"
+        }
+      ]
+    },
+    {
+      "name": "product-domain",
+      "description": "Generate a product domain package, API adapter, journey, and docs",
+      "prompts": [
+        {
+          "name": "name",
+          "type": "input"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/AGENTS.md",
+          "templateFile": "templates/product-domain/package/AGENTS.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/README.md",
+          "templateFile": "templates/product-domain/package/README.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/package.json",
+          "templateFile": "templates/product-domain/package/package.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/actors.ts",
+          "templateFile": "templates/product-domain/package/src/actors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/audit/actions.ts",
+          "templateFile": "templates/product-domain/package/src/audit/actions.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/audit/index.ts",
+          "templateFile": "templates/product-domain/package/src/audit/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/audit/recorders.ts",
+          "templateFile": "templates/product-domain/package/src/audit/recorders.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/dependencies.ts",
+          "templateFile": "templates/product-domain/package/src/dependencies.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/errors.ts",
+          "templateFile": "templates/product-domain/package/src/errors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/index.ts",
+          "templateFile": "templates/product-domain/package/src/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/repository.ts",
+          "templateFile": "templates/product-domain/package/src/repository.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service.ts",
+          "templateFile": "templates/product-domain/package/src/service.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/{{ name }}.ts",
+          "templateFile": "templates/product-domain/package/src/domain.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/service.unit.test.ts",
+          "templateFile": "templates/product-domain/package/src/service.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/index.ts",
+          "templateFile": "templates/product-domain/package/src/testing/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/builders/index.ts",
+          "templateFile": "templates/product-domain/package/src/testing/builders/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/builders/{{ name }}.ts",
+          "templateFile": "templates/product-domain/package/src/testing/builders/domain.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/factories/index.ts",
+          "templateFile": "templates/product-domain/package/src/testing/factories/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/factories/{{ name }}.ts",
+          "templateFile": "templates/product-domain/package/src/testing/factories/domain.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/records.ts",
+          "templateFile": "templates/product-domain/package/src/testing/records.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/src/testing/repository.ts",
+          "templateFile": "templates/product-domain/package/src/testing/repository.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/tsconfig.json",
+          "templateFile": "templates/product-domain/package/tsconfig.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/tsconfig.build.json",
+          "templateFile": "templates/product-domain/package/tsconfig.build.json.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.config.ts",
+          "templateFile": "templates/product-domain/package/vitest.config.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.int.config.ts",
+          "templateFile": "templates/product-domain/package/vitest.int.config.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/{{ name }}/vitest.unit.config.ts",
+          "templateFile": "templates/product-domain/package/vitest.unit.config.ts.hbs"
+        },
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/AGENTS.md",
+          "templateFile": "templates/product-domain/api-module/AGENTS.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/index.ts",
+          "templateFile": "templates/product-domain/api-module/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/route-errors.ts",
+          "templateFile": "templates/product-domain/api-module/route-errors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/routes.ts",
+          "templateFile": "templates/product-domain/api-module/routes.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/routes.unit.test.ts",
+          "templateFile": "templates/product-domain/api-module/routes.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/schemas.ts",
+          "templateFile": "templates/product-domain/api-module/schemas.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/journeys/src/journeys/{{ name }}.e2e.test.ts",
+          "templateFile": "templates/product-domain/journeys/journey.e2e.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/journeys/src/steps/{{ name }}.ts",
+          "templateFile": "templates/product-domain/journeys/steps.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "docs/products/{{ name }}/blueprint.md",
+          "templateFile": "templates/product-domain/docs/blueprint.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "docs/products/{{ name }}/database.md",
+          "templateFile": "templates/product-domain/docs/database.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "docs/products/{{ name }}/durability.md",
+          "templateFile": "templates/product-domain/docs/durability.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "docs/products/{{ name }}/flows.md",
+          "templateFile": "templates/product-domain/docs/flows.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "docs/products/{{ name }}/scenarios.md",
+          "templateFile": "templates/product-domain/docs/scenarios.md.hbs"
+        },
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/errors.ts",
+          "template": "\"{{ constantName }}_AUDIT_RECORD_FAILED\",\n  \"{{ constantName }}_ORGANIZATION_FORBIDDEN\",\n  \"{{ constantName }}_ORGANIZATION_REQUIRED\",\n  \"{{ constantName }}_REPOSITORY_FAILED\",\n  // Generator insertion point: API error codes.",
+          "pattern": "/\\/\\/ Generator insertion point: API error codes\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "import {\n  create{{ pascalName }}Routes,\n  type {{ pascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module imports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module imports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "{{ camelName }}Service?: {{ pascalName }}Service\n  // Generator insertion point: API module options.",
+          "pattern": "/\\/\\/ Generator insertion point: API module options\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "app.route(\n    \"/{{ name }}\",\n    create{{ pascalName }}Routes({\n      service: options.{{ camelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.",
+          "pattern": "/\\/\\/ Generator insertion point: API module routes\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/index.ts",
+          "template": "export { create{{ pascalName }}Routes } from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module exports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module exports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/index.ts",
+          "template": "export type {\n  Create{{ pascalName }}Request,\n  {{ pascalName }}ListQuery,\n  {{ pascalName }}ListResponse,\n  {{ pascalName }}Response,\n  {{ pascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module type exports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module type exports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/journeys/src/steps/index.ts",
+          "template": "export * from \"./{{ name }}.js\"\n",
+          "pattern": "/$/"
+        }
+      ]
+    },
+    {
+      "name": "api-module",
+      "description": "Generate an app-owned packages/api domain module",
+      "prompts": [
+        {
+          "name": "name",
+          "type": "input"
+        },
+        {
+          "name": "singular",
+          "type": "input"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "function"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/index.ts",
+          "templateFile": "templates/api-module/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/AGENTS.md",
+          "templateFile": "templates/api-module/AGENTS.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/schemas.ts",
+          "templateFile": "templates/api-module/schemas.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/errors.ts",
+          "templateFile": "templates/api-module/errors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/repository.ts",
+          "templateFile": "templates/api-module/repository.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/dependencies.ts",
+          "templateFile": "templates/api-module/dependencies.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/service.ts",
+          "templateFile": "templates/api-module/service.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/route-errors.ts",
+          "templateFile": "templates/api-module/route-errors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/routes.ts",
+          "templateFile": "templates/api-module/routes.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/testing/index.ts",
+          "templateFile": "templates/api-module/testing/index.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/testing/actors.ts",
+          "templateFile": "templates/api-module/testing/actors.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/testing/records.ts",
+          "templateFile": "templates/api-module/testing/records.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/testing/repository.ts",
+          "templateFile": "templates/api-module/testing/repository.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/service.unit.test.ts",
+          "templateFile": "templates/api-module/service.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/route-errors.unit.test.ts",
+          "templateFile": "templates/api-module/route-errors.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
+          "path": "packages/api/src/modules/{{ name }}/routes.unit.test.ts",
+          "templateFile": "templates/api-module/routes.unit.test.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/errors.ts",
+          "template": "\"{{ singularConstantName }}_NOT_FOUND\",\n  \"{{ singularConstantName }}_ORGANIZATION_FORBIDDEN\",\n  \"{{ singularConstantName }}_ORGANIZATION_REQUIRED\",\n  \"{{ singularConstantName }}_REPOSITORY_FAILED\",\n  \"{{ singularConstantName }}_UPDATE_EMPTY\",\n  // Generator insertion point: API error codes.",
+          "pattern": "/\\/\\/ Generator insertion point: API error codes\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "import {\n  create{{ singularPascalName }}Routes,\n  type {{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module imports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module imports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "{{ pluralCamelName }}Service?: {{ pluralPascalName }}Service\n  // Generator insertion point: API module options.",
+          "pattern": "/\\/\\/ Generator insertion point: API module options\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/app.ts",
+          "template": "app.route(\n    \"{{ routePath }}\",\n    create{{ singularPascalName }}Routes({\n      service: options.{{ pluralCamelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.",
+          "pattern": "/\\/\\/ Generator insertion point: API module routes\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/index.ts",
+          "template": "export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ pluralPascalName }}DependenciesLayer,\n  create{{ pluralPascalName }}RepositoryProviderLayer,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module exports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module exports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "packages/api/src/index.ts",
+          "template": "export type {\n  Create{{ pluralPascalName }}DependenciesLayerOptions,\n  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}RepositoryResolver,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module type exports.",
+          "pattern": "/\\/\\/ Generator insertion point: API module type exports\\./"
+        }
+      ]
+    }
+  ]
+}

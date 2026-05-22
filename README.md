@@ -103,6 +103,7 @@ pnpm db:studio
 pnpm lint
 pnpm knip
 pnpm docs:check
+pnpm generators:check
 pnpm logs
 pnpm logs:errors
 pnpm openapi:generate

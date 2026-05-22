@@ -98,6 +98,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   `turbo.json`, or generator templates that create workspaces.
 - Run `pnpm docs:check` after changing the README shape map or adding/removing
   top-level `apps/*` or `packages/*` workspaces.
+- Run `pnpm generators:check` after changing generator internals, generator
+  registrations, or generator templates. Use `pnpm generators:check:update`
+  only when the generator output shape intentionally changes.
 - Treat `Dockerfile.agent` as a machine-baseline specification for disposable
   agent shells. Do not turn it into the application runtime or make Docker a
   required local workflow without updating `docs/harness/machine-requirements.md`.
