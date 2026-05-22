@@ -27,6 +27,7 @@ import {
   documentSourceSpan,
   documentVersion,
 } from "./documents.js"
+import { evidenceCitation, evidenceClaim } from "./evidence.js"
 import { invitation } from "./invitations.js"
 import { member } from "./memberships.js"
 import { organization } from "./organizations.js"
@@ -41,6 +42,7 @@ export const userRelations = relations(user, ({ many }) => ({
   aiGenerationsCreated: many(aiGeneration),
   chatsOwned: many(chat),
   chatParticipants: many(chatParticipant),
+  evidenceClaimsCreated: many(evidenceClaim),
   invitationsSent: many(invitation),
   members: many(member),
   sessions: many(session),
@@ -90,6 +92,8 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   documentSourceSpans: many(documentSourceSpan),
   documentVersions: many(documentVersion),
   documents: many(document),
+  evidenceCitations: many(evidenceCitation),
+  evidenceClaims: many(evidenceClaim),
   invitations: many(invitation),
   members: many(member),
   workspaces: many(workspace),
@@ -133,6 +137,8 @@ export const workspaceRelations = relations(workspace, ({ many, one }) => ({
   chatParticipants: many(chatParticipant),
   chatStreams: many(chatStream),
   chats: many(chat),
+  evidenceCitations: many(evidenceCitation),
+  evidenceClaims: many(evidenceClaim),
   organization: one(organization, {
     fields: [workspace.organizationId],
     references: [organization.id],
@@ -144,6 +150,8 @@ export const aiGenerationRelations = relations(aiGeneration, ({ many, one }) => 
   agentToolInvocations: many(agentToolInvocation),
   chatMessages: many(chatMessage),
   chatStreams: many(chatStream),
+  evidenceCitations: many(evidenceCitation),
+  evidenceClaims: many(evidenceClaim),
   createdByUser: one(user, {
     fields: [aiGeneration.createdByUserId],
     references: [user.id],
@@ -162,6 +170,7 @@ export const documentRelations = relations(document, ({ many, one }) => ({
   agentArtifacts: many(agentArtifact),
   chunks: many(documentChunk),
   chatMessageCitations: many(chatMessageCitation),
+  evidenceCitations: many(evidenceCitation),
   createdByUser: one(user, {
     fields: [document.createdByUserId],
     references: [user.id],
@@ -185,6 +194,7 @@ export const documentVersionRelations = relations(documentVersion, ({ many, one 
     fields: [documentVersion.organizationId],
     references: [organization.id],
   }),
+  evidenceCitations: many(evidenceCitation),
   parseRuns: many(documentParseRun),
   sourceSpans: many(documentSourceSpan),
   storageObject: one(storageObject, {
@@ -211,6 +221,7 @@ export const documentParseRunRelations = relations(documentParseRun, ({ many, on
 
 export const documentChunkRelations = relations(documentChunk, ({ many, one }) => ({
   chatMessageCitations: many(chatMessageCitation),
+  evidenceCitations: many(evidenceCitation),
   document: one(document, {
     fields: [documentChunk.documentId],
     references: [document.id],
@@ -232,6 +243,7 @@ export const documentChunkRelations = relations(documentChunk, ({ many, one }) =
 
 export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many, one }) => ({
   chatMessageCitations: many(chatMessageCitation),
+  evidenceCitations: many(evidenceCitation),
   document: one(document, {
     fields: [documentSourceSpan.documentId],
     references: [document.id],
@@ -247,6 +259,61 @@ export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many
   organization: one(organization, {
     fields: [documentSourceSpan.organizationId],
     references: [organization.id],
+  }),
+}))
+
+export const evidenceClaimRelations = relations(evidenceClaim, ({ many, one }) => ({
+  aiGeneration: one(aiGeneration, {
+    fields: [evidenceClaim.aiGenerationId],
+    references: [aiGeneration.id],
+  }),
+  citations: many(evidenceCitation),
+  createdByUser: one(user, {
+    fields: [evidenceClaim.createdByUserId],
+    references: [user.id],
+  }),
+  organization: one(organization, {
+    fields: [evidenceClaim.organizationId],
+    references: [organization.id],
+  }),
+  workspace: one(workspace, {
+    fields: [evidenceClaim.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const evidenceCitationRelations = relations(evidenceCitation, ({ one }) => ({
+  aiGeneration: one(aiGeneration, {
+    fields: [evidenceCitation.aiGenerationId],
+    references: [aiGeneration.id],
+  }),
+  claim: one(evidenceClaim, {
+    fields: [evidenceCitation.evidenceClaimId],
+    references: [evidenceClaim.id],
+  }),
+  document: one(document, {
+    fields: [evidenceCitation.documentId],
+    references: [document.id],
+  }),
+  documentChunk: one(documentChunk, {
+    fields: [evidenceCitation.documentChunkId],
+    references: [documentChunk.id],
+  }),
+  documentSourceSpan: one(documentSourceSpan, {
+    fields: [evidenceCitation.documentSourceSpanId],
+    references: [documentSourceSpan.id],
+  }),
+  documentVersion: one(documentVersion, {
+    fields: [evidenceCitation.documentVersionId],
+    references: [documentVersion.id],
+  }),
+  organization: one(organization, {
+    fields: [evidenceCitation.organizationId],
+    references: [organization.id],
+  }),
+  workspace: one(workspace, {
+    fields: [evidenceCitation.workspaceId],
+    references: [workspace.id],
   }),
 }))
 

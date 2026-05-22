@@ -41,6 +41,16 @@ export type RecordChatCitationRequest = OperationRequestBody<"recordChatCitation
 export type StartChatStreamRequest = OperationRequestBody<"startChatStream">
 export type CompleteChatStreamRequest = OperationRequestBody<"completeChatStream">
 export type FailChatStreamRequest = OperationRequestBody<"failChatStream">
+export type CreateDocumentRequest = OperationRequestBody<"createDocument">
+export type CreateTextDocumentVersionRequest = OperationRequestBody<"createTextDocumentVersion">
+export type ParseTextDocumentVersionRequest = OperationRequestBody<"parseTextDocumentVersion">
+export type DocumentChunkListQuery = OperationQuery<"listDocumentVersionChunks">
+export type CreateEvidenceClaimRequest = OperationRequestBody<"createEvidenceClaim">
+export type EvidenceClaimListQuery = OperationQuery<"listEvidenceClaims">
+export type EvidenceOrganizationQuery = OperationQuery<"getEvidenceClaim">
+export type AttachEvidenceCitationRequest = OperationRequestBody<"attachEvidenceCitation">
+export type EvidenceCitationListQuery = OperationQuery<"listEvidenceCitations">
+export type UpdateEvidenceSupportStatusRequest = OperationRequestBody<"updateEvidenceSupportStatus">
 export type CreateWorkspaceRequest = OperationRequestBody<"createWorkspace">
 
 type JourneyApiErrorDetails = Omit<JourneyHttpErrorDetails, "requestId"> & {
@@ -143,6 +153,30 @@ function createJourneyApiClientWithRequester<Result>(
         path: "/chats",
       })
     },
+    createDocument(body: CreateDocumentRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: "/documents",
+      })
+    },
+    createEvidenceClaim(body: CreateEvidenceClaimRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: "/evidence/claims",
+      })
+    },
+    createTextDocumentVersion(
+      params: OperationPathParams<"createTextDocumentVersion">,
+      body: CreateTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/${encodeURIComponent(params.documentId)}/versions/text`,
+      })
+    },
     createWorkspace(body: CreateWorkspaceRequest) {
       return request(options, {
         body,
@@ -183,6 +217,18 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/chats/${encodeURIComponent(params.chatId)}`,
       })
     },
+    getEvidenceClaim(
+      params: OperationPathParams<"getEvidenceClaim">,
+      query: EvidenceOrganizationQuery
+    ) {
+      return request(options, {
+        method: "GET",
+        path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}`,
+        query: {
+          organizationId: query.organizationId,
+        },
+      })
+    },
     health() {
       return request(options, {
         method: "GET",
@@ -216,6 +262,56 @@ function createJourneyApiClientWithRequester<Result>(
           visibility: query.visibility,
           workspaceId: query.workspaceId,
         },
+      })
+    },
+    listDocumentVersionChunks(
+      params: OperationPathParams<"listDocumentVersionChunks">,
+      query: DocumentChunkListQuery
+    ) {
+      return request(options, {
+        method: "GET",
+        path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/chunks`,
+        query: {
+          limit: query.limit,
+          organizationId: query.organizationId,
+        },
+      })
+    },
+    listEvidenceCitations(
+      params: OperationPathParams<"listEvidenceCitations">,
+      query: EvidenceCitationListQuery
+    ) {
+      return request(options, {
+        method: "GET",
+        path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}/citations`,
+        query: {
+          limit: query.limit,
+          organizationId: query.organizationId,
+        },
+      })
+    },
+    listEvidenceClaims(query: EvidenceClaimListQuery) {
+      return request(options, {
+        method: "GET",
+        path: "/evidence/claims",
+        query: {
+          limit: query.limit,
+          organizationId: query.organizationId,
+          sourceResourceId: query.sourceResourceId,
+          sourceResourceType: query.sourceResourceType,
+          supportStatus: query.supportStatus,
+          workspaceId: query.workspaceId,
+        },
+      })
+    },
+    parseTextDocumentVersion(
+      params: OperationPathParams<"parseTextDocumentVersion">,
+      body: ParseTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/parse/text`,
       })
     },
     ready() {
@@ -258,6 +354,16 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/chats/${encodeURIComponent(params.chatId)}/citations`,
       })
     },
+    attachEvidenceCitation(
+      params: OperationPathParams<"attachEvidenceCitation">,
+      body: AttachEvidenceCitationRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}/citations`,
+      })
+    },
     requestAgentApproval(
       params: OperationPathParams<"requestAgentApproval">,
       body: RequestAgentApprovalRequest
@@ -290,6 +396,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/chats/${encodeURIComponent(params.chatId)}/streams`,
+      })
+    },
+    updateEvidenceSupportStatus(
+      params: OperationPathParams<"updateEvidenceSupportStatus">,
+      body: UpdateEvidenceSupportStatusRequest
+    ) {
+      return request(options, {
+        body,
+        method: "PATCH",
+        path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}/support-status`,
       })
     },
   }

@@ -1,0 +1,346 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+
+import { evidenceAuditActions } from "./audit/index.js"
+import { EvidenceAuditRecordError, EvidenceInputError, EvidenceNotFoundError } from "./errors.js"
+import { createEvidenceService } from "./service.js"
+import {
+  createEvidenceCitationSourceRecord,
+  createMemoryEvidenceRepository,
+  evidenceTestDate,
+} from "./testing/index.js"
+
+describe("createEvidenceService", () => {
+  it.effect("returns a health result for the package", () =>
+    Effect.gen(function* () {
+      const service = createEvidenceService()
+      const result = yield* service.checkHealthEffect()
+
+      assert.deepStrictEqual(result, {
+        ok: true,
+        packageName: "@repo/evidence",
+      })
+    })
+  )
+
+  it.effect("creates and lists normalized claims with required audit", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryEvidenceRepository()
+      const service = createEvidenceService({
+        audit,
+        createClaimId: createIdSequence([" eclaim_1 ", "eclaim_2"]),
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const claim = yield* service.createClaimEffect({
+        claimKey: " answer.1 ",
+        claimText: " Vendor encrypts customer data at rest. ",
+        confidenceScore: 87,
+        createdByUserId: " user_1 ",
+        organizationId: " org_1 ",
+        sourceResource: {
+          id: " answer_1 ",
+          type: " sec1_answer ",
+        },
+        workspaceId: " workspace_1 ",
+      })
+      yield* service.createClaimEffect({
+        claimText: "Other tenant claim.",
+        organizationId: "org_2",
+      })
+      const claims = yield* service.listClaimsEffect({
+        organizationId: " org_1 ",
+        sourceResource: {
+          id: "answer_1",
+          type: "sec1_answer",
+        },
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: evidenceAuditActions.claimCreated,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(claim, {
+        aiGenerationId: null,
+        claimKey: "answer.1",
+        claimText: "Vendor encrypts customer data at rest.",
+        confidenceScore: 87,
+        createdAt: evidenceTestDate,
+        createdByUserId: "user_1",
+        id: "eclaim_1",
+        organizationId: "org_1",
+        sourceResourceId: "answer_1",
+        sourceResourceType: "sec1_answer",
+        supportStatus: "unassessed",
+        updatedAt: evidenceTestDate,
+        workspaceId: "workspace_1",
+      })
+      assert.deepStrictEqual(
+        claims.map((record) => record.id),
+        ["eclaim_1"]
+      )
+      assert.strictEqual(auditEvents[0]?.resourceId, "eclaim_1")
+    })
+  )
+
+  it.effect("attaches citations to an existing claim and citeable document source", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryEvidenceRepository({
+        sources: [
+          createEvidenceCitationSourceRecord({
+            documentChunkId: "docchunk_1",
+            documentId: "doc_1",
+            documentSourceSpanId: "docspan_1",
+            documentVersionId: "docver_1",
+            organizationId: "org_1",
+          }),
+        ],
+      })
+      const service = createEvidenceService({
+        audit,
+        createCitationId: () => "ecite_1",
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const claim = yield* service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_1",
+        workspaceId: "workspace_1",
+      })
+      const citation = yield* service.attachCitationEffect({
+        documentChunkId: " docchunk_1 ",
+        documentId: " doc_1 ",
+        documentSourceSpanId: " docspan_1 ",
+        documentVersionId: " docver_1 ",
+        evidenceClaimId: claim.id,
+        organizationId: "org_1",
+        quoteHash: "sha256:quote",
+        quoteText: " All customer data is encrypted at rest. ",
+        relation: "supports",
+      })
+      const citations = yield* service.listCitationsEffect({
+        evidenceClaimId: claim.id,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: evidenceAuditActions.citationAttached,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(citation, {
+        aiGenerationId: null,
+        createdAt: evidenceTestDate,
+        documentChunkId: "docchunk_1",
+        documentId: "doc_1",
+        documentSourceSpanId: "docspan_1",
+        documentVersionId: "docver_1",
+        evidenceClaimId: "eclaim_1",
+        id: "ecite_1",
+        organizationId: "org_1",
+        quoteHash: "sha256:quote",
+        quoteText: "All customer data is encrypted at rest.",
+        relation: "supports",
+        workspaceId: "workspace_1",
+      })
+      assert.deepStrictEqual(
+        citations.map((record) => record.id),
+        ["ecite_1"]
+      )
+      assert.strictEqual(auditEvents[0]?.resourceId, "ecite_1")
+    })
+  )
+
+  it.effect("updates claim support status with required audit", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryEvidenceRepository()
+      const service = createEvidenceService({
+        audit,
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const claim = yield* service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_1",
+      })
+      const updated = yield* service.updateClaimSupportStatusEffect({
+        confidenceScore: 92,
+        evidenceClaimId: claim.id,
+        organizationId: "org_1",
+        supportStatus: "supported",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: evidenceAuditActions.supportStatusUpdated,
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(updated.supportStatus, "supported")
+      assert.strictEqual(updated.confidenceScore, 92)
+      assert.strictEqual(auditEvents[0]?.resourceId, "eclaim_1")
+      assert.deepStrictEqual(auditEvents[0]?.metadataJson, {
+        confidenceScore: 92,
+        nextSupportStatus: "supported",
+        previousSupportStatus: "unassessed",
+        workspaceId: null,
+      })
+    })
+  )
+
+  it.effect("rejects citations when the source is missing or cross-tenant", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        sources: [
+          createEvidenceCitationSourceRecord({
+            documentChunkId: "docchunk_1",
+            documentId: "doc_1",
+            documentSourceSpanId: null,
+            documentVersionId: "docver_1",
+            organizationId: "other_org",
+          }),
+        ],
+      })
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const claim = yield* service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_1",
+      })
+      const error = yield* Effect.flip(
+        service.attachCitationEffect({
+          documentChunkId: "docchunk_1",
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          evidenceClaimId: claim.id,
+          organizationId: "org_1",
+          relation: "supports",
+        })
+      )
+
+      assert.strictEqual(error._tag, "EvidenceNotFoundError")
+      assert.ok(error instanceof EvidenceNotFoundError)
+    })
+  )
+
+  it.effect("rejects malformed support and citation inputs before persistence", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        getRepository: () => repository,
+      })
+      const invalidClaimError = yield* Effect.flip(
+        service.createClaimEffect({
+          claimText: " ",
+          organizationId: "org_1",
+        })
+      )
+      const claim = yield* service.createClaimEffect({
+        claimText: "Valid claim.",
+        organizationId: "org_1",
+      })
+      const invalidCitationError = yield* Effect.flip(
+        service.attachCitationEffect({
+          documentChunkId: "docchunk_1",
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          evidenceClaimId: claim.id,
+          organizationId: "org_1",
+          quoteText: "Quote without hash.",
+          relation: "supports",
+        })
+      )
+
+      assert.strictEqual(invalidClaimError._tag, "EvidenceInputError")
+      assert.ok(invalidClaimError instanceof EvidenceInputError)
+      assert.strictEqual(invalidCitationError._tag, "EvidenceInputError")
+      assert.ok(invalidCitationError instanceof EvidenceInputError)
+    })
+  )
+
+  it.effect("fails loudly when required audit recording fails", () =>
+    Effect.gen(function* () {
+      const service = createEvidenceService({
+        audit: createFailingAuditService(),
+        createClaimId: () => "eclaim_1",
+        getRepository: () => createMemoryEvidenceRepository(),
+        now: () => evidenceTestDate,
+      })
+      const error = yield* Effect.flip(
+        service.createClaimEffect({
+          claimText: "Vendor encrypts customer data at rest.",
+          organizationId: "org_1",
+        })
+      )
+
+      assert.strictEqual(error._tag, "EvidenceAuditRecordError")
+      assert.ok(error instanceof EvidenceAuditRecordError)
+    })
+  )
+})
+
+function createTestAuditService(): AuditService {
+  const repository = createMemoryAuditEventRepository({ now: () => evidenceTestDate })
+
+  return createAuditService({
+    createId: createIdSequence(["audit_1", "audit_2", "audit_3", "audit_4", "audit_5"]),
+    getRepository: () => repository,
+    now: () => evidenceTestDate,
+  })
+}
+
+function createFailingAuditService(): AuditService {
+  return {
+    checkHealthEffect: () =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/audit",
+      }),
+    getResourceTimelineEffect: () =>
+      Effect.fail(
+        new AuditInputError({
+          field: "test",
+          message: "Audit failed.",
+        })
+      ),
+    listAuditEventsEffect: () =>
+      Effect.fail(
+        new AuditInputError({
+          field: "test",
+          message: "Audit failed.",
+        })
+      ),
+    recordAuditEventEffect: () =>
+      Effect.fail(
+        new AuditInputError({
+          field: "test",
+          message: "Audit failed.",
+        })
+      ),
+  }
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  let index = 0
+
+  return () => {
+    const value = values[index]
+    index += 1
+
+    if (!value) {
+      throw new Error("Test id sequence exhausted.")
+    }
+
+    return value
+  }
+}

@@ -216,6 +216,46 @@ If a later generator version creates DB files, it must also generate cleanup,
 testing builders, repository integration tests, and migrations, or it should not
 create the DB files at all.
 
+## Evidence Implementation Notes
+
+The evidence package was the first new durable primitive built after the
+product-domain generator contract existed. It is a useful DX reference because
+it went through the full path:
+
+```txt
+package shell
+  -> package docs
+  -> DB schema and migration
+  -> package service/repository/audit/tests
+  -> API adapter
+  -> OpenAPI client
+  -> journey steps and e2e flow
+```
+
+The generator helped most at the package-shell stage. It produced a compiling
+workspace with exports, scripts, Vitest config, README, local `AGENTS.md`, and
+testing folders. The implementation then exposed the parts that still require
+repo-local knowledge:
+
+- generated package tests must be registered with Knip for both unit and
+  integration patterns;
+- durable DB work needs a checklist for schema exports, relations, cleanup
+  ordering, Drizzle migration review, and `updated_at` trigger placement;
+- generated service tests should nudge developers to share one memory
+  repository instance per test instead of returning a fresh repository from
+  each `getRepository` call;
+- API visibility still requires manual app wiring, route schemas, route-error
+  mapping, central API error-code updates, and OpenAPI generation;
+- journey visibility still requires manual API-client methods, step decoders,
+  flow composition, and e2e assertions;
+- generated durable packages should point developers toward package-local
+  `src/audit/` only when the package owns required audit events.
+
+Future product-domain generator improvements should encode those rails without
+inventing product business logic. The right target is not a generator that
+finishes a domain. The right target is a generator that makes the next required
+file, check, and ownership boundary obvious.
+
 ## Files It May Modify
 
 The generator may safely modify these files:
@@ -224,6 +264,7 @@ The generator may safely modify these files:
 - `packages/api/src/index.ts` to export the API module;
 - `packages/api/src/errors.ts` when new API wire error codes are needed;
 - `packages/journeys/src/steps/index.ts` to export product journey steps;
+- `knip.json` to register generated package tests as entrypoints;
 - root or workspace manifests when needed for scripts or dependencies.
 
 The generator should avoid modifying these files until a later deliberate DB
@@ -270,8 +311,10 @@ pnpm gen product-domain --args name=sample-domain
 pnpm install
 pnpm format
 pnpm workspace:check
+pnpm knip
 pnpm --filter @repo/sample-domain typecheck
 pnpm --filter @repo/sample-domain test:unit
+pnpm --filter @repo/sample-domain test:int
 pnpm --filter @repo/api typecheck
 pnpm --filter @repo/api test:unit
 pnpm --filter @repo/journeys typecheck
@@ -288,6 +331,8 @@ A generated product domain is successful when it:
 
 - compiles immediately;
 - has package-local unit tests;
+- is already registered for package-local integration tests once durable DB
+  behavior lands;
 - has a mounted API adapter;
 - has a journey stub that proves the running API path;
 - emits one fail-loud audit event from the package service;

@@ -12,6 +12,8 @@ DB-specific testing helpers.
 - Use `pnpm db:generate` and review generated migrations before committing
   schema changes. When refreshing the baseline custom updated-at migration, run
   `pnpm db:generate:updated-at` and keep the drift test passing.
+- For incremental schema additions with an `updatedAt` column, add the
+  table-specific trigger to the generated migration after the table exists.
 - Keep cleanup, builders, and factories under `src/testing`.
 
 ## Do Not

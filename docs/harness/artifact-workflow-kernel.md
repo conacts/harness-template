@@ -188,6 +188,20 @@ Build `packages/evidence` after documents and AI have useful state.
 Evidence should link claims, outputs, source spans, document chunks, and support
 status. It should not own document parsing or model execution.
 
+The first useful slice is a durable claim and citation ledger:
+
+- `evidence_claim` for organization-scoped statements that need support;
+- `evidence_citation` for links to document chunks and optional source spans;
+- support states such as `unassessed`, `supported`, `partially_supported`,
+  `unsupported`, and `contradicted`;
+- citation relations such as `supports`, `contradicts`, and `related`;
+- audit events for claim creation, citation attachment, and support-status
+  changes.
+
+Evidence should not decide SEC-1, GOV-2, ACC-1, or other product semantics.
+Product packages create product-specific claims and compose evidence. See
+`docs/harness/evidence.md` for the durable contract.
+
 ### Phase 6: Connectors
 
 Delay real connectors until the fixture/local connector shape is clear.

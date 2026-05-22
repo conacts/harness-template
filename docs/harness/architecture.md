@@ -98,11 +98,14 @@ Use `pnpm gen package` for interactive package creation or
 `pnpm gen package --args name=<package-name>` for non-interactive agent work.
 The package generator creates the baseline source layout, local error file,
 service file, Vitest configs, scalable testing folders, package README, and
-local package `AGENTS.md`. Domain-specific code can replace the starter
-service, but keep the same package shape unless there is a documented reason to
-diverge. Generated packages intentionally do not include `src/audit/` or
-`src/queues/`; add those folders only when the package owns real audit or queue
-behavior.
+local package `AGENTS.md`. It also registers generated unit and integration
+test patterns as Knip entrypoints so the starter package can pass the root
+hygiene checks as it grows into durable behavior. Run
+`pnpm install` after adding a workspace so pnpm refreshes workspace links and
+the lockfile importer. Domain-specific code can replace the starter service,
+but keep the same package shape unless there is a documented reason to diverge.
+Generated packages intentionally do not include `src/audit/` or `src/queues/`;
+add those folders only when the package owns real audit or queue behavior.
 
 Provider shell packages are the main exception. If a new package only owns env
 validation, constants, templates, SDK client factories, or direct SDK
@@ -147,7 +150,8 @@ should not be derived from the final tool-id segment. The tool generator creates
 `packages/<owner>/src/tools/<file>.ts`, a unit test proving the descriptor,
 direct Effect execution, and AI SDK adapter, ensures the owning package depends
 on `@repo/tools`, and exports the tool through `src/tools/index.ts` and package
-root `src/index.ts`. It intentionally does not add audit, queue, registry
+root `src/index.ts`. It also registers the owning package's generated tool test
+as a Knip entrypoint. It intentionally does not add audit, queue, registry
 composition, or tool-set scaffolding.
 
 Generators should teach the current standard. If the hand-written reference
@@ -188,6 +192,8 @@ Current high-risk areas with local rules:
 - `packages/auth` for Better Auth, API keys, and auth policy.
 - `packages/db` for schema, migrations, and DB testing helpers.
 - `packages/documents` for durable artifact records and parser boundaries.
+- `packages/evidence` for durable claims, citations, support status, and source
+  links.
 - `packages/harness` for worktree runtime behavior.
 - `packages/journeys` for cross-package e2e journey fixtures and flows.
 - `packages/workspaces` for organization-scoped workspace domain behavior.
