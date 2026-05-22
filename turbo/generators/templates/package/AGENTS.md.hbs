@@ -2,15 +2,38 @@
 
 `packages/{{ name }}` owns reusable package behavior for `@repo/{{ name }}`.
 
+Package status: `{{ kind }}` ({{ packageKindLabel }}).
+
+{{ packageKindDescription }}
+
+## First Slice
+
+Define the first real lifecycle before expanding this package. A package should
+graduate only when its public interface, expected failures, tests, and first
+consumer are clear.
+
+## Decision Checklist
+
+- What owns durable state?
+- Is this provider plumbing, a durable primitive, a product domain, or a
+  transport adapter?
+- Does this package need audit, queues, storage, workflows, documents, or AI?
+- What is the first end-to-end proof path?
+- Which repo docs must be updated in the same change?
+
 ## Do
 
 - Read `docs/harness/architecture.md` before changing package boundaries.
+{{#if isDurablePrimitive}}
 - Use Effect for non-trivial service behavior, dependency access, IO, and typed
   failures.
 - Use `Schema.TaggedErrorClass` for package-owned expected failures.
+{{/if}}
 - Keep package-owned behavior in this package; routes and framework adapters
   belong in apps or `packages/api`.
+{{#if isDurablePrimitive}}
 - Keep reusable test builders and factories under `src/testing/`.
+{{/if}}
 - Add `src/audit/` only when this package emits audit events. Keep audit
   actions and recorders there.
 - Add `src/queues/` only when this package publishes or handles queue events.
@@ -22,3 +45,6 @@
 - Do not import framework route, CLI, or app runtime code into this package.
 - Do not make required audit or queue behavior best-effort unless a repo doc
   explicitly changes the package contract.
+{{#if isProviderShell}}
+- Do not add an Effect service until this package owns real provider operations.
+{{/if}}

@@ -18,6 +18,15 @@ Keep these helpers package-local. When a DB schema lands, add DB-level helpers
 in `packages/db/src/testing` instead of importing package internals into the DB
 package.
 
+## Boundary Checks
+
+- Keep framework and route imports out of `packages/{{ name }}`.
+- Keep DB client imports out of service code; only repository adapters should
+  know Drizzle once durability lands.
+- Keep raw environment reads out of this package unless they live in a
+  package-owned `env.ts`.
+- Keep audit and queue folders only while they contain real package behavior.
+
 ## DB Schema
 
 - Add `packages/db/src/schema/{{ name }}.ts`.

@@ -1,18 +1,31 @@
 import { Schema } from "effect"
 
-export class {{ pascalName }}NotImplementedError extends Schema.TaggedErrorClass<{{ pascalName }}NotImplementedError>()(
-  "{{ pascalName }}NotImplementedError",
+export class {{ pascalName }}InputError extends Schema.TaggedErrorClass<{{ pascalName }}InputError>()(
+  "{{ pascalName }}InputError",
   {
-    feature: Schema.String,
+    field: Schema.String,
     message: Schema.String,
   }
 ) {
-  constructor(args: { readonly feature: string }) {
+  constructor(args: { readonly field: string; readonly message: string }) {
+    super(args)
+  }
+}
+
+export class {{ pascalName }}RepositoryError extends Schema.TaggedErrorClass<{{ pascalName }}RepositoryError>()(
+  "{{ pascalName }}RepositoryError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
       ...args,
-      message: `{{ pascalName }} has not implemented ${args.feature}.`,
+      message: `{{ titleName }} repository operation failed: ${args.operation}.`,
     })
   }
 }
 
-export type {{ pascalName }}ServiceError = {{ pascalName }}NotImplementedError
+export type {{ pascalName }}ServiceError = {{ pascalName }}InputError | {{ pascalName }}RepositoryError

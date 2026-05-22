@@ -43,6 +43,7 @@ Each harness artifact has a specific job:
 | `packages/harness` | Runtime derivation, resource isolation, diagnostics, and operator commands. |
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
 | `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
+| `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
 | `.github/workflows/ci.yml` | CI parity for the local `pnpm verify` path. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
@@ -92,6 +93,7 @@ Expected:
 
 - `pnpm verify` runs the standard local/CI confidence path;
 - workspace contract check;
+- architecture contract check;
 - database setup and migrations;
 - OpenAPI drift check;
 - format, lint, typecheck, build, and tests;
@@ -177,12 +179,15 @@ Expected:
 - `packages/auth` owns Better Auth and API key policy;
 - `packages/db` owns schema and migrations;
 - package exports and Knip reduce accidental deep dependencies.
+- `pnpm architecture:check` catches mechanical boundary drift that should not
+  rely on code review.
 
 Red flags:
 
 - UI or CLI imports DB repositories directly;
 - provider-specific logic leaks across unrelated packages;
 - app-owned domains bypass the workspaces module standard.
+- capability folders exist as placeholders rather than owning real behavior.
 
 ### 8. Test Harness Depth
 

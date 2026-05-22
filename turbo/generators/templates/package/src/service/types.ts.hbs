@@ -1,0 +1,32 @@
+import type { Effect } from "effect"
+
+import type { {{ pascalName }}ServiceError } from "../errors.js"
+import type { {{ pascalName }}Record, {{ pascalName }}Repository } from "../repository/index.js"
+
+export type {{ pascalName }}Health = {
+  readonly ok: true
+  readonly packageName: string
+}
+
+export type Create{{ pascalName }}RecordServiceInput = {
+  readonly name: string
+}
+
+export type {{ pascalName }}ServiceEffect<T> = Effect.Effect<T, {{ pascalName }}ServiceError>
+
+export type {{ pascalName }}Service = {
+  readonly checkHealthEffect: () => {{ pascalName }}ServiceEffect<{{ pascalName }}Health>
+  readonly create{{ pascalName }}RecordEffect: (
+    input: Create{{ pascalName }}RecordServiceInput
+  ) => {{ pascalName }}ServiceEffect<{{ pascalName }}Record>
+  readonly list{{ pascalName }}RecordsEffect: () => {{ pascalName }}ServiceEffect<
+    readonly {{ pascalName }}Record[]
+  >
+}
+
+export type Create{{ pascalName }}ServiceOptions = {
+  readonly createId?: () => string
+  readonly getRepository?: () => {{ pascalName }}Repository | Promise<{{ pascalName }}Repository>
+  readonly now?: () => Date
+  readonly packageName?: string
+}

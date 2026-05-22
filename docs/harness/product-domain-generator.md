@@ -256,6 +256,23 @@ inventing product business logic. The right target is not a generator that
 finishes a domain. The right target is a generator that makes the next required
 file, check, and ownership boundary obvious.
 
+## Relationship To Package Kinds
+
+The product-domain generator is intentionally broader than `pnpm gen package`.
+It creates an app-owned domain slice: owning package, API adapter, journey
+rails, audit vocabulary, and product docs.
+
+Use `pnpm gen package --args name=<name>,kind=<kind>` for smaller packages:
+
+- `kind=incubator` when reserving a package boundary before the first lifecycle
+  is known;
+- `kind=provider-shell` for plain provider plumbing without a service;
+- `kind=durable-primitive` for reusable typed behavior with split
+  service/repository seams.
+
+Use `pnpm gen product-domain` only when the feature needs a package, API
+adapter, e2e journey, and product-local docs from the first slice.
+
 ## Files It May Modify
 
 The generator may safely modify these files:
@@ -308,13 +325,20 @@ After adding or changing this generator, run:
 
 ```sh
 pnpm gen product-domain --args name=sample-domain
+pnpm gen package --args name=sample-durable,kind=durable-primitive
+pnpm gen package --args name=sample-provider,kind=provider-shell
 pnpm install
 pnpm format
 pnpm workspace:check
+pnpm architecture:check
 pnpm knip
 pnpm --filter @repo/sample-domain typecheck
 pnpm --filter @repo/sample-domain test:unit
 pnpm --filter @repo/sample-domain test:int
+pnpm --filter @repo/sample-durable typecheck
+pnpm --filter @repo/sample-durable test:unit
+pnpm --filter @repo/sample-provider typecheck
+pnpm --filter @repo/sample-provider test:unit
 pnpm --filter @repo/api typecheck
 pnpm --filter @repo/api test:unit
 pnpm --filter @repo/journeys typecheck

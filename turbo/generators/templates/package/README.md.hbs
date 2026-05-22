@@ -1,17 +1,49 @@
 # @repo/{{ name }}
 
-Reusable package behavior for the harness template.
+{{ packageKindDescription }}
 
-This package was generated with `pnpm gen package`. Replace this starter text
-as soon as the package owns a concrete lifecycle.
+This package was generated with:
+
+```sh
+pnpm gen package --args name={{ name }},kind={{ kind }}
+```
+
+## Package Status
+
+`{{ kind }}` ({{ packageKindLabel }})
+
+{{#if isIncubator}}
+This package is intentionally incomplete. It reserves a package boundary while
+the first real lifecycle, service interface, and consumer are still being
+designed.
+{{/if}}
+
+{{#if isProviderShell}}
+This package is a provider shell. Keep it plain while it only owns env
+contracts, constants, templates, or SDK client factories. Add an Effect-backed
+service only when the package owns real remote operations with typed failures.
+{{/if}}
+
+{{#if isDurablePrimitive}}
+This package is a durable primitive starter. It includes typed errors,
+service/repository seams, memory-backed testing rails, and package-local tests.
+Replace the starter record lifecycle with the package's real domain lifecycle
+before adding product consumers.
+{{/if}}
 
 ## Scope
 
 This package should own:
 
+{{#if isDurablePrimitive}}
 - package-specific typed errors;
-- Effect-backed service behavior once behavior exists;
+- Effect-backed service behavior;
+- repository interfaces and adapters;
 - reusable test builders and factories under `src/testing/`;
+{{else}}
+- package-specific constants, env contracts, templates, or documented public
+  contracts once they exist;
+{{/if}}
 - package-local audit recorders under `src/audit/` only when this package emits
   audit events;
 - package-local queue publishers and handlers under `src/queues/` only when this
@@ -20,11 +52,41 @@ This package should own:
 This package should not own HTTP routes, CLI commands, app process wiring, or
 product-specific behavior unless this package is explicitly the reusable owner.
 
+## Decision Checklist
+
+- What owns durable state?
+- Is this provider plumbing, a durable primitive, a product domain, or a
+  transport adapter?
+- Does this package need audit, queues, storage, workflows, documents, or AI?
+- What is the first end-to-end proof path?
+- Which docs must be updated in the same change?
+
+## First Slice
+
+Describe the smallest useful behavior this package must prove before expanding
+the public interface.
+
+```txt
+TODO: define the first {{ titleName }} lifecycle.
+```
+
+{{#if isDurablePrimitive}}
 ## Service Surface
 
 Use `create{{ pascalName }}Service` for package behavior. The generated starter
-only exposes `checkHealthEffect`; replace it with real use-case methods when
-the package owns real behavior.
+exposes a health check plus a small memory-backed record lifecycle. Replace it
+with real use-case methods when the package owns real behavior.
 
 Keep expected failures in `src/errors.ts`, and prefer package-specific error
 wrappers when downstream providers, audit, queues, or repositories fail.
+{{/if}}
+
+## Graduation Checklist
+
+- The first lifecycle has package-local unit tests.
+- Durable packages have repository integration tests once DB persistence lands.
+- API, CLI, workflow, or journey visibility exists when another package needs
+  to exercise this behavior.
+- Audit and queue folders exist only when they contain real behavior.
+- `pnpm workspace:check`, `pnpm architecture:check`, package tests, and package
+  typecheck pass.

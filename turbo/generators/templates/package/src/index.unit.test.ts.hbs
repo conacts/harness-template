@@ -1,0 +1,9 @@
+import { describe, expect, it } from "vitest"
+
+import { {{ camelName }}PackageStatus } from "./index.js"
+
+describe("@repo/{{ name }}", () => {
+  it("declares its generated package status", () => {
+    expect({{ camelName }}PackageStatus).toBe("{{ kind }}")
+  })
+})

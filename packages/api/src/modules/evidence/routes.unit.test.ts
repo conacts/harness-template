@@ -9,12 +9,7 @@ import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-
 import { errorHandler } from "../../middleware/error-handler.js"
 
 import { createEvidenceRoutes } from "./routes.js"
-import type {
-  EvidenceCitationListResponse,
-  EvidenceCitationResponse,
-  EvidenceClaimListResponse,
-  EvidenceClaimResponse,
-} from "./schemas.js"
+import type { EvidenceCitationResponse, EvidenceClaimResponse } from "./schemas.js"
 import type { EvidenceApiService } from "./service.js"
 
 const validActor = {

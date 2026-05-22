@@ -112,12 +112,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   package, API adapter, audit vocabulary, journey/e2e proof, and product docs.
   The generator creates rails, not final business logic or database schema. Read
   `docs/harness/product-domain-generator.md` before using or changing it.
-- Use `pnpm gen package` when adding a new `packages/*` workspace. The
-  generator encodes the repo's package scripts, TypeScript config, Vitest
-  config, exports, typed error/service files, testing folders, local README,
-  local `AGENTS.md`, and cleanup defaults for packages that own behavior. Thin
-  provider packages may remove generated service/error scaffolding until they
-  own real provider operations.
+- Use `pnpm gen package` when adding a new `packages/*` workspace. Pass
+  `kind=incubator`, `kind=provider-shell`, or `kind=durable-primitive` when the
+  intent is known. The durable generator encodes split service/repository
+  seams, typed errors, tests, testing folders, local README, local `AGENTS.md`,
+  and cleanup defaults for packages that own behavior. Provider shells stay
+  plain until they own real provider operations.
 - Use `pnpm gen workflow-module` when adding a new
   `packages/workflows/src/modules/*` workflow. The generated shape is the
   workflow module standard: schemas, Effect-backed workflow steps, starter
@@ -152,6 +152,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.
+- Use `pnpm architecture:check` after changing package boundaries, generator
+  templates, env access, or capability folders. Use the
+  `improve-codebase-architecture` skill at merge seams for subjective module
+  depth and locality review.
 - Use Oxfmt through `pnpm format` and `pnpm format:check`; keep formatter
   ignores centralized in the root `.oxfmtrc.json`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another

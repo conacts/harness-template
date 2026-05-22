@@ -22,7 +22,7 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    },
+    }{{#if isDurablePrimitive}},
     "./testing": {
       "production": {
         "types": "./dist/testing/index.d.ts",
@@ -31,12 +31,17 @@
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
     }
+{{/if}}
   },
   "dependencies": {
+{{#if isDurablePrimitive}}
     "effect": "4.0.0-beta.69"
+{{/if}}
   },
   "devDependencies": {
+{{#if isDurablePrimitive}}
     "@effect/vitest": "4.0.0-beta.69",
+{{/if}}
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",

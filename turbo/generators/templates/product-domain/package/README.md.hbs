@@ -2,10 +2,21 @@
 
 {{ titleName }} product domain package.
 
+Package status: `app-owned domain`.
+
 This package owns the typed service, repository boundary, audit vocabulary, and
 testing helpers for {{ titleName }} behavior. The API module in
 `packages/api/src/modules/{{ name }}` should stay a thin HTTP adapter around
 this package.
+
+## Decision Checklist
+
+- What durable state does {{ titleName }} own?
+- Which behavior belongs in this package versus the API adapter?
+- Does this domain need audit, queues, storage, workflows, documents, AI, tools,
+  evidence, or exports?
+- What is the first end-to-end proof path?
+- Which docs must be updated in the same change?
 
 ## Scope
 
@@ -30,6 +41,20 @@ This package should not own:
 The generated repository is intentionally memory-backed. It exists so the
 package, API adapter, and journey rails compile immediately. Replace it with a
 DB-backed repository after completing `docs/products/{{ name }}/durability.md`.
+
+## First Slice
+
+The starter slice is deliberately narrow:
+
+```txt
+create {{ name }} record
+  -> emit {{ name }}.created audit event
+  -> expose API response
+  -> verify audit side effect in a journey
+```
+
+Replace this starter lifecycle with the domain's real first lifecycle before
+expanding the public interface.
 
 ## Testing Rails
 

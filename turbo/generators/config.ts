@@ -115,6 +115,126 @@ function toTypeScriptStringLiteral(value: string): string {
   return JSON.stringify(value)
 }
 
+const packageKinds = ["incubator", "provider-shell", "durable-primitive"] as const
+
+type PackageKind = (typeof packageKinds)[number]
+
+const packageKindLabels = {
+  "durable-primitive": "Durable Primitive",
+  incubator: "Incubating",
+  "provider-shell": "Provider Shell",
+} satisfies Record<PackageKind, string>
+
+const packageKindDescriptions = {
+  "durable-primitive":
+    "Owns reusable typed behavior, service/repository seams, tests, and durable-state rails.",
+  incubator:
+    "Reserves a package boundary while the first real lifecycle and ownership model are still being designed.",
+  "provider-shell":
+    "Owns provider constants, env contracts, SDK client factories, or templates before real provider operations exist.",
+} satisfies Record<PackageKind, string>
+
+function readGeneratorArg(name: string): string | undefined {
+  const segments: string[] = []
+
+  for (let index = 0; index < process.argv.length; index += 1) {
+    const arg = process.argv[index]
+
+    if (arg === "--args") {
+      const value = process.argv[index + 1]
+
+      if (value) {
+        segments.push(...value.split(","))
+      }
+
+      index += 1
+      continue
+    }
+
+    if (arg.startsWith("--args=")) {
+      segments.push(...arg.slice("--args=".length).split(","))
+      continue
+    }
+
+    segments.push(arg)
+  }
+
+  for (const segment of segments) {
+    const [key, ...rest] = segment.split("=")
+
+    if (key === name && rest.length > 0) {
+      return rest.join("=")
+    }
+  }
+}
+
+function readNamedArgSegment(value: string, name: string): string | undefined {
+  for (const segment of value.split(",")) {
+    const [key, ...rest] = segment.split("=")
+
+    if (key === name && rest.length > 0) {
+      return rest.join("=")
+    }
+  }
+}
+
+function readStringAnswer(
+  answers: Record<string, unknown>,
+  name: string,
+  fallback?: string
+): string | undefined {
+  const cliValue = readGeneratorArg(name)
+
+  if (cliValue) {
+    return cliValue
+  }
+
+  const directAnswer = answers[name]
+
+  if (typeof directAnswer === "string") {
+    return readNamedArgSegment(directAnswer, name) ?? directAnswer
+  }
+
+  for (const value of Object.values(answers)) {
+    if (typeof value !== "string") {
+      continue
+    }
+
+    const namedValue = readNamedArgSegment(value, name)
+
+    if (namedValue) {
+      return namedValue
+    }
+  }
+
+  return fallback
+}
+
+function normalizePackageKind(rawKind: unknown): PackageKind {
+  const kind =
+    typeof rawKind === "string"
+      ? stripArgPrefix(rawKind).trim()
+      : (readGeneratorArg("kind") ?? "durable-primitive")
+
+  if (packageKinds.includes(kind as PackageKind)) {
+    return kind as PackageKind
+  }
+
+  throw new Error(
+    `Package kind must be one of: ${packageKinds.map((value) => `"${value}"`).join(", ")}.`
+  )
+}
+
+function skipUnlessPackageKind(kind: PackageKind) {
+  return (answers: Record<string, unknown>) =>
+    answers.kind === kind ? false : `Skipped ${kind} package files.`
+}
+
+function skipWhenPackageKind(kind: PackageKind) {
+  return (answers: Record<string, unknown>) =>
+    answers.kind === kind ? `Skipped for ${kind} packages.` : false
+}
+
 type WorkspacePackageJson = {
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
@@ -232,21 +352,41 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         name: "name",
         message: "What is the package name? You can omit the @repo/ or packages/ prefix.",
       },
+      {
+        type: "list",
+        name: "kind",
+        message: "What kind of package is this?",
+        choices: packageKinds.map((kind) => ({
+          name: `${packageKindLabels[kind]} - ${packageKindDescriptions[kind]}`,
+          value: kind,
+        })),
+        default: "durable-primitive",
+        when: (answers: Record<string, unknown>) => readStringAnswer(answers, "kind") === undefined,
+      },
     ],
     actions: [
       (answers) => {
-        if (!("name" in answers) || typeof answers.name !== "string") {
+        const rawName = readStringAnswer(answers, "name")
+
+        if (!rawName) {
           throw new Error("Package name is required.")
         }
 
-        const name = normalizeDashedName(answers.name, ["@repo/", "packages/"])
+        const name = normalizeDashedName(rawName, ["@repo/", "packages/"])
+        const kind = normalizePackageKind(readStringAnswer(answers, "kind"))
 
         answers.name = name
+        answers.kind = kind
         answers.camelName = toCamelCase(name)
         answers.pascalName = toPascalCase(name)
         answers.titleName = toTitleCase(name)
+        answers.packageKindLabel = packageKindLabels[kind]
+        answers.packageKindDescription = packageKindDescriptions[kind]
+        answers.isDurablePrimitive = kind === "durable-primitive"
+        answers.isIncubator = kind === "incubator"
+        answers.isProviderShell = kind === "provider-shell"
 
-        return `Configured @repo/${name}`
+        return `Configured @repo/${name} as ${kind}`
       },
       {
         type: "add",
@@ -272,46 +412,103 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/{{ name }}/src/errors.ts",
         templateFile: "templates/package/src/errors.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/repository.ts",
+        templateFile: "templates/package/src/repository.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/repository/index.ts",
+        templateFile: "templates/package/src/repository/index.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/repository/memory.ts",
+        templateFile: "templates/package/src/repository/memory.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/repository/types.ts",
+        templateFile: "templates/package/src/repository/types.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/service.ts",
         templateFile: "templates/package/src/service.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/service/factory.ts",
+        templateFile: "templates/package/src/service/factory.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/service/index.ts",
+        templateFile: "templates/package/src/service/index.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/service/types.ts",
+        templateFile: "templates/package/src/service/types.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/service.unit.test.ts",
         templateFile: "templates/package/src/service.unit.test.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
+      },
+      {
+        type: "add",
+        path: "packages/{{ name }}/src/index.unit.test.ts",
+        templateFile: "templates/package/src/index.unit.test.ts.hbs",
+        skip: skipWhenPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/index.ts",
         templateFile: "templates/package/src/testing/index.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/types.ts",
         templateFile: "templates/package/src/testing/types.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/builders/index.ts",
         templateFile: "templates/package/src/testing/builders/index.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/builders/{{ name }}.ts",
         templateFile: "templates/package/src/testing/builders/domain.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/factories/index.ts",
         templateFile: "templates/package/src/testing/factories/index.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
         path: "packages/{{ name }}/src/testing/factories/{{ name }}.ts",
         templateFile: "templates/package/src/testing/factories/domain.ts.hbs",
+        skip: skipUnlessPackageKind("durable-primitive"),
       },
       {
         type: "add",
@@ -382,30 +579,29 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
     ],
     actions: [
       (answers) => {
-        if (!("packageName" in answers) || typeof answers.packageName !== "string") {
+        const rawPackageName = readStringAnswer(answers, "packageName")
+        const rawToolId = readStringAnswer(answers, "toolId")
+
+        if (!rawPackageName) {
           throw new Error("Package name is required.")
         }
 
-        if (!("toolId" in answers) || typeof answers.toolId !== "string") {
+        if (!rawToolId) {
           throw new Error("Tool id is required.")
         }
 
-        const packageName = normalizeDashedName(answers.packageName, ["@repo/", "packages/"])
-        const toolId = normalizeToolId(answers.toolId)
+        const packageName = normalizeDashedName(rawPackageName, ["@repo/", "packages/"])
+        const toolId = normalizeToolId(rawToolId)
         const defaultFileName = deriveToolFileName(toolId)
-        const rawFileName =
-          "fileName" in answers && typeof answers.fileName === "string" ? answers.fileName : ""
+        const rawFileName = readStringAnswer(answers, "fileName", "") ?? ""
         const fileName = normalizeOptionalDashedName(rawFileName, defaultFileName)
         const packageDirectory = `packages/${packageName}`
         const toolPath = `${packageDirectory}/src/tools/${fileName}.ts`
         const testPath = `${packageDirectory}/src/tools/${fileName}.unit.test.ts`
-        const description =
-          "description" in answers && typeof answers.description === "string"
-            ? stripArgPrefix(answers.description)
-            : ""
+        const description = stripArgPrefix(readStringAnswer(answers, "description", "") ?? "")
         const toolDescription =
           description || `TODO: Describe the ${toSentenceCase(fileName)} tool.`
-        const needsApproval = parseBooleanAnswer(answers.needsApproval)
+        const needsApproval = parseBooleanAnswer(readStringAnswer(answers, "needsApproval"))
 
         if (packageName === "tools") {
           throw new Error(
@@ -507,11 +703,13 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
     ],
     actions: [
       (answers) => {
-        if (!("name" in answers) || typeof answers.name !== "string") {
+        const rawName = readStringAnswer(answers, "name")
+
+        if (!rawName) {
           throw new Error("Workflow module name is required.")
         }
 
-        const name = normalizeDashedName(answers.name, [
+        const name = normalizeDashedName(rawName, [
           "packages/workflows/src/modules/",
           "workflows/",
           "modules/",
@@ -599,11 +797,13 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
     ],
     actions: [
       (answers) => {
-        if (!("name" in answers) || typeof answers.name !== "string") {
+        const rawName = readStringAnswer(answers, "name")
+
+        if (!rawName) {
           throw new Error("Product domain name is required.")
         }
 
-        const name = normalizeDashedName(answers.name, [
+        const name = normalizeDashedName(rawName, [
           "@repo/",
           "packages/",
           "docs/products/",
@@ -912,19 +1112,16 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
     ],
     actions: [
       (answers) => {
-        if (!("name" in answers) || typeof answers.name !== "string") {
+        const rawName = readStringAnswer(answers, "name")
+
+        if (!rawName) {
           throw new Error("API module name is required.")
         }
 
-        const name = normalizeDashedName(answers.name, [
-          "packages/api/src/modules/",
-          "api/",
-          "modules/",
-        ])
-        const singularAnswer =
-          "singular" in answers && typeof answers.singular === "string"
-            ? answers.singular.trim().replace(/^singular=/, "")
-            : ""
+        const name = normalizeDashedName(rawName, ["packages/api/src/modules/", "api/", "modules/"])
+        const singularAnswer = (readStringAnswer(answers, "singular", "") ?? "")
+          .trim()
+          .replace(/^singular=/, "")
         const singularName = singularAnswer
           ? normalizeDashedName(singularAnswer, [])
           : singularizeDashedName(name)

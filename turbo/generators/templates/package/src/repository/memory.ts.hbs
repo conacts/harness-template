@@ -1,0 +1,57 @@
+import { Effect } from "effect"
+
+import { {{ pascalName }}RepositoryError } from "../errors.js"
+import type {
+  Create{{ pascalName }}RecordInput,
+  List{{ pascalName }}RecordsInput,
+  {{ pascalName }}Record,
+  {{ pascalName }}Repository,
+} from "./types.js"
+
+export type CreateMemory{{ pascalName }}RepositoryOptions = {
+  readonly records?: readonly {{ pascalName }}Record[]
+}
+
+export function createMemory{{ pascalName }}Repository(
+  options: CreateMemory{{ pascalName }}RepositoryOptions = {}
+): {{ pascalName }}Repository {
+  const records = new Map<string, {{ pascalName }}Record>(
+    (options.records ?? []).map((record) => [record.id, record])
+  )
+
+  return {
+    create{{ pascalName }}RecordEffect: (input) =>
+      Effect.try({
+        try: () => {
+          const createdAt = input.createdAt ?? new Date()
+          const record = {
+            createdAt,
+            id: input.id,
+            name: input.name,
+            updatedAt: input.updatedAt ?? createdAt,
+          } satisfies {{ pascalName }}Record
+
+          records.set(record.id, record)
+
+          return record
+        },
+        catch: (cause) =>
+          new {{ pascalName }}RepositoryError({
+            cause,
+            operation: "create{{ pascalName }}Record",
+          }),
+      }),
+    list{{ pascalName }}RecordsEffect: (input: List{{ pascalName }}RecordsInput) =>
+      Effect.try({
+        try: () =>
+          [...records.values()]
+            .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+            .slice(0, input.limit),
+        catch: (cause) =>
+          new {{ pascalName }}RepositoryError({
+            cause,
+            operation: "list{{ pascalName }}Records",
+          }),
+      }),
+  }
+}

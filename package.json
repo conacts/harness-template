@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
+    "architecture:check": "node scripts/check-architecture-contract.mjs",
     "build": "turbo build",
     "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
     "cli": "pnpm --silent --filter cli dev",
@@ -58,7 +59,7 @@
     "vercel:env:pull:web": "pnpm --dir apps/web exec vercel env pull .env.local --environment=development --yes",
     "vercel:link:api": "pnpm --dir apps/api exec vercel link",
     "vercel:link:web": "pnpm --dir apps/web exec vercel link",
-    "verify": "pnpm workspace:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify": "pnpm workspace:check && pnpm architecture:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:full": "pnpm verify && pnpm test:e2e",
     "workspace:check": "node scripts/check-workspace-contract.mjs"
   },

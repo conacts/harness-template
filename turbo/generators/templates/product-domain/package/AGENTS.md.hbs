@@ -2,6 +2,17 @@
 
 `packages/{{ name }}` owns the {{ titleName }} product domain.
 
+Package status: `app-owned domain`.
+
+## Decision Checklist
+
+- What durable state does {{ titleName }} own?
+- Which behavior belongs in this package versus `packages/api/src/modules/{{ name }}`?
+- Does this domain need audit, queues, storage, workflows, documents, AI, tools,
+  evidence, or exports?
+- What is the first end-to-end proof path?
+- Which docs must be updated in the same change?
+
 ## Do
 
 - Keep durable {{ titleName }} behavior in this package.

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { create{{ pascalName }}Service } from "./service.js"
+import { createMemory{{ pascalName }}Repository } from "./repository.js"
 
 describe("create{{ pascalName }}Service", () => {
   it.effect("returns a health result for the package", () =>
@@ -13,6 +14,27 @@ describe("create{{ pascalName }}Service", () => {
         ok: true,
         packageName: "@repo/{{ name }}",
       })
+    })
+  )
+
+  it.effect("creates and lists starter records through one repository instance", () =>
+    Effect.gen(function* () {
+      const repository = createMemory{{ pascalName }}Repository()
+      const service = create{{ pascalName }}Service({
+        createId: () => "{{ name }}_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+      })
+      const created = yield* service.create{{ pascalName }}RecordEffect({
+        name: "{{ titleName }}",
+      })
+      const records = yield* service.list{{ pascalName }}RecordsEffect()
+
+      assert.strictEqual(created.id, "{{ name }}_1")
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["{{ name }}_1"]
+      )
     })
   )
 })

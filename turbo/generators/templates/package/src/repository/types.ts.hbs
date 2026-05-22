@@ -1,0 +1,30 @@
+import type { Effect } from "effect"
+
+import type { {{ pascalName }}RepositoryError } from "../errors.js"
+
+export type {{ pascalName }}Record = {
+  readonly createdAt: Date
+  readonly id: string
+  readonly name: string
+  readonly updatedAt: Date
+}
+
+export type Create{{ pascalName }}RecordInput = {
+  readonly createdAt?: Date
+  readonly id: string
+  readonly name: string
+  readonly updatedAt?: Date
+}
+
+export type List{{ pascalName }}RecordsInput = {
+  readonly limit: number
+}
+
+export type {{ pascalName }}Repository = {
+  readonly create{{ pascalName }}RecordEffect: (
+    input: Create{{ pascalName }}RecordInput
+  ) => Effect.Effect<{{ pascalName }}Record, {{ pascalName }}RepositoryError>
+  readonly list{{ pascalName }}RecordsEffect: (
+    input: List{{ pascalName }}RecordsInput
+  ) => Effect.Effect<readonly {{ pascalName }}Record[], {{ pascalName }}RepositoryError>
+}

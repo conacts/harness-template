@@ -95,24 +95,35 @@ schema, cleanup helpers, builders, migration, and integration tests are
 designed. See `docs/harness/product-domain-generator.md` for the full contract.
 
 Use `pnpm gen package` for interactive package creation or
-`pnpm gen package --args name=<package-name>` for non-interactive agent work.
-The package generator creates the baseline source layout, local error file,
-service file, Vitest configs, scalable testing folders, package README, and
-local package `AGENTS.md`. It also registers generated unit and integration
-test patterns as Knip entrypoints so the starter package can pass the root
-hygiene checks as it grows into durable behavior. Run
-`pnpm install` after adding a workspace so pnpm refreshes workspace links and
-the lockfile importer. Domain-specific code can replace the starter service,
-but keep the same package shape unless there is a documented reason to diverge.
-Generated packages intentionally do not include `src/audit/` or `src/queues/`;
-add those folders only when the package owns real audit or queue behavior.
+`pnpm gen package --args name=<package-name>,kind=<kind>` for non-interactive
+agent work. `kind` defaults to `durable-primitive` for backward compatibility.
+Allowed package kinds are:
 
-Provider shell packages are the main exception. If a new package only owns env
+- `incubator`: reserves a package boundary while the first lifecycle is still
+  being designed;
+- `provider-shell`: creates a plain provider package for env contracts,
+  constants, templates, or SDK client factories before real operations exist;
+- `durable-primitive`: creates typed errors, split service/repository seams,
+  starter memory persistence, tests, scalable testing folders, package README,
+  and local package `AGENTS.md`.
+
+The generator writes package status and decision checklists into the generated
+README and `AGENTS.md` so placeholder packages do not look accidentally
+complete. It also registers generated unit and integration test patterns as
+Knip entrypoints so the starter package can pass root hygiene checks as it grows
+into durable behavior. Run `pnpm install` after adding a workspace so pnpm
+refreshes workspace links and the lockfile importer.
+
+Domain-specific code can replace the starter service, but keep the same package
+shape unless there is a documented reason to diverge. Generated packages
+intentionally do not include `src/audit/` or `src/queues/`; add those folders
+only when the package owns real audit or queue behavior.
+
+Provider shell packages are intentionally plain. If a new package only owns env
 validation, constants, templates, SDK client factories, or direct SDK
-re-exports, keep it plain and remove the generated starter service, Effect
-dependency, and `@effect/vitest` dependency until the package owns real provider
-behavior. See `docs/harness/provider-services.md` for the provider operation
-trigger rule.
+re-exports, use `kind=provider-shell` and do not add an Effect service until the
+package owns real provider behavior. See `docs/harness/provider-services.md`
+for the provider operation trigger rule.
 
 Test-only infrastructure packages are another exception. `packages/journeys`
 was generated with the package generator, then trimmed into an e2e workspace:
@@ -157,6 +168,36 @@ composition, or tool-set scaffolding.
 Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it
 before the old style spreads into new packages.
+
+## Architecture Contract Checks
+
+Run `pnpm architecture:check` after changing package boundaries, generator
+templates, env access patterns, or capability folders. The check enforces
+mechanical architecture rules that should not rely on taste during review:
+
+- package `src/audit/` and `src/queues/` folders must contain real behavior
+  files, not only placeholder indexes;
+- packages must not import app runtime code from `apps/*`;
+- raw `process.env` reads must live in owner `env.ts` files or documented
+  infrastructure exceptions.
+
+Large file shape, module depth, and whether a service/repository should split
+remain architecture-review concerns instead of hard linter rules until existing
+packages fully converge.
+
+## Architecture Review Habit
+
+Use the `improve-codebase-architecture` skill at merge seams, not after every
+commit. Good triggers are:
+
+- a generated package has become a durable primitive;
+- a change adds package + API + journey behavior in one slice;
+- `service.ts`, `repository.ts`, or route modules have become hard to scan;
+- a package is about to become the reference shape for future generated code.
+
+Architecture review should produce candidates for improving locality and module
+depth. Mechanical violations belong in `pnpm architecture:check`; subjective
+shape improvements belong in review and follow-up refactors.
 
 ## Workspace Command Contract
 

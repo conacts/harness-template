@@ -1,0 +1,89 @@
+import { Effect } from "effect"
+
+import { {{ pascalName }}InputError, {{ pascalName }}RepositoryError } from "../errors.js"
+import { createMemory{{ pascalName }}Repository } from "../repository/index.js"
+import type { {{ pascalName }}Repository } from "../repository/index.js"
+import type {
+  Create{{ pascalName }}RecordServiceInput,
+  Create{{ pascalName }}ServiceOptions,
+  {{ pascalName }}Health,
+  {{ pascalName }}Service,
+} from "./types.js"
+
+const defaultListLimit = 100
+
+export function create{{ pascalName }}Service(
+  options: Create{{ pascalName }}ServiceOptions = {}
+): {{ pascalName }}Service {
+  const createId = options.createId ?? (() => "{{ name }}_" + crypto.randomUUID())
+  const now = options.now ?? (() => new Date())
+  const packageName = options.packageName ?? "@repo/{{ name }}"
+  const getRepository = options.getRepository
+  const memoryRepository = createMemory{{ pascalName }}Repository()
+  const resolveRepositoryEffect = Effect.fn("{{ name }}.service.resolveRepository")(function* () {
+    if (!getRepository) {
+      return memoryRepository
+    }
+
+    return yield* Effect.tryPromise({
+      try: () => Promise.resolve(getRepository()),
+      catch: (cause) =>
+        new {{ pascalName }}RepositoryError({
+          cause,
+          operation: "resolve{{ pascalName }}Repository",
+        }),
+    })
+  })
+  const checkHealthEffect = Effect.fn("{{ name }}.service.checkHealth")(function* () {
+    return {
+      ok: true,
+      packageName,
+    } satisfies {{ pascalName }}Health
+  })
+  const create{{ pascalName }}RecordEffect = Effect.fn("{{ name }}.service.createRecord")(
+    function* (input: Create{{ pascalName }}RecordServiceInput) {
+      const repository = yield* resolveRepositoryEffect()
+      const name = yield* normalizeRequiredTextEffect("name", input.name)
+      const createdAt = now()
+
+      return yield* repository.create{{ pascalName }}RecordEffect({
+        createdAt,
+        id: yield* normalizeRequiredTextEffect("id", createId()),
+        name,
+        updatedAt: createdAt,
+      })
+    }
+  )
+  const list{{ pascalName }}RecordsEffect = Effect.fn("{{ name }}.service.listRecords")(
+    function* () {
+      const repository = yield* resolveRepositoryEffect()
+
+      return yield* repository.list{{ pascalName }}RecordsEffect({
+        limit: defaultListLimit,
+      })
+    }
+  )
+
+  return {
+    checkHealthEffect,
+    create{{ pascalName }}RecordEffect,
+    list{{ pascalName }}RecordsEffect,
+  }
+}
+
+const normalizeRequiredTextEffect = Effect.fn("{{ name }}.service.normalizeRequiredText")(
+  function* (field: string, value: string) {
+    const normalized = value.trim()
+
+    if (!normalized) {
+      return yield* Effect.fail(
+        new {{ pascalName }}InputError({
+          field,
+          message: `{{ titleName }} ${field} must be a non-empty string.`,
+        })
+      )
+    }
+
+    return normalized
+  }
+)
