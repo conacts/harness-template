@@ -12,6 +12,9 @@ Package status: `durable-primitive`.
 - Use Effect-compatible `Schema.TaggedErrorClass` errors for package-owned
   expected failures.
 - Keep action ids stable, lowercase, and dotted.
+- Keep action vocabulary in `src/vocabulary.ts`; validation and registry
+  behavior should build on those exported types instead of creating parallel
+  local unions.
 - Model API, CLI, SDK, harness, tool, workflow, cron, audit, permission, and
   journey links as metadata until a concrete executor is intentionally added.
 - Add checker behavior before adding broad registries.

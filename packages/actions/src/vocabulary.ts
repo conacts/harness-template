@@ -1,0 +1,35 @@
+export type ActionId = string
+
+export type ActionOwner = string
+
+export const actionKinds = ["query", "mutation", "workflow", "system"] as const
+
+export type ActionKind = (typeof actionKinds)[number]
+
+export const actionSurfaces = ["api", "cli", "sdk", "harness", "tool", "workflow", "cron"] as const
+
+export type ActionSurface = (typeof actionSurfaces)[number]
+
+export type ActionPermissionRequirement = {
+  readonly permissions: readonly string[]
+  readonly resource: string
+}
+
+export const actionAuditOutcomes = ["success", "failure", "denied", "skipped"] as const
+
+export type ActionAuditOutcome = (typeof actionAuditOutcomes)[number]
+
+export type ActionAuditExpectation = {
+  readonly action: string
+  readonly outcomes?: readonly ActionAuditOutcome[]
+  readonly resourceType?: string
+}
+
+export const actionJourneyModes = ["service", "api-in-process", "api-live", "cli", "sdk"] as const
+
+export type ActionJourneyMode = (typeof actionJourneyModes)[number]
+
+export type ActionJourneyRequirement = {
+  readonly journeyId: string
+  readonly mode?: ActionJourneyMode
+}

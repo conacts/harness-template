@@ -10,9 +10,9 @@ they become hidden API routes, CLI commands, tools, workflows, or journeys.
 
 `durable-primitive` (Durable Primitive)
 
-The first slice is intentionally small. The package currently owns the workspace
-shell and typed errors that future action definition and registry code will use.
-It does not execute product behavior yet.
+The first slices are intentionally small. The package currently owns the
+workspace shell, typed errors, and core vocabulary that future action definition
+and registry code will use. It does not execute product behavior yet.
 
 ## Scope
 
@@ -42,19 +42,21 @@ Tool = AI/agent-callable adapter for a capability
 Journey = executable proof that capabilities work together
 ```
 
-## First Slice
+## Vocabulary
 
-The first real behavior should define the core action manifest vocabulary and
-registry validation:
+The core vocabulary is available from `@repo/actions`:
 
-- stable dotted action ids;
-- owner package/app id;
-- action kind;
-- declared invocation surfaces;
-- permission expectations;
-- audit expectations;
-- journey coverage expectations;
-- optional tool linkage.
+- `ActionId`
+- `ActionOwner`
+- `ActionKind`: `query`, `mutation`, `workflow`, or `system`
+- `ActionSurface`: `api`, `cli`, `sdk`, `harness`, `tool`, `workflow`, or
+  `cron`
+- `ActionPermissionRequirement`
+- `ActionAuditExpectation`
+- `ActionJourneyRequirement`
+
+The next real behavior should add `defineAction`, registry validation, and
+coverage checks on top of this vocabulary.
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.
