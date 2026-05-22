@@ -55,8 +55,40 @@ The core vocabulary is available from `@repo/actions`:
 - `ActionAuditExpectation`
 - `ActionJourneyRequirement`
 
-The next real behavior should add `defineAction`, registry validation, and
-coverage checks on top of this vocabulary.
+The next real behavior should add coverage checks on top of this vocabulary and
+definition registry.
+
+## Definition Registry
+
+Declare capabilities with `defineAction` and assemble them with
+`defineActionRegistry`:
+
+```ts
+import { defineAction, defineActionRegistry } from "@repo/actions"
+
+export const parseTextDocumentAction = defineAction({
+  auditExpectations: [
+    {
+      action: "document.parse.completed",
+      outcomes: ["success"],
+      resourceType: "document_parse_run",
+    },
+  ],
+  id: "documents.version.parse_text",
+  journeyRequirements: [{ journeyId: "documents.parse-text", mode: "api-in-process" }],
+  kind: "mutation",
+  owner: "@repo/documents",
+  requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+  surfaces: ["api", "workflow", "harness"],
+})
+
+export const actionsRegistryEffect = defineActionRegistry({
+  actions: [parseTextDocumentAction],
+})
+```
+
+The registry validates source-declared manifests and returns typed Effect
+failures for malformed or missing actions. It does not execute product behavior.
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.
