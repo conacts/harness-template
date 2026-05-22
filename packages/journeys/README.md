@@ -1,0 +1,51 @@
+# @repo/journeys
+
+Composable e2e journeys for the harness template.
+
+`packages/journeys` is the home for cross-package flows that are too broad to
+co-locate with a single package. It proves user-visible behavior through the
+running API while using the harness-managed database for setup, cleanup, and
+side-effect verification.
+
+## Scope
+
+This package owns:
+
+- runtime env loading in `src/env.ts`;
+- a small API test client in `src/api-client.ts`;
+- shared assertions in `src/assertions.ts`;
+- reusable setup fixtures in `src/scenario.ts`;
+- composable API steps in `src/steps/`;
+- full e2e journeys in `src/journeys/*.e2e.test.ts`.
+
+This package should not own product domain services, HTTP routes, app process
+wiring, or provider adapters.
+
+## Running Journeys
+
+Journeys expect `pnpm runtime:setup` to have run and the API to be reachable at
+the harness-provided `HARNESS_API_URL`.
+
+```sh
+pnpm --filter @repo/journeys test:e2e
+```
+
+The root `pnpm test:e2e` command runs this package through the harness wrapper.
+If the API is not already reachable at `HARNESS_API_URL`, the journey runner
+starts the API through portless, runs Vitest, and then tears the managed API
+process down.
+
+## First Fixture
+
+`createOrganizationAdminWorkspaceJourney` creates the standard org-scoped test
+shape:
+
+```txt
+user
+  -> organization admin membership
+  -> managed organization API key
+  -> workspace created through the API
+```
+
+Use this as the base for future flows unless a journey is intentionally testing
+unauthenticated behavior or authorization failures.

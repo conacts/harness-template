@@ -64,10 +64,10 @@ export const parseDocumentTool = defineTool({
 ```
 
 Schemas may be Zod schemas or another AI SDK `FlexibleSchema`. Direct
-Effect-backed execution validates with AI SDK's `asSchema(...).validate`
-contract, so non-Zod schemas must provide runtime validation if they will be
-executed through `executeToolEffect`, `createRegisteredTool`, or the service
-registry.
+Effect-backed execution validates with Zod `safeParse` when available or a
+schema-provided `validate` function. Non-Zod schemas must provide runtime
+validation if they will be executed through `executeToolEffect`,
+`createRegisteredTool`, or the service registry.
 
 Direct execution through `executeToolEffect` preserves typed product errors.
 Dynamic execution through `createRegisteredTool` wraps non-tool product

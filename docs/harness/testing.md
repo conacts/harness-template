@@ -119,6 +119,12 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   beside the Hono app or domain module code they exercise. Modules that emit
   audit should use package-local memory audit repositories for fast service
   tests.
+- `packages/journeys/src/journeys`: cross-package e2e journeys that prove a
+  full product flow through the running API. Put reusable journey steps in
+  `packages/journeys/src/steps`, keep runtime helpers such as `env.ts` and
+  `api-client.ts` directly under `packages/journeys/src`, and use direct
+  database access only for setup, cleanup, or verifying durable side effects
+  without API visibility.
 - `packages/documents/src/testing`: document memory repositories, deterministic
   parser helpers, and document test constants. Use these helpers for lifecycle
   service tests instead of hand-assembling document/version/parse-run graphs.
@@ -134,6 +140,10 @@ an auth testing helper instead of adding password behavior to a DB user builder.
 API e2e tests live in `apps/api/src/e2e` and use Vitest against the running API
 over HTTP. They should call public endpoints directly instead of shelling out to
 the CLI. The CLI has its own tests for argument parsing and output behavior.
+Cross-package journeys live in `packages/journeys` and use the same principle:
+the product actions happen through the public API, while harness-managed DB
+access is reserved for fixture setup, cleanup, and durable side-effect checks
+such as audit history.
 
 Run API e2e tests with the root command:
 
@@ -150,6 +160,12 @@ files. API e2e helpers also read `.harness/local/resolved.env` as a fallback
 for filtered workspace runs after `pnpm db:setup`. API e2e tests should
 provision fresh scenario users, organizations, and API keys through package
 helpers, then exercise behavior through public HTTP endpoints.
+
+The journeys package follows the same managed-service pattern. Its `test:e2e`
+script reuses an already-running API when `/health` responds and otherwise
+starts the API behind the worktree portless URL for the test run.
+The root `pnpm test:e2e` command runs e2e workspaces serially so managed
+service runners do not compete for the same worktree service names or ports.
 
 Do not add a Playwright suite until there is a real browser workflow to test.
 When one is needed, create a package per application or domain-specific suite

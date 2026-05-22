@@ -1,0 +1,44 @@
+{
+  "name": "@repo/journeys",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:e2e": "pnpm --dir ../.. harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec pnpm --filter @repo/journeys exec tsx src/run-e2e.ts'",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@repo/api-client": "workspace:*",
+    "@repo/auth": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/harness": "workspace:*",
+    "@t3-oss/env-core": "^0.13.11",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.9.0",
+    "tsx": "^4.22.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

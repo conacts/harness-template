@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { asSchema, type FlexibleSchema, type ModelMessage, type Tool } from "ai"
+import type { FlexibleSchema, ModelMessage, Tool } from "ai"
 
 import {
   ToolExecutionError,
@@ -186,58 +186,125 @@ const parseToolInputEffect = Effect.fn("tools.tool.parseInput")(function* <TInpu
   tool: Pick<ToolDefinition<TInput, unknown>, "id" | "inputSchema">,
   value: unknown
 ) {
-  const schema = asSchema(tool.inputSchema)
-  const validate = schema.validate
-
-  if (!validate) {
-    return yield* Effect.fail(
-      new ToolInputValidationError({
-        toolId: tool.id,
-        reason: "Tool input schema must include runtime validation for direct execution.",
-      })
+  return yield* validateToolSchemaEffect(tool.inputSchema, value).pipe(
+    Effect.mapError(
+      (reason) =>
+        new ToolInputValidationError({
+          toolId: tool.id,
+          reason,
+        })
     )
-  }
-
-  const result = yield* Effect.promise(() => Promise.resolve(validate(value)))
-
-  if (!result.success) {
-    return yield* Effect.fail(
-      new ToolInputValidationError({
-        toolId: tool.id,
-        reason: result.error.message,
-      })
-    )
-  }
-
-  return result.value
+  )
 })
 
 const parseToolOutputEffect = Effect.fn("tools.tool.parseOutput")(function* <TOutput>(
   tool: Pick<ToolDefinition<unknown, TOutput>, "id" | "outputSchema">,
   value: unknown
 ) {
-  const schema = asSchema(tool.outputSchema)
-  const validate = schema.validate
-
-  if (!validate) {
-    return yield* Effect.fail(
-      new ToolOutputValidationError({
-        toolId: tool.id,
-        reason: "Tool output schema must include runtime validation for direct execution.",
-      })
+  return yield* validateToolSchemaEffect(tool.outputSchema, value).pipe(
+    Effect.mapError(
+      (reason) =>
+        new ToolOutputValidationError({
+          toolId: tool.id,
+          reason,
+        })
     )
-  }
-
-  const result = yield* Effect.promise(() => Promise.resolve(validate(value)))
-
-  if (!result.success) {
-    return yield* Effect.fail(
-      new ToolOutputValidationError({
-        toolId: tool.id,
-        reason: result.error.message,
-      })
-    )
-  }
-
-  return result.value
+  )
 })
+
+type SchemaValidationSuccess<TValue> = {
+  readonly success: true
+  readonly value: TValue
+}
+
+type SchemaValidationFailure = {
+  readonly error: unknown
+  readonly success: false
+}
+
+type RuntimeValidatableSchema<TValue> = {
+  readonly validate: (
+    value: unknown
+  ) =>
+    | PromiseLike<SchemaValidationSuccess<TValue> | SchemaValidationFailure>
+    | SchemaValidationSuccess<TValue>
+    | SchemaValidationFailure
+}
+
+type SafeParseSuccess<TValue> = {
+  readonly data: TValue
+  readonly success: true
+}
+
+type SafeParseFailure = {
+  readonly error: unknown
+  readonly success: false
+}
+
+type SafeParsableSchema<TValue> = {
+  readonly safeParse: (value: unknown) => SafeParseSuccess<TValue> | SafeParseFailure
+}
+
+const validateToolSchemaEffect = Effect.fn("tools.tool.validateSchema")(function* <TValue>(
+  schema: ToolSchema<TValue>,
+  value: unknown
+) {
+  if (isSafeParsableSchema(schema)) {
+    const result = schema.safeParse(value)
+
+    if (result.success) {
+      return result.data
+    }
+
+    return yield* Effect.fail(getValidationErrorMessage(result.error))
+  }
+
+  if (isRuntimeValidatableSchema(schema)) {
+    const result = yield* Effect.tryPromise({
+      try: () => Promise.resolve(schema.validate(value)),
+      catch: getValidationErrorMessage,
+    })
+
+    if (result.success) {
+      return result.value
+    }
+
+    return yield* Effect.fail(getValidationErrorMessage(result.error))
+  }
+
+  return yield* Effect.fail("Tool schema must include runtime validation for direct execution.")
+})
+
+function isSafeParsableSchema<TValue>(
+  schema: ToolSchema<TValue>
+): schema is ToolSchema<TValue> & SafeParsableSchema<TValue> {
+  return typeof getObjectProperty(schema, "safeParse") === "function"
+}
+
+function isRuntimeValidatableSchema<TValue>(
+  schema: ToolSchema<TValue>
+): schema is ToolSchema<TValue> & RuntimeValidatableSchema<TValue> {
+  return typeof getObjectProperty(schema, "validate") === "function"
+}
+
+function getObjectProperty(value: unknown, key: string): unknown {
+  if (typeof value !== "object" || value === null) {
+    return undefined
+  }
+
+  return (value as Record<string, unknown>)[key]
+}
+
+function getValidationErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+
+  const message = getObjectProperty(error, "message")
+
+  if (typeof message === "string" && message) {
+    return message
+  }
+
+  return "Schema validation failed."
+}

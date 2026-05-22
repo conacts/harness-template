@@ -36,6 +36,8 @@ invoke registered tool descriptors from `@repo/tools`.
 Use `createAgentsService` for core package behavior. The service is the durable
 ledger and policy boundary; AI SDK runtime adapters live under `src/sdk/` so
 provider-loop mechanics do not leak into repository or service methods.
+Import runtime adapters explicitly from `@repo/agents/sdk`; the package root is
+reserved for the durable ledger, repository, audit actions, and typed errors.
 
 Current service methods:
 

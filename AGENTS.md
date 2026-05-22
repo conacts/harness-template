@@ -148,6 +148,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   ignores centralized in the root `.oxfmtrc.json`.
 - Use Vitest for TypeScript and React tests. Do not introduce Jest or another
   unit test runner without first documenting the reason.
+- Use `packages/journeys` for cross-package e2e flows that exercise the running
+  API and verify durable side effects across package boundaries. Keep product
+  actions API-first, with direct DB access limited to setup, cleanup, and
+  side-effect verification that has no API surface yet.
 - Keep API route behavior in `packages/api`. `apps/api` should stay a thin
   process shell for environment validation and server startup.
 - Treat `packages/workspaces` plus `packages/api/src/modules/workspaces` as the

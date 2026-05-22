@@ -24,7 +24,6 @@ import { createSha256Hash, createUnknownHash } from "./hash.js"
 import type { AiOperationMode } from "./operations.js"
 import type { AiObjectSchema, AiProvider, AiTokenUsage } from "./provider.js"
 import { createFakeAiProvider } from "./providers/fake.js"
-import { createVercelAiGatewayProvider } from "./providers/vercel-gateway.js"
 import type { AiGenerationRecord, AiGenerationRepository } from "./repository.js"
 import { createDefaultAiGenerationRepositoryEffect } from "./repository.js"
 
@@ -147,6 +146,8 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
     }
 
     if (runtimeConfig.defaultMode === "live") {
+      const { createVercelAiGatewayProvider } = yield* loadVercelAiGatewayProviderEffect()
+
       return createVercelAiGatewayProvider({ aiEnv })
     }
 
@@ -339,6 +340,34 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
 
 function createDefaultAiGenerationId(): string {
   return `ai_gen_${randomUUID()}`
+}
+
+const loadVercelAiGatewayProviderEffect = Effect.fn("ai.service.loadVercelAiGatewayProvider")(
+  function* () {
+    const moduleSpecifier = "./providers/vercel-gateway.js"
+
+    return yield* Effect.tryPromise({
+      try: () => import(moduleSpecifier) as Promise<typeof import("./providers/vercel-gateway.js")>,
+      catch: (cause) =>
+        new AiConfigurationError({
+          reason: `Failed to load the Vercel AI Gateway provider adapter: ${formatUnknownCause(
+            cause
+          )}`,
+        }),
+    })
+  }
+)
+
+function formatUnknownCause(cause: unknown): string {
+  if (cause instanceof Error) {
+    return cause.message
+  }
+
+  if (typeof cause === "string") {
+    return cause
+  }
+
+  return "Unknown error"
 }
 
 function createBaseGenerationRecordInput(args: {

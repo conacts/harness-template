@@ -13,6 +13,9 @@
   behavior.
 - Keep runtime adapters under `src/sdk/`. The core service and repository
   should stay a durable ledger and policy boundary, not an AI SDK façade.
+- Import runtime adapters through `@repo/agents/sdk`. Do not re-export SDK
+  runtime code from the package root; app and workflow hosts import the root
+  ledger package and must not accidentally load provider/runtime adapters.
 - Keep organization scope explicit on every durable run-owned record.
 - Snapshot permissions, allowed tool ids, approval policy, and budget state on
   every run.

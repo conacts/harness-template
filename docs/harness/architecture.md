@@ -91,6 +91,13 @@ dependency, and `@effect/vitest` dependency until the package owns real provider
 behavior. See `docs/harness/provider-services.md` for the provider operation
 trigger rule.
 
+Test-only infrastructure packages are another exception. `packages/journeys`
+was generated with the package generator, then trimmed into an e2e workspace:
+runtime helpers live directly under `src/`, reusable flow steps live under
+`src/steps/`, and full journeys live under `src/journeys/*.e2e.test.ts`. Do not
+add package services, audit folders, or queue folders to test-only workspaces
+unless they become real product primitives.
+
 Use `pnpm gen workflow-module` for interactive workflow module creation or
 `pnpm gen workflow-module --args name=<workflow-name>` for non-interactive
 agent work. The workflow module generator creates the module-local schema,
@@ -162,6 +169,7 @@ Current high-risk areas with local rules:
 - `packages/db` for schema, migrations, and DB testing helpers.
 - `packages/documents` for durable artifact records and parser boundaries.
 - `packages/harness` for worktree runtime behavior.
+- `packages/journeys` for cross-package e2e journey fixtures and flows.
 - `packages/workspaces` for organization-scoped workspace domain behavior.
 - `packages/queues` for Vercel Queues provider helpers.
 - `packages/workflows` for Vercel Workflow modules.

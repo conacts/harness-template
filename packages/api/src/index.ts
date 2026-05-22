@@ -7,6 +7,7 @@ export {
 } from "./middleware/request-logging.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
+export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
 export {
   createConversationsApiService,
   createConversationRoutes,
@@ -40,6 +41,12 @@ export type {
   GenerateAiTextRequest,
   GenerateAiTextResponse,
 } from "./modules/ai/index.js"
+export type {
+  AgentsApiService,
+  AgentsApiServiceEffect,
+  CreateAgentProfileRequest,
+  StartAgentRunRequest,
+} from "./modules/agents/index.js"
 export type {
   ConversationCitationResponse,
   ConversationListQuery,
