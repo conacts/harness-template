@@ -1,5 +1,6 @@
-import { createApiApp, createVercelWorkspaceQueuePublisher } from "@repo/api"
+import { createApiApp } from "@repo/api"
 import { isVercelRuntime } from "@repo/deployment/vercel"
+import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 
 import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
 import { env } from "./env.js"

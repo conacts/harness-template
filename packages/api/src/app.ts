@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import type { WorkspaceQueuePublisher, WorkspacesService } from "@repo/workspaces"
 import { requestId } from "hono/request-id"
 import type { RequestIdVariables } from "hono/request-id"
 import { secureHeaders } from "hono/secure-headers"
@@ -22,11 +23,7 @@ import {
 import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
 import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidence/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
-import {
-  createWorkspaceRoutes,
-  type WorkspaceQueuePublisher,
-  type WorkspacesService,
-} from "./modules/workspaces/index.js"
+import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 

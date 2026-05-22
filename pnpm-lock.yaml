@@ -71,6 +71,9 @@ importers:
       '@repo/workflows':
         specifier: workspace:*
         version: link:../../packages/workflows
+      '@repo/workspaces':
+        specifier: workspace:*
+        version: link:../../packages/workspaces
       '@t3-oss/env-core':
         specifier: ^0.13.11
         version: 0.13.11(typescript@5.9.3)(zod@4.4.3)

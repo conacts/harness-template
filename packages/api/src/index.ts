@@ -10,16 +10,7 @@ export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
 export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
-export {
-  createWorkspacesDependenciesLayer,
-  createWorkspaceQueuePublisherLayer,
-  createWorkspacesRepositoryProviderLayer,
-  createWorkspaceRoutes,
-  createVercelWorkspaceQueuePublisher,
-  WorkspaceQueuePublisherService,
-  WorkspacesRepositoryProvider,
-  publishWorkspaceCreatedQueueEvent,
-} from "./modules/workspaces/index.js"
+export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module exports.
 export {
   createApiQueueConsumer,
@@ -64,16 +55,7 @@ export type {
   OrganizationDigestWorkflowRun,
   OrganizationDigestWorkflowStarter,
 } from "./modules/cron/index.js"
-export type {
-  CreateWorkspacesDependenciesLayerOptions,
-  CreateWorkspaceQueuePublisherLayerOptions,
-  CreateWorkspacesRepositoryProviderLayerOptions,
-  WorkspaceQueuePublisher,
-  WorkspaceRepository,
-  WorkspaceRepositoryResolver,
-  WorkspaceResponse,
-  WorkspacesService,
-} from "./modules/workspaces/index.js"
+export type { WorkspaceResponse } from "./modules/workspaces/index.js"
 // Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,

@@ -29,6 +29,7 @@
     "@repo/feature-flags": "workspace:*",
     "@repo/tools": "workspace:*",
     "@repo/workflows": "workspace:*",
+    "@repo/workspaces": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "workflow": "4.2.4",
     "zod": "^4.4.3"

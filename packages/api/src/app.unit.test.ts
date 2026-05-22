@@ -1,6 +1,10 @@
 import type { ApiActorContext } from "@repo/auth"
 import { createLoggerEnv, type DrainContext } from "@repo/logger"
-import type { WorkspaceRecord, WorkspacesService } from "@repo/workspaces"
+import {
+  WorkspaceNotFoundError,
+  type WorkspaceRecord,
+  type WorkspacesService,
+} from "@repo/workspaces"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -8,7 +12,7 @@ import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import type { AiApiService, GenerateAiTextResponse } from "./modules/ai/index.js"
 import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
-import { WorkspaceNotFoundError, type WorkspaceResponse } from "./modules/workspaces/index.js"
+import type { WorkspaceResponse } from "./modules/workspaces/index.js"
 
 const workspaceActor = {
   actorType: "api_key",
