@@ -1,0 +1,51 @@
+import { Schema } from "effect"
+
+export class ActionDefinitionError extends Schema.TaggedErrorClass<ActionDefinitionError>()(
+  "ActionDefinitionError",
+  {
+    actionId: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    reason: Schema.String,
+  }
+) {
+  constructor(args: { readonly actionId?: string | null; readonly reason: string }) {
+    super({
+      actionId: args.actionId ?? null,
+      message: `Invalid action definition: ${args.reason}.`,
+      reason: args.reason,
+    })
+  }
+}
+
+export class ActionRegistryError extends Schema.TaggedErrorClass<ActionRegistryError>()(
+  "ActionRegistryError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Action registry operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class ActionNotFoundError extends Schema.TaggedErrorClass<ActionNotFoundError>()(
+  "ActionNotFoundError",
+  {
+    actionId: Schema.String,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly actionId: string }) {
+    super({
+      ...args,
+      message: `Action ${args.actionId} was not found.`,
+    })
+  }
+}
+
+export type ActionsError = ActionDefinitionError | ActionNotFoundError | ActionRegistryError

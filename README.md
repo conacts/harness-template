@@ -14,6 +14,8 @@ debug in parallel without sharing mutable application state.
 - `apps/studio`: Drizzle Studio dev surface.
 - `apps/web`: Next.js application shell.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
+- `packages/actions`: declarative product capability manifests and future
+  coverage checks for API, CLI, SDK, harness, tool, audit, and journey surfaces.
 - `packages/agents`: durable delegated-work ledger for agent profiles, runs,
   steps, tool invocations, approvals, artifacts, and AI SDK runtime adapters.
 - `packages/ai`: sanctioned AI operation layer, runtime mode contract, and

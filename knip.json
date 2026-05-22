@@ -141,6 +141,10 @@
     },
     "packages/ui": {
       "ignoreDependencies": ["lucide-react"]
+    },
+    "packages/actions": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
     }
   }
 }
