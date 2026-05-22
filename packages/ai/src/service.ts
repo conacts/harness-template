@@ -7,14 +7,13 @@ import type { AiGenerationMetadata } from "@repo/db/schema"
 
 import type { AiAuditContext } from "./audit/index.js"
 import {
-  recordAiGenerationCompletedAuditEffect,
-  recordAiGenerationFailedAuditEffect,
-  recordAiGenerationStartedAuditEffect,
-} from "./audit/index.js"
+  executeAiGenerationLifecycleEffect,
+  type AiGenerationLifecycleCompletion,
+  type NormalizedGenerationInput,
+} from "./generation-lifecycle.js"
 import { aiModelProfileSchema, env, type AiEnv } from "./env.js"
 import {
   AiConfigurationError,
-  AiGenerationNotFoundError,
   AiInputError,
   AiOutputValidationError,
   AiRepositoryError,
@@ -22,7 +21,13 @@ import {
 } from "./errors.js"
 import { createSha256Hash, createUnknownHash } from "./hash.js"
 import type { AiOperationMode } from "./operations.js"
-import type { AiObjectSchema, AiProvider, AiTokenUsage } from "./provider.js"
+import type {
+  AiObjectSchema,
+  AiProvider,
+  AiProviderGenerateObjectResult,
+  AiProviderGenerateTextResult,
+  AiTokenUsage,
+} from "./provider.js"
 import { createFakeAiProvider } from "./providers/fake.js"
 import type { AiGenerationRecord, AiGenerationRepository } from "./repository.js"
 import { createDefaultAiGenerationRepositoryEffect } from "./repository.js"
@@ -95,22 +100,6 @@ export type CreateAiServiceOptions = {
   readonly provider?: AiProvider
 }
 
-type NormalizedGenerationInput = {
-  readonly correlationId: string | null
-  readonly createdByUserId: string | null
-  readonly idempotencyKey: string | null
-  readonly inputHash: string
-  readonly modelProfile: string
-  readonly organizationId: string
-  readonly prompt: string
-  readonly promptId: string | null
-  readonly promptVersion: string | null
-  readonly redactedInputJson: AiGenerationMetadata
-  readonly requestId: string | null
-  readonly workflowRunId: string | null
-  readonly workspaceId: string | null
-}
-
 export function createAiService(options: CreateAiServiceOptions = {}): AiService {
   const aiEnv = options.aiEnv ?? env
   const auditService = options.audit ?? createAuditService()
@@ -180,63 +169,42 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
     })
     const repository = yield* resolveRepositoryEffect()
     const generationId = yield* normalizeRequiredTextEffect("generationId", createGenerationId())
-    const startedAt = now()
-    const pendingGeneration = yield* repository.createGenerationEffect({
-      ...createBaseGenerationRecordInput({
-        generationId,
-        input: normalized,
-        model,
-        provider,
-        startedAt,
-      }),
-      operationKind: "generate_text",
-    })
-    yield* recordAiGenerationStartedAuditEffect(auditService, {
-      actor: input.actor,
-      context: input.context,
-      generation: pendingGeneration,
-    })
-    const providerResult = yield* provider
-      .generateTextEffect({
-        generationId: pendingGeneration.id,
-        model,
-        modelProfile: normalized.modelProfile,
-        prompt: normalized.prompt,
-      })
-      .pipe(
-        Effect.catch((error) =>
-          markGenerationFailedEffect(repository, {
-            auditContext: input,
-            auditService,
-            error,
-            generationId: pendingGeneration.id,
-            organizationId: normalized.organizationId,
-            now,
-            providerMetadata: null,
-          })
-        )
-      )
-    const completedGeneration = yield* completeGenerationEffect(repository, {
-      generationId: pendingGeneration.id,
-      organizationId: normalized.organizationId,
-      outputHash: createSha256Hash(providerResult.text),
-      outputMetadata: createTextOutputMetadata(providerResult.text),
-      providerMetadata: providerResult.metadata ?? null,
-      startedAt,
-      now,
-      usage: providerResult.usage,
-    })
-    yield* recordAiGenerationCompletedAuditEffect(auditService, {
-      actor: input.actor,
-      context: input.context,
-      generation: completedGeneration,
-    })
 
-    return {
-      generation: completedGeneration,
-      text: providerResult.text,
-      usage: providerResult.usage,
-    } satisfies GenerateTextResult
+    return yield* executeAiGenerationLifecycleEffect<
+      GenerateTextResult,
+      AiProviderGenerateTextResult
+    >({
+      auditContext: input,
+      auditService,
+      createCompletionEffect: (providerResult) =>
+        Effect.succeed({
+          createResult: (generation) =>
+            ({
+              generation,
+              text: providerResult.text,
+              usage: providerResult.usage,
+            }) satisfies GenerateTextResult,
+          outputHash: createSha256Hash(providerResult.text),
+          outputMetadata: createTextOutputMetadata(providerResult.text),
+          providerMetadata: providerResult.metadata ?? null,
+          usage: providerResult.usage,
+        } satisfies AiGenerationLifecycleCompletion<GenerateTextResult>),
+      generationId,
+      getProviderMetadata: (providerResult) => providerResult.metadata ?? null,
+      input: normalized,
+      model,
+      now,
+      operationKind: "generate_text",
+      provider,
+      repository,
+      runProviderEffect: ({ generation }) =>
+        provider.generateTextEffect({
+          generationId: generation.id,
+          model,
+          modelProfile: normalized.modelProfile,
+          prompt: normalized.prompt,
+        }),
+    })
   })
   const generateObjectEffect = Effect.fn("ai.service.generateObject")(function* <TOutput>(
     input: GenerateObjectInput<TOutput>
@@ -251,83 +219,55 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
     })
     const repository = yield* resolveRepositoryEffect()
     const generationId = yield* normalizeRequiredTextEffect("generationId", createGenerationId())
-    const startedAt = now()
-    const pendingGeneration = yield* repository.createGenerationEffect({
-      ...createBaseGenerationRecordInput({
-        generationId,
-        input: normalized,
-        model,
-        provider,
-        startedAt,
-      }),
-      operationKind: "generate_object",
-    })
-    yield* recordAiGenerationStartedAuditEffect(auditService, {
-      actor: input.actor,
-      context: input.context,
-      generation: pendingGeneration,
-    })
-    const providerResult = yield* provider
-      .generateObjectEffect({
-        generationId: pendingGeneration.id,
-        model,
-        modelProfile: normalized.modelProfile,
-        prompt: normalized.prompt,
-        schema: input.schema,
-      })
-      .pipe(
-        Effect.catch((error) =>
-          markGenerationFailedEffect(repository, {
-            auditContext: input,
-            auditService,
-            error,
-            generationId: pendingGeneration.id,
-            organizationId: normalized.organizationId,
-            now,
-            providerMetadata: null,
-          })
-        )
-      )
-    const parsed = input.schema.safeParse(providerResult.value)
 
-    if (!parsed.success) {
-      const validationError = new AiOutputValidationError({
-        generationId: pendingGeneration.id,
-        reason: parsed.error.message,
-      })
+    return yield* executeAiGenerationLifecycleEffect<
+      GenerateObjectResult<TOutput>,
+      AiProviderGenerateObjectResult
+    >({
+      auditContext: input,
+      auditService,
+      createCompletionEffect: (providerResult) => {
+        const parsed = input.schema.safeParse(providerResult.value)
 
-      return yield* markGenerationFailedEffect(repository, {
-        auditContext: input,
-        auditService,
-        error: validationError,
-        generationId: pendingGeneration.id,
-        organizationId: normalized.organizationId,
-        now,
-        providerMetadata: providerResult.metadata ?? null,
-      })
-    }
+        if (!parsed.success) {
+          return Effect.fail(
+            new AiOutputValidationError({
+              generationId,
+              reason: parsed.error.message,
+            })
+          )
+        }
 
-    const completedGeneration = yield* completeGenerationEffect(repository, {
-      generationId: pendingGeneration.id,
-      organizationId: normalized.organizationId,
-      outputHash: createUnknownHash(parsed.data),
-      outputMetadata: createObjectOutputMetadata(parsed.data),
-      providerMetadata: providerResult.metadata ?? null,
-      startedAt,
+        return Effect.succeed({
+          createResult: (generation) =>
+            ({
+              generation,
+              usage: providerResult.usage,
+              value: parsed.data,
+            }) satisfies GenerateObjectResult<TOutput>,
+          outputHash: createUnknownHash(parsed.data),
+          outputMetadata: createObjectOutputMetadata(parsed.data),
+          providerMetadata: providerResult.metadata ?? null,
+          usage: providerResult.usage,
+        } satisfies AiGenerationLifecycleCompletion<GenerateObjectResult<TOutput>>)
+      },
+      generationId,
+      getProviderMetadata: (providerResult) => providerResult.metadata ?? null,
+      input: normalized,
+      model,
       now,
-      usage: providerResult.usage,
+      operationKind: "generate_object",
+      provider,
+      repository,
+      runProviderEffect: ({ generation }) =>
+        provider.generateObjectEffect({
+          generationId: generation.id,
+          model,
+          modelProfile: normalized.modelProfile,
+          prompt: normalized.prompt,
+          schema: input.schema,
+        }),
     })
-    yield* recordAiGenerationCompletedAuditEffect(auditService, {
-      actor: input.actor,
-      context: input.context,
-      generation: completedGeneration,
-    })
-
-    return {
-      generation: completedGeneration,
-      usage: providerResult.usage,
-      value: parsed.data,
-    } satisfies GenerateObjectResult<TOutput>
   })
 
   return {
@@ -366,37 +306,6 @@ function formatUnknownCause(cause: unknown): string {
   }
 
   return "Unknown error"
-}
-
-function createBaseGenerationRecordInput(args: {
-  readonly generationId: string
-  readonly input: NormalizedGenerationInput
-  readonly model: string
-  readonly provider: AiProvider
-  readonly startedAt: Date
-}) {
-  return {
-    correlationId: args.input.correlationId,
-    createdAt: args.startedAt,
-    createdByUserId: args.input.createdByUserId,
-    id: args.generationId,
-    idempotencyKey: args.input.idempotencyKey,
-    inputHash: args.input.inputHash,
-    mode: args.provider.mode,
-    model: args.model,
-    modelProfile: args.input.modelProfile,
-    organizationId: args.input.organizationId,
-    promptId: args.input.promptId,
-    promptVersion: args.input.promptVersion,
-    provider: args.provider.name,
-    redactedInputJson: args.input.redactedInputJson,
-    requestId: args.input.requestId,
-    startedAt: args.startedAt,
-    status: "pending",
-    updatedAt: args.startedAt,
-    workflowRunId: args.input.workflowRunId,
-    workspaceId: args.input.workspaceId,
-  } satisfies Omit<Parameters<AiGenerationRepository["createGenerationEffect"]>[0], "operationKind">
 }
 
 const normalizeGenerationInputEffect = Effect.fn("ai.service.normalizeGenerationInput")(
@@ -515,79 +424,4 @@ function createObjectOutputMetadata(value: unknown): AiGenerationMetadata {
     outputHash: createUnknownHash(value),
     outputKind: "object",
   }
-}
-
-function completeGenerationEffect(
-  repository: AiGenerationRepository,
-  args: {
-    readonly generationId: string
-    readonly now: () => Date
-    readonly organizationId: string
-    readonly outputHash: string
-    readonly outputMetadata: AiGenerationMetadata
-    readonly providerMetadata: AiGenerationMetadata | null
-    readonly startedAt: Date
-    readonly usage: AiTokenUsage | undefined
-  }
-): Effect.Effect<AiGenerationRecord, AiGenerationNotFoundError | AiRepositoryError> {
-  const completedAt = args.now()
-
-  return repository
-    .completeGenerationEffect({
-      generationId: args.generationId,
-      organizationId: args.organizationId,
-      values: {
-        completedAt,
-        inputTokens: args.usage?.inputTokens ?? null,
-        latencyMs: Math.max(0, completedAt.getTime() - args.startedAt.getTime()),
-        outputHash: args.outputHash,
-        outputTokens: args.usage?.outputTokens ?? null,
-        providerMetadataJson: args.providerMetadata,
-        redactedOutputJson: args.outputMetadata,
-        totalTokens: args.usage?.totalTokens ?? null,
-      },
-    })
-    .pipe(
-      Effect.flatMap((generation) =>
-        generation
-          ? Effect.succeed(generation)
-          : Effect.fail(new AiGenerationNotFoundError({ generationId: args.generationId }))
-      )
-    )
-}
-
-function markGenerationFailedEffect(
-  repository: AiGenerationRepository,
-  args: {
-    readonly auditContext: AiAuditContext
-    readonly auditService: AuditService
-    readonly error: AiServiceError
-    readonly generationId: string
-    readonly now: () => Date
-    readonly organizationId: string
-    readonly providerMetadata: AiGenerationMetadata | null
-  }
-): Effect.Effect<never, AiGenerationNotFoundError | AiRepositoryError | AiServiceError> {
-  return repository
-    .failGenerationEffect({
-      generationId: args.generationId,
-      organizationId: args.organizationId,
-      values: {
-        errorCode: args.error._tag,
-        errorMessage: args.error.message,
-        failedAt: args.now(),
-        providerMetadataJson: args.providerMetadata,
-      },
-    })
-    .pipe(
-      Effect.flatMap((generation) =>
-        generation
-          ? recordAiGenerationFailedAuditEffect(args.auditService, {
-              actor: args.auditContext.actor,
-              context: args.auditContext.context,
-              generation,
-            }).pipe(Effect.flatMap(() => Effect.fail(args.error)))
-          : Effect.fail(new AiGenerationNotFoundError({ generationId: args.generationId }))
-      )
-    )
 }

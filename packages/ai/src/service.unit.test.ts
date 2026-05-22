@@ -217,6 +217,10 @@ describe("createAiService", () => {
       assert.strictEqual(generation?.status, "failed")
       assert.strictEqual(generation?.errorCode, "AiOutputValidationError")
       assert.strictEqual(generation?.errorMessage, error.message)
+      assert.deepStrictEqual(generation?.providerMetadataJson, {
+        fake: true,
+        promptHash: createSha256Hash("Extract title"),
+      })
       assert.deepStrictEqual(auditEvents.map((event) => event.action).sort(), [
         aiAuditActions.generationFailed,
         aiAuditActions.generationStarted,
