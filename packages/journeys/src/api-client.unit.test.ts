@@ -116,18 +116,18 @@ describe("journey Effect API client", () => {
     )
     const client = createJourneyApiClient(createClientOptions())
 
-    try {
-      await client.health()
-      throw new Error("Expected promise client request to fail.")
-    } catch (error) {
-      expect(error).toBeInstanceOf(JourneyApiError)
+    const error = await client.health().then(
+      () => undefined,
+      (cause: unknown) => cause
+    )
 
-      if (!(error instanceof JourneyApiError)) {
-        throw error
-      }
+    expect(error).toBeInstanceOf(JourneyApiError)
 
-      expect(error.details.status).toBe(503)
+    if (!(error instanceof JourneyApiError)) {
+      throw error
     }
+
+    expect(error.details.status).toBe(503)
   })
 })
 
@@ -139,7 +139,7 @@ function createClientOptions() {
 }
 
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn(async () => response)
+  const fetchMock = vi.fn<() => Promise<Response>>(async () => response)
 
   vi.stubGlobal("fetch", fetchMock)
 

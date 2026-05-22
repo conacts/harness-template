@@ -1,11 +1,11 @@
 # @repo/chat
 
-Durable AI conversation primitives and Vercel Chat SDK integration boundaries
+Durable AI chat primitives and Vercel Chat SDK integration boundaries
 for the harness template.
 
 This package is intentionally split into two import boundaries:
 
-- the application-owned conversation ledger that will persist conversations,
+- the application-owned chat ledger that will persist chats,
   immutable messages, stream state, attachments, citations, and AI/agent links
   through the root `@repo/chat` export;
 - a thin wrapper around Vercel Chat SDK for platform chat runtime behavior under
@@ -20,7 +20,7 @@ repository/service slices.
 This package should own:
 
 - package-specific typed errors;
-- durable conversation vocabulary;
+- durable chat vocabulary;
 - Effect-backed service behavior;
 - Vercel Chat SDK configuration and factory helpers under `src/sdk/` and the
   `@repo/chat/sdk` subpath;
@@ -35,7 +35,7 @@ matching webhook and credential contract.
 ## Service Surface
 
 Use `createChatService` for durable ledger behavior. The service exposes health
-and conversation ledger operations only:
+and chat ledger operations only:
 
 ```ts
 import { createChatService } from "@repo/chat"
@@ -43,7 +43,7 @@ import { Effect } from "effect"
 
 const program = Effect.gen(function* () {
   const service = createChatService()
-  const conversation = yield* service.createConversationEffect({
+  const chat = yield* service.createChatEffect({
     actor: {
       id: "user_123",
       type: "user",
@@ -54,14 +54,14 @@ const program = Effect.gen(function* () {
     title: "Evidence review",
   })
 
-  yield* service.postConversationMessageEffect({
+  yield* service.postChatMessageEffect({
     actor: {
       id: "user_123",
       type: "user",
     },
     organizationId: "org_123",
   }, {
-    conversationId: conversation.id,
+    chatId: chat.id,
     parts: [{ type: "text", text: "Summarize this evidence." }],
     role: "user",
     source: "human",
@@ -111,16 +111,16 @@ the SDK or agent runtime boundary.
 
 The durable ledger tables are:
 
-- `conversation`
-- `conversation_participant`
-- `conversation_message`
-- `conversation_message_attachment`
-- `conversation_message_citation`
-- `conversation_stream`
+- `chat`
+- `chat_participant`
+- `chat_message`
+- `chat_message_attachment`
+- `chat_message_citation`
+- `chat_stream`
 
-Conversations are organization-scoped and owned by one user. They can be private
+Chats are organization-scoped and owned by one user. They can be private
 or visible to the organization. A user continuing from an organization-visible
-conversation should fork the conversation instead of mutating the original
+chat should fork the chat instead of mutating the original
 transcript.
 
 Service writes receive an explicit organization context, verify parent records
@@ -129,7 +129,7 @@ and generate IDs internally. Committed messages are append-only; there is no
 message update surface. AI-sourced messages must include an `aiGenerationId`.
 Audit writes are required and failures fail loudly.
 
-Do not write conversation child rows directly from product code. Child tables
+Do not write chat child rows directly from product code. Child tables
 duplicate `organizationId` and `workspaceId` for cleanup, audit, and debugging,
 but nullable workspace consistency is currently enforced by `packages/chat`
 service/repository methods rather than by every possible composite database
@@ -138,15 +138,15 @@ constraints first and prove them with DB-backed tests.
 
 Package-local lifecycle audit actions are:
 
-- `conversation.created`
-- `conversation.archived`
-- `conversation.participant.added`
-- `conversation.message.posted`
-- `conversation.citation.recorded`
-- `conversation.stream.started`
-- `conversation.stream.completed`
-- `conversation.stream.failed`
-- `conversation.stream.canceled`
+- `chat.created`
+- `chat.archived`
+- `chat.participant.added`
+- `chat.message.posted`
+- `chat.citation.recorded`
+- `chat.stream.started`
+- `chat.stream.completed`
+- `chat.stream.failed`
+- `chat.stream.canceled`
 
 ## Repository
 
@@ -163,7 +163,7 @@ ordering so future service tests can run without a database.
 
 ## Domain Types
 
-`src/chat.ts` is the package domain contract. It exports conversation constants,
+`src/chat.ts` is the package domain contract. It exports chat constants,
 record schemas, command input schemas, transcript types, and ID helpers. Service
 and repository slices should reuse those types instead of defining local chat
 payload shapes.

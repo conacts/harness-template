@@ -153,7 +153,7 @@ See `docs/harness/ai.md` for the durable AI package contract.
 Build chat and agents as adjacent primitives after the AI package boundary is
 stable enough for streaming.
 
-`packages/chat` should own durable AI-facing conversations: immutable committed
+`packages/chat` should own durable AI-facing chats: immutable committed
 messages, stream state, attachments, citations, and transcript reconstruction.
 
 `packages/agents` should own durable delegated work: reusable agent profiles,

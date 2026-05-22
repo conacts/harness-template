@@ -3,9 +3,9 @@ export { createDrizzleAgentsRepository } from "./drizzle.js"
 export type {
   AgentApprovalRequestRecord,
   AgentArtifactRecord,
-  AgentConversationLinkRecord,
-  AgentConversationMessageLinkRecord,
-  AgentConversationStreamLinkRecord,
+  AgentChatLinkRecord,
+  AgentChatMessageLinkRecord,
+  AgentChatStreamLinkRecord,
   AgentsDatabase,
   AgentPermissionSnapshotRecord,
   AgentProfileRecord,

@@ -22,18 +22,18 @@ describe("createChatService", () => {
     })
   )
 
-  it.effect("creates conversations, posts immutable messages, and records audit events", () =>
+  it.effect("creates chats, posts immutable messages, and records audit events", () =>
     Effect.gen(function* () {
       const { auditRepository, service } = createTestChatService()
       const context = createTestContext()
-      const conversation = yield* service.createConversationEffect(context, {
+      const chat = yield* service.createChatEffect(context, {
         ownerUserId: "user_1",
         title: "Evidence review",
         visibility: "organization",
       })
       const parts = [{ text: "Summarize this evidence.", type: "text" }]
-      const message = yield* service.postConversationMessageEffect(context, {
-        conversationId: conversation.id,
+      const message = yield* service.postChatMessageEffect(context, {
+        chatId: chat.id,
         parts,
         role: "user",
         source: "human",
@@ -44,77 +44,77 @@ describe("createChatService", () => {
       assert.ok(firstPart)
       firstPart.text = "Mutated after commit."
 
-      const transcript = yield* service.getConversationTranscriptEffect(context, {
-        conversationId: conversation.id,
+      const transcript = yield* service.getChatTranscriptEffect(context, {
+        chatId: chat.id,
       })
       const auditEvents = yield* auditRepository.listAuditEventsEffect({
         limit: 10,
         organizationId: context.organizationId,
       })
 
-      assert.strictEqual(message.id, "convmsg_test_1")
+      assert.strictEqual(message.id, "chatmsg_test_1")
       assert.deepStrictEqual(transcript.messages[0]?.parts, [
         { text: "Summarize this evidence.", type: "text" },
       ])
       assert.deepStrictEqual(
         auditEvents.map((event) => event.action).sort(),
-        [chatAuditActions.conversationCreated, chatAuditActions.messagePosted].sort()
+        [chatAuditActions.chatCreated, chatAuditActions.messagePosted].sort()
       )
     })
   )
 
-  it.effect("records the package-local conversation lifecycle audit actions", () =>
+  it.effect("records the package-local chat lifecycle audit actions", () =>
     Effect.gen(function* () {
       const { auditRepository, service } = createTestChatService()
       const context = createTestContext()
-      const conversation = yield* service.createConversationEffect(context, {
+      const chat = yield* service.createChatEffect(context, {
         ownerUserId: "user_1",
         title: "Evidence review",
       })
-      yield* service.addConversationParticipantEffect(context, {
-        conversationId: conversation.id,
+      yield* service.addChatParticipantEffect(context, {
+        chatId: chat.id,
         participantType: "user",
         userId: "user_1",
       })
-      const assistantMessage = yield* service.postConversationMessageEffect(context, {
+      const assistantMessage = yield* service.postChatMessageEffect(context, {
         aiGenerationId: "ai_gen_1",
-        conversationId: conversation.id,
+        chatId: chat.id,
         parts: [{ text: "The evidence is supported.", type: "text" }],
         role: "assistant",
         source: "ai",
       })
-      yield* service.recordConversationMessageCitationEffect(context, {
-        conversationId: conversation.id,
-        conversationMessageId: assistantMessage.id,
+      yield* service.recordChatMessageCitationEffect(context, {
+        chatId: chat.id,
+        chatMessageId: assistantMessage.id,
         partIndex: 0,
         resourceId: "doc_1",
         resourceType: "document",
       })
-      const completedStream = yield* service.startConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      const completedStream = yield* service.startChatStreamEffect(context, {
+        chatId: chat.id,
       })
-      yield* service.completeConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      yield* service.completeChatStreamEffect(context, {
+        chatId: chat.id,
         responseMessageId: assistantMessage.id,
         streamId: completedStream.id,
       })
-      const failedStream = yield* service.startConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      const failedStream = yield* service.startChatStreamEffect(context, {
+        chatId: chat.id,
       })
-      yield* service.failConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      yield* service.failChatStreamEffect(context, {
+        chatId: chat.id,
         errorMessage: "Provider failed.",
         streamId: failedStream.id,
       })
-      const canceledStream = yield* service.startConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      const canceledStream = yield* service.startChatStreamEffect(context, {
+        chatId: chat.id,
       })
-      yield* service.cancelConversationStreamEffect(context, {
-        conversationId: conversation.id,
+      yield* service.cancelChatStreamEffect(context, {
+        chatId: chat.id,
         streamId: canceledStream.id,
       })
-      yield* service.archiveConversationEffect(context, {
-        conversationId: conversation.id,
+      yield* service.archiveChatEffect(context, {
+        chatId: chat.id,
       })
 
       const auditEvents = yield* auditRepository.listAuditEventsEffect({
@@ -126,8 +126,8 @@ describe("createChatService", () => {
       assert.deepStrictEqual(
         uniqueActions,
         [
-          chatAuditActions.conversationArchived,
-          chatAuditActions.conversationCreated,
+          chatAuditActions.chatArchived,
+          chatAuditActions.chatCreated,
           chatAuditActions.messageCitationRecorded,
           chatAuditActions.messagePosted,
           chatAuditActions.participantAdded,
@@ -144,21 +144,21 @@ describe("createChatService", () => {
     Effect.gen(function* () {
       const { service } = createTestChatService()
       const context = createTestContext()
-      const conversation = yield* service.createConversationEffect(context, {
+      const chat = yield* service.createChatEffect(context, {
         ownerUserId: "user_1",
         title: "Evidence review",
       })
       const partsError = yield* Effect.flip(
-        service.postConversationMessageEffect(context, {
-          conversationId: conversation.id,
+        service.postChatMessageEffect(context, {
+          chatId: chat.id,
           parts: [],
           role: "user",
           source: "human",
         })
       )
       const aiGenerationError = yield* Effect.flip(
-        service.postConversationMessageEffect(context, {
-          conversationId: conversation.id,
+        service.postChatMessageEffect(context, {
+          chatId: chat.id,
           parts: [{ text: "Generated answer.", type: "text" }],
           role: "assistant",
           source: "ai",
@@ -172,43 +172,40 @@ describe("createChatService", () => {
     })
   )
 
-  it.effect("verifies child writes against the organization-scoped parent conversation", () =>
+  it.effect("verifies child writes against the organization-scoped parent chat", () =>
     Effect.gen(function* () {
       const { service } = createTestChatService()
-      const conversation = yield* service.createConversationEffect(createTestContext(), {
+      const chat = yield* service.createChatEffect(createTestContext(), {
         ownerUserId: "user_1",
         title: "Evidence review",
       })
-      const message = yield* service.postConversationMessageEffect(createTestContext(), {
-        conversationId: conversation.id,
+      const message = yield* service.postChatMessageEffect(createTestContext(), {
+        chatId: chat.id,
         parts: [{ text: "Tenant-scoped write.", type: "text" }],
         role: "user",
         source: "human",
       })
       const messageError = yield* Effect.flip(
-        service.postConversationMessageEffect(createTestContext({ organizationId: "org_2" }), {
-          conversationId: conversation.id,
+        service.postChatMessageEffect(createTestContext({ organizationId: "org_2" }), {
+          chatId: chat.id,
           parts: [{ text: "Cross-tenant write.", type: "text" }],
           role: "user",
           source: "human",
         })
       )
       const attachmentError = yield* Effect.flip(
-        service.attachConversationMessageResourceEffect(
-          createTestContext({ organizationId: "org_2" }),
-          {
-            conversationId: conversation.id,
-            conversationMessageId: message.id,
-            resourceId: "doc_1",
-            resourceType: "document",
-          }
-        )
+        service.attachChatMessageResourceEffect(createTestContext({ organizationId: "org_2" }), {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          resourceId: "doc_1",
+          resourceType: "document",
+        })
       )
 
       assert.ok(messageError instanceof ChatNotFoundError)
-      assert.strictEqual(messageError.resourceType, "conversation")
+      assert.strictEqual(messageError.resourceType, "chat")
       assert.ok(attachmentError instanceof ChatNotFoundError)
-      assert.strictEqual(attachmentError.resourceType, "conversation")
+      assert.strictEqual(attachmentError.resourceType, "chat")
     })
   )
 
@@ -219,12 +216,12 @@ describe("createChatService", () => {
         audit: createAuditService({
           getRepository: () => Promise.reject(new Error("audit unavailable")),
         }),
-        createConversationId: () => "conv_test_1",
+        createChatId: () => "chat_test_1",
         getRepository: () => repository,
         now: () => chatTestDate,
       })
       const error = yield* Effect.flip(
-        service.createConversationEffect(createTestContext(), {
+        service.createChatEffect(createTestContext(), {
           ownerUserId: "user_1",
           title: "Evidence review",
         })
@@ -247,12 +244,12 @@ function createTestChatService() {
   })
   const service = createChatService({
     audit,
-    createAttachmentId: createSequenceId("convatt_test"),
-    createCitationId: createSequenceId("convcite_test"),
-    createConversationId: createSequenceId("conv_test"),
-    createMessageId: createSequenceId("convmsg_test"),
-    createParticipantId: createSequenceId("convpart_test"),
-    createStreamId: createSequenceId("convstream_test"),
+    createAttachmentId: createSequenceId("chatatt_test"),
+    createCitationId: createSequenceId("chatcite_test"),
+    createChatId: createSequenceId("chat_test"),
+    createMessageId: createSequenceId("chatmsg_test"),
+    createParticipantId: createSequenceId("chatpart_test"),
+    createStreamId: createSequenceId("chatstream_test"),
     getRepository: () => repository,
     now: () => chatTestDate,
   })

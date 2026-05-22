@@ -1,6 +1,6 @@
 # Chat Package Design
 
-`packages/chat` should own durable AI conversations. It should be inspired by
+`packages/chat` should own durable AI chats. It should be inspired by
 Vercel's chatbot structure, but adapted to this template's package, Effect,
 audit, and immutability standards.
 
@@ -35,20 +35,20 @@ the actual domain mutation.
 Start with a small durable shape:
 
 ```text
-conversation
-conversation_participant
-conversation_message
-conversation_message_attachment
-conversation_message_citation
-conversation_stream
+chat
+chat_participant
+chat_message
+chat_message_attachment
+chat_message_citation
+chat_stream
 ```
 
 Defer these until agents/tools need them:
 
 ```text
-conversation_tool_request
-conversation_tool_result
-conversation_context_snapshot
+chat_tool_request
+chat_tool_result
+chat_context_snapshot
 ```
 
 The AI SDK UI message part payload can carry early tool state while the
@@ -57,10 +57,10 @@ normalized tools package shape is still being designed.
 All tables in this package should include `organization_id` unless a table is a
 pure static lookup. Child tables should either include `organization_id`
 directly or be protected by service logic that verifies ownership through the
-parent conversation before every operation. Prefer explicit organization ids on
+parent chat before every operation. Prefer explicit organization ids on
 durable child rows because they simplify cleanup, audits, and debugging.
 
-## conversation
+## chat
 
 Suggested fields:
 
@@ -81,13 +81,13 @@ archived_at nullable
 
 Voting and reaction fields are UI/product features, not template primitives.
 
-## conversation_message
+## chat_message
 
 Suggested fields:
 
 ```text
 id
-conversation_id
+chat_id
 organization_id
 workspace_id nullable
 role: user | assistant | system | agent | tool
@@ -107,7 +107,7 @@ parts in place.
 
 Committed messages are the source of truth for transcript reconstruction. Do
 not persist partial stream chunks as committed messages. Keep in-progress
-assistant output in `conversation_stream` or another runtime state surface, then
+assistant output in `chat_stream` or another runtime state surface, then
 commit one immutable assistant message after validation succeeds.
 
 Message role/source pairs must describe a coherent authoring path:
@@ -129,13 +129,13 @@ Assistant messages produced directly by `packages/ai` should carry
 ledger of what was said while AI and agents remain the ledgers of how the
 message was produced.
 
-## conversation_stream
+## chat_stream
 
 Suggested fields:
 
 ```text
 id
-conversation_id
+chat_id
 organization_id
 workspace_id nullable
 status: pending | streaming | completed | failed | canceled
@@ -152,7 +152,7 @@ error_message nullable
 Stream rows can be mutable because they represent in-progress work. Completed
 messages remain immutable.
 
-Starting or completing a stream requires an active conversation. Failing or
+Starting or completing a stream requires an active chat. Failing or
 canceling a streaming row is allowed after archive so cleanup can finish without
 reopening the transcript.
 
@@ -172,7 +172,7 @@ Participant identity must match `participant_type`:
 ## Tenant Invariants
 
 All chat service methods should receive an explicit organization context.
-Conversation children should verify the parent conversation belongs to the same
+Chat children should verify the parent chat belongs to the same
 organization before writing messages, streams, attachments, citations, or
 participant rows.
 
@@ -181,7 +181,7 @@ belongs to the same organization and that list/get operations apply the same
 workspace boundary consistently. Attachments and citations must not link a
 message to resources from another organization.
 
-Product code should not insert conversation child rows directly. The tables
+Product code should not insert chat child rows directly. The tables
 duplicate `organization_id` and `workspace_id` for cleanup, audit, and
 debugging, but package service/repository methods are the source of truth for
 parent/child consistency while workspace scope remains nullable. Add composite
@@ -197,7 +197,7 @@ Suggested fields:
 
 ```text
 id
-conversation_message_id
+chat_message_id
 organization_id
 part_index nullable
 resource_type
@@ -219,18 +219,18 @@ large source content.
 Initial service methods:
 
 ```ts
-createConversationEffect
-getConversationEffect
-listConversationsEffect
-archiveConversationEffect
+createChatEffect
+getChatEffect
+listChatsEffect
+archiveChatEffect
 addParticipantEffect
 postMessageEffect
 listMessagesEffect
 attachMessageResourceEffect
 recordMessageCitationEffect
-startConversationStreamEffect
-completeConversationStreamEffect
-failConversationStreamEffect
+startChatStreamEffect
+completeChatStreamEffect
+failChatStreamEffect
 ```
 
 Later, once agents exist:
@@ -256,15 +256,15 @@ work occurred.
 Minimum lifecycle events:
 
 ```text
-conversation.created
-conversation.archived
-conversation.participant.added
-conversation.message.posted
-conversation.citation.recorded
-conversation.stream.started
-conversation.stream.completed
-conversation.stream.failed
-conversation.stream.canceled
+chat.created
+chat.archived
+chat.participant.added
+chat.message.posted
+chat.citation.recorded
+chat.stream.started
+chat.stream.completed
+chat.stream.failed
+chat.stream.canceled
 ```
 
 Required audit events should fail loudly. Do not make lifecycle audit
@@ -275,7 +275,7 @@ best-effort.
 The first package-level test journey should prove:
 
 ```text
-create conversation
+create chat
 add user participant
 post user message
 post assistant message
@@ -287,7 +287,7 @@ verify audit events
 The first AI-backed journey should prove:
 
 ```text
-create conversation
+create chat
 post user message
 start stream
 call fake AI through packages/ai

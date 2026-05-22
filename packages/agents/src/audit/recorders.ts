@@ -224,7 +224,7 @@ export function recordAgentArtifactRecordedAuditEffect(
       actor: resolveAgentAuditActor(input.actor),
       metadata: {
         artifactType: input.artifact.artifactType,
-        conversationMessageId: input.artifact.conversationMessageId,
+        chatMessageId: input.artifact.chatMessageId,
         documentId: input.artifact.documentId,
         storageObjectId: input.artifact.storageObjectId,
         workspaceId: input.artifact.workspaceId,
@@ -348,8 +348,8 @@ function createRunMetadata(run: AgentRunRecord) {
   return {
     agentProfileId: run.agentProfileId,
     allowedToolCount: run.allowedToolIdsJson.length,
-    conversationId: run.conversationId,
-    conversationStreamId: run.conversationStreamId,
+    chatId: run.chatId,
+    chatStreamId: run.chatStreamId,
     errorCode: run.errorCode,
     hasBudget: run.budgetJson !== null,
     hasPolicy: run.policyJson !== null,

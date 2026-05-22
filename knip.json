@@ -72,8 +72,8 @@
       "project": ["src/**/*.ts"]
     },
     "packages/db": {
-      "entry": ["drizzle.config.ts", "src/**/index.ts", "src/**/*.unit.test.ts"],
-      "project": ["src/**/*.ts"],
+      "entry": ["drizzle.config.ts", "scripts/**/*.ts", "src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["scripts/**/*.ts", "src/**/*.ts"],
       "drizzle": false
     },
     "packages/deployment": {

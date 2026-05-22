@@ -186,7 +186,7 @@ A kernel journey should prove:
 ```text
 create organization
 create workspace
-create conversation
+create chat
 post user message
 start agent run
 agent invokes fake action

@@ -445,12 +445,11 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/chats/{conversationId}"].get.security).toEqual([
+    expect(document.paths["/chats/{chatId}"].get.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/conversations"]).toBeUndefined()
     expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
       in: "header",
       name: "x-api-key",

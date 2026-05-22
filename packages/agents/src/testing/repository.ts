@@ -3,9 +3,9 @@ import { Effect } from "effect"
 import type {
   AgentApprovalRequestRecord,
   AgentArtifactRecord,
-  AgentConversationLinkRecord,
-  AgentConversationMessageLinkRecord,
-  AgentConversationStreamLinkRecord,
+  AgentChatLinkRecord,
+  AgentChatMessageLinkRecord,
+  AgentChatStreamLinkRecord,
   AgentPermissionSnapshotRecord,
   AgentProfileRecord,
   AgentRunRecord,
@@ -28,9 +28,9 @@ import type {
 export type CreateMemoryAgentsRepositoryOptions = {
   readonly approvalRequests?: readonly AgentApprovalRequestRecord[]
   readonly artifacts?: readonly AgentArtifactRecord[]
-  readonly conversationMessages?: readonly AgentConversationMessageLinkRecord[]
-  readonly conversationStreams?: readonly AgentConversationStreamLinkRecord[]
-  readonly conversations?: readonly AgentConversationLinkRecord[]
+  readonly chatMessages?: readonly AgentChatMessageLinkRecord[]
+  readonly chatStreams?: readonly AgentChatStreamLinkRecord[]
+  readonly chats?: readonly AgentChatLinkRecord[]
   readonly now?: () => Date
   readonly permissionSnapshots?: readonly AgentPermissionSnapshotRecord[]
   readonly profiles?: readonly AgentProfileRecord[]
@@ -62,9 +62,9 @@ export function createMemoryAgentsRepository(
   const toolInvocations = createRecordMap(options.toolInvocations ?? [])
   const approvalRequests = createRecordMap(options.approvalRequests ?? [])
   const artifacts = createRecordMap(options.artifacts ?? [])
-  const conversations = createRecordMap(options.conversations ?? [])
-  const conversationMessages = createRecordMap(options.conversationMessages ?? [])
-  const conversationStreams = createRecordMap(options.conversationStreams ?? [])
+  const chats = createRecordMap(options.chats ?? [])
+  const chatMessages = createRecordMap(options.chatMessages ?? [])
+  const chatStreams = createRecordMap(options.chatStreams ?? [])
 
   return {
     createAgentApprovalRequestEffect: (input) =>
@@ -171,14 +171,12 @@ export function createMemoryAgentsRepository(
             .sort(sortApprovalRequestsDescending)
             .map(cloneRecord)[0] ?? null
       ),
-    findConversationByIdEffect: (input) =>
-      Effect.sync(() => cloneNullable(conversations.get(input.conversationId) ?? null)),
-    findConversationMessageByIdEffect: (input) =>
-      Effect.sync(() =>
-        cloneNullable(conversationMessages.get(input.conversationMessageId) ?? null)
-      ),
-    findConversationStreamByIdEffect: (input) =>
-      Effect.sync(() => cloneNullable(conversationStreams.get(input.conversationStreamId) ?? null)),
+    findChatByIdEffect: (input) =>
+      Effect.sync(() => cloneNullable(chats.get(input.chatId) ?? null)),
+    findChatMessageByIdEffect: (input) =>
+      Effect.sync(() => cloneNullable(chatMessages.get(input.chatMessageId) ?? null)),
+    findChatStreamByIdEffect: (input) =>
+      Effect.sync(() => cloneNullable(chatStreams.get(input.chatStreamId) ?? null)),
     listAgentRunsEffect: (input) =>
       Effect.sync(() =>
         [...runs.values()]
@@ -238,8 +236,8 @@ function createRunRecord(input: CreateAgentRunRecordInput, now: Date): AgentRunR
     budgetJson: input.budgetJson ?? null,
     canceledAt: null,
     completedAt: null,
-    conversationId: input.conversationId ?? null,
-    conversationStreamId: input.conversationStreamId ?? null,
+    chatId: input.chatId ?? null,
+    chatStreamId: input.chatStreamId ?? null,
     correlationId: input.correlationId ?? null,
     createdAt: now,
     errorCode: null,
@@ -368,7 +366,7 @@ function createArtifactRecord(
   return {
     agentRunId: input.agentRunId,
     artifactType: input.artifactType,
-    conversationMessageId: input.conversationMessageId ?? null,
+    chatMessageId: input.chatMessageId ?? null,
     createdAt: now,
     documentId: input.documentId ?? null,
     id: input.id,

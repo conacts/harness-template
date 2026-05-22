@@ -9,9 +9,9 @@ import {
   agentRun,
   agentRunStep,
   agentToolInvocation,
-  conversation,
-  conversationMessage,
-  conversationStream,
+  chat,
+  chatMessage,
+  chatStream,
 } from "@repo/db/schema"
 
 import { AgentsRepositoryError } from "../errors.js"
@@ -58,8 +58,8 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
           agentProfileId: input.agentProfileId ?? null,
           allowedToolIdsJson: input.allowedToolIdsJson,
           budgetJson: input.budgetJson ?? null,
-          conversationId: input.conversationId ?? null,
-          conversationStreamId: input.conversationStreamId ?? null,
+          chatId: input.chatId ?? null,
+          chatStreamId: input.chatStreamId ?? null,
           correlationId: input.correlationId ?? null,
           id: input.id,
           idempotencyKey: input.idempotencyKey ?? null,
@@ -183,7 +183,7 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
         .values({
           agentRunId: input.agentRunId,
           artifactType: input.artifactType,
-          conversationMessageId: input.conversationMessageId ?? null,
+          chatMessageId: input.chatMessageId ?? null,
           documentId: input.documentId ?? null,
           id: input.id,
           label: input.label ?? null,
@@ -393,59 +393,59 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows[0] ?? null
   })
-  const findConversationByIdEffect = Effect.fn("agents.repository.findConversation")(
-    function* (input: { readonly conversationId: string }) {
-      const rows = yield* queryEffect("findConversationById", () =>
-        database
-          .select({
-            id: conversation.id,
-            organizationId: conversation.organizationId,
-            workspaceId: conversation.workspaceId,
-          })
-          .from(conversation)
-          .where(eq(conversation.id, input.conversationId))
-          .limit(1)
-      )
+  const findChatByIdEffect = Effect.fn("agents.repository.findChat")(function* (input: {
+    readonly chatId: string
+  }) {
+    const rows = yield* queryEffect("findChatById", () =>
+      database
+        .select({
+          id: chat.id,
+          organizationId: chat.organizationId,
+          workspaceId: chat.workspaceId,
+        })
+        .from(chat)
+        .where(eq(chat.id, input.chatId))
+        .limit(1)
+    )
 
-      return rows[0] ?? null
-    }
-  )
-  const findConversationMessageByIdEffect = Effect.fn("agents.repository.findMessage")(
-    function* (input: { readonly conversationMessageId: string }) {
-      const rows = yield* queryEffect("findConversationMessageById", () =>
-        database
-          .select({
-            conversationId: conversationMessage.conversationId,
-            id: conversationMessage.id,
-            organizationId: conversationMessage.organizationId,
-            workspaceId: conversationMessage.workspaceId,
-          })
-          .from(conversationMessage)
-          .where(eq(conversationMessage.id, input.conversationMessageId))
-          .limit(1)
-      )
+    return rows[0] ?? null
+  })
+  const findChatMessageByIdEffect = Effect.fn("agents.repository.findMessage")(function* (input: {
+    readonly chatMessageId: string
+  }) {
+    const rows = yield* queryEffect("findChatMessageById", () =>
+      database
+        .select({
+          chatId: chatMessage.chatId,
+          id: chatMessage.id,
+          organizationId: chatMessage.organizationId,
+          workspaceId: chatMessage.workspaceId,
+        })
+        .from(chatMessage)
+        .where(eq(chatMessage.id, input.chatMessageId))
+        .limit(1)
+    )
 
-      return rows[0] ?? null
-    }
-  )
-  const findConversationStreamByIdEffect = Effect.fn("agents.repository.findStream")(
-    function* (input: { readonly conversationStreamId: string }) {
-      const rows = yield* queryEffect("findConversationStreamById", () =>
-        database
-          .select({
-            conversationId: conversationStream.conversationId,
-            id: conversationStream.id,
-            organizationId: conversationStream.organizationId,
-            workspaceId: conversationStream.workspaceId,
-          })
-          .from(conversationStream)
-          .where(eq(conversationStream.id, input.conversationStreamId))
-          .limit(1)
-      )
+    return rows[0] ?? null
+  })
+  const findChatStreamByIdEffect = Effect.fn("agents.repository.findStream")(function* (input: {
+    readonly chatStreamId: string
+  }) {
+    const rows = yield* queryEffect("findChatStreamById", () =>
+      database
+        .select({
+          chatId: chatStream.chatId,
+          id: chatStream.id,
+          organizationId: chatStream.organizationId,
+          workspaceId: chatStream.workspaceId,
+        })
+        .from(chatStream)
+        .where(eq(chatStream.id, input.chatStreamId))
+        .limit(1)
+    )
 
-      return rows[0] ?? null
-    }
-  )
+    return rows[0] ?? null
+  })
 
   return {
     createAgentApprovalRequestEffect,
@@ -462,9 +462,9 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     findAgentRunByIdEffect,
     findAgentToolInvocationByIdEffect,
     findAgentToolInvocationByToolCallIdEffect,
-    findConversationByIdEffect,
-    findConversationMessageByIdEffect,
-    findConversationStreamByIdEffect,
+    findChatByIdEffect,
+    findChatMessageByIdEffect,
+    findChatStreamByIdEffect,
     listAgentRunsEffect,
     updateAgentApprovalRequestStatusEffect,
     updateAgentRunStatusEffect,

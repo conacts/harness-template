@@ -17,7 +17,7 @@ export type ToolActor = {
 export type ToolExecutionContext = {
   readonly actor?: ToolActor
   readonly agentRunId?: string | null
-  readonly conversationId?: string | null
+  readonly chatId?: string | null
   readonly correlationId?: string | null
   readonly idempotencyKey?: string | null
   readonly messageId?: string | null

@@ -1,13 +1,13 @@
 import { z } from "@hono/zod-openapi"
 import {
-  conversationActorTypes,
-  conversationMessageRoles,
-  conversationMessageSources,
-  conversationOrigins,
-  conversationParticipantTypes,
-  conversationStatuses,
-  conversationStreamStatuses,
-  conversationVisibilities,
+  chatActorTypes,
+  chatMessageRoles,
+  chatMessageSources,
+  chatOrigins,
+  chatParticipantTypes,
+  chatStatuses,
+  chatStreamStatuses,
+  chatVisibilities,
 } from "@repo/chat"
 
 const nonBlankStringSchema = z
@@ -17,29 +17,29 @@ const nonBlankStringSchema = z
     message: "Expected a non-empty string.",
   })
 
-const conversationJsonValueSchema = z.unknown()
-const conversationJsonObjectSchema = z.record(z.string(), conversationJsonValueSchema)
+const chatJsonValueSchema = z.unknown()
+const chatJsonObjectSchema = z.record(z.string(), chatJsonValueSchema)
 
-const conversationMessagePartSchema = z
+const chatMessagePartSchema = z
   .object({
     type: nonBlankStringSchema.openapi({
       example: "text",
     }),
   })
-  .catchall(conversationJsonValueSchema)
+  .catchall(chatJsonValueSchema)
 
-const conversationActorResponseSchema = z
+const chatActorResponseSchema = z
   .object({
     id: z.string().nullable().openapi({
       example: "key_123",
     }),
-    type: z.enum(conversationActorTypes).openapi({
+    type: z.enum(chatActorTypes).openapi({
       example: "api_key",
     }),
   })
-  .openapi("ConversationActor")
+  .openapi("ChatActor")
 
-export const conversationResponseSchema = z
+export const chatResponseSchema = z
   .object({
     archivedAt: z.iso.datetime().nullable().openapi({
       example: null,
@@ -47,23 +47,23 @@ export const conversationResponseSchema = z
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
     }),
-    createdByActor: conversationActorResponseSchema,
-    forkedFromConversationId: z.string().nullable().openapi({
+    createdByActor: chatActorResponseSchema,
+    forkedFromChatId: z.string().nullable().openapi({
       example: null,
     }),
     id: z.string().openapi({
-      example: "conv_123",
+      example: "chat_123",
     }),
     organizationId: z.string().openapi({
       example: "org_123",
     }),
-    origin: z.enum(conversationOrigins).openapi({
+    origin: z.enum(chatOrigins).openapi({
       example: "user",
     }),
     ownerUserId: z.string().openapi({
       example: "user_123",
     }),
-    status: z.enum(conversationStatuses).openapi({
+    status: z.enum(chatStatuses).openapi({
       example: "active",
     }),
     title: z.string().openapi({
@@ -72,16 +72,16 @@ export const conversationResponseSchema = z
     updatedAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
     }),
-    visibility: z.enum(conversationVisibilities).openapi({
+    visibility: z.enum(chatVisibilities).openapi({
       example: "private",
     }),
     workspaceId: z.string().nullable().openapi({
       example: "workspace_123",
     }),
   })
-  .openapi("Conversation")
+  .openapi("Chat")
 
-export const conversationMessageResponseSchema = z
+export const chatMessageResponseSchema = z
   .object({
     agentRunId: z.string().nullable().openapi({
       example: null,
@@ -89,17 +89,17 @@ export const conversationMessageResponseSchema = z
     aiGenerationId: z.string().nullable().openapi({
       example: "aigen_123",
     }),
-    conversationId: z.string().openapi({
-      example: "conv_123",
+    chatId: z.string().openapi({
+      example: "chat_123",
     }),
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
     }),
-    createdByActor: conversationActorResponseSchema,
+    createdByActor: chatActorResponseSchema,
     id: z.string().openapi({
-      example: "convmsg_123",
+      example: "chatmsg_123",
     }),
-    metadata: conversationJsonObjectSchema.nullable().openapi({
+    metadata: chatJsonObjectSchema.nullable().openapi({
       example: {
         channel: "api",
       },
@@ -108,7 +108,7 @@ export const conversationMessageResponseSchema = z
       example: "org_123",
     }),
     parts: z
-      .array(conversationMessagePartSchema)
+      .array(chatMessagePartSchema)
       .min(1)
       .openapi({
         example: [
@@ -118,25 +118,25 @@ export const conversationMessageResponseSchema = z
           },
         ],
       }),
-    role: z.enum(conversationMessageRoles).openapi({
+    role: z.enum(chatMessageRoles).openapi({
       example: "user",
     }),
-    source: z.enum(conversationMessageSources).openapi({
+    source: z.enum(chatMessageSources).openapi({
       example: "human",
     }),
     workspaceId: z.string().nullable().openapi({
       example: "workspace_123",
     }),
   })
-  .openapi("ConversationMessage")
+  .openapi("ChatMessage")
 
-export const conversationCitationResponseSchema = z
+export const chatCitationResponseSchema = z
   .object({
-    conversationId: z.string().openapi({
-      example: "conv_123",
+    chatId: z.string().openapi({
+      example: "chat_123",
     }),
-    conversationMessageId: z.string().openapi({
-      example: "convmsg_123",
+    chatMessageId: z.string().openapi({
+      example: "chatmsg_123",
     }),
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
@@ -151,9 +151,9 @@ export const conversationCitationResponseSchema = z
       example: "docspan_123",
     }),
     id: z.string().openapi({
-      example: "convcite_123",
+      example: "chatcite_123",
     }),
-    metadata: conversationJsonObjectSchema.nullable().openapi({
+    metadata: chatJsonObjectSchema.nullable().openapi({
       example: {
         confidence: "high",
       },
@@ -177,21 +177,21 @@ export const conversationCitationResponseSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("ConversationCitation")
+  .openapi("ChatCitation")
 
-export const conversationParticipantResponseSchema = z
+export const chatParticipantResponseSchema = z
   .object({
     agentProfileId: z.string().nullable().openapi({
       example: "agent_profile_123",
     }),
-    conversationId: z.string().openapi({
-      example: "conv_123",
+    chatId: z.string().openapi({
+      example: "chat_123",
     }),
     displayName: z.string().nullable().openapi({
       example: "Review assistant",
     }),
     id: z.string().openapi({
-      example: "convpart_123",
+      example: "chatpart_123",
     }),
     joinedAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
@@ -202,7 +202,7 @@ export const conversationParticipantResponseSchema = z
     organizationId: z.string().openapi({
       example: "org_123",
     }),
-    participantType: z.enum(conversationParticipantTypes).openapi({
+    participantType: z.enum(chatParticipantTypes).openapi({
       example: "user",
     }),
     userId: z.string().nullable().openapi({
@@ -212,26 +212,26 @@ export const conversationParticipantResponseSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("ConversationParticipant")
+  .openapi("ChatParticipant")
 
-export const conversationAttachmentResponseSchema = z
+export const chatAttachmentResponseSchema = z
   .object({
-    conversationId: z.string().openapi({
-      example: "conv_123",
+    chatId: z.string().openapi({
+      example: "chat_123",
     }),
-    conversationMessageId: z.string().openapi({
-      example: "convmsg_123",
+    chatMessageId: z.string().openapi({
+      example: "chatmsg_123",
     }),
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
     }),
     id: z.string().openapi({
-      example: "convatt_123",
+      example: "chatatt_123",
     }),
     label: z.string().nullable().openapi({
       example: "Policy",
     }),
-    metadata: conversationJsonObjectSchema.nullable().openapi({
+    metadata: chatJsonObjectSchema.nullable().openapi({
       example: {
         source: "upload",
       },
@@ -252,9 +252,9 @@ export const conversationAttachmentResponseSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("ConversationAttachment")
+  .openapi("ChatAttachment")
 
-export const conversationStreamResponseSchema = z
+export const chatStreamResponseSchema = z
   .object({
     agentRunId: z.string().nullable().openapi({
       example: "agent_run_123",
@@ -268,8 +268,8 @@ export const conversationStreamResponseSchema = z
     completedAt: z.iso.datetime().nullable().openapi({
       example: null,
     }),
-    conversationId: z.string().openapi({
-      example: "conv_123",
+    chatId: z.string().openapi({
+      example: "chat_123",
     }),
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
@@ -284,18 +284,18 @@ export const conversationStreamResponseSchema = z
       example: null,
     }),
     id: z.string().openapi({
-      example: "convstream_123",
+      example: "chatstream_123",
     }),
     organizationId: z.string().openapi({
       example: "org_123",
     }),
     responseMessageId: z.string().nullable().openapi({
-      example: "convmsg_123",
+      example: "chatmsg_123",
     }),
     startedAt: z.iso.datetime().nullable().openapi({
       example: "2026-05-21T00:00:00.000Z",
     }),
-    status: z.enum(conversationStreamStatuses).openapi({
+    status: z.enum(chatStreamStatuses).openapi({
       example: "streaming",
     }),
     updatedAt: z.iso.datetime().openapi({
@@ -305,14 +305,14 @@ export const conversationStreamResponseSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("ConversationStream")
+  .openapi("ChatStream")
 
-export const createConversationRequestSchema = z
+export const createChatRequestSchema = z
   .object({
-    forkedFromConversationId: nonBlankStringSchema.nullable().optional().openapi({
+    forkedFromChatId: nonBlankStringSchema.nullable().optional().openapi({
       example: null,
     }),
-    origin: z.enum(conversationOrigins).optional().openapi({
+    origin: z.enum(chatOrigins).optional().openapi({
       example: "user",
     }),
     ownerUserId: nonBlankStringSchema.openapi({
@@ -321,16 +321,16 @@ export const createConversationRequestSchema = z
     title: nonBlankStringSchema.openapi({
       example: "Questionnaire intake",
     }),
-    visibility: z.enum(conversationVisibilities).optional().openapi({
+    visibility: z.enum(chatVisibilities).optional().openapi({
       example: "private",
     }),
     workspaceId: nonBlankStringSchema.nullable().optional().openapi({
       example: "workspace_123",
     }),
   })
-  .openapi("CreateConversationRequest")
+  .openapi("CreateChatRequest")
 
-export const postConversationMessageRequestSchema = z
+export const postChatMessageRequestSchema = z
   .object({
     agentRunId: nonBlankStringSchema.nullable().optional().openapi({
       example: null,
@@ -338,7 +338,7 @@ export const postConversationMessageRequestSchema = z
     aiGenerationId: nonBlankStringSchema.nullable().optional().openapi({
       example: "aigen_123",
     }),
-    metadata: conversationJsonObjectSchema
+    metadata: chatJsonObjectSchema
       .nullable()
       .optional()
       .openapi({
@@ -347,7 +347,7 @@ export const postConversationMessageRequestSchema = z
         },
       }),
     parts: z
-      .array(conversationMessagePartSchema)
+      .array(chatMessagePartSchema)
       .min(1)
       .openapi({
         example: [
@@ -357,22 +357,22 @@ export const postConversationMessageRequestSchema = z
           },
         ],
       }),
-    role: z.enum(conversationMessageRoles).openapi({
+    role: z.enum(chatMessageRoles).openapi({
       example: "user",
     }),
-    source: z.enum(conversationMessageSources).openapi({
+    source: z.enum(chatMessageSources).openapi({
       example: "human",
     }),
     workspaceId: nonBlankStringSchema.nullable().optional().openapi({
       example: "workspace_123",
     }),
   })
-  .openapi("PostConversationMessageRequest")
+  .openapi("PostChatMessageRequest")
 
-export const recordConversationCitationRequestSchema = z
+export const recordChatCitationRequestSchema = z
   .object({
-    conversationMessageId: nonBlankStringSchema.openapi({
-      example: "convmsg_123",
+    chatMessageId: nonBlankStringSchema.openapi({
+      example: "chatmsg_123",
     }),
     documentChunkId: nonBlankStringSchema.nullable().optional().openapi({
       example: "docchunk_123",
@@ -383,7 +383,7 @@ export const recordConversationCitationRequestSchema = z
     documentSourceSpanId: nonBlankStringSchema.nullable().optional().openapi({
       example: "docspan_123",
     }),
-    metadata: conversationJsonObjectSchema
+    metadata: chatJsonObjectSchema
       .nullable()
       .optional()
       .openapi({
@@ -407,9 +407,9 @@ export const recordConversationCitationRequestSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("RecordConversationCitationRequest")
+  .openapi("RecordChatCitationRequest")
 
-export const addConversationParticipantRequestSchema = z
+export const addChatParticipantRequestSchema = z
   .object({
     agentProfileId: nonBlankStringSchema.nullable().optional().openapi({
       example: "agent_profile_123",
@@ -417,7 +417,7 @@ export const addConversationParticipantRequestSchema = z
     displayName: nonBlankStringSchema.nullable().optional().openapi({
       example: "Review assistant",
     }),
-    participantType: z.enum(conversationParticipantTypes).openapi({
+    participantType: z.enum(chatParticipantTypes).openapi({
       example: "user",
     }),
     userId: nonBlankStringSchema.nullable().optional().openapi({
@@ -427,17 +427,17 @@ export const addConversationParticipantRequestSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("AddConversationParticipantRequest")
+  .openapi("AddChatParticipantRequest")
 
-export const attachConversationResourceRequestSchema = z
+export const attachChatResourceRequestSchema = z
   .object({
-    conversationMessageId: nonBlankStringSchema.openapi({
-      example: "convmsg_123",
+    chatMessageId: nonBlankStringSchema.openapi({
+      example: "chatmsg_123",
     }),
     label: nonBlankStringSchema.nullable().optional().openapi({
       example: "Policy",
     }),
-    metadata: conversationJsonObjectSchema
+    metadata: chatJsonObjectSchema
       .nullable()
       .optional()
       .openapi({
@@ -458,9 +458,9 @@ export const attachConversationResourceRequestSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("AttachConversationResourceRequest")
+  .openapi("AttachChatResourceRequest")
 
-export const startConversationStreamRequestSchema = z
+export const startChatStreamRequestSchema = z
   .object({
     agentRunId: nonBlankStringSchema.nullable().optional().openapi({
       example: "agent_run_123",
@@ -472,17 +472,17 @@ export const startConversationStreamRequestSchema = z
       example: "workspace_123",
     }),
   })
-  .openapi("StartConversationStreamRequest")
+  .openapi("StartChatStreamRequest")
 
-export const completeConversationStreamRequestSchema = z
+export const completeChatStreamRequestSchema = z
   .object({
     responseMessageId: nonBlankStringSchema.openapi({
-      example: "convmsg_123",
+      example: "chatmsg_123",
     }),
   })
-  .openapi("CompleteConversationStreamRequest")
+  .openapi("CompleteChatStreamRequest")
 
-export const failConversationStreamRequestSchema = z
+export const failChatStreamRequestSchema = z
   .object({
     errorCode: nonBlankStringSchema.nullable().optional().openapi({
       example: "provider_error",
@@ -491,21 +491,21 @@ export const failConversationStreamRequestSchema = z
       example: "Provider failed.",
     }),
   })
-  .openapi("FailConversationStreamRequest")
+  .openapi("FailChatStreamRequest")
 
-export const conversationParamsSchema = z.object({
-  conversationId: nonBlankStringSchema.openapi({
-    example: "conv_123",
+export const chatParamsSchema = z.object({
+  chatId: nonBlankStringSchema.openapi({
+    example: "chat_123",
     param: {
       in: "path",
-      name: "conversationId",
+      name: "chatId",
     },
   }),
 })
 
-export const conversationStreamParamsSchema = conversationParamsSchema.extend({
+export const chatStreamParamsSchema = chatParamsSchema.extend({
   streamId: nonBlankStringSchema.openapi({
-    example: "convstream_123",
+    example: "chatstream_123",
     param: {
       in: "path",
       name: "streamId",
@@ -513,7 +513,7 @@ export const conversationStreamParamsSchema = conversationParamsSchema.extend({
   }),
 })
 
-export const conversationListQuerySchema = z.object({
+export const chatListQuerySchema = z.object({
   limit: z.coerce
     .number()
     .int()
@@ -535,7 +535,7 @@ export const conversationListQuerySchema = z.object({
     },
   }),
   status: z
-    .enum(conversationStatuses)
+    .enum(chatStatuses)
     .optional()
     .openapi({
       example: "active",
@@ -545,7 +545,7 @@ export const conversationListQuerySchema = z.object({
       },
     }),
   visibility: z
-    .enum(conversationVisibilities)
+    .enum(chatVisibilities)
     .optional()
     .openapi({
       example: "private",
@@ -563,46 +563,38 @@ export const conversationListQuerySchema = z.object({
   }),
 })
 
-export const conversationListResponseSchema = z
+export const chatListResponseSchema = z
   .object({
-    conversations: z.array(conversationResponseSchema),
+    chats: z.array(chatResponseSchema),
     total: z.number().int().nonnegative().openapi({
       example: 1,
     }),
   })
-  .openapi("ConversationListResponse")
+  .openapi("ChatListResponse")
 
-export const conversationMessageListResponseSchema = z
+export const chatMessageListResponseSchema = z
   .object({
-    messages: z.array(conversationMessageResponseSchema),
+    messages: z.array(chatMessageResponseSchema),
     total: z.number().int().nonnegative().openapi({
       example: 1,
     }),
   })
-  .openapi("ConversationMessageListResponse")
+  .openapi("ChatMessageListResponse")
 
-export type AddConversationParticipantRequest = z.infer<
-  typeof addConversationParticipantRequestSchema
->
-export type AttachConversationResourceRequest = z.infer<
-  typeof attachConversationResourceRequestSchema
->
-export type CompleteConversationStreamRequest = z.infer<
-  typeof completeConversationStreamRequestSchema
->
-export type ConversationAttachmentResponse = z.infer<typeof conversationAttachmentResponseSchema>
-export type ConversationCitationResponse = z.infer<typeof conversationCitationResponseSchema>
-export type ConversationListQuery = z.infer<typeof conversationListQuerySchema>
-export type ConversationListResponse = z.infer<typeof conversationListResponseSchema>
-export type ConversationMessageListResponse = z.infer<typeof conversationMessageListResponseSchema>
-export type ConversationMessageResponse = z.infer<typeof conversationMessageResponseSchema>
-export type ConversationParticipantResponse = z.infer<typeof conversationParticipantResponseSchema>
-export type ConversationResponse = z.infer<typeof conversationResponseSchema>
-export type ConversationStreamResponse = z.infer<typeof conversationStreamResponseSchema>
-export type CreateConversationRequest = z.infer<typeof createConversationRequestSchema>
-export type FailConversationStreamRequest = z.infer<typeof failConversationStreamRequestSchema>
-export type PostConversationMessageRequest = z.infer<typeof postConversationMessageRequestSchema>
-export type RecordConversationCitationRequest = z.infer<
-  typeof recordConversationCitationRequestSchema
->
-export type StartConversationStreamRequest = z.infer<typeof startConversationStreamRequestSchema>
+export type AddChatParticipantRequest = z.infer<typeof addChatParticipantRequestSchema>
+export type AttachChatResourceRequest = z.infer<typeof attachChatResourceRequestSchema>
+export type CompleteChatStreamRequest = z.infer<typeof completeChatStreamRequestSchema>
+export type ChatAttachmentResponse = z.infer<typeof chatAttachmentResponseSchema>
+export type ChatCitationResponse = z.infer<typeof chatCitationResponseSchema>
+export type ChatListQuery = z.infer<typeof chatListQuerySchema>
+export type ChatListResponse = z.infer<typeof chatListResponseSchema>
+export type ChatMessageListResponse = z.infer<typeof chatMessageListResponseSchema>
+export type ChatMessageResponse = z.infer<typeof chatMessageResponseSchema>
+export type ChatParticipantResponse = z.infer<typeof chatParticipantResponseSchema>
+export type ChatResponse = z.infer<typeof chatResponseSchema>
+export type ChatStreamResponse = z.infer<typeof chatStreamResponseSchema>
+export type CreateChatRequest = z.infer<typeof createChatRequestSchema>
+export type FailChatStreamRequest = z.infer<typeof failChatStreamRequestSchema>
+export type PostChatMessageRequest = z.infer<typeof postChatMessageRequestSchema>
+export type RecordChatCitationRequest = z.infer<typeof recordChatCitationRequestSchema>
+export type StartChatStreamRequest = z.infer<typeof startChatStreamRequestSchema>

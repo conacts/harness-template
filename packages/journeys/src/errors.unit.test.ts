@@ -46,7 +46,7 @@ describe("journey errors", () => {
       new JourneyDecodeError({
         cause: new Error("missing id"),
         field: "id",
-        label: "conversation",
+        label: "chat",
       }),
       new JourneySetupError({
         cause: new Error("setup failed"),

@@ -1,12 +1,12 @@
 import { Effect } from "effect"
 
-import { recordConversationStreamAuditEffect } from "../audit/index.js"
+import { recordChatStreamAuditEffect } from "../audit/index.js"
 import {
-  ensureConversationActiveEffect,
-  ensureConversationInContextEffect,
+  ensureChatActiveEffect,
+  ensureChatInContextEffect,
   failInvalidStreamTransitionEffect,
-  getConversationMessageRecordEffect,
-  getConversationRecordEffect,
+  getChatMessageRecordEffect,
+  getChatRecordEffect,
   normalizeContextEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
@@ -27,41 +27,37 @@ export function createStreamOperations(
   dependencies: ChatServiceDependencies
 ): Pick<
   ChatService,
-  | "cancelConversationStreamEffect"
-  | "completeConversationStreamEffect"
-  | "failConversationStreamEffect"
-  | "startConversationStreamEffect"
+  | "cancelChatStreamEffect"
+  | "completeChatStreamEffect"
+  | "failChatStreamEffect"
+  | "startChatStreamEffect"
 > {
-  const startConversationStreamEffect = Effect.fn("chat.service.startStream")(function* (
+  const startChatStreamEffect = Effect.fn("chat.service.startStream")(function* (
     context: ChatOrganizationContext,
     input: StartChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
-    const conversation = yield* getConversationRecordEffect(repository, {
-      conversationId: input.conversationId,
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureConversationInContextEffect(normalizedContext, conversation)
-    yield* ensureConversationActiveEffect(conversation, "start stream on")
+    yield* ensureChatInContextEffect(normalizedContext, chat)
+    yield* ensureChatActiveEffect(chat, "start stream on")
     const startedAt = dependencies.now()
-    const stream = yield* repository.startConversationStreamEffect({
+    const stream = yield* repository.startChatStreamEffect({
       agentRunId: yield* normalizeOptionalTextEffect("agentRunId", input.agentRunId),
       aiGenerationId: yield* normalizeOptionalTextEffect("aiGenerationId", input.aiGenerationId),
-      conversationId: conversation.id,
+      chatId: chat.id,
       createdAt: startedAt,
       id: yield* normalizeRequiredTextEffect("streamId", dependencies.createStreamId()),
-      organizationId: conversation.organizationId,
+      organizationId: chat.organizationId,
       startedAt,
       updatedAt: startedAt,
-      workspaceId: yield* resolveWorkspaceIdEffect(
-        normalizedContext,
-        input.workspaceId,
-        conversation
-      ),
+      workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat),
     })
 
-    yield* recordConversationStreamAuditEffect(dependencies.auditService, {
+    yield* recordChatStreamAuditEffect(dependencies.auditService, {
       action: "started",
       actor: normalizedContext.actor,
       context: normalizedContext.auditContext,
@@ -71,44 +67,44 @@ export function createStreamOperations(
     return stream
   })
 
-  const completeConversationStreamEffect = Effect.fn("chat.service.completeStream")(function* (
+  const completeChatStreamEffect = Effect.fn("chat.service.completeStream")(function* (
     context: ChatOrganizationContext,
     input: CompleteChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
 
-    const conversation = yield* getConversationRecordEffect(repository, {
-      conversationId: input.conversationId,
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureConversationInContextEffect(normalizedContext, conversation)
-    yield* ensureConversationActiveEffect(conversation, "complete stream on")
-    const responseMessage = yield* getConversationMessageRecordEffect(repository, {
-      conversationId: input.conversationId,
-      conversationMessageId: input.responseMessageId,
+    yield* ensureChatInContextEffect(normalizedContext, chat)
+    yield* ensureChatActiveEffect(chat, "complete stream on")
+    const responseMessage = yield* getChatMessageRecordEffect(repository, {
+      chatId: input.chatId,
+      chatMessageId: input.responseMessageId,
       organizationId: normalizedContext.organizationId,
     })
     yield* validateStreamResponseMessageEffect(responseMessage)
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
-    const stream = yield* repository.completeConversationStreamEffect({
+    const stream = yield* repository.completeChatStreamEffect({
       completedAt: dependencies.now(),
-      conversationId: conversation.id,
-      organizationId: conversation.organizationId,
+      chatId: chat.id,
+      organizationId: chat.organizationId,
       responseMessageId: responseMessage.id,
       streamId,
     })
 
     if (!stream) {
       return yield* failInvalidStreamTransitionEffect(repository, {
-        conversationId: input.conversationId,
+        chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
         streamId,
         transition: "complete",
       })
     }
 
-    yield* recordConversationStreamAuditEffect(dependencies.auditService, {
+    yield* recordChatStreamAuditEffect(dependencies.auditService, {
       action: "completed",
       actor: normalizedContext.actor,
       context: normalizedContext.auditContext,
@@ -118,38 +114,38 @@ export function createStreamOperations(
     return stream
   })
 
-  const failConversationStreamEffect = Effect.fn("chat.service.failStream")(function* (
+  const failChatStreamEffect = Effect.fn("chat.service.failStream")(function* (
     context: ChatOrganizationContext,
     input: FailChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
 
-    const conversation = yield* getConversationRecordEffect(repository, {
-      conversationId: input.conversationId,
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureConversationInContextEffect(normalizedContext, conversation)
+    yield* ensureChatInContextEffect(normalizedContext, chat)
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
-    const stream = yield* repository.failConversationStreamEffect({
-      conversationId: conversation.id,
+    const stream = yield* repository.failChatStreamEffect({
+      chatId: chat.id,
       errorCode: yield* normalizeOptionalTextEffect("errorCode", input.errorCode),
       errorMessage: yield* normalizeRequiredTextEffect("errorMessage", input.errorMessage),
       failedAt: dependencies.now(),
-      organizationId: conversation.organizationId,
+      organizationId: chat.organizationId,
       streamId,
     })
 
     if (!stream) {
       return yield* failInvalidStreamTransitionEffect(repository, {
-        conversationId: input.conversationId,
+        chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
         streamId,
         transition: "fail",
       })
     }
 
-    yield* recordConversationStreamAuditEffect(dependencies.auditService, {
+    yield* recordChatStreamAuditEffect(dependencies.auditService, {
       action: "failed",
       actor: normalizedContext.actor,
       context: normalizedContext.auditContext,
@@ -159,36 +155,36 @@ export function createStreamOperations(
     return stream
   })
 
-  const cancelConversationStreamEffect = Effect.fn("chat.service.cancelStream")(function* (
+  const cancelChatStreamEffect = Effect.fn("chat.service.cancelStream")(function* (
     context: ChatOrganizationContext,
     input: CancelChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
 
-    const conversation = yield* getConversationRecordEffect(repository, {
-      conversationId: input.conversationId,
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureConversationInContextEffect(normalizedContext, conversation)
+    yield* ensureChatInContextEffect(normalizedContext, chat)
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
-    const stream = yield* repository.cancelConversationStreamEffect({
+    const stream = yield* repository.cancelChatStreamEffect({
       canceledAt: dependencies.now(),
-      conversationId: conversation.id,
-      organizationId: conversation.organizationId,
+      chatId: chat.id,
+      organizationId: chat.organizationId,
       streamId,
     })
 
     if (!stream) {
       return yield* failInvalidStreamTransitionEffect(repository, {
-        conversationId: input.conversationId,
+        chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
         streamId,
         transition: "cancel",
       })
     }
 
-    yield* recordConversationStreamAuditEffect(dependencies.auditService, {
+    yield* recordChatStreamAuditEffect(dependencies.auditService, {
       action: "canceled",
       actor: normalizedContext.actor,
       context: normalizedContext.auditContext,
@@ -199,9 +195,9 @@ export function createStreamOperations(
   })
 
   return {
-    cancelConversationStreamEffect,
-    completeConversationStreamEffect,
-    failConversationStreamEffect,
-    startConversationStreamEffect,
+    cancelChatStreamEffect,
+    completeChatStreamEffect,
+    failChatStreamEffect,
+    startChatStreamEffect,
   }
 }

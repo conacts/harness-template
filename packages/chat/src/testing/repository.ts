@@ -1,77 +1,77 @@
 import { Effect } from "effect"
 
 import type {
-  ArchiveConversationRecordInput,
-  CancelConversationStreamRecordInput,
+  ArchiveChatRecordInput,
+  CancelChatStreamRecordInput,
   ChatRepository,
-  CompleteConversationStreamRecordInput,
-  CreateConversationMessageAttachmentRecordInput,
-  CreateConversationMessageCitationRecordInput,
-  CreateConversationMessageRecordInput,
-  CreateConversationParticipantRecordInput,
-  CreateConversationRecordInput,
-  CreateConversationStreamRecordInput,
-  FailConversationStreamRecordInput,
-  GetConversationMessageRecordInput,
-  GetConversationRecordInput,
-  GetConversationStreamRecordInput,
-  ListConversationRecordsInput,
+  CompleteChatStreamRecordInput,
+  CreateChatMessageAttachmentRecordInput,
+  CreateChatMessageCitationRecordInput,
+  CreateChatMessageRecordInput,
+  CreateChatParticipantRecordInput,
+  CreateChatRecordInput,
+  CreateChatStreamRecordInput,
+  FailChatStreamRecordInput,
+  GetChatMessageRecordInput,
+  GetChatRecordInput,
+  GetChatStreamRecordInput,
+  ListChatRecordsInput,
 } from "../repository/index.js"
 import type {
-  ConversationMessageAttachmentRecord,
-  ConversationMessageCitationRecord,
-  ConversationMessageRecord,
-  ConversationParticipantRecord,
-  ConversationRecord,
-  ConversationStreamRecord,
-  ConversationTranscript,
+  ChatMessageAttachmentRecord,
+  ChatMessageCitationRecord,
+  ChatMessageRecord,
+  ChatParticipantRecord,
+  ChatRecord,
+  ChatStreamRecord,
+  ChatTranscript,
 } from "../chat.js"
 import { chatTestDate } from "./types.js"
 
 export type CreateMemoryChatRepositoryOptions = {
-  readonly attachments?: readonly ConversationMessageAttachmentRecord[]
-  readonly citations?: readonly ConversationMessageCitationRecord[]
-  readonly conversations?: readonly ConversationRecord[]
-  readonly messages?: readonly ConversationMessageRecord[]
+  readonly attachments?: readonly ChatMessageAttachmentRecord[]
+  readonly citations?: readonly ChatMessageCitationRecord[]
+  readonly chats?: readonly ChatRecord[]
+  readonly messages?: readonly ChatMessageRecord[]
   readonly now?: () => Date
-  readonly participants?: readonly ConversationParticipantRecord[]
-  readonly streams?: readonly ConversationStreamRecord[]
+  readonly participants?: readonly ChatParticipantRecord[]
+  readonly streams?: readonly ChatStreamRecord[]
 }
 
 export type MemoryChatRepository = ChatRepository & {
-  readonly listAttachments: () => readonly ConversationMessageAttachmentRecord[]
-  readonly listCitations: () => readonly ConversationMessageCitationRecord[]
-  readonly listConversations: () => readonly ConversationRecord[]
-  readonly listMessages: () => readonly ConversationMessageRecord[]
-  readonly listParticipants: () => readonly ConversationParticipantRecord[]
-  readonly listStreams: () => readonly ConversationStreamRecord[]
+  readonly listAttachments: () => readonly ChatMessageAttachmentRecord[]
+  readonly listCitations: () => readonly ChatMessageCitationRecord[]
+  readonly listChats: () => readonly ChatRecord[]
+  readonly listMessages: () => readonly ChatMessageRecord[]
+  readonly listParticipants: () => readonly ChatParticipantRecord[]
+  readonly listStreams: () => readonly ChatStreamRecord[]
 }
 
 export function createMemoryChatRepository(
   options: CreateMemoryChatRepositoryOptions = {}
 ): MemoryChatRepository {
   const now = options.now ?? (() => chatTestDate)
-  const conversations = new Map<string, ConversationRecord>(
-    (options.conversations ?? []).map((record) => [record.id, cloneRecord(record)])
+  const chats = new Map<string, ChatRecord>(
+    (options.chats ?? []).map((record) => [record.id, cloneRecord(record)])
   )
-  const participants = new Map<string, ConversationParticipantRecord>(
+  const participants = new Map<string, ChatParticipantRecord>(
     (options.participants ?? []).map((record) => [record.id, cloneRecord(record)])
   )
-  const messages = new Map<string, ConversationMessageRecord>(
+  const messages = new Map<string, ChatMessageRecord>(
     (options.messages ?? []).map((record) => [record.id, cloneRecord(record)])
   )
-  const attachments = new Map<string, ConversationMessageAttachmentRecord>(
+  const attachments = new Map<string, ChatMessageAttachmentRecord>(
     (options.attachments ?? []).map((record) => [record.id, cloneRecord(record)])
   )
-  const citations = new Map<string, ConversationMessageCitationRecord>(
+  const citations = new Map<string, ChatMessageCitationRecord>(
     (options.citations ?? []).map((record) => [record.id, cloneRecord(record)])
   )
-  const streams = new Map<string, ConversationStreamRecord>(
+  const streams = new Map<string, ChatStreamRecord>(
     (options.streams ?? []).map((record) => [record.id, cloneRecord(record)])
   )
 
   return {
-    addConversationParticipantEffect: (input) =>
+    addChatParticipantEffect: (input) =>
       Effect.sync(() => {
         const record = createParticipantRecord(input, now())
 
@@ -79,21 +79,21 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    archiveConversationEffect: (input) =>
+    archiveChatEffect: (input) =>
       Effect.sync(() => {
-        const existing = findConversation(conversations, input)
+        const existing = findChat(chats, input)
 
         if (!existing) {
           return null
         }
 
-        const record = archiveConversationRecord(existing, input)
+        const record = archiveChatRecord(existing, input)
 
-        conversations.set(record.id, cloneRecord(record))
+        chats.set(record.id, cloneRecord(record))
 
         return cloneRecord(record)
       }),
-    attachConversationMessageResourceEffect: (input) =>
+    attachChatMessageResourceEffect: (input) =>
       Effect.sync(() => {
         const record = createAttachmentRecord(input, now())
 
@@ -101,7 +101,7 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    cancelConversationStreamEffect: (input) =>
+    cancelChatStreamEffect: (input) =>
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
@@ -115,7 +115,7 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    completeConversationStreamEffect: (input) =>
+    completeChatStreamEffect: (input) =>
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
@@ -129,15 +129,15 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    createConversationEffect: (input) =>
+    createChatEffect: (input) =>
       Effect.sync(() => {
-        const record = createConversationRecord(input, now())
+        const record = createChatRecord(input, now())
 
-        conversations.set(record.id, cloneRecord(record))
+        chats.set(record.id, cloneRecord(record))
 
         return cloneRecord(record)
       }),
-    failConversationStreamEffect: (input) =>
+    failChatStreamEffect: (input) =>
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
@@ -151,57 +151,57 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    getConversationEffect: (input) => Effect.sync(() => findConversation(conversations, input)),
-    getConversationMessageEffect: (input) => Effect.sync(() => findMessage(messages, input)),
-    getConversationStreamEffect: (input) => Effect.sync(() => findStream(streams, input)),
-    getConversationTranscriptEffect: (input) =>
+    getChatEffect: (input) => Effect.sync(() => findChat(chats, input)),
+    getChatMessageEffect: (input) => Effect.sync(() => findMessage(messages, input)),
+    getChatStreamEffect: (input) => Effect.sync(() => findStream(streams, input)),
+    getChatTranscriptEffect: (input) =>
       Effect.sync(() =>
-        createTranscript(conversations, participants, messages, attachments, citations, input)
+        createTranscript(chats, participants, messages, attachments, citations, input)
       ),
-    listConversationMessageAttachmentsEffect: (input) =>
+    listChatMessageAttachmentsEffect: (input) =>
       Effect.sync(() =>
         [...attachments.values()]
-          .filter((record) => matchesConversationScope(record, input))
+          .filter((record) => matchesChatScope(record, input))
           .sort(sortByCreatedAtAscending)
           .map(cloneRecord)
       ),
-    listConversationMessageCitationsEffect: (input) =>
+    listChatMessageCitationsEffect: (input) =>
       Effect.sync(() =>
         [...citations.values()]
-          .filter((record) => matchesConversationScope(record, input))
+          .filter((record) => matchesChatScope(record, input))
           .sort(sortByCreatedAtAscending)
           .map(cloneRecord)
       ),
-    listConversationMessagesEffect: (input) =>
+    listChatMessagesEffect: (input) =>
       Effect.sync(() =>
         [...messages.values()]
-          .filter((record) => matchesConversationScope(record, input))
+          .filter((record) => matchesChatScope(record, input))
           .sort(sortByCreatedAtAscending)
           .slice(0, input.limit)
           .map(cloneRecord)
       ),
-    listConversationParticipantsEffect: (input) =>
+    listChatParticipantsEffect: (input) =>
       Effect.sync(() =>
         [...participants.values()]
-          .filter((record) => matchesConversationScope(record, input))
+          .filter((record) => matchesChatScope(record, input))
           .sort(sortParticipantsAscending)
           .map(cloneRecord)
       ),
-    listConversationsEffect: (input) =>
+    listChatsEffect: (input) =>
       Effect.sync(() =>
-        [...conversations.values()]
-          .filter((record) => matchesConversationListInput(record, input))
-          .sort(sortConversationsDescending)
+        [...chats.values()]
+          .filter((record) => matchesChatListInput(record, input))
+          .sort(sortChatsDescending)
           .slice(0, input.limit)
           .map(cloneRecord)
       ),
     listAttachments: () => [...attachments.values()].map(cloneRecord),
     listCitations: () => [...citations.values()].map(cloneRecord),
-    listConversations: () => [...conversations.values()].map(cloneRecord),
+    listChats: () => [...chats.values()].map(cloneRecord),
     listMessages: () => [...messages.values()].map(cloneRecord),
     listParticipants: () => [...participants.values()].map(cloneRecord),
     listStreams: () => [...streams.values()].map(cloneRecord),
-    postConversationMessageEffect: (input) =>
+    postChatMessageEffect: (input) =>
       Effect.sync(() => {
         const record = createMessageRecord(input, now())
 
@@ -209,7 +209,7 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    recordConversationMessageCitationEffect: (input) =>
+    recordChatMessageCitationEffect: (input) =>
       Effect.sync(() => {
         const record = createCitationRecord(input, now())
 
@@ -217,7 +217,7 @@ export function createMemoryChatRepository(
 
         return cloneRecord(record)
       }),
-    startConversationStreamEffect: (input) =>
+    startChatStreamEffect: (input) =>
       Effect.sync(() => {
         const record = createStreamRecord(input, now())
 
@@ -228,15 +228,12 @@ export function createMemoryChatRepository(
   }
 }
 
-function createConversationRecord(
-  input: CreateConversationRecordInput,
-  createdAt: Date
-): ConversationRecord {
+function createChatRecord(input: CreateChatRecordInput, createdAt: Date): ChatRecord {
   return {
     archivedAt: input.archivedAt ?? null,
     createdAt: input.createdAt ?? createdAt,
     createdByActor: input.createdByActor,
-    forkedFromConversationId: input.forkedFromConversationId ?? null,
+    forkedFromChatId: input.forkedFromChatId ?? null,
     id: input.id,
     organizationId: input.organizationId,
     origin: input.origin ?? "user",
@@ -249,10 +246,7 @@ function createConversationRecord(
   }
 }
 
-function archiveConversationRecord(
-  existing: ConversationRecord,
-  input: ArchiveConversationRecordInput
-): ConversationRecord {
+function archiveChatRecord(existing: ChatRecord, input: ArchiveChatRecordInput): ChatRecord {
   return {
     ...existing,
     archivedAt: input.archivedAt,
@@ -262,12 +256,12 @@ function archiveConversationRecord(
 }
 
 function createParticipantRecord(
-  input: CreateConversationParticipantRecordInput,
+  input: CreateChatParticipantRecordInput,
   joinedAt: Date
-): ConversationParticipantRecord {
+): ChatParticipantRecord {
   return {
     agentProfileId: input.agentProfileId ?? null,
-    conversationId: input.conversationId,
+    chatId: input.chatId,
     displayName: input.displayName ?? null,
     id: input.id,
     joinedAt: input.joinedAt ?? joinedAt,
@@ -280,13 +274,13 @@ function createParticipantRecord(
 }
 
 function createMessageRecord(
-  input: CreateConversationMessageRecordInput,
+  input: CreateChatMessageRecordInput,
   createdAt: Date
-): ConversationMessageRecord {
+): ChatMessageRecord {
   return {
     agentRunId: input.agentRunId ?? null,
     aiGenerationId: input.aiGenerationId ?? null,
-    conversationId: input.conversationId,
+    chatId: input.chatId,
     createdAt: input.createdAt ?? createdAt,
     createdByActor: input.createdByActor,
     id: input.id,
@@ -300,12 +294,12 @@ function createMessageRecord(
 }
 
 function createAttachmentRecord(
-  input: CreateConversationMessageAttachmentRecordInput,
+  input: CreateChatMessageAttachmentRecordInput,
   createdAt: Date
-): ConversationMessageAttachmentRecord {
+): ChatMessageAttachmentRecord {
   return {
-    conversationId: input.conversationId,
-    conversationMessageId: input.conversationMessageId,
+    chatId: input.chatId,
+    chatMessageId: input.chatMessageId,
     createdAt: input.createdAt ?? createdAt,
     id: input.id,
     label: input.label ?? null,
@@ -319,12 +313,12 @@ function createAttachmentRecord(
 }
 
 function createCitationRecord(
-  input: CreateConversationMessageCitationRecordInput,
+  input: CreateChatMessageCitationRecordInput,
   createdAt: Date
-): ConversationMessageCitationRecord {
+): ChatMessageCitationRecord {
   return {
-    conversationId: input.conversationId,
-    conversationMessageId: input.conversationMessageId,
+    chatId: input.chatId,
+    chatMessageId: input.chatMessageId,
     createdAt: input.createdAt ?? createdAt,
     documentChunkId: input.documentChunkId ?? null,
     documentId: input.documentId ?? null,
@@ -340,16 +334,13 @@ function createCitationRecord(
   }
 }
 
-function createStreamRecord(
-  input: CreateConversationStreamRecordInput,
-  createdAt: Date
-): ConversationStreamRecord {
+function createStreamRecord(input: CreateChatStreamRecordInput, createdAt: Date): ChatStreamRecord {
   return {
     agentRunId: input.agentRunId ?? null,
     aiGenerationId: input.aiGenerationId ?? null,
     canceledAt: null,
     completedAt: null,
-    conversationId: input.conversationId,
+    chatId: input.chatId,
     createdAt: input.createdAt ?? createdAt,
     errorCode: null,
     errorMessage: null,
@@ -365,9 +356,9 @@ function createStreamRecord(
 }
 
 function completeStreamRecord(
-  existing: ConversationStreamRecord,
-  input: CompleteConversationStreamRecordInput
-): ConversationStreamRecord {
+  existing: ChatStreamRecord,
+  input: CompleteChatStreamRecordInput
+): ChatStreamRecord {
   return {
     ...existing,
     canceledAt: null,
@@ -382,9 +373,9 @@ function completeStreamRecord(
 }
 
 function failStreamRecord(
-  existing: ConversationStreamRecord,
-  input: FailConversationStreamRecordInput
-): ConversationStreamRecord {
+  existing: ChatStreamRecord,
+  input: FailChatStreamRecordInput
+): ChatStreamRecord {
   return {
     ...existing,
     canceledAt: null,
@@ -399,9 +390,9 @@ function failStreamRecord(
 }
 
 function cancelStreamRecord(
-  existing: ConversationStreamRecord,
-  input: CancelConversationStreamRecordInput
-): ConversationStreamRecord {
+  existing: ChatStreamRecord,
+  input: CancelChatStreamRecordInput
+): ChatStreamRecord {
   return {
     ...existing,
     canceledAt: input.canceledAt,
@@ -416,45 +407,45 @@ function cancelStreamRecord(
 }
 
 function createTranscript(
-  conversations: ReadonlyMap<string, ConversationRecord>,
-  participants: ReadonlyMap<string, ConversationParticipantRecord>,
-  messages: ReadonlyMap<string, ConversationMessageRecord>,
-  attachments: ReadonlyMap<string, ConversationMessageAttachmentRecord>,
-  citations: ReadonlyMap<string, ConversationMessageCitationRecord>,
-  input: GetConversationRecordInput
-): ConversationTranscript | null {
-  const conversation = findConversation(conversations, input)
+  chats: ReadonlyMap<string, ChatRecord>,
+  participants: ReadonlyMap<string, ChatParticipantRecord>,
+  messages: ReadonlyMap<string, ChatMessageRecord>,
+  attachments: ReadonlyMap<string, ChatMessageAttachmentRecord>,
+  citations: ReadonlyMap<string, ChatMessageCitationRecord>,
+  input: GetChatRecordInput
+): ChatTranscript | null {
+  const chat = findChat(chats, input)
 
-  if (!conversation) {
+  if (!chat) {
     return null
   }
 
   return {
     attachments: [...attachments.values()]
-      .filter((record) => matchesConversationScope(record, input))
+      .filter((record) => matchesChatScope(record, input))
       .sort(sortByCreatedAtAscending)
       .map(cloneRecord),
     citations: [...citations.values()]
-      .filter((record) => matchesConversationScope(record, input))
+      .filter((record) => matchesChatScope(record, input))
       .sort(sortByCreatedAtAscending)
       .map(cloneRecord),
-    conversation,
+    chat,
     messages: [...messages.values()]
-      .filter((record) => matchesConversationScope(record, input))
+      .filter((record) => matchesChatScope(record, input))
       .sort(sortByCreatedAtAscending)
       .map(cloneRecord),
     participants: [...participants.values()]
-      .filter((record) => matchesConversationScope(record, input))
+      .filter((record) => matchesChatScope(record, input))
       .sort(sortParticipantsAscending)
       .map(cloneRecord),
   }
 }
 
-function findConversation(
-  conversations: ReadonlyMap<string, ConversationRecord>,
-  input: GetConversationRecordInput
-): ConversationRecord | null {
-  const record = conversations.get(input.conversationId)
+function findChat(
+  chats: ReadonlyMap<string, ChatRecord>,
+  input: GetChatRecordInput
+): ChatRecord | null {
+  const record = chats.get(input.chatId)
 
   if (record?.organizationId !== input.organizationId) {
     return null
@@ -464,15 +455,12 @@ function findConversation(
 }
 
 function findMessage(
-  messages: ReadonlyMap<string, ConversationMessageRecord>,
-  input: GetConversationMessageRecordInput
-): ConversationMessageRecord | null {
-  const record = messages.get(input.conversationMessageId)
+  messages: ReadonlyMap<string, ChatMessageRecord>,
+  input: GetChatMessageRecordInput
+): ChatMessageRecord | null {
+  const record = messages.get(input.chatMessageId)
 
-  if (
-    record?.conversationId !== input.conversationId ||
-    record.organizationId !== input.organizationId
-  ) {
+  if (record?.chatId !== input.chatId || record.organizationId !== input.organizationId) {
     return null
   }
 
@@ -480,38 +468,30 @@ function findMessage(
 }
 
 function findStream(
-  streams: ReadonlyMap<string, ConversationStreamRecord>,
+  streams: ReadonlyMap<string, ChatStreamRecord>,
   input:
-    | CancelConversationStreamRecordInput
-    | CompleteConversationStreamRecordInput
-    | FailConversationStreamRecordInput
-    | GetConversationStreamRecordInput
-): ConversationStreamRecord | null {
+    | CancelChatStreamRecordInput
+    | CompleteChatStreamRecordInput
+    | FailChatStreamRecordInput
+    | GetChatStreamRecordInput
+): ChatStreamRecord | null {
   const record = streams.get(input.streamId)
 
-  if (
-    record?.conversationId !== input.conversationId ||
-    record.organizationId !== input.organizationId
-  ) {
+  if (record?.chatId !== input.chatId || record.organizationId !== input.organizationId) {
     return null
   }
 
   return cloneRecord(record)
 }
 
-function matchesConversationScope(
-  record: { readonly conversationId: string; readonly organizationId: string },
-  input: { readonly conversationId: string; readonly organizationId: string }
+function matchesChatScope(
+  record: { readonly chatId: string; readonly organizationId: string },
+  input: { readonly chatId: string; readonly organizationId: string }
 ): boolean {
-  return (
-    record.conversationId === input.conversationId && record.organizationId === input.organizationId
-  )
+  return record.chatId === input.chatId && record.organizationId === input.organizationId
 }
 
-function matchesConversationListInput(
-  record: ConversationRecord,
-  input: ListConversationRecordsInput
-): boolean {
+function matchesChatListInput(record: ChatRecord, input: ListChatRecordsInput): boolean {
   if (record.organizationId !== input.organizationId) {
     return false
   }
@@ -535,7 +515,7 @@ function matchesConversationListInput(
   return true
 }
 
-function sortConversationsDescending(left: ConversationRecord, right: ConversationRecord): number {
+function sortChatsDescending(left: ChatRecord, right: ChatRecord): number {
   return (
     compareDatesDescending(left.createdAt, right.createdAt) ||
     compareStringsDescending(left.id, right.id)
@@ -553,8 +533,8 @@ function sortByCreatedAtAscending(
 }
 
 function sortParticipantsAscending(
-  left: ConversationParticipantRecord,
-  right: ConversationParticipantRecord
+  left: ChatParticipantRecord,
+  right: ChatParticipantRecord
 ): number {
   return (
     compareDatesAscending(left.joinedAt, right.joinedAt) ||

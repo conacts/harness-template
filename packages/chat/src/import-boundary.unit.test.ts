@@ -23,7 +23,7 @@ describe("chat import boundaries", () => {
 
     const root = await import("@repo/chat")
 
-    expect(root.createConversationId).toEqual(expect.any(Function))
+    expect(root.createChatId).toEqual(expect.any(Function))
     expect(root.createChatService).toEqual(expect.any(Function))
     expect("createChatSdkEffect" in root).toBe(false)
     expect("createDefaultChatRepositoryEffect" in root).toBe(false)

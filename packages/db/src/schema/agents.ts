@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { aiGeneration } from "./ai-generations.js"
-import { conversation, conversationMessage, conversationStream } from "./conversations.js"
+import { chat, chatMessage, chatStream } from "./chats.js"
 import { document } from "./documents.js"
 import { organization } from "./organizations.js"
 import { storageObject } from "./storage-objects.js"
@@ -101,13 +101,13 @@ export const agentRun = pgTable(
     agentProfileId: text("agent_profile_id").references(() => agentProfile.id, {
       onDelete: "set null",
     }),
-    conversationId: text("conversation_id").references(() => conversation.id, {
+    chatId: text("chat_id").references(() => chat.id, {
       onDelete: "set null",
     }),
-    triggerMessageId: text("trigger_message_id").references(() => conversationMessage.id, {
+    triggerMessageId: text("trigger_message_id").references(() => chatMessage.id, {
       onDelete: "set null",
     }),
-    conversationStreamId: text("conversation_stream_id").references(() => conversationStream.id, {
+    chatStreamId: text("chat_stream_id").references(() => chatStream.id, {
       onDelete: "set null",
     }),
     objective: text("objective").notNull(),
@@ -199,9 +199,9 @@ export const agentRun = pgTable(
     index("agent_run_organization_status_idx").on(table.organizationId, table.status),
     index("agent_run_workspace_id_idx").on(table.workspaceId),
     index("agent_run_agent_profile_id_idx").on(table.agentProfileId),
-    index("agent_run_conversation_id_idx").on(table.conversationId),
+    index("agent_run_chat_id_idx").on(table.chatId),
     index("agent_run_trigger_message_id_idx").on(table.triggerMessageId),
-    index("agent_run_conversation_stream_id_idx").on(table.conversationStreamId),
+    index("agent_run_chat_stream_id_idx").on(table.chatStreamId),
     index("agent_run_workflow_run_id_idx").on(table.organizationId, table.workflowRunId),
     index("agent_run_correlation_id_idx").on(table.organizationId, table.correlationId),
     index("agent_run_idempotency_key_idx").on(table.organizationId, table.idempotencyKey),
@@ -515,12 +515,9 @@ export const agentArtifact = pgTable(
     documentId: text("document_id").references(() => document.id, {
       onDelete: "set null",
     }),
-    conversationMessageId: text("conversation_message_id").references(
-      () => conversationMessage.id,
-      {
-        onDelete: "set null",
-      }
-    ),
+    chatMessageId: text("chat_message_id").references(() => chatMessage.id, {
+      onDelete: "set null",
+    }),
     label: text("label"),
     metadataJson: jsonb("metadata_json").$type<AgentJsonObject | null>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -543,7 +540,7 @@ export const agentArtifact = pgTable(
     index("agent_artifact_resource_idx").on(table.resourceType, table.resourceId),
     index("agent_artifact_storage_object_id_idx").on(table.storageObjectId),
     index("agent_artifact_document_id_idx").on(table.documentId),
-    index("agent_artifact_conversation_message_id_idx").on(table.conversationMessageId),
+    index("agent_artifact_chat_message_id_idx").on(table.chatMessageId),
   ]
 )
 

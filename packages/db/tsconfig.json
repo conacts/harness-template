@@ -4,6 +4,6 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["drizzle.config.ts", "src/**/*.ts"],
+  "include": ["drizzle.config.ts", "scripts/**/*.ts", "src/**/*.ts"],
   "exclude": ["dist", "migrations", "node_modules"]
 }

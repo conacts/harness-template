@@ -7,7 +7,7 @@ needs small primitives with clear responsibilities.
 
 ```text
 AI package       = model/provider execution primitive
-Chat package     = durable AI conversation primitive
+Chat package     = durable AI chat primitive
 Agents package   = delegated work primitive
 Tools package    = AI SDK-aligned product tool contract primitive
 ```
@@ -45,7 +45,7 @@ user message
 ```
 
 The same primitives also support headless work. A workflow, cron trigger, API
-call, or queue consumer may start an agent run without a conversation, then
+call, or queue consumer may start an agent run without a chat, then
 optionally attach artifacts or post a summary back to chat later.
 
 ## Shared Security Invariants
@@ -56,7 +56,7 @@ organization as the parent record and the authenticated actor.
 
 Service methods should receive an explicit authorization context and verify the
 organization/workspace boundary before reading, writing, linking, or listing
-records. Cross-organization links between AI generations, conversations,
+records. Cross-organization links between AI generations, chats,
 messages, agent runs, documents, citations, and artifacts are forbidden.
 
 Raw provider payloads, raw customer documents, secrets, cookies, and hidden
@@ -103,7 +103,7 @@ storage adapter and referenced by id, hash, source span, or artifact metadata.
 
 It should not own:
 
-- conversations;
+- chats;
 - UI messages;
 - assistant personas;
 - agent runs;
@@ -120,15 +120,15 @@ calls through chat or agents.
 
 ## packages/chat
 
-`packages/chat` owns durable AI-facing conversations.
+`packages/chat` owns durable AI-facing chats.
 
 Every chat table should be tenant-scoped. Require `organization_id`, allow
-`workspace_id` only when the conversation belongs to a workspace, and enforce
+`workspace_id` only when the chat belongs to a workspace, and enforce
 service-level authorization before reading or writing transcript state.
 
 It should own:
 
-- conversations;
+- chats;
 - participants;
 - immutable committed messages;
 - stream/session state for in-progress assistant output;
@@ -148,7 +148,7 @@ It should not own:
 - UI rendering components.
 
 The chat package is not a generic comments system. It is specifically for AI
-user conversations and agent-visible transcripts.
+user chats and agent-visible transcripts.
 
 `packages/chat` is also a dependency island for Vercel Chat SDK 4.29. Keep its
 direct `ai` dependency on the AI SDK v6 version required by the Chat SDK peer
@@ -174,12 +174,12 @@ It should own:
 - tool invocation ledgers;
 - approval requests;
 - artifacts produced by agent work;
-- links to conversations and messages when a run is interactive.
+- links to chats and messages when a run is interactive.
 
 It should not own:
 
 - low-level provider execution that belongs in `packages/ai`;
-- durable conversation message storage that belongs in `packages/chat`;
+- durable chat message storage that belongs in `packages/chat`;
 - product-specific tool logic;
 - raw access to arbitrary product services.
 

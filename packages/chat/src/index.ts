@@ -3,7 +3,7 @@ export * from "./errors.js"
 export { createChatService } from "./service/index.js"
 export type {
   AddChatParticipantInput,
-  ArchiveChatConversationInput,
+  ArchiveChatChatInput,
   AttachChatMessageResourceInput,
   CancelChatStreamInput,
   ChatHealth,
@@ -11,11 +11,11 @@ export type {
   ChatService,
   ChatServiceEffect,
   CompleteChatStreamInput,
-  CreateChatConversationInput,
+  CreateChatChatInput,
   CreateChatServiceOptions,
   FailChatStreamInput,
-  GetChatConversationInput,
-  ListChatConversationsInput,
+  GetChatChatInput,
+  ListChatChatsInput,
   PostChatMessageInput,
   RecordChatMessageCitationInput,
   StartChatStreamInput,

@@ -1,7 +1,7 @@
 export { createChatService } from "./factory.js"
 export type {
   AddChatParticipantInput,
-  ArchiveChatConversationInput,
+  ArchiveChatChatInput,
   AttachChatMessageResourceInput,
   CancelChatStreamInput,
   ChatHealth,
@@ -9,11 +9,11 @@ export type {
   ChatService,
   ChatServiceEffect,
   CompleteChatStreamInput,
-  CreateChatConversationInput,
+  CreateChatChatInput,
   CreateChatServiceOptions,
   FailChatStreamInput,
-  GetChatConversationInput,
-  ListChatConversationsInput,
+  GetChatChatInput,
+  ListChatChatsInput,
   PostChatMessageInput,
   RecordChatMessageCitationInput,
   StartChatStreamInput,

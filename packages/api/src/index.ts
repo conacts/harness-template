@@ -8,10 +8,7 @@ export {
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
-export {
-  createConversationsApiService,
-  createConversationRoutes,
-} from "./modules/conversations/index.js"
+export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export {
   createWorkspacesDependenciesLayer,
@@ -48,18 +45,18 @@ export type {
   StartAgentRunRequest,
 } from "./modules/agents/index.js"
 export type {
-  ConversationCitationResponse,
-  ConversationListQuery,
-  ConversationListResponse,
-  ConversationMessageListResponse,
-  ConversationMessageResponse,
-  ConversationResponse,
-  ConversationsApiService,
-  ConversationsApiServiceEffect,
-  CreateConversationRequest,
-  PostConversationMessageRequest,
-  RecordConversationCitationRequest,
-} from "./modules/conversations/index.js"
+  ChatCitationResponse,
+  ChatListQuery,
+  ChatListResponse,
+  ChatMessageListResponse,
+  ChatMessageResponse,
+  ChatResponse,
+  ChatsApiService,
+  ChatsApiServiceEffect,
+  CreateChatRequest,
+  PostChatMessageRequest,
+  RecordChatCitationRequest,
+} from "./modules/chats/index.js"
 export type {
   CronJobResponse,
   CronService,

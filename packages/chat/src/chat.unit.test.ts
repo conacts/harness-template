@@ -2,28 +2,28 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 
 import {
-  conversationMessagePartsSchema,
-  conversationRecordSchema,
-  conversationStreamIdPrefix,
-  createConversationInputSchema,
-  createConversationStreamId,
-  forkConversationInputSchema,
-  recordConversationMessageCitationInputSchema,
+  chatMessagePartsSchema,
+  chatRecordSchema,
+  chatStreamIdPrefix,
+  createChatInputSchema,
+  createChatStreamId,
+  forkChatInputSchema,
+  recordChatMessageCitationInputSchema,
 } from "./chat.js"
 
 describe("chat domain types", () => {
-  it.effect("decodes organization-visible forked conversations", () =>
+  it.effect("decodes organization-visible forked chats", () =>
     Effect.sync(() => {
       const createdAt = new Date("2026-01-01T00:00:00.000Z")
-      const record = Schema.decodeUnknownSync(conversationRecordSchema)({
+      const record = Schema.decodeUnknownSync(chatRecordSchema)({
         archivedAt: null,
         createdAt,
         createdByActor: {
           id: "user_1",
           type: "user",
         },
-        forkedFromConversationId: "conv_source",
-        id: "conv_1",
+        forkedFromChatId: "chat_source",
+        id: "chat_1",
         organizationId: "org_1",
         origin: "user",
         ownerUserId: "user_1",
@@ -41,8 +41,8 @@ describe("chat domain types", () => {
           id: "user_1",
           type: "user",
         },
-        forkedFromConversationId: "conv_source",
-        id: "conv_1",
+        forkedFromChatId: "chat_source",
+        id: "chat_1",
         organizationId: "org_1",
         origin: "user",
         ownerUserId: "user_1",
@@ -57,7 +57,7 @@ describe("chat domain types", () => {
 
   it.effect("accepts nested AI SDK style message parts", () =>
     Effect.sync(() => {
-      const parts = Schema.decodeUnknownSync(conversationMessagePartsSchema)([
+      const parts = Schema.decodeUnknownSync(chatMessagePartsSchema)([
         {
           text: "Generate cited answers.",
           type: "text",
@@ -91,13 +91,13 @@ describe("chat domain types", () => {
 
   it.effect("rejects empty message part arrays", () =>
     Effect.sync(() => {
-      assert.throws(() => Schema.decodeUnknownSync(conversationMessagePartsSchema)([]))
+      assert.throws(() => Schema.decodeUnknownSync(chatMessagePartsSchema)([]))
     })
   )
 
-  it.effect("decodes create conversation inputs with explicit ownership", () =>
+  it.effect("decodes create chat inputs with explicit ownership", () =>
     Effect.sync(() => {
-      const input = Schema.decodeUnknownSync(createConversationInputSchema)({
+      const input = Schema.decodeUnknownSync(createChatInputSchema)({
         actor: {
           id: "user_1",
           type: "user",
@@ -123,14 +123,14 @@ describe("chat domain types", () => {
 
   it.effect("decodes fork inputs as a first-class operation", () =>
     Effect.sync(() => {
-      const input = Schema.decodeUnknownSync(forkConversationInputSchema)({
+      const input = Schema.decodeUnknownSync(forkChatInputSchema)({
         actor: {
           id: "user_2",
           type: "user",
         },
         organizationId: "org_1",
         ownerUserId: "user_2",
-        sourceConversationId: "conv_source",
+        sourceChatId: "chat_source",
         visibility: "private",
       })
 
@@ -141,7 +141,7 @@ describe("chat domain types", () => {
         },
         organizationId: "org_1",
         ownerUserId: "user_2",
-        sourceConversationId: "conv_source",
+        sourceChatId: "chat_source",
         visibility: "private",
       })
     })
@@ -150,9 +150,9 @@ describe("chat domain types", () => {
   it.effect("rejects negative citation part indexes", () =>
     Effect.sync(() => {
       assert.throws(() =>
-        Schema.decodeUnknownSync(recordConversationMessageCitationInputSchema)({
-          conversationId: "conv_1",
-          conversationMessageId: "convmsg_1",
+        Schema.decodeUnknownSync(recordChatMessageCitationInputSchema)({
+          chatId: "chat_1",
+          chatMessageId: "chatmsg_1",
           organizationId: "org_1",
           partIndex: -1,
           resourceId: "doc_1",
@@ -164,7 +164,7 @@ describe("chat domain types", () => {
 
   it.effect("creates prefixed stream ids", () =>
     Effect.sync(() => {
-      assert.ok(createConversationStreamId().startsWith(conversationStreamIdPrefix))
+      assert.ok(createChatStreamId().startsWith(chatStreamIdPrefix))
     })
   )
 })

@@ -6,7 +6,7 @@ import { chatTestDate, createMemoryChatRepository } from "@repo/chat/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { createConversationsApiService } from "./service.js"
+import { createChatsApiService } from "./service.js"
 
 const validActor = {
   actorType: "api_key",
@@ -19,8 +19,8 @@ const validActor = {
   },
 } satisfies ApiActorContext
 
-describe("createConversationsApiService", () => {
-  it.effect("exposes the minimal conversation transcript path", () =>
+describe("createChatsApiService", () => {
+  it.effect("exposes the minimal chat transcript path", () =>
     Effect.gen(function* () {
       const repository = createMemoryChatRepository()
       const auditRepository = createMemoryAuditEventRepository()
@@ -29,25 +29,25 @@ describe("createConversationsApiService", () => {
         getRepository: () => auditRepository,
         now: () => chatTestDate,
       })
-      const chat = createChatService({
+      const chatService = createChatService({
         audit,
-        createCitationId: () => "convcite_1",
-        createConversationId: () => "conv_1",
-        createMessageId: () => "convmsg_1",
+        createCitationId: () => "chatcite_1",
+        createChatId: () => "chat_1",
+        createMessageId: () => "chatmsg_1",
         getRepository: () => repository,
         now: () => chatTestDate,
       })
-      const service = createConversationsApiService({
-        chat,
+      const service = createChatsApiService({
+        chat: chatService,
       })
-      const conversation = yield* service.createConversationEffect(validActor, {
+      const createdChat = yield* service.createChatEffect(validActor, {
         ownerUserId: " user_123 ",
         title: " Questionnaire intake ",
         visibility: "organization",
         workspaceId: "workspace_123",
       })
       const message = yield* service.postMessageEffect(validActor, {
-        conversationId: conversation.id,
+        chatId: createdChat.id,
         values: {
           parts: [
             {
@@ -60,9 +60,9 @@ describe("createConversationsApiService", () => {
         },
       })
       const citation = yield* service.recordCitationEffect(validActor, {
-        conversationId: conversation.id,
+        chatId: createdChat.id,
         values: {
-          conversationMessageId: message.id,
+          chatMessageId: message.id,
           documentChunkId: "docchunk_1",
           documentId: "doc_1",
           documentSourceSpanId: "docspan_1",
@@ -72,58 +72,58 @@ describe("createConversationsApiService", () => {
         },
       })
       const messages = yield* service.listMessagesEffect(validActor, {
-        conversationId: conversation.id,
+        chatId: createdChat.id,
       })
-      const listed = yield* service.listConversationsEffect(validActor, {})
-      const fetched = yield* service.getConversationEffect(validActor, {
-        conversationId: conversation.id,
+      const listed = yield* service.listChatsEffect(validActor, {})
+      const fetched = yield* service.getChatEffect(validActor, {
+        chatId: createdChat.id,
       })
       const events = yield* audit.listAuditEventsEffect({
         limit: 10,
-        organizationId: conversation.organizationId,
+        organizationId: createdChat.organizationId,
       })
 
-      assert.strictEqual(conversation.id, "conv_1")
-      assert.strictEqual(conversation.organizationId, "org_123")
-      assert.strictEqual(conversation.ownerUserId, "user_123")
-      assert.deepStrictEqual(conversation.createdByActor, {
+      assert.strictEqual(createdChat.id, "chat_1")
+      assert.strictEqual(createdChat.organizationId, "org_123")
+      assert.strictEqual(createdChat.ownerUserId, "user_123")
+      assert.deepStrictEqual(createdChat.createdByActor, {
         id: "key_123",
         type: "api_key",
       })
-      assert.strictEqual(message.id, "convmsg_1")
+      assert.strictEqual(message.id, "chatmsg_1")
       assert.deepStrictEqual(message.parts, [
         {
           text: "Summarize the uploaded document.",
           type: "text",
         },
       ])
-      assert.strictEqual(citation.id, "convcite_1")
+      assert.strictEqual(citation.id, "chatcite_1")
       assert.deepStrictEqual(
         messages.messages.map((record) => record.id),
-        ["convmsg_1"]
+        ["chatmsg_1"]
       )
       assert.deepStrictEqual(
-        listed.conversations.map((record) => record.id),
-        ["conv_1"]
+        listed.chats.map((record) => record.id),
+        ["chat_1"]
       )
-      assert.strictEqual(fetched.id, "conv_1")
+      assert.strictEqual(fetched.id, "chat_1")
       assert.deepStrictEqual(events.map((event) => event.action).sort(), [
-        "conversation.citation.recorded",
-        "conversation.created",
-        "conversation.message.posted",
+        "chat.citation.recorded",
+        "chat.created",
+        "chat.message.posted",
       ])
     })
   )
 
   it.effect("requires an organization-scoped API key", () =>
     Effect.gen(function* () {
-      const service = createConversationsApiService({
+      const service = createChatsApiService({
         chat: createChatService({
           getRepository: () => createMemoryChatRepository(),
         }),
       })
       const error = yield* Effect.flip(
-        service.createConversationEffect(
+        service.createChatEffect(
           {
             ...validActor,
             organizationId: null,
@@ -135,7 +135,7 @@ describe("createConversationsApiService", () => {
         )
       )
 
-      assert.strictEqual(error._tag, "ConversationOrganizationRequiredError")
+      assert.strictEqual(error._tag, "ChatOrganizationRequiredError")
     })
   )
 })

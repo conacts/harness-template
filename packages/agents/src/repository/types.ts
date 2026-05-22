@@ -33,21 +33,21 @@ export type AgentToolInvocationRecord = AgentToolInvocationRow
 export type AgentApprovalRequestRecord = AgentApprovalRequestRow
 export type AgentArtifactRecord = AgentArtifactRow
 
-export type AgentConversationLinkRecord = {
+export type AgentChatLinkRecord = {
   readonly id: string
   readonly organizationId: string
   readonly workspaceId: string | null
 }
 
-export type AgentConversationMessageLinkRecord = {
-  readonly conversationId: string
+export type AgentChatMessageLinkRecord = {
+  readonly chatId: string
   readonly id: string
   readonly organizationId: string
   readonly workspaceId: string | null
 }
 
-export type AgentConversationStreamLinkRecord = {
-  readonly conversationId: string
+export type AgentChatStreamLinkRecord = {
+  readonly chatId: string
   readonly id: string
   readonly organizationId: string
   readonly workspaceId: string | null
@@ -68,8 +68,8 @@ export type CreateAgentRunRecordInput = {
   readonly agentProfileId?: string | null
   readonly allowedToolIdsJson: readonly string[]
   readonly budgetJson?: AgentJsonObject | null
-  readonly conversationId?: string | null
-  readonly conversationStreamId?: string | null
+  readonly chatId?: string | null
+  readonly chatStreamId?: string | null
   readonly correlationId?: string | null
   readonly id: string
   readonly idempotencyKey?: string | null
@@ -214,7 +214,7 @@ export type UpdateAgentApprovalRequestStatusRecordInput = {
 export type CreateAgentArtifactRecordInput = {
   readonly agentRunId: string
   readonly artifactType: string
-  readonly conversationMessageId?: string | null
+  readonly chatMessageId?: string | null
   readonly documentId?: string | null
   readonly id: string
   readonly label?: string | null
@@ -277,15 +277,15 @@ export type AgentsRepository = {
     readonly organizationId: string
     readonly toolInvocationId: string
   }) => Effect.Effect<AgentApprovalRequestRecord | null, AgentsRepositoryError>
-  readonly findConversationByIdEffect: (input: {
-    readonly conversationId: string
-  }) => Effect.Effect<AgentConversationLinkRecord | null, AgentsRepositoryError>
-  readonly findConversationMessageByIdEffect: (input: {
-    readonly conversationMessageId: string
-  }) => Effect.Effect<AgentConversationMessageLinkRecord | null, AgentsRepositoryError>
-  readonly findConversationStreamByIdEffect: (input: {
-    readonly conversationStreamId: string
-  }) => Effect.Effect<AgentConversationStreamLinkRecord | null, AgentsRepositoryError>
+  readonly findChatByIdEffect: (input: {
+    readonly chatId: string
+  }) => Effect.Effect<AgentChatLinkRecord | null, AgentsRepositoryError>
+  readonly findChatMessageByIdEffect: (input: {
+    readonly chatMessageId: string
+  }) => Effect.Effect<AgentChatMessageLinkRecord | null, AgentsRepositoryError>
+  readonly findChatStreamByIdEffect: (input: {
+    readonly chatStreamId: string
+  }) => Effect.Effect<AgentChatStreamLinkRecord | null, AgentsRepositoryError>
   readonly listAgentRunsEffect: (
     input: ListAgentRunsRecordInput
   ) => Effect.Effect<AgentRunRecord[], AgentsRepositoryError>

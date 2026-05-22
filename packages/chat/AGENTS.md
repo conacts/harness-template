@@ -1,6 +1,6 @@
 # Chat Package Rules
 
-`packages/chat` owns durable AI conversation primitives and the repo-local
+`packages/chat` owns durable AI chat primitives and the repo-local
 wrapper around Vercel Chat SDK runtime behavior.
 
 ## Do
@@ -33,7 +33,7 @@ wrapper around Vercel Chat SDK runtime behavior.
 - Do not store platform credentials or read raw provider env variables in this
   package shell.
 - Do not use Chat SDK state as the app's durable transcript ledger. The
-  database-backed conversation ledger lives in this package as a separate
+  database-backed chat ledger lives in this package as a separate
   service/repository surface.
 - Do not import raw `ai` or `@ai-sdk/*` modules outside `src/sdk/`. Agent
   runtime adapters translate transcripts into AI SDK v7 model messages.

@@ -6,12 +6,12 @@ export type CleanupTestDatabaseResourcesInput = {
   aiGenerationIds?: string[]
   auditEventIds?: string[]
   apiKeyIds?: string[]
-  conversationAttachmentIds?: string[]
-  conversationCitationIds?: string[]
-  conversationIds?: string[]
-  conversationMessageIds?: string[]
-  conversationParticipantIds?: string[]
-  conversationStreamIds?: string[]
+  chatAttachmentIds?: string[]
+  chatCitationIds?: string[]
+  chatIds?: string[]
+  chatMessageIds?: string[]
+  chatParticipantIds?: string[]
+  chatStreamIds?: string[]
   documentChunkIds?: string[]
   documentIds?: string[]
   documentParseRunIds?: string[]
@@ -30,12 +30,12 @@ export async function cleanupTestDatabaseResources(
   const auditEventIds = unique(input.auditEventIds)
   const aiGenerationIds = unique(input.aiGenerationIds)
   const apiKeyIds = unique(input.apiKeyIds)
-  const conversationAttachmentIds = unique(input.conversationAttachmentIds)
-  const conversationCitationIds = unique(input.conversationCitationIds)
-  const conversationIds = unique(input.conversationIds)
-  const conversationMessageIds = unique(input.conversationMessageIds)
-  const conversationParticipantIds = unique(input.conversationParticipantIds)
-  const conversationStreamIds = unique(input.conversationStreamIds)
+  const chatAttachmentIds = unique(input.chatAttachmentIds)
+  const chatCitationIds = unique(input.chatCitationIds)
+  const chatIds = unique(input.chatIds)
+  const chatMessageIds = unique(input.chatMessageIds)
+  const chatParticipantIds = unique(input.chatParticipantIds)
+  const chatStreamIds = unique(input.chatStreamIds)
   const documentChunkIds = unique(input.documentChunkIds)
   const documentIds = unique(input.documentIds)
   const documentParseRunIds = unique(input.documentParseRunIds)
@@ -79,92 +79,88 @@ export async function cleanupTestDatabaseResources(
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_attachment" where "id" = any($1::text[])',
-    conversationAttachmentIds
+    'delete from "chat_message_attachment" where "id" = any($1::text[])',
+    chatAttachmentIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_attachment" where "conversation_id" = any($1::text[])',
-    conversationIds
+    'delete from "chat_message_attachment" where "chat_id" = any($1::text[])',
+    chatIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_attachment" where "organization_id" = any($1::text[])',
+    'delete from "chat_message_attachment" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_citation" where "id" = any($1::text[])',
-    conversationCitationIds
+    'delete from "chat_message_citation" where "id" = any($1::text[])',
+    chatCitationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_citation" where "conversation_id" = any($1::text[])',
-    conversationIds
+    'delete from "chat_message_citation" where "chat_id" = any($1::text[])',
+    chatIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message_citation" where "organization_id" = any($1::text[])',
+    'delete from "chat_message_citation" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_stream" where "id" = any($1::text[])',
-    conversationStreamIds
+    'delete from "chat_stream" where "id" = any($1::text[])',
+    chatStreamIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_stream" where "conversation_id" = any($1::text[])',
-    conversationIds
+    'delete from "chat_stream" where "chat_id" = any($1::text[])',
+    chatIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_stream" where "organization_id" = any($1::text[])',
+    'delete from "chat_stream" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_participant" where "id" = any($1::text[])',
-    conversationParticipantIds
+    'delete from "chat_participant" where "id" = any($1::text[])',
+    chatParticipantIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_participant" where "conversation_id" = any($1::text[])',
-    conversationIds
+    'delete from "chat_participant" where "chat_id" = any($1::text[])',
+    chatIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_participant" where "organization_id" = any($1::text[])',
+    'delete from "chat_participant" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message" where "id" = any($1::text[])',
-    conversationMessageIds
+    'delete from "chat_message" where "id" = any($1::text[])',
+    chatMessageIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message" where "conversation_id" = any($1::text[])',
-    conversationIds
+    'delete from "chat_message" where "chat_id" = any($1::text[])',
+    chatIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation_message" where "organization_id" = any($1::text[])',
+    'delete from "chat_message" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(database, 'delete from "chat" where "id" = any($1::text[])', chatIds)
+  await deleteWhereAny(
+    database,
+    'delete from "chat" where "organization_id" = any($1::text[])',
     organizationIds
   )
   await deleteWhereAny(
     database,
-    'delete from "conversation" where "id" = any($1::text[])',
-    conversationIds
-  )
-  await deleteWhereAny(
-    database,
-    'delete from "conversation" where "organization_id" = any($1::text[])',
-    organizationIds
-  )
-  await deleteWhereAny(
-    database,
-    'delete from "conversation" where "owner_user_id" = any($1::text[])',
+    'delete from "chat" where "owner_user_id" = any($1::text[])',
     userIds
   )
   await deleteWhereAny(

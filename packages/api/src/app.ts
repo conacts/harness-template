@@ -13,10 +13,7 @@ import {
 import { validationErrorHook } from "./middleware/validation.js"
 import { createAgentRoutes, type AgentsApiService } from "./modules/agents/index.js"
 import { createAiRoutes, type AiApiService } from "./modules/ai/index.js"
-import {
-  createConversationRoutes,
-  type ConversationsApiService,
-} from "./modules/conversations/index.js"
+import { createChatRoutes, type ChatsApiService } from "./modules/chats/index.js"
 import {
   createCronRoutes,
   type CronService,
@@ -42,7 +39,7 @@ export type CreateApiAppOptions = {
   aiService?: AiApiService
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
-  conversationsService?: ConversationsApiService
+  chatsService?: ChatsApiService
   cronSecret?: string
   cronService?: CronService
   documentsService?: DocumentsApiService
@@ -136,8 +133,8 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   )
   app.route(
     "/chats",
-    createConversationRoutes({
-      service: options.conversationsService,
+    createChatRoutes({
+      service: options.chatsService,
       verifyApiKey,
     })
   )

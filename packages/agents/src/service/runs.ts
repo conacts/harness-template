@@ -13,7 +13,7 @@ import {
 } from "../audit/index.js"
 import { AgentsInputError, AgentsStateError } from "../errors.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
-import { resolveConversationLinkScopeEffect } from "./links.js"
+import { resolveChatLinkScopeEffect } from "./links.js"
 import {
   getNonTerminalRunRecordEffect,
   getOptionalProfileEffect,
@@ -75,7 +75,7 @@ export function createAgentRunOperations(
       )
     }
 
-    const linkScope = yield* resolveConversationLinkScopeEffect(repository, context, input)
+    const linkScope = yield* resolveChatLinkScopeEffect(repository, context, input)
     const modelProfile = input.modelProfile ?? profile?.defaultModelProfile ?? null
 
     if (!modelProfile) {
@@ -95,8 +95,8 @@ export function createAgentRunOperations(
       agentProfileId: profile?.id ?? null,
       allowedToolIdsJson: allowedToolIds,
       budgetJson: input.budgetJson ?? null,
-      conversationId: linkScope.conversationId,
-      conversationStreamId: input.conversationStreamId ?? null,
+      chatId: linkScope.chatId,
+      chatStreamId: input.chatStreamId ?? null,
       correlationId: input.correlationId ?? context.correlationId ?? null,
       id: dependencies.createRunId(),
       idempotencyKey: input.idempotencyKey ?? null,

@@ -44,9 +44,7 @@ export const assertWorkspaceInputMatchesContextEffect = Effect.fn(
   }
 })
 
-export const assertConversationLinkScopeEffect = Effect.fn(
-  "agents.service.assertConversationScope"
-)(function* (
+export const assertChatLinkScopeEffect = Effect.fn("agents.service.assertChatScope")(function* (
   context: AgentOrganizationContext,
   record: {
     readonly organizationId: string

@@ -18,7 +18,7 @@ export function buildToolExecutionContext(
   return {
     actor: buildToolActor(),
     agentRunId: null,
-    conversationId: null,
+    chatId: null,
     correlationId: "corr_tools_test",
     idempotencyKey: "idem_tools_test",
     messageId: null,

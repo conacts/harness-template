@@ -56,7 +56,7 @@ export class ChatInvalidStateError extends Schema.TaggedErrorClass<ChatInvalidSt
     expectedStatus: Schema.String,
     message: Schema.String,
     resourceId: Schema.String,
-    resourceType: Schema.Literals(["conversation", "conversation_stream"]),
+    resourceType: Schema.Literals(["chat", "chat_stream"]),
     transition: Schema.String,
   }
 ) {
@@ -64,7 +64,7 @@ export class ChatInvalidStateError extends Schema.TaggedErrorClass<ChatInvalidSt
     readonly currentStatus: string
     readonly expectedStatus: string
     readonly resourceId: string
-    readonly resourceType: "conversation" | "conversation_stream"
+    readonly resourceType: "chat" | "chat_stream"
     readonly transition: string
   }) {
     super({
@@ -79,12 +79,12 @@ export class ChatNotFoundError extends Schema.TaggedErrorClass<ChatNotFoundError
   {
     message: Schema.String,
     resourceId: Schema.String,
-    resourceType: Schema.Literals(["conversation", "conversation_message", "conversation_stream"]),
+    resourceType: Schema.Literals(["chat", "chat_message", "chat_stream"]),
   }
 ) {
   constructor(args: {
     readonly resourceId: string
-    readonly resourceType: "conversation" | "conversation_message" | "conversation_stream"
+    readonly resourceType: "chat" | "chat_message" | "chat_stream"
   }) {
     super({
       ...args,

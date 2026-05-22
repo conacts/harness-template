@@ -70,11 +70,11 @@ export const agentRunResponseSchema = z
     completedAt: z.iso.datetime().nullable().openapi({
       example: null,
     }),
-    conversationId: z.string().nullable().openapi({
-      example: "conv_123",
+    chatId: z.string().nullable().openapi({
+      example: "chat_123",
     }),
-    conversationStreamId: z.string().nullable().openapi({
-      example: "convstream_123",
+    chatStreamId: z.string().nullable().openapi({
+      example: "chatstream_123",
     }),
     correlationId: z.string().nullable().openapi({
       example: "corr_123",
@@ -125,7 +125,7 @@ export const agentRunResponseSchema = z
       example: "running",
     }),
     triggerMessageId: z.string().nullable().openapi({
-      example: "convmsg_123",
+      example: "chatmsg_123",
     }),
     updatedAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",
@@ -378,8 +378,8 @@ export const agentArtifactResponseSchema = z
     artifactType: z.string().openapi({
       example: "document_summary",
     }),
-    conversationMessageId: z.string().nullable().openapi({
-      example: "convmsg_123",
+    chatMessageId: z.string().nullable().openapi({
+      example: "chatmsg_123",
     }),
     createdAt: z.iso.datetime().openapi({
       example: "2026-05-21T00:00:00.000Z",

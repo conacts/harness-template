@@ -3,20 +3,20 @@ import type { Effect } from "effect"
 
 import type { ChatAuditContext } from "../audit/index.js"
 import type {
-  ConversationActor,
-  ConversationMessageAttachmentRecord,
-  ConversationMessageCitationRecord,
-  ConversationMessageRecord,
-  ConversationMessageRole,
-  ConversationMessageSource,
-  ConversationOrigin,
-  ConversationParticipantRecord,
-  ConversationParticipantType,
-  ConversationRecord,
-  ConversationStatus,
-  ConversationStreamRecord,
-  ConversationTranscript,
-  ConversationVisibility,
+  ChatActor,
+  ChatMessageAttachmentRecord,
+  ChatMessageCitationRecord,
+  ChatMessageRecord,
+  ChatMessageRole,
+  ChatMessageSource,
+  ChatOrigin,
+  ChatParticipantRecord,
+  ChatParticipantType,
+  ChatRecord,
+  ChatStatus,
+  ChatStreamRecord,
+  ChatTranscript,
+  ChatVisibility,
 } from "../chat.js"
 import type { ChatServiceError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
@@ -27,41 +27,41 @@ export type ChatHealth = {
 }
 
 export type ChatOrganizationContext = ChatAuditContext & {
-  readonly actor: ConversationActor
+  readonly actor: ChatActor
   readonly organizationId: string
   readonly workspaceId?: string | null
 }
 
-export type CreateChatConversationInput = {
-  readonly forkedFromConversationId?: string | null
-  readonly origin?: ConversationOrigin
+export type CreateChatChatInput = {
+  readonly forkedFromChatId?: string | null
+  readonly origin?: ChatOrigin
   readonly ownerUserId: string
   readonly title: string
-  readonly visibility?: ConversationVisibility
+  readonly visibility?: ChatVisibility
   readonly workspaceId?: string | null
 }
 
-export type ListChatConversationsInput = {
+export type ListChatChatsInput = {
   readonly limit?: number
   readonly ownerUserId?: string | null
-  readonly status?: ConversationStatus
-  readonly visibility?: ConversationVisibility
+  readonly status?: ChatStatus
+  readonly visibility?: ChatVisibility
   readonly workspaceId?: string | null
 }
 
-export type GetChatConversationInput = {
-  readonly conversationId: string
+export type GetChatChatInput = {
+  readonly chatId: string
 }
 
-export type ArchiveChatConversationInput = {
-  readonly conversationId: string
+export type ArchiveChatChatInput = {
+  readonly chatId: string
 }
 
 export type AddChatParticipantInput = {
   readonly agentProfileId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly displayName?: string | null
-  readonly participantType: ConversationParticipantType
+  readonly participantType: ChatParticipantType
   readonly userId?: string | null
   readonly workspaceId?: string | null
 }
@@ -69,17 +69,17 @@ export type AddChatParticipantInput = {
 export type PostChatMessageInput = {
   readonly agentRunId?: string | null
   readonly aiGenerationId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly metadata?: unknown
   readonly parts: unknown
-  readonly role: ConversationMessageRole
-  readonly source: ConversationMessageSource
+  readonly role: ChatMessageRole
+  readonly source: ChatMessageSource
   readonly workspaceId?: string | null
 }
 
 export type AttachChatMessageResourceInput = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly label?: string | null
   readonly metadata?: unknown
   readonly resourceId: string
@@ -89,8 +89,8 @@ export type AttachChatMessageResourceInput = {
 }
 
 export type RecordChatMessageCitationInput = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly documentChunkId?: string | null
   readonly documentId?: string | null
   readonly documentSourceSpanId?: string | null
@@ -105,91 +105,91 @@ export type RecordChatMessageCitationInput = {
 export type StartChatStreamInput = {
   readonly agentRunId?: string | null
   readonly aiGenerationId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly workspaceId?: string | null
 }
 
 export type CompleteChatStreamInput = {
-  readonly conversationId: string
+  readonly chatId: string
   readonly responseMessageId: string
   readonly streamId: string
 }
 
 export type FailChatStreamInput = {
-  readonly conversationId: string
+  readonly chatId: string
   readonly errorCode?: string | null
   readonly errorMessage: string
   readonly streamId: string
 }
 
 export type CancelChatStreamInput = {
-  readonly conversationId: string
+  readonly chatId: string
   readonly streamId: string
 }
 
 export type ChatServiceEffect<T> = Effect.Effect<T, ChatServiceError>
 
 export type ChatService = {
-  readonly addConversationParticipantEffect: (
+  readonly addChatParticipantEffect: (
     context: ChatOrganizationContext,
     input: AddChatParticipantInput
-  ) => ChatServiceEffect<ConversationParticipantRecord>
-  readonly archiveConversationEffect: (
+  ) => ChatServiceEffect<ChatParticipantRecord>
+  readonly archiveChatEffect: (
     context: ChatOrganizationContext,
-    input: ArchiveChatConversationInput
-  ) => ChatServiceEffect<ConversationRecord>
-  readonly attachConversationMessageResourceEffect: (
+    input: ArchiveChatChatInput
+  ) => ChatServiceEffect<ChatRecord>
+  readonly attachChatMessageResourceEffect: (
     context: ChatOrganizationContext,
     input: AttachChatMessageResourceInput
-  ) => ChatServiceEffect<ConversationMessageAttachmentRecord>
-  readonly cancelConversationStreamEffect: (
+  ) => ChatServiceEffect<ChatMessageAttachmentRecord>
+  readonly cancelChatStreamEffect: (
     context: ChatOrganizationContext,
     input: CancelChatStreamInput
-  ) => ChatServiceEffect<ConversationStreamRecord>
+  ) => ChatServiceEffect<ChatStreamRecord>
   readonly checkHealthEffect: () => ChatServiceEffect<ChatHealth>
-  readonly completeConversationStreamEffect: (
+  readonly completeChatStreamEffect: (
     context: ChatOrganizationContext,
     input: CompleteChatStreamInput
-  ) => ChatServiceEffect<ConversationStreamRecord>
-  readonly createConversationEffect: (
+  ) => ChatServiceEffect<ChatStreamRecord>
+  readonly createChatEffect: (
     context: ChatOrganizationContext,
-    input: CreateChatConversationInput
-  ) => ChatServiceEffect<ConversationRecord>
-  readonly failConversationStreamEffect: (
+    input: CreateChatChatInput
+  ) => ChatServiceEffect<ChatRecord>
+  readonly failChatStreamEffect: (
     context: ChatOrganizationContext,
     input: FailChatStreamInput
-  ) => ChatServiceEffect<ConversationStreamRecord>
-  readonly getConversationEffect: (
+  ) => ChatServiceEffect<ChatStreamRecord>
+  readonly getChatEffect: (
     context: ChatOrganizationContext,
-    input: GetChatConversationInput
-  ) => ChatServiceEffect<ConversationRecord>
-  readonly getConversationTranscriptEffect: (
+    input: GetChatChatInput
+  ) => ChatServiceEffect<ChatRecord>
+  readonly getChatTranscriptEffect: (
     context: ChatOrganizationContext,
-    input: GetChatConversationInput
-  ) => ChatServiceEffect<ConversationTranscript>
-  readonly listConversationsEffect: (
+    input: GetChatChatInput
+  ) => ChatServiceEffect<ChatTranscript>
+  readonly listChatsEffect: (
     context: ChatOrganizationContext,
-    input?: ListChatConversationsInput
-  ) => ChatServiceEffect<ConversationRecord[]>
-  readonly postConversationMessageEffect: (
+    input?: ListChatChatsInput
+  ) => ChatServiceEffect<ChatRecord[]>
+  readonly postChatMessageEffect: (
     context: ChatOrganizationContext,
     input: PostChatMessageInput
-  ) => ChatServiceEffect<ConversationMessageRecord>
-  readonly recordConversationMessageCitationEffect: (
+  ) => ChatServiceEffect<ChatMessageRecord>
+  readonly recordChatMessageCitationEffect: (
     context: ChatOrganizationContext,
     input: RecordChatMessageCitationInput
-  ) => ChatServiceEffect<ConversationMessageCitationRecord>
-  readonly startConversationStreamEffect: (
+  ) => ChatServiceEffect<ChatMessageCitationRecord>
+  readonly startChatStreamEffect: (
     context: ChatOrganizationContext,
     input: StartChatStreamInput
-  ) => ChatServiceEffect<ConversationStreamRecord>
+  ) => ChatServiceEffect<ChatStreamRecord>
 }
 
 export type CreateChatServiceOptions = {
   readonly audit?: AuditService
   readonly createAttachmentId?: () => string
   readonly createCitationId?: () => string
-  readonly createConversationId?: () => string
+  readonly createChatId?: () => string
   readonly createMessageId?: () => string
   readonly createParticipantId?: () => string
   readonly createStreamId?: () => string

@@ -1,257 +1,222 @@
 import { Effect } from "effect"
 
 import type { AgentOrganizationContext } from "../agents.js"
-import {
-  conversationMessageResourceType,
-  conversationResourceType,
-  conversationStreamResourceType,
-} from "../agents.js"
+import { chatMessageResourceType, chatResourceType, chatStreamResourceType } from "../agents.js"
 import {
   AgentsLinkMismatchError,
   AgentsNotFoundError,
   AgentsScopeMismatchError,
 } from "../errors.js"
 import type {
-  AgentConversationLinkRecord,
-  AgentConversationMessageLinkRecord,
-  AgentConversationStreamLinkRecord,
+  AgentChatLinkRecord,
+  AgentChatMessageLinkRecord,
+  AgentChatStreamLinkRecord,
   AgentsRepository,
 } from "../repository/index.js"
-import {
-  assertConversationLinkScopeEffect,
-  assertWorkspaceInputMatchesContextEffect,
-} from "./scope.js"
+import { assertChatLinkScopeEffect, assertWorkspaceInputMatchesContextEffect } from "./scope.js"
 
-export type ConversationScopeInput = {
-  readonly conversationId?: string | null
-  readonly conversationStreamId?: string | null
+export type ChatScopeInput = {
+  readonly chatId?: string | null
+  readonly chatStreamId?: string | null
   readonly triggerMessageId?: string | null
   readonly workspaceId?: string | null
 }
 
-type ConversationLinkScope = {
-  readonly conversationId: string | null
+type ChatLinkScope = {
+  readonly chatId: string | null
   readonly workspaceId: string | null
 }
 
-export const resolveConversationLinkScopeEffect = Effect.fn(
-  "agents.service.resolveConversationLinks"
-)(function* (
+export const resolveChatLinkScopeEffect = Effect.fn("agents.service.resolveChatLinks")(function* (
   repository: AgentsRepository,
   context: AgentOrganizationContext,
-  input: ConversationScopeInput
+  input: ChatScopeInput
 ) {
-  const conversationLink = yield* getOptionalConversationLinkEffect(
-    repository,
-    context,
-    input.conversationId ?? null
-  )
-  const messageLink = yield* getOptionalConversationMessageLinkEffect(
+  const chatLink = yield* getOptionalChatLinkEffect(repository, context, input.chatId ?? null)
+  const messageLink = yield* getOptionalChatMessageLinkEffect(
     repository,
     context,
     input.triggerMessageId ?? null
   )
-  const streamLink = yield* getOptionalConversationStreamLinkEffect(
+  const streamLink = yield* getOptionalChatStreamLinkEffect(
     repository,
     context,
-    input.conversationStreamId ?? null
+    input.chatStreamId ?? null
   )
-  const conversationId = yield* resolveConversationIdEffect({
-    conversationLink,
+  const chatId = yield* resolveChatIdEffect({
+    chatLink,
     messageLink,
     streamLink,
   })
   const workspaceId = yield* resolveWorkspaceIdEffect(context, input.workspaceId, [
-    conversationLink,
+    chatLink,
     messageLink,
     streamLink,
   ])
 
   return {
-    conversationId,
+    chatId,
     workspaceId,
-  } satisfies ConversationLinkScope
+  } satisfies ChatLinkScope
 })
 
-export const assertConversationMessageLinkEffect = Effect.fn("agents.service.assertMessageLink")(
-  function* (
-    repository: AgentsRepository,
-    context: AgentOrganizationContext,
-    conversationMessageId: string | null,
-    expectedConversationId: string | null
-  ) {
-    if (!conversationMessageId) {
-      return
-    }
+export const assertChatMessageLinkEffect = Effect.fn("agents.service.assertMessageLink")(function* (
+  repository: AgentsRepository,
+  context: AgentOrganizationContext,
+  chatMessageId: string | null,
+  expectedChatId: string | null
+) {
+  if (!chatMessageId) {
+    return
+  }
 
-    const message = yield* getOptionalConversationMessageLinkEffect(
-      repository,
-      context,
-      conversationMessageId
+  const message = yield* getOptionalChatMessageLinkEffect(repository, context, chatMessageId)
+
+  if (!message) {
+    return
+  }
+
+  if (expectedChatId && message.chatId !== expectedChatId) {
+    return yield* Effect.fail(
+      new AgentsLinkMismatchError({
+        leftResourceId: message.id,
+        leftResourceType: chatMessageResourceType,
+        rightResourceId: expectedChatId,
+        rightResourceType: chatResourceType,
+      })
     )
-
-    if (!message) {
-      return
-    }
-
-    if (expectedConversationId && message.conversationId !== expectedConversationId) {
-      return yield* Effect.fail(
-        new AgentsLinkMismatchError({
-          leftResourceId: message.id,
-          leftResourceType: conversationMessageResourceType,
-          rightResourceId: expectedConversationId,
-          rightResourceType: conversationResourceType,
-        })
-      )
-    }
   }
-)
+})
 
-const getOptionalConversationLinkEffect = Effect.fn("agents.service.getConversationLink")(
-  function* (
-    repository: AgentsRepository,
-    context: AgentOrganizationContext,
-    conversationId: string | null
-  ) {
-    if (!conversationId) {
-      return null
-    }
-
-    const link = yield* repository.findConversationByIdEffect({ conversationId })
-
-    if (!link) {
-      return yield* Effect.fail(
-        new AgentsNotFoundError({
-          resourceId: conversationId,
-          resourceType: conversationResourceType,
-        })
-      )
-    }
-
-    yield* assertConversationLinkScopeEffect(context, {
-      resourceId: link.id,
-      resourceType: conversationResourceType,
-      organizationId: link.organizationId,
-      workspaceId: link.workspaceId,
-    })
-
-    return link
+const getOptionalChatLinkEffect = Effect.fn("agents.service.getChatLink")(function* (
+  repository: AgentsRepository,
+  context: AgentOrganizationContext,
+  chatId: string | null
+) {
+  if (!chatId) {
+    return null
   }
-)
 
-const getOptionalConversationMessageLinkEffect = Effect.fn("agents.service.getMessageLink")(
-  function* (
-    repository: AgentsRepository,
-    context: AgentOrganizationContext,
-    conversationMessageId: string | null
-  ) {
-    if (!conversationMessageId) {
-      return null
-    }
+  const link = yield* repository.findChatByIdEffect({ chatId })
 
-    const link = yield* repository.findConversationMessageByIdEffect({ conversationMessageId })
-
-    if (!link) {
-      return yield* Effect.fail(
-        new AgentsNotFoundError({
-          resourceId: conversationMessageId,
-          resourceType: conversationMessageResourceType,
-        })
-      )
-    }
-
-    yield* assertConversationLinkScopeEffect(context, {
-      resourceId: link.id,
-      resourceType: conversationMessageResourceType,
-      organizationId: link.organizationId,
-      workspaceId: link.workspaceId,
-    })
-
-    return link
+  if (!link) {
+    return yield* Effect.fail(
+      new AgentsNotFoundError({
+        resourceId: chatId,
+        resourceType: chatResourceType,
+      })
+    )
   }
-)
 
-const getOptionalConversationStreamLinkEffect = Effect.fn("agents.service.getStreamLink")(
-  function* (
-    repository: AgentsRepository,
-    context: AgentOrganizationContext,
-    conversationStreamId: string | null
-  ) {
-    if (!conversationStreamId) {
-      return null
-    }
+  yield* assertChatLinkScopeEffect(context, {
+    resourceId: link.id,
+    resourceType: chatResourceType,
+    organizationId: link.organizationId,
+    workspaceId: link.workspaceId,
+  })
 
-    const link = yield* repository.findConversationStreamByIdEffect({ conversationStreamId })
+  return link
+})
 
-    if (!link) {
-      return yield* Effect.fail(
-        new AgentsNotFoundError({
-          resourceId: conversationStreamId,
-          resourceType: conversationStreamResourceType,
-        })
-      )
-    }
-
-    yield* assertConversationLinkScopeEffect(context, {
-      resourceId: link.id,
-      resourceType: conversationStreamResourceType,
-      organizationId: link.organizationId,
-      workspaceId: link.workspaceId,
-    })
-
-    return link
+const getOptionalChatMessageLinkEffect = Effect.fn("agents.service.getMessageLink")(function* (
+  repository: AgentsRepository,
+  context: AgentOrganizationContext,
+  chatMessageId: string | null
+) {
+  if (!chatMessageId) {
+    return null
   }
-)
 
-const resolveConversationIdEffect = Effect.fn("agents.service.resolveConversationId")(
-  function* (input: {
-    readonly conversationLink: AgentConversationLinkRecord | null
-    readonly messageLink: AgentConversationMessageLinkRecord | null
-    readonly streamLink: AgentConversationStreamLinkRecord | null
-  }) {
-    const conversationId =
-      input.conversationLink?.id ??
-      input.messageLink?.conversationId ??
-      input.streamLink?.conversationId ??
-      null
+  const link = yield* repository.findChatMessageByIdEffect({ chatMessageId })
 
-    if (
-      conversationId &&
-      input.messageLink &&
-      input.messageLink.conversationId !== conversationId
-    ) {
-      return yield* Effect.fail(
-        new AgentsLinkMismatchError({
-          leftResourceId: input.messageLink.id,
-          leftResourceType: conversationMessageResourceType,
-          rightResourceId: conversationId,
-          rightResourceType: conversationResourceType,
-        })
-      )
-    }
-
-    if (conversationId && input.streamLink && input.streamLink.conversationId !== conversationId) {
-      return yield* Effect.fail(
-        new AgentsLinkMismatchError({
-          leftResourceId: input.streamLink.id,
-          leftResourceType: conversationStreamResourceType,
-          rightResourceId: conversationId,
-          rightResourceType: conversationResourceType,
-        })
-      )
-    }
-
-    return conversationId
+  if (!link) {
+    return yield* Effect.fail(
+      new AgentsNotFoundError({
+        resourceId: chatMessageId,
+        resourceType: chatMessageResourceType,
+      })
+    )
   }
-)
+
+  yield* assertChatLinkScopeEffect(context, {
+    resourceId: link.id,
+    resourceType: chatMessageResourceType,
+    organizationId: link.organizationId,
+    workspaceId: link.workspaceId,
+  })
+
+  return link
+})
+
+const getOptionalChatStreamLinkEffect = Effect.fn("agents.service.getStreamLink")(function* (
+  repository: AgentsRepository,
+  context: AgentOrganizationContext,
+  chatStreamId: string | null
+) {
+  if (!chatStreamId) {
+    return null
+  }
+
+  const link = yield* repository.findChatStreamByIdEffect({ chatStreamId })
+
+  if (!link) {
+    return yield* Effect.fail(
+      new AgentsNotFoundError({
+        resourceId: chatStreamId,
+        resourceType: chatStreamResourceType,
+      })
+    )
+  }
+
+  yield* assertChatLinkScopeEffect(context, {
+    resourceId: link.id,
+    resourceType: chatStreamResourceType,
+    organizationId: link.organizationId,
+    workspaceId: link.workspaceId,
+  })
+
+  return link
+})
+
+const resolveChatIdEffect = Effect.fn("agents.service.resolveChatId")(function* (input: {
+  readonly chatLink: AgentChatLinkRecord | null
+  readonly messageLink: AgentChatMessageLinkRecord | null
+  readonly streamLink: AgentChatStreamLinkRecord | null
+}) {
+  const chatId = input.chatLink?.id ?? input.messageLink?.chatId ?? input.streamLink?.chatId ?? null
+
+  if (chatId && input.messageLink && input.messageLink.chatId !== chatId) {
+    return yield* Effect.fail(
+      new AgentsLinkMismatchError({
+        leftResourceId: input.messageLink.id,
+        leftResourceType: chatMessageResourceType,
+        rightResourceId: chatId,
+        rightResourceType: chatResourceType,
+      })
+    )
+  }
+
+  if (chatId && input.streamLink && input.streamLink.chatId !== chatId) {
+    return yield* Effect.fail(
+      new AgentsLinkMismatchError({
+        leftResourceId: input.streamLink.id,
+        leftResourceType: chatStreamResourceType,
+        rightResourceId: chatId,
+        rightResourceType: chatResourceType,
+      })
+    )
+  }
+
+  return chatId
+})
 
 const resolveWorkspaceIdEffect = Effect.fn("agents.service.resolveWorkspaceId")(function* (
   context: AgentOrganizationContext,
   inputWorkspaceId: string | null | undefined,
   links: readonly (
-    | AgentConversationLinkRecord
-    | AgentConversationMessageLinkRecord
-    | AgentConversationStreamLinkRecord
+    | AgentChatLinkRecord
+    | AgentChatMessageLinkRecord
+    | AgentChatStreamLinkRecord
     | null
   )[]
 ) {
@@ -268,7 +233,7 @@ const resolveWorkspaceIdEffect = Effect.fn("agents.service.resolveWorkspaceId")(
           expectedOrganizationId: context.organizationId,
           expectedWorkspaceId: workspaceId,
           resourceId: link.id,
-          resourceType: conversationResourceType,
+          resourceType: chatResourceType,
         })
       )
     }

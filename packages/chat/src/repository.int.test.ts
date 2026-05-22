@@ -11,7 +11,7 @@ type DbClientModule = typeof import("@repo/db/client")
 let dbClient: DbClientModule
 let repository: ChatRepository
 
-const createdConversationIds: string[] = []
+const createdChatIds: string[] = []
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
 
@@ -25,18 +25,18 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await cleanupTestDatabaseResources(dbClient.pool, {
-    conversationIds: createdConversationIds,
+    chatIds: createdChatIds,
     organizationIds: createdOrganizationIds,
     userIds: createdUserIds,
   })
 
-  createdConversationIds.length = 0
+  createdChatIds.length = 0
   createdOrganizationIds.length = 0
   createdUserIds.length = 0
 })
 
 describe("Drizzle chat repository", () => {
-  it("persists conversation ledgers while enforcing organization scoping", async () => {
+  it("persists chat ledgers while enforcing organization scoping", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const firstCreatedAt = new Date("2026-01-01T00:00:00.000Z")
     const secondCreatedAt = new Date("2026-01-01T00:00:01.000Z")
@@ -63,54 +63,54 @@ describe("Drizzle chat repository", () => {
     await dbClient.db.insert(user).values([primaryUser, otherUser])
     await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
 
-    const primaryConversation = await Effect.runPromise(
-      repository.createConversationEffect({
+    const primaryChat = await Effect.runPromise(
+      repository.createChatEffect({
         createdAt: firstCreatedAt,
         createdByActor: {
           id: primaryUser.id,
           type: "user",
         },
-        id: `conv_repo_${runId}_primary`,
+        id: `chat_repo_${runId}_primary`,
         organizationId: primaryOrganization.id,
         ownerUserId: primaryUser.id,
         title: "Evidence review",
         visibility: "organization",
       })
     )
-    const otherConversation = await Effect.runPromise(
-      repository.createConversationEffect({
+    const otherChat = await Effect.runPromise(
+      repository.createChatEffect({
         createdAt: firstCreatedAt,
         createdByActor: {
           id: otherUser.id,
           type: "user",
         },
-        id: `conv_repo_${runId}_other`,
+        id: `chat_repo_${runId}_other`,
         organizationId: otherOrganization.id,
         ownerUserId: otherUser.id,
         title: "Other evidence review",
       })
     )
 
-    createdConversationIds.push(primaryConversation.id, otherConversation.id)
+    createdChatIds.push(primaryChat.id, otherChat.id)
 
     const participant = await Effect.runPromise(
-      repository.addConversationParticipantEffect({
-        conversationId: primaryConversation.id,
-        id: `convpart_repo_${runId}`,
+      repository.addChatParticipantEffect({
+        chatId: primaryChat.id,
+        id: `chatpart_repo_${runId}`,
         organizationId: primaryOrganization.id,
         participantType: "user",
         userId: primaryUser.id,
       })
     )
     const userMessage = await Effect.runPromise(
-      repository.postConversationMessageEffect({
-        conversationId: primaryConversation.id,
+      repository.postChatMessageEffect({
+        chatId: primaryChat.id,
         createdAt: firstCreatedAt,
         createdByActor: {
           id: primaryUser.id,
           type: "user",
         },
-        id: `convmsg_repo_${runId}_user`,
+        id: `chatmsg_repo_${runId}_user`,
         organizationId: primaryOrganization.id,
         parts: [{ text: "Summarize this evidence.", type: "text" }],
         role: "user",
@@ -118,23 +118,23 @@ describe("Drizzle chat repository", () => {
       })
     )
     const stream = await Effect.runPromise(
-      repository.startConversationStreamEffect({
-        conversationId: primaryConversation.id,
-        id: `convstream_repo_${runId}`,
+      repository.startChatStreamEffect({
+        chatId: primaryChat.id,
+        id: `chatstream_repo_${runId}`,
         organizationId: primaryOrganization.id,
         startedAt: firstCreatedAt,
       })
     )
     const assistantMessage = await Effect.runPromise(
-      repository.postConversationMessageEffect({
-        conversationId: primaryConversation.id,
+      repository.postChatMessageEffect({
+        chatId: primaryChat.id,
         createdAt: secondCreatedAt,
         createdByActor: {
           id: "agent_1",
           type: "agent",
         },
         agentRunId: "agent_run_1",
-        id: `convmsg_repo_${runId}_assistant`,
+        id: `chatmsg_repo_${runId}_assistant`,
         metadata: {
           confidence: 0.9,
         },
@@ -145,9 +145,9 @@ describe("Drizzle chat repository", () => {
       })
     )
     const completedStream = await Effect.runPromise(
-      repository.completeConversationStreamEffect({
+      repository.completeChatStreamEffect({
         completedAt: secondCreatedAt,
-        conversationId: primaryConversation.id,
+        chatId: primaryChat.id,
         organizationId: primaryOrganization.id,
         responseMessageId: assistantMessage.id,
         streamId: stream.id,
@@ -155,10 +155,10 @@ describe("Drizzle chat repository", () => {
     )
 
     await Effect.runPromise(
-      repository.attachConversationMessageResourceEffect({
-        conversationId: primaryConversation.id,
-        conversationMessageId: userMessage.id,
-        id: `convatt_repo_${runId}`,
+      repository.attachChatMessageResourceEffect({
+        chatId: primaryChat.id,
+        chatMessageId: userMessage.id,
+        id: `chatatt_repo_${runId}`,
         label: "Policy",
         organizationId: primaryOrganization.id,
         resourceId: "doc_1",
@@ -166,10 +166,10 @@ describe("Drizzle chat repository", () => {
       })
     )
     await Effect.runPromise(
-      repository.recordConversationMessageCitationEffect({
-        conversationId: primaryConversation.id,
-        conversationMessageId: assistantMessage.id,
-        id: `convcite_repo_${runId}`,
+      repository.recordChatMessageCitationEffect({
+        chatId: primaryChat.id,
+        chatMessageId: assistantMessage.id,
+        id: `chatcite_repo_${runId}`,
         organizationId: primaryOrganization.id,
         partIndex: 0,
         quoteHash: "sha256:quote",
@@ -179,58 +179,56 @@ describe("Drizzle chat repository", () => {
     )
 
     const wrongOrganizationFetch = await Effect.runPromise(
-      repository.getConversationEffect({
-        conversationId: primaryConversation.id,
+      repository.getChatEffect({
+        chatId: primaryChat.id,
         organizationId: otherOrganization.id,
       })
     )
-    const visibleConversations = await Effect.runPromise(
-      repository.listConversationsEffect({
+    const visibleChats = await Effect.runPromise(
+      repository.listChatsEffect({
         limit: 10,
         organizationId: primaryOrganization.id,
         ownerUserId: primaryUser.id,
       })
     )
     const fetchedUserMessage = await Effect.runPromise(
-      repository.getConversationMessageEffect({
-        conversationId: primaryConversation.id,
-        conversationMessageId: userMessage.id,
+      repository.getChatMessageEffect({
+        chatId: primaryChat.id,
+        chatMessageId: userMessage.id,
         organizationId: primaryOrganization.id,
       })
     )
     const transcript = await Effect.runPromise(
-      repository.getConversationTranscriptEffect({
-        conversationId: primaryConversation.id,
+      repository.getChatTranscriptEffect({
+        chatId: primaryChat.id,
         organizationId: primaryOrganization.id,
       })
     )
     const archived = await Effect.runPromise(
-      repository.archiveConversationEffect({
+      repository.archiveChatEffect({
         archivedAt: secondCreatedAt,
-        conversationId: primaryConversation.id,
+        chatId: primaryChat.id,
         organizationId: primaryOrganization.id,
       })
     )
 
     expect(wrongOrganizationFetch).toBeNull()
-    expect(visibleConversations.map((record) => record.id)).toEqual([primaryConversation.id])
+    expect(visibleChats.map((record) => record.id)).toEqual([primaryChat.id])
     expect(archived?.status).toBe("archived")
     expect(archived?.updatedAt).toBeInstanceOf(Date)
-    expect(archived?.updatedAt.getTime()).toBeGreaterThanOrEqual(
-      primaryConversation.updatedAt.getTime()
-    )
+    expect(archived?.updatedAt.getTime()).toBeGreaterThanOrEqual(primaryChat.updatedAt.getTime())
     expect(fetchedUserMessage?.id).toBe(userMessage.id)
     expect(completedStream?.status).toBe("completed")
     expect(completedStream?.responseMessageId).toBe(assistantMessage.id)
     expect(completedStream?.updatedAt).toBeInstanceOf(Date)
     expect(completedStream?.updatedAt.getTime()).toBeGreaterThanOrEqual(stream.updatedAt.getTime())
-    expect(transcript?.conversation.id).toBe(primaryConversation.id)
+    expect(transcript?.chat.id).toBe(primaryChat.id)
     expect(transcript?.participants.map((record) => record.id)).toEqual([participant.id])
     expect(transcript?.messages.map((record) => record.id)).toEqual([
       userMessage.id,
       assistantMessage.id,
     ])
-    expect(transcript?.attachments.map((record) => record.id)).toEqual([`convatt_repo_${runId}`])
-    expect(transcript?.citations.map((record) => record.id)).toEqual([`convcite_repo_${runId}`])
+    expect(transcript?.attachments.map((record) => record.id)).toEqual([`chatatt_repo_${runId}`])
+    expect(transcript?.citations.map((record) => record.id)).toEqual([`chatcite_repo_${runId}`])
   })
 })

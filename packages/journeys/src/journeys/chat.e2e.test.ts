@@ -2,23 +2,23 @@ import { Effect } from "effect"
 
 import { createChatTranscriptFlow, expectAuditActionsFlow } from "../flows/index.js"
 import { runJourneyStepEffect } from "../flows/effect.js"
-import { archiveConversationStep, listConversationsStep } from "../steps/index.js"
+import { archiveChatStep, listChatsStep } from "../steps/index.js"
 import { describe, expect, test } from "../test.js"
 
 describe("chat API journey", () => {
-  test("records a conversation transcript with AI response lifecycle and audit events", async ({
+  test("records a chat transcript with AI response lifecycle and audit events", async ({
     scenario,
   }) => {
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         const transcript = yield* createChatTranscriptFlow({ scenario })
-        const archived = yield* runJourneyStepEffect("archive conversation", () =>
-          archiveConversationStep(scenario.api, {
-            conversationId: transcript.conversation.id,
+        const archived = yield* runJourneyStepEffect("archive chat", () =>
+          archiveChatStep(scenario.api, {
+            chatId: transcript.chat.id,
           })
         )
-        const listedArchived = yield* runJourneyStepEffect("list archived conversations", () =>
-          listConversationsStep(scenario.api, {
+        const listedArchived = yield* runJourneyStepEffect("list archived chats", () =>
+          listChatsStep(scenario.api, {
             status: "archived",
             workspaceId: scenario.workspaceId,
           })
@@ -27,15 +27,15 @@ describe("chat API journey", () => {
           expectedActions: [
             "ai.generation.completed",
             "ai.generation.started",
-            "conversation.archived",
-            "conversation.citation.recorded",
-            "conversation.created",
-            "conversation.message.posted",
-            "conversation.participant.added",
-            "conversation.stream.canceled",
-            "conversation.stream.completed",
-            "conversation.stream.failed",
-            "conversation.stream.started",
+            "chat.archived",
+            "chat.citation.recorded",
+            "chat.created",
+            "chat.message.posted",
+            "chat.participant.added",
+            "chat.stream.canceled",
+            "chat.stream.completed",
+            "chat.stream.failed",
+            "chat.stream.started",
             "workspace.created",
           ],
           organizationId: scenario.organizationId,
@@ -51,9 +51,9 @@ describe("chat API journey", () => {
     )
 
     await expect(
-      scenario.api.postConversationMessage(
+      scenario.api.postChatMessage(
         {
-          conversationId: result.conversation.id,
+          chatId: result.chat.id,
         },
         {
           parts: [
@@ -73,20 +73,18 @@ describe("chat API journey", () => {
       },
     })
 
-    expect(result.conversation.organizationId).toBe(scenario.organizationId)
-    expect(result.conversation.workspaceId).toBe(scenario.workspaceId)
-    expect(result.listedActive.conversations.map((record) => record.id)).toContain(
-      result.conversation.id
-    )
-    expect(result.fetched.id).toBe(result.conversation.id)
+    expect(result.chat.organizationId).toBe(scenario.organizationId)
+    expect(result.chat.workspaceId).toBe(scenario.workspaceId)
+    expect(result.listedActive.chats.map((record) => record.id)).toContain(result.chat.id)
+    expect(result.fetched.id).toBe(result.chat.id)
     expect(result.participant.userId).toBe(scenario.userId)
     expect(result.userMessage.partTypes).toEqual(["text"])
-    expect(result.attachment.conversationMessageId).toBe(result.userMessage.id)
+    expect(result.attachment.chatMessageId).toBe(result.userMessage.id)
     expect(result.aiGeneration.status).toBe("completed")
     expect(result.aiGeneration.text).toContain("Fake AI response")
     expect(result.streamToComplete.status).toBe("streaming")
     expect(result.assistantMessage.aiGenerationId).toBe(result.aiGeneration.generationId)
-    expect(result.citation.conversationMessageId).toBe(result.assistantMessage.id)
+    expect(result.citation.chatMessageId).toBe(result.assistantMessage.id)
     expect(result.completedStream.status).toBe("completed")
     expect(result.completedStream.responseMessageId).toBe(result.assistantMessage.id)
     expect(result.failedStream.status).toBe("failed")
@@ -97,22 +95,20 @@ describe("chat API journey", () => {
       result.assistantMessage.id,
     ])
     expect(result.archived.status).toBe("archived")
-    expect(result.listedArchived.conversations.map((record) => record.id)).toContain(
-      result.conversation.id
-    )
+    expect(result.listedArchived.chats.map((record) => record.id)).toContain(result.chat.id)
     expect(result.auditActions).toEqual(
       expect.arrayContaining([
         "ai.generation.completed",
         "ai.generation.started",
-        "conversation.archived",
-        "conversation.citation.recorded",
-        "conversation.created",
-        "conversation.message.posted",
-        "conversation.participant.added",
-        "conversation.stream.canceled",
-        "conversation.stream.completed",
-        "conversation.stream.failed",
-        "conversation.stream.started",
+        "chat.archived",
+        "chat.citation.recorded",
+        "chat.created",
+        "chat.message.posted",
+        "chat.participant.added",
+        "chat.stream.canceled",
+        "chat.stream.completed",
+        "chat.stream.failed",
+        "chat.stream.started",
         "workspace.created",
       ])
     )

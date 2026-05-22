@@ -15,9 +15,9 @@ export const agentRunStepResourceType = "agent_run_step"
 export const agentToolInvocationResourceType = "agent_tool_invocation"
 export const agentApprovalRequestResourceType = "agent_approval_request"
 export const agentArtifactResourceType = "agent_artifact"
-export const conversationResourceType = "conversation"
-export const conversationMessageResourceType = "conversation_message"
-export const conversationStreamResourceType = "conversation_stream"
+export const chatResourceType = "chat"
+export const chatMessageResourceType = "chat_message"
+export const chatStreamResourceType = "chat_stream"
 
 export const agentProfileStatuses = ["active", "archived"] as const
 export const agentRunStatuses = [

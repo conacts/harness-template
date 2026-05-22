@@ -13,13 +13,13 @@ import {
 import { aiGeneration } from "./ai-generations.js"
 import { auditEvent } from "./audit-events.js"
 import {
-  conversation,
-  conversationMessage,
-  conversationMessageAttachment,
-  conversationMessageCitation,
-  conversationParticipant,
-  conversationStream,
-} from "./conversations.js"
+  chat,
+  chatMessage,
+  chatMessageAttachment,
+  chatMessageCitation,
+  chatParticipant,
+  chatStream,
+} from "./chats.js"
 import {
   document,
   documentChunk,
@@ -39,8 +39,8 @@ export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
   agentApprovalsResolved: many(agentApprovalRequest),
   aiGenerationsCreated: many(aiGeneration),
-  conversationsOwned: many(conversation),
-  conversationParticipants: many(conversationParticipant),
+  chatsOwned: many(chat),
+  chatParticipants: many(chatParticipant),
   invitationsSent: many(invitation),
   members: many(member),
   sessions: many(session),
@@ -79,12 +79,12 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   agentToolInvocations: many(agentToolInvocation),
   aiGenerations: many(aiGeneration),
   auditEvents: many(auditEvent),
-  conversationMessageAttachments: many(conversationMessageAttachment),
-  conversationMessageCitations: many(conversationMessageCitation),
-  conversationMessages: many(conversationMessage),
-  conversationParticipants: many(conversationParticipant),
-  conversationStreams: many(conversationStream),
-  conversations: many(conversation),
+  chatMessageAttachments: many(chatMessageAttachment),
+  chatMessageCitations: many(chatMessageCitation),
+  chatMessages: many(chatMessage),
+  chatParticipants: many(chatParticipant),
+  chatStreams: many(chatStream),
+  chats: many(chat),
   documentChunks: many(documentChunk),
   documentParseRuns: many(documentParseRun),
   documentSourceSpans: many(documentSourceSpan),
@@ -127,12 +127,12 @@ export const workspaceRelations = relations(workspace, ({ many, one }) => ({
   agentRunSteps: many(agentRunStep),
   agentToolInvocations: many(agentToolInvocation),
   aiGenerations: many(aiGeneration),
-  conversationMessageAttachments: many(conversationMessageAttachment),
-  conversationMessageCitations: many(conversationMessageCitation),
-  conversationMessages: many(conversationMessage),
-  conversationParticipants: many(conversationParticipant),
-  conversationStreams: many(conversationStream),
-  conversations: many(conversation),
+  chatMessageAttachments: many(chatMessageAttachment),
+  chatMessageCitations: many(chatMessageCitation),
+  chatMessages: many(chatMessage),
+  chatParticipants: many(chatParticipant),
+  chatStreams: many(chatStream),
+  chats: many(chat),
   organization: one(organization, {
     fields: [workspace.organizationId],
     references: [organization.id],
@@ -142,8 +142,8 @@ export const workspaceRelations = relations(workspace, ({ many, one }) => ({
 export const aiGenerationRelations = relations(aiGeneration, ({ many, one }) => ({
   agentRunSteps: many(agentRunStep),
   agentToolInvocations: many(agentToolInvocation),
-  conversationMessages: many(conversationMessage),
-  conversationStreams: many(conversationStream),
+  chatMessages: many(chatMessage),
+  chatStreams: many(chatStream),
   createdByUser: one(user, {
     fields: [aiGeneration.createdByUserId],
     references: [user.id],
@@ -161,7 +161,7 @@ export const aiGenerationRelations = relations(aiGeneration, ({ many, one }) => 
 export const documentRelations = relations(document, ({ many, one }) => ({
   agentArtifacts: many(agentArtifact),
   chunks: many(documentChunk),
-  conversationMessageCitations: many(conversationMessageCitation),
+  chatMessageCitations: many(chatMessageCitation),
   createdByUser: one(user, {
     fields: [document.createdByUserId],
     references: [user.id],
@@ -210,7 +210,7 @@ export const documentParseRunRelations = relations(documentParseRun, ({ many, on
 }))
 
 export const documentChunkRelations = relations(documentChunk, ({ many, one }) => ({
-  conversationMessageCitations: many(conversationMessageCitation),
+  chatMessageCitations: many(chatMessageCitation),
   document: one(document, {
     fields: [documentChunk.documentId],
     references: [document.id],
@@ -231,7 +231,7 @@ export const documentChunkRelations = relations(documentChunk, ({ many, one }) =
 }))
 
 export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many, one }) => ({
-  conversationMessageCitations: many(conversationMessageCitation),
+  chatMessageCitations: many(chatMessageCitation),
   document: one(document, {
     fields: [documentSourceSpan.documentId],
     references: [document.id],
@@ -252,7 +252,7 @@ export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many
 
 export const storageObjectRelations = relations(storageObject, ({ many, one }) => ({
   agentArtifacts: many(agentArtifact),
-  conversationMessageAttachments: many(conversationMessageAttachment),
+  chatMessageAttachments: many(chatMessageAttachment),
   createdByUser: one(user, {
     fields: [storageObject.createdByUserId],
     references: [user.id],
@@ -270,158 +270,152 @@ export const auditEventRelations = relations(auditEvent, ({ one }) => ({
   }),
 }))
 
-export const conversationRelations = relations(conversation, ({ many, one }) => ({
+export const chatRelations = relations(chat, ({ many, one }) => ({
   agentRuns: many(agentRun),
-  attachments: many(conversationMessageAttachment),
-  citations: many(conversationMessageCitation),
-  forkedFromConversation: one(conversation, {
-    fields: [conversation.forkedFromConversationId],
-    references: [conversation.id],
-    relationName: "conversation_forks",
+  attachments: many(chatMessageAttachment),
+  citations: many(chatMessageCitation),
+  forkedFromChat: one(chat, {
+    fields: [chat.forkedFromChatId],
+    references: [chat.id],
+    relationName: "chat_forks",
   }),
-  forks: many(conversation, {
-    relationName: "conversation_forks",
+  forks: many(chat, {
+    relationName: "chat_forks",
   }),
-  messages: many(conversationMessage),
+  messages: many(chatMessage),
   organization: one(organization, {
-    fields: [conversation.organizationId],
+    fields: [chat.organizationId],
     references: [organization.id],
   }),
   ownerUser: one(user, {
-    fields: [conversation.ownerUserId],
+    fields: [chat.ownerUserId],
     references: [user.id],
   }),
-  participants: many(conversationParticipant),
-  streams: many(conversationStream),
+  participants: many(chatParticipant),
+  streams: many(chatStream),
   workspace: one(workspace, {
-    fields: [conversation.workspaceId],
+    fields: [chat.workspaceId],
     references: [workspace.id],
   }),
 }))
 
-export const conversationParticipantRelations = relations(conversationParticipant, ({ one }) => ({
-  conversation: one(conversation, {
-    fields: [conversationParticipant.conversationId],
-    references: [conversation.id],
+export const chatParticipantRelations = relations(chatParticipant, ({ one }) => ({
+  chat: one(chat, {
+    fields: [chatParticipant.chatId],
+    references: [chat.id],
   }),
   organization: one(organization, {
-    fields: [conversationParticipant.organizationId],
+    fields: [chatParticipant.organizationId],
     references: [organization.id],
   }),
   user: one(user, {
-    fields: [conversationParticipant.userId],
+    fields: [chatParticipant.userId],
     references: [user.id],
   }),
   workspace: one(workspace, {
-    fields: [conversationParticipant.workspaceId],
+    fields: [chatParticipant.workspaceId],
     references: [workspace.id],
   }),
 }))
 
-export const conversationMessageRelations = relations(conversationMessage, ({ many, one }) => ({
+export const chatMessageRelations = relations(chatMessage, ({ many, one }) => ({
   agentArtifacts: many(agentArtifact),
   triggeredAgentRuns: many(agentRun),
   aiGeneration: one(aiGeneration, {
-    fields: [conversationMessage.aiGenerationId],
+    fields: [chatMessage.aiGenerationId],
     references: [aiGeneration.id],
   }),
-  attachments: many(conversationMessageAttachment),
-  citations: many(conversationMessageCitation),
-  conversation: one(conversation, {
-    fields: [conversationMessage.conversationId],
-    references: [conversation.id],
+  attachments: many(chatMessageAttachment),
+  citations: many(chatMessageCitation),
+  chat: one(chat, {
+    fields: [chatMessage.chatId],
+    references: [chat.id],
   }),
   organization: one(organization, {
-    fields: [conversationMessage.organizationId],
+    fields: [chatMessage.organizationId],
     references: [organization.id],
   }),
-  responseStreams: many(conversationStream),
+  responseStreams: many(chatStream),
   workspace: one(workspace, {
-    fields: [conversationMessage.workspaceId],
+    fields: [chatMessage.workspaceId],
     references: [workspace.id],
   }),
 }))
 
-export const conversationMessageAttachmentRelations = relations(
-  conversationMessageAttachment,
-  ({ one }) => ({
-    conversation: one(conversation, {
-      fields: [conversationMessageAttachment.conversationId],
-      references: [conversation.id],
-    }),
-    message: one(conversationMessage, {
-      fields: [conversationMessageAttachment.conversationMessageId],
-      references: [conversationMessage.id],
-    }),
-    organization: one(organization, {
-      fields: [conversationMessageAttachment.organizationId],
-      references: [organization.id],
-    }),
-    storageObject: one(storageObject, {
-      fields: [conversationMessageAttachment.storageObjectId],
-      references: [storageObject.id],
-    }),
-    workspace: one(workspace, {
-      fields: [conversationMessageAttachment.workspaceId],
-      references: [workspace.id],
-    }),
-  })
-)
-
-export const conversationMessageCitationRelations = relations(
-  conversationMessageCitation,
-  ({ one }) => ({
-    conversation: one(conversation, {
-      fields: [conversationMessageCitation.conversationId],
-      references: [conversation.id],
-    }),
-    document: one(document, {
-      fields: [conversationMessageCitation.documentId],
-      references: [document.id],
-    }),
-    documentChunk: one(documentChunk, {
-      fields: [conversationMessageCitation.documentChunkId],
-      references: [documentChunk.id],
-    }),
-    documentSourceSpan: one(documentSourceSpan, {
-      fields: [conversationMessageCitation.documentSourceSpanId],
-      references: [documentSourceSpan.id],
-    }),
-    message: one(conversationMessage, {
-      fields: [conversationMessageCitation.conversationMessageId],
-      references: [conversationMessage.id],
-    }),
-    organization: one(organization, {
-      fields: [conversationMessageCitation.organizationId],
-      references: [organization.id],
-    }),
-    workspace: one(workspace, {
-      fields: [conversationMessageCitation.workspaceId],
-      references: [workspace.id],
-    }),
-  })
-)
-
-export const conversationStreamRelations = relations(conversationStream, ({ many, one }) => ({
-  agentRuns: many(agentRun),
-  aiGeneration: one(aiGeneration, {
-    fields: [conversationStream.aiGenerationId],
-    references: [aiGeneration.id],
+export const chatMessageAttachmentRelations = relations(chatMessageAttachment, ({ one }) => ({
+  chat: one(chat, {
+    fields: [chatMessageAttachment.chatId],
+    references: [chat.id],
   }),
-  conversation: one(conversation, {
-    fields: [conversationStream.conversationId],
-    references: [conversation.id],
+  message: one(chatMessage, {
+    fields: [chatMessageAttachment.chatMessageId],
+    references: [chatMessage.id],
   }),
   organization: one(organization, {
-    fields: [conversationStream.organizationId],
+    fields: [chatMessageAttachment.organizationId],
     references: [organization.id],
   }),
-  responseMessage: one(conversationMessage, {
-    fields: [conversationStream.responseMessageId],
-    references: [conversationMessage.id],
+  storageObject: one(storageObject, {
+    fields: [chatMessageAttachment.storageObjectId],
+    references: [storageObject.id],
   }),
   workspace: one(workspace, {
-    fields: [conversationStream.workspaceId],
+    fields: [chatMessageAttachment.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const chatMessageCitationRelations = relations(chatMessageCitation, ({ one }) => ({
+  chat: one(chat, {
+    fields: [chatMessageCitation.chatId],
+    references: [chat.id],
+  }),
+  document: one(document, {
+    fields: [chatMessageCitation.documentId],
+    references: [document.id],
+  }),
+  documentChunk: one(documentChunk, {
+    fields: [chatMessageCitation.documentChunkId],
+    references: [documentChunk.id],
+  }),
+  documentSourceSpan: one(documentSourceSpan, {
+    fields: [chatMessageCitation.documentSourceSpanId],
+    references: [documentSourceSpan.id],
+  }),
+  message: one(chatMessage, {
+    fields: [chatMessageCitation.chatMessageId],
+    references: [chatMessage.id],
+  }),
+  organization: one(organization, {
+    fields: [chatMessageCitation.organizationId],
+    references: [organization.id],
+  }),
+  workspace: one(workspace, {
+    fields: [chatMessageCitation.workspaceId],
+    references: [workspace.id],
+  }),
+}))
+
+export const chatStreamRelations = relations(chatStream, ({ many, one }) => ({
+  agentRuns: many(agentRun),
+  aiGeneration: one(aiGeneration, {
+    fields: [chatStream.aiGenerationId],
+    references: [aiGeneration.id],
+  }),
+  chat: one(chat, {
+    fields: [chatStream.chatId],
+    references: [chat.id],
+  }),
+  organization: one(organization, {
+    fields: [chatStream.organizationId],
+    references: [organization.id],
+  }),
+  responseMessage: one(chatMessage, {
+    fields: [chatStream.responseMessageId],
+    references: [chatMessage.id],
+  }),
+  workspace: one(workspace, {
+    fields: [chatStream.workspaceId],
     references: [workspace.id],
   }),
 }))
@@ -441,13 +435,13 @@ export const agentRunRelations = relations(agentRun, ({ many, one }) => ({
   }),
   approvals: many(agentApprovalRequest),
   artifacts: many(agentArtifact),
-  conversation: one(conversation, {
-    fields: [agentRun.conversationId],
-    references: [conversation.id],
+  chat: one(chat, {
+    fields: [agentRun.chatId],
+    references: [chat.id],
   }),
-  conversationStream: one(conversationStream, {
-    fields: [agentRun.conversationStreamId],
-    references: [conversationStream.id],
+  chatStream: one(chatStream, {
+    fields: [agentRun.chatStreamId],
+    references: [chatStream.id],
   }),
   organization: one(organization, {
     fields: [agentRun.organizationId],
@@ -456,9 +450,9 @@ export const agentRunRelations = relations(agentRun, ({ many, one }) => ({
   permissionSnapshots: many(agentPermissionSnapshot),
   steps: many(agentRunStep),
   toolInvocations: many(agentToolInvocation),
-  triggerMessage: one(conversationMessage, {
+  triggerMessage: one(chatMessage, {
     fields: [agentRun.triggerMessageId],
-    references: [conversationMessage.id],
+    references: [chatMessage.id],
   }),
   workspace: one(workspace, {
     fields: [agentRun.workspaceId],
@@ -558,9 +552,9 @@ export const agentArtifactRelations = relations(agentArtifact, ({ one }) => ({
     fields: [agentArtifact.agentRunId],
     references: [agentRun.id],
   }),
-  conversationMessage: one(conversationMessage, {
-    fields: [agentArtifact.conversationMessageId],
-    references: [conversationMessage.id],
+  chatMessage: one(chatMessage, {
+    fields: [agentArtifact.chatMessageId],
+    references: [chatMessage.id],
   }),
   document: one(document, {
     fields: [agentArtifact.documentId],

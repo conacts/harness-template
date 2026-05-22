@@ -7,18 +7,18 @@ import { describe, expect, it, vi } from "vitest"
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
 
-import { createConversationRoutes } from "./routes.js"
+import { createChatRoutes } from "./routes.js"
 import type {
-  ConversationAttachmentResponse,
-  ConversationCitationResponse,
-  ConversationListResponse,
-  ConversationMessageListResponse,
-  ConversationMessageResponse,
-  ConversationParticipantResponse,
-  ConversationResponse,
-  ConversationStreamResponse,
+  ChatAttachmentResponse,
+  ChatCitationResponse,
+  ChatListResponse,
+  ChatMessageListResponse,
+  ChatMessageResponse,
+  ChatParticipantResponse,
+  ChatResponse,
+  ChatStreamResponse,
 } from "./schemas.js"
-import type { ConversationsApiService } from "./service.js"
+import type { ChatsApiService } from "./service.js"
 
 const validActor = {
   actorType: "api_key",
@@ -31,10 +31,10 @@ const validActor = {
   },
 } satisfies ApiActorContext
 
-describe("conversation routes", () => {
-  it("creates conversations through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+describe("chat routes", () => {
+  it("creates chats through the service", async () => {
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
@@ -51,18 +51,18 @@ describe("conversation routes", () => {
       method: "POST",
     })
 
-    await expect(response.json()).resolves.toEqual(buildConversationResponse())
+    await expect(response.json()).resolves.toEqual(buildChatResponse())
     expect(response.status).toBe(201)
-    expect(service.createConversationEffect).toHaveBeenCalledWith(validActor, {
+    expect(service.createChatEffect).toHaveBeenCalledWith(validActor, {
       ownerUserId: "user_123",
       title: "Questionnaire intake",
       visibility: "organization",
     })
   })
 
-  it("lists and fetches conversations through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+  it("lists and fetches chats through the service", async () => {
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
@@ -71,33 +71,33 @@ describe("conversation routes", () => {
         [apiKeyHeaderName]: "valid-key",
       },
     })
-    const getResponse = await app.request("/conv_123", {
+    const getResponse = await app.request("/chat_123", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
     })
 
-    await expect(listResponse.json()).resolves.toEqual(buildConversationListResponse())
+    await expect(listResponse.json()).resolves.toEqual(buildChatListResponse())
     expect(listResponse.status).toBe(200)
-    expect(service.listConversationsEffect).toHaveBeenCalledWith(validActor, {
+    expect(service.listChatsEffect).toHaveBeenCalledWith(validActor, {
       limit: 10,
       ownerUserId: "user_123",
       status: "active",
     })
-    await expect(getResponse.json()).resolves.toEqual(buildConversationResponse())
+    await expect(getResponse.json()).resolves.toEqual(buildChatResponse())
     expect(getResponse.status).toBe(200)
-    expect(service.getConversationEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+    expect(service.getChatEffect).toHaveBeenCalledWith(validActor, {
+      chatId: "chat_123",
     })
   })
 
-  it("posts and lists conversation messages through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+  it("posts and lists chat messages through the service", async () => {
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const postResponse = await app.request("/conv_123/messages", {
+    const postResponse = await app.request("/chat_123/messages", {
       body: JSON.stringify({
         parts: [
           {
@@ -114,7 +114,7 @@ describe("conversation routes", () => {
       },
       method: "POST",
     })
-    const listResponse = await app.request("/conv_123/messages", {
+    const listResponse = await app.request("/chat_123/messages", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
@@ -123,7 +123,7 @@ describe("conversation routes", () => {
     await expect(postResponse.json()).resolves.toEqual(buildMessageResponse())
     expect(postResponse.status).toBe(201)
     expect(service.postMessageEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
       values: {
         parts: [
           {
@@ -138,17 +138,17 @@ describe("conversation routes", () => {
     await expect(listResponse.json()).resolves.toEqual(buildMessageListResponse())
     expect(listResponse.status).toBe(200)
     expect(service.listMessagesEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
     })
   })
 
   it("rejects empty message parts before calling the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const response = await app.request("/conv_123/messages", {
+    const response = await app.request("/chat_123/messages", {
       body: JSON.stringify({
         parts: [],
         role: "user",
@@ -166,14 +166,14 @@ describe("conversation routes", () => {
   })
 
   it("records citations through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const response = await app.request("/conv_123/citations", {
+    const response = await app.request("/chat_123/citations", {
       body: JSON.stringify({
-        conversationMessageId: "convmsg_123",
+        chatMessageId: "chatmsg_123",
         documentChunkId: "docchunk_123",
         partIndex: 0,
         resourceId: "docchunk_123",
@@ -189,9 +189,9 @@ describe("conversation routes", () => {
     await expect(response.json()).resolves.toEqual(buildCitationResponse())
     expect(response.status).toBe(201)
     expect(service.recordCitationEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
       values: {
-        conversationMessageId: "convmsg_123",
+        chatMessageId: "chatmsg_123",
         documentChunkId: "docchunk_123",
         partIndex: 0,
         resourceId: "docchunk_123",
@@ -200,19 +200,19 @@ describe("conversation routes", () => {
     })
   })
 
-  it("archives conversations and adds participants through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+  it("archives chats and adds participants through the service", async () => {
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const archiveResponse = await app.request("/conv_123/archive", {
+    const archiveResponse = await app.request("/chat_123/archive", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
       method: "POST",
     })
-    const participantResponse = await app.request("/conv_123/participants", {
+    const participantResponse = await app.request("/chat_123/participants", {
       body: JSON.stringify({
         participantType: "user",
         userId: "user_123",
@@ -224,15 +224,15 @@ describe("conversation routes", () => {
       method: "POST",
     })
 
-    await expect(archiveResponse.json()).resolves.toEqual(buildConversationResponse())
+    await expect(archiveResponse.json()).resolves.toEqual(buildChatResponse())
     expect(archiveResponse.status).toBe(200)
-    expect(service.archiveConversationEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+    expect(service.archiveChatEffect).toHaveBeenCalledWith(validActor, {
+      chatId: "chat_123",
     })
     await expect(participantResponse.json()).resolves.toEqual(buildParticipantResponse())
     expect(participantResponse.status).toBe(201)
     expect(service.addParticipantEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
       values: {
         participantType: "user",
         userId: "user_123",
@@ -240,15 +240,15 @@ describe("conversation routes", () => {
     })
   })
 
-  it("attaches resources and controls conversation streams through the service", async () => {
-    const service = createConversationsServiceStub()
-    const app = createTestConversationApp({
+  it("attaches resources and controls chat streams through the service", async () => {
+    const service = createChatsServiceStub()
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const attachmentResponse = await app.request("/conv_123/attachments", {
+    const attachmentResponse = await app.request("/chat_123/attachments", {
       body: JSON.stringify({
-        conversationMessageId: "convmsg_123",
+        chatMessageId: "chatmsg_123",
         resourceId: "doc_123",
         resourceType: "document",
       }),
@@ -258,7 +258,7 @@ describe("conversation routes", () => {
       },
       method: "POST",
     })
-    const startResponse = await app.request("/conv_123/streams", {
+    const startResponse = await app.request("/chat_123/streams", {
       body: JSON.stringify({
         aiGenerationId: "aigen_123",
       }),
@@ -268,9 +268,9 @@ describe("conversation routes", () => {
       },
       method: "POST",
     })
-    const completeResponse = await app.request("/conv_123/streams/convstream_123/complete", {
+    const completeResponse = await app.request("/chat_123/streams/chatstream_123/complete", {
       body: JSON.stringify({
-        responseMessageId: "convmsg_123",
+        responseMessageId: "chatmsg_123",
       }),
       headers: {
         [apiKeyHeaderName]: "valid-key",
@@ -278,7 +278,7 @@ describe("conversation routes", () => {
       },
       method: "POST",
     })
-    const failResponse = await app.request("/conv_123/streams/convstream_123/fail", {
+    const failResponse = await app.request("/chat_123/streams/chatstream_123/fail", {
       body: JSON.stringify({
         errorCode: "provider_error",
         errorMessage: "Provider failed.",
@@ -289,7 +289,7 @@ describe("conversation routes", () => {
       },
       method: "POST",
     })
-    const cancelResponse = await app.request("/conv_123/streams/convstream_123/cancel", {
+    const cancelResponse = await app.request("/chat_123/streams/chatstream_123/cancel", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
@@ -299,9 +299,9 @@ describe("conversation routes", () => {
     await expect(attachmentResponse.json()).resolves.toEqual(buildAttachmentResponse())
     expect(attachmentResponse.status).toBe(201)
     expect(service.attachResourceEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
       values: {
-        conversationMessageId: "convmsg_123",
+        chatMessageId: "chatmsg_123",
         resourceId: "doc_123",
         resourceType: "document",
       },
@@ -309,7 +309,7 @@ describe("conversation routes", () => {
     await expect(startResponse.json()).resolves.toEqual(buildStreamResponse())
     expect(startResponse.status).toBe(201)
     expect(service.startStreamEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
+      chatId: "chat_123",
       values: {
         aiGenerationId: "aigen_123",
       },
@@ -317,17 +317,17 @@ describe("conversation routes", () => {
     await expect(completeResponse.json()).resolves.toEqual(buildStreamResponse())
     expect(completeResponse.status).toBe(200)
     expect(service.completeStreamEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
-      streamId: "convstream_123",
+      chatId: "chat_123",
+      streamId: "chatstream_123",
       values: {
-        responseMessageId: "convmsg_123",
+        responseMessageId: "chatmsg_123",
       },
     })
     await expect(failResponse.json()).resolves.toEqual(buildStreamResponse())
     expect(failResponse.status).toBe(200)
     expect(service.failStreamEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
-      streamId: "convstream_123",
+      chatId: "chat_123",
+      streamId: "chatstream_123",
       values: {
         errorCode: "provider_error",
         errorMessage: "Provider failed.",
@@ -336,27 +336,27 @@ describe("conversation routes", () => {
     await expect(cancelResponse.json()).resolves.toEqual(buildStreamResponse())
     expect(cancelResponse.status).toBe(200)
     expect(service.cancelStreamEffect).toHaveBeenCalledWith(validActor, {
-      conversationId: "conv_123",
-      streamId: "convstream_123",
+      chatId: "chat_123",
+      streamId: "chatstream_123",
     })
   })
 
   it("maps chat service errors to JSON responses", async () => {
-    const service = createConversationsServiceStub({
-      getConversationEffect: vi.fn<ConversationsApiService["getConversationEffect"]>(() =>
+    const service = createChatsServiceStub({
+      getChatEffect: vi.fn<ChatsApiService["getChatEffect"]>(() =>
         Effect.fail(
           new ChatNotFoundError({
-            resourceId: "conv_missing",
-            resourceType: "conversation",
+            resourceId: "chat_missing",
+            resourceType: "chat",
           })
         )
       ),
     })
-    const app = createTestConversationApp({
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const response = await app.request("/conv_missing", {
+    const response = await app.request("/chat_missing", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
@@ -364,30 +364,30 @@ describe("conversation routes", () => {
 
     await expect(response.json()).resolves.toEqual({
       code: "CHAT_RESOURCE_NOT_FOUND",
-      error: "Chat conversation was not found.",
+      error: "Chat chat was not found.",
     })
     expect(response.status).toBe(404)
   })
 
-  it("maps invalid conversation state failures to conflict responses", async () => {
-    const service = createConversationsServiceStub({
-      postMessageEffect: vi.fn<ConversationsApiService["postMessageEffect"]>(() =>
+  it("maps invalid chat state failures to conflict responses", async () => {
+    const service = createChatsServiceStub({
+      postMessageEffect: vi.fn<ChatsApiService["postMessageEffect"]>(() =>
         Effect.fail(
           new ChatInvalidStateError({
             currentStatus: "archived",
             expectedStatus: "active",
-            resourceId: "conv_123",
-            resourceType: "conversation",
+            resourceId: "chat_123",
+            resourceType: "chat",
             transition: "post message to",
           })
         )
       ),
     })
-    const app = createTestConversationApp({
+    const app = createTestChatApp({
       service,
       verifyApiKey: async () => validActor,
     })
-    const response = await app.request("/conv_123/messages", {
+    const response = await app.request("/chat_123/messages", {
       body: JSON.stringify({
         parts: [
           {
@@ -407,15 +407,15 @@ describe("conversation routes", () => {
 
     await expect(response.json()).resolves.toEqual({
       code: "CHAT_INVALID_STATE",
-      error: "Cannot post message to conversation conv_123 from archived; expected active.",
+      error: "Cannot post message to chat chat_123 from archived; expected active.",
     })
     expect(response.status).toBe(409)
   })
 
   it("rejects missing API keys before calling the service", async () => {
-    const service = createConversationsServiceStub()
+    const service = createChatsServiceStub()
     const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validActor)
-    const app = createTestConversationApp({
+    const app = createTestChatApp({
       service,
       verifyApiKey,
     })
@@ -436,99 +436,77 @@ describe("conversation routes", () => {
     })
     expect(response.status).toBe(401)
     expect(verifyApiKey).not.toHaveBeenCalled()
-    expect(service.createConversationEffect).not.toHaveBeenCalled()
+    expect(service.createChatEffect).not.toHaveBeenCalled()
   })
 })
 
-function createTestConversationApp(options: Parameters<typeof createConversationRoutes>[0]) {
+function createTestChatApp(options: Parameters<typeof createChatRoutes>[0]) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
-  app.route("/", createConversationRoutes(options))
+  app.route("/", createChatRoutes(options))
 
   return app
 }
 
-function createConversationsServiceStub(
-  overrides: Partial<ConversationsApiService> = {}
-): ConversationsApiService {
+function createChatsServiceStub(overrides: Partial<ChatsApiService> = {}): ChatsApiService {
   return {
     addParticipantEffect:
       overrides.addParticipantEffect ??
-      vi.fn<ConversationsApiService["addParticipantEffect"]>(() =>
+      vi.fn<ChatsApiService["addParticipantEffect"]>(() =>
         Effect.succeed(buildParticipantResponse())
       ),
-    archiveConversationEffect:
-      overrides.archiveConversationEffect ??
-      vi.fn<ConversationsApiService["archiveConversationEffect"]>(() =>
-        Effect.succeed(buildConversationResponse())
-      ),
+    archiveChatEffect:
+      overrides.archiveChatEffect ??
+      vi.fn<ChatsApiService["archiveChatEffect"]>(() => Effect.succeed(buildChatResponse())),
     attachResourceEffect:
       overrides.attachResourceEffect ??
-      vi.fn<ConversationsApiService["attachResourceEffect"]>(() =>
+      vi.fn<ChatsApiService["attachResourceEffect"]>(() =>
         Effect.succeed(buildAttachmentResponse())
       ),
     cancelStreamEffect:
       overrides.cancelStreamEffect ??
-      vi.fn<ConversationsApiService["cancelStreamEffect"]>(() =>
-        Effect.succeed(buildStreamResponse())
-      ),
+      vi.fn<ChatsApiService["cancelStreamEffect"]>(() => Effect.succeed(buildStreamResponse())),
     completeStreamEffect:
       overrides.completeStreamEffect ??
-      vi.fn<ConversationsApiService["completeStreamEffect"]>(() =>
-        Effect.succeed(buildStreamResponse())
-      ),
-    createConversationEffect:
-      overrides.createConversationEffect ??
-      vi.fn<ConversationsApiService["createConversationEffect"]>(() =>
-        Effect.succeed(buildConversationResponse())
-      ),
+      vi.fn<ChatsApiService["completeStreamEffect"]>(() => Effect.succeed(buildStreamResponse())),
+    createChatEffect:
+      overrides.createChatEffect ??
+      vi.fn<ChatsApiService["createChatEffect"]>(() => Effect.succeed(buildChatResponse())),
     failStreamEffect:
       overrides.failStreamEffect ??
-      vi.fn<ConversationsApiService["failStreamEffect"]>(() =>
-        Effect.succeed(buildStreamResponse())
-      ),
-    getConversationEffect:
-      overrides.getConversationEffect ??
-      vi.fn<ConversationsApiService["getConversationEffect"]>(() =>
-        Effect.succeed(buildConversationResponse())
-      ),
-    listConversationsEffect:
-      overrides.listConversationsEffect ??
-      vi.fn<ConversationsApiService["listConversationsEffect"]>(() =>
-        Effect.succeed(buildConversationListResponse())
-      ),
+      vi.fn<ChatsApiService["failStreamEffect"]>(() => Effect.succeed(buildStreamResponse())),
+    getChatEffect:
+      overrides.getChatEffect ??
+      vi.fn<ChatsApiService["getChatEffect"]>(() => Effect.succeed(buildChatResponse())),
+    listChatsEffect:
+      overrides.listChatsEffect ??
+      vi.fn<ChatsApiService["listChatsEffect"]>(() => Effect.succeed(buildChatListResponse())),
     listMessagesEffect:
       overrides.listMessagesEffect ??
-      vi.fn<ConversationsApiService["listMessagesEffect"]>(() =>
+      vi.fn<ChatsApiService["listMessagesEffect"]>(() =>
         Effect.succeed(buildMessageListResponse())
       ),
     postMessageEffect:
       overrides.postMessageEffect ??
-      vi.fn<ConversationsApiService["postMessageEffect"]>(() =>
-        Effect.succeed(buildMessageResponse())
-      ),
+      vi.fn<ChatsApiService["postMessageEffect"]>(() => Effect.succeed(buildMessageResponse())),
     recordCitationEffect:
       overrides.recordCitationEffect ??
-      vi.fn<ConversationsApiService["recordCitationEffect"]>(() =>
-        Effect.succeed(buildCitationResponse())
-      ),
+      vi.fn<ChatsApiService["recordCitationEffect"]>(() => Effect.succeed(buildCitationResponse())),
     startStreamEffect:
       overrides.startStreamEffect ??
-      vi.fn<ConversationsApiService["startStreamEffect"]>(() =>
-        Effect.succeed(buildStreamResponse())
-      ),
+      vi.fn<ChatsApiService["startStreamEffect"]>(() => Effect.succeed(buildStreamResponse())),
   }
 }
 
-function buildConversationListResponse(): ConversationListResponse {
+function buildChatListResponse(): ChatListResponse {
   return {
-    conversations: [buildConversationResponse()],
+    chats: [buildChatResponse()],
     total: 1,
   }
 }
 
-function buildConversationResponse(): ConversationResponse {
+function buildChatResponse(): ChatResponse {
   return {
     archivedAt: null,
     createdAt: "2026-05-21T00:00:00.000Z",
@@ -536,8 +514,8 @@ function buildConversationResponse(): ConversationResponse {
       id: "key_123",
       type: "api_key",
     },
-    forkedFromConversationId: null,
-    id: "conv_123",
+    forkedFromChatId: null,
+    id: "chat_123",
     organizationId: "org_123",
     origin: "user",
     ownerUserId: "user_123",
@@ -549,24 +527,24 @@ function buildConversationResponse(): ConversationResponse {
   }
 }
 
-function buildMessageListResponse(): ConversationMessageListResponse {
+function buildMessageListResponse(): ChatMessageListResponse {
   return {
     messages: [buildMessageResponse()],
     total: 1,
   }
 }
 
-function buildMessageResponse(): ConversationMessageResponse {
+function buildMessageResponse(): ChatMessageResponse {
   return {
     agentRunId: null,
     aiGenerationId: null,
-    conversationId: "conv_123",
+    chatId: "chat_123",
     createdAt: "2026-05-21T00:00:00.000Z",
     createdByActor: {
       id: "key_123",
       type: "api_key",
     },
-    id: "convmsg_123",
+    id: "chatmsg_123",
     metadata: null,
     organizationId: "org_123",
     parts: [
@@ -581,12 +559,12 @@ function buildMessageResponse(): ConversationMessageResponse {
   }
 }
 
-function buildParticipantResponse(): ConversationParticipantResponse {
+function buildParticipantResponse(): ChatParticipantResponse {
   return {
     agentProfileId: null,
-    conversationId: "conv_123",
+    chatId: "chat_123",
     displayName: null,
-    id: "convpart_123",
+    id: "chatpart_123",
     joinedAt: "2026-05-21T00:00:00.000Z",
     leftAt: null,
     organizationId: "org_123",
@@ -596,12 +574,12 @@ function buildParticipantResponse(): ConversationParticipantResponse {
   }
 }
 
-function buildAttachmentResponse(): ConversationAttachmentResponse {
+function buildAttachmentResponse(): ChatAttachmentResponse {
   return {
-    conversationId: "conv_123",
-    conversationMessageId: "convmsg_123",
+    chatId: "chat_123",
+    chatMessageId: "chatmsg_123",
     createdAt: "2026-05-21T00:00:00.000Z",
-    id: "convatt_123",
+    id: "chatatt_123",
     label: null,
     metadata: null,
     organizationId: "org_123",
@@ -612,15 +590,15 @@ function buildAttachmentResponse(): ConversationAttachmentResponse {
   }
 }
 
-function buildCitationResponse(): ConversationCitationResponse {
+function buildCitationResponse(): ChatCitationResponse {
   return {
-    conversationId: "conv_123",
-    conversationMessageId: "convmsg_123",
+    chatId: "chat_123",
+    chatMessageId: "chatmsg_123",
     createdAt: "2026-05-21T00:00:00.000Z",
     documentChunkId: "docchunk_123",
     documentId: "doc_123",
     documentSourceSpanId: "docspan_123",
-    id: "convcite_123",
+    id: "chatcite_123",
     metadata: null,
     organizationId: "org_123",
     partIndex: 0,
@@ -631,18 +609,18 @@ function buildCitationResponse(): ConversationCitationResponse {
   }
 }
 
-function buildStreamResponse(): ConversationStreamResponse {
+function buildStreamResponse(): ChatStreamResponse {
   return {
     agentRunId: null,
     aiGenerationId: "aigen_123",
     canceledAt: null,
     completedAt: null,
-    conversationId: "conv_123",
+    chatId: "chat_123",
     createdAt: "2026-05-21T00:00:00.000Z",
     errorCode: null,
     errorMessage: null,
     failedAt: null,
-    id: "convstream_123",
+    id: "chatstream_123",
     organizationId: "org_123",
     responseMessageId: null,
     startedAt: "2026-05-21T00:00:00.000Z",

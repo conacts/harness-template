@@ -66,7 +66,7 @@ approval/tool transitions are recorded as durable state changes.
 - `src/service/factory.ts` wires the public service methods.
 - `src/service/types.ts` owns public service input and option types.
 - `src/service/records.ts` owns run/profile/tool/approval record lookups.
-- `src/service/links.ts` owns chat conversation/message/stream link checks.
+- `src/service/links.ts` owns chat chat/message/stream link checks.
 - `src/service/tool-policy.ts` owns registered tool descriptor enforcement,
   permissions, approval policy, hashing, and error sanitization.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and

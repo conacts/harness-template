@@ -10,7 +10,8 @@ DB-specific testing helpers.
   help packages avoid duplicating shapes.
 - Use `pnpm db:setup` before DB-dependent verification.
 - Use `pnpm db:generate` and review generated migrations before committing
-  schema changes.
+  schema changes. When refreshing the baseline custom updated-at migration, run
+  `pnpm db:generate:updated-at` and keep the drift test passing.
 - Keep cleanup, builders, and factories under `src/testing`.
 
 ## Do Not

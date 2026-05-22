@@ -8,7 +8,7 @@ import type { AgentRunRecord } from "../../repository/index.js"
 export type AgentWorkflowRuntimeContext = {
   readonly actor: AgentActor
   readonly agentRunId: string
-  readonly conversationId?: string | null
+  readonly chatId?: string | null
   readonly correlationId?: string | null
   readonly organizationId: string
   readonly requestId?: string | null
@@ -28,7 +28,7 @@ export const agentWorkflowRuntimeContextSchema = z.object({
     type: z.enum(["user", "api_key", "agent", "system", "workflow"]),
   }),
   agentRunId: z.string().min(1),
-  conversationId: z.string().nullable().optional(),
+  chatId: z.string().nullable().optional(),
   correlationId: z.string().nullable().optional(),
   organizationId: z.string().min(1),
   requestId: z.string().nullable().optional(),
@@ -53,7 +53,7 @@ export function createAgentWorkflowRuntimeContext(
   return {
     actor: input.context.actor,
     agentRunId: input.run.id,
-    conversationId: input.run.conversationId,
+    chatId: input.run.chatId,
     correlationId: input.run.correlationId ?? input.context.correlationId ?? null,
     organizationId: input.context.organizationId,
     requestId: input.run.requestId ?? input.context.requestId ?? null,
@@ -86,7 +86,7 @@ export function createAgentToolExecutionContext(
   return {
     actor,
     agentRunId: context.agentRunId,
-    conversationId: context.conversationId ?? null,
+    chatId: context.chatId ?? null,
     correlationId: context.correlationId ?? null,
     messageId: context.triggerMessageId ?? null,
     organizationId: context.organizationId,

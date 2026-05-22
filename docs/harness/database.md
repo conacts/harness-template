@@ -11,6 +11,7 @@ Run `pnpm runtime:setup` before database commands so the current worktree has a 
 ```bash
 pnpm db:setup
 pnpm db:generate
+pnpm db:generate:updated-at
 pnpm db:migrate
 pnpm db:studio
 ```
@@ -105,23 +106,23 @@ usage; redacted input/output metadata; and failure summaries. No server-side
 model call should bypass this ledger once the AI service slice owns live or
 recorded execution.
 
-`conversation`, `conversation_participant`, `conversation_message`,
-`conversation_message_attachment`, `conversation_message_citation`, and
-`conversation_stream` are the durable AI conversation ledger. `packages/db` owns
+`chat`, `chat_participant`, `chat_message`,
+`chat_message_attachment`, `chat_message_citation`, and
+`chat_stream` are the durable AI chat ledger. `packages/db` owns
 the schema and migration, while `packages/chat` owns repositories and services.
-Conversations are organization-scoped and owned by a single user. A conversation
+Chats are organization-scoped and owned by a single user. A chat
 can be private or visible to the organization, and organization-visible
-continuation should use `forked_from_conversation_id` rather than multi-user
-editing until that feature is intentionally designed. Committed conversation
+continuation should use `forked_from_chat_id` rather than multi-user
+editing until that feature is intentionally designed. Committed chat
 messages are append-only records with JSON message parts; mutable streaming
-state belongs in `conversation_stream` until the assistant message is completed.
+state belongs in `chat_stream` until the assistant message is completed.
 
 `agent_profile`, `agent_run`, `agent_permission_snapshot`, `agent_run_step`,
 `agent_tool_invocation`, `agent_approval_request`, and `agent_artifact` are the
 durable delegated-work ledger. `packages/db` owns the schema and migration,
 while `packages/agents` owns repositories and services. Agent runs are
 organization-scoped, may optionally point at a workspace, and may reference a
-conversation, trigger message, or conversation stream when the run is attached
+chat, trigger message, or chat stream when the run is attached
 to chat. Chat records keep loose `agent_run_id` text links so the transcript
 ledger does not depend on the agents package; the agents ledger owns foreign
 keys back to chat when an execution is chat-initiated. Permission snapshots,
@@ -133,6 +134,13 @@ Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to
 override the database-managed value.
+
+When regenerating a fresh migration baseline, run
+`pnpm db:generate:updated-at` after creating the custom updated-at migration.
+The command introspects the Drizzle schema and rewrites
+`packages/db/migrations/0001_set_updated_at_triggers.sql` with triggers for
+every table that exposes an `updatedAt` column. The package-local unit test
+fails if the migration drifts from the current schema.
 
 ## Testing
 

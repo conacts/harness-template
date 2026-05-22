@@ -11,7 +11,7 @@ packages/ai
   -> model/provider execution primitive
 
 packages/chat
-  -> durable AI conversation primitive
+  -> durable AI chat primitive
 
 packages/agents
   -> durable delegated work primitive
@@ -24,7 +24,7 @@ packages/tools
 should be free to call AI operations for their own prompts, schemas, and output
 meaning without being forced through a chat or agent abstraction.
 
-`packages/chat` should own durable AI-facing conversations: immutable completed
+`packages/chat` should own durable AI-facing chats: immutable completed
 messages, streaming state, attachments, citations, transcript reconstruction,
 and links to AI generations or agent runs.
 
@@ -71,7 +71,7 @@ transcripts into AI SDK v7 model messages at the boundary.
 1. `package-boundaries.md` for the package ownership model.
 2. `streaming-and-rendering.md` for AI SDK UI message, streaming, and renderer
    rules.
-3. `chat.md` for the conversation package shape.
+3. `chat.md` for the chat package shape.
 4. `agents.md` for the agent package shape.
 5. `roadmap.md` for the proposed implementation order.
 
@@ -97,4 +97,4 @@ Useful public references:
 - [AI SDK runtime and tool context](https://ai-sdk.dev/v7/docs/ai-sdk-core/runtime-and-tool-context)
 - [AI SDK agent UI stream response](https://ai-sdk.dev/docs/reference/ai-sdk-core/create-agent-ui-stream-response)
 - [AI Elements](https://elements.ai-sdk.dev/)
-- [AI Elements Conversation](https://elements.ai-sdk.dev/components/conversation)
+- [AI Elements Chat](https://elements.ai-sdk.dev/components/chat)

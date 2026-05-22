@@ -2,14 +2,14 @@ import type { AuditActor, AuditContext, AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
-  conversationMessageResourceType,
-  conversationResourceType,
-  type ConversationActor,
-  type ConversationMessageCitationRecord,
-  type ConversationMessageRecord,
-  type ConversationParticipantRecord,
-  type ConversationRecord,
-  type ConversationStreamRecord,
+  chatMessageResourceType,
+  chatResourceType,
+  type ChatActor,
+  type ChatMessageCitationRecord,
+  type ChatMessageRecord,
+  type ChatParticipantRecord,
+  type ChatRecord,
+  type ChatStreamRecord,
 } from "../chat.js"
 import { ChatAuditRecordError } from "../errors.js"
 import { chatAuditActions } from "./actions.js"
@@ -18,49 +18,49 @@ export type ChatAuditContext = {
   readonly context?: AuditContext
 }
 
-export function recordConversationCreatedAuditEffect(
+export function recordChatCreatedAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
-    readonly actor: ConversationActor
-    readonly conversation: ConversationRecord
+    readonly actor: ChatActor
+    readonly chat: ChatRecord
   }
 ) {
   return auditService
     .recordAuditEventEffect({
-      action: chatAuditActions.conversationCreated,
+      action: chatAuditActions.chatCreated,
       actor: resolveChatAuditActor(input.actor),
       context: input.context,
-      metadata: createConversationMetadata(input.conversation),
-      occurredAt: input.conversation.createdAt,
-      organizationId: input.conversation.organizationId,
+      metadata: createChatMetadata(input.chat),
+      occurredAt: input.chat.createdAt,
+      organizationId: input.chat.organizationId,
       outcome: "success",
       resource: {
-        id: input.conversation.id,
-        type: conversationResourceType,
+        id: input.chat.id,
+        type: chatResourceType,
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
 }
 
-export function recordConversationArchivedAuditEffect(
+export function recordChatArchivedAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
-    readonly actor: ConversationActor
-    readonly conversation: ConversationRecord
+    readonly actor: ChatActor
+    readonly chat: ChatRecord
   }
 ) {
   return auditService
     .recordAuditEventEffect({
-      action: chatAuditActions.conversationArchived,
+      action: chatAuditActions.chatArchived,
       actor: resolveChatAuditActor(input.actor),
       context: input.context,
-      metadata: createConversationMetadata(input.conversation),
-      occurredAt: input.conversation.archivedAt ?? input.conversation.updatedAt,
-      organizationId: input.conversation.organizationId,
+      metadata: createChatMetadata(input.chat),
+      occurredAt: input.chat.archivedAt ?? input.chat.updatedAt,
+      organizationId: input.chat.organizationId,
       outcome: "success",
       resource: {
-        id: input.conversation.id,
-        type: conversationResourceType,
+        id: input.chat.id,
+        type: chatResourceType,
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
@@ -69,8 +69,8 @@ export function recordConversationArchivedAuditEffect(
 export function recordParticipantAddedAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
-    readonly actor: ConversationActor
-    readonly participant: ConversationParticipantRecord
+    readonly actor: ChatActor
+    readonly participant: ChatParticipantRecord
   }
 ) {
   return auditService
@@ -88,12 +88,12 @@ export function recordParticipantAddedAuditEffect(
       organizationId: input.participant.organizationId,
       outcome: "success",
       resource: {
-        id: input.participant.conversationId,
-        type: conversationResourceType,
+        id: input.participant.chatId,
+        type: chatResourceType,
       },
       target: {
         id: input.participant.id,
-        type: "conversation_participant",
+        type: "chat_participant",
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
@@ -102,8 +102,8 @@ export function recordParticipantAddedAuditEffect(
 export function recordMessagePostedAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
-    readonly actor: ConversationActor
-    readonly message: ConversationMessageRecord
+    readonly actor: ChatActor
+    readonly message: ChatMessageRecord
   }
 ) {
   return auditService
@@ -123,12 +123,12 @@ export function recordMessagePostedAuditEffect(
       organizationId: input.message.organizationId,
       outcome: "success",
       resource: {
-        id: input.message.conversationId,
-        type: conversationResourceType,
+        id: input.message.chatId,
+        type: chatResourceType,
       },
       target: {
         id: input.message.id,
-        type: conversationMessageResourceType,
+        type: chatMessageResourceType,
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
@@ -137,8 +137,8 @@ export function recordMessagePostedAuditEffect(
 export function recordMessageCitationRecordedAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
-    readonly actor: ConversationActor
-    readonly citation: ConversationMessageCitationRecord
+    readonly actor: ChatActor
+    readonly citation: ChatMessageCitationRecord
   }
 ) {
   return auditService
@@ -159,23 +159,23 @@ export function recordMessageCitationRecordedAuditEffect(
       organizationId: input.citation.organizationId,
       outcome: "success",
       resource: {
-        id: input.citation.conversationId,
-        type: conversationResourceType,
+        id: input.citation.chatId,
+        type: chatResourceType,
       },
       target: {
         id: input.citation.id,
-        type: "conversation_message_citation",
+        type: "chat_message_citation",
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
 }
 
-export function recordConversationStreamAuditEffect(
+export function recordChatStreamAuditEffect(
   auditService: AuditService,
   input: ChatAuditContext & {
     readonly action: keyof typeof chatStreamAuditActionByStatus
-    readonly actor: ConversationActor
-    readonly stream: ConversationStreamRecord
+    readonly actor: ChatActor
+    readonly stream: ChatStreamRecord
   }
 ) {
   return auditService
@@ -200,18 +200,18 @@ export function recordConversationStreamAuditEffect(
       organizationId: input.stream.organizationId,
       outcome: input.stream.status === "failed" ? "failure" : "success",
       resource: {
-        id: input.stream.conversationId,
-        type: conversationResourceType,
+        id: input.stream.chatId,
+        type: chatResourceType,
       },
       target: {
         id: input.stream.id,
-        type: "conversation_stream",
+        type: "chat_stream",
       },
     })
     .pipe(Effect.mapError((cause) => new ChatAuditRecordError({ cause })))
 }
 
-export function resolveChatAuditActor(actor: ConversationActor): AuditActor {
+export function resolveChatAuditActor(actor: ChatActor): AuditActor {
   if (actor.type === "agent") {
     return {
       id: actor.id,
@@ -232,13 +232,13 @@ const chatStreamAuditActionByStatus = {
   started: chatAuditActions.streamStarted,
 } as const
 
-function createConversationMetadata(conversation: ConversationRecord) {
+function createChatMetadata(chat: ChatRecord) {
   return {
-    forkedFromConversationId: conversation.forkedFromConversationId,
-    origin: conversation.origin,
-    ownerUserId: conversation.ownerUserId,
-    status: conversation.status,
-    visibility: conversation.visibility,
-    workspaceId: conversation.workspaceId,
+    forkedFromChatId: chat.forkedFromChatId,
+    origin: chat.origin,
+    ownerUserId: chat.ownerUserId,
+    status: chat.status,
+    visibility: chat.visibility,
+    workspaceId: chat.workspaceId,
   }
 }

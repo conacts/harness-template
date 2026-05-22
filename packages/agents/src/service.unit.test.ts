@@ -137,20 +137,20 @@ describe("createAgentsService", () => {
     })
   )
 
-  it.effect("adopts conversation scope from trigger messages", () =>
+  it.effect("adopts chat scope from trigger messages", () =>
     Effect.gen(function* () {
       const { service } = createTestService({
-        conversationMessages: [
+        chatMessages: [
           {
-            conversationId: "conversation_1",
+            chatId: "chat_1",
             id: "message_1",
             organizationId: "org_1",
             workspaceId: "workspace_1",
           },
         ],
-        conversations: [
+        chats: [
           {
-            id: "conversation_1",
+            id: "chat_1",
             organizationId: "org_1",
             workspaceId: "workspace_1",
           },
@@ -163,18 +163,18 @@ describe("createAgentsService", () => {
         triggerMessageId: "message_1",
       })
 
-      assert.strictEqual(result.run.conversationId, "conversation_1")
+      assert.strictEqual(result.run.chatId, "chat_1")
       assert.strictEqual(result.run.triggerMessageId, "message_1")
       assert.strictEqual(result.run.workspaceId, "workspace_1")
     })
   )
 
-  it.effect("rejects conversation links outside the organization", () =>
+  it.effect("rejects chat links outside the organization", () =>
     Effect.gen(function* () {
       const { service } = createTestService({
-        conversations: [
+        chats: [
           {
-            id: "conversation_1",
+            id: "chat_1",
             organizationId: "org_other",
             workspaceId: "workspace_1",
           },
@@ -182,7 +182,7 @@ describe("createAgentsService", () => {
       })
       const error = yield* Effect.flip(
         service.startAgentRunEffect(testContext, {
-          conversationId: "conversation_1",
+          chatId: "chat_1",
           modelProfile: "fast",
           objective: "Cross tenant run.",
           origin: "chat",
@@ -599,33 +599,33 @@ describe("createAgentsService", () => {
     })
   )
 
-  it.effect("records artifacts and enforces conversation message linkage", () =>
+  it.effect("records artifacts and enforces chat message linkage", () =>
     Effect.gen(function* () {
       const { service } = createTestService({
-        conversationMessages: [
+        chatMessages: [
           {
-            conversationId: "conversation_1",
+            chatId: "chat_1",
             id: "message_1",
             organizationId: "org_1",
             workspaceId: "workspace_1",
           },
           {
-            conversationId: "conversation_other",
+            chatId: "chat_other",
             id: "message_other",
             organizationId: "org_1",
             workspaceId: "workspace_1",
           },
         ],
-        conversations: [
+        chats: [
           {
-            id: "conversation_1",
+            id: "chat_1",
             organizationId: "org_1",
             workspaceId: "workspace_1",
           },
         ],
       })
       const result = yield* service.startAgentRunEffect(testContext, {
-        conversationId: "conversation_1",
+        chatId: "chat_1",
         modelProfile: "fast",
         objective: "Create an artifact.",
         origin: "chat",
@@ -633,7 +633,7 @@ describe("createAgentsService", () => {
       const artifact = yield* service.recordAgentArtifactEffect(testContext, {
         agentRunId: result.run.id,
         artifactType: "markdown",
-        conversationMessageId: "message_1",
+        chatMessageId: "message_1",
         resourceId: "document_1",
         resourceType: "document",
       })
@@ -641,13 +641,13 @@ describe("createAgentsService", () => {
         service.recordAgentArtifactEffect(testContext, {
           agentRunId: result.run.id,
           artifactType: "markdown",
-          conversationMessageId: "message_other",
+          chatMessageId: "message_other",
           resourceId: "document_2",
           resourceType: "document",
         })
       )
 
-      assert.strictEqual(artifact.conversationMessageId, "message_1")
+      assert.strictEqual(artifact.chatMessageId, "message_1")
       assert.instanceOf(error, AgentsLinkMismatchError)
     })
   )

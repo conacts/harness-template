@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   buildAiGeneration,
-  buildConversation,
-  buildConversationMessage,
-  buildConversationStream,
+  buildChat,
+  buildChatMessage,
+  buildChatStream,
   buildMember,
   buildOrganization,
   buildWorkspace,
@@ -72,35 +72,35 @@ describe("database factories", () => {
     })
   })
 
-  it("creates conversation inserts with explicit organization and owner", () => {
+  it("creates chat inserts with explicit organization and owner", () => {
     expect(
-      buildConversation({
+      buildChat({
         organizationId: "organization_0001",
         ownerUserId: "user_0001",
       })
     ).toEqual({
       createdByActorId: "user_0001",
       createdByActorType: "user",
-      id: "conv_0001",
+      id: "chat_0001",
       organizationId: "organization_0001",
       origin: "user",
       ownerUserId: "user_0001",
       status: "active",
-      title: "Test Conversation conv_0001",
+      title: "Test Chat chat_0001",
       visibility: "private",
     })
   })
 
-  it("creates immutable conversation message inserts with text parts", () => {
+  it("creates immutable chat message inserts with text parts", () => {
     expect(
-      buildConversationMessage({
-        conversationId: "conv_0001",
+      buildChatMessage({
+        chatId: "chat_0001",
         organizationId: "organization_0001",
       })
     ).toEqual({
-      conversationId: "conv_0001",
+      chatId: "chat_0001",
       createdByActorType: "user",
-      id: "convmsg_0001",
+      id: "chatmsg_0001",
       organizationId: "organization_0001",
       partsJson: [{ text: "Hello", type: "text" }],
       role: "user",
@@ -108,15 +108,15 @@ describe("database factories", () => {
     })
   })
 
-  it("creates pending conversation stream inserts", () => {
+  it("creates pending chat stream inserts", () => {
     expect(
-      buildConversationStream({
-        conversationId: "conv_0001",
+      buildChatStream({
+        chatId: "chat_0001",
         organizationId: "organization_0001",
       })
     ).toEqual({
-      conversationId: "conv_0001",
-      id: "convstream_0001",
+      chatId: "chat_0001",
+      id: "chatstream_0001",
       organizationId: "organization_0001",
       status: "pending",
     })

@@ -66,12 +66,12 @@ describe("AI SDK v7 agents adapter", () => {
       assert.ok(toolContext)
       assert.deepStrictEqual(JSON.parse(JSON.stringify(runtimeContext)), runtimeContext)
       assert.strictEqual(runtimeContext.agentRunId, run.id)
-      assert.strictEqual(runtimeContext.conversationId, null)
+      assert.strictEqual(runtimeContext.chatId, null)
       assert.strictEqual(toolContext.toolId, "weather.lookup")
       assert.deepStrictEqual(createAgentToolExecutionContext(toolContext), {
         actor: testContext.actor,
         agentRunId: run.id,
-        conversationId: null,
+        chatId: null,
         correlationId: "corr_1",
         messageId: null,
         organizationId: "org_1",

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   aiGenerationBuilder,
-  conversationBuilder,
-  conversationMessageBuilder,
+  chatBuilder,
+  chatMessageBuilder,
   memberBuilder,
   organizationBuilder,
   workspaceBuilder,
@@ -114,7 +114,7 @@ describe("database builders", () => {
     )
   })
 
-  it("builds organization-visible forked conversations from owner references", () => {
+  it("builds organization-visible forked chats from owner references", () => {
     const testOrganization = organizationBuilder().id("org_1").build()
     const testWorkspace = workspaceBuilder()
       .id("workspace_1")
@@ -122,27 +122,27 @@ describe("database builders", () => {
       .name("Control Plane")
       .build()
     const testUser = userBuilder().id("user_1").email("owner@example.test").build()
-    const sourceConversation = conversationBuilder()
-      .id("conv_source")
+    const sourceChat = chatBuilder()
+      .id("chat_source")
       .forOrganization(testOrganization)
       .ownedBy(testUser)
       .title("Original")
       .build()
-    const conversation = conversationBuilder()
-      .id("conv_1")
+    const chat = chatBuilder()
+      .id("chat_1")
       .forOrganization(testOrganization)
       .forWorkspace(testWorkspace)
       .ownedBy(testUser)
       .title("Fork")
-      .forkedFrom(sourceConversation)
+      .forkedFrom(sourceChat)
       .sharedWithOrganization()
       .build()
 
-    expect(conversation).toEqual({
+    expect(chat).toEqual({
       createdByActorId: "user_1",
       createdByActorType: "user",
-      forkedFromConversationId: "conv_source",
-      id: "conv_1",
+      forkedFromChatId: "chat_source",
+      id: "chat_1",
       organizationId: "org_1",
       origin: "user",
       ownerUserId: "user_1",
@@ -155,14 +155,14 @@ describe("database builders", () => {
 
   it("builds assistant messages with AI generation references", () => {
     const testOrganization = organizationBuilder().id("org_1").build()
-    const conversation = conversationBuilder()
-      .id("conv_1")
+    const chat = chatBuilder()
+      .id("chat_1")
       .forOrganization(testOrganization)
       .ownedBy("user_1")
       .build()
-    const message = conversationMessageBuilder()
-      .id("convmsg_1")
-      .forConversation(conversation)
+    const message = chatMessageBuilder()
+      .id("chatmsg_1")
+      .forChat(chat)
       .forOrganization(testOrganization)
       .assistant({ aiGenerationId: "ai_gen_1" })
       .parts([{ text: "Done", type: "text" }])
@@ -170,9 +170,9 @@ describe("database builders", () => {
 
     expect(message).toEqual({
       aiGenerationId: "ai_gen_1",
-      conversationId: "conv_1",
+      chatId: "chat_1",
       createdByActorType: "agent",
-      id: "convmsg_1",
+      id: "chatmsg_1",
       organizationId: "org_1",
       partsJson: [{ text: "Done", type: "text" }],
       role: "assistant",
@@ -180,15 +180,15 @@ describe("database builders", () => {
     })
   })
 
-  it("fails loudly when conversation fixtures are missing required ownership", () => {
-    expect(() => conversationBuilder().build()).toThrow(
-      "conversationBuilder requires organizationId, ownerUserId before build()."
+  it("fails loudly when chat fixtures are missing required ownership", () => {
+    expect(() => chatBuilder().build()).toThrow(
+      "chatBuilder requires organizationId, ownerUserId before build()."
     )
   })
 
-  it("fails loudly when conversation messages are missing required references", () => {
-    expect(() => conversationMessageBuilder().build()).toThrow(
-      "conversationMessageBuilder requires conversationId, organizationId before build()."
+  it("fails loudly when chat messages are missing required references", () => {
+    expect(() => chatMessageBuilder().build()).toThrow(
+      "chatMessageBuilder requires chatId, organizationId before build()."
     )
   })
 

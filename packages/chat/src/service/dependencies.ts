@@ -2,12 +2,12 @@ import { createAuditService, type AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
-  createConversationAttachmentId,
-  createConversationCitationId,
-  createConversationId,
-  createConversationMessageId,
-  createConversationParticipantId,
-  createConversationStreamId,
+  createChatAttachmentId,
+  createChatCitationId,
+  createChatId,
+  createChatMessageId,
+  createChatParticipantId,
+  createChatStreamId,
 } from "../chat.js"
 import { ChatRepositoryError } from "../errors.js"
 import { createDefaultChatRepositoryEffect, type ChatRepository } from "../repository/index.js"
@@ -17,7 +17,7 @@ export type ChatServiceDependencies = {
   readonly auditService: AuditService
   readonly createAttachmentId: () => string
   readonly createCitationId: () => string
-  readonly createConversationId: () => string
+  readonly createChatId: () => string
   readonly createMessageId: () => string
   readonly createParticipantId: () => string
   readonly createStreamId: () => string
@@ -33,12 +33,12 @@ export function createChatServiceDependencies(
 
   return {
     auditService: options.audit ?? createAuditService(),
-    createAttachmentId: options.createAttachmentId ?? createConversationAttachmentId,
-    createCitationId: options.createCitationId ?? createConversationCitationId,
-    createConversationId: options.createConversationId ?? createConversationId,
-    createMessageId: options.createMessageId ?? createConversationMessageId,
-    createParticipantId: options.createParticipantId ?? createConversationParticipantId,
-    createStreamId: options.createStreamId ?? createConversationStreamId,
+    createAttachmentId: options.createAttachmentId ?? createChatAttachmentId,
+    createCitationId: options.createCitationId ?? createChatCitationId,
+    createChatId: options.createChatId ?? createChatId,
+    createMessageId: options.createMessageId ?? createChatMessageId,
+    createParticipantId: options.createParticipantId ?? createChatParticipantId,
+    createStreamId: options.createStreamId ?? createChatStreamId,
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",
     resolveRepositoryEffect: Effect.fn("chat.service.resolveRepository")(function* () {

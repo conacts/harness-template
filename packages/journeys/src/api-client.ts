@@ -32,15 +32,15 @@ export type ResolveAgentApprovalRequest = OperationRequestBody<"resolveAgentAppr
 export type FailAgentRunRequest = OperationRequestBody<"failAgentRun">
 export type CancelAgentRunRequest = OperationRequestBody<"cancelAgentRun">
 export type GenerateAiTextRequest = OperationRequestBody<"generateAiText">
-export type CreateConversationRequest = OperationRequestBody<"createConversation">
-export type ListConversationsQuery = OperationQuery<"listConversations">
-export type AddConversationParticipantRequest = OperationRequestBody<"addConversationParticipant">
-export type PostConversationMessageRequest = OperationRequestBody<"postConversationMessage">
-export type AttachConversationResourceRequest = OperationRequestBody<"attachConversationResource">
-export type RecordConversationCitationRequest = OperationRequestBody<"recordConversationCitation">
-export type StartConversationStreamRequest = OperationRequestBody<"startConversationStream">
-export type CompleteConversationStreamRequest = OperationRequestBody<"completeConversationStream">
-export type FailConversationStreamRequest = OperationRequestBody<"failConversationStream">
+export type CreateChatRequest = OperationRequestBody<"createChat">
+export type ListChatsQuery = OperationQuery<"listChats">
+export type AddChatParticipantRequest = OperationRequestBody<"addChatParticipant">
+export type PostChatMessageRequest = OperationRequestBody<"postChatMessage">
+export type AttachChatResourceRequest = OperationRequestBody<"attachChatResource">
+export type RecordChatCitationRequest = OperationRequestBody<"recordChatCitation">
+export type StartChatStreamRequest = OperationRequestBody<"startChatStream">
+export type CompleteChatStreamRequest = OperationRequestBody<"completeChatStream">
+export type FailChatStreamRequest = OperationRequestBody<"failChatStream">
 export type CreateWorkspaceRequest = OperationRequestBody<"createWorkspace">
 
 type JourneyApiErrorDetails = Omit<JourneyHttpErrorDetails, "requestId"> & {
@@ -81,36 +81,36 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/cancel`,
       })
     },
-    addConversationParticipant(
-      params: OperationPathParams<"addConversationParticipant">,
-      body: AddConversationParticipantRequest
+    addChatParticipant(
+      params: OperationPathParams<"addChatParticipant">,
+      body: AddChatParticipantRequest
     ) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/participants`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/participants`,
       })
     },
-    archiveConversation(params: OperationPathParams<"archiveConversation">) {
+    archiveChat(params: OperationPathParams<"archiveChat">) {
       return request(options, {
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/archive`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/archive`,
       })
     },
-    attachConversationResource(
-      params: OperationPathParams<"attachConversationResource">,
-      body: AttachConversationResourceRequest
+    attachChatResource(
+      params: OperationPathParams<"attachChatResource">,
+      body: AttachChatResourceRequest
     ) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/attachments`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/attachments`,
       })
     },
-    cancelConversationStream(params: OperationPathParams<"cancelConversationStream">) {
+    cancelChatStream(params: OperationPathParams<"cancelChatStream">) {
       return request(options, {
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/streams/${encodeURIComponent(params.streamId)}/cancel`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/streams/${encodeURIComponent(params.streamId)}/cancel`,
       })
     },
     completeAgentRun(params: OperationPathParams<"completeAgentRun">) {
@@ -119,14 +119,14 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/complete`,
       })
     },
-    completeConversationStream(
-      params: OperationPathParams<"completeConversationStream">,
-      body: CompleteConversationStreamRequest
+    completeChatStream(
+      params: OperationPathParams<"completeChatStream">,
+      body: CompleteChatStreamRequest
     ) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/streams/${encodeURIComponent(params.streamId)}/complete`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/streams/${encodeURIComponent(params.streamId)}/complete`,
       })
     },
     createAgentProfile(body: CreateAgentProfileRequest) {
@@ -136,7 +136,7 @@ function createJourneyApiClientWithRequester<Result>(
         path: "/agents/profiles",
       })
     },
-    createConversation(body: CreateConversationRequest) {
+    createChat(body: CreateChatRequest) {
       return request(options, {
         body,
         method: "POST",
@@ -157,14 +157,11 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/fail`,
       })
     },
-    failConversationStream(
-      params: OperationPathParams<"failConversationStream">,
-      body: FailConversationStreamRequest
-    ) {
+    failChatStream(params: OperationPathParams<"failChatStream">, body: FailChatStreamRequest) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/streams/${encodeURIComponent(params.streamId)}/fail`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/streams/${encodeURIComponent(params.streamId)}/fail`,
       })
     },
     generateAiText(body: GenerateAiTextRequest) {
@@ -180,10 +177,10 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}`,
       })
     },
-    getConversation(params: OperationPathParams<"getConversation">) {
+    getChat(params: OperationPathParams<"getChat">) {
       return request(options, {
         method: "GET",
-        path: `/chats/${encodeURIComponent(params.conversationId)}`,
+        path: `/chats/${encodeURIComponent(params.chatId)}`,
       })
     },
     health() {
@@ -202,13 +199,13 @@ function createJourneyApiClientWithRequester<Result>(
         },
       })
     },
-    listConversationMessages(params: OperationPathParams<"listConversationMessages">) {
+    listChatMessages(params: OperationPathParams<"listChatMessages">) {
       return request(options, {
         method: "GET",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/messages`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/messages`,
       })
     },
-    listConversations(query: ListConversationsQuery = {}) {
+    listChats(query: ListChatsQuery = {}) {
       return request(options, {
         method: "GET",
         path: "/chats",
@@ -244,24 +241,21 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/tool-invocations`,
       })
     },
-    postConversationMessage(
-      params: OperationPathParams<"postConversationMessage">,
-      body: PostConversationMessageRequest
-    ) {
+    postChatMessage(params: OperationPathParams<"postChatMessage">, body: PostChatMessageRequest) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/messages`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/messages`,
       })
     },
-    recordConversationCitation(
-      params: OperationPathParams<"recordConversationCitation">,
-      body: RecordConversationCitationRequest
+    recordChatCitation(
+      params: OperationPathParams<"recordChatCitation">,
+      body: RecordChatCitationRequest
     ) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/citations`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/citations`,
       })
     },
     requestAgentApproval(
@@ -291,14 +285,11 @@ function createJourneyApiClientWithRequester<Result>(
         path: "/agents/runs",
       })
     },
-    startConversationStream(
-      params: OperationPathParams<"startConversationStream">,
-      body: StartConversationStreamRequest
-    ) {
+    startChatStream(params: OperationPathParams<"startChatStream">, body: StartChatStreamRequest) {
       return request(options, {
         body,
         method: "POST",
-        path: `/chats/${encodeURIComponent(params.conversationId)}/streams`,
+        path: `/chats/${encodeURIComponent(params.chatId)}/streams`,
       })
     },
   }

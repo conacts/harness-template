@@ -51,7 +51,7 @@ They are not the durable protocol themselves.
 
 Recommended browser rendering order:
 
-1. AI Elements `Message` and `Conversation` for standard chat views.
+1. AI Elements `Message` and `Chat` for standard chat views.
 2. AI Elements `MessageResponse` for AI-generated markdown outside chat.
 3. Custom renderers only when the product needs a specialized view over known
    message parts.
@@ -67,15 +67,15 @@ assistant message is committed.
 
 ```text
 request starts
-  -> create conversation stream/session row
+  -> create chat stream/session row
   -> stream UI message chunks to the client
   -> collect final UI message parts
-  -> create immutable conversation_message
+  -> create immutable chat_message
   -> close stream/session row
 ```
 
 If streaming fails before completion, record the stream failure and leave the
-conversation without a partial committed assistant message. Product UX may show
+chat without a partial committed assistant message. Product UX may show
 failed stream state, but durable transcript history should stay clean.
 
 Approval-required agent tools are also stream state until resolved. The AI SDK

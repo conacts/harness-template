@@ -1,117 +1,98 @@
 import { Effect, Schema } from "effect"
 
 import {
-  conversationActorSchema,
-  conversationJsonObjectSchema,
-  conversationMessagePartsSchema,
-  type ConversationActor,
-  type ConversationMessageRecord,
-  type ConversationMessageRole,
-  type ConversationMessageSource,
-  type ConversationParticipantType,
-  type ConversationRecord,
+  chatActorSchema,
+  chatJsonObjectSchema,
+  chatMessagePartsSchema,
+  type ChatActor,
+  type ChatMessageRecord,
+  type ChatMessageRole,
+  type ChatMessageSource,
+  type ChatParticipantType,
+  type ChatRecord,
 } from "../chat.js"
 import { ChatInputError, ChatInvalidStateError, ChatNotFoundError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
 import type { ChatOrganizationContext } from "./types.js"
 
 export type NormalizedChatContext = {
-  readonly actor: ConversationActor
+  readonly actor: ChatActor
   readonly auditContext: ChatOrganizationContext["context"]
   readonly organizationId: string
   readonly workspaceId: string | null
 }
 
-const defaultConversationListLimit = 100
-const maxConversationListLimit = 500
+const defaultChatListLimit = 100
+const maxChatListLimit = 500
 
-export const getConversationRecordEffect = Effect.fn("chat.service.getConversationRecord")(
-  function* (
-    repository: ChatRepository,
-    input: {
-      readonly conversationId: string
-      readonly organizationId: string
-    }
-  ) {
-    const conversationId = yield* normalizeRequiredTextEffect(
-      "conversationId",
-      input.conversationId
-    )
-    const organizationId = yield* normalizeRequiredTextEffect(
-      "organizationId",
-      input.organizationId
-    )
-    const conversation = yield* repository.getConversationEffect({
-      conversationId,
-      organizationId,
-    })
-
-    if (!conversation) {
-      return yield* Effect.fail(
-        new ChatNotFoundError({
-          resourceId: conversationId,
-          resourceType: "conversation",
-        })
-      )
-    }
-
-    return conversation
-  }
-)
-
-export const getConversationMessageRecordEffect = Effect.fn("chat.service.getMessageRecord")(
-  function* (
-    repository: ChatRepository,
-    input: {
-      readonly conversationId: string
-      readonly conversationMessageId: string
-      readonly organizationId: string
-    }
-  ) {
-    const conversationId = yield* normalizeRequiredTextEffect(
-      "conversationId",
-      input.conversationId
-    )
-    const conversationMessageId = yield* normalizeRequiredTextEffect(
-      "conversationMessageId",
-      input.conversationMessageId
-    )
-    const organizationId = yield* normalizeRequiredTextEffect(
-      "organizationId",
-      input.organizationId
-    )
-    const message = yield* repository.getConversationMessageEffect({
-      conversationId,
-      conversationMessageId,
-      organizationId,
-    })
-
-    if (!message) {
-      return yield* Effect.fail(
-        new ChatNotFoundError({
-          resourceId: conversationMessageId,
-          resourceType: "conversation_message",
-        })
-      )
-    }
-
-    return message
-  }
-)
-
-const getConversationStreamRecordEffect = Effect.fn("chat.service.getStreamRecord")(function* (
+export const getChatRecordEffect = Effect.fn("chat.service.getChatRecord")(function* (
   repository: ChatRepository,
   input: {
-    readonly conversationId: string
+    readonly chatId: string
+    readonly organizationId: string
+  }
+) {
+  const chatId = yield* normalizeRequiredTextEffect("chatId", input.chatId)
+  const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
+  const chat = yield* repository.getChatEffect({
+    chatId,
+    organizationId,
+  })
+
+  if (!chat) {
+    return yield* Effect.fail(
+      new ChatNotFoundError({
+        resourceId: chatId,
+        resourceType: "chat",
+      })
+    )
+  }
+
+  return chat
+})
+
+export const getChatMessageRecordEffect = Effect.fn("chat.service.getMessageRecord")(function* (
+  repository: ChatRepository,
+  input: {
+    readonly chatId: string
+    readonly chatMessageId: string
+    readonly organizationId: string
+  }
+) {
+  const chatId = yield* normalizeRequiredTextEffect("chatId", input.chatId)
+  const chatMessageId = yield* normalizeRequiredTextEffect("chatMessageId", input.chatMessageId)
+  const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
+  const message = yield* repository.getChatMessageEffect({
+    chatId,
+    chatMessageId,
+    organizationId,
+  })
+
+  if (!message) {
+    return yield* Effect.fail(
+      new ChatNotFoundError({
+        resourceId: chatMessageId,
+        resourceType: "chat_message",
+      })
+    )
+  }
+
+  return message
+})
+
+const getChatStreamRecordEffect = Effect.fn("chat.service.getStreamRecord")(function* (
+  repository: ChatRepository,
+  input: {
+    readonly chatId: string
     readonly organizationId: string
     readonly streamId: string
   }
 ) {
-  const conversationId = yield* normalizeRequiredTextEffect("conversationId", input.conversationId)
+  const chatId = yield* normalizeRequiredTextEffect("chatId", input.chatId)
   const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
   const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
-  const stream = yield* repository.getConversationStreamEffect({
-    conversationId,
+  const stream = yield* repository.getChatStreamEffect({
+    chatId,
     organizationId,
     streamId,
   })
@@ -120,7 +101,7 @@ const getConversationStreamRecordEffect = Effect.fn("chat.service.getStreamRecor
     return yield* Effect.fail(
       new ChatNotFoundError({
         resourceId: streamId,
-        resourceType: "conversation_stream",
+        resourceType: "chat_stream",
       })
     )
   }
@@ -133,63 +114,62 @@ export const failInvalidStreamTransitionEffect = Effect.fn(
 )(function* (
   repository: ChatRepository,
   input: {
-    readonly conversationId: string
+    readonly chatId: string
     readonly organizationId: string
     readonly streamId: string
     readonly transition: "cancel" | "complete" | "fail"
   }
 ) {
-  const stream = yield* getConversationStreamRecordEffect(repository, input)
+  const stream = yield* getChatStreamRecordEffect(repository, input)
 
   return yield* Effect.fail(
     new ChatInvalidStateError({
       currentStatus: stream.status,
       expectedStatus: "streaming",
       resourceId: stream.id,
-      resourceType: "conversation_stream",
+      resourceType: "chat_stream",
       transition: input.transition,
     })
   )
 })
 
-export const ensureConversationActiveEffect = Effect.fn("chat.service.ensureConversationActive")(
-  function* (conversation: ConversationRecord, transition: string) {
-    if (conversation.status === "active") {
-      return conversation
-    }
-
-    return yield* Effect.fail(
-      new ChatInvalidStateError({
-        currentStatus: conversation.status,
-        expectedStatus: "active",
-        resourceId: conversation.id,
-        resourceType: "conversation",
-        transition,
-      })
-    )
+export const ensureChatActiveEffect = Effect.fn("chat.service.ensureChatActive")(function* (
+  chat: ChatRecord,
+  transition: string
+) {
+  if (chat.status === "active") {
+    return chat
   }
-)
 
-export const ensureConversationInContextEffect = Effect.fn(
-  "chat.service.ensureConversationInContext"
-)(function* (context: NormalizedChatContext, conversation: ConversationRecord) {
-  if (!context.workspaceId || conversation.workspaceId === context.workspaceId) {
-    return conversation
+  return yield* Effect.fail(
+    new ChatInvalidStateError({
+      currentStatus: chat.status,
+      expectedStatus: "active",
+      resourceId: chat.id,
+      resourceType: "chat",
+      transition,
+    })
+  )
+})
+
+export const ensureChatInContextEffect = Effect.fn("chat.service.ensureChatInContext")(function* (
+  context: NormalizedChatContext,
+  chat: ChatRecord
+) {
+  if (!context.workspaceId || chat.workspaceId === context.workspaceId) {
+    return chat
   }
 
   return yield* Effect.fail(
     new ChatNotFoundError({
-      resourceId: conversation.id,
-      resourceType: "conversation",
+      resourceId: chat.id,
+      resourceType: "chat",
     })
   )
 })
 
 export const validateMessageRoleSourceEffect = Effect.fn("chat.service.validateMessageRoleSource")(
-  function* (input: {
-    readonly role: ConversationMessageRole
-    readonly source: ConversationMessageSource
-  }) {
+  function* (input: { readonly role: ChatMessageRole; readonly source: ChatMessageSource }) {
     if (isValidMessageRoleSource(input)) {
       return
     }
@@ -208,7 +188,7 @@ export const validateMessageExecutionReferencesEffect = Effect.fn(
 )(function* (input: {
   readonly agentRunId: string | null
   readonly aiGenerationId: string | null
-  readonly source: ConversationMessageSource
+  readonly source: ChatMessageSource
 }) {
   if (input.source === "ai" && !input.aiGenerationId) {
     return yield* Effect.fail(
@@ -233,7 +213,7 @@ export const validateParticipantIdentityEffect = Effect.fn(
   "chat.service.validateParticipantIdentity"
 )(function* (input: {
   readonly agentProfileId: string | null
-  readonly participantType: ConversationParticipantType
+  readonly participantType: ChatParticipantType
   readonly userId: string | null
 }) {
   if (input.participantType === "user") {
@@ -276,7 +256,7 @@ export const validateParticipantIdentityEffect = Effect.fn(
 
 export const validateStreamResponseMessageEffect = Effect.fn(
   "chat.service.validateStreamResponseMessage"
-)(function* (message: ConversationMessageRecord) {
+)(function* (message: ChatMessageRecord) {
   if (message.role === "assistant" && (message.source === "ai" || message.source === "agent")) {
     return message
   }
@@ -293,9 +273,7 @@ export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")
   context: ChatOrganizationContext
 ) {
   return {
-    actor: yield* Schema.decodeUnknownEffect(conversationActorSchema)(
-      structuredClone(context.actor)
-    ).pipe(
+    actor: yield* Schema.decodeUnknownEffect(chatActorSchema)(structuredClone(context.actor)).pipe(
       Effect.mapError(
         () =>
           new ChatInputError({
@@ -312,9 +290,7 @@ export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")
 
 export const normalizeMessagePartsEffect = Effect.fn("chat.service.normalizeMessageParts")(
   function* (value: unknown) {
-    return yield* Schema.decodeUnknownEffect(conversationMessagePartsSchema)(
-      structuredClone(value)
-    ).pipe(
+    return yield* Schema.decodeUnknownEffect(chatMessagePartsSchema)(structuredClone(value)).pipe(
       Effect.mapError(
         () =>
           new ChatInputError({
@@ -333,7 +309,7 @@ export const normalizeMetadataEffect = Effect.fn("chat.service.normalizeMetadata
     return null
   }
 
-  return yield* Schema.decodeUnknownEffect(Schema.NullOr(conversationJsonObjectSchema))(
+  return yield* Schema.decodeUnknownEffect(Schema.NullOr(chatJsonObjectSchema))(
     structuredClone(value)
   ).pipe(
     Effect.mapError(
@@ -349,7 +325,7 @@ export const normalizeMetadataEffect = Effect.fn("chat.service.normalizeMetadata
 export const resolveWorkspaceIdEffect = Effect.fn("chat.service.resolveWorkspaceId")(function* (
   context: NormalizedChatContext,
   value: string | null | undefined,
-  parent?: Pick<ConversationMessageRecord | ConversationRecord, "workspaceId">
+  parent?: Pick<ChatMessageRecord | ChatRecord, "workspaceId">
 ) {
   if (parent) {
     if (context.workspaceId && parent.workspaceId !== context.workspaceId) {
@@ -370,7 +346,7 @@ export const resolveWorkspaceIdEffect = Effect.fn("chat.service.resolveWorkspace
       return yield* Effect.fail(
         new ChatInputError({
           field: "workspaceId",
-          message: "Chat workspaceId must match the parent conversation workspace.",
+          message: "Chat workspaceId must match the parent chat workspace.",
         })
       )
     }
@@ -464,14 +440,14 @@ export const normalizeLimitEffect = Effect.fn("chat.service.normalizeLimit")(fun
   value: number | undefined
 ) {
   if (value === undefined) {
-    return defaultConversationListLimit
+    return defaultChatListLimit
   }
 
-  if (!Number.isSafeInteger(value) || value < 1 || value > maxConversationListLimit) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > maxChatListLimit) {
     return yield* Effect.fail(
       new ChatInputError({
         field: "limit",
-        message: `Chat limit must be a safe integer from 1 through ${maxConversationListLimit}.`,
+        message: `Chat limit must be a safe integer from 1 through ${maxChatListLimit}.`,
       })
     )
   }
@@ -480,8 +456,8 @@ export const normalizeLimitEffect = Effect.fn("chat.service.normalizeLimit")(fun
 })
 
 function isValidMessageRoleSource(input: {
-  readonly role: ConversationMessageRole
-  readonly source: ConversationMessageSource
+  readonly role: ChatMessageRole
+  readonly source: ChatMessageSource
 }): boolean {
   switch (input.source) {
     case "agent":

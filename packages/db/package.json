@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:generate:updated-at": "tsx scripts/generate-updated-at-triggers.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:studio": "sh -c 'exec drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
@@ -71,6 +72,7 @@
     "@types/node": "^25.9.0",
     "@types/pg": "^8.20.0",
     "drizzle-kit": "^0.31.10",
+    "tsx": "^4.22.3",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
   }

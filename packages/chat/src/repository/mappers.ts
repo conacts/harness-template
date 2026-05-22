@@ -1,29 +1,29 @@
 import { Effect, Schema } from "effect"
 
 import type {
-  Conversation as ConversationRow,
-  ConversationMessage as ConversationMessageRow,
-  ConversationMessageAttachment as ConversationMessageAttachmentRow,
-  ConversationMessageCitation as ConversationMessageCitationRow,
-  ConversationParticipant as ConversationParticipantRow,
-  ConversationStream as ConversationStreamRow,
+  Chat as ChatRow,
+  ChatMessage as ChatMessageRow,
+  ChatMessageAttachment as ChatMessageAttachmentRow,
+  ChatMessageCitation as ChatMessageCitationRow,
+  ChatParticipant as ChatParticipantRow,
+  ChatStream as ChatStreamRow,
 } from "@repo/db/schema"
 
 import {
-  conversationJsonObjectSchema,
-  conversationMessagePartsSchema,
-  type ConversationJsonObject,
-  type ConversationMessageAttachmentRecord,
-  type ConversationMessageCitationRecord,
-  type ConversationMessageParts,
-  type ConversationMessageRecord,
-  type ConversationParticipantRecord,
-  type ConversationRecord,
-  type ConversationStreamRecord,
+  chatJsonObjectSchema,
+  chatMessagePartsSchema,
+  type ChatJsonObject,
+  type ChatMessageAttachmentRecord,
+  type ChatMessageCitationRecord,
+  type ChatMessageParts,
+  type ChatMessageRecord,
+  type ChatParticipantRecord,
+  type ChatRecord,
+  type ChatStreamRecord,
 } from "../chat.js"
 import { ChatRepositoryError } from "../errors.js"
 
-export function mapConversationRow(row: ConversationRow): ConversationRecord {
+export function mapChatRow(row: ChatRow): ChatRecord {
   return {
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -31,7 +31,7 @@ export function mapConversationRow(row: ConversationRow): ConversationRecord {
       id: row.createdByActorId,
       type: row.createdByActorType,
     },
-    forkedFromConversationId: row.forkedFromConversationId,
+    forkedFromChatId: row.forkedFromChatId,
     id: row.id,
     organizationId: row.organizationId,
     origin: row.origin,
@@ -44,10 +44,10 @@ export function mapConversationRow(row: ConversationRow): ConversationRecord {
   }
 }
 
-export function mapParticipantRow(row: ConversationParticipantRow): ConversationParticipantRecord {
+export function mapParticipantRow(row: ChatParticipantRow): ChatParticipantRecord {
   return {
     agentProfileId: row.agentProfileId,
-    conversationId: row.conversationId,
+    chatId: row.chatId,
     displayName: row.displayName,
     id: row.id,
     joinedAt: row.joinedAt,
@@ -60,15 +60,15 @@ export function mapParticipantRow(row: ConversationParticipantRow): Conversation
 }
 
 export const mapMessageRowEffect = Effect.fn("chat.repository.mapMessage")(function* (
-  row: ConversationMessageRow
+  row: ChatMessageRow
 ) {
-  const parts = yield* decodeMessagePartsEffect(row.partsJson, "mapConversationMessage")
-  const metadata = yield* decodeNullableJsonObjectEffect(row.metadataJson, "mapConversationMessage")
+  const parts = yield* decodeMessagePartsEffect(row.partsJson, "mapChatMessage")
+  const metadata = yield* decodeNullableJsonObjectEffect(row.metadataJson, "mapChatMessage")
 
   return {
     agentRunId: row.agentRunId,
     aiGenerationId: row.aiGenerationId,
-    conversationId: row.conversationId,
+    chatId: row.chatId,
     createdAt: row.createdAt,
     createdByActor: {
       id: row.createdByActorId,
@@ -81,20 +81,20 @@ export const mapMessageRowEffect = Effect.fn("chat.repository.mapMessage")(funct
     role: row.role,
     source: row.source,
     workspaceId: row.workspaceId,
-  } satisfies ConversationMessageRecord
+  } satisfies ChatMessageRecord
 })
 
 export const mapAttachmentRowEffect = Effect.fn("chat.repository.mapAttachment")(function* (
-  row: ConversationMessageAttachmentRow
+  row: ChatMessageAttachmentRow
 ) {
   const metadata = yield* decodeNullableJsonObjectEffect(
     row.metadataJson,
-    "mapConversationMessageAttachment"
+    "mapChatMessageAttachment"
   )
 
   return {
-    conversationId: row.conversationId,
-    conversationMessageId: row.conversationMessageId,
+    chatId: row.chatId,
+    chatMessageId: row.chatMessageId,
     createdAt: row.createdAt,
     id: row.id,
     label: row.label,
@@ -104,20 +104,17 @@ export const mapAttachmentRowEffect = Effect.fn("chat.repository.mapAttachment")
     resourceType: row.resourceType,
     storageObjectId: row.storageObjectId,
     workspaceId: row.workspaceId,
-  } satisfies ConversationMessageAttachmentRecord
+  } satisfies ChatMessageAttachmentRecord
 })
 
 export const mapCitationRowEffect = Effect.fn("chat.repository.mapCitation")(function* (
-  row: ConversationMessageCitationRow
+  row: ChatMessageCitationRow
 ) {
-  const metadata = yield* decodeNullableJsonObjectEffect(
-    row.metadataJson,
-    "mapConversationMessageCitation"
-  )
+  const metadata = yield* decodeNullableJsonObjectEffect(row.metadataJson, "mapChatMessageCitation")
 
   return {
-    conversationId: row.conversationId,
-    conversationMessageId: row.conversationMessageId,
+    chatId: row.chatId,
+    chatMessageId: row.chatMessageId,
     createdAt: row.createdAt,
     documentChunkId: row.documentChunkId,
     documentId: row.documentId,
@@ -130,16 +127,16 @@ export const mapCitationRowEffect = Effect.fn("chat.repository.mapCitation")(fun
     resourceId: row.resourceId,
     resourceType: row.resourceType,
     workspaceId: row.workspaceId,
-  } satisfies ConversationMessageCitationRecord
+  } satisfies ChatMessageCitationRecord
 })
 
-export function mapStreamRow(row: ConversationStreamRow): ConversationStreamRecord {
+export function mapStreamRow(row: ChatStreamRow): ChatStreamRecord {
   return {
     agentRunId: row.agentRunId,
     aiGenerationId: row.aiGenerationId,
     canceledAt: row.canceledAt,
     completedAt: row.completedAt,
-    conversationId: row.conversationId,
+    chatId: row.chatId,
     createdAt: row.createdAt,
     errorCode: row.errorCode,
     errorMessage: row.errorMessage,
@@ -178,8 +175,8 @@ export function requireSingleRecord<T>(
 function decodeNullableJsonObjectEffect(
   value: unknown,
   operation: string
-): Effect.Effect<ConversationJsonObject | null, ChatRepositoryError> {
-  return Schema.decodeUnknownEffect(Schema.NullOr(conversationJsonObjectSchema))(value).pipe(
+): Effect.Effect<ChatJsonObject | null, ChatRepositoryError> {
+  return Schema.decodeUnknownEffect(Schema.NullOr(chatJsonObjectSchema))(value).pipe(
     Effect.mapError(
       (cause) =>
         new ChatRepositoryError({
@@ -193,8 +190,8 @@ function decodeNullableJsonObjectEffect(
 function decodeMessagePartsEffect(
   value: unknown,
   operation: string
-): Effect.Effect<ConversationMessageParts, ChatRepositoryError> {
-  return Schema.decodeUnknownEffect(conversationMessagePartsSchema)(value).pipe(
+): Effect.Effect<ChatMessageParts, ChatRepositoryError> {
+  return Schema.decodeUnknownEffect(chatMessagePartsSchema)(value).pipe(
     Effect.mapError(
       (cause) =>
         new ChatRepositoryError({

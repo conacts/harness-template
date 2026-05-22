@@ -1,23 +1,23 @@
 import { Schema } from "effect"
 
-export const conversationIdPrefix = "conv_"
-export const conversationMessageIdPrefix = "convmsg_"
-export const conversationParticipantIdPrefix = "convpart_"
-export const conversationAttachmentIdPrefix = "convatt_"
-export const conversationCitationIdPrefix = "convcite_"
-export const conversationStreamIdPrefix = "convstream_"
+export const chatIdPrefix = "chat_"
+export const chatMessageIdPrefix = "chatmsg_"
+export const chatParticipantIdPrefix = "chatpart_"
+export const chatAttachmentIdPrefix = "chatatt_"
+export const chatCitationIdPrefix = "chatcite_"
+export const chatStreamIdPrefix = "chatstream_"
 
-export const conversationResourceType = "conversation"
-export const conversationMessageResourceType = "conversation_message"
+export const chatResourceType = "chat"
+export const chatMessageResourceType = "chat_message"
 
-export const conversationStatuses = ["active", "archived"] as const
-export const conversationVisibilities = ["private", "organization"] as const
-export const conversationOrigins = ["user", "agent", "workflow", "system"] as const
-export const conversationActorTypes = ["user", "api_key", "agent", "system", "workflow"] as const
-export const conversationParticipantTypes = ["user", "assistant", "agent", "system"] as const
-export const conversationMessageRoles = ["user", "assistant", "system", "agent", "tool"] as const
-export const conversationMessageSources = ["human", "ai", "agent", "system", "tool"] as const
-export const conversationStreamStatuses = [
+export const chatStatuses = ["active", "archived"] as const
+export const chatVisibilities = ["private", "organization"] as const
+export const chatOrigins = ["user", "agent", "workflow", "system"] as const
+export const chatActorTypes = ["user", "api_key", "agent", "system", "workflow"] as const
+export const chatParticipantTypes = ["user", "assistant", "agent", "system"] as const
+export const chatMessageRoles = ["user", "assistant", "system", "agent", "tool"] as const
+export const chatMessageSources = ["human", "ai", "agent", "system", "tool"] as const
+export const chatStreamStatuses = [
   "pending",
   "streaming",
   "completed",
@@ -25,373 +25,362 @@ export const conversationStreamStatuses = [
   "canceled",
 ] as const
 
-export type ConversationStatus = (typeof conversationStatuses)[number]
-export type ConversationVisibility = (typeof conversationVisibilities)[number]
-export type ConversationOrigin = (typeof conversationOrigins)[number]
-export type ConversationActorType = (typeof conversationActorTypes)[number]
-export type ConversationParticipantType = (typeof conversationParticipantTypes)[number]
-export type ConversationParticipantRole = ConversationParticipantType
-export type ConversationMessageRole = (typeof conversationMessageRoles)[number]
-export type ConversationMessageSource = (typeof conversationMessageSources)[number]
-export type ConversationStreamStatus = (typeof conversationStreamStatuses)[number]
+export type ChatStatus = (typeof chatStatuses)[number]
+export type ChatVisibility = (typeof chatVisibilities)[number]
+export type ChatOrigin = (typeof chatOrigins)[number]
+export type ChatActorType = (typeof chatActorTypes)[number]
+export type ChatParticipantType = (typeof chatParticipantTypes)[number]
+export type ChatParticipantRole = ChatParticipantType
+export type ChatMessageRole = (typeof chatMessageRoles)[number]
+export type ChatMessageSource = (typeof chatMessageSources)[number]
+export type ChatStreamStatus = (typeof chatStreamStatuses)[number]
 
-export type ConversationJsonPrimitive = boolean | number | string | null
+export type ChatJsonPrimitive = boolean | number | string | null
 
-export type ConversationJsonValue =
-  | ConversationJsonPrimitive
-  | readonly ConversationJsonValue[]
-  | ConversationJsonObject
+export type ChatJsonValue = ChatJsonPrimitive | readonly ChatJsonValue[] | ChatJsonObject
 
-export type ConversationJsonObject = {
-  readonly [key: string]: ConversationJsonValue
+export type ChatJsonObject = {
+  readonly [key: string]: ChatJsonValue
 }
 
-export type ConversationMessagePart = {
+export type ChatMessagePart = {
   readonly type: string
-  readonly [key: string]: ConversationJsonValue
+  readonly [key: string]: ChatJsonValue
 }
 
-export type ConversationMessageParts = readonly ConversationMessagePart[]
+export type ChatMessageParts = readonly ChatMessagePart[]
 
-const nonEmptyConversationStringSchema = Schema.String.check(Schema.isNonEmpty())
-const nullableConversationStringSchema = Schema.NullOr(nonEmptyConversationStringSchema)
-const nullableConversationDateSchema = Schema.NullOr(Schema.Date)
+const nonEmptyChatStringSchema = Schema.String.check(Schema.isNonEmpty())
+const nullableChatStringSchema = Schema.NullOr(nonEmptyChatStringSchema)
+const nullableChatDateSchema = Schema.NullOr(Schema.Date)
 
-export const conversationStatusSchema = Schema.Literals(conversationStatuses)
-export const conversationVisibilitySchema = Schema.Literals(conversationVisibilities)
-export const conversationOriginSchema = Schema.Literals(conversationOrigins)
-export const conversationActorTypeSchema = Schema.Literals(conversationActorTypes)
-export const conversationParticipantTypeSchema = Schema.Literals(conversationParticipantTypes)
-export const conversationMessageRoleSchema = Schema.Literals(conversationMessageRoles)
-export const conversationMessageSourceSchema = Schema.Literals(conversationMessageSources)
-export const conversationStreamStatusSchema = Schema.Literals(conversationStreamStatuses)
+export const chatStatusSchema = Schema.Literals(chatStatuses)
+export const chatVisibilitySchema = Schema.Literals(chatVisibilities)
+export const chatOriginSchema = Schema.Literals(chatOrigins)
+export const chatActorTypeSchema = Schema.Literals(chatActorTypes)
+export const chatParticipantTypeSchema = Schema.Literals(chatParticipantTypes)
+export const chatMessageRoleSchema = Schema.Literals(chatMessageRoles)
+export const chatMessageSourceSchema = Schema.Literals(chatMessageSources)
+export const chatStreamStatusSchema = Schema.Literals(chatStreamStatuses)
 
-export const conversationJsonPrimitiveSchema = Schema.Union([
+export const chatJsonPrimitiveSchema = Schema.Union([
   Schema.Boolean,
   Schema.Number,
   Schema.String,
   Schema.Null,
 ])
 
-export const conversationJsonValueSchema: Schema.Codec<ConversationJsonValue> = Schema.suspend(
-  (): Schema.Codec<ConversationJsonValue> =>
+export const chatJsonValueSchema: Schema.Codec<ChatJsonValue> = Schema.suspend(
+  (): Schema.Codec<ChatJsonValue> =>
     Schema.Union([
-      conversationJsonPrimitiveSchema,
-      Schema.Array(conversationJsonValueSchema),
-      Schema.Record(Schema.String, conversationJsonValueSchema),
+      chatJsonPrimitiveSchema,
+      Schema.Array(chatJsonValueSchema),
+      Schema.Record(Schema.String, chatJsonValueSchema),
     ])
 )
 
-export const conversationJsonObjectSchema = Schema.Record(
-  Schema.String,
-  conversationJsonValueSchema
-)
+export const chatJsonObjectSchema = Schema.Record(Schema.String, chatJsonValueSchema)
 
-export const conversationMessagePartSchema = Schema.StructWithRest(
+export const chatMessagePartSchema = Schema.StructWithRest(
   Schema.Struct({
-    type: nonEmptyConversationStringSchema,
+    type: nonEmptyChatStringSchema,
   }),
-  [conversationJsonObjectSchema]
+  [chatJsonObjectSchema]
 )
 
-export const conversationMessagePartsSchema = Schema.Array(conversationMessagePartSchema).check(
-  Schema.isNonEmpty()
-)
+export const chatMessagePartsSchema = Schema.Array(chatMessagePartSchema).check(Schema.isNonEmpty())
 
-export const conversationActorSchema = Schema.Struct({
-  id: Schema.optionalKey(Schema.NullOr(nonEmptyConversationStringSchema)),
-  type: conversationActorTypeSchema,
+export const chatActorSchema = Schema.Struct({
+  id: Schema.optionalKey(Schema.NullOr(nonEmptyChatStringSchema)),
+  type: chatActorTypeSchema,
 })
 
-export type ConversationActor = typeof conversationActorSchema.Type
+export type ChatActor = typeof chatActorSchema.Type
 
-export const conversationContextSchema = Schema.Struct({
-  actor: Schema.optionalKey(conversationActorSchema),
-  correlationId: Schema.optionalKey(nullableConversationStringSchema),
-  organizationId: nonEmptyConversationStringSchema,
-  requestId: Schema.optionalKey(nullableConversationStringSchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const chatContextSchema = Schema.Struct({
+  actor: Schema.optionalKey(chatActorSchema),
+  correlationId: Schema.optionalKey(nullableChatStringSchema),
+  organizationId: nonEmptyChatStringSchema,
+  requestId: Schema.optionalKey(nullableChatStringSchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type ConversationContext = typeof conversationContextSchema.Type
+export type ChatContext = typeof chatContextSchema.Type
 
-export const conversationRecordSchema = Schema.Struct({
-  archivedAt: nullableConversationDateSchema,
+export const chatRecordSchema = Schema.Struct({
+  archivedAt: nullableChatDateSchema,
   createdAt: Schema.Date,
-  createdByActor: conversationActorSchema,
-  forkedFromConversationId: nullableConversationStringSchema,
-  id: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  origin: conversationOriginSchema,
-  ownerUserId: nonEmptyConversationStringSchema,
-  status: conversationStatusSchema,
-  title: nonEmptyConversationStringSchema,
+  createdByActor: chatActorSchema,
+  forkedFromChatId: nullableChatStringSchema,
+  id: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  origin: chatOriginSchema,
+  ownerUserId: nonEmptyChatStringSchema,
+  status: chatStatusSchema,
+  title: nonEmptyChatStringSchema,
   updatedAt: Schema.Date,
-  visibility: conversationVisibilitySchema,
-  workspaceId: nullableConversationStringSchema,
+  visibility: chatVisibilitySchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationRecord = typeof conversationRecordSchema.Type
+export type ChatRecord = typeof chatRecordSchema.Type
 
-export const conversationParticipantRecordSchema = Schema.Struct({
-  agentProfileId: nullableConversationStringSchema,
-  conversationId: nonEmptyConversationStringSchema,
-  displayName: nullableConversationStringSchema,
-  id: nonEmptyConversationStringSchema,
+export const chatParticipantRecordSchema = Schema.Struct({
+  agentProfileId: nullableChatStringSchema,
+  chatId: nonEmptyChatStringSchema,
+  displayName: nullableChatStringSchema,
+  id: nonEmptyChatStringSchema,
   joinedAt: Schema.Date,
-  leftAt: nullableConversationDateSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  participantType: conversationParticipantTypeSchema,
-  userId: nullableConversationStringSchema,
-  workspaceId: nullableConversationStringSchema,
+  leftAt: nullableChatDateSchema,
+  organizationId: nonEmptyChatStringSchema,
+  participantType: chatParticipantTypeSchema,
+  userId: nullableChatStringSchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationParticipantRecord = typeof conversationParticipantRecordSchema.Type
+export type ChatParticipantRecord = typeof chatParticipantRecordSchema.Type
 
-export const conversationMessageRecordSchema = Schema.Struct({
-  agentRunId: nullableConversationStringSchema,
-  aiGenerationId: nullableConversationStringSchema,
-  conversationId: nonEmptyConversationStringSchema,
+export const chatMessageRecordSchema = Schema.Struct({
+  agentRunId: nullableChatStringSchema,
+  aiGenerationId: nullableChatStringSchema,
+  chatId: nonEmptyChatStringSchema,
   createdAt: Schema.Date,
-  createdByActor: conversationActorSchema,
-  id: nonEmptyConversationStringSchema,
-  metadata: Schema.NullOr(conversationJsonObjectSchema),
-  organizationId: nonEmptyConversationStringSchema,
-  parts: conversationMessagePartsSchema,
-  role: conversationMessageRoleSchema,
-  source: conversationMessageSourceSchema,
-  workspaceId: nullableConversationStringSchema,
+  createdByActor: chatActorSchema,
+  id: nonEmptyChatStringSchema,
+  metadata: Schema.NullOr(chatJsonObjectSchema),
+  organizationId: nonEmptyChatStringSchema,
+  parts: chatMessagePartsSchema,
+  role: chatMessageRoleSchema,
+  source: chatMessageSourceSchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationMessageRecord = typeof conversationMessageRecordSchema.Type
+export type ChatMessageRecord = typeof chatMessageRecordSchema.Type
 
-export const conversationMessageAttachmentRecordSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  conversationMessageId: nonEmptyConversationStringSchema,
+export const chatMessageAttachmentRecordSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  chatMessageId: nonEmptyChatStringSchema,
   createdAt: Schema.Date,
-  id: nonEmptyConversationStringSchema,
-  label: nullableConversationStringSchema,
-  metadata: Schema.NullOr(conversationJsonObjectSchema),
-  organizationId: nonEmptyConversationStringSchema,
-  resourceId: nonEmptyConversationStringSchema,
-  resourceType: nonEmptyConversationStringSchema,
-  storageObjectId: nullableConversationStringSchema,
-  workspaceId: nullableConversationStringSchema,
+  id: nonEmptyChatStringSchema,
+  label: nullableChatStringSchema,
+  metadata: Schema.NullOr(chatJsonObjectSchema),
+  organizationId: nonEmptyChatStringSchema,
+  resourceId: nonEmptyChatStringSchema,
+  resourceType: nonEmptyChatStringSchema,
+  storageObjectId: nullableChatStringSchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationMessageAttachmentRecord =
-  typeof conversationMessageAttachmentRecordSchema.Type
+export type ChatMessageAttachmentRecord = typeof chatMessageAttachmentRecordSchema.Type
 
-export const conversationMessageCitationRecordSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  conversationMessageId: nonEmptyConversationStringSchema,
+export const chatMessageCitationRecordSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  chatMessageId: nonEmptyChatStringSchema,
   createdAt: Schema.Date,
-  documentChunkId: nullableConversationStringSchema,
-  documentId: nullableConversationStringSchema,
-  documentSourceSpanId: nullableConversationStringSchema,
-  id: nonEmptyConversationStringSchema,
-  metadata: Schema.NullOr(conversationJsonObjectSchema),
-  organizationId: nonEmptyConversationStringSchema,
+  documentChunkId: nullableChatStringSchema,
+  documentId: nullableChatStringSchema,
+  documentSourceSpanId: nullableChatStringSchema,
+  id: nonEmptyChatStringSchema,
+  metadata: Schema.NullOr(chatJsonObjectSchema),
+  organizationId: nonEmptyChatStringSchema,
   partIndex: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-  quoteHash: nullableConversationStringSchema,
-  resourceId: nonEmptyConversationStringSchema,
-  resourceType: nonEmptyConversationStringSchema,
-  workspaceId: nullableConversationStringSchema,
+  quoteHash: nullableChatStringSchema,
+  resourceId: nonEmptyChatStringSchema,
+  resourceType: nonEmptyChatStringSchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationMessageCitationRecord = typeof conversationMessageCitationRecordSchema.Type
+export type ChatMessageCitationRecord = typeof chatMessageCitationRecordSchema.Type
 
-export const conversationStreamRecordSchema = Schema.Struct({
-  agentRunId: nullableConversationStringSchema,
-  aiGenerationId: nullableConversationStringSchema,
-  canceledAt: nullableConversationDateSchema,
-  completedAt: nullableConversationDateSchema,
-  conversationId: nonEmptyConversationStringSchema,
+export const chatStreamRecordSchema = Schema.Struct({
+  agentRunId: nullableChatStringSchema,
+  aiGenerationId: nullableChatStringSchema,
+  canceledAt: nullableChatDateSchema,
+  completedAt: nullableChatDateSchema,
+  chatId: nonEmptyChatStringSchema,
   createdAt: Schema.Date,
-  errorCode: nullableConversationStringSchema,
-  errorMessage: nullableConversationStringSchema,
-  failedAt: nullableConversationDateSchema,
-  id: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  responseMessageId: nullableConversationStringSchema,
-  startedAt: nullableConversationDateSchema,
-  status: conversationStreamStatusSchema,
+  errorCode: nullableChatStringSchema,
+  errorMessage: nullableChatStringSchema,
+  failedAt: nullableChatDateSchema,
+  id: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  responseMessageId: nullableChatStringSchema,
+  startedAt: nullableChatDateSchema,
+  status: chatStreamStatusSchema,
   updatedAt: Schema.Date,
-  workspaceId: nullableConversationStringSchema,
+  workspaceId: nullableChatStringSchema,
 })
 
-export type ConversationStreamRecord = typeof conversationStreamRecordSchema.Type
+export type ChatStreamRecord = typeof chatStreamRecordSchema.Type
 
-export const conversationTranscriptSchema = Schema.Struct({
-  attachments: Schema.Array(conversationMessageAttachmentRecordSchema),
-  citations: Schema.Array(conversationMessageCitationRecordSchema),
-  conversation: conversationRecordSchema,
-  messages: Schema.Array(conversationMessageRecordSchema),
-  participants: Schema.Array(conversationParticipantRecordSchema),
+export const chatTranscriptSchema = Schema.Struct({
+  attachments: Schema.Array(chatMessageAttachmentRecordSchema),
+  citations: Schema.Array(chatMessageCitationRecordSchema),
+  chat: chatRecordSchema,
+  messages: Schema.Array(chatMessageRecordSchema),
+  participants: Schema.Array(chatParticipantRecordSchema),
 })
 
-export type ConversationTranscript = typeof conversationTranscriptSchema.Type
+export type ChatTranscript = typeof chatTranscriptSchema.Type
 
-export const createConversationInputSchema = Schema.Struct({
-  actor: conversationActorSchema,
-  forkedFromConversationId: Schema.optionalKey(nullableConversationStringSchema),
-  organizationId: nonEmptyConversationStringSchema,
-  origin: Schema.optionalKey(conversationOriginSchema),
-  ownerUserId: nonEmptyConversationStringSchema,
-  title: nonEmptyConversationStringSchema,
-  visibility: Schema.optionalKey(conversationVisibilitySchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const createChatInputSchema = Schema.Struct({
+  actor: chatActorSchema,
+  forkedFromChatId: Schema.optionalKey(nullableChatStringSchema),
+  organizationId: nonEmptyChatStringSchema,
+  origin: Schema.optionalKey(chatOriginSchema),
+  ownerUserId: nonEmptyChatStringSchema,
+  title: nonEmptyChatStringSchema,
+  visibility: Schema.optionalKey(chatVisibilitySchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type CreateConversationInput = typeof createConversationInputSchema.Type
+export type CreateChatInput = typeof createChatInputSchema.Type
 
-export const forkConversationInputSchema = Schema.Struct({
-  actor: conversationActorSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  ownerUserId: nonEmptyConversationStringSchema,
-  sourceConversationId: nonEmptyConversationStringSchema,
-  title: Schema.optionalKey(nonEmptyConversationStringSchema),
-  visibility: Schema.optionalKey(conversationVisibilitySchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const forkChatInputSchema = Schema.Struct({
+  actor: chatActorSchema,
+  organizationId: nonEmptyChatStringSchema,
+  ownerUserId: nonEmptyChatStringSchema,
+  sourceChatId: nonEmptyChatStringSchema,
+  title: Schema.optionalKey(nonEmptyChatStringSchema),
+  visibility: Schema.optionalKey(chatVisibilitySchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type ForkConversationInput = typeof forkConversationInputSchema.Type
+export type ForkChatInput = typeof forkChatInputSchema.Type
 
-export const listConversationsInputSchema = Schema.Struct({
-  organizationId: nonEmptyConversationStringSchema,
-  ownerUserId: Schema.optionalKey(nullableConversationStringSchema),
-  status: Schema.optionalKey(conversationStatusSchema),
-  visibility: Schema.optionalKey(conversationVisibilitySchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const listChatsInputSchema = Schema.Struct({
+  organizationId: nonEmptyChatStringSchema,
+  ownerUserId: Schema.optionalKey(nullableChatStringSchema),
+  status: Schema.optionalKey(chatStatusSchema),
+  visibility: Schema.optionalKey(chatVisibilitySchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type ListConversationsInput = typeof listConversationsInputSchema.Type
+export type ListChatsInput = typeof listChatsInputSchema.Type
 
-export const archiveConversationInputSchema = Schema.Struct({
-  actor: conversationActorSchema,
-  conversationId: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
+export const archiveChatInputSchema = Schema.Struct({
+  actor: chatActorSchema,
+  chatId: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
 })
 
-export type ArchiveConversationInput = typeof archiveConversationInputSchema.Type
+export type ArchiveChatInput = typeof archiveChatInputSchema.Type
 
-export const addConversationParticipantInputSchema = Schema.Struct({
-  agentProfileId: Schema.optionalKey(nullableConversationStringSchema),
-  conversationId: nonEmptyConversationStringSchema,
-  displayName: Schema.optionalKey(nullableConversationStringSchema),
-  organizationId: nonEmptyConversationStringSchema,
-  participantType: conversationParticipantTypeSchema,
-  userId: Schema.optionalKey(nullableConversationStringSchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const addChatParticipantInputSchema = Schema.Struct({
+  agentProfileId: Schema.optionalKey(nullableChatStringSchema),
+  chatId: nonEmptyChatStringSchema,
+  displayName: Schema.optionalKey(nullableChatStringSchema),
+  organizationId: nonEmptyChatStringSchema,
+  participantType: chatParticipantTypeSchema,
+  userId: Schema.optionalKey(nullableChatStringSchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type AddConversationParticipantInput = typeof addConversationParticipantInputSchema.Type
+export type AddChatParticipantInput = typeof addChatParticipantInputSchema.Type
 
-export const postConversationMessageInputSchema = Schema.Struct({
-  actor: conversationActorSchema,
-  agentRunId: Schema.optionalKey(nullableConversationStringSchema),
-  aiGenerationId: Schema.optionalKey(nullableConversationStringSchema),
-  conversationId: nonEmptyConversationStringSchema,
-  metadata: Schema.optionalKey(Schema.NullOr(conversationJsonObjectSchema)),
-  organizationId: nonEmptyConversationStringSchema,
-  parts: conversationMessagePartsSchema,
-  role: conversationMessageRoleSchema,
-  source: conversationMessageSourceSchema,
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const postChatMessageInputSchema = Schema.Struct({
+  actor: chatActorSchema,
+  agentRunId: Schema.optionalKey(nullableChatStringSchema),
+  aiGenerationId: Schema.optionalKey(nullableChatStringSchema),
+  chatId: nonEmptyChatStringSchema,
+  metadata: Schema.optionalKey(Schema.NullOr(chatJsonObjectSchema)),
+  organizationId: nonEmptyChatStringSchema,
+  parts: chatMessagePartsSchema,
+  role: chatMessageRoleSchema,
+  source: chatMessageSourceSchema,
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type PostConversationMessageInput = typeof postConversationMessageInputSchema.Type
+export type PostChatMessageInput = typeof postChatMessageInputSchema.Type
 
-export const attachConversationMessageResourceInputSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  conversationMessageId: nonEmptyConversationStringSchema,
-  label: Schema.optionalKey(nullableConversationStringSchema),
-  metadata: Schema.optionalKey(Schema.NullOr(conversationJsonObjectSchema)),
-  organizationId: nonEmptyConversationStringSchema,
-  resourceId: nonEmptyConversationStringSchema,
-  resourceType: nonEmptyConversationStringSchema,
-  storageObjectId: Schema.optionalKey(nullableConversationStringSchema),
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const attachChatMessageResourceInputSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  chatMessageId: nonEmptyChatStringSchema,
+  label: Schema.optionalKey(nullableChatStringSchema),
+  metadata: Schema.optionalKey(Schema.NullOr(chatJsonObjectSchema)),
+  organizationId: nonEmptyChatStringSchema,
+  resourceId: nonEmptyChatStringSchema,
+  resourceType: nonEmptyChatStringSchema,
+  storageObjectId: Schema.optionalKey(nullableChatStringSchema),
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type AttachConversationMessageResourceInput =
-  typeof attachConversationMessageResourceInputSchema.Type
+export type AttachChatMessageResourceInput = typeof attachChatMessageResourceInputSchema.Type
 
-export const recordConversationMessageCitationInputSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  conversationMessageId: nonEmptyConversationStringSchema,
-  documentChunkId: Schema.optionalKey(nullableConversationStringSchema),
-  documentId: Schema.optionalKey(nullableConversationStringSchema),
-  documentSourceSpanId: Schema.optionalKey(nullableConversationStringSchema),
-  metadata: Schema.optionalKey(Schema.NullOr(conversationJsonObjectSchema)),
-  organizationId: nonEmptyConversationStringSchema,
+export const recordChatMessageCitationInputSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  chatMessageId: nonEmptyChatStringSchema,
+  documentChunkId: Schema.optionalKey(nullableChatStringSchema),
+  documentId: Schema.optionalKey(nullableChatStringSchema),
+  documentSourceSpanId: Schema.optionalKey(nullableChatStringSchema),
+  metadata: Schema.optionalKey(Schema.NullOr(chatJsonObjectSchema)),
+  organizationId: nonEmptyChatStringSchema,
   partIndex: Schema.optionalKey(Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))),
-  quoteHash: Schema.optionalKey(nullableConversationStringSchema),
-  resourceId: nonEmptyConversationStringSchema,
-  resourceType: nonEmptyConversationStringSchema,
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+  quoteHash: Schema.optionalKey(nullableChatStringSchema),
+  resourceId: nonEmptyChatStringSchema,
+  resourceType: nonEmptyChatStringSchema,
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type RecordConversationMessageCitationInput =
-  typeof recordConversationMessageCitationInputSchema.Type
+export type RecordChatMessageCitationInput = typeof recordChatMessageCitationInputSchema.Type
 
-export const startConversationStreamInputSchema = Schema.Struct({
-  agentRunId: Schema.optionalKey(nullableConversationStringSchema),
-  aiGenerationId: Schema.optionalKey(nullableConversationStringSchema),
-  conversationId: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  workspaceId: Schema.optionalKey(nullableConversationStringSchema),
+export const startChatStreamInputSchema = Schema.Struct({
+  agentRunId: Schema.optionalKey(nullableChatStringSchema),
+  aiGenerationId: Schema.optionalKey(nullableChatStringSchema),
+  chatId: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  workspaceId: Schema.optionalKey(nullableChatStringSchema),
 })
 
-export type StartConversationStreamInput = typeof startConversationStreamInputSchema.Type
+export type StartChatStreamInput = typeof startChatStreamInputSchema.Type
 
-export const completeConversationStreamInputSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  responseMessageId: nonEmptyConversationStringSchema,
-  streamId: nonEmptyConversationStringSchema,
+export const completeChatStreamInputSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  responseMessageId: nonEmptyChatStringSchema,
+  streamId: nonEmptyChatStringSchema,
 })
 
-export type CompleteConversationStreamInput = typeof completeConversationStreamInputSchema.Type
+export type CompleteChatStreamInput = typeof completeChatStreamInputSchema.Type
 
-export const failConversationStreamInputSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  errorCode: Schema.optionalKey(nullableConversationStringSchema),
-  errorMessage: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  streamId: nonEmptyConversationStringSchema,
+export const failChatStreamInputSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  errorCode: Schema.optionalKey(nullableChatStringSchema),
+  errorMessage: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  streamId: nonEmptyChatStringSchema,
 })
 
-export type FailConversationStreamInput = typeof failConversationStreamInputSchema.Type
+export type FailChatStreamInput = typeof failChatStreamInputSchema.Type
 
-export const cancelConversationStreamInputSchema = Schema.Struct({
-  conversationId: nonEmptyConversationStringSchema,
-  organizationId: nonEmptyConversationStringSchema,
-  streamId: nonEmptyConversationStringSchema,
+export const cancelChatStreamInputSchema = Schema.Struct({
+  chatId: nonEmptyChatStringSchema,
+  organizationId: nonEmptyChatStringSchema,
+  streamId: nonEmptyChatStringSchema,
 })
 
-export type CancelConversationStreamInput = typeof cancelConversationStreamInputSchema.Type
+export type CancelChatStreamInput = typeof cancelChatStreamInputSchema.Type
 
-export function createConversationId(): string {
-  return `${conversationIdPrefix}${crypto.randomUUID()}`
+export function createChatId(): string {
+  return `${chatIdPrefix}${crypto.randomUUID()}`
 }
 
-export function createConversationMessageId(): string {
-  return `${conversationMessageIdPrefix}${crypto.randomUUID()}`
+export function createChatMessageId(): string {
+  return `${chatMessageIdPrefix}${crypto.randomUUID()}`
 }
 
-export function createConversationParticipantId(): string {
-  return `${conversationParticipantIdPrefix}${crypto.randomUUID()}`
+export function createChatParticipantId(): string {
+  return `${chatParticipantIdPrefix}${crypto.randomUUID()}`
 }
 
-export function createConversationAttachmentId(): string {
-  return `${conversationAttachmentIdPrefix}${crypto.randomUUID()}`
+export function createChatAttachmentId(): string {
+  return `${chatAttachmentIdPrefix}${crypto.randomUUID()}`
 }
 
-export function createConversationCitationId(): string {
-  return `${conversationCitationIdPrefix}${crypto.randomUUID()}`
+export function createChatCitationId(): string {
+  return `${chatCitationIdPrefix}${crypto.randomUUID()}`
 }
 
-export function createConversationStreamId(): string {
-  return `${conversationStreamIdPrefix}${crypto.randomUUID()}`
+export function createChatStreamId(): string {
+  return `${chatStreamIdPrefix}${crypto.randomUUID()}`
 }

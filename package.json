@@ -14,6 +14,7 @@
     "d3k:logs:browser": "d3k logs --type browser -n 200",
     "d3k:logs:server": "d3k logs --type server -n 200",
     "db:generate": "pnpm harness exec pnpm --filter @repo/db db:generate",
+    "db:generate:updated-at": "pnpm harness exec pnpm --filter @repo/db db:generate:updated-at",
     "db:migrate": "pnpm harness exec pnpm --filter @repo/db db:migrate",
     "db:setup": "pnpm runtime:setup && pnpm harness db setup && pnpm db:migrate",
     "db:studio": "pnpm harness exec pnpm --filter @repo/db db:studio",

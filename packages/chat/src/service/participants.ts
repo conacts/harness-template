@@ -2,9 +2,9 @@ import { Effect } from "effect"
 
 import { recordParticipantAddedAuditEffect } from "../audit/index.js"
 import {
-  ensureConversationActiveEffect,
-  ensureConversationInContextEffect,
-  getConversationRecordEffect,
+  ensureChatActiveEffect,
+  ensureChatInContextEffect,
+  getChatRecordEffect,
   normalizeContextEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
@@ -16,19 +16,19 @@ import type { AddChatParticipantInput, ChatOrganizationContext, ChatService } fr
 
 export function createParticipantOperations(
   dependencies: ChatServiceDependencies
-): Pick<ChatService, "addConversationParticipantEffect"> {
-  const addConversationParticipantEffect = Effect.fn("chat.service.addParticipant")(function* (
+): Pick<ChatService, "addChatParticipantEffect"> {
+  const addChatParticipantEffect = Effect.fn("chat.service.addParticipant")(function* (
     context: ChatOrganizationContext,
     input: AddChatParticipantInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
-    const conversation = yield* getConversationRecordEffect(repository, {
-      conversationId: input.conversationId,
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureConversationInContextEffect(normalizedContext, conversation)
-    yield* ensureConversationActiveEffect(conversation, "add participant to")
+    yield* ensureChatInContextEffect(normalizedContext, chat)
+    yield* ensureChatActiveEffect(chat, "add participant to")
     const joinedAt = dependencies.now()
     const agentProfileId = yield* normalizeOptionalTextEffect(
       "agentProfileId",
@@ -42,21 +42,17 @@ export function createParticipantOperations(
       userId,
     })
 
-    const participant = yield* repository.addConversationParticipantEffect({
+    const participant = yield* repository.addChatParticipantEffect({
       agentProfileId,
-      conversationId: conversation.id,
+      chatId: chat.id,
       displayName: yield* normalizeOptionalTextEffect("displayName", input.displayName),
       id: yield* normalizeRequiredTextEffect("participantId", dependencies.createParticipantId()),
       joinedAt,
       leftAt: null,
-      organizationId: conversation.organizationId,
+      organizationId: chat.organizationId,
       participantType: input.participantType,
       userId,
-      workspaceId: yield* resolveWorkspaceIdEffect(
-        normalizedContext,
-        input.workspaceId,
-        conversation
-      ),
+      workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat),
     })
 
     yield* recordParticipantAddedAuditEffect(dependencies.auditService, {
@@ -69,6 +65,6 @@ export function createParticipantOperations(
   })
 
   return {
-    addConversationParticipantEffect,
+    addChatParticipantEffect,
   }
 }

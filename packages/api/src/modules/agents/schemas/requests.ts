@@ -70,11 +70,11 @@ export const startAgentRunRequestSchema = z
           maxSteps: 8,
         },
       }),
-    conversationId: nonBlankStringSchema.nullable().optional().openapi({
-      example: "conv_123",
+    chatId: nonBlankStringSchema.nullable().optional().openapi({
+      example: "chat_123",
     }),
-    conversationStreamId: nonBlankStringSchema.nullable().optional().openapi({
-      example: "convstream_123",
+    chatStreamId: nonBlankStringSchema.nullable().optional().openapi({
+      example: "chatstream_123",
     }),
     correlationId: nonBlankStringSchema.nullable().optional().openapi({
       example: "corr_123",
@@ -109,7 +109,7 @@ export const startAgentRunRequestSchema = z
       example: "req_123",
     }),
     triggerMessageId: nonBlankStringSchema.nullable().optional().openapi({
-      example: "convmsg_123",
+      example: "chatmsg_123",
     }),
     workflowRunId: nonBlankStringSchema.nullable().optional().openapi({
       example: null,
@@ -328,8 +328,8 @@ export const recordAgentArtifactRequestSchema = z
     artifactType: nonBlankStringSchema.openapi({
       example: "document_summary",
     }),
-    conversationMessageId: nonBlankStringSchema.nullable().optional().openapi({
-      example: "convmsg_123",
+    chatMessageId: nonBlankStringSchema.nullable().optional().openapi({
+      example: "chatmsg_123",
     }),
     documentId: nonBlankStringSchema.nullable().optional().openapi({
       example: "doc_123",

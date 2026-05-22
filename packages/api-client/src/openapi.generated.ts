@@ -418,26 +418,26 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** List conversations for the API key organization. */
-    get: operations["listConversations"]
+    /** List chats for the API key organization. */
+    get: operations["listChats"]
     put?: never
-    /** Create an AI conversation in the API key organization. */
-    post: operations["createConversation"]
+    /** Create an AI chat in the API key organization. */
+    post: operations["createChat"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}": {
+  "/chats/{chatId}": {
     parameters: {
       query?: never
       header?: never
       path?: never
       cookie?: never
     }
-    /** Get a conversation by ID. */
-    get: operations["getConversation"]
+    /** Get a chat by ID. */
+    get: operations["getChat"]
     put?: never
     post?: never
     delete?: never
@@ -446,7 +446,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/archive": {
+  "/chats/{chatId}/archive": {
     parameters: {
       query?: never
       header?: never
@@ -455,15 +455,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Archive a conversation. */
-    post: operations["archiveConversation"]
+    /** Archive a chat. */
+    post: operations["archiveChat"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/participants": {
+  "/chats/{chatId}/participants": {
     parameters: {
       query?: never
       header?: never
@@ -472,15 +472,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Add a participant to a conversation. */
-    post: operations["addConversationParticipant"]
+    /** Add a participant to a chat. */
+    post: operations["addChatParticipant"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/messages": {
+  "/chats/{chatId}/messages": {
     parameters: {
       query?: never
       header?: never
@@ -488,17 +488,17 @@ export interface paths {
       cookie?: never
     }
     /** List messages in transcript order. */
-    get: operations["listConversationMessages"]
+    get: operations["listChatMessages"]
     put?: never
-    /** Post an immutable message to a conversation. */
-    post: operations["postConversationMessage"]
+    /** Post an immutable message to a chat. */
+    post: operations["postChatMessage"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/attachments": {
+  "/chats/{chatId}/attachments": {
     parameters: {
       query?: never
       header?: never
@@ -507,15 +507,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Attach a resource to a conversation message. */
-    post: operations["attachConversationResource"]
+    /** Attach a resource to a chat message. */
+    post: operations["attachChatResource"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/citations": {
+  "/chats/{chatId}/citations": {
     parameters: {
       query?: never
       header?: never
@@ -524,15 +524,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Record a citation for a conversation message. */
-    post: operations["recordConversationCitation"]
+    /** Record a citation for a chat message. */
+    post: operations["recordChatCitation"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/streams": {
+  "/chats/{chatId}/streams": {
     parameters: {
       query?: never
       header?: never
@@ -541,15 +541,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Start a mutable conversation stream. */
-    post: operations["startConversationStream"]
+    /** Start a mutable chat stream. */
+    post: operations["startChatStream"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/streams/{streamId}/complete": {
+  "/chats/{chatId}/streams/{streamId}/complete": {
     parameters: {
       query?: never
       header?: never
@@ -558,15 +558,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Complete a conversation stream with an immutable assistant message. */
-    post: operations["completeConversationStream"]
+    /** Complete a chat stream with an immutable assistant message. */
+    post: operations["completeChatStream"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/streams/{streamId}/fail": {
+  "/chats/{chatId}/streams/{streamId}/fail": {
     parameters: {
       query?: never
       header?: never
@@ -575,15 +575,15 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Fail a conversation stream. */
-    post: operations["failConversationStream"]
+    /** Fail a chat stream. */
+    post: operations["failChatStream"]
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/chats/{conversationId}/streams/{streamId}/cancel": {
+  "/chats/{chatId}/streams/{streamId}/cancel": {
     parameters: {
       query?: never
       header?: never
@@ -592,8 +592,8 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Cancel a conversation stream. */
-    post: operations["cancelConversationStream"]
+    /** Cancel a chat stream. */
+    post: operations["cancelChatStream"]
     delete?: never
     options?: never
     head?: never
@@ -1184,10 +1184,10 @@ export interface components {
        * @example null
        */
       completedAt: string | null
-      /** @example conv_123 */
-      conversationId: string | null
-      /** @example convstream_123 */
-      conversationStreamId: string | null
+      /** @example chat_123 */
+      chatId: string | null
+      /** @example chatstream_123 */
+      chatStreamId: string | null
       /** @example corr_123 */
       correlationId: string | null
       /**
@@ -1240,7 +1240,7 @@ export interface components {
        * @enum {string}
        */
       status: "pending" | "running" | "waiting_for_approval" | "completed" | "failed" | "canceled"
-      /** @example convmsg_123 */
+      /** @example chatmsg_123 */
       triggerMessageId: string | null
       /**
        * Format: date-time
@@ -1277,10 +1277,10 @@ export interface components {
       budgetJson?: {
         [key: string]: unknown
       } | null
-      /** @example conv_123 */
-      conversationId?: string | null
-      /** @example convstream_123 */
-      conversationStreamId?: string | null
+      /** @example chat_123 */
+      chatId?: string | null
+      /** @example chatstream_123 */
+      chatStreamId?: string | null
       /** @example corr_123 */
       correlationId?: string | null
       /** @example request_123 */
@@ -1310,7 +1310,7 @@ export interface components {
       } | null
       /** @example req_123 */
       requestId?: string | null
-      /** @example convmsg_123 */
+      /** @example chatmsg_123 */
       triggerMessageId?: string | null
       /** @example null */
       workflowRunId?: string | null
@@ -1636,8 +1636,8 @@ export interface components {
       agentRunId: string
       /** @example document_summary */
       artifactType: string
-      /** @example convmsg_123 */
-      conversationMessageId: string | null
+      /** @example chatmsg_123 */
+      chatMessageId: string | null
       /**
        * Format: date-time
        * @example 2026-05-21T00:00:00.000Z
@@ -1671,8 +1671,8 @@ export interface components {
     RecordAgentArtifactRequest: {
       /** @example document_summary */
       artifactType: string
-      /** @example convmsg_123 */
-      conversationMessageId?: string | null
+      /** @example chatmsg_123 */
+      chatMessageId?: string | null
       /** @example doc_123 */
       documentId?: string | null
       /** @example Draft answers */
@@ -1890,7 +1890,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    Conversation: {
+    Chat: {
       /**
        * Format: date-time
        * @example null
@@ -1901,10 +1901,10 @@ export interface components {
        * @example 2026-05-21T00:00:00.000Z
        */
       createdAt: string
-      createdByActor: components["schemas"]["ConversationActor"]
+      createdByActor: components["schemas"]["ChatActor"]
       /** @example null */
-      forkedFromConversationId: string | null
-      /** @example conv_123 */
+      forkedFromChatId: string | null
+      /** @example chat_123 */
       id: string
       /** @example org_123 */
       organizationId: string
@@ -1935,7 +1935,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    ConversationActor: {
+    ChatActor: {
       /** @example key_123 */
       id: string | null
       /**
@@ -1944,9 +1944,9 @@ export interface components {
        */
       type: "user" | "api_key" | "agent" | "system" | "workflow"
     }
-    CreateConversationRequest: {
+    CreateChatRequest: {
       /** @example null */
-      forkedFromConversationId?: string | null
+      forkedFromChatId?: string | null
       /**
        * @example user
        * @enum {string}
@@ -1964,19 +1964,19 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    ConversationListResponse: {
-      conversations: components["schemas"]["Conversation"][]
+    ChatListResponse: {
+      chats: components["schemas"]["Chat"][]
       /** @example 1 */
       total: number
     }
-    ConversationParticipant: {
+    ChatParticipant: {
       /** @example agent_profile_123 */
       agentProfileId: string | null
-      /** @example conv_123 */
-      conversationId: string
+      /** @example chat_123 */
+      chatId: string
       /** @example Review assistant */
       displayName: string | null
-      /** @example convpart_123 */
+      /** @example chatpart_123 */
       id: string
       /**
        * Format: date-time
@@ -2000,7 +2000,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    AddConversationParticipantRequest: {
+    AddChatParticipantRequest: {
       /** @example agent_profile_123 */
       agentProfileId?: string | null
       /** @example Review assistant */
@@ -2015,20 +2015,20 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    ConversationMessage: {
+    ChatMessage: {
       /** @example null */
       agentRunId: string | null
       /** @example aigen_123 */
       aiGenerationId: string | null
-      /** @example conv_123 */
-      conversationId: string
+      /** @example chat_123 */
+      chatId: string
       /**
        * Format: date-time
        * @example 2026-05-21T00:00:00.000Z
        */
       createdAt: string
-      createdByActor: components["schemas"]["ConversationActor"]
-      /** @example convmsg_123 */
+      createdByActor: components["schemas"]["ChatActor"]
+      /** @example chatmsg_123 */
       id: string
       /**
        * @example {
@@ -2067,7 +2067,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    PostConversationMessageRequest: {
+    PostChatMessageRequest: {
       /** @example null */
       agentRunId?: string | null
       /** @example aigen_123 */
@@ -2107,22 +2107,22 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    ConversationMessageListResponse: {
-      messages: components["schemas"]["ConversationMessage"][]
+    ChatMessageListResponse: {
+      messages: components["schemas"]["ChatMessage"][]
       /** @example 1 */
       total: number
     }
-    ConversationAttachment: {
-      /** @example conv_123 */
-      conversationId: string
-      /** @example convmsg_123 */
-      conversationMessageId: string
+    ChatAttachment: {
+      /** @example chat_123 */
+      chatId: string
+      /** @example chatmsg_123 */
+      chatMessageId: string
       /**
        * Format: date-time
        * @example 2026-05-21T00:00:00.000Z
        */
       createdAt: string
-      /** @example convatt_123 */
+      /** @example chatatt_123 */
       id: string
       /** @example Policy */
       label: string | null
@@ -2145,9 +2145,9 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    AttachConversationResourceRequest: {
-      /** @example convmsg_123 */
-      conversationMessageId: string
+    AttachChatResourceRequest: {
+      /** @example chatmsg_123 */
+      chatMessageId: string
       /** @example Policy */
       label?: string | null
       /**
@@ -2167,11 +2167,11 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    ConversationCitation: {
-      /** @example conv_123 */
-      conversationId: string
-      /** @example convmsg_123 */
-      conversationMessageId: string
+    ChatCitation: {
+      /** @example chat_123 */
+      chatId: string
+      /** @example chatmsg_123 */
+      chatMessageId: string
       /**
        * Format: date-time
        * @example 2026-05-21T00:00:00.000Z
@@ -2183,7 +2183,7 @@ export interface components {
       documentId: string | null
       /** @example docspan_123 */
       documentSourceSpanId: string | null
-      /** @example convcite_123 */
+      /** @example chatcite_123 */
       id: string
       /**
        * @example {
@@ -2206,9 +2206,9 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    RecordConversationCitationRequest: {
-      /** @example convmsg_123 */
-      conversationMessageId: string
+    RecordChatCitationRequest: {
+      /** @example chatmsg_123 */
+      chatMessageId: string
       /** @example docchunk_123 */
       documentChunkId?: string | null
       /** @example doc_123 */
@@ -2234,7 +2234,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    ConversationStream: {
+    ChatStream: {
       /** @example agent_run_123 */
       agentRunId: string | null
       /** @example aigen_123 */
@@ -2249,8 +2249,8 @@ export interface components {
        * @example null
        */
       completedAt: string | null
-      /** @example conv_123 */
-      conversationId: string
+      /** @example chat_123 */
+      chatId: string
       /**
        * Format: date-time
        * @example 2026-05-21T00:00:00.000Z
@@ -2265,11 +2265,11 @@ export interface components {
        * @example null
        */
       failedAt: string | null
-      /** @example convstream_123 */
+      /** @example chatstream_123 */
       id: string
       /** @example org_123 */
       organizationId: string
-      /** @example convmsg_123 */
+      /** @example chatmsg_123 */
       responseMessageId: string | null
       /**
        * Format: date-time
@@ -2289,7 +2289,7 @@ export interface components {
       /** @example workspace_123 */
       workspaceId: string | null
     }
-    StartConversationStreamRequest: {
+    StartChatStreamRequest: {
       /** @example agent_run_123 */
       agentRunId?: string | null
       /** @example aigen_123 */
@@ -2297,11 +2297,11 @@ export interface components {
       /** @example workspace_123 */
       workspaceId?: string | null
     }
-    CompleteConversationStreamRequest: {
-      /** @example convmsg_123 */
+    CompleteChatStreamRequest: {
+      /** @example chatmsg_123 */
       responseMessageId: string
     }
-    FailConversationStreamRequest: {
+    FailChatStreamRequest: {
       /** @example provider_error */
       errorCode?: string | null
       /** @example Provider failed. */
@@ -4022,7 +4022,7 @@ export interface operations {
       }
     }
   }
-  listConversations: {
+  listChats: {
     parameters: {
       query?: {
         limit?: number
@@ -4037,13 +4037,13 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Conversations for the API key organization. */
+      /** @description Chats for the API key organization. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationListResponse"]
+          "application/json": components["schemas"]["ChatListResponse"]
         }
       }
       /** @description The request is invalid. */
@@ -4064,7 +4064,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4073,7 +4073,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4084,7 +4084,7 @@ export interface operations {
       }
     }
   }
-  createConversation: {
+  createChat: {
     parameters: {
       query?: never
       header?: never
@@ -4093,17 +4093,17 @@ export interface operations {
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["CreateConversationRequest"]
+        "application/json": components["schemas"]["CreateChatRequest"]
       }
     }
     responses: {
-      /** @description The created conversation. */
+      /** @description The created chat. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Conversation"]
+          "application/json": components["schemas"]["Chat"]
         }
       }
       /** @description The request is invalid. */
@@ -4124,7 +4124,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4133,7 +4133,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4144,24 +4144,24 @@ export interface operations {
       }
     }
   }
-  getConversation: {
+  getChat: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description The requested conversation. */
+      /** @description The requested chat. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Conversation"]
+          "application/json": components["schemas"]["Chat"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -4173,7 +4173,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4182,7 +4182,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4191,7 +4191,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4202,24 +4202,24 @@ export interface operations {
       }
     }
   }
-  archiveConversation: {
+  archiveChat: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description The archived conversation. */
+      /** @description The archived chat. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["Conversation"]
+          "application/json": components["schemas"]["Chat"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -4231,7 +4231,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4240,7 +4240,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4249,7 +4249,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4258,7 +4258,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4269,28 +4269,28 @@ export interface operations {
       }
     }
   }
-  addConversationParticipant: {
+  addChatParticipant: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AddConversationParticipantRequest"]
+        "application/json": components["schemas"]["AddChatParticipantRequest"]
       }
     }
     responses: {
-      /** @description The added conversation participant. */
+      /** @description The added chat participant. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationParticipant"]
+          "application/json": components["schemas"]["ChatParticipant"]
         }
       }
       /** @description The request is invalid. */
@@ -4311,7 +4311,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4320,7 +4320,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4329,7 +4329,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4338,7 +4338,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4349,24 +4349,24 @@ export interface operations {
       }
     }
   }
-  listConversationMessages: {
+  listChatMessages: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description Messages for the requested conversation. */
+      /** @description Messages for the requested chat. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationMessageListResponse"]
+          "application/json": components["schemas"]["ChatMessageListResponse"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -4378,7 +4378,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4387,7 +4387,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4396,7 +4396,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4407,28 +4407,28 @@ export interface operations {
       }
     }
   }
-  postConversationMessage: {
+  postChatMessage: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["PostConversationMessageRequest"]
+        "application/json": components["schemas"]["PostChatMessageRequest"]
       }
     }
     responses: {
-      /** @description The posted conversation message. */
+      /** @description The posted chat message. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationMessage"]
+          "application/json": components["schemas"]["ChatMessage"]
         }
       }
       /** @description The request is invalid. */
@@ -4449,7 +4449,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4458,7 +4458,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4467,7 +4467,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4476,7 +4476,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4487,28 +4487,28 @@ export interface operations {
       }
     }
   }
-  attachConversationResource: {
+  attachChatResource: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AttachConversationResourceRequest"]
+        "application/json": components["schemas"]["AttachChatResourceRequest"]
       }
     }
     responses: {
-      /** @description The attached conversation resource. */
+      /** @description The attached chat resource. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationAttachment"]
+          "application/json": components["schemas"]["ChatAttachment"]
         }
       }
       /** @description The request is invalid. */
@@ -4529,7 +4529,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4538,7 +4538,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4547,7 +4547,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4556,7 +4556,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4567,18 +4567,18 @@ export interface operations {
       }
     }
   }
-  recordConversationCitation: {
+  recordChatCitation: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["RecordConversationCitationRequest"]
+        "application/json": components["schemas"]["RecordChatCitationRequest"]
       }
     }
     responses: {
@@ -4588,7 +4588,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationCitation"]
+          "application/json": components["schemas"]["ChatCitation"]
         }
       }
       /** @description The request is invalid. */
@@ -4609,7 +4609,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4618,7 +4618,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4627,7 +4627,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4636,7 +4636,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4647,28 +4647,28 @@ export interface operations {
       }
     }
   }
-  startConversationStream: {
+  startChatStream: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["StartConversationStreamRequest"]
+        "application/json": components["schemas"]["StartChatStreamRequest"]
       }
     }
     responses: {
-      /** @description The started conversation stream. */
+      /** @description The started chat stream. */
       201: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationStream"]
+          "application/json": components["schemas"]["ChatStream"]
         }
       }
       /** @description The request is invalid. */
@@ -4689,7 +4689,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4698,7 +4698,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4707,7 +4707,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4716,7 +4716,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4727,29 +4727,29 @@ export interface operations {
       }
     }
   }
-  completeConversationStream: {
+  completeChatStream: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
         streamId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["CompleteConversationStreamRequest"]
+        "application/json": components["schemas"]["CompleteChatStreamRequest"]
       }
     }
     responses: {
-      /** @description The completed conversation stream. */
+      /** @description The completed chat stream. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationStream"]
+          "application/json": components["schemas"]["ChatStream"]
         }
       }
       /** @description The request is invalid. */
@@ -4770,7 +4770,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4779,7 +4779,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4788,7 +4788,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4797,7 +4797,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4808,29 +4808,29 @@ export interface operations {
       }
     }
   }
-  failConversationStream: {
+  failChatStream: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
         streamId: string
       }
       cookie?: never
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["FailConversationStreamRequest"]
+        "application/json": components["schemas"]["FailChatStreamRequest"]
       }
     }
     responses: {
-      /** @description The failed conversation stream. */
+      /** @description The failed chat stream. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationStream"]
+          "application/json": components["schemas"]["ChatStream"]
         }
       }
       /** @description The request is invalid. */
@@ -4851,7 +4851,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4860,7 +4860,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4869,7 +4869,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4878,7 +4878,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown
@@ -4889,25 +4889,25 @@ export interface operations {
       }
     }
   }
-  cancelConversationStream: {
+  cancelChatStream: {
     parameters: {
       query?: never
       header?: never
       path: {
-        conversationId: string
+        chatId: string
         streamId: string
       }
       cookie?: never
     }
     requestBody?: never
     responses: {
-      /** @description The canceled conversation stream. */
+      /** @description The canceled chat stream. */
       200: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ConversationStream"]
+          "application/json": components["schemas"]["ChatStream"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -4919,7 +4919,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access organization-scoped conversations. */
+      /** @description The API key cannot access organization-scoped chats. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4928,7 +4928,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation resource does not exist for the current organization. */
+      /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -4937,7 +4937,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested conversation transition conflicts with current conversation state. */
+      /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
           [name: string]: unknown
@@ -4946,7 +4946,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The conversation operation failed unexpectedly. */
+      /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown

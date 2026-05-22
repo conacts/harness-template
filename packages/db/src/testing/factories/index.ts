@@ -1,21 +1,21 @@
 export { buildAiGeneration } from "./ai-generation.js"
 export type { AiGenerationInsert } from "./ai-generation.js"
 export {
-  buildConversation,
-  buildConversationMessage,
-  buildConversationMessageAttachment,
-  buildConversationMessageCitation,
-  buildConversationParticipant,
-  buildConversationStream,
-} from "./conversation.js"
+  buildChat,
+  buildChatMessage,
+  buildChatMessageAttachment,
+  buildChatMessageCitation,
+  buildChatParticipant,
+  buildChatStream,
+} from "./chat.js"
 export type {
-  ConversationInsert,
-  ConversationMessageAttachmentInsert,
-  ConversationMessageCitationInsert,
-  ConversationMessageInsert,
-  ConversationParticipantInsert,
-  ConversationStreamInsert,
-} from "./conversation.js"
+  ChatInsert,
+  ChatMessageAttachmentInsert,
+  ChatMessageCitationInsert,
+  ChatMessageInsert,
+  ChatParticipantInsert,
+  ChatStreamInsert,
+} from "./chat.js"
 export { nextFactoryId, resetFactorySequence, slugFromFactoryId } from "./ids.js"
 export { buildMember } from "./member.js"
 export type { MemberInsert } from "./member.js"

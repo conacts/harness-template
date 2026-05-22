@@ -42,8 +42,8 @@ export type StartAgentRunInput = {
   readonly allowedToolIds?: readonly string[]
   readonly approvalPolicyJson?: AgentJsonObject | null
   readonly budgetJson?: AgentJsonObject | null
-  readonly conversationId?: string | null
-  readonly conversationStreamId?: string | null
+  readonly chatId?: string | null
+  readonly chatStreamId?: string | null
   readonly correlationId?: string | null
   readonly idempotencyKey?: string | null
   readonly modelProfile?: string | null
@@ -113,7 +113,7 @@ export type RecordAgentToolInvocationInput = {
 export type RecordAgentArtifactInput = {
   readonly agentRunId: string
   readonly artifactType: string
-  readonly conversationMessageId?: string | null
+  readonly chatMessageId?: string | null
   readonly documentId?: string | null
   readonly label?: string | null
   readonly metadataJson?: AgentJsonObject | null

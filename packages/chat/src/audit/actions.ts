@@ -1,16 +1,16 @@
 export const chatAuditActions = {
-  conversationArchived: "conversation.archived",
-  conversationCreated: "conversation.created",
-  messageCitationRecorded: "conversation.citation.recorded",
-  messagePosted: "conversation.message.posted",
-  participantAdded: "conversation.participant.added",
-  streamCompleted: "conversation.stream.completed",
-  streamCanceled: "conversation.stream.canceled",
-  streamFailed: "conversation.stream.failed",
-  streamStarted: "conversation.stream.started",
+  chatArchived: "chat.archived",
+  chatCreated: "chat.created",
+  messageCitationRecorded: "chat.citation.recorded",
+  messagePosted: "chat.message.posted",
+  participantAdded: "chat.participant.added",
+  streamCompleted: "chat.stream.completed",
+  streamCanceled: "chat.stream.canceled",
+  streamFailed: "chat.stream.failed",
+  streamStarted: "chat.stream.started",
 } as const satisfies Record<
-  | "conversationArchived"
-  | "conversationCreated"
+  | "chatArchived"
+  | "chatCreated"
   | "messageCitationRecorded"
   | "messagePosted"
   | "participantAdded"

@@ -3,121 +3,121 @@ import type { Effect } from "effect"
 import type { db as databaseClient } from "@repo/db/client"
 
 import type {
-  ConversationActor,
-  ConversationJsonObject,
-  ConversationMessageAttachmentRecord,
-  ConversationMessageCitationRecord,
-  ConversationMessageParts,
-  ConversationMessageRecord,
-  ConversationMessageRole,
-  ConversationMessageSource,
-  ConversationOrigin,
-  ConversationParticipantRecord,
-  ConversationParticipantType,
-  ConversationRecord,
-  ConversationStatus,
-  ConversationStreamRecord,
-  ConversationTranscript,
-  ConversationVisibility,
+  ChatActor,
+  ChatJsonObject,
+  ChatMessageAttachmentRecord,
+  ChatMessageCitationRecord,
+  ChatMessageParts,
+  ChatMessageRecord,
+  ChatMessageRole,
+  ChatMessageSource,
+  ChatOrigin,
+  ChatParticipantRecord,
+  ChatParticipantType,
+  ChatRecord,
+  ChatStatus,
+  ChatStreamRecord,
+  ChatTranscript,
+  ChatVisibility,
 } from "../chat.js"
 import type { ChatRepositoryError } from "../errors.js"
 
 export type ChatDatabase = typeof databaseClient
 
-export type CreateConversationRecordInput = {
+export type CreateChatRecordInput = {
   readonly archivedAt?: Date | null
   readonly createdAt?: Date
-  readonly createdByActor: ConversationActor
-  readonly forkedFromConversationId?: string | null
+  readonly createdByActor: ChatActor
+  readonly forkedFromChatId?: string | null
   readonly id: string
   readonly organizationId: string
-  readonly origin?: ConversationOrigin
+  readonly origin?: ChatOrigin
   readonly ownerUserId: string
-  readonly status?: ConversationStatus
+  readonly status?: ChatStatus
   readonly title: string
   readonly updatedAt?: Date
-  readonly visibility?: ConversationVisibility
+  readonly visibility?: ChatVisibility
   readonly workspaceId?: string | null
 }
 
-export type GetConversationRecordInput = {
-  readonly conversationId: string
+export type GetChatRecordInput = {
+  readonly chatId: string
   readonly organizationId: string
 }
 
-export type GetConversationMessageRecordInput = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+export type GetChatMessageRecordInput = {
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly organizationId: string
 }
 
-export type GetConversationStreamRecordInput = {
-  readonly conversationId: string
+export type GetChatStreamRecordInput = {
+  readonly chatId: string
   readonly organizationId: string
   readonly streamId: string
 }
 
-export type ListConversationRecordsInput = {
+export type ListChatRecordsInput = {
   readonly limit: number
   readonly organizationId: string
   readonly ownerUserId?: string | null
-  readonly status?: ConversationStatus
-  readonly visibility?: ConversationVisibility
+  readonly status?: ChatStatus
+  readonly visibility?: ChatVisibility
   readonly workspaceId?: string | null
 }
 
-export type ArchiveConversationRecordInput = {
+export type ArchiveChatRecordInput = {
   readonly archivedAt: Date
-  readonly conversationId: string
+  readonly chatId: string
   readonly organizationId: string
 }
 
-export type CreateConversationParticipantRecordInput = {
+export type CreateChatParticipantRecordInput = {
   readonly agentProfileId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly displayName?: string | null
   readonly id: string
   readonly joinedAt?: Date
   readonly leftAt?: Date | null
   readonly organizationId: string
-  readonly participantType: ConversationParticipantType
+  readonly participantType: ChatParticipantType
   readonly userId?: string | null
   readonly workspaceId?: string | null
 }
 
-export type ListConversationParticipantRecordsInput = {
-  readonly conversationId: string
+export type ListChatParticipantRecordsInput = {
+  readonly chatId: string
   readonly organizationId: string
 }
 
-export type CreateConversationMessageRecordInput = {
+export type CreateChatMessageRecordInput = {
   readonly agentRunId?: string | null
   readonly aiGenerationId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly createdAt?: Date
-  readonly createdByActor: ConversationActor
+  readonly createdByActor: ChatActor
   readonly id: string
-  readonly metadata?: ConversationJsonObject | null
+  readonly metadata?: ChatJsonObject | null
   readonly organizationId: string
-  readonly parts: ConversationMessageParts
-  readonly role: ConversationMessageRole
-  readonly source: ConversationMessageSource
+  readonly parts: ChatMessageParts
+  readonly role: ChatMessageRole
+  readonly source: ChatMessageSource
   readonly workspaceId?: string | null
 }
 
-export type ListConversationMessageRecordsInput = {
-  readonly conversationId: string
+export type ListChatMessageRecordsInput = {
+  readonly chatId: string
   readonly limit: number
   readonly organizationId: string
 }
 
-export type CreateConversationMessageAttachmentRecordInput = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+export type CreateChatMessageAttachmentRecordInput = {
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly createdAt?: Date
   readonly id: string
   readonly label?: string | null
-  readonly metadata?: ConversationJsonObject | null
+  readonly metadata?: ChatJsonObject | null
   readonly organizationId: string
   readonly resourceId: string
   readonly resourceType: string
@@ -125,20 +125,20 @@ export type CreateConversationMessageAttachmentRecordInput = {
   readonly workspaceId?: string | null
 }
 
-export type ListConversationMessageAttachmentRecordsInput = {
-  readonly conversationId: string
+export type ListChatMessageAttachmentRecordsInput = {
+  readonly chatId: string
   readonly organizationId: string
 }
 
-export type CreateConversationMessageCitationRecordInput = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+export type CreateChatMessageCitationRecordInput = {
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly createdAt?: Date
   readonly documentChunkId?: string | null
   readonly documentId?: string | null
   readonly documentSourceSpanId?: string | null
   readonly id: string
-  readonly metadata?: ConversationJsonObject | null
+  readonly metadata?: ChatJsonObject | null
   readonly organizationId: string
   readonly partIndex?: number | null
   readonly quoteHash?: string | null
@@ -147,15 +147,15 @@ export type CreateConversationMessageCitationRecordInput = {
   readonly workspaceId?: string | null
 }
 
-export type ListConversationMessageCitationRecordsInput = {
-  readonly conversationId: string
+export type ListChatMessageCitationRecordsInput = {
+  readonly chatId: string
   readonly organizationId: string
 }
 
-export type CreateConversationStreamRecordInput = {
+export type CreateChatStreamRecordInput = {
   readonly agentRunId?: string | null
   readonly aiGenerationId?: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly createdAt?: Date
   readonly id: string
   readonly organizationId: string
@@ -164,16 +164,16 @@ export type CreateConversationStreamRecordInput = {
   readonly workspaceId?: string | null
 }
 
-export type CompleteConversationStreamRecordInput = {
+export type CompleteChatStreamRecordInput = {
   readonly completedAt: Date
-  readonly conversationId: string
+  readonly chatId: string
   readonly organizationId: string
   readonly responseMessageId: string
   readonly streamId: string
 }
 
-export type FailConversationStreamRecordInput = {
-  readonly conversationId: string
+export type FailChatStreamRecordInput = {
+  readonly chatId: string
   readonly errorCode?: string | null
   readonly errorMessage: string
   readonly failedAt: Date
@@ -181,69 +181,69 @@ export type FailConversationStreamRecordInput = {
   readonly streamId: string
 }
 
-export type CancelConversationStreamRecordInput = {
+export type CancelChatStreamRecordInput = {
   readonly canceledAt: Date
-  readonly conversationId: string
+  readonly chatId: string
   readonly organizationId: string
   readonly streamId: string
 }
 
 export type ChatRepository = {
-  readonly archiveConversationEffect: (
-    input: ArchiveConversationRecordInput
-  ) => Effect.Effect<ConversationRecord | null, ChatRepositoryError>
-  readonly attachConversationMessageResourceEffect: (
-    input: CreateConversationMessageAttachmentRecordInput
-  ) => Effect.Effect<ConversationMessageAttachmentRecord, ChatRepositoryError>
-  readonly cancelConversationStreamEffect: (
-    input: CancelConversationStreamRecordInput
-  ) => Effect.Effect<ConversationStreamRecord | null, ChatRepositoryError>
-  readonly completeConversationStreamEffect: (
-    input: CompleteConversationStreamRecordInput
-  ) => Effect.Effect<ConversationStreamRecord | null, ChatRepositoryError>
-  readonly createConversationEffect: (
-    input: CreateConversationRecordInput
-  ) => Effect.Effect<ConversationRecord, ChatRepositoryError>
-  readonly addConversationParticipantEffect: (
-    input: CreateConversationParticipantRecordInput
-  ) => Effect.Effect<ConversationParticipantRecord, ChatRepositoryError>
-  readonly failConversationStreamEffect: (
-    input: FailConversationStreamRecordInput
-  ) => Effect.Effect<ConversationStreamRecord | null, ChatRepositoryError>
-  readonly getConversationEffect: (
-    input: GetConversationRecordInput
-  ) => Effect.Effect<ConversationRecord | null, ChatRepositoryError>
-  readonly getConversationMessageEffect: (
-    input: GetConversationMessageRecordInput
-  ) => Effect.Effect<ConversationMessageRecord | null, ChatRepositoryError>
-  readonly getConversationStreamEffect: (
-    input: GetConversationStreamRecordInput
-  ) => Effect.Effect<ConversationStreamRecord | null, ChatRepositoryError>
-  readonly getConversationTranscriptEffect: (
-    input: GetConversationRecordInput
-  ) => Effect.Effect<ConversationTranscript | null, ChatRepositoryError>
-  readonly listConversationMessageAttachmentsEffect: (
-    input: ListConversationMessageAttachmentRecordsInput
-  ) => Effect.Effect<ConversationMessageAttachmentRecord[], ChatRepositoryError>
-  readonly listConversationMessageCitationsEffect: (
-    input: ListConversationMessageCitationRecordsInput
-  ) => Effect.Effect<ConversationMessageCitationRecord[], ChatRepositoryError>
-  readonly listConversationMessagesEffect: (
-    input: ListConversationMessageRecordsInput
-  ) => Effect.Effect<ConversationMessageRecord[], ChatRepositoryError>
-  readonly listConversationParticipantsEffect: (
-    input: ListConversationParticipantRecordsInput
-  ) => Effect.Effect<ConversationParticipantRecord[], ChatRepositoryError>
-  readonly listConversationsEffect: (
-    input: ListConversationRecordsInput
-  ) => Effect.Effect<ConversationRecord[], ChatRepositoryError>
-  readonly postConversationMessageEffect: (
-    input: CreateConversationMessageRecordInput
-  ) => Effect.Effect<ConversationMessageRecord, ChatRepositoryError>
-  readonly recordConversationMessageCitationEffect: (
-    input: CreateConversationMessageCitationRecordInput
-  ) => Effect.Effect<ConversationMessageCitationRecord, ChatRepositoryError>
-  readonly startConversationStreamEffect: (
-    input: CreateConversationStreamRecordInput
-  ) => Effect.Effect<ConversationStreamRecord, ChatRepositoryError>
+  readonly archiveChatEffect: (
+    input: ArchiveChatRecordInput
+  ) => Effect.Effect<ChatRecord | null, ChatRepositoryError>
+  readonly attachChatMessageResourceEffect: (
+    input: CreateChatMessageAttachmentRecordInput
+  ) => Effect.Effect<ChatMessageAttachmentRecord, ChatRepositoryError>
+  readonly cancelChatStreamEffect: (
+    input: CancelChatStreamRecordInput
+  ) => Effect.Effect<ChatStreamRecord | null, ChatRepositoryError>
+  readonly completeChatStreamEffect: (
+    input: CompleteChatStreamRecordInput
+  ) => Effect.Effect<ChatStreamRecord | null, ChatRepositoryError>
+  readonly createChatEffect: (
+    input: CreateChatRecordInput
+  ) => Effect.Effect<ChatRecord, ChatRepositoryError>
+  readonly addChatParticipantEffect: (
+    input: CreateChatParticipantRecordInput
+  ) => Effect.Effect<ChatParticipantRecord, ChatRepositoryError>
+  readonly failChatStreamEffect: (
+    input: FailChatStreamRecordInput
+  ) => Effect.Effect<ChatStreamRecord | null, ChatRepositoryError>
+  readonly getChatEffect: (
+    input: GetChatRecordInput
+  ) => Effect.Effect<ChatRecord | null, ChatRepositoryError>
+  readonly getChatMessageEffect: (
+    input: GetChatMessageRecordInput
+  ) => Effect.Effect<ChatMessageRecord | null, ChatRepositoryError>
+  readonly getChatStreamEffect: (
+    input: GetChatStreamRecordInput
+  ) => Effect.Effect<ChatStreamRecord | null, ChatRepositoryError>
+  readonly getChatTranscriptEffect: (
+    input: GetChatRecordInput
+  ) => Effect.Effect<ChatTranscript | null, ChatRepositoryError>
+  readonly listChatMessageAttachmentsEffect: (
+    input: ListChatMessageAttachmentRecordsInput
+  ) => Effect.Effect<ChatMessageAttachmentRecord[], ChatRepositoryError>
+  readonly listChatMessageCitationsEffect: (
+    input: ListChatMessageCitationRecordsInput
+  ) => Effect.Effect<ChatMessageCitationRecord[], ChatRepositoryError>
+  readonly listChatMessagesEffect: (
+    input: ListChatMessageRecordsInput
+  ) => Effect.Effect<ChatMessageRecord[], ChatRepositoryError>
+  readonly listChatParticipantsEffect: (
+    input: ListChatParticipantRecordsInput
+  ) => Effect.Effect<ChatParticipantRecord[], ChatRepositoryError>
+  readonly listChatsEffect: (
+    input: ListChatRecordsInput
+  ) => Effect.Effect<ChatRecord[], ChatRepositoryError>
+  readonly postChatMessageEffect: (
+    input: CreateChatMessageRecordInput
+  ) => Effect.Effect<ChatMessageRecord, ChatRepositoryError>
+  readonly recordChatMessageCitationEffect: (
+    input: CreateChatMessageCitationRecordInput
+  ) => Effect.Effect<ChatMessageCitationRecord, ChatRepositoryError>
+  readonly startChatStreamEffect: (
+    input: CreateChatStreamRecordInput
+  ) => Effect.Effect<ChatStreamRecord, ChatRepositoryError>
 }

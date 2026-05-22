@@ -3,28 +3,28 @@ import { Effect } from "effect"
 import type { JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
-  addConversationParticipantStep,
-  attachConversationResourceStep,
-  cancelConversationStreamStep,
-  completeConversationStreamStep,
-  createConversationStep,
-  failConversationStreamStep,
+  addChatParticipantStep,
+  attachChatResourceStep,
+  cancelChatStreamStep,
+  completeChatStreamStep,
+  createChatStep,
+  failChatStreamStep,
   generateAiTextStep,
-  getConversationStep,
-  listConversationMessagesStep,
-  listConversationsStep,
-  postConversationMessageStep,
-  recordConversationCitationStep,
-  startConversationStreamStep,
+  getChatStep,
+  listChatMessagesStep,
+  listChatsStep,
+  postChatMessageStep,
+  recordChatCitationStep,
+  startChatStreamStep,
   type AiTextGenerationJourneyStep,
-  type ConversationAttachmentJourneyStep,
-  type ConversationCitationJourneyStep,
-  type ConversationJourneyStep,
-  type ConversationListJourneyStep,
-  type ConversationMessageJourneyStep,
-  type ConversationMessageListJourneyStep,
-  type ConversationParticipantJourneyStep,
-  type ConversationStreamJourneyStep,
+  type ChatAttachmentJourneyStep,
+  type ChatCitationJourneyStep,
+  type ChatJourneyStep,
+  type ChatListJourneyStep,
+  type ChatMessageJourneyStep,
+  type ChatMessageListJourneyStep,
+  type ChatParticipantJourneyStep,
+  type ChatStreamJourneyStep,
 } from "../steps/index.js"
 import { runJourneyStepEffect } from "./effect.js"
 
@@ -34,19 +34,19 @@ export type CreateChatTranscriptFlowInput = {
 
 export type CreateChatTranscriptFlowResult = {
   readonly aiGeneration: AiTextGenerationJourneyStep
-  readonly assistantMessage: ConversationMessageJourneyStep
-  readonly attachment: ConversationAttachmentJourneyStep
-  readonly canceledStream: ConversationStreamJourneyStep
-  readonly citation: ConversationCitationJourneyStep
-  readonly completedStream: ConversationStreamJourneyStep
-  readonly conversation: ConversationJourneyStep
-  readonly failedStream: ConversationStreamJourneyStep
-  readonly fetched: ConversationJourneyStep
-  readonly listedActive: ConversationListJourneyStep
-  readonly participant: ConversationParticipantJourneyStep
-  readonly streamToComplete: ConversationStreamJourneyStep
-  readonly transcript: ConversationMessageListJourneyStep
-  readonly userMessage: ConversationMessageJourneyStep
+  readonly assistantMessage: ChatMessageJourneyStep
+  readonly attachment: ChatAttachmentJourneyStep
+  readonly canceledStream: ChatStreamJourneyStep
+  readonly citation: ChatCitationJourneyStep
+  readonly completedStream: ChatStreamJourneyStep
+  readonly chat: ChatJourneyStep
+  readonly failedStream: ChatStreamJourneyStep
+  readonly fetched: ChatJourneyStep
+  readonly listedActive: ChatListJourneyStep
+  readonly participant: ChatParticipantJourneyStep
+  readonly streamToComplete: ChatStreamJourneyStep
+  readonly transcript: ChatMessageListJourneyStep
+  readonly userMessage: ChatMessageJourneyStep
 }
 
 export type CreateChatTranscriptFlow = (
@@ -57,29 +57,29 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
   "journeys.flows.createChatTranscript"
 )(function* (input: CreateChatTranscriptFlowInput) {
   const { scenario } = input
-  const conversation = yield* runJourneyStepEffect("create conversation", () =>
-    createConversationStep(scenario.api, {
+  const chat = yield* runJourneyStepEffect("create chat", () =>
+    createChatStep(scenario.api, {
       ownerUserId: scenario.userId,
       title: "Journey evidence chat",
       visibility: "organization",
       workspaceId: scenario.workspaceId,
     })
   )
-  const listedActive = yield* runJourneyStepEffect("list active conversations", () =>
-    listConversationsStep(scenario.api, {
+  const listedActive = yield* runJourneyStepEffect("list active chats", () =>
+    listChatsStep(scenario.api, {
       ownerUserId: scenario.userId,
       status: "active",
       workspaceId: scenario.workspaceId,
     })
   )
-  const fetched = yield* runJourneyStepEffect("get conversation", () =>
-    getConversationStep(scenario.api, {
-      conversationId: conversation.id,
+  const fetched = yield* runJourneyStepEffect("get chat", () =>
+    getChatStep(scenario.api, {
+      chatId: chat.id,
     })
   )
-  const participant = yield* runJourneyStepEffect("add conversation participant", () =>
-    addConversationParticipantStep(scenario.api, {
-      conversationId: conversation.id,
+  const participant = yield* runJourneyStepEffect("add chat participant", () =>
+    addChatParticipantStep(scenario.api, {
+      chatId: chat.id,
       values: {
         displayName: "Journey reviewer",
         participantType: "user",
@@ -88,9 +88,9 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
-  const userMessage = yield* runJourneyStepEffect("post user conversation message", () =>
-    postConversationMessageStep(scenario.api, {
-      conversationId: conversation.id,
+  const userMessage = yield* runJourneyStepEffect("post user chat message", () =>
+    postChatMessageStep(scenario.api, {
+      chatId: chat.id,
       values: {
         metadata: {
           channel: "journey",
@@ -107,11 +107,11 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
-  const attachment = yield* runJourneyStepEffect("attach conversation resource", () =>
-    attachConversationResourceStep(scenario.api, {
-      conversationId: conversation.id,
+  const attachment = yield* runJourneyStepEffect("attach chat resource", () =>
+    attachChatResourceStep(scenario.api, {
+      chatId: chat.id,
       values: {
-        conversationMessageId: userMessage.id,
+        chatMessageId: userMessage.id,
         label: "Evidence packet",
         metadata: {
           source: "journey-fixture",
@@ -129,18 +129,18 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       workspaceId: scenario.workspaceId,
     })
   )
-  const streamToComplete = yield* runJourneyStepEffect("start conversation stream", () =>
-    startConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const streamToComplete = yield* runJourneyStepEffect("start chat stream", () =>
+    startChatStreamStep(scenario.api, {
+      chatId: chat.id,
       values: {
         aiGenerationId: aiGeneration.generationId,
         workspaceId: scenario.workspaceId,
       },
     })
   )
-  const assistantMessage = yield* runJourneyStepEffect("post assistant conversation message", () =>
-    postConversationMessageStep(scenario.api, {
-      conversationId: conversation.id,
+  const assistantMessage = yield* runJourneyStepEffect("post assistant chat message", () =>
+    postChatMessageStep(scenario.api, {
+      chatId: chat.id,
       values: {
         aiGenerationId: aiGeneration.generationId,
         metadata: {
@@ -158,11 +158,11 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
-  const citation = yield* runJourneyStepEffect("record conversation citation", () =>
-    recordConversationCitationStep(scenario.api, {
-      conversationId: conversation.id,
+  const citation = yield* runJourneyStepEffect("record chat citation", () =>
+    recordChatCitationStep(scenario.api, {
+      chatId: chat.id,
       values: {
-        conversationMessageId: assistantMessage.id,
+        chatMessageId: assistantMessage.id,
         metadata: {
           confidence: "high",
         },
@@ -174,26 +174,26 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
-  const completedStream = yield* runJourneyStepEffect("complete conversation stream", () =>
-    completeConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const completedStream = yield* runJourneyStepEffect("complete chat stream", () =>
+    completeChatStreamStep(scenario.api, {
+      chatId: chat.id,
       streamId: streamToComplete.id,
       values: {
         responseMessageId: assistantMessage.id,
       },
     })
   )
-  const streamToFail = yield* runJourneyStepEffect("start failing conversation stream", () =>
-    startConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const streamToFail = yield* runJourneyStepEffect("start failing chat stream", () =>
+    startChatStreamStep(scenario.api, {
+      chatId: chat.id,
       values: {
         workspaceId: scenario.workspaceId,
       },
     })
   )
-  const failedStream = yield* runJourneyStepEffect("fail conversation stream", () =>
-    failConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const failedStream = yield* runJourneyStepEffect("fail chat stream", () =>
+    failChatStreamStep(scenario.api, {
+      chatId: chat.id,
       streamId: streamToFail.id,
       values: {
         errorCode: "journey_error",
@@ -201,23 +201,23 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
-  const streamToCancel = yield* runJourneyStepEffect("start cancelable conversation stream", () =>
-    startConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const streamToCancel = yield* runJourneyStepEffect("start cancelable chat stream", () =>
+    startChatStreamStep(scenario.api, {
+      chatId: chat.id,
       values: {
         workspaceId: scenario.workspaceId,
       },
     })
   )
-  const canceledStream = yield* runJourneyStepEffect("cancel conversation stream", () =>
-    cancelConversationStreamStep(scenario.api, {
-      conversationId: conversation.id,
+  const canceledStream = yield* runJourneyStepEffect("cancel chat stream", () =>
+    cancelChatStreamStep(scenario.api, {
+      chatId: chat.id,
       streamId: streamToCancel.id,
     })
   )
-  const transcript = yield* runJourneyStepEffect("list conversation messages", () =>
-    listConversationMessagesStep(scenario.api, {
-      conversationId: conversation.id,
+  const transcript = yield* runJourneyStepEffect("list chat messages", () =>
+    listChatMessagesStep(scenario.api, {
+      chatId: chat.id,
     })
   )
 
@@ -228,7 +228,7 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
     canceledStream,
     citation,
     completedStream,
-    conversation,
+    chat,
     failedStream,
     fetched,
     listedActive,

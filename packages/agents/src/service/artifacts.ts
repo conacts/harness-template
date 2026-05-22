@@ -2,7 +2,7 @@ import { Effect } from "effect"
 
 import { recordAgentArtifactRecordedAuditEffect } from "../audit/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
-import { assertConversationMessageLinkEffect } from "./links.js"
+import { assertChatMessageLinkEffect } from "./links.js"
 import { getNonTerminalRunRecordEffect } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import type { AgentOrganizationContext } from "../agents.js"
@@ -28,17 +28,12 @@ export function createAgentArtifactOperations(
       "record artifact"
     )
 
-    yield* assertConversationMessageLinkEffect(
-      repository,
-      context,
-      input.conversationMessageId ?? null,
-      run.conversationId
-    )
+    yield* assertChatMessageLinkEffect(repository, context, input.chatMessageId ?? null, run.chatId)
 
     const artifact = yield* repository.createAgentArtifactEffect({
       agentRunId: run.id,
       artifactType: input.artifactType,
-      conversationMessageId: input.conversationMessageId ?? null,
+      chatMessageId: input.chatMessageId ?? null,
       documentId: input.documentId ?? null,
       id: dependencies.createArtifactId(),
       label: input.label ?? null,

@@ -1,5 +1,5 @@
 import { createCheckHealthEffect, createChatServiceDependencies } from "./dependencies.js"
-import { createConversationOperations } from "./conversations.js"
+import { createChatOperations } from "./chats.js"
 import { createMessageOperations } from "./messages.js"
 import { createParticipantOperations } from "./participants.js"
 import { createResourceOperations } from "./resources.js"
@@ -10,7 +10,7 @@ export function createChatService(options: CreateChatServiceOptions = {}): ChatS
   const dependencies = createChatServiceDependencies(options)
 
   return {
-    ...createConversationOperations(dependencies),
+    ...createChatOperations(dependencies),
     ...createParticipantOperations(dependencies),
     ...createMessageOperations(dependencies),
     ...createResourceOperations(dependencies),

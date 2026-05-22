@@ -2,10 +2,10 @@ import { Effect } from "effect"
 
 import { recordMessageCitationRecordedAuditEffect } from "../audit/index.js"
 import {
-  ensureConversationActiveEffect,
-  ensureConversationInContextEffect,
-  getConversationMessageRecordEffect,
-  getConversationRecordEffect,
+  ensureChatActiveEffect,
+  ensureChatInContextEffect,
+  getChatMessageRecordEffect,
+  getChatRecordEffect,
   normalizeContextEffect,
   normalizeMetadataEffect,
   normalizeOptionalNonNegativeIntegerEffect,
@@ -23,29 +23,26 @@ import type {
 
 export function createResourceOperations(
   dependencies: ChatServiceDependencies
-): Pick<
-  ChatService,
-  "attachConversationMessageResourceEffect" | "recordConversationMessageCitationEffect"
-> {
-  const attachConversationMessageResourceEffect = Effect.fn("chat.service.attachMessageResource")(
+): Pick<ChatService, "attachChatMessageResourceEffect" | "recordChatMessageCitationEffect"> {
+  const attachChatMessageResourceEffect = Effect.fn("chat.service.attachMessageResource")(
     function* (context: ChatOrganizationContext, input: AttachChatMessageResourceInput) {
       const normalizedContext = yield* normalizeContextEffect(context)
       const repository = yield* dependencies.resolveRepositoryEffect()
 
-      const conversation = yield* getConversationRecordEffect(repository, {
-        conversationId: input.conversationId,
+      const chat = yield* getChatRecordEffect(repository, {
+        chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
       })
-      yield* ensureConversationInContextEffect(normalizedContext, conversation)
-      yield* ensureConversationActiveEffect(conversation, "attach resource to")
-      const message = yield* getConversationMessageRecordEffect(repository, {
-        conversationId: input.conversationId,
-        conversationMessageId: input.conversationMessageId,
+      yield* ensureChatInContextEffect(normalizedContext, chat)
+      yield* ensureChatActiveEffect(chat, "attach resource to")
+      const message = yield* getChatMessageRecordEffect(repository, {
+        chatId: input.chatId,
+        chatMessageId: input.chatMessageId,
         organizationId: normalizedContext.organizationId,
       })
-      const attachment = yield* repository.attachConversationMessageResourceEffect({
-        conversationId: message.conversationId,
-        conversationMessageId: message.id,
+      const attachment = yield* repository.attachChatMessageResourceEffect({
+        chatId: message.chatId,
+        chatMessageId: message.id,
         createdAt: dependencies.now(),
         id: yield* normalizeRequiredTextEffect("attachmentId", dependencies.createAttachmentId()),
         label: yield* normalizeOptionalTextEffect("label", input.label),
@@ -64,25 +61,25 @@ export function createResourceOperations(
     }
   )
 
-  const recordConversationMessageCitationEffect = Effect.fn("chat.service.recordMessageCitation")(
+  const recordChatMessageCitationEffect = Effect.fn("chat.service.recordMessageCitation")(
     function* (context: ChatOrganizationContext, input: RecordChatMessageCitationInput) {
       const normalizedContext = yield* normalizeContextEffect(context)
       const repository = yield* dependencies.resolveRepositoryEffect()
 
-      const conversation = yield* getConversationRecordEffect(repository, {
-        conversationId: input.conversationId,
+      const chat = yield* getChatRecordEffect(repository, {
+        chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
       })
-      yield* ensureConversationInContextEffect(normalizedContext, conversation)
-      yield* ensureConversationActiveEffect(conversation, "record citation on")
-      const message = yield* getConversationMessageRecordEffect(repository, {
-        conversationId: input.conversationId,
-        conversationMessageId: input.conversationMessageId,
+      yield* ensureChatInContextEffect(normalizedContext, chat)
+      yield* ensureChatActiveEffect(chat, "record citation on")
+      const message = yield* getChatMessageRecordEffect(repository, {
+        chatId: input.chatId,
+        chatMessageId: input.chatMessageId,
         organizationId: normalizedContext.organizationId,
       })
-      const citation = yield* repository.recordConversationMessageCitationEffect({
-        conversationId: message.conversationId,
-        conversationMessageId: message.id,
+      const citation = yield* repository.recordChatMessageCitationEffect({
+        chatId: message.chatId,
+        chatMessageId: message.id,
         createdAt: dependencies.now(),
         documentChunkId: yield* normalizeOptionalTextEffect(
           "documentChunkId",
@@ -114,7 +111,7 @@ export function createResourceOperations(
   )
 
   return {
-    attachConversationMessageResourceEffect,
-    recordConversationMessageCitationEffect,
+    attachChatMessageResourceEffect,
+    recordChatMessageCitationEffect,
   }
 }

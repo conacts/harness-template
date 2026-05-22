@@ -10,13 +10,13 @@ artifacts.
 
 Agents may:
 
-- respond in a conversation;
+- respond in a chat;
 - run from cron or workflow triggers;
 - call model operations through `packages/ai`;
 - invoke registered product tools;
 - request approval;
 - write artifacts;
-- summarize work back into a conversation.
+- summarize work back into a chat.
 
 Agents should not call arbitrary services without a registered tool
 boundary. The package should make allowed work explicit and inspectable.
@@ -32,7 +32,7 @@ Interactive assistant turn:
 
 ```text
 user message
-  -> conversation message
+  -> chat message
   -> agent run starts
   -> agent step records model/tool work
   -> AI generation row records provider execution
@@ -44,10 +44,10 @@ Headless background work:
 
 ```text
 cron/workflow/api trigger
-  -> agent run starts without conversation
+  -> agent run starts without chat
   -> agent steps and tool invocations run
   -> artifacts are recorded
-  -> optional conversation summary is posted later
+  -> optional chat summary is posted later
 ```
 
 Every AI/tool-backed assistant turn should have an execution ledger, preferably
@@ -109,7 +109,7 @@ id
 organization_id
 workspace_id nullable
 agent_profile_id nullable
-conversation_id nullable
+chat_id nullable
 trigger_message_id nullable
 objective
 status: pending | running | waiting_for_approval | completed | failed | canceled
@@ -267,7 +267,7 @@ The template should wrap agent execution so it can record:
 - tool inputs and outputs;
 - approval state;
 - AI generation ids;
-- conversation message ids;
+- chat message ids;
 - audit events.
 
 For browser chat routes, use the AI SDK UI message stream protocol when an agent

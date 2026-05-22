@@ -1,16 +1,16 @@
 import { Effect } from "effect"
 
 import type {
-  AddConversationParticipantRequest,
-  AttachConversationResourceRequest,
-  CompleteConversationStreamRequest,
-  CreateConversationRequest,
-  FailConversationStreamRequest,
+  AddChatParticipantRequest,
+  AttachChatResourceRequest,
+  CompleteChatStreamRequest,
+  CreateChatRequest,
+  FailChatStreamRequest,
   JourneyApiClient,
-  ListConversationsQuery,
-  PostConversationMessageRequest,
-  RecordConversationCitationRequest,
-  StartConversationStreamRequest,
+  ListChatsQuery,
+  PostChatMessageRequest,
+  RecordChatCitationRequest,
+  StartChatStreamRequest,
 } from "../api-client.js"
 import {
   decodeRecordEffect,
@@ -22,7 +22,7 @@ import {
 } from "../assertions.js"
 import type { JourneyDecodeError } from "../errors.js"
 
-export type ConversationJourneyStep = {
+export type ChatJourneyStep = {
   readonly id: string
   readonly organizationId: string
   readonly ownerUserId: string
@@ -32,23 +32,23 @@ export type ConversationJourneyStep = {
   readonly workspaceId: string | null
 }
 
-export type ConversationListJourneyStep = {
-  readonly conversations: ConversationJourneyStep[]
+export type ChatListJourneyStep = {
+  readonly chats: ChatJourneyStep[]
   readonly total: number
 }
 
-export type ConversationParticipantJourneyStep = {
-  readonly conversationId: string
+export type ChatParticipantJourneyStep = {
+  readonly chatId: string
   readonly id: string
   readonly organizationId: string
   readonly participantType: string
   readonly userId: string | null
 }
 
-export type ConversationMessageJourneyStep = {
+export type ChatMessageJourneyStep = {
   readonly agentRunId: string | null
   readonly aiGenerationId: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly id: string
   readonly organizationId: string
   readonly partTypes: string[]
@@ -56,435 +56,366 @@ export type ConversationMessageJourneyStep = {
   readonly source: string
 }
 
-export type ConversationMessageListJourneyStep = {
-  readonly messages: ConversationMessageJourneyStep[]
+export type ChatMessageListJourneyStep = {
+  readonly messages: ChatMessageJourneyStep[]
   readonly total: number
 }
 
-export type ConversationAttachmentJourneyStep = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+export type ChatAttachmentJourneyStep = {
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly id: string
   readonly resourceId: string
   readonly resourceType: string
 }
 
-export type ConversationCitationJourneyStep = {
-  readonly conversationId: string
-  readonly conversationMessageId: string
+export type ChatCitationJourneyStep = {
+  readonly chatId: string
+  readonly chatMessageId: string
   readonly id: string
   readonly resourceId: string
   readonly resourceType: string
 }
 
-export type ConversationStreamJourneyStep = {
+export type ChatStreamJourneyStep = {
   readonly agentRunId: string | null
   readonly aiGenerationId: string | null
-  readonly conversationId: string
+  readonly chatId: string
   readonly id: string
   readonly responseMessageId: string | null
   readonly status: string
 }
 
-export async function createConversationStep(
+export async function createChatStep(
   api: JourneyApiClient,
-  input: CreateConversationRequest
-): Promise<ConversationJourneyStep> {
-  const conversation = await api.createConversation(input)
+  input: CreateChatRequest
+): Promise<ChatJourneyStep> {
+  const chat = await api.createChat(input)
 
-  return Effect.runPromise(
-    parseConversationResponseEffect(conversation, "createConversation response")
-  )
+  return Effect.runPromise(parseChatResponseEffect(chat, "createChat response"))
 }
 
-export async function getConversationStep(
+export async function getChatStep(
   api: JourneyApiClient,
-  input: { readonly conversationId: string }
-): Promise<ConversationJourneyStep> {
-  const conversation = await api.getConversation(input)
+  input: { readonly chatId: string }
+): Promise<ChatJourneyStep> {
+  const chat = await api.getChat(input)
 
-  return Effect.runPromise(
-    parseConversationResponseEffect(conversation, "getConversation response")
-  )
+  return Effect.runPromise(parseChatResponseEffect(chat, "getChat response"))
 }
 
-export async function listConversationsStep(
+export async function listChatsStep(
   api: JourneyApiClient,
-  query: ListConversationsQuery = {}
-): Promise<ConversationListJourneyStep> {
-  const response = await api.listConversations(query)
+  query: ListChatsQuery = {}
+): Promise<ChatListJourneyStep> {
+  const response = await api.listChats(query)
 
-  return Effect.runPromise(parseConversationListEffect(response))
+  return Effect.runPromise(parseChatListEffect(response))
 }
 
-export async function archiveConversationStep(
+export async function archiveChatStep(
   api: JourneyApiClient,
-  input: { readonly conversationId: string }
-): Promise<ConversationJourneyStep> {
-  const conversation = await api.archiveConversation(input)
+  input: { readonly chatId: string }
+): Promise<ChatJourneyStep> {
+  const chat = await api.archiveChat(input)
 
-  return Effect.runPromise(
-    parseConversationResponseEffect(conversation, "archiveConversation response")
-  )
+  return Effect.runPromise(parseChatResponseEffect(chat, "archiveChat response"))
 }
 
-export async function addConversationParticipantStep(
+export async function addChatParticipantStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
-    readonly values: AddConversationParticipantRequest
+    readonly chatId: string
+    readonly values: AddChatParticipantRequest
   }
-): Promise<ConversationParticipantJourneyStep> {
-  const participant = await api.addConversationParticipant(
-    { conversationId: input.conversationId },
-    input.values
-  )
+): Promise<ChatParticipantJourneyStep> {
+  const participant = await api.addChatParticipant({ chatId: input.chatId }, input.values)
 
-  return Effect.runPromise(parseConversationParticipantEffect(participant))
+  return Effect.runPromise(parseChatParticipantEffect(participant))
 }
 
-export async function postConversationMessageStep(
+export async function postChatMessageStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
-    readonly values: PostConversationMessageRequest
+    readonly chatId: string
+    readonly values: PostChatMessageRequest
   }
-): Promise<ConversationMessageJourneyStep> {
-  const message = await api.postConversationMessage(
-    { conversationId: input.conversationId },
-    input.values
-  )
+): Promise<ChatMessageJourneyStep> {
+  const message = await api.postChatMessage({ chatId: input.chatId }, input.values)
 
-  return Effect.runPromise(parseConversationMessageResponseEffect(message))
+  return Effect.runPromise(parseChatMessageResponseEffect(message))
 }
 
-export async function listConversationMessagesStep(
+export async function listChatMessagesStep(
   api: JourneyApiClient,
-  input: { readonly conversationId: string }
-): Promise<ConversationMessageListJourneyStep> {
-  const response = await api.listConversationMessages(input)
+  input: { readonly chatId: string }
+): Promise<ChatMessageListJourneyStep> {
+  const response = await api.listChatMessages(input)
 
-  return Effect.runPromise(parseConversationMessageListEffect(response))
+  return Effect.runPromise(parseChatMessageListEffect(response))
 }
 
-export async function attachConversationResourceStep(
+export async function attachChatResourceStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
-    readonly values: AttachConversationResourceRequest
+    readonly chatId: string
+    readonly values: AttachChatResourceRequest
   }
-): Promise<ConversationAttachmentJourneyStep> {
-  const attachment = await api.attachConversationResource(
-    { conversationId: input.conversationId },
-    input.values
-  )
+): Promise<ChatAttachmentJourneyStep> {
+  const attachment = await api.attachChatResource({ chatId: input.chatId }, input.values)
 
-  return Effect.runPromise(parseConversationAttachmentEffect(attachment))
+  return Effect.runPromise(parseChatAttachmentEffect(attachment))
 }
 
-export async function recordConversationCitationStep(
+export async function recordChatCitationStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
-    readonly values: RecordConversationCitationRequest
+    readonly chatId: string
+    readonly values: RecordChatCitationRequest
   }
-): Promise<ConversationCitationJourneyStep> {
-  const citation = await api.recordConversationCitation(
-    { conversationId: input.conversationId },
-    input.values
-  )
+): Promise<ChatCitationJourneyStep> {
+  const citation = await api.recordChatCitation({ chatId: input.chatId }, input.values)
 
-  return Effect.runPromise(parseConversationCitationEffect(citation))
+  return Effect.runPromise(parseChatCitationEffect(citation))
 }
 
-export async function startConversationStreamStep(
+export async function startChatStreamStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
-    readonly values: StartConversationStreamRequest
+    readonly chatId: string
+    readonly values: StartChatStreamRequest
   }
-): Promise<ConversationStreamJourneyStep> {
-  const stream = await api.startConversationStream(
-    { conversationId: input.conversationId },
-    input.values
-  )
+): Promise<ChatStreamJourneyStep> {
+  const stream = await api.startChatStream({ chatId: input.chatId }, input.values)
 
-  return Effect.runPromise(
-    parseConversationStreamResponseEffect(stream, "startConversationStream response")
-  )
+  return Effect.runPromise(parseChatStreamResponseEffect(stream, "startChatStream response"))
 }
 
-export async function completeConversationStreamStep(
+export async function completeChatStreamStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
+    readonly chatId: string
     readonly streamId: string
-    readonly values: CompleteConversationStreamRequest
+    readonly values: CompleteChatStreamRequest
   }
-): Promise<ConversationStreamJourneyStep> {
-  const stream = await api.completeConversationStream(
+): Promise<ChatStreamJourneyStep> {
+  const stream = await api.completeChatStream(
     {
-      conversationId: input.conversationId,
+      chatId: input.chatId,
       streamId: input.streamId,
     },
     input.values
   )
 
-  return Effect.runPromise(
-    parseConversationStreamResponseEffect(stream, "completeConversationStream response")
-  )
+  return Effect.runPromise(parseChatStreamResponseEffect(stream, "completeChatStream response"))
 }
 
-export async function failConversationStreamStep(
+export async function failChatStreamStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
+    readonly chatId: string
     readonly streamId: string
-    readonly values: FailConversationStreamRequest
+    readonly values: FailChatStreamRequest
   }
-): Promise<ConversationStreamJourneyStep> {
-  const stream = await api.failConversationStream(
+): Promise<ChatStreamJourneyStep> {
+  const stream = await api.failChatStream(
     {
-      conversationId: input.conversationId,
+      chatId: input.chatId,
       streamId: input.streamId,
     },
     input.values
   )
 
-  return Effect.runPromise(
-    parseConversationStreamResponseEffect(stream, "failConversationStream response")
-  )
+  return Effect.runPromise(parseChatStreamResponseEffect(stream, "failChatStream response"))
 }
 
-export async function cancelConversationStreamStep(
+export async function cancelChatStreamStep(
   api: JourneyApiClient,
   input: {
-    readonly conversationId: string
+    readonly chatId: string
     readonly streamId: string
   }
-): Promise<ConversationStreamJourneyStep> {
-  const stream = await api.cancelConversationStream(input)
+): Promise<ChatStreamJourneyStep> {
+  const stream = await api.cancelChatStream(input)
 
-  return Effect.runPromise(
-    parseConversationStreamResponseEffect(stream, "cancelConversationStream response")
-  )
+  return Effect.runPromise(parseChatStreamResponseEffect(stream, "cancelChatStream response"))
 }
 
-function parseConversationResponseEffect(
+function parseChatResponseEffect(
   value: unknown,
   responseLabel: string
-): Effect.Effect<ConversationJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const conversation = yield* decodeRecordEffect(value, responseLabel)
+    const chat = yield* decodeRecordEffect(value, responseLabel)
 
-    return yield* decodeConversationRecordEffect(conversation)
+    return yield* decodeChatRecordEffect(chat)
   })
 }
 
-function parseConversationListEffect(
+function parseChatListEffect(
   value: unknown
-): Effect.Effect<ConversationListJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatListJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const response = yield* decodeRecordEffect(value, "listConversations response")
-    const conversationRecords = yield* readRecordArrayFieldEffect(
-      response,
-      "conversations",
-      "conversationList"
-    )
-    const conversations = yield* Effect.all(conversationRecords.map(decodeConversationRecordEffect))
+    const response = yield* decodeRecordEffect(value, "listChats response")
+    const chatRecords = yield* readRecordArrayFieldEffect(response, "chats", "chatList")
+    const chats = yield* Effect.all(chatRecords.map(decodeChatRecordEffect))
 
     return {
-      conversations,
-      total: yield* readNumberFieldEffect(response, "total", "conversationList"),
+      chats,
+      total: yield* readNumberFieldEffect(response, "total", "chatList"),
     }
   })
 }
 
-function parseConversationParticipantEffect(
+function parseChatParticipantEffect(
   value: unknown
-): Effect.Effect<ConversationParticipantJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatParticipantJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const participant = yield* decodeRecordEffect(value, "addConversationParticipant response")
+    const participant = yield* decodeRecordEffect(value, "addChatParticipant response")
 
     return {
-      conversationId: yield* readStringFieldEffect(
-        participant,
-        "conversationId",
-        "conversationParticipant"
-      ),
-      id: yield* readStringFieldEffect(participant, "id", "conversationParticipant"),
+      chatId: yield* readStringFieldEffect(participant, "chatId", "chatParticipant"),
+      id: yield* readStringFieldEffect(participant, "id", "chatParticipant"),
       organizationId: yield* readStringFieldEffect(
         participant,
         "organizationId",
-        "conversationParticipant"
+        "chatParticipant"
       ),
       participantType: yield* readStringFieldEffect(
         participant,
         "participantType",
-        "conversationParticipant"
+        "chatParticipant"
       ),
-      userId: yield* readNullableStringFieldEffect(
-        participant,
-        "userId",
-        "conversationParticipant"
-      ),
+      userId: yield* readNullableStringFieldEffect(participant, "userId", "chatParticipant"),
     }
   })
 }
 
-function parseConversationMessageResponseEffect(
+function parseChatMessageResponseEffect(
   value: unknown
-): Effect.Effect<ConversationMessageJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatMessageJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const message = yield* decodeRecordEffect(value, "postConversationMessage response")
+    const message = yield* decodeRecordEffect(value, "postChatMessage response")
 
-    return yield* decodeConversationMessageRecordEffect(message)
+    return yield* decodeChatMessageRecordEffect(message)
   })
 }
 
-function parseConversationMessageListEffect(
+function parseChatMessageListEffect(
   value: unknown
-): Effect.Effect<ConversationMessageListJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatMessageListJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const response = yield* decodeRecordEffect(value, "listConversationMessages response")
+    const response = yield* decodeRecordEffect(value, "listChatMessages response")
     const messageRecords = yield* readRecordArrayFieldEffect(
       response,
       "messages",
-      "conversationMessageList"
+      "chatMessageList"
     )
-    const messages = yield* Effect.all(messageRecords.map(decodeConversationMessageRecordEffect))
+    const messages = yield* Effect.all(messageRecords.map(decodeChatMessageRecordEffect))
 
     return {
       messages,
-      total: yield* readNumberFieldEffect(response, "total", "conversationMessageList"),
+      total: yield* readNumberFieldEffect(response, "total", "chatMessageList"),
     }
   })
 }
 
-function parseConversationAttachmentEffect(
+function parseChatAttachmentEffect(
   value: unknown
-): Effect.Effect<ConversationAttachmentJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatAttachmentJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const attachment = yield* decodeRecordEffect(value, "attachConversationResource response")
+    const attachment = yield* decodeRecordEffect(value, "attachChatResource response")
 
     return {
-      conversationId: yield* readStringFieldEffect(
-        attachment,
-        "conversationId",
-        "conversationAttachment"
-      ),
-      conversationMessageId: yield* readStringFieldEffect(
-        attachment,
-        "conversationMessageId",
-        "conversationAttachment"
-      ),
-      id: yield* readStringFieldEffect(attachment, "id", "conversationAttachment"),
-      resourceId: yield* readStringFieldEffect(attachment, "resourceId", "conversationAttachment"),
-      resourceType: yield* readStringFieldEffect(
-        attachment,
-        "resourceType",
-        "conversationAttachment"
-      ),
+      chatId: yield* readStringFieldEffect(attachment, "chatId", "chatAttachment"),
+      chatMessageId: yield* readStringFieldEffect(attachment, "chatMessageId", "chatAttachment"),
+      id: yield* readStringFieldEffect(attachment, "id", "chatAttachment"),
+      resourceId: yield* readStringFieldEffect(attachment, "resourceId", "chatAttachment"),
+      resourceType: yield* readStringFieldEffect(attachment, "resourceType", "chatAttachment"),
     }
   })
 }
 
-function parseConversationCitationEffect(
+function parseChatCitationEffect(
   value: unknown
-): Effect.Effect<ConversationCitationJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatCitationJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const citation = yield* decodeRecordEffect(value, "recordConversationCitation response")
+    const citation = yield* decodeRecordEffect(value, "recordChatCitation response")
 
     return {
-      conversationId: yield* readStringFieldEffect(
-        citation,
-        "conversationId",
-        "conversationCitation"
-      ),
-      conversationMessageId: yield* readStringFieldEffect(
-        citation,
-        "conversationMessageId",
-        "conversationCitation"
-      ),
-      id: yield* readStringFieldEffect(citation, "id", "conversationCitation"),
-      resourceId: yield* readStringFieldEffect(citation, "resourceId", "conversationCitation"),
-      resourceType: yield* readStringFieldEffect(citation, "resourceType", "conversationCitation"),
+      chatId: yield* readStringFieldEffect(citation, "chatId", "chatCitation"),
+      chatMessageId: yield* readStringFieldEffect(citation, "chatMessageId", "chatCitation"),
+      id: yield* readStringFieldEffect(citation, "id", "chatCitation"),
+      resourceId: yield* readStringFieldEffect(citation, "resourceId", "chatCitation"),
+      resourceType: yield* readStringFieldEffect(citation, "resourceType", "chatCitation"),
     }
   })
 }
 
-function parseConversationStreamResponseEffect(
+function parseChatStreamResponseEffect(
   value: unknown,
   responseLabel: string
-): Effect.Effect<ConversationStreamJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatStreamJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
     const stream = yield* decodeRecordEffect(value, responseLabel)
 
-    return yield* decodeConversationStreamRecordEffect(stream)
+    return yield* decodeChatStreamRecordEffect(stream)
   })
 }
 
-function decodeConversationRecordEffect(
+function decodeChatRecordEffect(
   record: JsonRecord
-): Effect.Effect<ConversationJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
     return {
-      id: yield* readStringFieldEffect(record, "id", "conversation"),
-      organizationId: yield* readStringFieldEffect(record, "organizationId", "conversation"),
-      ownerUserId: yield* readStringFieldEffect(record, "ownerUserId", "conversation"),
-      status: yield* readStringFieldEffect(record, "status", "conversation"),
-      title: yield* readStringFieldEffect(record, "title", "conversation"),
-      visibility: yield* readStringFieldEffect(record, "visibility", "conversation"),
-      workspaceId: yield* readNullableStringFieldEffect(record, "workspaceId", "conversation"),
+      id: yield* readStringFieldEffect(record, "id", "chat"),
+      organizationId: yield* readStringFieldEffect(record, "organizationId", "chat"),
+      ownerUserId: yield* readStringFieldEffect(record, "ownerUserId", "chat"),
+      status: yield* readStringFieldEffect(record, "status", "chat"),
+      title: yield* readStringFieldEffect(record, "title", "chat"),
+      visibility: yield* readStringFieldEffect(record, "visibility", "chat"),
+      workspaceId: yield* readNullableStringFieldEffect(record, "workspaceId", "chat"),
     }
   })
 }
 
-function decodeConversationMessageRecordEffect(
+function decodeChatMessageRecordEffect(
   record: JsonRecord
-): Effect.Effect<ConversationMessageJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatMessageJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
-    const parts = yield* readRecordArrayFieldEffect(record, "parts", "conversationMessage")
+    const parts = yield* readRecordArrayFieldEffect(record, "parts", "chatMessage")
     const partTypes = yield* Effect.all(
-      parts.map((part) => readStringFieldEffect(part, "type", "conversationMessage.part"))
+      parts.map((part) => readStringFieldEffect(part, "type", "chatMessage.part"))
     )
 
     return {
-      agentRunId: yield* readNullableStringFieldEffect(record, "agentRunId", "conversationMessage"),
-      aiGenerationId: yield* readNullableStringFieldEffect(
-        record,
-        "aiGenerationId",
-        "conversationMessage"
-      ),
-      conversationId: yield* readStringFieldEffect(record, "conversationId", "conversationMessage"),
-      id: yield* readStringFieldEffect(record, "id", "conversationMessage"),
-      organizationId: yield* readStringFieldEffect(record, "organizationId", "conversationMessage"),
+      agentRunId: yield* readNullableStringFieldEffect(record, "agentRunId", "chatMessage"),
+      aiGenerationId: yield* readNullableStringFieldEffect(record, "aiGenerationId", "chatMessage"),
+      chatId: yield* readStringFieldEffect(record, "chatId", "chatMessage"),
+      id: yield* readStringFieldEffect(record, "id", "chatMessage"),
+      organizationId: yield* readStringFieldEffect(record, "organizationId", "chatMessage"),
       partTypes,
-      role: yield* readStringFieldEffect(record, "role", "conversationMessage"),
-      source: yield* readStringFieldEffect(record, "source", "conversationMessage"),
+      role: yield* readStringFieldEffect(record, "role", "chatMessage"),
+      source: yield* readStringFieldEffect(record, "source", "chatMessage"),
     }
   })
 }
 
-function decodeConversationStreamRecordEffect(
+function decodeChatStreamRecordEffect(
   record: JsonRecord
-): Effect.Effect<ConversationStreamJourneyStep, JourneyDecodeError> {
+): Effect.Effect<ChatStreamJourneyStep, JourneyDecodeError> {
   return Effect.gen(function* () {
     return {
-      agentRunId: yield* readNullableStringFieldEffect(record, "agentRunId", "conversationStream"),
-      aiGenerationId: yield* readNullableStringFieldEffect(
-        record,
-        "aiGenerationId",
-        "conversationStream"
-      ),
-      conversationId: yield* readStringFieldEffect(record, "conversationId", "conversationStream"),
-      id: yield* readStringFieldEffect(record, "id", "conversationStream"),
+      agentRunId: yield* readNullableStringFieldEffect(record, "agentRunId", "chatStream"),
+      aiGenerationId: yield* readNullableStringFieldEffect(record, "aiGenerationId", "chatStream"),
+      chatId: yield* readStringFieldEffect(record, "chatId", "chatStream"),
+      id: yield* readStringFieldEffect(record, "id", "chatStream"),
       responseMessageId: yield* readNullableStringFieldEffect(
         record,
         "responseMessageId",
-        "conversationStream"
+        "chatStream"
       ),
-      status: yield* readStringFieldEffect(record, "status", "conversationStream"),
+      status: yield* readStringFieldEffect(record, "status", "chatStream"),
     }
   })
 }

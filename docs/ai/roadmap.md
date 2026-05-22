@@ -23,7 +23,7 @@ Create `packages/chat` before UI streaming becomes the center of gravity.
 
 Minimum outputs:
 
-- DB tables for conversation, participant, message, attachment, citation, and
+- DB tables for chat, participant, message, attachment, citation, and
   stream.
 - Effect service and repository.
 - memory test repository.
@@ -42,7 +42,7 @@ Add the first package-level user journey over the chat ledger.
 Journey:
 
 ```text
-create conversation
+create chat
 add participant
 post user message
 post assistant message
@@ -95,7 +95,7 @@ Add a fake-first assistant turn through chat and AI.
 Journey:
 
 ```text
-create conversation
+create chat
 post user message
 start stream
 call fake AI
@@ -178,7 +178,7 @@ Only after the package and API contracts are stable, add UI.
 
 Use AI Elements in the React surface:
 
-- `Conversation`;
+- `Chat`;
 - `Message`;
 - `MessageResponse`;
 - `Tool`;
@@ -213,9 +213,9 @@ Target journey:
 ```text
 create organization
 create workspace
-create conversation
+create chat
 post user request
-start agent run from conversation
+start agent run from chat
 agent invokes fake tool
 record tool result
 post assistant summary

@@ -1124,15 +1124,15 @@
             "format": "date-time",
             "example": null
           },
-          "conversationId": {
+          "chatId": {
             "type": "string",
             "nullable": true,
-            "example": "conv_123"
+            "example": "chat_123"
           },
-          "conversationStreamId": {
+          "chatStreamId": {
             "type": "string",
             "nullable": true,
-            "example": "convstream_123"
+            "example": "chatstream_123"
           },
           "correlationId": {
             "type": "string",
@@ -1225,7 +1225,7 @@
           "triggerMessageId": {
             "type": "string",
             "nullable": true,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "updatedAt": {
             "type": "string",
@@ -1249,8 +1249,8 @@
           "budgetJson",
           "canceledAt",
           "completedAt",
-          "conversationId",
-          "conversationStreamId",
+          "chatId",
+          "chatStreamId",
           "correlationId",
           "createdAt",
           "errorCode",
@@ -1310,17 +1310,17 @@
               "maxSteps": 8
             }
           },
-          "conversationId": {
+          "chatId": {
             "type": "string",
             "nullable": true,
             "minLength": 1,
-            "example": "conv_123"
+            "example": "chat_123"
           },
-          "conversationStreamId": {
+          "chatStreamId": {
             "type": "string",
             "nullable": true,
             "minLength": 1,
-            "example": "convstream_123"
+            "example": "chatstream_123"
           },
           "correlationId": {
             "type": "string",
@@ -1378,7 +1378,7 @@
             "type": "string",
             "nullable": true,
             "minLength": 1,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "workflowRunId": {
             "type": "string",
@@ -1977,10 +1977,10 @@
             "type": "string",
             "example": "document_summary"
           },
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
             "nullable": true,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "createdAt": {
             "type": "string",
@@ -2037,7 +2037,7 @@
         "required": [
           "agentRunId",
           "artifactType",
-          "conversationMessageId",
+          "chatMessageId",
           "createdAt",
           "documentId",
           "id",
@@ -2058,11 +2058,11 @@
             "minLength": 1,
             "example": "document_summary"
           },
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
             "nullable": true,
             "minLength": 1,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "documentId": {
             "type": "string",
@@ -2497,7 +2497,7 @@
         },
         "required": ["organizationId", "prompt"]
       },
-      "Conversation": {
+      "Chat": {
         "type": "object",
         "properties": {
           "archivedAt": {
@@ -2512,16 +2512,16 @@
             "example": "2026-05-21T00:00:00.000Z"
           },
           "createdByActor": {
-            "$ref": "#/components/schemas/ConversationActor"
+            "$ref": "#/components/schemas/ChatActor"
           },
-          "forkedFromConversationId": {
+          "forkedFromChatId": {
             "type": "string",
             "nullable": true,
             "example": null
           },
           "id": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
           "organizationId": {
             "type": "string",
@@ -2565,7 +2565,7 @@
           "archivedAt",
           "createdAt",
           "createdByActor",
-          "forkedFromConversationId",
+          "forkedFromChatId",
           "id",
           "organizationId",
           "origin",
@@ -2577,7 +2577,7 @@
           "workspaceId"
         ]
       },
-      "ConversationActor": {
+      "ChatActor": {
         "type": "object",
         "properties": {
           "id": {
@@ -2593,10 +2593,10 @@
         },
         "required": ["id", "type"]
       },
-      "CreateConversationRequest": {
+      "CreateChatRequest": {
         "type": "object",
         "properties": {
-          "forkedFromConversationId": {
+          "forkedFromChatId": {
             "type": "string",
             "nullable": true,
             "minLength": 1,
@@ -2631,13 +2631,13 @@
         },
         "required": ["ownerUserId", "title"]
       },
-      "ConversationListResponse": {
+      "ChatListResponse": {
         "type": "object",
         "properties": {
-          "conversations": {
+          "chats": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Conversation"
+              "$ref": "#/components/schemas/Chat"
             }
           },
           "total": {
@@ -2646,9 +2646,9 @@
             "example": 1
           }
         },
-        "required": ["conversations", "total"]
+        "required": ["chats", "total"]
       },
-      "ConversationParticipant": {
+      "ChatParticipant": {
         "type": "object",
         "properties": {
           "agentProfileId": {
@@ -2656,9 +2656,9 @@
             "nullable": true,
             "example": "agent_profile_123"
           },
-          "conversationId": {
+          "chatId": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
           "displayName": {
             "type": "string",
@@ -2667,7 +2667,7 @@
           },
           "id": {
             "type": "string",
-            "example": "convpart_123"
+            "example": "chatpart_123"
           },
           "joinedAt": {
             "type": "string",
@@ -2702,7 +2702,7 @@
         },
         "required": [
           "agentProfileId",
-          "conversationId",
+          "chatId",
           "displayName",
           "id",
           "joinedAt",
@@ -2713,7 +2713,7 @@
           "workspaceId"
         ]
       },
-      "AddConversationParticipantRequest": {
+      "AddChatParticipantRequest": {
         "type": "object",
         "properties": {
           "agentProfileId": {
@@ -2748,7 +2748,7 @@
         },
         "required": ["participantType"]
       },
-      "ConversationMessage": {
+      "ChatMessage": {
         "type": "object",
         "properties": {
           "agentRunId": {
@@ -2761,9 +2761,9 @@
             "nullable": true,
             "example": "aigen_123"
           },
-          "conversationId": {
+          "chatId": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
           "createdAt": {
             "type": "string",
@@ -2771,11 +2771,11 @@
             "example": "2026-05-21T00:00:00.000Z"
           },
           "createdByActor": {
-            "$ref": "#/components/schemas/ConversationActor"
+            "$ref": "#/components/schemas/ChatActor"
           },
           "id": {
             "type": "string",
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "metadata": {
             "type": "object",
@@ -2834,7 +2834,7 @@
         "required": [
           "agentRunId",
           "aiGenerationId",
-          "conversationId",
+          "chatId",
           "createdAt",
           "createdByActor",
           "id",
@@ -2846,7 +2846,7 @@
           "workspaceId"
         ]
       },
-      "PostConversationMessageRequest": {
+      "PostChatMessageRequest": {
         "type": "object",
         "properties": {
           "agentRunId": {
@@ -2914,13 +2914,13 @@
         },
         "required": ["parts", "role", "source"]
       },
-      "ConversationMessageListResponse": {
+      "ChatMessageListResponse": {
         "type": "object",
         "properties": {
           "messages": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ConversationMessage"
+              "$ref": "#/components/schemas/ChatMessage"
             }
           },
           "total": {
@@ -2931,16 +2931,16 @@
         },
         "required": ["messages", "total"]
       },
-      "ConversationAttachment": {
+      "ChatAttachment": {
         "type": "object",
         "properties": {
-          "conversationId": {
+          "chatId": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "createdAt": {
             "type": "string",
@@ -2949,7 +2949,7 @@
           },
           "id": {
             "type": "string",
-            "example": "convatt_123"
+            "example": "chatatt_123"
           },
           "label": {
             "type": "string",
@@ -2990,8 +2990,8 @@
           }
         },
         "required": [
-          "conversationId",
-          "conversationMessageId",
+          "chatId",
+          "chatMessageId",
           "createdAt",
           "id",
           "label",
@@ -3003,13 +3003,13 @@
           "workspaceId"
         ]
       },
-      "AttachConversationResourceRequest": {
+      "AttachChatResourceRequest": {
         "type": "object",
         "properties": {
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
             "minLength": 1,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "label": {
             "type": "string",
@@ -3050,18 +3050,18 @@
             "example": "workspace_123"
           }
         },
-        "required": ["conversationMessageId", "resourceId", "resourceType"]
+        "required": ["chatMessageId", "resourceId", "resourceType"]
       },
-      "ConversationCitation": {
+      "ChatCitation": {
         "type": "object",
         "properties": {
-          "conversationId": {
+          "chatId": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "createdAt": {
             "type": "string",
@@ -3085,7 +3085,7 @@
           },
           "id": {
             "type": "string",
-            "example": "convcite_123"
+            "example": "chatcite_123"
           },
           "metadata": {
             "type": "object",
@@ -3127,8 +3127,8 @@
           }
         },
         "required": [
-          "conversationId",
-          "conversationMessageId",
+          "chatId",
+          "chatMessageId",
           "createdAt",
           "documentChunkId",
           "documentId",
@@ -3143,13 +3143,13 @@
           "workspaceId"
         ]
       },
-      "RecordConversationCitationRequest": {
+      "RecordChatCitationRequest": {
         "type": "object",
         "properties": {
-          "conversationMessageId": {
+          "chatMessageId": {
             "type": "string",
             "minLength": 1,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "documentChunkId": {
             "type": "string",
@@ -3208,9 +3208,9 @@
             "example": "workspace_123"
           }
         },
-        "required": ["conversationMessageId", "resourceId", "resourceType"]
+        "required": ["chatMessageId", "resourceId", "resourceType"]
       },
-      "ConversationStream": {
+      "ChatStream": {
         "type": "object",
         "properties": {
           "agentRunId": {
@@ -3235,9 +3235,9 @@
             "format": "date-time",
             "example": null
           },
-          "conversationId": {
+          "chatId": {
             "type": "string",
-            "example": "conv_123"
+            "example": "chat_123"
           },
           "createdAt": {
             "type": "string",
@@ -3262,7 +3262,7 @@
           },
           "id": {
             "type": "string",
-            "example": "convstream_123"
+            "example": "chatstream_123"
           },
           "organizationId": {
             "type": "string",
@@ -3271,7 +3271,7 @@
           "responseMessageId": {
             "type": "string",
             "nullable": true,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           },
           "startedAt": {
             "type": "string",
@@ -3300,7 +3300,7 @@
           "aiGenerationId",
           "canceledAt",
           "completedAt",
-          "conversationId",
+          "chatId",
           "createdAt",
           "errorCode",
           "errorMessage",
@@ -3314,7 +3314,7 @@
           "workspaceId"
         ]
       },
-      "StartConversationStreamRequest": {
+      "StartChatStreamRequest": {
         "type": "object",
         "properties": {
           "agentRunId": {
@@ -3337,18 +3337,18 @@
           }
         }
       },
-      "CompleteConversationStreamRequest": {
+      "CompleteChatStreamRequest": {
         "type": "object",
         "properties": {
           "responseMessageId": {
             "type": "string",
             "minLength": 1,
-            "example": "convmsg_123"
+            "example": "chatmsg_123"
           }
         },
         "required": ["responseMessageId"]
       },
-      "FailConversationStreamRequest": {
+      "FailChatStreamRequest": {
         "type": "object",
         "properties": {
           "errorCode": {
@@ -5592,31 +5592,31 @@
     },
     "/chats": {
       "post": {
-        "operationId": "createConversation",
+        "operationId": "createChat",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Create an AI conversation in the API key organization.",
+        "summary": "Create an AI chat in the API key organization.",
         "tags": ["Chats"],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateConversationRequest"
+                "$ref": "#/components/schemas/CreateChatRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The created conversation.",
+            "description": "The created chat.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Conversation"
+                  "$ref": "#/components/schemas/Chat"
                 }
               }
             }
@@ -5642,7 +5642,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5652,7 +5652,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5664,13 +5664,13 @@
         }
       },
       "get": {
-        "operationId": "listConversations",
+        "operationId": "listChats",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "List conversations for the API key organization.",
+        "summary": "List chats for the API key organization.",
         "tags": ["Chats"],
         "parameters": [
           {
@@ -5728,11 +5728,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Conversations for the API key organization.",
+            "description": "Chats for the API key organization.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationListResponse"
+                  "$ref": "#/components/schemas/ChatListResponse"
                 }
               }
             }
@@ -5758,7 +5758,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5768,7 +5768,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5780,35 +5780,35 @@
         }
       }
     },
-    "/chats/{conversationId}": {
+    "/chats/{chatId}": {
       "get": {
-        "operationId": "getConversation",
+        "operationId": "getChat",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Get a conversation by ID.",
+        "summary": "Get a chat by ID.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "responses": {
           "200": {
-            "description": "The requested conversation.",
+            "description": "The requested chat.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Conversation"
+                  "$ref": "#/components/schemas/Chat"
                 }
               }
             }
@@ -5824,7 +5824,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5834,7 +5834,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5844,7 +5844,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5856,35 +5856,35 @@
         }
       }
     },
-    "/chats/{conversationId}/archive": {
+    "/chats/{chatId}/archive": {
       "post": {
-        "operationId": "archiveConversation",
+        "operationId": "archiveChat",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Archive a conversation.",
+        "summary": "Archive a chat.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "responses": {
           "200": {
-            "description": "The archived conversation.",
+            "description": "The archived chat.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Conversation"
+                  "$ref": "#/components/schemas/Chat"
                 }
               }
             }
@@ -5900,7 +5900,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5910,7 +5910,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5920,7 +5920,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5930,7 +5930,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5942,26 +5942,26 @@
         }
       }
     },
-    "/chats/{conversationId}/participants": {
+    "/chats/{chatId}/participants": {
       "post": {
-        "operationId": "addConversationParticipant",
+        "operationId": "addChatParticipant",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Add a participant to a conversation.",
+        "summary": "Add a participant to a chat.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "requestBody": {
@@ -5969,18 +5969,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddConversationParticipantRequest"
+                "$ref": "#/components/schemas/AddChatParticipantRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The added conversation participant.",
+            "description": "The added chat participant.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationParticipant"
+                  "$ref": "#/components/schemas/ChatParticipant"
                 }
               }
             }
@@ -6006,7 +6006,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6016,7 +6016,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6026,7 +6026,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6036,7 +6036,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6048,26 +6048,26 @@
         }
       }
     },
-    "/chats/{conversationId}/messages": {
+    "/chats/{chatId}/messages": {
       "post": {
-        "operationId": "postConversationMessage",
+        "operationId": "postChatMessage",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Post an immutable message to a conversation.",
+        "summary": "Post an immutable message to a chat.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "requestBody": {
@@ -6075,18 +6075,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PostConversationMessageRequest"
+                "$ref": "#/components/schemas/PostChatMessageRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The posted conversation message.",
+            "description": "The posted chat message.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationMessage"
+                  "$ref": "#/components/schemas/ChatMessage"
                 }
               }
             }
@@ -6112,7 +6112,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6122,7 +6122,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6132,7 +6132,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6142,7 +6142,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6154,7 +6154,7 @@
         }
       },
       "get": {
-        "operationId": "listConversationMessages",
+        "operationId": "listChatMessages",
         "security": [
           {
             "ApiKeyAuth": []
@@ -6167,20 +6167,20 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "responses": {
           "200": {
-            "description": "Messages for the requested conversation.",
+            "description": "Messages for the requested chat.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationMessageListResponse"
+                  "$ref": "#/components/schemas/ChatMessageListResponse"
                 }
               }
             }
@@ -6196,7 +6196,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6206,7 +6206,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6216,7 +6216,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6228,26 +6228,26 @@
         }
       }
     },
-    "/chats/{conversationId}/attachments": {
+    "/chats/{chatId}/attachments": {
       "post": {
-        "operationId": "attachConversationResource",
+        "operationId": "attachChatResource",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Attach a resource to a conversation message.",
+        "summary": "Attach a resource to a chat message.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "requestBody": {
@@ -6255,18 +6255,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AttachConversationResourceRequest"
+                "$ref": "#/components/schemas/AttachChatResourceRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The attached conversation resource.",
+            "description": "The attached chat resource.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationAttachment"
+                  "$ref": "#/components/schemas/ChatAttachment"
                 }
               }
             }
@@ -6292,7 +6292,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6302,7 +6302,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6312,7 +6312,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6322,7 +6322,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6334,26 +6334,26 @@
         }
       }
     },
-    "/chats/{conversationId}/citations": {
+    "/chats/{chatId}/citations": {
       "post": {
-        "operationId": "recordConversationCitation",
+        "operationId": "recordChatCitation",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Record a citation for a conversation message.",
+        "summary": "Record a citation for a chat message.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "requestBody": {
@@ -6361,7 +6361,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordConversationCitationRequest"
+                "$ref": "#/components/schemas/RecordChatCitationRequest"
               }
             }
           }
@@ -6372,7 +6372,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationCitation"
+                  "$ref": "#/components/schemas/ChatCitation"
                 }
               }
             }
@@ -6398,7 +6398,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6408,7 +6408,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6418,7 +6418,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6428,7 +6428,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6440,26 +6440,26 @@
         }
       }
     },
-    "/chats/{conversationId}/streams": {
+    "/chats/{chatId}/streams": {
       "post": {
-        "operationId": "startConversationStream",
+        "operationId": "startChatStream",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Start a mutable conversation stream.",
+        "summary": "Start a mutable chat stream.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           }
         ],
         "requestBody": {
@@ -6467,18 +6467,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StartConversationStreamRequest"
+                "$ref": "#/components/schemas/StartChatStreamRequest"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The started conversation stream.",
+            "description": "The started chat stream.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationStream"
+                  "$ref": "#/components/schemas/ChatStream"
                 }
               }
             }
@@ -6504,7 +6504,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6514,7 +6514,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6524,7 +6524,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6534,7 +6534,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6546,32 +6546,32 @@
         }
       }
     },
-    "/chats/{conversationId}/streams/{streamId}/complete": {
+    "/chats/{chatId}/streams/{streamId}/complete": {
       "post": {
-        "operationId": "completeConversationStream",
+        "operationId": "completeChatStream",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Complete a conversation stream with an immutable assistant message.",
+        "summary": "Complete a chat stream with an immutable assistant message.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           },
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "convstream_123"
+              "example": "chatstream_123"
             },
             "required": true,
             "in": "path",
@@ -6583,18 +6583,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CompleteConversationStreamRequest"
+                "$ref": "#/components/schemas/CompleteChatStreamRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The completed conversation stream.",
+            "description": "The completed chat stream.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationStream"
+                  "$ref": "#/components/schemas/ChatStream"
                 }
               }
             }
@@ -6620,7 +6620,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6630,7 +6630,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6640,7 +6640,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6650,7 +6650,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6662,32 +6662,32 @@
         }
       }
     },
-    "/chats/{conversationId}/streams/{streamId}/fail": {
+    "/chats/{chatId}/streams/{streamId}/fail": {
       "post": {
-        "operationId": "failConversationStream",
+        "operationId": "failChatStream",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Fail a conversation stream.",
+        "summary": "Fail a chat stream.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           },
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "convstream_123"
+              "example": "chatstream_123"
             },
             "required": true,
             "in": "path",
@@ -6699,18 +6699,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FailConversationStreamRequest"
+                "$ref": "#/components/schemas/FailChatStreamRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The failed conversation stream.",
+            "description": "The failed chat stream.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationStream"
+                  "$ref": "#/components/schemas/ChatStream"
                 }
               }
             }
@@ -6736,7 +6736,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6746,7 +6746,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6756,7 +6756,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6766,7 +6766,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6778,32 +6778,32 @@
         }
       }
     },
-    "/chats/{conversationId}/streams/{streamId}/cancel": {
+    "/chats/{chatId}/streams/{streamId}/cancel": {
       "post": {
-        "operationId": "cancelConversationStream",
+        "operationId": "cancelChatStream",
         "security": [
           {
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Cancel a conversation stream.",
+        "summary": "Cancel a chat stream.",
         "tags": ["Chats"],
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "conv_123"
+              "example": "chat_123"
             },
             "required": true,
             "in": "path",
-            "name": "conversationId"
+            "name": "chatId"
           },
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "example": "convstream_123"
+              "example": "chatstream_123"
             },
             "required": true,
             "in": "path",
@@ -6812,11 +6812,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The canceled conversation stream.",
+            "description": "The canceled chat stream.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConversationStream"
+                  "$ref": "#/components/schemas/ChatStream"
                 }
               }
             }
@@ -6832,7 +6832,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access organization-scoped conversations.",
+            "description": "The API key cannot access organization-scoped chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6842,7 +6842,7 @@
             }
           },
           "404": {
-            "description": "The requested conversation resource does not exist for the current organization.",
+            "description": "The requested chat resource does not exist for the current organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6852,7 +6852,7 @@
             }
           },
           "409": {
-            "description": "The requested conversation transition conflicts with current conversation state.",
+            "description": "The requested chat transition conflicts with current chat state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6862,7 +6862,7 @@
             }
           },
           "500": {
-            "description": "The conversation operation failed unexpectedly.",
+            "description": "The chat operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
