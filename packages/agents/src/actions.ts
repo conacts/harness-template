@@ -1,0 +1,86 @@
+import { defineAction, type ActionDefinition } from "@repo/actions"
+
+import { agentAuditActions } from "./audit/actions.js"
+
+export const agentActionManifest = [
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.profileCreated, outcomes: ["success"] }],
+    id: "agents.profile.create",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["create"], resource: "agent_profile" }],
+    surfaces: ["api"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.runStarted, outcomes: ["success"] }],
+    id: "agents.run.start",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["create"], resource: "agent_run" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.runStepRecorded, outcomes: ["success"] }],
+    id: "agents.run.step.record",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
+    surfaces: ["api"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.toolInvoked, outcomes: ["success"] }],
+    id: "agents.tool.invoke",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["invoke"], resource: "agent_tool" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.approvalRequested, outcomes: ["success"] }],
+    id: "agents.approval.request",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["create"], resource: "agent_approval" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.approvalResolved, outcomes: ["success"] }],
+    id: "agents.approval.resolve",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["update"], resource: "agent_approval" }],
+    surfaces: ["api"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.artifactRecorded, outcomes: ["success"] }],
+    id: "agents.artifact.record",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["create"], resource: "agent_artifact" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.runCompleted, outcomes: ["success"] }],
+    id: "agents.run.complete",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.runFailed, outcomes: ["failure"] }],
+    id: "agents.run.fail",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
+    surfaces: ["api", "workflow"],
+  }),
+  defineAction({
+    auditExpectations: [{ action: agentAuditActions.runCanceled, outcomes: ["success"] }],
+    id: "agents.run.cancel",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
+    surfaces: ["api"],
+  }),
+] satisfies readonly ActionDefinition[]

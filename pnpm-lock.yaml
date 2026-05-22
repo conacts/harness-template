@@ -277,11 +277,39 @@ importers:
         specifier: ^4.1.6
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
 
+  packages/actions:
+    dependencies:
+      effect:
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^25.9.0
+        version: 25.9.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.6
+        version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
+
   packages/agents:
     dependencies:
       '@ai-sdk/workflow':
         specifier: 1.0.0-canary.67
         version: 1.0.0-canary.67(zod@4.4.3)
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -589,6 +617,9 @@ importers:
       '@chat-adapter/state-memory':
         specifier: ^4.29.0
         version: 4.29.0(ai@6.0.190(zod@4.4.3))(zod@4.4.3)
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -712,6 +743,9 @@ importers:
 
   packages/documents:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/ai':
         specifier: workspace:*
         version: link:../ai
@@ -792,6 +826,9 @@ importers:
 
   packages/evidence:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
@@ -1292,6 +1329,9 @@ importers:
 
   packages/workspaces:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit

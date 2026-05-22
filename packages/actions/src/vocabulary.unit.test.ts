@@ -1,0 +1,113 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import {
+  actionAuditOutcomes,
+  actionJourneyModes,
+  actionKinds,
+  actionSurfaces,
+  actionVisibilities,
+  type ActionAuditExpectation,
+  type ActionAuditOutcome,
+  type ActionId,
+  type ActionJourneyRequirement,
+  type ActionKind,
+  type ActionOwner,
+  type ActionPermissionRequirement,
+  type ActionSurface,
+  type ActionToolLink,
+  type ActionVisibility,
+} from "./index.js"
+
+describe("action vocabulary", () => {
+  it.effect("declares the stable action kind vocabulary", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(actionKinds, ["query", "mutation", "workflow", "system"])
+
+      const kind: ActionKind = "mutation"
+
+      assert.strictEqual(kind, "mutation")
+    })
+  )
+
+  it.effect("declares the stable action surface vocabulary", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(actionSurfaces, [
+        "api",
+        "cli",
+        "sdk",
+        "harness",
+        "tool",
+        "workflow",
+        "cron",
+      ])
+
+      const surface: ActionSurface = "tool"
+
+      assert.strictEqual(surface, "tool")
+    })
+  )
+
+  it.effect("declares the stable action visibility vocabulary", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(actionVisibilities, ["public", "internal"])
+
+      const visibility: ActionVisibility = "public"
+
+      assert.strictEqual(visibility, "public")
+    })
+  )
+
+  it.effect("declares permission, audit, and journey requirement shapes", () =>
+    Effect.sync(() => {
+      const actionId: ActionId = "documents.version.parse_text"
+      const owner: ActionOwner = "@repo/documents"
+      const permission: ActionPermissionRequirement = {
+        permissions: ["write"],
+        resource: "organization",
+      }
+      const auditOutcome: ActionAuditOutcome = "success"
+      const audit: ActionAuditExpectation = {
+        action: "document.parse.completed",
+        outcomes: [auditOutcome],
+        resourceType: "document_parse_run",
+      }
+      const journey: ActionJourneyRequirement = {
+        journeyId: "documents.parse-text",
+        mode: "api-in-process",
+      }
+      const tool: ActionToolLink = {
+        id: "documents.parse",
+        toolName: "documents_parse",
+      }
+
+      assert.deepStrictEqual(actionAuditOutcomes, ["success", "failure", "denied", "skipped"])
+      assert.deepStrictEqual(actionJourneyModes, [
+        "service",
+        "api-in-process",
+        "api-live",
+        "cli",
+        "sdk",
+      ])
+      assert.strictEqual(actionId, "documents.version.parse_text")
+      assert.strictEqual(owner, "@repo/documents")
+      assert.deepStrictEqual(permission, {
+        permissions: ["write"],
+        resource: "organization",
+      })
+      assert.deepStrictEqual(audit, {
+        action: "document.parse.completed",
+        outcomes: ["success"],
+        resourceType: "document_parse_run",
+      })
+      assert.deepStrictEqual(journey, {
+        journeyId: "documents.parse-text",
+        mode: "api-in-process",
+      })
+      assert.deepStrictEqual(tool, {
+        id: "documents.parse",
+        toolName: "documents_parse",
+      })
+    })
+  )
+})

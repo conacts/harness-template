@@ -167,6 +167,14 @@ commands, the harness contract is incomplete.
 Actions define what the product can do. Product Journeys prove those actions
 work together.
 
+Use the repository-wide vocabulary from `docs/harness/actions.md`:
+
+```text
+Action = product capability
+Tool = AI/agent-callable adapter for a capability
+Journey = executable proof that capabilities work together
+```
+
 The future `packages/actions` checker should be able to fail when:
 
 - a public action is not referenced by any journey;

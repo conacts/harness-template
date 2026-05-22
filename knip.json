@@ -6,7 +6,9 @@
     ".": {
       "entry": [
         "harness.config.ts",
+        "actions.manifest.ts",
         "scripts/*.mjs",
+        "scripts/check-actions.ts",
         "turbo/generators/config.ts",
         "turbo/generators/check-snapshots.ts"
       ],
@@ -141,6 +143,10 @@
     },
     "packages/ui": {
       "ignoreDependencies": ["lucide-react"]
+    },
+    "packages/actions": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
     }
   }
 }
