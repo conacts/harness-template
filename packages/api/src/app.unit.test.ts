@@ -528,15 +528,35 @@ function createDocumentsServiceStub(
       vi.fn<DocumentsApiService["createTextVersionEffect"]>(() =>
         Effect.die("Unexpected document version creation call.")
       ),
+    createUploadedTextVersionEffect:
+      overrides.createUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["createUploadedTextVersionEffect"]>(() =>
+        Effect.die("Unexpected uploaded document version creation call.")
+      ),
+    finalizeUploadedTextVersionEffect:
+      overrides.finalizeUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["finalizeUploadedTextVersionEffect"]>(() =>
+        Effect.die("Unexpected uploaded document version finalization call.")
+      ),
     listChunksEffect:
       overrides.listChunksEffect ??
       vi.fn<DocumentsApiService["listChunksEffect"]>(() =>
         Effect.die("Unexpected document chunk listing call.")
       ),
+    parseUploadedTextVersionEffect:
+      overrides.parseUploadedTextVersionEffect ??
+      vi.fn<DocumentsApiService["parseUploadedTextVersionEffect"]>(() =>
+        Effect.die("Unexpected uploaded document parsing call.")
+      ),
     parseTextVersionEffect:
       overrides.parseTextVersionEffect ??
       vi.fn<DocumentsApiService["parseTextVersionEffect"]>(() =>
         Effect.die("Unexpected document parsing call.")
+      ),
+    reserveTextUploadEffect:
+      overrides.reserveTextUploadEffect ??
+      vi.fn<DocumentsApiService["reserveTextUploadEffect"]>(() =>
+        Effect.die("Unexpected text upload reservation call.")
       ),
   }
 }

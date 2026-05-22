@@ -13,6 +13,7 @@ export function readJourneysEnv(runtimeEnv: JourneysRuntimeEnv = process.env) {
     server: {
       BETTER_AUTH_SECRET: z.string().min(32),
       BETTER_AUTH_URL: z.url(),
+      BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
       DATABASE_URL: z
         .url()
         .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
@@ -27,6 +28,7 @@ export function readJourneysEnv(runtimeEnv: JourneysRuntimeEnv = process.env) {
     runtimeEnvStrict: {
       BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
+      BLOB_READ_WRITE_TOKEN: runtimeEnv.BLOB_READ_WRITE_TOKEN,
       DATABASE_URL: runtimeEnv.DATABASE_URL,
       HARNESS_API_PORT: runtimeEnv.HARNESS_API_PORT,
       HARNESS_API_SERVICE_NAME: runtimeEnv.HARNESS_API_SERVICE_NAME,

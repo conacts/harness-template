@@ -155,6 +155,57 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/documents/{documentId}/versions/uploads/text/reserve": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Reserve storage metadata for an uploaded text document version. */
+    post: operations["reserveTextDocumentUpload"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/{documentId}/versions/uploads/text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create a text document version backed by storage content. */
+    post: operations["createUploadedTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/{documentId}/versions/uploads/text/finalize": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Finalize an available uploaded text storage object as a document version. */
+    post: operations["finalizeUploadedTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/documents/versions/{documentVersionId}/parse/text": {
     parameters: {
       query?: never
@@ -166,6 +217,23 @@ export interface paths {
     put?: never
     /** Parse a text document version. */
     post: operations["parseTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/documents/versions/{documentVersionId}/parse/uploaded-text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Parse an upload-backed text document version. */
+    post: operations["parseUploadedTextDocumentVersion"]
     delete?: never
     options?: never
     head?: never
@@ -786,6 +854,8 @@ export interface components {
       | "DOCUMENT_PARSER_FAILED"
       | "DOCUMENT_REPOSITORY_FAILED"
       | "DOCUMENT_RESOURCE_NOT_FOUND"
+      | "DOCUMENT_STORAGE_OBJECT_FAILED"
+      | "DOCUMENT_STORAGE_OBJECT_NOT_FOUND"
       | "DOCUMENT_VALIDATION_FAILED"
       | "DOCUMENT_VERSION_CONTENT_MISMATCH"
       | "EVIDENCE_AUDIT_RECORD_FAILED"
@@ -1019,6 +1089,68 @@ export interface components {
       /** @example policy.txt */
       originalFilename?: string | null
     }
+    ReserveTextDocumentUploadResponse: {
+      storageObject: components["schemas"]["DocumentStorageObject"]
+    }
+    DocumentStorageObject: {
+      /** @example 1024 */
+      byteSize: number
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      checksumSha256: string | null
+      /** @example text/plain */
+      contentType: string
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example obj_123 */
+      id: string
+      /** @example orgs/org_123/documents/obj_123/security-policy.txt */
+      objectKey: string
+      /** @example org_123 */
+      organizationId: string | null
+      /** @example security-policy.txt */
+      originalFilename: string | null
+      /**
+       * @example available
+       * @enum {string}
+       */
+      status: "pending" | "available" | "deleted" | "quarantined" | "failed"
+      /**
+       * Format: date-time
+       * @example 2026-05-21T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    ReserveTextDocumentUploadRequest: {
+      /** @example 1024 */
+      byteSize: number
+      /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
+      checksumSha256?: string | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example policy.txt */
+      originalFilename?: string | null
+    }
+    UploadedTextDocumentVersionResponse: {
+      storageObject: components["schemas"]["DocumentStorageObject"]
+      version: components["schemas"]["DocumentVersion"]
+    }
+    CreateUploadedTextDocumentVersionRequest: {
+      /** @example This is uploaded text content. */
+      contentText: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example policy.txt */
+      originalFilename?: string | null
+    }
+    FinalizeUploadedTextDocumentVersionRequest: {
+      /** @example org_123 */
+      organizationId: string
+      /** @example obj_123 */
+      storageObjectId: string
+    }
     ParseTextDocumentVersionResponse: {
       chunks: components["schemas"]["DocumentChunk"][]
       parseRun: components["schemas"]["DocumentParseRun"]
@@ -1126,6 +1258,12 @@ export interface components {
     ParseTextDocumentVersionRequest: {
       /** @example This is a pasted text document. */
       contentText: string
+      /** @example 2000 */
+      maxChunkCharacters?: number
+      /** @example org_123 */
+      organizationId: string
+    }
+    ParseUploadedTextDocumentVersionRequest: {
       /** @example 2000 */
       maxChunkCharacters?: number
       /** @example org_123 */
@@ -3075,7 +3213,220 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested document resource does not exist for the current organization. */
+      /** @description The requested document or storage resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  reserveTextDocumentUpload: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReserveTextDocumentUploadRequest"]
+      }
+    }
+    responses: {
+      /** @description The reserved text upload storage object. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ReserveTextDocumentUploadResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document or storage resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createUploadedTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUploadedTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The created upload-backed text document version. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UploadedTextDocumentVersionResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document or storage resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  finalizeUploadedTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FinalizeUploadedTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The finalized upload-backed text document version. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UploadedTextDocumentVersionResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -3146,7 +3497,87 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested document resource does not exist for the current organization. */
+      /** @description The requested document or storage resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document transition conflicts with current document state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  parseUploadedTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentVersionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ParseUploadedTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed uploaded-text parse run and chunks. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ParseTextDocumentVersionResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown
@@ -3216,7 +3647,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The requested document resource does not exist for the current organization. */
+      /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
           [name: string]: unknown

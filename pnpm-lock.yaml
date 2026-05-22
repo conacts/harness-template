@@ -481,6 +481,9 @@ importers:
       '@repo/queues':
         specifier: workspace:*
         version: link:../queues
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@repo/workspaces':
         specifier: workspace:*
         version: link:../workspaces
@@ -755,6 +758,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(kysely@0.28.17)(pg@8.21.0)
@@ -967,6 +973,9 @@ importers:
       '@repo/harness':
         specifier: workspace:*
         version: link:../harness
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@t3-oss/env-core':
         specifier: ^0.13.11
         version: 0.13.11(typescript@5.9.3)(zod@4.4.3)

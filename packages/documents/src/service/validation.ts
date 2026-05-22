@@ -66,6 +66,7 @@ export const normalizeCreateDocumentInputEffect = Effect.fn(
 export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
   "documents.service.normalizeCreateVersion"
 )(function* (args: {
+  readonly allowUploadSourceType?: boolean
   readonly createVersionId: () => string
   readonly input: CreateDocumentVersionInput
   readonly now: () => Date
@@ -92,6 +93,15 @@ export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
     "byteSize",
     args.input.byteSize ?? 0
   )
+
+  if (args.input.sourceType === "upload" && args.allowUploadSourceType !== true) {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "sourceType",
+        message: "Upload-backed document versions must use createUploadDocumentVersionEffect.",
+      })
+    )
+  }
 
   return {
     byteSize,

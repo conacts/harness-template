@@ -74,9 +74,10 @@ chunks, and source spans.
 Current reference: `packages/documents` now owns the durable document service,
 repository boundary, parser boundary, memory test helpers, audit integration,
 plain text parser, and generic AI extraction parser seam.
-`packages/api/src/modules/documents` exposes the first agent-visible HTTP path
-for creating pasted-text documents, creating text versions, parsing text, and
-listing chunks.
+`packages/api/src/modules/documents` exposes the first agent-visible HTTP paths
+for creating pasted-text documents, creating text versions, creating
+upload-backed text versions through storage, parsing pasted or uploaded text,
+and listing chunks.
 
 Implemented baseline:
 
@@ -89,15 +90,21 @@ Implemented baseline:
   `packages/ai`;
 - audit events for document creation, version creation, parse start, parse
   completion, and parse failure;
-- organization-scoped API visibility for the pasted-text lifecycle.
+- organization-scoped API visibility for pasted-text and upload-backed text
+  lifecycles;
+- action declarations for upload-native document capabilities;
+- a cross-package journey proving organization/workspace setup, document
+  creation, storage-backed text upload, upload-backed version creation,
+  uploaded-text parsing, chunk verification, and document audit events.
 
 Still future work:
 
-- storage-backed pending-upload and finalize-upload flow;
+- browser upload UX on top of the reserve/finalize API path;
 - connector-backed source registration;
 - CSV, Markdown, PDF, and real OCR parsers;
 - parser artifact storage for large intermediate outputs;
-- richer API or CLI smoke paths once storage-backed inputs exist.
+- CLI or SDK exposure for upload-backed document flows if product workflows need
+  them.
 
 Documents should not decide product meaning. They make artifacts reliable,
 versioned, parseable, and citeable.

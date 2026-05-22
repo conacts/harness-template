@@ -74,6 +74,26 @@ For that path, the version row stores byte size and SHA-256 checksum only. The
 parse adapter must receive the source text again and verify the checksum before
 writing parse runs, chunks, or source spans.
 
+Upload-backed document versions are created through
+`createUploadDocumentVersionEffect`. That method validates the storage object
+through `packages/storage`, requires organization ownership for the same
+organization as the document, requires the object to be `available`, and copies
+content type, byte size, checksum, filename, and storage object id into an
+immutable document version.
+
+The initial uploaded parse path is text-only. Use
+`parseUploadedTextDocumentVersionEffect` to parse an upload-backed version whose
+content type resolves to `text/plain`. The method starts a parse run, reads text
+through the owner-scoped storage service, runs the plain text parser, persists
+chunks and source spans, and marks the run failed if storage read or parser
+execution fails after the run starts.
+
+Provider read/download helpers should stay provider-owned in
+`packages/storage`, remain scoped by storage object ownership, and return typed
+storage failures instead of leaking provider SDK errors. Do not add PDF, OCR,
+image, CSV, or Markdown upload parsing until a specific parser boundary needs
+it.
+
 Chunks are product state, not raw file storage. It is acceptable for
 `document_chunk.content_text` to store normalized text that downstream AI,
 evidence, and eval packages need to query and cite.
@@ -127,7 +147,11 @@ an expected parser failure breaks audit visibility and future retry logic.
 Use `createDocumentsService` for document lifecycle behavior:
 
 - `createDocumentEffect`: create an organization-scoped document.
-- `createDocumentVersionEffect`: append immutable source-version metadata.
+- `createDocumentVersionEffect`: append immutable non-upload source-version
+  metadata.
+- `createUploadDocumentVersionEffect`: append immutable upload source-version
+  metadata after validating the storage object belongs to the document
+  organization.
 - `getDocumentEffect`: read one document by organization and id.
 - `getDocumentVersionEffect`: read one version by organization and id.
 - `listDocumentsEffect`: list documents for an organization.
@@ -136,6 +160,8 @@ Use `createDocumentsService` for document lifecycle behavior:
   completed.
 - `failParseRunEffect`: mark the run failed and record the failure audit event.
 - `listDocumentChunksEffect`: list normalized chunks by version or parse run.
+- `parseUploadedTextDocumentVersionEffect`: parse a storage-backed `text/plain`
+  upload version through the plain text parser.
 
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
@@ -176,14 +202,24 @@ workflows:
 - `POST /documents` creates a document shell.
 - `POST /documents/{documentId}/versions/text` creates pasted-text version
   metadata.
+- `POST /documents/{documentId}/versions/uploads/text/reserve` reserves
+  storage metadata for an upload-backed text version.
+- `POST /documents/{documentId}/versions/uploads/text` reserves storage,
+  uploads server-side text bytes, and creates an upload-backed version.
+- `POST /documents/{documentId}/versions/uploads/text/finalize` creates an
+  upload-backed version from an already available storage object.
 - `POST /documents/versions/{documentVersionId}/parse/text` parses the version
   into chunks and source spans.
+- `POST /documents/versions/{documentVersionId}/parse/uploaded-text` reads
+  `text/plain` content through `packages/storage` and parses it into chunks and
+  source spans.
 - `GET /documents/versions/{documentVersionId}/chunks` lists parsed chunks.
 
-This path is intentionally text-only. It proves the lifecycle without upload UX,
-connectors, OCR, or AI parsing. Because document versions do not store raw
-content, the text parse route requires the source text again and verifies it
-against the version checksum before writing chunks.
+This path is intentionally text-only. It proves the lifecycle without browser
+upload UX, connectors, OCR, or AI parsing. Because document versions do not
+store raw content, the pasted-text parse route requires the source text again
+and verifies it against the version checksum before writing chunks. Uploaded
+text versions read content from the owner-scoped storage service instead.
 
 The route sequence is:
 
@@ -194,23 +230,54 @@ POST /documents
 POST /documents/{documentId}/versions/text
   -> document.version.created
 
+POST /documents/{documentId}/versions/uploads/text/reserve
+  -> storage_object pending
+
+POST /documents/{documentId}/versions/uploads/text
+  -> storage_object pending
+  -> storage_object available
+  -> document.version.created
+
+POST /documents/{documentId}/versions/uploads/text/finalize
+  -> require available organization-owned storage_object
+  -> document.version.created
+
 POST /documents/versions/{documentVersionId}/parse/text
   -> document.parse.started
   -> document.parse.completed
   -> or document.parse.failed when parser execution rejects
+
+POST /documents/versions/{documentVersionId}/parse/uploaded-text
+  -> document.parse.started
+  -> read storage text
+  -> document.parse.completed
+  -> or document.parse.failed when storage/parser execution rejects
 
 GET /documents/versions/{documentVersionId}/chunks
   -> verify the version exists for the organization
   -> read-only chunk inspection
 ```
 
+The corresponding action declarations live in `packages/documents/src/actions.ts`.
+The upload-native path is intentionally more specific than the older generic
+version actions:
+
+- `documents.version.upload.text.reserve`
+- `documents.version.upload.text.create`
+- `documents.version.upload.text.finalize`
+- `documents.version.upload.text.parse`
+
+`documents.version.upload.text.create` and
+`documents.version.upload.text.parse` are covered by the
+`documents.uploaded-text` journey in `packages/journeys`.
+
 All routes are organization-scoped and require Better Auth API keys. Write
 routes require `organization: ["write"]`; chunk listing requires
 `organization: ["read"]`.
 
-The API routes are not a full upload product. Do not add upload UX, connector
-imports, OCR, or AI parsing to the HTTP adapter until the package service has a
-durable source-input boundary for that behavior.
+The API routes are not a full upload product. Do not add browser upload UX,
+connector imports, OCR, or AI parsing to the HTTP adapter until the package
+service has a durable source-input boundary for that behavior.
 
 ## Testing Expectations
 
@@ -236,7 +303,9 @@ AI extraction parser seam, chunking rules, source-span shape, and parse result
 validation. The lifecycle service also consumes `packages/audit` as a kernel
 primitive and emits document lifecycle audit events.
 
-The API visibility slice exposes document creation, text version creation, text
-parsing, and chunk listing through organization-scoped API key routes. The next
-larger slice should introduce storage-backed parser inputs before adding upload
-or connector UX.
+The API visibility slice exposes document creation, pasted text versions,
+upload-backed text versions, pasted/uploaded text parsing, and chunk listing
+through organization-scoped API key routes. `packages/journeys` now proves the
+upload-backed text path through the running API and verifies chunks plus audit
+events. The next larger slice should add browser upload UX or connector-backed
+source registration only after the storage and document contracts stay stable.

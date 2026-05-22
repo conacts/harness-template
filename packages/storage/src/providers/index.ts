@@ -6,6 +6,7 @@ export {
   type CreateStorageBlobServiceOptions,
   type CreateVercelBlobProviderOptions,
   type DeleteStorageObjectBlobInput,
+  type ReadStorageObjectBlobTextInput,
   type StorageBlobBody,
   type StorageBlobClient,
   type StorageBlobService,
@@ -16,9 +17,11 @@ export {
 } from "./vercel/blob.js"
 export type {
   DeleteStorageProviderObjectInput,
+  ReadStorageProviderObjectTextInput,
   StorageProviderAccess,
   StorageProviderEffect,
   StorageProviderService,
+  StorageProviderTextResult,
   StorageProviderUploadResult,
   UploadStorageProviderObjectInput,
 } from "./types.js"

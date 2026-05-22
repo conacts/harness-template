@@ -28,7 +28,9 @@ provider SDK imports, evidence decisions, or export formats.
 Use `createDocumentsService` for lifecycle behavior:
 
 - `createDocumentEffect`
-- `createDocumentVersionEffect`
+- `createDocumentVersionEffect` for non-upload source versions
+- `createUploadDocumentVersionEffect` for storage-backed uploaded source
+  versions
 - `getDocumentEffect`
 - `getDocumentVersionEffect`
 - `listDocumentsEffect`
@@ -36,6 +38,8 @@ Use `createDocumentsService` for lifecycle behavior:
 - `completeParseRunEffect`
 - `failParseRunEffect`
 - `listDocumentChunksEffect`
+- `parseUploadedTextDocumentVersionEffect` for storage-backed `text/plain`
+  versions
 
 Repository calls are package-local implementation details. Consumers should use
 the service unless they are testing repository behavior directly.
@@ -62,6 +66,21 @@ Document versions store source metadata, not raw content. Text callers should
 store or resend raw text at the adapter boundary and use checksums to prove the
 text being parsed still matches the durable version record.
 
+Upload-backed document versions must be created with
+`createUploadDocumentVersionEffect`. That method loads the storage object
+through `@repo/storage`, requires it to be organization-owned by the document
+organization, requires it to be `available`, and copies immutable source
+metadata from the storage object into the document version. The generic
+`createDocumentVersionEffect` intentionally rejects `sourceType: "upload"` so
+callers cannot skip storage validation.
+
+Upload-backed text parsing starts with `parseUploadedTextDocumentVersionEffect`.
+It currently accepts only upload versions whose content type resolves to
+`text/plain`, reads text through the owner-scoped storage service, runs the
+plain text parser, and marks the parse run failed if storage or parser execution
+fails after the run starts. PDF, OCR, image, CSV, and Markdown upload parsing
+are intentionally not implemented yet.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/documents`, not in this package.
@@ -70,8 +89,10 @@ The API module is intentionally thin:
 - require an organization-scoped API key;
 - adapt request bodies into documents service calls;
 - create pasted-text version metadata with byte size and SHA-256 checksum;
+- reserve and upload storage-backed `text/plain` source objects when requested;
+- finalize available storage objects into upload-backed document versions;
 - verify submitted parse text against the version checksum;
-- run the plain text parser;
+- run the plain text parser against pasted text or storage-backed uploaded text;
 - persist parse runs, chunks, source spans, and audit events through the
   documents service.
 
@@ -80,12 +101,17 @@ The current API-visible path is text-only:
 ```text
 POST /documents
 POST /documents/{documentId}/versions/text
+POST /documents/{documentId}/versions/uploads/text/reserve
+POST /documents/{documentId}/versions/uploads/text
+POST /documents/{documentId}/versions/uploads/text/finalize
 POST /documents/versions/{documentVersionId}/parse/text
+POST /documents/versions/{documentVersionId}/parse/uploaded-text
 GET  /documents/versions/{documentVersionId}/chunks
 ```
 
-Storage-backed uploads, connector imports, OCR, and AI-backed parsing should
-plug into the same package service boundary later.
+This path supports pasted text and storage-backed `text/plain` uploads. Browser
+direct-upload UX, connector imports, OCR, PDF parsing, and broader parser routes
+should be added later only when the package has the corresponding input path.
 
 ## Parser Surface
 

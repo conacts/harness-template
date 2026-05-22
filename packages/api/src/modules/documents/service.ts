@@ -11,16 +11,29 @@ import {
   type DocumentRecord,
   type DocumentSourceSpanRecord,
   type DocumentVersionRecord,
+  DocumentsInputError,
   type DocumentsService,
 } from "@repo/documents"
+import {
+  STORAGE_OBJECT_STATUSES,
+  StorageObjectNotFoundError,
+  createStorageService,
+  type StorageError,
+  type StorageObjectOwner,
+  type StorageObjectRecord,
+  type StorageService,
+} from "@repo/storage"
 import { Effect } from "effect"
 
 import {
   DocumentOrganizationForbiddenError,
+  DocumentStorageObjectNotFoundError,
+  DocumentStorageOperationError,
   DocumentVersionContentMismatchError,
   type DocumentsApiServiceError,
 } from "./errors.js"
 import type {
+  CreateUploadedTextDocumentVersionRequest,
   CreateDocumentRequest,
   CreateTextDocumentVersionRequest,
   DocumentChunkListQuery,
@@ -29,9 +42,15 @@ import type {
   DocumentParseRunResponse,
   DocumentResponse,
   DocumentSourceSpanResponse,
+  DocumentStorageObjectResponse,
   DocumentVersionResponse,
+  FinalizeUploadedTextDocumentVersionRequest,
+  ParseUploadedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
   ParseTextDocumentVersionResponse,
+  ReserveTextDocumentUploadRequest,
+  ReserveTextDocumentUploadResponse,
+  UploadedTextDocumentVersionResponse,
 } from "./schemas.js"
 
 export type DocumentsApiServiceEffect<T> = Effect.Effect<T, DocumentsApiServiceError>
@@ -48,6 +67,20 @@ export type DocumentsApiService = {
       readonly values: CreateTextDocumentVersionRequest
     }
   ) => DocumentsApiServiceEffect<DocumentVersionResponse>
+  readonly createUploadedTextVersionEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly documentId: string
+      readonly values: CreateUploadedTextDocumentVersionRequest
+    }
+  ) => DocumentsApiServiceEffect<UploadedTextDocumentVersionResponse>
+  readonly finalizeUploadedTextVersionEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly documentId: string
+      readonly values: FinalizeUploadedTextDocumentVersionRequest
+    }
+  ) => DocumentsApiServiceEffect<UploadedTextDocumentVersionResponse>
   readonly listChunksEffect: (
     actor: ApiActorContext,
     input: {
@@ -62,10 +95,25 @@ export type DocumentsApiService = {
       readonly values: ParseTextDocumentVersionRequest
     }
   ) => DocumentsApiServiceEffect<ParseTextDocumentVersionResponse>
+  readonly parseUploadedTextVersionEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly documentVersionId: string
+      readonly values: ParseUploadedTextDocumentVersionRequest
+    }
+  ) => DocumentsApiServiceEffect<ParseTextDocumentVersionResponse>
+  readonly reserveTextUploadEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly documentId: string
+      readonly values: ReserveTextDocumentUploadRequest
+    }
+  ) => DocumentsApiServiceEffect<ReserveTextDocumentUploadResponse>
 }
 
 export type CreateDocumentsApiServiceOptions = {
   readonly documents?: DocumentsService
+  readonly storage?: StorageService
 }
 
 const textContentType = "text/plain"
@@ -74,12 +122,21 @@ export function createDocumentsApiService(
   options: CreateDocumentsApiServiceOptions = {}
 ): DocumentsApiService {
   const documents = options.documents ?? createDocumentsService()
+  const storage = options.storage ?? createStorageService()
 
   return {
     createDocumentEffect: (actor, input) => createDocumentEffect(documents, actor, input),
     createTextVersionEffect: (actor, input) => createTextVersionEffect(documents, actor, input),
+    createUploadedTextVersionEffect: (actor, input) =>
+      createUploadedTextVersionEffect(documents, storage, actor, input),
+    finalizeUploadedTextVersionEffect: (actor, input) =>
+      finalizeUploadedTextVersionEffect(documents, storage, actor, input),
     listChunksEffect: (actor, input) => listChunksEffect(documents, actor, input),
     parseTextVersionEffect: (actor, input) => parseTextVersionEffect(documents, actor, input),
+    parseUploadedTextVersionEffect: (actor, input) =>
+      parseUploadedTextVersionEffect(documents, actor, input),
+    reserveTextUploadEffect: (actor, input) =>
+      reserveTextUploadEffect(documents, storage, actor, input),
   }
 }
 
@@ -123,6 +180,156 @@ const createTextVersionEffect = Effect.fn("api.documents.service.createTextVersi
   })
 
   return serializeDocumentVersion(version)
+})
+
+const reserveTextUploadEffect = Effect.fn("api.documents.service.reserveTextUpload")(function* (
+  documents: DocumentsService,
+  storage: StorageService,
+  actor: ApiActorContext,
+  input: {
+    readonly documentId: string
+    readonly values: ReserveTextDocumentUploadRequest
+  }
+) {
+  yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  yield* documents.getDocumentEffect({
+    documentId: input.documentId,
+    organizationId: input.values.organizationId,
+  })
+
+  const storageObject = yield* storage
+    .reserveStorageObjectEffect({
+      byteSize: input.values.byteSize,
+      checksumSha256: input.values.checksumSha256,
+      contentType: textContentType,
+      originalFilename: input.values.originalFilename,
+      owner: createOrganizationStorageOwner(input.values.organizationId),
+      purpose: "document",
+      visibility: "organization",
+    })
+    .pipe(
+      Effect.mapError((error: StorageError) =>
+        createStorageOperationError({
+          error,
+          operation: "reserveTextUpload",
+        })
+      )
+    )
+
+  return {
+    storageObject: serializeStorageObject(storageObject),
+  } satisfies ReserveTextDocumentUploadResponse
+})
+
+const createUploadedTextVersionEffect = Effect.fn(
+  "api.documents.service.createUploadedTextVersion"
+)(function* (
+  documents: DocumentsService,
+  storage: StorageService,
+  actor: ApiActorContext,
+  input: {
+    readonly documentId: string
+    readonly values: CreateUploadedTextDocumentVersionRequest
+  }
+) {
+  yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  yield* documents.getDocumentEffect({
+    documentId: input.documentId,
+    organizationId: input.values.organizationId,
+  })
+
+  const checksumSha256 = createTextChecksum(input.values.contentText)
+  const reserved = yield* storage
+    .reserveStorageObjectEffect({
+      byteSize: getTextByteSize(input.values.contentText),
+      checksumSha256,
+      contentType: textContentType,
+      originalFilename: input.values.originalFilename,
+      owner: createOrganizationStorageOwner(input.values.organizationId),
+      purpose: "document",
+      visibility: "organization",
+    })
+    .pipe(
+      Effect.mapError((error: StorageError) =>
+        createStorageOperationError({
+          error,
+          operation: "reserveTextUpload",
+        })
+      )
+    )
+  const uploaded = yield* storage
+    .uploadReservedStorageObjectEffect({
+      body: input.values.contentText,
+      checksumSha256,
+      owner: createOrganizationStorageOwner(input.values.organizationId),
+      storageObjectId: reserved.id,
+    })
+    .pipe(
+      Effect.mapError((error: StorageError) =>
+        createStorageOperationError({
+          error,
+          operation: "uploadTextVersion",
+          storageObjectId: reserved.id,
+        })
+      )
+    )
+  const version = yield* documents.createUploadDocumentVersionEffect({
+    actor: createAuditActor(actor),
+    documentId: input.documentId,
+    organizationId: input.values.organizationId,
+    storageObjectId: uploaded.storageObject.id,
+  })
+
+  return {
+    storageObject: serializeStorageObject(uploaded.storageObject),
+    version: serializeDocumentVersion(version),
+  } satisfies UploadedTextDocumentVersionResponse
+})
+
+const finalizeUploadedTextVersionEffect = Effect.fn(
+  "api.documents.service.finalizeUploadedTextVersion"
+)(function* (
+  documents: DocumentsService,
+  storage: StorageService,
+  actor: ApiActorContext,
+  input: {
+    readonly documentId: string
+    readonly values: FinalizeUploadedTextDocumentVersionRequest
+  }
+) {
+  yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  yield* documents.getDocumentEffect({
+    documentId: input.documentId,
+    organizationId: input.values.organizationId,
+  })
+
+  const storageObject = yield* storage
+    .getStorageObjectEffect({
+      owner: createOrganizationStorageOwner(input.values.organizationId),
+      storageObjectId: input.values.storageObjectId,
+    })
+    .pipe(
+      Effect.mapError((error: StorageError) =>
+        createStorageOperationError({
+          error,
+          operation: "finalizeUploadedTextVersion",
+          storageObjectId: input.values.storageObjectId,
+        })
+      )
+    )
+  yield* assertTextStorageObjectEffect(storageObject)
+
+  const version = yield* documents.createUploadDocumentVersionEffect({
+    actor: createAuditActor(actor),
+    documentId: input.documentId,
+    organizationId: input.values.organizationId,
+    storageObjectId: storageObject.id,
+  })
+
+  return {
+    storageObject: serializeStorageObject(storageObject),
+    version: serializeDocumentVersion(version),
+  } satisfies UploadedTextDocumentVersionResponse
 })
 
 const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion")(function* (
@@ -189,6 +396,32 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
   }
 })
 
+const parseUploadedTextVersionEffect = Effect.fn("api.documents.service.parseUploadedTextVersion")(
+  function* (
+    documents: DocumentsService,
+    actor: ApiActorContext,
+    input: {
+      readonly documentVersionId: string
+      readonly values: ParseUploadedTextDocumentVersionRequest
+    }
+  ) {
+    yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+
+    const completed = yield* documents.parseUploadedTextDocumentVersionEffect({
+      actor: createAuditActor(actor),
+      documentVersionId: input.documentVersionId,
+      maxChunkCharacters: input.values.maxChunkCharacters,
+      organizationId: input.values.organizationId,
+    })
+
+    return {
+      chunks: completed.chunks.map(serializeDocumentChunk),
+      parseRun: serializeDocumentParseRun(completed.parseRun),
+      sourceSpans: completed.sourceSpans.map(serializeDocumentSourceSpan),
+    } satisfies ParseTextDocumentVersionResponse
+  }
+)
+
 const listChunksEffect = Effect.fn("api.documents.service.listChunks")(function* (
   documents: DocumentsService,
   actor: ApiActorContext,
@@ -229,6 +462,20 @@ const assertOrganizationAccessEffect = Effect.fn("api.documents.service.assertOr
   }
 )
 
+const assertTextStorageObjectEffect = Effect.fn("api.documents.service.assertTextStorageObject")(
+  function* (storageObject: StorageObjectRecord) {
+    if (!isTextContentType(storageObject.contentType)) {
+      return yield* Effect.fail(
+        new DocumentsInputError({
+          field: "storageObjectId",
+          message:
+            "Finalizing uploaded text document versions requires a text/plain storage object.",
+        })
+      )
+    }
+  }
+)
+
 function createAuditActor(actor: ApiActorContext): AuditActor {
   return {
     id: actor.apiKeyId,
@@ -242,6 +489,62 @@ function getTextByteSize(contentText: string): number {
 
 function createTextChecksum(contentText: string): string {
   return createHash("sha256").update(contentText).digest("hex")
+}
+
+function isTextContentType(contentType: string): boolean {
+  const mediaType = contentType.trim().toLowerCase().split(";")[0]?.trim()
+
+  return mediaType === textContentType
+}
+
+function createOrganizationStorageOwner(organizationId: string): StorageObjectOwner {
+  return {
+    organizationId,
+    type: "organization",
+  }
+}
+
+function createStorageOperationError(input: {
+  readonly error: StorageError
+  readonly operation: string
+  readonly storageObjectId?: string | null
+}): DocumentStorageObjectNotFoundError | DocumentStorageOperationError {
+  if (input.error instanceof StorageObjectNotFoundError && input.storageObjectId) {
+    return new DocumentStorageObjectNotFoundError({
+      storageObjectId: input.storageObjectId,
+    })
+  }
+
+  return new DocumentStorageOperationError({
+    cause: input.error,
+    operation: input.operation,
+    storageObjectId: input.storageObjectId,
+  })
+}
+
+function serializeStorageObject(storageObject: StorageObjectRecord): DocumentStorageObjectResponse {
+  return {
+    byteSize: storageObject.byteSize,
+    checksumSha256: storageObject.checksumSha256,
+    contentType: storageObject.contentType,
+    createdAt: storageObject.createdAt.toISOString(),
+    id: storageObject.id,
+    objectKey: storageObject.objectKey,
+    organizationId: storageObject.organizationId,
+    originalFilename: storageObject.originalFilename,
+    status: serializeStorageObjectStatus(storageObject.status),
+    updatedAt: storageObject.updatedAt.toISOString(),
+  }
+}
+
+function serializeStorageObjectStatus(status: string): DocumentStorageObjectResponse["status"] {
+  for (const storageStatus of STORAGE_OBJECT_STATUSES) {
+    if (storageStatus === status) {
+      return storageStatus
+    }
+  }
+
+  throw new Error(`Unknown storage object status: ${status}`)
 }
 
 function serializeDocument(document: DocumentRecord): DocumentResponse {

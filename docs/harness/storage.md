@@ -37,11 +37,16 @@ The storage package must not parse PDFs, understand a product-specific artifact,
 or decide document semantics. Product packages must not bypass storage metadata
 for ordinary uploads, generated files, imports, reports, or workflow artifacts.
 
-The current documents API has a pasted-text path that does not create a storage
-object. That path stores version metadata and a checksum only, then requires the
-parse request to resubmit matching text. Uploads, connector imports, generated
-files, and large parser artifacts should use storage objects once those flows
-exist.
+The documents API has two source paths:
+
+- pasted text, which stores version metadata and a checksum only, then requires
+  the parse request to resubmit matching text;
+- upload-backed text, which reserves a storage object, writes bytes through
+  storage, creates an immutable document version that references the storage
+  object, and parses by reading text back through storage.
+
+Connector imports, generated files, and large parser artifacts should follow
+the upload-backed model once those flows exist.
 
 ## Ownership
 
@@ -78,6 +83,31 @@ The database stores lifecycle metadata in `storage_object`. Future audit events
 should record who transitioned an object and why; do not overload the object row
 with full audit history.
 
+`StorageService` owns the first upload-native object lifecycle:
+
+- `reserveStorageObjectEffect` creates a `pending` row with a deterministic
+  object key.
+- `uploadReservedStorageObjectEffect` loads the reserved row by owner scope,
+  uploads bytes to the reserved key, and marks the row `available` after the
+  provider write succeeds.
+- `markStorageObjectAvailableEffect` is available for non-Blob flows that have
+  already made bytes durable and need to complete the metadata transition.
+- `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
+  or generation does not produce durable bytes.
+- `deleteStorageObjectEffect` deletes provider bytes by object key, then marks
+  the row `deleted`.
+- `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
+  documented reason to handle byte deletion elsewhere.
+- `readStorageObjectTextEffect` loads an `available` row by owner scope, reads
+  UTF-8 text from the provider by reserved object key, and returns typed storage
+  failures. This helper exists for the initial uploaded `text/plain` document
+  parser path; it is not a generic PDF/OCR/download abstraction.
+
+Storage lifecycle transitions are intentionally narrow. `pending` can become
+`available`, `failed`, or `deleted`; `available`, `failed`, and `quarantined`
+can become `deleted`. Do not add broad state rewrites unless a product flow
+needs a documented retry or quarantine policy.
+
 ## Blob Writes
 
 Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
@@ -102,8 +132,14 @@ Blob writes must be boring and deterministic:
 - deletes operate by object key and should be paired with a metadata lifecycle
   transition.
 
-Signed URL, listing, and read helpers should be added only when a product flow
-needs them. Keep those helpers behind storage-owned typed errors.
+Product packages should prefer `uploadReservedStorageObjectEffect` and
+`deleteStorageObjectEffect` over calling the lower-level Blob adapter directly.
+The lower-level adapter remains useful for provider-specific tests or future
+flows that need a different metadata transaction boundary.
+
+Signed URL, listing, and broader binary download helpers should be added only
+when a product flow needs them. Keep those helpers behind storage-owned typed
+errors.
 
 ## Database
 
@@ -120,3 +156,17 @@ Storage object reads and lifecycle transitions must be scoped by the normalized
 owner, not only by object id. Service calls such as get, mark-available, and
 mark-deleted require the same owner scope used for listing so future API routes
 or product packages cannot accidentally cross tenant boundaries.
+
+## Product Actions
+
+Storage is a provider primitive, not the product capability manifest. The
+upload-native product actions currently live in `packages/documents` because
+users and agents are creating, finalizing, and parsing document versions. Storage
+should get its own action manifest only when storage objects become directly
+user-facing product capabilities.
+
+The current upload-native proof path is
+`packages/journeys/src/journeys/documents.e2e.test.ts`: create an organization
+and workspace, create a document, write a text artifact through the storage
+path, create an upload-backed version, parse it, verify chunks, and verify
+document audit events.

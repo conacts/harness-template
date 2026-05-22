@@ -1,4 +1,5 @@
 import { createAuditService, type AuditService } from "@repo/audit"
+import { createStorageService, type StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
 import { DocumentsRepositoryError } from "../errors.js"
@@ -30,6 +31,7 @@ export type DocumentsServiceDependencies = {
     DocumentsRepository,
     DocumentsRepositoryError
   >
+  readonly storageService: StorageService
 }
 
 export function createDocumentsServiceDependencies(
@@ -60,6 +62,7 @@ export function createDocumentsServiceDependencies(
           }),
       })
     }),
+    storageService: options.storage ?? createStorageService(),
   }
 }
 

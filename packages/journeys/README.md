@@ -60,3 +60,10 @@ bundle, and verifies audit events.
 
 Keep this journey API-first. Direct database access belongs only in setup,
 cleanup, or audit verification until those side effects have API visibility.
+
+## Documents Journey
+
+`src/journeys/documents.e2e.test.ts` proves the upload-backed text artifact
+path. It uses the standard fixture, creates a document, uploads text through the
+documents API storage path, creates an upload-backed document version, parses
+that version, lists chunks, and verifies document audit events.

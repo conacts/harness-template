@@ -39,11 +39,14 @@ The initial CLI commands are:
 
 The documents API is available for agents through direct HTTP/OpenAPI use, but
 there are no dedicated CLI commands yet. Use the documented routes to exercise
-the text lifecycle:
+the text and upload-backed text lifecycles:
 
 - create document;
 - create text version;
+- reserve uploaded text storage metadata;
+- create or finalize upload-backed text version;
 - parse text version;
+- parse upload-backed text version;
 - list chunks.
 
 The AI API currently exposes only `POST /ai/generations/text` for internal

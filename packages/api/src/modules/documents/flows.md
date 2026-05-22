@@ -70,6 +70,49 @@ sequenceDiagram
   Route-->>Client: "200 JSON"
 ```
 
+## Uploaded Text Version
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Route as "documents route"
+  participant Service as "documents API service"
+  participant Storage as "packages/storage"
+  participant Docs as "packages/documents"
+  participant Parser as "plain text parser"
+  participant DB as "Postgres"
+  participant Audit as "packages/audit"
+
+  Client->>Route: "POST /documents/{id}/versions/uploads/text"
+  Route->>Route: "require x-api-key with organization:write"
+  Route->>Service: "createUploadedTextVersionEffect(actor, body)"
+  Service->>Service: "assert organization access"
+  Service->>Docs: "getDocumentEffect"
+  Docs->>DB: "select document"
+  Service->>Storage: "reserveStorageObjectEffect(text/plain)"
+  Storage->>DB: "insert pending storage_object"
+  Service->>Storage: "uploadReservedStorageObjectEffect(contentText)"
+  Storage->>Storage: "write bytes through provider"
+  Storage->>DB: "mark storage_object available"
+  Service->>Docs: "createUploadDocumentVersionEffect"
+  Docs->>Storage: "get organization-owned available object"
+  Docs->>DB: "insert upload document_version"
+  Docs->>Audit: "record document.version.created"
+  Route-->>Client: "201 storage object + version"
+
+  Client->>Route: "POST /documents/versions/{versionId}/parse/uploaded-text"
+  Route->>Service: "parseUploadedTextVersionEffect(actor, body)"
+  Service->>Docs: "parseUploadedTextDocumentVersionEffect"
+  Docs->>DB: "insert document_parse_run"
+  Docs->>Audit: "record document.parse.started"
+  Docs->>Storage: "readStorageObjectTextEffect"
+  Storage-->>Docs: "text content"
+  Docs->>Parser: "parseEffect(contentText)"
+  Docs->>DB: "insert chunks/source spans and complete run"
+  Docs->>Audit: "record document.parse.completed"
+  Route-->>Client: "200 parse response"
+```
+
 ## Parser Failure
 
 ```mermaid

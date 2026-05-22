@@ -132,6 +132,76 @@ describe("journey Effect API client", () => {
     )
   })
 
+  test("builds uploaded text document requests", async () => {
+    const fetchMock = stubFetch(
+      new Response(
+        JSON.stringify({
+          storageObject: {
+            byteSize: 10,
+            checksumSha256: null,
+            contentType: "text/plain",
+            createdAt: "2026-05-21T00:00:00.000Z",
+            id: "obj_123",
+            objectKey: "orgs/org_123/documents/obj_123/policy.txt",
+            organizationId: "org_123",
+            originalFilename: "policy.txt",
+            status: "available",
+            updatedAt: "2026-05-21T00:00:00.000Z",
+          },
+          version: {
+            byteSize: 10,
+            checksumSha256: null,
+            contentType: "text/plain",
+            createdAt: "2026-05-21T00:00:00.000Z",
+            documentId: "doc_123",
+            id: "docver_123",
+            organizationId: "org_123",
+            originalFilename: "policy.txt",
+            sourceType: "upload",
+            status: "available",
+            storageObjectId: "obj_123",
+            versionNumber: 1,
+          },
+        }),
+        {
+          status: 201,
+        }
+      )
+    )
+    const client = createJourneyApiClient(createClientOptions())
+    const response = await client.createUploadedTextDocumentVersion(
+      {
+        documentId: "doc_123",
+      },
+      {
+        contentText: "Alpha beta",
+        organizationId: "org_123",
+        originalFilename: "policy.txt",
+      }
+    )
+
+    expect(response).toMatchObject({
+      storageObject: {
+        id: "obj_123",
+      },
+      version: {
+        sourceType: "upload",
+        storageObjectId: "obj_123",
+      },
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.test/documents/doc_123/versions/uploads/text",
+      expect.objectContaining({
+        body: JSON.stringify({
+          contentText: "Alpha beta",
+          organizationId: "org_123",
+          originalFilename: "policy.txt",
+        }),
+        method: "POST",
+      })
+    )
+  })
+
   test("fails with a typed HTTP error for non-OK responses", async () => {
     stubFetch(
       new Response(JSON.stringify({ code: "CONFLICT" }), {

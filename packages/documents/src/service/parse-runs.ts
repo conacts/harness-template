@@ -5,22 +5,30 @@ import {
   recordDocumentParseFailedAuditEffect,
   recordDocumentParseStartedAuditEffect,
 } from "../audit/index.js"
-import { DocumentsNotFoundError } from "../errors.js"
+import {
+  DocumentsInputError,
+  DocumentsNotFoundError,
+  type DocumentsServiceError,
+} from "../errors.js"
+import { createPlainTextDocumentParser, plainTextParserType } from "../parsers/plain-text.js"
 import type {
   CreateDocumentChunkRecordInput,
   CreateDocumentSourceSpanRecordInput,
+  DocumentVersionRecord,
   DocumentChunkRecord,
   DocumentSourceSpanRecord,
 } from "../repository.js"
 import type { DocumentsServiceDependencies } from "./dependencies.js"
 import { getDocumentParseRunRecordEffect, getDocumentVersionRecordEffect } from "./lookups.js"
 import { assertParseRunCanTransitionEffect } from "./state.js"
+import { readOrganizationStorageObjectTextEffect } from "./storage.js"
 import type {
   CompleteParseRunInput,
   CompleteParseRunResult,
   DocumentsService,
   FailParseRunInput,
   ListDocumentChunksInput,
+  ParseUploadedTextDocumentVersionInput,
   StartParseRunInput,
 } from "./types.js"
 import {
@@ -36,6 +44,7 @@ export function createParseRunOperations(
   | "completeParseRunEffect"
   | "failParseRunEffect"
   | "listDocumentChunksEffect"
+  | "parseUploadedTextDocumentVersionEffect"
   | "startParseRunEffect"
 > {
   const startParseRunEffect = Effect.fn("documents.service.startParseRun")(function* (
@@ -76,6 +85,53 @@ export function createParseRunOperations(
     })
 
     return parseRun
+  })
+
+  const failParseRunEffect = Effect.fn("documents.service.failParseRun")(function* (
+    input: FailParseRunInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const parseRunId = yield* normalizeRequiredTextEffect("parseRunId", input.parseRunId)
+    const errorMessage = yield* normalizeRequiredTextEffect("errorMessage", input.errorMessage)
+    const parseRun = yield* getDocumentParseRunRecordEffect(repository, {
+      organizationId,
+      parseRunId,
+    })
+
+    yield* assertParseRunCanTransitionEffect(parseRun, "failParseRun")
+
+    const failedAt = dependencies.now()
+    const failed = yield* repository.updateDocumentParseRunEffect({
+      organizationId,
+      parseRunId,
+      values: {
+        errorMessage,
+        failedAt,
+        status: "failed",
+        updatedAt: failedAt,
+      },
+    })
+
+    if (!failed) {
+      return yield* Effect.fail(
+        new DocumentsNotFoundError({
+          resourceId: parseRunId,
+          resourceType: "document_parse_run",
+        })
+      )
+    }
+
+    yield* recordDocumentParseFailedAuditEffect(dependencies.auditService, {
+      actor: input.actor,
+      context: input.context,
+      parseRun: failed,
+    })
+
+    return failed
   })
 
   const completeParseRunEffect = Effect.fn("documents.service.completeParseRun")(function* (
@@ -168,51 +224,63 @@ export function createParseRunOperations(
     } satisfies CompleteParseRunResult
   })
 
-  const failParseRunEffect = Effect.fn("documents.service.failParseRun")(function* (
-    input: FailParseRunInput
-  ) {
+  const parseUploadedTextDocumentVersionEffect = Effect.fn(
+    "documents.service.parseUploadedTextVersion"
+  )(function* (input: ParseUploadedTextDocumentVersionInput) {
     const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
-    const parseRunId = yield* normalizeRequiredTextEffect("parseRunId", input.parseRunId)
-    const errorMessage = yield* normalizeRequiredTextEffect("errorMessage", input.errorMessage)
-    const parseRun = yield* getDocumentParseRunRecordEffect(repository, {
+    const documentVersionId = yield* normalizeRequiredTextEffect(
+      "documentVersionId",
+      input.documentVersionId
+    )
+    const version = yield* getDocumentVersionRecordEffect(repository, {
+      documentVersionId,
       organizationId,
-      parseRunId,
     })
-
-    yield* assertParseRunCanTransitionEffect(parseRun, "failParseRun")
-
-    const failedAt = dependencies.now()
-    const failed = yield* repository.updateDocumentParseRunEffect({
-      organizationId,
-      parseRunId,
-      values: {
-        errorMessage,
-        failedAt,
-        status: "failed",
-        updatedAt: failedAt,
-      },
+    const storageObjectId = yield* getUploadedTextStorageObjectIdEffect(version)
+    const parser = createPlainTextDocumentParser({
+      maxChunkCharacters: input.maxChunkCharacters,
+      parserType: plainTextParserType,
     })
-
-    if (!failed) {
-      return yield* Effect.fail(
-        new DocumentsNotFoundError({
-          resourceId: parseRunId,
-          resourceType: "document_parse_run",
-        })
-      )
-    }
-
-    yield* recordDocumentParseFailedAuditEffect(dependencies.auditService, {
+    const parseRun = yield* startParseRunEffect({
       actor: input.actor,
       context: input.context,
-      parseRun: failed,
+      documentVersionId: version.id,
+      organizationId,
+      parserType: parser.parserType,
     })
+    const parseResult = yield* Effect.gen(function* () {
+      const source = yield* readOrganizationStorageObjectTextEffect(dependencies, {
+        operation: "parseUploadedTextDocumentVersion",
+        organizationId,
+        storageObjectId,
+      })
 
-    return failed
+      return yield* parser.parseEffect({
+        contentText: source.contentText,
+      })
+    }).pipe(
+      Effect.catch((error: DocumentsServiceError) =>
+        failParseRunEffect({
+          actor: input.actor,
+          context: input.context,
+          errorMessage: error.message,
+          organizationId,
+          parseRunId: parseRun.id,
+        }).pipe(Effect.flatMap(() => Effect.fail(error)))
+      )
+    )
+
+    return yield* completeParseRunEffect({
+      actor: input.actor,
+      chunks: parseResult.chunks,
+      context: input.context,
+      organizationId,
+      parseRunId: parseRun.id,
+    })
   })
 
   const listDocumentChunksEffect = Effect.fn("documents.service.listChunks")(function* (
@@ -228,6 +296,46 @@ export function createParseRunOperations(
     completeParseRunEffect,
     failParseRunEffect,
     listDocumentChunksEffect,
+    parseUploadedTextDocumentVersionEffect,
     startParseRunEffect,
   }
+}
+
+const getUploadedTextStorageObjectIdEffect = Effect.fn(
+  "documents.service.getUploadedTextStorageObjectId"
+)(function* (version: DocumentVersionRecord) {
+  if (version.sourceType !== "upload") {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "sourceType",
+        message: "Uploaded text parsing requires an upload-backed document version.",
+      })
+    )
+  }
+
+  if (!isPlainTextContentType(version.contentType)) {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "contentType",
+        message: "Uploaded text parsing currently supports text/plain document versions only.",
+      })
+    )
+  }
+
+  if (!version.storageObjectId) {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "storageObjectId",
+        message: "Uploaded text parsing requires a storage object id.",
+      })
+    )
+  }
+
+  return version.storageObjectId
+})
+
+function isPlainTextContentType(contentType: string): boolean {
+  const mediaType = contentType.trim().toLowerCase().split(";")[0]?.trim()
+
+  return mediaType === "text/plain"
 }

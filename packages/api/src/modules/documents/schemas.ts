@@ -6,6 +6,7 @@ import {
   documentStatuses,
   documentVersionStatuses,
 } from "@repo/documents"
+import { STORAGE_OBJECT_STATUSES } from "@repo/storage"
 
 const nonBlankStringSchema = z
   .string()
@@ -201,6 +202,41 @@ export const documentSourceSpanResponseSchema = z
   })
   .openapi("DocumentSourceSpan")
 
+const documentStorageObjectResponseSchema = z
+  .object({
+    byteSize: z.number().int().nonnegative().openapi({
+      example: 1024,
+    }),
+    checksumSha256: z.string().nullable().openapi({
+      example: "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1",
+    }),
+    contentType: z.string().openapi({
+      example: "text/plain",
+    }),
+    createdAt: z.iso.datetime().openapi({
+      example: "2026-05-21T00:00:00.000Z",
+    }),
+    id: z.string().openapi({
+      example: "obj_123",
+    }),
+    objectKey: z.string().openapi({
+      example: "orgs/org_123/documents/obj_123/security-policy.txt",
+    }),
+    organizationId: z.string().nullable().openapi({
+      example: "org_123",
+    }),
+    originalFilename: z.string().nullable().openapi({
+      example: "security-policy.txt",
+    }),
+    status: z.enum(STORAGE_OBJECT_STATUSES).openapi({
+      example: "available",
+    }),
+    updatedAt: z.iso.datetime().openapi({
+      example: "2026-05-21T00:00:00.000Z",
+    }),
+  })
+  .openapi("DocumentStorageObject")
+
 export const createDocumentRequestSchema = z
   .object({
     description: nonBlankStringSchema.nullable().optional().openapi({
@@ -229,6 +265,48 @@ export const createTextDocumentVersionRequestSchema = z
   })
   .openapi("CreateTextDocumentVersionRequest")
 
+export const reserveTextDocumentUploadRequestSchema = z
+  .object({
+    byteSize: z.number().int().nonnegative().openapi({
+      example: 1024,
+    }),
+    checksumSha256: nonBlankStringSchema.nullable().optional().openapi({
+      example: "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1",
+    }),
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+    originalFilename: nonBlankStringSchema.nullable().optional().openapi({
+      example: "policy.txt",
+    }),
+  })
+  .openapi("ReserveTextDocumentUploadRequest")
+
+export const createUploadedTextDocumentVersionRequestSchema = z
+  .object({
+    contentText: nonBlankStringSchema.openapi({
+      example: "This is uploaded text content.",
+    }),
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+    originalFilename: nonBlankStringSchema.nullable().optional().openapi({
+      example: "policy.txt",
+    }),
+  })
+  .openapi("CreateUploadedTextDocumentVersionRequest")
+
+export const finalizeUploadedTextDocumentVersionRequestSchema = z
+  .object({
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+    storageObjectId: nonBlankStringSchema.openapi({
+      example: "obj_123",
+    }),
+  })
+  .openapi("FinalizeUploadedTextDocumentVersionRequest")
+
 export const parseTextDocumentVersionRequestSchema = z
   .object({
     contentText: nonBlankStringSchema.openapi({
@@ -242,6 +320,17 @@ export const parseTextDocumentVersionRequestSchema = z
     }),
   })
   .openapi("ParseTextDocumentVersionRequest")
+
+export const parseUploadedTextDocumentVersionRequestSchema = z
+  .object({
+    maxChunkCharacters: z.number().int().positive().optional().openapi({
+      example: 2000,
+    }),
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+  })
+  .openapi("ParseUploadedTextDocumentVersionRequest")
 
 export const documentParamsSchema = z.object({
   documentId: nonBlankStringSchema.openapi({
@@ -294,6 +383,19 @@ export const parseTextDocumentVersionResponseSchema = z
   })
   .openapi("ParseTextDocumentVersionResponse")
 
+export const reserveTextDocumentUploadResponseSchema = z
+  .object({
+    storageObject: documentStorageObjectResponseSchema,
+  })
+  .openapi("ReserveTextDocumentUploadResponse")
+
+export const uploadedTextDocumentVersionResponseSchema = z
+  .object({
+    storageObject: documentStorageObjectResponseSchema,
+    version: documentVersionResponseSchema,
+  })
+  .openapi("UploadedTextDocumentVersionResponse")
+
 export const documentChunkListResponseSchema = z
   .object({
     chunks: z.array(documentChunkResponseSchema),
@@ -307,14 +409,33 @@ export type CreateDocumentRequest = z.infer<typeof createDocumentRequestSchema>
 export type CreateTextDocumentVersionRequest = z.infer<
   typeof createTextDocumentVersionRequestSchema
 >
+export type CreateUploadedTextDocumentVersionRequest = z.infer<
+  typeof createUploadedTextDocumentVersionRequestSchema
+>
 export type DocumentChunkListQuery = z.infer<typeof documentChunkListQuerySchema>
 export type DocumentChunkListResponse = z.infer<typeof documentChunkListResponseSchema>
 export type DocumentChunkResponse = z.infer<typeof documentChunkResponseSchema>
 export type DocumentParseRunResponse = z.infer<typeof documentParseRunResponseSchema>
 export type DocumentResponse = z.infer<typeof documentResponseSchema>
 export type DocumentSourceSpanResponse = z.infer<typeof documentSourceSpanResponseSchema>
+export type DocumentStorageObjectResponse = z.infer<typeof documentStorageObjectResponseSchema>
 export type DocumentVersionResponse = z.infer<typeof documentVersionResponseSchema>
+export type FinalizeUploadedTextDocumentVersionRequest = z.infer<
+  typeof finalizeUploadedTextDocumentVersionRequestSchema
+>
 export type ParseTextDocumentVersionRequest = z.infer<typeof parseTextDocumentVersionRequestSchema>
+export type ParseUploadedTextDocumentVersionRequest = z.infer<
+  typeof parseUploadedTextDocumentVersionRequestSchema
+>
 export type ParseTextDocumentVersionResponse = z.infer<
   typeof parseTextDocumentVersionResponseSchema
+>
+export type ReserveTextDocumentUploadRequest = z.infer<
+  typeof reserveTextDocumentUploadRequestSchema
+>
+export type ReserveTextDocumentUploadResponse = z.infer<
+  typeof reserveTextDocumentUploadResponseSchema
+>
+export type UploadedTextDocumentVersionResponse = z.infer<
+  typeof uploadedTextDocumentVersionResponseSchema
 >

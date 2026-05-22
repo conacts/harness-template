@@ -104,6 +104,27 @@ export class DocumentsRepositoryError extends Schema.TaggedErrorClass<DocumentsR
   }
 }
 
+export class DocumentsStorageObjectError extends Schema.TaggedErrorClass<DocumentsStorageObjectError>()(
+  "DocumentsStorageObjectError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+    storageObjectId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly storageObjectId: string
+  }) {
+    super({
+      ...args,
+      message: `Documents storage object operation failed: ${args.operation}.`,
+    })
+  }
+}
+
 export type DocumentsServiceError =
   | DocumentsAuditRecordError
   | DocumentsInputError
@@ -112,3 +133,4 @@ export type DocumentsServiceError =
   | DocumentsParseRunStateError
   | DocumentsParserError
   | DocumentsRepositoryError
+  | DocumentsStorageObjectError

@@ -48,19 +48,41 @@ export class StorageBlobKeyError extends Schema.TaggedErrorClass<StorageBlobKeyE
   }
 ) {}
 
+export class StorageBlobNotFoundError extends Schema.TaggedErrorClass<StorageBlobNotFoundError>()(
+  "StorageBlobNotFoundError",
+  {
+    message: Schema.String,
+    objectKey: Schema.String,
+  }
+) {
+  constructor(args: { readonly objectKey: string }) {
+    super({
+      ...args,
+      message: `Storage Blob object ${args.objectKey} was not found.`,
+    })
+  }
+}
+
 export class StorageBlobProviderError extends Schema.TaggedErrorClass<StorageBlobProviderError>()(
   "StorageBlobProviderError",
   {
     cause: Schema.Defect,
     message: Schema.String,
     objectKey: Schema.String,
-    operation: Schema.Literals(["uploadStorageObjectBlob", "deleteStorageObjectBlob"]),
+    operation: Schema.Literals([
+      "uploadStorageObjectBlob",
+      "deleteStorageObjectBlob",
+      "readStorageObjectBlobText",
+    ]),
   }
 ) {
   constructor(args: {
     readonly cause: unknown
     readonly objectKey: string
-    readonly operation: "uploadStorageObjectBlob" | "deleteStorageObjectBlob"
+    readonly operation:
+      | "uploadStorageObjectBlob"
+      | "deleteStorageObjectBlob"
+      | "readStorageObjectBlobText"
   }) {
     super({
       ...args,
@@ -74,7 +96,10 @@ export type StorageObjectError =
   | StorageObjectNotFoundError
   | StorageObjectRepositoryError
 
-export type StorageBlobError = StorageBlobKeyError | StorageBlobProviderError
+export type StorageBlobError =
+  | StorageBlobKeyError
+  | StorageBlobNotFoundError
+  | StorageBlobProviderError
 
 export type StorageProviderError = StorageBlobError
 

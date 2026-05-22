@@ -1,8 +1,18 @@
 import { assert, describe, it } from "@effect/vitest"
-import type { DeleteCommandOptions, PutBlobResult, PutCommandOptions } from "@vercel/blob"
+import type {
+  DeleteCommandOptions,
+  GetBlobResult,
+  GetCommandOptions,
+  PutBlobResult,
+  PutCommandOptions,
+} from "@vercel/blob"
 import { Effect } from "effect"
 
-import { StorageBlobKeyError, StorageBlobProviderError } from "../../errors.js"
+import {
+  StorageBlobKeyError,
+  StorageBlobNotFoundError,
+  StorageBlobProviderError,
+} from "../../errors.js"
 import { createVercelBlobProvider, type StorageBlobBody, type VercelBlobClient } from "./blob.js"
 
 describe("createVercelBlobProvider", () => {
@@ -49,6 +59,48 @@ describe("createVercelBlobProvider", () => {
 
       assert.strictEqual(call.objectKey, "orgs/org_1/uploads/obj_1/file.txt")
       assert.strictEqual(call.options.token, "vercel_blob_rw_test")
+    })
+  )
+
+  it.effect("reads text by object key", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClient({
+        textByObjectKey: new Map([["orgs/org_1/uploads/obj_1/file.txt", "hello\nworld"]]),
+      })
+      const service = createVercelBlobProvider({
+        client: fakeBlob.client,
+        getToken: () => "vercel_blob_rw_test",
+      })
+
+      const result = yield* service.readStorageObjectBlobTextEffect({
+        objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+      })
+      const call = getOnlyGetCall(fakeBlob.getCalls)
+
+      assert.strictEqual(call.objectKey, "orgs/org_1/uploads/obj_1/file.txt")
+      assert.strictEqual(call.options.access, "private")
+      assert.strictEqual(call.options.token, "vercel_blob_rw_test")
+      assert.strictEqual(call.options.useCache, false)
+      assert.strictEqual(result.contentText, "hello\nworld")
+      assert.strictEqual(result.contentType, "text/plain")
+    })
+  )
+
+  it.effect("returns a typed error when Blob text is missing", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClient()
+      const service = createVercelBlobProvider({
+        client: fakeBlob.client,
+        getToken: () => "vercel_blob_rw_test",
+      })
+
+      const error = yield* Effect.flip(
+        service.readStorageObjectBlobTextEffect({
+          objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+        })
+      )
+
+      assert.instanceOf(error, StorageBlobNotFoundError)
     })
   )
 
@@ -105,20 +157,29 @@ type DeleteCall = {
   readonly options: DeleteCommandOptions
 }
 
+type GetCall = {
+  readonly objectKey: string
+  readonly options: GetCommandOptions
+}
+
 type FakeStorageBlobClient = {
   readonly client: VercelBlobClient
   readonly deleteCalls: DeleteCall[]
+  readonly getCalls: GetCall[]
   readonly putCalls: PutCall[]
 }
 
 function createFakeStorageBlobClient(
   options: {
     readonly deleteError?: unknown
+    readonly getError?: unknown
     readonly putError?: unknown
+    readonly textByObjectKey?: ReadonlyMap<string, string>
   } = {}
 ): FakeStorageBlobClient {
   const putCalls: PutCall[] = []
   const deleteCalls: DeleteCall[] = []
+  const getCalls: GetCall[] = []
 
   return {
     client: {
@@ -131,6 +192,24 @@ function createFakeStorageBlobClient(
           objectKey,
           options: deleteOptions,
         })
+      },
+      get: async (objectKey, getOptions) => {
+        if (options.getError) {
+          throw options.getError
+        }
+
+        getCalls.push({
+          objectKey,
+          options: getOptions,
+        })
+
+        const contentText = options.textByObjectKey?.get(objectKey)
+
+        if (contentText === undefined) {
+          return null
+        }
+
+        return createGetBlobResult(objectKey, contentText)
       },
       put: async (objectKey, body, putOptions) => {
         if (options.putError) {
@@ -147,7 +226,27 @@ function createFakeStorageBlobClient(
       },
     },
     deleteCalls,
+    getCalls,
     putCalls,
+  }
+}
+
+function createGetBlobResult(objectKey: string, contentText: string): GetBlobResult {
+  return {
+    blob: {
+      cacheControl: "public, max-age=0",
+      contentDisposition: "inline",
+      contentType: "text/plain",
+      downloadUrl: `https://blob.example/${objectKey}?download=1`,
+      etag: "etag_1",
+      pathname: objectKey,
+      size: new TextEncoder().encode(contentText).length,
+      uploadedAt: new Date("2026-05-20T00:00:00.000Z"),
+      url: `https://blob.example/${objectKey}`,
+    },
+    headers: new Headers(),
+    statusCode: 200,
+    stream: createTextStream(contentText),
   }
 }
 
@@ -173,6 +272,17 @@ function getOnlyPutCall(calls: PutCall[]): PutCall {
   return call
 }
 
+function getOnlyGetCall(calls: GetCall[]): GetCall {
+  assert.strictEqual(calls.length, 1)
+  const call = calls[0]
+
+  if (!call) {
+    throw new Error("Expected one get call.")
+  }
+
+  return call
+}
+
 function getOnlyDeleteCall(calls: DeleteCall[]): DeleteCall {
   assert.strictEqual(calls.length, 1)
   const call = calls[0]
@@ -182,4 +292,13 @@ function getOnlyDeleteCall(calls: DeleteCall[]): DeleteCall {
   }
 
   return call
+}
+
+function createTextStream(contentText: string): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(contentText))
+      controller.close()
+    },
+  })
 }
