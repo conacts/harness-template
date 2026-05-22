@@ -121,8 +121,18 @@ type WorkspacePackageJson = {
   [key: string]: unknown
 }
 
+type JsonObject = Record<string, unknown>
+
 function isWorkspacePackageJson(value: unknown): value is WorkspacePackageJson {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string")
 }
 
 function readWorkspacePackageJson(path: string): WorkspacePackageJson {
@@ -130,6 +140,16 @@ function readWorkspacePackageJson(path: string): WorkspacePackageJson {
 
   if (!isWorkspacePackageJson(parsed)) {
     throw new Error(`${path} must contain a JSON object.`)
+  }
+
+  return parsed
+}
+
+function readJsonObject(path: string, label: string): JsonObject {
+  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"))
+
+  if (!isJsonObject(parsed)) {
+    throw new Error(`${label} at ${path} must contain a JSON object.`)
   }
 
   return parsed
@@ -151,6 +171,34 @@ function addDependency(
 
   dependencies[name] = version
   packageJson[field] = sortRecord(dependencies)
+}
+
+function mergeStringArray(value: unknown, additions: readonly string[]): string[] {
+  const current = isStringArray(value) ? value : []
+
+  return [...new Set([...current, ...additions])]
+}
+
+function upsertKnipPackageWorkspace(packageName: string): void {
+  const path = "knip.json"
+  const config = readJsonObject(path, "Knip config")
+  const workspaces = config.workspaces
+
+  if (!isJsonObject(workspaces)) {
+    throw new Error(`${path} must define a workspaces object.`)
+  }
+
+  const workspaceKey = `packages/${packageName}`
+  const workspaceValue = workspaces[workspaceKey]
+  const workspace = isJsonObject(workspaceValue) ? { ...workspaceValue } : {}
+
+  workspace.entry = mergeStringArray(workspace.entry, ["src/**/index.ts", "src/**/*.unit.test.ts"])
+  if (!isStringArray(workspace.project) || workspace.project.length === 0) {
+    workspace.project = ["src/**/*.ts"]
+  }
+  workspaces[workspaceKey] = workspace
+
+  writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`)
 }
 
 function appendExport(path: string, exportLine: string): void {
@@ -285,6 +333,15 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/{{ name }}/vitest.unit.config.ts",
         templateFile: "templates/package/vitest.unit.config.ts.hbs",
+      },
+      (answers) => {
+        if (!("name" in answers) || typeof answers.name !== "string") {
+          throw new Error("Package name is required.")
+        }
+
+        upsertKnipPackageWorkspace(answers.name)
+
+        return `Registered @repo/${answers.name} in Knip`
       },
     ],
   })
@@ -421,6 +478,15 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         )
 
         return `Exported @repo/${answers.packageName} tools`
+      },
+      (answers) => {
+        if (!("packageName" in answers) || typeof answers.packageName !== "string") {
+          throw new Error("Package name is required.")
+        }
+
+        upsertKnipPackageWorkspace(answers.packageName)
+
+        return `Registered @repo/${answers.packageName} tool tests in Knip`
       },
     ],
   })
@@ -690,6 +756,15 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         type: "add",
         path: "packages/{{ name }}/vitest.unit.config.ts",
         templateFile: "templates/product-domain/package/vitest.unit.config.ts.hbs",
+      },
+      (answers) => {
+        if (!("name" in answers) || typeof answers.name !== "string") {
+          throw new Error("Product domain name is required.")
+        }
+
+        upsertKnipPackageWorkspace(answers.name)
+
+        return `Registered @repo/${answers.name} in Knip`
       },
       {
         type: "add",

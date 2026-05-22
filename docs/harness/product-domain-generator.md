@@ -224,6 +224,7 @@ The generator may safely modify these files:
 - `packages/api/src/index.ts` to export the API module;
 - `packages/api/src/errors.ts` when new API wire error codes are needed;
 - `packages/journeys/src/steps/index.ts` to export product journey steps;
+- `knip.json` to register generated package tests as entrypoints;
 - root or workspace manifests when needed for scripts or dependencies.
 
 The generator should avoid modifying these files until a later deliberate DB
@@ -270,6 +271,7 @@ pnpm gen product-domain --args name=sample-domain
 pnpm install
 pnpm format
 pnpm workspace:check
+pnpm knip
 pnpm --filter @repo/sample-domain typecheck
 pnpm --filter @repo/sample-domain test:unit
 pnpm --filter @repo/api typecheck
