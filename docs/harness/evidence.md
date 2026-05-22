@@ -188,6 +188,24 @@ Evidence tests should cover:
   evidence claim, attach a citation, update support status, and verify audit
   events.
 
+## Implementation DX Notes
+
+Evidence should remain the reference implementation for turning a generated
+package shell into a durable package. The smooth path was:
+
+1. create the package shell with `pnpm gen package`;
+2. define package-local docs before writing schema;
+3. add DB schema, cleanup support, migration, and repository integration tests;
+4. implement service, repository, package-local audit, and memory tests;
+5. expose only thin API routes over the package service;
+6. regenerate OpenAPI;
+7. add journey steps and one no-UI e2e flow.
+
+The main generator gaps found during this work are documented in
+`docs/harness/product-domain-generator.md`. Do not solve those gaps inside
+`packages/evidence`; improve the generator contract so the next durable package
+gets the same rails automatically.
+
 ## Non-Goals
 
 Do not build these in the first evidence slice:
