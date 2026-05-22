@@ -6,7 +6,7 @@ import { ActionDefinitionError, ActionNotFoundError } from "./errors.js"
 import { defineActionRegistry } from "./registry.js"
 
 describe("defineActionRegistry", () => {
-  it.effect("lists and resolves action definitions", () =>
+  it.effect("passes for a valid registry", () =>
     Effect.gen(function* () {
       const firstAction = defineAction({
         id: "documents.list",
@@ -71,7 +71,7 @@ describe("defineActionRegistry", () => {
     })
   )
 
-  it.effect("rejects invalid owners and empty surfaces", () =>
+  it.effect("rejects invalid owners", () =>
     Effect.gen(function* () {
       const invalidOwnerAction = defineAction({
         id: "documents.create",
@@ -79,32 +79,57 @@ describe("defineActionRegistry", () => {
         owner: "documents",
         surfaces: ["api"],
       })
-      const missingSurfaceAction = defineAction({
+      const ownerError = yield* Effect.flip(defineActionRegistry({ actions: [invalidOwnerAction] }))
+
+      assert.instanceOf(ownerError, ActionDefinitionError)
+      assert.strictEqual(ownerError.actionId, "documents.create")
+    })
+  )
+
+  it.effect("rejects malformed surface declarations", () =>
+    Effect.gen(function* () {
+      const emptySurfaceAction = defineAction({
         id: "documents.archive",
         kind: "query",
         owner: "@repo/documents",
         surfaces: [],
       })
-      const ownerError = yield* Effect.flip(defineActionRegistry({ actions: [invalidOwnerAction] }))
-      const surfaceError = yield* Effect.flip(
-        defineActionRegistry({ actions: [missingSurfaceAction] })
-      )
-
-      assert.instanceOf(ownerError, ActionDefinitionError)
-      assert.strictEqual(ownerError.actionId, "documents.create")
-      assert.instanceOf(surfaceError, ActionDefinitionError)
-      assert.strictEqual(surfaceError.actionId, "documents.archive")
-    })
-  )
-
-  it.effect("rejects duplicate surfaces and invalid permission metadata", () =>
-    Effect.gen(function* () {
       const duplicateSurfaceAction = defineAction({
         id: "documents.create",
         kind: "query",
         owner: "@repo/documents",
         surfaces: ["api", "api"],
       })
+      const malformedSurfaces: ["api"] = ["api"]
+      const invalidSurfaceAction = defineAction({
+        id: "documents.list",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: malformedSurfaces,
+      })
+      Reflect.set(malformedSurfaces, 0, "http")
+
+      const emptySurfaceError = yield* Effect.flip(
+        defineActionRegistry({ actions: [emptySurfaceAction] })
+      )
+      const duplicateSurfaceError = yield* Effect.flip(
+        defineActionRegistry({ actions: [duplicateSurfaceAction] })
+      )
+      const invalidSurfaceError = yield* Effect.flip(
+        defineActionRegistry({ actions: [invalidSurfaceAction] })
+      )
+
+      assert.instanceOf(emptySurfaceError, ActionDefinitionError)
+      assert.strictEqual(emptySurfaceError.actionId, "documents.archive")
+      assert.instanceOf(duplicateSurfaceError, ActionDefinitionError)
+      assert.strictEqual(duplicateSurfaceError.actionId, "documents.create")
+      assert.instanceOf(invalidSurfaceError, ActionDefinitionError)
+      assert.strictEqual(invalidSurfaceError.actionId, "documents.list")
+    })
+  )
+
+  it.effect("rejects invalid permission metadata", () =>
+    Effect.gen(function* () {
       const invalidPermissionAction = defineAction({
         id: "documents.delete",
         kind: "mutation",
@@ -113,15 +138,10 @@ describe("defineActionRegistry", () => {
         requiredPermissions: [{ permissions: ["Delete"], resource: "organization" }],
         surfaces: ["api"],
       })
-      const duplicateSurfaceError = yield* Effect.flip(
-        defineActionRegistry({ actions: [duplicateSurfaceAction] })
-      )
       const invalidPermissionError = yield* Effect.flip(
         defineActionRegistry({ actions: [invalidPermissionAction] })
       )
 
-      assert.instanceOf(duplicateSurfaceError, ActionDefinitionError)
-      assert.strictEqual(duplicateSurfaceError.actionId, "documents.create")
       assert.instanceOf(invalidPermissionError, ActionDefinitionError)
       assert.strictEqual(invalidPermissionError.actionId, "documents.delete")
     })

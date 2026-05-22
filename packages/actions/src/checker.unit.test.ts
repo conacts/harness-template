@@ -40,6 +40,24 @@ describe("action manifest checker", () => {
     })
   )
 
+  it.effect("rejects obvious manifest drift before it reaches package consumers", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+        surfaces: ["api"],
+      })
+      const error = yield* Effect.flip(checkActionManifestEffect({ actions: [action, action] }))
+
+      assert.instanceOf(error, ActionDefinitionError)
+      assert.strictEqual(error.actionId, "documents.create")
+      assert.strictEqual(error.reason, "Action ids must be unique.")
+    })
+  )
+
   it.effect("formats empty and non-empty reports", () =>
     Effect.sync(() => {
       assert.strictEqual(
