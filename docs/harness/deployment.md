@@ -71,11 +71,12 @@ Push the repository to GitHub first, then connect the GitHub repository to the
 two Vercel projects in the Vercel dashboard. The local `.vercel/` folders are
 ignored and should not be committed.
 
-The tracked GitHub Actions workflow runs `pnpm verify` on pushes to `main` and
-pull requests. It starts a local Postgres service, sets a deterministic
-`HARNESS_WORKSPACE`, and relies on the same `pnpm db:setup` path used by local
-developers. Do not add CI-only database setup that bypasses the harness
-contract.
+The tracked GitHub Actions workflow runs `pnpm ci:pr` on pushes to `main` and
+pull requests. This is the fast PR gate: workspace/docs/generator/architecture
+contracts, action manifest validation, OpenAPI drift, and unit tests. Vercel
+builds the deployable apps separately, while `pnpm verify` remains the fuller
+local handoff gate for database setup, build, typecheck, lint, and standard
+tests. Do not add CI-only database setup that bypasses the harness contract.
 
 ## Local Links
 

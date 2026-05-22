@@ -114,6 +114,7 @@ pnpm openapi:check
 pnpm gen
 pnpm format:staged
 pnpm format:check
+pnpm ci:pr
 pnpm typecheck
 pnpm test
 pnpm test:e2e
@@ -157,9 +158,10 @@ The target local lifecycle is:
    an interrupted dev session.
 7. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
    migration, portless, app, and browser-readiness checks.
-8. `pnpm verify`: compose workspace contract checks, database setup, and the
+8. `pnpm ci:pr`: run the fast pull-request contract used by GitHub Actions.
+9. `pnpm verify`: compose workspace contract checks, database setup, and the
    default verification path.
-9. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
+10. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
 

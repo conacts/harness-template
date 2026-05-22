@@ -4,8 +4,8 @@
 
 ## Verification
 
-- [ ] `pnpm workspace:check`
-- [ ] `pnpm verify`
+- [ ] `pnpm ci:pr`
+- [ ] `pnpm verify` when this changes DB-backed behavior, builds, migrations, or release-critical wiring
 - [ ] `pnpm test:e2e` when this changes running API behavior
 
 ## Risk

@@ -44,7 +44,7 @@ Each harness artifact has a specific job:
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
 | `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
-| `.github/workflows/ci.yml` | CI parity for the local `pnpm verify` path. |
+| `.github/workflows/ci.yml` | Fast PR gate for repo contracts and unit tests. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
 
@@ -240,7 +240,9 @@ Red flags:
 Expected:
 
 - CI installs from the lockfile;
-- CI runs the same logical gate as `pnpm verify`;
+- CI runs `pnpm ci:pr` as the fast pull-request gate;
+- `pnpm verify` remains the fuller local handoff gate for DB setup, build,
+  lint, typecheck, and standard tests;
 - CI has no hidden production-only secrets;
 - local failures reproduce CI failures.
 

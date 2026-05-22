@@ -7,6 +7,7 @@ repository.
 
 ```bash
 pnpm test
+pnpm ci:pr
 pnpm test:unit
 pnpm test:int
 pnpm test:e2e
@@ -16,7 +17,12 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
-Use `pnpm verify` for the default full local/CI confidence path. It checks the
+Use `pnpm ci:pr` for the fast pull-request confidence path. It checks the
+workspace, documentation, generator snapshots, architecture contract, action
+manifest, OpenAPI drift, and unit tests without starting local database
+services or building every app.
+
+Use `pnpm verify` for the default full local handoff confidence path. It checks the
 workspace script contract, provisions the current worktree database through
 `pnpm db:setup`, checks OpenAPI drift, then runs format, lint, typecheck,
 build, and standard tests.
