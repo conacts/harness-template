@@ -2,7 +2,7 @@ import { Cause, Effect, Exit, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import { DatabaseTransactionError } from "./errors.js"
-import { runDatabaseTransactionWithEffect, type DatabaseExecutor } from "./transaction.js"
+import { runDatabaseTransactionWithEffect, type DatabaseExecutor } from "./transaction/index.js"
 
 class TestTransactionFailure extends Schema.TaggedErrorClass<TestTransactionFailure>()(
   "TestTransactionFailure",

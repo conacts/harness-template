@@ -53,11 +53,11 @@
     },
     "./transaction": {
       "production": {
-        "types": "./dist/src/transaction.d.ts",
-        "default": "./dist/src/transaction.js"
+        "types": "./dist/src/transaction/index.d.ts",
+        "default": "./dist/src/transaction/index.js"
       },
-      "types": "./src/transaction.ts",
-      "default": "./src/transaction.ts"
+      "types": "./src/transaction/index.ts",
+      "default": "./src/transaction/index.ts"
     },
     "./schema": {
       "production": {

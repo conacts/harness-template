@@ -109,7 +109,7 @@ driven by an outbox row written in the same transaction, then dispatched after
 commit by a worker, workflow, queue consumer, or explicit process boundary.
 
 The current reference implementation is
-`packages/evidence/src/service/transactions.ts`, used by
+`packages/evidence/src/service/transactions/`, used by
 `updateClaimSupportStatusEffect`. It updates the evidence claim and records
 `evidence.claim.support_status.updated` in one transaction on the default
 DB-backed path. Its integration tests prove both the commit case and rollback

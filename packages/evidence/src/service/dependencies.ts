@@ -10,7 +10,7 @@ import { createEvidenceCitationId, createEvidenceClaimId } from "./ids.js"
 import {
   createEvidenceLifecycleTransactionRunner,
   type RunEvidenceLifecycleTransactionEffect,
-} from "./transactions.js"
+} from "./transactions/index.js"
 import type { CreateEvidenceServiceOptions, EvidenceHealth, EvidenceService } from "./types.js"
 
 export type EvidenceServiceDependencies = {
