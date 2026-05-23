@@ -11,6 +11,10 @@ import {
   createDocumentSourceSpanId,
   createDocumentVersionId,
 } from "./ids.js"
+import {
+  createDocumentsLifecycleTransactionRunner,
+  type RunDocumentsLifecycleTransactionEffect,
+} from "./transactions/index.js"
 import type { CreateDocumentsServiceOptions, DocumentsHealth, DocumentsService } from "./types.js"
 
 export const defaultDocumentListLimit = 100
@@ -31,6 +35,7 @@ export type DocumentsServiceDependencies = {
     DocumentsRepository,
     DocumentsRepositoryError
   >
+  readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
   readonly storageService: StorageService
 }
 
@@ -38,9 +43,24 @@ export function createDocumentsServiceDependencies(
   options: CreateDocumentsServiceOptions = {}
 ): DocumentsServiceDependencies {
   const getRepository = options.getRepository
+  const auditService = options.audit ?? createAuditService()
+  const resolveRepositoryEffect = Effect.fn("documents.service.resolveRepository")(function* () {
+    if (!getRepository) {
+      return yield* createDefaultDocumentsRepositoryEffect()
+    }
+
+    return yield* Effect.tryPromise({
+      try: () => Promise.resolve(getRepository()),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "resolveDocumentsRepository",
+        }),
+    })
+  })
 
   return {
-    auditService: options.audit ?? createAuditService(),
+    auditService,
     createChunkId: options.createChunkId ?? createDocumentChunkId,
     createDocumentId: options.createDocumentId ?? createDocumentId,
     createParseRunId: options.createParseRunId ?? createDocumentParseRunId,
@@ -48,19 +68,11 @@ export function createDocumentsServiceDependencies(
     createVersionId: options.createVersionId ?? createDocumentVersionId,
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/documents",
-    resolveRepositoryEffect: Effect.fn("documents.service.resolveRepository")(function* () {
-      if (!getRepository) {
-        return yield* createDefaultDocumentsRepositoryEffect()
-      }
-
-      return yield* Effect.tryPromise({
-        try: () => Promise.resolve(getRepository()),
-        catch: (cause) =>
-          new DocumentsRepositoryError({
-            cause,
-            operation: "resolveDocumentsRepository",
-          }),
-      })
+    resolveRepositoryEffect,
+    runLifecycleTransactionEffect: createDocumentsLifecycleTransactionRunner({
+      auditService,
+      resolveRepositoryEffect,
+      useDefaultTransaction: !getRepository && !options.audit,
     }),
     storageService: options.storage ?? createStorageService(),
   }

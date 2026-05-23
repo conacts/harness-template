@@ -73,6 +73,8 @@ state transition being made authoritative. Keep boring persistence queries in
 repository modules. Keep transaction runners in `service/transactions/` next to
 the service logic that decides when a transaction is required. Audit, outbox,
 and ledger writes follow the owning transition and do not decide ownership.
+Use `docs/harness/transactional-lifecycle-process.md` before applying this
+structure to another package.
 
 The reference implementation is evidence support-status updates:
 

@@ -65,26 +65,32 @@ export function createParseRunOperations(
       organizationId,
     })
     const createdAt = dependencies.now()
-    const parseRun = yield* repository.createDocumentParseRunEffect({
-      chunkCount: 0,
-      createdAt,
-      documentId: version.documentId,
-      documentVersionId: version.id,
-      id: yield* normalizeRequiredTextEffect("id", dependencies.createParseRunId()),
-      organizationId,
-      parserType,
-      startedAt: createdAt,
-      status: "running",
-      updatedAt: createdAt,
-    })
+    const parseRunId = yield* normalizeRequiredTextEffect("id", dependencies.createParseRunId())
 
-    yield* recordDocumentParseStartedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      context: input.context,
-      parseRun,
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const parseRun = yield* repository.createDocumentParseRunEffect({
+          chunkCount: 0,
+          createdAt,
+          documentId: version.documentId,
+          documentVersionId: version.id,
+          id: parseRunId,
+          organizationId,
+          parserType,
+          startedAt: createdAt,
+          status: "running",
+          updatedAt: createdAt,
+        })
 
-    return parseRun
+        yield* recordDocumentParseStartedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          parseRun,
+        })
+
+        return parseRun
+      })
+    )
   })
 
   const failParseRunEffect = Effect.fn("documents.service.failParseRun")(function* (
@@ -105,33 +111,38 @@ export function createParseRunOperations(
     yield* assertParseRunCanTransitionEffect(parseRun, "failParseRun")
 
     const failedAt = dependencies.now()
-    const failed = yield* repository.updateDocumentParseRunEffect({
-      organizationId,
-      parseRunId,
-      values: {
-        errorMessage,
-        failedAt,
-        status: "failed",
-        updatedAt: failedAt,
-      },
-    })
 
-    if (!failed) {
-      return yield* Effect.fail(
-        new DocumentsNotFoundError({
-          resourceId: parseRunId,
-          resourceType: "document_parse_run",
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const failed = yield* repository.updateDocumentParseRunEffect({
+          organizationId,
+          parseRunId,
+          values: {
+            errorMessage,
+            failedAt,
+            status: "failed",
+            updatedAt: failedAt,
+          },
         })
-      )
-    }
 
-    yield* recordDocumentParseFailedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      context: input.context,
-      parseRun: failed,
-    })
+        if (!failed) {
+          return yield* Effect.fail(
+            new DocumentsNotFoundError({
+              resourceId: parseRunId,
+              resourceType: "document_parse_run",
+            })
+          )
+        }
 
-    return failed
+        yield* recordDocumentParseFailedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          parseRun: failed,
+        })
+
+        return failed
+      })
+    )
   })
 
   const completeParseRunEffect = Effect.fn("documents.service.completeParseRun")(function* (
@@ -151,77 +162,81 @@ export function createParseRunOperations(
 
     yield* assertParseRunCanTransitionEffect(parseRun, "completeParseRun")
 
-    const chunkRecords: DocumentChunkRecord[] = []
-    const sourceSpanRecords: DocumentSourceSpanRecord[] = []
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const chunkRecords: DocumentChunkRecord[] = []
+        const sourceSpanRecords: DocumentSourceSpanRecord[] = []
 
-    for (const chunk of chunks) {
-      const record = yield* repository.createDocumentChunkEffect({
-        contentHash: chunk.contentHash,
-        contentText: chunk.contentText,
-        createdAt: dependencies.now(),
-        documentId: parseRun.documentId,
-        documentParseRunId: parseRun.id,
-        documentVersionId: parseRun.documentVersionId,
-        chunkIndex: chunk.index,
-        id: yield* normalizeRequiredTextEffect("id", dependencies.createChunkId()),
-        organizationId,
-        tokenCount: chunk.tokenCount,
-      } satisfies CreateDocumentChunkRecordInput)
+        for (const chunk of chunks) {
+          const record = yield* repository.createDocumentChunkEffect({
+            contentHash: chunk.contentHash,
+            contentText: chunk.contentText,
+            createdAt: dependencies.now(),
+            documentId: parseRun.documentId,
+            documentParseRunId: parseRun.id,
+            documentVersionId: parseRun.documentVersionId,
+            chunkIndex: chunk.index,
+            id: yield* normalizeRequiredTextEffect("id", dependencies.createChunkId()),
+            organizationId,
+            tokenCount: chunk.tokenCount,
+          } satisfies CreateDocumentChunkRecordInput)
 
-      chunkRecords.push(record)
+          chunkRecords.push(record)
 
-      for (const sourceSpan of chunk.sourceSpans) {
-        const sourceSpanRecord = yield* repository.createDocumentSourceSpanEffect({
-          documentChunkId: record.id,
-          documentId: parseRun.documentId,
-          documentVersionId: parseRun.documentVersionId,
-          endOffset: sourceSpan.endOffset,
-          id: yield* normalizeRequiredTextEffect("id", dependencies.createSourceSpanId()),
+          for (const sourceSpan of chunk.sourceSpans) {
+            const sourceSpanRecord = yield* repository.createDocumentSourceSpanEffect({
+              documentChunkId: record.id,
+              documentId: parseRun.documentId,
+              documentVersionId: parseRun.documentVersionId,
+              endOffset: sourceSpan.endOffset,
+              id: yield* normalizeRequiredTextEffect("id", dependencies.createSourceSpanId()),
+              organizationId,
+              pageNumber: sourceSpan.pageNumber,
+              spanKind: sourceSpan.spanKind,
+              startOffset: sourceSpan.startOffset,
+            } satisfies CreateDocumentSourceSpanRecordInput)
+
+            sourceSpanRecords.push(sourceSpanRecord)
+          }
+        }
+
+        const completedAt = dependencies.now()
+        const completed = yield* repository.updateDocumentParseRunEffect({
           organizationId,
-          pageNumber: sourceSpan.pageNumber,
-          spanKind: sourceSpan.spanKind,
-          startOffset: sourceSpan.startOffset,
-        } satisfies CreateDocumentSourceSpanRecordInput)
-
-        sourceSpanRecords.push(sourceSpanRecord)
-      }
-    }
-
-    const completedAt = dependencies.now()
-    const completed = yield* repository.updateDocumentParseRunEffect({
-      organizationId,
-      parseRunId,
-      values: {
-        chunkCount: chunkRecords.length,
-        completedAt,
-        errorMessage: null,
-        failedAt: null,
-        status: "completed",
-        updatedAt: completedAt,
-      },
-    })
-
-    if (!completed) {
-      return yield* Effect.fail(
-        new DocumentsNotFoundError({
-          resourceId: parseRunId,
-          resourceType: "document_parse_run",
+          parseRunId,
+          values: {
+            chunkCount: chunkRecords.length,
+            completedAt,
+            errorMessage: null,
+            failedAt: null,
+            status: "completed",
+            updatedAt: completedAt,
+          },
         })
-      )
-    }
 
-    yield* recordDocumentParseCompletedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      context: input.context,
-      parseRun: completed,
-      sourceSpanCount: sourceSpanRecords.length,
-    })
+        if (!completed) {
+          return yield* Effect.fail(
+            new DocumentsNotFoundError({
+              resourceId: parseRunId,
+              resourceType: "document_parse_run",
+            })
+          )
+        }
 
-    return {
-      chunks: chunkRecords,
-      parseRun: completed,
-      sourceSpans: sourceSpanRecords,
-    } satisfies CompleteParseRunResult
+        yield* recordDocumentParseCompletedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          parseRun: completed,
+          sourceSpanCount: sourceSpanRecords.length,
+        })
+
+        return {
+          chunks: chunkRecords,
+          parseRun: completed,
+          sourceSpans: sourceSpanRecords,
+        } satisfies CompleteParseRunResult
+      })
+    )
   })
 
   const parseUploadedTextDocumentVersionEffect = Effect.fn(

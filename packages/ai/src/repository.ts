@@ -1,14 +1,14 @@
 import { and, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
 import { aiGeneration } from "@repo/db/schema"
+import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { AiRepositoryError } from "./errors.js"
 
 export type AiGenerationRecord = InferSelectModel<typeof aiGeneration>
 
-type AiDatabase = typeof databaseClient
+type AiDatabase = DatabaseRepositoryExecutor | DefaultDatabaseExecutor
 
 export type CreateAiGenerationRecordInput = {
   readonly correlationId?: string | null
@@ -73,7 +73,7 @@ export type AiGenerationRepository = {
   ) => Effect.Effect<AiGenerationRecord | null, AiRepositoryError>
 }
 
-function createDrizzleAiGenerationRepository(database: AiDatabase): AiGenerationRepository {
+export function createDrizzleAiGenerationRepository(database: AiDatabase): AiGenerationRepository {
   const createGenerationEffect = Effect.fn("ai.repository.createGeneration")(function* (
     input: CreateAiGenerationRecordInput
   ) {

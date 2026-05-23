@@ -114,12 +114,23 @@ external effects must not happen inside the database transaction. They should be
 driven by an outbox row written in the same transaction, then dispatched after
 commit by a worker, workflow, queue consumer, or explicit process boundary.
 
-The current reference implementation is
-`packages/evidence/src/service/transactions/`, used by
-`updateClaimSupportStatusEffect`. It updates the evidence claim and records
-`evidence.claim.support_status.updated` in one transaction on the default
-DB-backed path. Its integration tests prove both the commit case and rollback
-when required audit recording fails.
+The current reference implementations are:
+
+- `packages/evidence/src/service/transactions/`, used by
+  `updateClaimSupportStatusEffect`. It updates the evidence claim and records
+  `evidence.claim.support_status.updated` in one transaction on the default
+  DB-backed path.
+- `packages/documents/src/service/transactions/`, used by parse-run start,
+  completion, and failure transitions. It updates document parse state, writes
+  chunks/source spans when completing a parse, and records required parse audit
+  events in one transaction on the default DB-backed path.
+- `packages/ai/src/service/transactions/`, used by generation start,
+  completion, and failure transitions. It creates or updates the
+  `ai_generations` ledger row and records the required generation audit event in
+  one transaction on the default DB-backed path.
+
+Their integration tests prove both the commit case and rollback when required
+audit recording fails.
 
 The standard transaction boundary should:
 
@@ -134,6 +145,9 @@ The standard transaction boundary should:
   fail;
 - expose tests proving downstream fan-out is not dispatched when the
   transaction rolls back once outbox/fan-out exists.
+
+Use `docs/harness/transactional-lifecycle-process.md` as the step-by-step
+process for applying this standard to another package.
 
 Long-running workflows should be modeled as multiple small transactions rather
 than one large transaction. For example:
@@ -224,6 +238,9 @@ package service:
 The documents API adapter starts a parse run before parser execution and calls
 `failParseRunEffect` when parser execution fails. That keeps the audit timeline
 and durable parse-run state aligned even when parsing rejects expected input.
+Parse-run start, completion, and failure use the package-local transaction
+runner on the default DB-backed path, so required parse audit failures roll
+back the matching parse-run status changes and chunk/source-span writes.
 
 `packages/agents` records delegated-work ledger events directly from the
 package service:
@@ -243,12 +260,22 @@ These audit writes are required. A failed audit write returns an
 `AgentsAuditRecordError` after the authoritative ledger write has succeeded,
 matching the current non-transactional audit limitation described above.
 
-`packages/evidence` is the reference for transaction-aware audit writes.
+`packages/evidence` is the first reference for transaction-aware audit writes.
 `updateClaimSupportStatusEffect` runs claim read, support-status update, and
 `evidence.claim.support_status.updated` in one short transaction on the default
 DB-backed path. The custom repository/audit path remains direct for explicit
 test adapters. Its DB-backed integration test proves the support-status update
 rolls back when required audit recording fails.
+
+`packages/documents` applies the same transaction runner shape to parse-run
+state transitions. Parser execution, storage reads, and AI calls stay outside
+the transaction; only parse-run row changes, chunk/source-span writes, and
+required audit events are grouped together.
+
+`packages/ai` applies the transaction runner shape to generation lifecycle
+state transitions. Model provider calls and output validation stay outside the
+transaction; only `ai_generations` row changes and required audit events are
+grouped together.
 
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages

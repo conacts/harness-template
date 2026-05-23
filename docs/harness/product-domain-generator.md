@@ -171,10 +171,27 @@ include checklist rails that ask:
 - Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
   in database transactions.
 
+The package should add transaction code only after a concrete lifecycle
+transition exists. The deciding question is: is there one authoritative product
+state transition where the durable row changes, required audit event, and future
+outbox row must commit or roll back together? If yes, the owning package service
+gets `service/transactions/`; if no, keep fail-loud audit in the normal service
+flow and document the tradeoff.
+
 When a domain becomes DB-backed, its Drizzle repository should accept
 transaction-capable executors and include a guard test proving it can be
 constructed inside `runDatabaseTransactionEffect`. Repository modules still stay
 boring and must not own transaction runners.
+
+Transaction-aware domains should include DB-backed tests proving:
+
+- success commits product rows and required audit together;
+- required audit failure rolls back the matching product rows;
+- provider, parser, AI, queue, workflow, email, Stripe, and webhook calls do not
+  run inside the transaction.
+
+Use `docs/harness/transactional-lifecycle-process.md` when upgrading generated
+rails into a real transaction-aware package.
 
 ## Capabilities
 
@@ -249,6 +266,11 @@ Instead, generate `docs/products/<domain>/database.md` for data-model notes and
 - Generate and review a Drizzle migration.
 - Replace starter repository behavior with a DB-backed repository.
 - Add repository integration tests.
+- Decide which lifecycle transitions remain fail-loud/non-atomic.
+- Add `service/transactions/` only for all-or-nothing product state
+  transitions.
+- Add rollback tests for required audit failures on transactional transitions.
+- Add boundary tests proving external/provider work stays outside transactions.
 - Update journeys to verify the durable side effect.
 ```
 

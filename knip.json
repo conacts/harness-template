@@ -51,7 +51,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/ai": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/agents": {

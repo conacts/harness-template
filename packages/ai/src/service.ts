@@ -31,6 +31,7 @@ import type {
 import { createFakeAiProvider } from "./providers/fake.js"
 import type { AiGenerationRecord, AiGenerationRepository } from "./repository.js"
 import { createDefaultAiGenerationRepositoryEffect } from "./repository.js"
+import { createAiLifecycleTransactionRunner } from "./service/transactions/index.js"
 
 export type AiHealth = {
   readonly defaultMode: AiOperationMode
@@ -125,6 +126,11 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
         }),
     })
   })
+  const runLifecycleTransactionEffect = createAiLifecycleTransactionRunner({
+    auditService,
+    resolveRepositoryEffect,
+    useDefaultTransaction: !getRepository && !options.audit,
+  })
   const resolveProviderEffect = Effect.fn("ai.service.resolveProvider")(function* () {
     if (options.provider) {
       return options.provider
@@ -175,7 +181,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       AiProviderGenerateTextResult
     >({
       auditContext: input,
-      auditService,
       createCompletionEffect: (providerResult) =>
         Effect.succeed({
           createResult: (generation) =>
@@ -197,6 +202,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       operationKind: "generate_text",
       provider,
       repository,
+      runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateTextEffect({
           generationId: generation.id,
@@ -225,7 +231,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       AiProviderGenerateObjectResult
     >({
       auditContext: input,
-      auditService,
       createCompletionEffect: (providerResult) => {
         const parsed = input.schema.safeParse(providerResult.value)
 
@@ -259,6 +264,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       operationKind: "generate_object",
       provider,
       repository,
+      runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateObjectEffect({
           generationId: generation.id,

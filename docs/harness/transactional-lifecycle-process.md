@@ -1,0 +1,301 @@
+# Transactional Lifecycle Process
+
+Use this process when a package owns durable product state and a lifecycle
+transition might need all-or-nothing audit. The goal is not to make every
+service transactional. The goal is to make the transitions that matter
+mechanically obvious, testable, and safe.
+
+The reference implementations are:
+
+- `packages/evidence/src/service/transactions/` for a small single-row support
+  status transition.
+- `packages/documents/src/service/transactions/` for parse-run start,
+  completion, and failure transitions that coordinate parse state, chunks,
+  source spans, and required audit events.
+- `packages/ai/src/service/transactions/` for generation start, completion,
+  and failure transitions that coordinate the AI generation ledger and required
+  audit events.
+
+## Non-Negotiable Rules
+
+Keep these rules intact before applying this structure to another package:
+
+1. Do not add blanket transactions.
+
+   Add `service/transactions/` only when a package has a concrete lifecycle
+   transition where product rows and required audit must commit or roll back
+   together.
+
+2. Model one transition per transaction.
+
+   A transaction can write multiple rows, but it must represent one
+   authoritative product state transition. Split functions that mutate multiple
+   unrelated lifecycles.
+
+3. Keep repositories boring.
+
+   Repositories accept executors. They do not open transactions, import
+   transaction runners, emit audit, call providers, or decide lifecycle policy.
+
+4. Keep external work outside.
+
+   Never hold a database transaction open across AI calls, storage bytes,
+   parser execution, Stripe, email, queues, workflow starts, webhook calls, or
+   provider SDK calls.
+
+5. Let audit follow ownership.
+
+   The package that owns the product lifecycle transition owns the required
+   audit write. Audit does not decide where the transaction lives.
+
+6. Use database mode for the default path and direct mode for injected tests.
+
+   Default DB-backed services use the database runner. Custom repositories or
+   custom audit services use the direct runner.
+
+7. Document non-atomic choices.
+
+   If a lifecycle remains fail-loud/non-atomic, the package doc must say so and
+   explain why the row without audit is acceptable for now.
+
+8. Test rollback before expanding.
+
+   Add DB-backed tests for success and audit-failure rollback before migrating
+   the next lifecycle transition.
+
+9. Protect import boundaries.
+
+   Transaction runners must not import provider, parser, storage, AI runtime,
+   queue, workflow, email, Stripe, or webhook code.
+
+10. Prefer small transaction phases.
+
+    Long workflows should become multiple short transactions with external work
+    between them.
+
+## The Deciding Question
+
+Ask one question before adding transaction code:
+
+> Which package owns the single product state transition being made
+> authoritative?
+
+Put the transaction runner in that package under `src/service/transactions/`.
+Audit, outbox, and ledger writes follow the owning transition. They do not
+decide ownership.
+
+If a function edits multiple unrelated lifecycles, split it. A transaction can
+coordinate multiple row writes, but it should still represent one product state
+transition.
+
+## What Belongs In The Transaction
+
+A transaction runner should contain only database writes needed for the one
+authoritative lifecycle transition:
+
+- product row inserts or updates;
+- required audit event inserts;
+- ledger rows owned by the same transition;
+- future outbox rows for post-commit fan-out.
+
+It must not contain external work:
+
+- provider SDK calls;
+- storage reads or writes;
+- parser execution;
+- AI generation;
+- queue publishing;
+- workflow starts;
+- email delivery;
+- Stripe calls;
+- webhooks.
+
+Do external work before or after the transaction. If post-commit fan-out must
+be reliable, write an outbox row inside the transaction and dispatch it after
+commit.
+
+## Package Shape
+
+Add this folder only when a real transaction-aware transition exists:
+
+```text
+packages/<owner>/src/service/transactions/
+  database.ts
+  direct.ts
+  factory.ts
+  types.ts
+  index.ts
+```
+
+`database.ts` creates package repositories and required audit services from the
+same transaction executor.
+
+`direct.ts` keeps memory repositories, custom repositories, and test audit
+services simple. It does not open a database transaction.
+
+`factory.ts` chooses database mode for the default DB-backed path and direct
+mode for injected repositories or audit services.
+
+`types.ts` exports one runner type such as:
+
+```ts
+export type Run<Package>LifecycleTransactionEffect = <A, E>(
+  run: (dependencies: {
+    readonly auditService: AuditService
+    readonly repository: PackageRepository
+  }) => Effect.Effect<A, E>
+) => Effect.Effect<A, E | PackageRepositoryError>
+```
+
+The package service dependencies should receive the runner:
+
+```ts
+type PackageServiceDependencies = {
+  readonly resolveRepositoryEffect: () => Effect.Effect<PackageRepository, PackageRepositoryError>
+  readonly runLifecycleTransactionEffect: RunPackageLifecycleTransactionEffect
+}
+```
+
+Repositories stay boring. They accept transaction-capable executors, but they
+do not import or open transaction runners.
+
+## Migration Sequence
+
+Use this order when upgrading an existing package:
+
+1. Map lifecycle transitions.
+
+   List the service methods that mutate durable state. For each method, name
+   the one product state transition it represents.
+
+2. Classify each transition.
+
+   Mark each transition as:
+
+   - `transactional`: product rows and required audit must commit or roll back
+     together;
+   - `fail-loud/non-atomic`: audit failure fails the service call, but a
+     persisted row without audit is acceptable for now;
+   - `external-work-only`: no DB transaction belongs here.
+
+3. Make the repository executor-compatible.
+
+   The Drizzle repository should accept the default database executor and the
+   transaction executor. Add a guard test like:
+
+   ```ts
+   runDatabaseTransactionEffect((transaction) =>
+     Effect.sync(() => createDrizzlePackageRepository(transaction))
+   )
+   ```
+
+4. Add `service/transactions/`.
+
+   Mirror the evidence/documents runner shape. The DB runner should construct
+   every repository and required audit service from the same transaction
+   executor.
+
+5. Inject the runner into service dependencies.
+
+   Default DB-backed services use the database runner. Custom repositories or
+   custom audit services use the direct runner.
+
+6. Move one lifecycle transition at a time.
+
+   Keep validation and external work outside the transaction. Put only the row
+   changes and required audit write inside the runner callback.
+
+7. Add rollback tests before continuing.
+
+   Do not migrate the next transition until success and rollback behavior is
+   covered for the current one.
+
+8. Document the decisions.
+
+   Update the package doc with which transitions are transactional, which remain
+   fail-loud/non-atomic, and which external work is explicitly excluded.
+
+## Test Matrix
+
+For every transaction-aware lifecycle transition, add DB-backed integration
+tests that prove:
+
+- success commits product rows and required audit together;
+- required audit failure rolls back the product rows;
+- downstream fan-out does not run when the transaction rolls back, once fan-out
+  exists;
+- external/provider work is not imported or executed inside the transaction.
+
+For transitions that remain fail-loud/non-atomic, add or keep tests proving:
+
+- audit success is recorded on the normal path;
+- audit failure fails the service call;
+- any accepted non-atomic behavior is documented in the package doc.
+
+Fast service unit tests should keep using memory repositories and package-local
+testing helpers. DB-backed rollback behavior belongs in `*.int.test.ts`.
+
+## Review Checklist
+
+Before committing a transaction migration, check:
+
+- The transaction runner lives in `packages/<owner>/src/service/transactions/`.
+- No repository imports `runDatabaseTransactionEffect`.
+- No transaction runner imports provider, storage, parser, AI, queue, workflow,
+  email, Stripe, or webhook code.
+- The service dependency object receives `runLifecycleTransactionEffect`.
+- Custom repository/audit injection still works through the direct runner.
+- DB-backed tests prove commit and rollback.
+- Package docs name transactional and non-atomic transitions.
+- `pnpm architecture:check` passes.
+
+## Example: Documents
+
+Documents parse work is intentionally split into small transitions:
+
+```text
+transaction 1: create running parse run -> audit document.parse.started
+external work: storage read, parser execution, AI extraction if used
+transaction 2a: insert chunks/source spans -> mark completed -> audit document.parse.completed
+transaction 2b: mark failed -> audit document.parse.failed
+```
+
+`createDocumentEffect`, `createDocumentVersionEffect`, and
+`createUploadDocumentVersionEffect` remain fail-loud/non-atomic. They can move
+behind the transaction runner later if product requirements make a persisted
+document/version without audit invalid product state.
+
+## Example: AI
+
+AI generation work is also split into short lifecycle transitions:
+
+```text
+transaction 1: create pending ai_generation -> audit ai.generation.started
+external work: model provider call and output validation
+transaction 2a: mark completed -> audit ai.generation.completed
+transaction 2b: mark failed -> audit ai.generation.failed
+```
+
+The failed transition commits the failed ledger state and failed audit event
+first, then returns the original provider or validation error to the caller.
+If the required failed audit write fails, the failed ledger state rolls back and
+the service returns the audit failure.
+
+## Commands
+
+Run focused checks first:
+
+```bash
+pnpm --filter <package> test:unit
+pnpm --filter <package> test:int
+pnpm --filter <package> typecheck
+pnpm --filter <package> build
+pnpm architecture:check
+```
+
+When the package is consumed by API adapters, also run:
+
+```bash
+pnpm --filter @repo/api typecheck
+pnpm --filter @repo/api build
+```
