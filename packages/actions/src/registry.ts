@@ -8,6 +8,10 @@ import {
   actionKinds,
   actionSurfaces,
   actionVisibilities,
+  type ActionSurface,
+  type ActionSurfaceReference,
+  type ActionToolLink,
+  type ActionToolSurfaceReference,
 } from "./vocabulary.js"
 
 export const actionIdPattern =
@@ -22,6 +26,10 @@ const actionJourneyIdPattern = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/
 const actionMetadataSegmentPattern = /^[a-z][a-z0-9]*(?:[-_:][a-z0-9]+)*$/
 
 const actionToolNamePattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
+const actionOperationIdPattern = /^[A-Za-z][A-Za-z0-9_]*$/
+
+const actionSdkMethodPattern = /^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/
 
 const actionAuditOutcomeSet = new Set<string>(actionAuditOutcomes)
 
@@ -142,22 +150,17 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
 
   yield* validateAuditPolicyEffect(action)
 
+  const normalizedSurfaceTypes: string[] = []
+
+  for (const surface of action.surfaces) {
+    normalizedSurfaceTypes.push(yield* validateActionSurfaceEffect(action.id, surface))
+  }
+
   yield* validateUniqueValuesEffect({
     actionId: action.id,
     label: "Action surfaces",
-    values: action.surfaces,
+    values: normalizedSurfaceTypes,
   })
-
-  for (const surface of action.surfaces) {
-    if (!actionSurfaceSet.has(surface)) {
-      return yield* Effect.fail(
-        new ActionDefinitionError({
-          actionId: action.id,
-          reason: `Action surface ${surface} is invalid.`,
-        })
-      )
-    }
-  }
 
   yield* validateToolLinkEffect(action)
 
@@ -224,9 +227,10 @@ const validateAuditPolicyEffect = Effect.fn("actions.registry.validateAuditPolic
 const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(function* (
   action: ActionDefinition
 ) {
-  const hasToolSurface = action.surfaces.includes("tool")
+  const toolSurface = getStructuredToolSurface(action.surfaces)
+  const hasToolSurface = action.surfaces.some((surface) => getActionSurfaceType(surface) === "tool")
 
-  if (hasToolSurface && action.tool === undefined) {
+  if (hasToolSurface && action.tool === undefined && toolSurface === undefined) {
     return yield* Effect.fail(
       new ActionDefinitionError({
         actionId: action.id,
@@ -244,28 +248,215 @@ const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(fu
     )
   }
 
-  if (action.tool === undefined) {
-    return
-  }
-
-  if (!actionIdPattern.test(action.tool.id)) {
+  if (
+    toolSurface !== undefined &&
+    action.tool !== undefined &&
+    !isSameToolLink(toolSurface, action.tool)
+  ) {
     return yield* Effect.fail(
       new ActionDefinitionError({
         actionId: action.id,
-        reason: `Tool id ${action.tool.id} is invalid.`,
+        reason: "Structured tool surface metadata must match the action tool reference.",
       })
     )
   }
 
-  if (!actionToolNamePattern.test(action.tool.toolName)) {
+  const tool = action.tool ?? toolSurface
+
+  if (tool === undefined) {
+    return
+  }
+
+  if (!actionIdPattern.test(tool.id)) {
     return yield* Effect.fail(
       new ActionDefinitionError({
         actionId: action.id,
-        reason: `Tool name ${action.tool.toolName} is invalid.`,
+        reason: `Tool id ${tool.id} is invalid.`,
+      })
+    )
+  }
+
+  if (!actionToolNamePattern.test(tool.toolName)) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: action.id,
+        reason: `Tool name ${tool.toolName} is invalid.`,
       })
     )
   }
 })
+
+const validateActionSurfaceEffect = Effect.fn("actions.registry.validateActionSurface")(function* (
+  actionId: string,
+  surface: ActionSurfaceReference
+) {
+  const surfaceType = getActionSurfaceType(surface)
+
+  if (!actionSurfaceSet.has(surfaceType)) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId,
+        reason: `Action surface ${surfaceType} is invalid.`,
+      })
+    )
+  }
+
+  if (typeof surface === "string") {
+    return surface
+  }
+
+  yield* validateStructuredActionSurfaceEffect(actionId, surface)
+
+  return surfaceType
+})
+
+const validateStructuredActionSurfaceEffect = Effect.fn(
+  "actions.registry.validateStructuredActionSurface"
+)(function* (actionId: string, surface: Exclude<ActionSurfaceReference, ActionSurface>) {
+  switch (surface.type) {
+    case "api":
+      return yield* validatePatternSurfaceValueEffect({
+        actionId,
+        label: "API operation id",
+        pattern: actionOperationIdPattern,
+        value: surface.operationId,
+      })
+
+    case "cli":
+      return yield* validateNonEmptySurfaceValueEffect({
+        actionId,
+        label: "CLI command",
+        value: surface.command,
+      })
+
+    case "sdk":
+      return yield* validatePatternSurfaceValueEffect({
+        actionId,
+        label: "SDK method",
+        pattern: actionSdkMethodPattern,
+        value: surface.method,
+      })
+
+    case "harness":
+      return yield* validateNonEmptySurfaceValueEffect({
+        actionId,
+        label: "Harness command",
+        value: surface.command,
+      })
+
+    case "tool":
+      return yield* validateToolReferenceEffect(actionId, surface)
+
+    case "workflow":
+      return yield* validatePatternSurfaceValueEffect({
+        actionId,
+        label: "Workflow id",
+        pattern: actionJourneyIdPattern,
+        value: surface.workflowId,
+      })
+
+    case "cron":
+      return yield* validatePatternSurfaceValueEffect({
+        actionId,
+        label: "Cron job id",
+        pattern: actionJourneyIdPattern,
+        value: surface.jobId,
+      })
+  }
+
+  return assertUnhandledStructuredSurface(surface)
+})
+
+const validateNonEmptySurfaceValueEffect = Effect.fn(
+  "actions.registry.validateNonEmptySurfaceValue"
+)(function* (input: {
+  readonly actionId: string
+  readonly label: string
+  readonly value: unknown
+}) {
+  if (typeof input.value !== "string" || input.value.trim().length === 0) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId: input.actionId,
+        reason: `${input.label} must be a non-empty string.`,
+      })
+    )
+  }
+})
+
+const validatePatternSurfaceValueEffect = Effect.fn("actions.registry.validatePatternSurfaceValue")(
+  function* (input: {
+    readonly actionId: string
+    readonly label: string
+    readonly pattern: RegExp
+    readonly value: unknown
+  }) {
+    if (typeof input.value !== "string" || !input.pattern.test(input.value)) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId: input.actionId,
+          reason: `${input.label} ${String(input.value)} is invalid.`,
+        })
+      )
+    }
+  }
+)
+
+const validateToolReferenceEffect = Effect.fn("actions.registry.validateToolReference")(function* (
+  actionId: string,
+  tool: ActionToolLink
+) {
+  yield* validatePatternSurfaceValueEffect({
+    actionId,
+    label: "Tool id",
+    pattern: actionIdPattern,
+    value: tool.id,
+  })
+  yield* validatePatternSurfaceValueEffect({
+    actionId,
+    label: "Tool name",
+    pattern: actionToolNamePattern,
+    value: tool.toolName,
+  })
+})
+
+function getActionSurfaceType(surface: unknown): string {
+  if (typeof surface === "string") {
+    return surface
+  }
+
+  if (hasStringTypeProperty(surface)) {
+    return surface.type
+  }
+
+  return String(surface)
+}
+
+function hasStringTypeProperty(value: unknown): value is { readonly type: string } {
+  return (
+    typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
+  )
+}
+
+function getStructuredToolSurface(
+  surfaces: readonly ActionSurfaceReference[]
+): ActionToolSurfaceReference | undefined {
+  return surfaces.find(isStructuredToolSurface)
+}
+
+function isStructuredToolSurface(
+  surface: ActionSurfaceReference
+): surface is ActionToolSurfaceReference {
+  return typeof surface !== "string" && surface.type === "tool"
+}
+
+function isSameToolLink(first: ActionToolLink, second: ActionToolLink): boolean {
+  return first.id === second.id && first.toolName === second.toolName
+}
+
+function assertUnhandledStructuredSurface(surface: never): never {
+  return surface
+}
 
 const validatePermissionRequirementEffect = Effect.fn(
   "actions.registry.validatePermissionRequirement"

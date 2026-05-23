@@ -8,6 +8,7 @@ Package status: `app-owned domain`.
 
 `packages/{{ name }}` owns {{ titleName }} domain behavior:
 
+- source-declared product actions;
 - typed service methods;
 - repository boundary;
 - package-local audit events;
@@ -30,6 +31,7 @@ The generated starter lifecycle is intentionally small:
 
 ```txt
 create {{ name }} record
+  -> declare {{ name }}.record.create as a product action
   -> emit {{ name }}.created audit event
   -> return API response
   -> journey verifies API response and audit side effect

@@ -11,6 +11,7 @@ boundaries:
 ```txt
 package service
   -> API adapter
+  -> action manifest
   -> audit vocabulary
   -> tool placeholders
   -> journey/e2e path
@@ -28,6 +29,7 @@ developer writes domain-specific code. It should create a compiling, boring,
 opinionated starter slice that teaches the repo standard:
 
 - durable behavior belongs in an owning `packages/<domain>` workspace;
+- product capabilities belong in package-local action manifests;
 - HTTP behavior belongs in a thin `packages/api/src/modules/<domain>` adapter;
 - cross-package proof belongs in `packages/journeys`;
 - product docs belong in `docs/products/<domain>`;
@@ -76,6 +78,7 @@ packages/sec1/
   package.json
   src/index.ts
   src/actors.ts
+  src/actions.ts
   src/errors.ts
   src/service.ts
   src/repository.ts
@@ -118,8 +121,9 @@ docs/products/sec1/
 
 The generated package should follow the same broad structure as the workspaces
 package: Effect-backed service, typed errors, repository boundary, package-local
-audit helpers, package-local testing records, builders, factories, memory
-repository helpers, local README, and local `AGENTS.md`.
+action manifest, package-local audit helpers, package-local testing records,
+builders, factories, memory repository helpers, local README, and local
+`AGENTS.md`.
 
 The generated API module should be adapter-only: parse input, attach auth
 context, call the package service, map typed failures, and serialize output. It
@@ -155,6 +159,19 @@ service first, API adapter second, journey proof third.
 
 The generator should create capability folders only when they contain real
 starter behavior.
+
+### Actions
+
+Product domains should get a package-local `src/actions.ts` file by default.
+The starter manifest should declare the generated create/list capabilities, use
+structured API surface references, and link the create mutation to the starter
+journey id. The generator should also wire that package manifest into the root
+`actions.manifest.ts` file and add the starter journey id to the repo action
+coverage catalog.
+
+This is source-code visibility only. The action manifest should not execute
+business logic, import routes, call repositories, or replace the package
+service.
 
 ### Audit
 
@@ -241,6 +258,9 @@ repo-local knowledge:
 
 - generated package tests must be registered with Knip for both unit and
   integration patterns;
+- generated product capabilities should be visible in
+  `packages/<domain>/src/actions.ts` and root `pnpm actions:check` from the
+  first slice;
 - durable DB work needs a checklist for schema exports, relations, cleanup
   ordering, Drizzle migration review, and `updated_at` trigger placement;
 - generated service tests should nudge developers to share one memory
@@ -288,6 +308,9 @@ The generator may safely modify these files:
 - `packages/api/src/index.ts` to export the API module;
 - `packages/api/src/errors.ts` when new API wire error codes are needed;
 - `packages/journeys/src/steps/index.ts` to export product journey steps;
+- `actions.manifest.ts` to aggregate the generated package action manifest;
+- `scripts/actions/coverage-catalog.ts` to register the generated starter
+  journey id;
 - `knip.json` to register generated package tests as entrypoints;
 - root or workspace manifests when needed for scripts or dependencies.
 
@@ -340,6 +363,7 @@ pnpm generators:check:update
 pnpm generators:check
 pnpm workspace:check
 pnpm architecture:check
+pnpm actions:check
 pnpm knip
 pnpm --filter @repo/sample-domain typecheck
 pnpm --filter @repo/sample-domain test:unit

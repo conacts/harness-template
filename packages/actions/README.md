@@ -2,17 +2,16 @@
 
 Declarative product capability manifests for the harness template.
 
-This package is the future enforcement layer between product behavior and the
-surfaces that expose it. It should make product capabilities visible before
-they become hidden API routes, CLI commands, tools, workflows, or journeys.
+This package is the enforcement layer between product behavior and the surfaces
+that expose it. It makes product capabilities visible before they become hidden
+API routes, CLI commands, tools, workflows, or journeys.
 
 ## Package Status
 
 `durable-primitive` (Durable Primitive)
 
-The first slices are intentionally small. The package currently owns the
-workspace shell, typed errors, and core vocabulary that future action definition
-and registry code will use. It does not execute product behavior yet.
+The package owns source-declared action definitions, registry validation, and
+coverage checks. It does not execute product behavior.
 
 ## Scope
 
@@ -54,14 +53,17 @@ The core vocabulary is available from `@repo/actions`:
 - `ActionKind`: `query`, `mutation`, `workflow`, or `system`
 - `ActionSurface`: `api`, `cli`, `sdk`, `harness`, `tool`, `workflow`, or
   `cron`
+- `ActionSurfaceReference`: either a shorthand `ActionSurface` string or a
+  structured surface reference with the data future coverage checks need
 - `ActionVisibility`: `public` or `internal`
 - `ActionPermissionRequirement`
 - `ActionAuditExpectation`
 - `ActionJourneyRequirement`
 - `ActionToolLink`
 
-The next real behavior should add coverage checks on top of this vocabulary and
-definition registry.
+The registry and checker also expose optional coverage-catalog contracts for
+structured surface references. The catalog layer is intentionally opt-in while
+existing manifests still use shorthand surfaces.
 
 ## Definition Registry
 
@@ -84,7 +86,11 @@ export const parseTextDocumentAction = defineAction({
   kind: "mutation",
   owner: "@repo/documents",
   requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
-  surfaces: ["api", "workflow", "harness"],
+  surfaces: [
+    { operationId: "parseTextDocumentVersion", type: "api" },
+    { type: "workflow", workflowId: "documents.parse-text" },
+    { command: "documents parse-text", type: "harness" },
+  ],
   visibility: "public",
 })
 
@@ -102,11 +108,16 @@ Current validation rules:
 - owners must be workspace package/app ids, such as `@repo/documents` or
   `apps/api`;
 - public actions must declare at least one invocation surface;
+- invocation surfaces may use the legacy string shorthand or structured
+  references such as `{ type: "api", operationId: "createDocument" }`;
+- duplicate invocation surface types are rejected even when mixed between
+  shorthand and structured references;
 - mutations must declare permission expectations;
 - mutations must declare audit expectations or explicitly opt out with a
   non-empty `auditOptOutReason`;
-- actions with the `tool` surface must declare a matching `tool` reference with
-  both a tool id and AI SDK-safe tool name.
+- actions with the `tool` surface must declare both a tool id and AI SDK-safe
+  tool name, either through a structured tool surface or a matching `tool`
+  reference.
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.
@@ -119,13 +130,43 @@ Run:
 pnpm actions:check
 ```
 
-The checker validates the source-declared action manifest shape only. It does
-not yet prove that declared API routes, CLI commands, SDK methods, harness
-commands, tools, workflows, or cron jobs exist.
+The root checker validates the source-declared action manifest shape and checks
+the structured surface references that have stable repo catalogs today.
+
+Current root coverage catalogs:
+
+- API operation ids from `packages/api-client/src/openapi.json`;
+- workspace CLI command ids;
+- journey ids for durable package journeys.
+
+Workflow, cron, SDK, harness, and tool catalogs are still opt-in until those
+surfaces have stable source-of-truth manifests.
+
+Programmatic callers can pass a partial coverage catalog to
+`checkActionManifestEffect`:
+
+```ts
+yield* checkActionManifestEffect({
+  actions,
+  coverageCatalog: {
+    apiOperationIds: ["parseTextDocumentVersion"],
+    journeyIds: ["documents.parse-text"],
+  },
+})
+```
+
+When a catalog field is provided, matching structured references must exist in
+that catalog. Omitted catalog fields and legacy shorthand surfaces are reported
+as unchecked instead of failing. This lets us migrate package manifests in small
+steps before wiring full route, CLI, SDK, tool, workflow, and journey catalogs.
 
 Package-owned declarations should live in `packages/<owner>/src/actions.ts`.
 The repo-level `actions.manifest.ts` file aggregates those package manifests for
 `pnpm actions:check`.
+
+Existing kernel package manifests should use structured surface references. The
+legacy shorthand exists for compatibility and for very early incubating packages
+only.
 
 ## Completion Bar
 
@@ -135,5 +176,6 @@ The repo-level `actions.manifest.ts` file aggregates those package manifests for
 - duplicate and malformed action declarations fail tests;
 - mutation actions must declare permissions and audit expectations or an
   explicit exemption reason;
-- the product-domain generator emits action rails;
+- the product-domain generator emits package-local action rails and root checker
+  wiring;
 - `pnpm actions:check` can run in `pnpm verify`.

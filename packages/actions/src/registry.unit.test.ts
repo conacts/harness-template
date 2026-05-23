@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { defineAction } from "./action.js"
 import { ActionDefinitionError, ActionNotFoundError } from "./errors.js"
 import { defineActionRegistry } from "./registry.js"
+import type { ActionSurfaceReference } from "./vocabulary.js"
 
 describe("defineActionRegistry", () => {
   it.effect("passes for a valid registry", () =>
@@ -36,6 +37,37 @@ describe("defineActionRegistry", () => {
 
       assert.deepStrictEqual(listedActions, [firstAction, secondAction])
       assert.deepStrictEqual(resolvedAction, secondAction)
+    })
+  )
+
+  it.effect("passes for structured surface references while preserving shorthand", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+        surfaces: [
+          {
+            operationId: "createDocument",
+            type: "api",
+          },
+          "sdk",
+          {
+            command: "documents create",
+            type: "cli",
+          },
+          {
+            id: "documents.create",
+            toolName: "documents_create",
+            type: "tool",
+          },
+        ],
+      })
+      const registry = yield* defineActionRegistry({ actions: [action] })
+
+      assert.deepStrictEqual(yield* registry.getActionEffect("documents.create"), action)
     })
   )
 
@@ -100,12 +132,36 @@ describe("defineActionRegistry", () => {
         owner: "@repo/documents",
         surfaces: ["api", "api"],
       })
+      const duplicateMixedSurfaceAction = defineAction({
+        id: "documents.export",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: [
+          "api",
+          {
+            operationId: "exportDocument",
+            type: "api",
+          },
+        ],
+      })
       const malformedSurfaces: ["api"] = ["api"]
       const invalidSurfaceAction = defineAction({
         id: "documents.list",
         kind: "query",
         owner: "@repo/documents",
         surfaces: malformedSurfaces,
+      })
+      const invalidStructuredSurfaces: ActionSurfaceReference[] = [
+        {
+          operationId: "Create Document",
+          type: "api",
+        },
+      ]
+      const invalidStructuredSurfaceAction = defineAction({
+        id: "documents.get",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: invalidStructuredSurfaces,
       })
       Reflect.set(malformedSurfaces, 0, "http")
 
@@ -115,16 +171,26 @@ describe("defineActionRegistry", () => {
       const duplicateSurfaceError = yield* Effect.flip(
         defineActionRegistry({ actions: [duplicateSurfaceAction] })
       )
+      const duplicateMixedSurfaceError = yield* Effect.flip(
+        defineActionRegistry({ actions: [duplicateMixedSurfaceAction] })
+      )
       const invalidSurfaceError = yield* Effect.flip(
         defineActionRegistry({ actions: [invalidSurfaceAction] })
+      )
+      const invalidStructuredSurfaceError = yield* Effect.flip(
+        defineActionRegistry({ actions: [invalidStructuredSurfaceAction] })
       )
 
       assert.instanceOf(emptySurfaceError, ActionDefinitionError)
       assert.strictEqual(emptySurfaceError.actionId, "documents.archive")
       assert.instanceOf(duplicateSurfaceError, ActionDefinitionError)
       assert.strictEqual(duplicateSurfaceError.actionId, "documents.create")
+      assert.instanceOf(duplicateMixedSurfaceError, ActionDefinitionError)
+      assert.strictEqual(duplicateMixedSurfaceError.actionId, "documents.export")
       assert.instanceOf(invalidSurfaceError, ActionDefinitionError)
       assert.strictEqual(invalidSurfaceError.actionId, "documents.list")
+      assert.instanceOf(invalidStructuredSurfaceError, ActionDefinitionError)
+      assert.strictEqual(invalidStructuredSurfaceError.actionId, "documents.get")
     })
   )
 
@@ -309,17 +375,40 @@ describe("defineActionRegistry", () => {
           toolName: "Documents.Parse",
         },
       })
+      const mismatchedToolAction = defineAction({
+        auditExpectations: [{ action: "document.parse.completed", outcomes: ["success"] }],
+        id: "documents.parse_upload",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+        surfaces: [
+          {
+            id: "documents.parse_upload",
+            toolName: "documents_parse_upload",
+            type: "tool",
+          },
+        ],
+        tool: {
+          id: "documents.parse_upload",
+          toolName: "documents_parse_uploaded_text",
+        },
+      })
       const missingToolError = yield* Effect.flip(
         defineActionRegistry({ actions: [missingToolAction] })
       )
       const invalidToolError = yield* Effect.flip(
         defineActionRegistry({ actions: [invalidToolAction] })
       )
+      const mismatchedToolError = yield* Effect.flip(
+        defineActionRegistry({ actions: [mismatchedToolAction] })
+      )
 
       assert.instanceOf(missingToolError, ActionDefinitionError)
       assert.strictEqual(missingToolError.actionId, "documents.parse")
       assert.instanceOf(invalidToolError, ActionDefinitionError)
       assert.strictEqual(invalidToolError.actionId, "documents.parse_text")
+      assert.instanceOf(mismatchedToolError, ActionDefinitionError)
+      assert.strictEqual(mismatchedToolError.actionId, "documents.parse_upload")
     })
   )
 })

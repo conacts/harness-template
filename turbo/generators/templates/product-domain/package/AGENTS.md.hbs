@@ -16,6 +16,7 @@ Package status: `app-owned domain`.
 ## Do
 
 - Keep durable {{ titleName }} behavior in this package.
+- Keep product capability declarations in `src/actions.ts`.
 - Keep HTTP transport in `packages/api/src/modules/{{ name }}`.
 - Keep cross-package e2e journeys in `packages/journeys`.
 - Keep package-specific audit action names and recorders in `src/audit/`.
@@ -27,6 +28,7 @@ Package status: `app-owned domain`.
 ## Do Not
 
 - Do not put {{ titleName }} business rules in API routes.
+- Do not expose new product behavior without updating `src/actions.ts`.
 - Do not add provider SDK calls directly to routes.
 - Do not make required audit writes best-effort.
 - Do not treat the starter in-memory repository as durable product storage.

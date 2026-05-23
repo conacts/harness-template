@@ -1,0 +1,22 @@
+import { defineAction, type ActionDefinition } from "@repo/actions"
+
+import { {{ camelName }}AuditActions } from "./audit/actions.js"
+
+export const {{ camelName }}ActionManifest = [
+  defineAction({
+    auditExpectations: [{ action: {{ camelName }}AuditActions.created, outcomes: ["success"] }],
+    id: "{{ name }}.record.create",
+    journeyRequirements: [{ journeyId: "{{ name }}.starter-lifecycle", mode: "api-live" }],
+    kind: "mutation",
+    owner: "@repo/{{ name }}",
+    requiredPermissions: [{ permissions: ["create"], resource: "{{ name }}" }],
+    surfaces: [{ operationId: "create{{ pascalName }}Record", type: "api" }],
+  }),
+  defineAction({
+    id: "{{ name }}.records.list",
+    kind: "query",
+    owner: "@repo/{{ name }}",
+    requiredPermissions: [{ permissions: ["read"], resource: "{{ name }}" }],
+    surfaces: [{ operationId: "list{{ pascalName }}Records", type: "api" }],
+  }),
+] satisfies readonly ActionDefinition[]

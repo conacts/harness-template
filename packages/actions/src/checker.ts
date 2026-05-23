@@ -2,14 +2,21 @@ import { Effect } from "effect"
 
 import { defineActionRegistry } from "./registry.js"
 import type { ActionDefinition } from "./action.js"
+import {
+  checkActionCoverageEffect,
+  type ActionCoverageCatalog,
+  type ActionCoverageSummary,
+} from "./coverage.js"
 
 export type CheckActionManifestInput = {
   readonly actions: readonly ActionDefinition[]
+  readonly coverageCatalog?: ActionCoverageCatalog
 }
 
 export type ActionManifestCheckReport = {
   readonly actionCount: number
   readonly actionIds: readonly string[]
+  readonly coverage?: ActionCoverageSummary
 }
 
 export const checkActionManifestEffect = Effect.fn("actions.checker.checkManifest")(function* (
@@ -17,10 +24,23 @@ export const checkActionManifestEffect = Effect.fn("actions.checker.checkManifes
 ) {
   const registry = yield* defineActionRegistry({ actions: input.actions })
   const actions = yield* registry.listActionsEffect()
-
-  return {
+  const report = {
     actionCount: actions.length,
     actionIds: actions.map((action) => action.id),
+  }
+
+  if (input.coverageCatalog === undefined) {
+    return report satisfies ActionManifestCheckReport
+  }
+
+  const coverage = yield* checkActionCoverageEffect({
+    actions,
+    catalog: input.coverageCatalog,
+  })
+
+  return {
+    ...report,
+    coverage,
   } satisfies ActionManifestCheckReport
 })
 
@@ -35,8 +55,21 @@ export function formatActionManifestCheckReport(report: ActionManifestCheckRepor
   const summary = `Action manifest check passed. ${report.actionCount} ${noun} validated.`
 
   if (report.actionIds.length === 0) {
-    return `${summary}\n`
+    return `${summary}\n${formatOptionalCoverageSummary(report.coverage)}`
   }
 
-  return `${summary}\n${report.actionIds.map((actionId) => `- ${actionId}`).join("\n")}\n`
+  return `${summary}\n${report.actionIds.map((actionId) => `- ${actionId}`).join("\n")}\n${formatOptionalCoverageSummary(report.coverage)}`
+}
+
+function formatOptionalCoverageSummary(coverage: ActionCoverageSummary | undefined): string {
+  if (coverage === undefined) {
+    return ""
+  }
+
+  return [
+    `Surface coverage: ${coverage.checkedSurfaceReferenceCount}/${coverage.surfaceReferenceCount} checked; ${coverage.uncheckedSurfaceReferenceCount} unchecked.`,
+    `Journey coverage: ${coverage.checkedJourneyRequirementCount}/${coverage.journeyRequirementCount} checked; ${coverage.uncheckedJourneyRequirementCount} unchecked.`,
+  ]
+    .join("\n")
+    .concat("\n")
 }

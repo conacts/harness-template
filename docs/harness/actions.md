@@ -36,6 +36,10 @@ Actions are declared in the package that owns the behavior. For packages, use a
 package-local `src/actions.ts` file and add that package's manifest to the root
 `actions.manifest.ts` file.
 
+`pnpm gen product-domain` creates this file for generated product domains and
+wires it into the root manifest. Hand-authored domains should follow the same
+shape.
+
 Actions should declare:
 
 - stable dotted id;
@@ -56,6 +60,32 @@ Actions should not:
 - call provider SDKs;
 - know API route implementation details beyond declared surface metadata;
 - replace product package services.
+
+Invocation surfaces may use the legacy shorthand:
+
+```ts
+surfaces: ["api"]
+```
+
+Prefer structured surface references for new capabilities because they give the
+checker concrete handles to validate later. Existing kernel package manifests
+should already use this structured shape; the shorthand is only a compatibility
+bridge for early incubating packages:
+
+```ts
+surfaces: [
+  { operationId: "createDocument", type: "api" },
+  { command: "documents create", type: "cli" },
+  { method: "documents.create", type: "sdk" },
+]
+```
+
+Journeys are not invocation surfaces. Keep executable proof in
+`journeyRequirements`:
+
+```ts
+journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }]
+```
 
 ## Tools
 
@@ -78,6 +108,13 @@ parseDocumentVersion = tool adapter for an agent or assistant
 Tool-linked actions must declare a `tool` surface and a tool reference in the
 action manifest. This keeps agent-callable behavior visible to coverage checks
 without making `packages/actions` execute tools directly.
+
+New tool-linked actions may put the tool metadata directly on the structured
+surface:
+
+```ts
+surfaces: [{ id: "documents.version.parse", toolName: "parseDocumentVersion", type: "tool" }]
+```
 
 ## Journeys
 
@@ -128,9 +165,36 @@ Run:
 pnpm actions:check
 ```
 
-The checker currently validates manifest shape. It does not yet prove that every
-declared API route, CLI command, SDK method, harness command, workflow, cron job,
-tool, or journey exists.
+The checker validates manifest shape and selected structured references. It does
+not yet prove that every declared API route, CLI command, SDK method, harness
+command, workflow, cron job, tool, or journey exists.
+
+`@repo/actions` has an opt-in coverage-catalog API for the next layer of
+enforcement. Programmatic callers can pass known API operation ids, CLI
+commands, SDK methods, harness commands, tool ids/names, workflow ids, cron job
+ids, and journey ids to `checkActionManifestEffect`. Structured references are
+checked when the corresponding catalog field exists. Legacy shorthand surfaces
+and omitted catalog fields are counted as unchecked so migration can happen
+package by package.
+
+Root `pnpm actions:check` now wires the catalogs that have stable source-of-truth
+data:
+
+- API operation ids from the generated OpenAPI snapshot;
+- workspace CLI commands;
+- journey ids for package-level durable flows.
+
+Workflow, cron, SDK, harness, and tool catalogs should be added only when those
+surfaces have equally stable manifests. Until then, their structured references
+show up as unchecked coverage rather than false precision.
+
+The desired sequence for each surface type is:
+
+1. define structured surface references;
+2. add partial coverage catalogs;
+3. migrate package manifests from shorthand to structured references;
+4. make selected catalog checks required once the backing route, CLI, SDK, tool,
+   workflow, cron, or journey catalog is stable.
 
 The expected future direction is coverage enforcement:
 

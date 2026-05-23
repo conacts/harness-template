@@ -9,7 +9,10 @@ export const workspaceActionManifest = [
     kind: "mutation",
     owner: "@repo/workspaces",
     requiredPermissions: [{ permissions: ["create"], resource: "workspace" }],
-    surfaces: ["api", "cli"],
+    surfaces: [
+      { operationId: "createWorkspace", type: "api" },
+      { command: "workspaces create", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: workspaceAuditActions.updated, outcomes: ["success"] }],
@@ -17,7 +20,10 @@ export const workspaceActionManifest = [
     kind: "mutation",
     owner: "@repo/workspaces",
     requiredPermissions: [{ permissions: ["update"], resource: "workspace" }],
-    surfaces: ["api", "cli"],
+    surfaces: [
+      { operationId: "updateWorkspace", type: "api" },
+      { command: "workspaces update", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: workspaceAuditActions.deleted, outcomes: ["success"] }],
@@ -25,6 +31,9 @@ export const workspaceActionManifest = [
     kind: "mutation",
     owner: "@repo/workspaces",
     requiredPermissions: [{ permissions: ["delete"], resource: "workspace" }],
-    surfaces: ["api", "cli"],
+    surfaces: [
+      { operationId: "deleteWorkspace", type: "api" },
+      { command: "workspaces delete", type: "cli" },
+    ],
   }),
 ] satisfies readonly ActionDefinition[]

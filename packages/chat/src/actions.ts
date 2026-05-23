@@ -9,7 +9,7 @@ export const chatActionManifest = [
     kind: "mutation",
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["create"], resource: "chat" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createChat", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: chatAuditActions.messagePosted, outcomes: ["success"] }],
@@ -17,7 +17,7 @@ export const chatActionManifest = [
     kind: "mutation",
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["create"], resource: "chat_message" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "postChatMessage", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: chatAuditActions.streamStarted, outcomes: ["success"] }],
@@ -25,7 +25,7 @@ export const chatActionManifest = [
     kind: "mutation",
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["create"], resource: "chat_stream" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "startChatStream", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: chatAuditActions.streamCompleted, outcomes: ["success"] }],
@@ -33,7 +33,7 @@ export const chatActionManifest = [
     kind: "mutation",
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["update"], resource: "chat_stream" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "completeChatStream", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: chatAuditActions.streamFailed, outcomes: ["failure"] }],
@@ -41,6 +41,6 @@ export const chatActionManifest = [
     kind: "mutation",
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["update"], resource: "chat_stream" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "failChatStream", type: "api" }],
   }),
 ] satisfies readonly ActionDefinition[]

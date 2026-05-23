@@ -9,7 +9,7 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["create"], resource: "agent_profile" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createAgentProfile", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runStarted, outcomes: ["success"] }],
@@ -17,7 +17,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["create"], resource: "agent_run" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "startAgentRun", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.run" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runStepRecorded, outcomes: ["success"] }],
@@ -25,7 +28,7 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "recordAgentStep", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.toolInvoked, outcomes: ["success"] }],
@@ -33,7 +36,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["invoke"], resource: "agent_tool" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "recordAgentToolInvocation", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.tool_invocation" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.approvalRequested, outcomes: ["success"] }],
@@ -41,7 +47,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["create"], resource: "agent_approval" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "requestAgentApproval", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.approval" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.approvalResolved, outcomes: ["success"] }],
@@ -49,7 +58,7 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_approval" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "resolveAgentApproval", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.artifactRecorded, outcomes: ["success"] }],
@@ -57,7 +66,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["create"], resource: "agent_artifact" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "recordAgentArtifact", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.artifact" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runCompleted, outcomes: ["success"] }],
@@ -65,7 +77,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "completeAgentRun", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.complete" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runFailed, outcomes: ["failure"] }],
@@ -73,7 +88,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: ["api", "workflow"],
+    surfaces: [
+      { operationId: "failAgentRun", type: "api" },
+      { type: "workflow", workflowId: "agents.workflow_agent.fail" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runCanceled, outcomes: ["success"] }],
@@ -81,6 +99,6 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "cancelAgentRun", type: "api" }],
   }),
 ] satisfies readonly ActionDefinition[]

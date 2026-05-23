@@ -5,7 +5,7 @@ import type {
   ActionKind,
   ActionOwner,
   ActionPermissionRequirement,
-  ActionSurface,
+  ActionSurfaceReference,
   ActionToolLink,
   ActionVisibility,
 } from "./vocabulary.js"
@@ -19,7 +19,7 @@ export type ActionDefinition = {
   readonly kind: ActionKind
   readonly owner: ActionOwner
   readonly requiredPermissions: readonly ActionPermissionRequirement[]
-  readonly surfaces: readonly ActionSurface[]
+  readonly surfaces: readonly ActionSurfaceReference[]
   readonly tool?: ActionToolLink
   readonly visibility: ActionVisibility
 }
@@ -33,7 +33,7 @@ export type DefineActionInput = {
   readonly kind: ActionKind
   readonly owner: ActionOwner
   readonly requiredPermissions?: readonly ActionPermissionRequirement[]
-  readonly surfaces?: readonly ActionSurface[]
+  readonly surfaces?: readonly ActionSurfaceReference[]
   readonly tool?: ActionToolLink
   readonly visibility?: ActionVisibility
 }

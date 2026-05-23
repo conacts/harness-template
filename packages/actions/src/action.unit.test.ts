@@ -52,7 +52,20 @@ describe("defineAction", () => {
             resource: "organization",
           },
         ],
-        surfaces: ["api", "harness", "workflow"],
+        surfaces: [
+          {
+            operationId: "parseTextDocumentVersion",
+            type: "api",
+          },
+          {
+            command: "documents parse-text",
+            type: "harness",
+          },
+          {
+            type: "workflow",
+            workflowId: "documents.parse-text",
+          },
+        ],
         visibility: "public",
       })
 
@@ -80,7 +93,20 @@ describe("defineAction", () => {
             resource: "organization",
           },
         ],
-        surfaces: ["api", "harness", "workflow"],
+        surfaces: [
+          {
+            operationId: "parseTextDocumentVersion",
+            type: "api",
+          },
+          {
+            command: "documents parse-text",
+            type: "harness",
+          },
+          {
+            type: "workflow",
+            workflowId: "documents.parse-text",
+          },
+        ],
         visibility: "public",
       })
     })

@@ -83,6 +83,11 @@ export function registerProductDomainGenerator(plop: GeneratorRegistry): void {
       },
       {
         type: "add",
+        path: "packages/{{ name }}/src/actions.ts",
+        templateFile: "templates/product-domain/package/src/actions.ts.hbs",
+      },
+      {
+        type: "add",
         path: "packages/{{ name }}/src/audit/actions.ts",
         templateFile: "templates/product-domain/package/src/audit/actions.ts.hbs",
       },
@@ -325,6 +330,27 @@ export function registerProductDomainGenerator(plop: GeneratorRegistry): void {
         path: "packages/journeys/src/steps/index.ts",
         pattern: /$/,
         template: 'export * from "./{{ name }}.js"\n',
+      },
+      {
+        type: "modify",
+        path: "actions.manifest.ts",
+        pattern: /\/\/ Generator insertion point: action manifest imports\./,
+        template:
+          'import { {{ camelName }}ActionManifest } from "./packages/{{ name }}/src/actions.js"\n// Generator insertion point: action manifest imports.',
+      },
+      {
+        type: "modify",
+        path: "actions.manifest.ts",
+        pattern: /  \/\/ Generator insertion point: action manifest entries\./,
+        template:
+          "  ...{{ camelName }}ActionManifest,\n  // Generator insertion point: action manifest entries.",
+      },
+      {
+        type: "modify",
+        path: "scripts/actions/coverage-catalog.ts",
+        pattern: /  \/\/ Generator insertion point: action journey ids\./,
+        template:
+          '  "{{ name }}.starter-lifecycle",\n  // Generator insertion point: action journey ids.',
       },
     ],
   })

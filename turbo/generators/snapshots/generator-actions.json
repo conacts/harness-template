@@ -369,6 +369,12 @@
         {
           "kind": "object",
           "type": "add",
+          "path": "packages/{{ name }}/src/actions.ts",
+          "templateFile": "templates/product-domain/package/src/actions.ts.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
           "path": "packages/{{ name }}/src/audit/actions.ts",
           "templateFile": "templates/product-domain/package/src/audit/actions.ts.hbs"
         },
@@ -630,6 +636,27 @@
           "path": "packages/journeys/src/steps/index.ts",
           "template": "export * from \"./{{ name }}.js\"\n",
           "pattern": "/$/"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "actions.manifest.ts",
+          "template": "import { {{ camelName }}ActionManifest } from \"./packages/{{ name }}/src/actions.js\"\n// Generator insertion point: action manifest imports.",
+          "pattern": "/\\/\\/ Generator insertion point: action manifest imports\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "actions.manifest.ts",
+          "template": "  ...{{ camelName }}ActionManifest,\n  // Generator insertion point: action manifest entries.",
+          "pattern": "/  \\/\\/ Generator insertion point: action manifest entries\\./"
+        },
+        {
+          "kind": "object",
+          "type": "modify",
+          "path": "scripts/actions/coverage-catalog.ts",
+          "template": "  \"{{ name }}.starter-lifecycle\",\n  // Generator insertion point: action journey ids.",
+          "pattern": "/  \\/\\/ Generator insertion point: action journey ids\\./"
         }
       ]
     },

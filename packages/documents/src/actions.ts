@@ -9,7 +9,7 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createDocument", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -17,7 +17,7 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createTextDocumentVersion", type: "api" }],
   }),
   defineAction({
     auditOptOutReason:
@@ -26,7 +26,7 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "reserveTextDocumentUpload", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -35,7 +35,7 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createUploadedTextDocumentVersion", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -43,7 +43,7 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "finalizeUploadedTextDocumentVersion", type: "api" }],
   }),
   defineAction({
     auditExpectations: [
@@ -55,7 +55,7 @@ export const documentActionManifest = [
     kind: "workflow",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["parse"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "parseTextDocumentVersion", type: "api" }],
   }),
   defineAction({
     auditExpectations: [
@@ -68,13 +68,13 @@ export const documentActionManifest = [
     kind: "workflow",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["parse"], resource: "document_version" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "parseUploadedTextDocumentVersion", type: "api" }],
   }),
   defineAction({
     id: "documents.chunks.list",
     kind: "query",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["read"], resource: "document_chunk" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "listDocumentVersionChunks", type: "api" }],
   }),
 ] satisfies readonly ActionDefinition[]

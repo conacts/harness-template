@@ -9,7 +9,7 @@ export const evidenceActionManifest = [
     kind: "mutation",
     owner: "@repo/evidence",
     requiredPermissions: [{ permissions: ["create"], resource: "evidence_claim" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "createEvidenceClaim", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: evidenceAuditActions.citationAttached, outcomes: ["success"] }],
@@ -17,7 +17,7 @@ export const evidenceActionManifest = [
     kind: "mutation",
     owner: "@repo/evidence",
     requiredPermissions: [{ permissions: ["create"], resource: "evidence_citation" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "attachEvidenceCitation", type: "api" }],
   }),
   defineAction({
     auditExpectations: [
@@ -27,6 +27,6 @@ export const evidenceActionManifest = [
     kind: "mutation",
     owner: "@repo/evidence",
     requiredPermissions: [{ permissions: ["update"], resource: "evidence_claim" }],
-    surfaces: ["api"],
+    surfaces: [{ operationId: "updateEvidenceSupportStatus", type: "api" }],
   }),
 ] satisfies readonly ActionDefinition[]

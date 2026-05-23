@@ -4,8 +4,8 @@
 
 Package status: `app-owned domain`.
 
-This package owns the typed service, repository boundary, audit vocabulary, and
-testing helpers for {{ titleName }} behavior. The API module in
+This package owns the typed service, repository boundary, action manifest, audit
+vocabulary, and testing helpers for {{ titleName }} behavior. The API module in
 `packages/api/src/modules/{{ name }}` should stay a thin HTTP adapter around
 this package.
 
@@ -24,6 +24,7 @@ This package should own:
 
 - {{ titleName }} service methods;
 - typed {{ titleName }} errors;
+- product capability declarations in `src/actions.ts`;
 - repository interfaces and provider layers;
 - package-local audit actions;
 - package-local testing builders, factories, memory repository, and fixtures;
@@ -48,6 +49,7 @@ The starter slice is deliberately narrow:
 
 ```txt
 create {{ name }} record
+  -> declare {{ name }}.record.create in the action manifest
   -> emit {{ name }}.created audit event
   -> expose API response
   -> verify audit side effect in a journey

@@ -3,10 +3,14 @@ import {
   checkActionManifest,
   formatActionManifestCheckReport,
 } from "../packages/actions/src/checker.js"
+import { createRepositoryActionCoverageCatalog } from "./actions/coverage-catalog.js"
 
 async function main(): Promise<void> {
   try {
-    const report = await checkActionManifest({ actions: actionManifest })
+    const report = await checkActionManifest({
+      actions: actionManifest,
+      coverageCatalog: createRepositoryActionCoverageCatalog(),
+    })
 
     process.stdout.write(formatActionManifestCheckReport(report))
     process.exitCode = 0

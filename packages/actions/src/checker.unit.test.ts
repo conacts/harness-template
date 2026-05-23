@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { defineAction } from "./action.js"
-import { ActionDefinitionError } from "./errors.js"
+import { ActionCoverageError, ActionDefinitionError } from "./errors.js"
 import { checkActionManifestEffect, formatActionManifestCheckReport } from "./checker.js"
 
 describe("action manifest checker", () => {
@@ -58,6 +58,65 @@ describe("action manifest checker", () => {
     })
   )
 
+  it.effect("checks optional coverage catalogs after manifest validation", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+        surfaces: [{ operationId: "createDocument", type: "api" }],
+      })
+      const report = yield* checkActionManifestEffect({
+        actions: [action],
+        coverageCatalog: {
+          apiOperationIds: ["createDocument"],
+          journeyIds: ["documents.uploaded-text"],
+        },
+      })
+
+      assert.deepStrictEqual(report, {
+        actionCount: 1,
+        actionIds: ["documents.create"],
+        coverage: {
+          checkedJourneyRequirementCount: 1,
+          checkedSurfaceReferenceCount: 1,
+          journeyRequirementCount: 1,
+          surfaceReferenceCount: 1,
+          uncheckedJourneyRequirementCount: 0,
+          uncheckedSurfaceReferenceCount: 0,
+        },
+      })
+    })
+  )
+
+  it.effect("returns typed coverage failures when a catalog is provided", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["write"], resource: "organization" }],
+        surfaces: [{ operationId: "createDocument", type: "api" }],
+      })
+      const error = yield* Effect.flip(
+        checkActionManifestEffect({
+          actions: [action],
+          coverageCatalog: {
+            apiOperationIds: ["createWorkspace"],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionCoverageError)
+      assert.strictEqual(error.actionId, "documents.create")
+      assert.strictEqual(error.reference, "createDocument")
+    })
+  )
+
   it.effect("formats empty and non-empty reports", () =>
     Effect.sync(() => {
       assert.strictEqual(
@@ -73,6 +132,27 @@ describe("action manifest checker", () => {
           actionIds: ["documents.create", "documents.parse"],
         }),
         "Action manifest check passed. 2 actions validated.\n- documents.create\n- documents.parse\n"
+      )
+      assert.strictEqual(
+        formatActionManifestCheckReport({
+          actionCount: 1,
+          actionIds: ["documents.create"],
+          coverage: {
+            checkedJourneyRequirementCount: 1,
+            checkedSurfaceReferenceCount: 1,
+            journeyRequirementCount: 1,
+            surfaceReferenceCount: 2,
+            uncheckedJourneyRequirementCount: 0,
+            uncheckedSurfaceReferenceCount: 1,
+          },
+        }),
+        [
+          "Action manifest check passed. 1 action validated.",
+          "- documents.create",
+          "Surface coverage: 1/2 checked; 1 unchecked.",
+          "Journey coverage: 1/1 checked; 0 unchecked.",
+          "",
+        ].join("\n")
       )
     })
   )

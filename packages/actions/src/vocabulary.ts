@@ -10,6 +10,56 @@ export const actionSurfaces = ["api", "cli", "sdk", "harness", "tool", "workflow
 
 export type ActionSurface = (typeof actionSurfaces)[number]
 
+export type ActionToolLink = {
+  readonly id: string
+  readonly toolName: string
+}
+
+export type ActionApiSurfaceReference = {
+  readonly operationId: string
+  readonly type: "api"
+}
+
+export type ActionCliSurfaceReference = {
+  readonly command: string
+  readonly type: "cli"
+}
+
+export type ActionSdkSurfaceReference = {
+  readonly method: string
+  readonly type: "sdk"
+}
+
+export type ActionHarnessSurfaceReference = {
+  readonly command: string
+  readonly type: "harness"
+}
+
+export type ActionToolSurfaceReference = ActionToolLink & {
+  readonly type: "tool"
+}
+
+export type ActionWorkflowSurfaceReference = {
+  readonly type: "workflow"
+  readonly workflowId: string
+}
+
+export type ActionCronSurfaceReference = {
+  readonly jobId: string
+  readonly type: "cron"
+}
+
+export type ActionStructuredSurfaceReference =
+  | ActionApiSurfaceReference
+  | ActionCliSurfaceReference
+  | ActionSdkSurfaceReference
+  | ActionHarnessSurfaceReference
+  | ActionToolSurfaceReference
+  | ActionWorkflowSurfaceReference
+  | ActionCronSurfaceReference
+
+export type ActionSurfaceReference = ActionSurface | ActionStructuredSurfaceReference
+
 export const actionVisibilities = ["public", "internal"] as const
 
 export type ActionVisibility = (typeof actionVisibilities)[number]
@@ -36,9 +86,4 @@ export type ActionJourneyMode = (typeof actionJourneyModes)[number]
 export type ActionJourneyRequirement = {
   readonly journeyId: string
   readonly mode?: ActionJourneyMode
-}
-
-export type ActionToolLink = {
-  readonly id: string
-  readonly toolName: string
 }

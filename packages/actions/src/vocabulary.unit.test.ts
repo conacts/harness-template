@@ -9,14 +9,23 @@ import {
   actionVisibilities,
   type ActionAuditExpectation,
   type ActionAuditOutcome,
+  type ActionApiSurfaceReference,
+  type ActionCliSurfaceReference,
+  type ActionCronSurfaceReference,
+  type ActionHarnessSurfaceReference,
   type ActionId,
   type ActionJourneyRequirement,
   type ActionKind,
   type ActionOwner,
   type ActionPermissionRequirement,
+  type ActionSdkSurfaceReference,
   type ActionSurface,
+  type ActionSurfaceReference,
+  type ActionStructuredSurfaceReference,
+  type ActionToolSurfaceReference,
   type ActionToolLink,
   type ActionVisibility,
+  type ActionWorkflowSurfaceReference,
 } from "./index.js"
 
 describe("action vocabulary", () => {
@@ -43,8 +52,68 @@ describe("action vocabulary", () => {
       ])
 
       const surface: ActionSurface = "tool"
+      const apiSurface: ActionApiSurfaceReference = {
+        operationId: "createDocument",
+        type: "api",
+      }
+      const cliSurface: ActionCliSurfaceReference = {
+        command: "documents create",
+        type: "cli",
+      }
+      const sdkSurface: ActionSdkSurfaceReference = {
+        method: "documents.create",
+        type: "sdk",
+      }
+      const harnessSurface: ActionHarnessSurfaceReference = {
+        command: "documents create",
+        type: "harness",
+      }
+      const toolSurface: ActionToolSurfaceReference = {
+        id: "documents.create",
+        toolName: "documents_create",
+        type: "tool",
+      }
+      const workflowSurface: ActionWorkflowSurfaceReference = {
+        type: "workflow",
+        workflowId: "documents.parse-text",
+      }
+      const cronSurface: ActionCronSurfaceReference = {
+        jobId: "documents-cleanup",
+        type: "cron",
+      }
+      const structuredSurface: ActionStructuredSurfaceReference = apiSurface
+      const surfaceReference: ActionSurfaceReference = structuredSurface
 
       assert.strictEqual(surface, "tool")
+      assert.deepStrictEqual(surfaceReference, {
+        operationId: "createDocument",
+        type: "api",
+      })
+      assert.deepStrictEqual(cliSurface, {
+        command: "documents create",
+        type: "cli",
+      })
+      assert.deepStrictEqual(sdkSurface, {
+        method: "documents.create",
+        type: "sdk",
+      })
+      assert.deepStrictEqual(harnessSurface, {
+        command: "documents create",
+        type: "harness",
+      })
+      assert.deepStrictEqual(toolSurface, {
+        id: "documents.create",
+        toolName: "documents_create",
+        type: "tool",
+      })
+      assert.deepStrictEqual(workflowSurface, {
+        type: "workflow",
+        workflowId: "documents.parse-text",
+      })
+      assert.deepStrictEqual(cronSurface, {
+        jobId: "documents-cleanup",
+        type: "cron",
+      })
     })
   )
 
