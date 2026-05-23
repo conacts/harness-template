@@ -1,5 +1,4 @@
-import { createAgentsService } from "@repo/agents"
-import { createAgentsApiService, type AgentsApiService } from "@repo/api"
+import type { AgentsApiService } from "@repo/api"
 import type { ToolsService } from "@repo/tools"
 
 export type CreateApiAgentsServiceOptions = {
@@ -9,7 +8,11 @@ export type CreateApiAgentsServiceOptions = {
 export async function createApiAgentsService(
   options: CreateApiAgentsServiceOptions = {}
 ): Promise<AgentsApiService> {
-  const tools = options.includeHarnessDevTools ? await createHarnessDevToolsService() : undefined
+  const [{ createAgentsService }, { createAgentsApiService }, tools] = await Promise.all([
+    import("@repo/agents"),
+    import("@repo/api"),
+    options.includeHarnessDevTools ? createHarnessDevToolsService() : Promise.resolve(undefined),
+  ])
 
   return createAgentsApiService({
     agents: createAgentsService({

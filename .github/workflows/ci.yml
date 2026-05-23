@@ -43,5 +43,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Pull request checks
-        run: pnpm ci:pr
+      - name: Workspace contract
+        run: pnpm workspace:check
+
+      - name: Documentation shape
+        run: pnpm docs:check
+
+      - name: Generator snapshots
+        run: pnpm generators:check
+
+      - name: Architecture contract
+        run: pnpm architecture:check
+
+      - name: Action manifest
+        run: pnpm actions:check
+
+      - name: OpenAPI client
+        run: pnpm openapi:check
+
+      - name: Unit tests
+        run: pnpm test:unit
