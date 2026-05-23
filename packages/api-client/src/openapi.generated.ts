@@ -2660,7 +2660,8 @@ export interface components {
       /** @example Questionnaire intake */
       title: string
       /**
-       * @example private
+       * @description Visibility for the created chat. Organization-scoped API-key calls default to organization visibility when omitted.
+       * @example organization
        * @enum {string}
        */
       visibility?: "private" | "organization"

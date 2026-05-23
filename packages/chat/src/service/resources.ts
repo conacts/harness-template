@@ -12,6 +12,7 @@ import {
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
   resolveWorkspaceIdEffect,
+  validateMessagePartIndexEffect,
 } from "./context.js"
 import type { ChatServiceDependencies } from "./dependencies.js"
 import type {
@@ -101,6 +102,10 @@ export function createResourceOperations(
               chatId: input.chatId,
               chatMessageId: input.chatMessageId,
               organizationId: normalizedContext.organizationId,
+            })
+            yield* validateMessagePartIndexEffect({
+              message,
+              partIndex,
             })
             const workspaceId = yield* resolveWorkspaceIdEffect(
               normalizedContext,

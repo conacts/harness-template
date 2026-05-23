@@ -52,8 +52,6 @@ type ChatStreamStatusUpdateValues = Partial<
   >
 >
 
-const transcriptMessageLimit = 500
-
 export function createDrizzleChatRepository(database: ChatDatabase): ChatRepository {
   const createChatEffect = Effect.fn("chat.repository.createChat")(function* (
     input: CreateChatRecordInput
@@ -566,10 +564,7 @@ export function createDrizzleChatRepository(database: ChatDatabase): ChatReposit
 
     const [participants, messages, attachments, citations] = yield* Effect.all([
       listChatParticipantsEffect(input),
-      listChatMessagesEffect({
-        ...input,
-        limit: transcriptMessageLimit,
-      }),
+      listAllChatMessagesEffect(database, input),
       listChatMessageAttachmentsEffect(input),
       listChatMessageCitationsEffect(input),
     ])
@@ -605,6 +600,32 @@ export function createDrizzleChatRepository(database: ChatDatabase): ChatReposit
     startChatStreamEffect,
   }
 }
+
+const listAllChatMessagesEffect = Effect.fn("chat.repository.listAllChatMessages")(function* (
+  database: ChatDatabase,
+  input: GetChatRecordInput
+) {
+  const rows = yield* Effect.tryPromise({
+    try: () =>
+      database
+        .select()
+        .from(chatMessage)
+        .where(
+          and(
+            eq(chatMessage.chatId, input.chatId),
+            eq(chatMessage.organizationId, input.organizationId)
+          )
+        )
+        .orderBy(asc(chatMessage.createdAt), asc(chatMessage.id)),
+    catch: (cause) =>
+      new ChatRepositoryError({
+        cause,
+        operation: "listAllChatMessages",
+      }),
+  })
+
+  return yield* Effect.forEach(rows, mapMessageRowEffect)
+})
 
 function createChatListConditions(input: ListChatRecordsInput): SQL[] {
   const conditions: SQL[] = [eq(chat.organizationId, input.organizationId)]

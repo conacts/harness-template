@@ -24,7 +24,7 @@ export type NormalizedChatContext = {
 }
 
 const defaultChatListLimit = 100
-const maxChatListLimit = 500
+export const maxChatListLimit = 500
 
 export const getChatRecordEffect = Effect.fn("chat.service.getChatRecord")(function* (
   repository: ChatRepository,
@@ -157,7 +157,16 @@ export const ensureChatInContextEffect = Effect.fn("chat.service.ensureChatInCon
   context: NormalizedChatContext,
   chat: ChatRecord
 ) {
-  if (!context.workspaceId || chat.workspaceId === context.workspaceId) {
+  if (context.workspaceId && chat.workspaceId !== context.workspaceId) {
+    return yield* Effect.fail(
+      new ChatNotFoundError({
+        resourceId: chat.id,
+        resourceType: "chat",
+      })
+    )
+  }
+
+  if (isChatVisibleToContext(context, chat)) {
     return chat
   }
 
@@ -168,6 +177,29 @@ export const ensureChatInContextEffect = Effect.fn("chat.service.ensureChatInCon
     })
   )
 })
+
+export const validateChatOwnerVisibilityEffect = Effect.fn(
+  "chat.service.validateChatOwnerVisibility"
+)(function* (input: {
+  readonly context: NormalizedChatContext
+  readonly ownerUserId: string
+  readonly visibility: ChatRecord["visibility"]
+}) {
+  if (input.visibility !== "private" || isOwnerUserActor(input.context, input.ownerUserId)) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new ChatInputError({
+      field: "ownerUserId",
+      message: "Private chats must be owned by the user actor creating them.",
+    })
+  )
+})
+
+export function isChatVisibleToContext(context: NormalizedChatContext, chat: ChatRecord): boolean {
+  return chat.visibility === "organization" || isOwnerUserActor(context, chat.ownerUserId)
+}
 
 export const validateMessageRoleSourceEffect = Effect.fn("chat.service.validateMessageRoleSource")(
   function* (input: { readonly role: ChatMessageRole; readonly source: ChatMessageSource }) {
@@ -289,6 +321,21 @@ export const validateStreamResponseMessageEffect = Effect.fn(
     })
   )
 })
+
+export const validateMessagePartIndexEffect = Effect.fn("chat.service.validateMessagePartIndex")(
+  function* (input: { readonly message: ChatMessageRecord; readonly partIndex: number | null }) {
+    if (input.partIndex === null || input.partIndex < input.message.parts.length) {
+      return
+    }
+
+    return yield* Effect.fail(
+      new ChatInputError({
+        field: "partIndex",
+        message: "Chat citation partIndex must reference an existing message part.",
+      })
+    )
+  }
+)
 
 export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")(function* (
   context: ChatOrganizationContext
@@ -492,4 +539,8 @@ function isValidMessageRoleSource(input: {
     case "tool":
       return input.role === "tool"
   }
+}
+
+function isOwnerUserActor(context: NormalizedChatContext, ownerUserId: string): boolean {
+  return context.actor.type === "user" && context.actor.id === ownerUserId
 }

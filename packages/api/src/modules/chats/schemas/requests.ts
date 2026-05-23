@@ -25,7 +25,9 @@ export const createChatRequestSchema = z
       example: "Questionnaire intake",
     }),
     visibility: z.enum(chatVisibilities).optional().openapi({
-      example: "private",
+      description:
+        "Visibility for the created chat. Organization-scoped API-key calls default to organization visibility when omitted.",
+      example: "organization",
     }),
     workspaceId: nonBlankStringSchema.nullable().optional().openapi({
       example: "workspace_123",

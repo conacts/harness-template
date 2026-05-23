@@ -1,5 +1,5 @@
 import { buildOrganization, buildUser, cleanupTestDatabaseResources } from "@repo/db/testing"
-import { organization, user } from "@repo/db/schema"
+import { chatMessage, organization, user } from "@repo/db/schema"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -230,5 +230,69 @@ describe("Drizzle chat repository", () => {
     ])
     expect(transcript?.attachments.map((record) => record.id)).toEqual([`chatatt_repo_${runId}`])
     expect(transcript?.citations.map((record) => record.id)).toEqual([`chatcite_repo_${runId}`])
+  })
+
+  it("returns complete transcripts without dropping messages after 500 rows", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const createdAt = new Date("2026-01-01T00:00:00.000Z")
+    const primaryOrganization = buildOrganization({
+      id: `org_chat_transcript_${runId}`,
+      slug: `chat-transcript-${runId}`,
+    })
+    const primaryUser = buildUser({
+      email: `chat-transcript-${runId}@example.test`,
+      id: `user_chat_transcript_${runId}`,
+    })
+
+    createdOrganizationIds.push(primaryOrganization.id)
+    createdUserIds.push(primaryUser.id)
+
+    await dbClient.db.insert(user).values(primaryUser)
+    await dbClient.db.insert(organization).values(primaryOrganization)
+
+    const primaryChat = await Effect.runPromise(
+      repository.createChatEffect({
+        createdAt,
+        createdByActor: {
+          id: primaryUser.id,
+          type: "user",
+        },
+        id: `chat_transcript_${runId}`,
+        organizationId: primaryOrganization.id,
+        ownerUserId: primaryUser.id,
+        title: "Long transcript review",
+        visibility: "organization",
+      })
+    )
+    const messageRows = Array.from({ length: 505 }, (_, index) => {
+      const sequence = String(index).padStart(3, "0")
+
+      return {
+        chatId: primaryChat.id,
+        createdAt,
+        createdByActorId: primaryUser.id,
+        createdByActorType: "user" as const,
+        id: `chatmsg_transcript_${runId}_${sequence}`,
+        organizationId: primaryOrganization.id,
+        partsJson: [{ text: `Message ${sequence}`, type: "text" }],
+        role: "user" as const,
+        source: "human" as const,
+      }
+    })
+
+    createdChatIds.push(primaryChat.id)
+
+    await dbClient.db.insert(chatMessage).values(messageRows)
+
+    const transcript = await Effect.runPromise(
+      repository.getChatTranscriptEffect({
+        chatId: primaryChat.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+
+    expect(transcript?.messages).toHaveLength(505)
+    expect(transcript?.messages[0]?.id).toBe(`chatmsg_transcript_${runId}_000`)
+    expect(transcript?.messages.at(-1)?.id).toBe(`chatmsg_transcript_${runId}_504`)
   })
 })

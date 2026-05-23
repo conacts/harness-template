@@ -43,7 +43,6 @@ describe("createChatsApiService", () => {
       const createdChat = yield* service.createChatEffect(validActor, {
         ownerUserId: " user_123 ",
         title: " Questionnaire intake ",
-        visibility: "organization",
         workspaceId: "workspace_123",
       })
       const message = yield* service.postMessageEffect(validActor, {
@@ -86,6 +85,7 @@ describe("createChatsApiService", () => {
       assert.strictEqual(createdChat.id, "chat_1")
       assert.strictEqual(createdChat.organizationId, "org_123")
       assert.strictEqual(createdChat.ownerUserId, "user_123")
+      assert.strictEqual(createdChat.visibility, "organization")
       assert.deepStrictEqual(createdChat.createdByActor, {
         id: "key_123",
         type: "api_key",

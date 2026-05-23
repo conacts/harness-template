@@ -56,6 +56,83 @@ describe("chat service lifecycle package tests", () => {
     })
   )
 
+  it.effect("enforces private chat ownership across reads, lists, and mutations", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatService()
+      const ownerContext = createTestContext()
+      const otherUserContext = createTestContext({
+        actor: {
+          id: "user_2",
+          type: "user",
+        },
+      })
+      const apiKeyContext = createTestContext({
+        actor: {
+          id: "key_1",
+          type: "api_key",
+        },
+      })
+      const privateChat = yield* service.createChatEffect(ownerContext, {
+        ownerUserId: "user_1",
+        title: "Private evidence review",
+      })
+      const organizationChat = yield* service.createChatEffect(ownerContext, {
+        ownerUserId: "user_1",
+        title: "Organization evidence review",
+        visibility: "organization",
+      })
+      const otherPrivateChat = yield* service.createChatEffect(otherUserContext, {
+        ownerUserId: "user_2",
+        title: "Other private evidence review",
+      })
+      const ownerChats = yield* service.listChatsEffect(ownerContext)
+      const otherUserChats = yield* service.listChatsEffect(otherUserContext)
+      const apiKeyChats = yield* service.listChatsEffect(apiKeyContext)
+      const wrongOwnerCreateError = yield* Effect.flip(
+        service.createChatEffect(ownerContext, {
+          ownerUserId: "user_2",
+          title: "Invalid delegated private chat",
+        })
+      )
+      const privateReadError = yield* Effect.flip(
+        service.getChatEffect(otherUserContext, {
+          chatId: privateChat.id,
+        })
+      )
+      const privateWriteError = yield* Effect.flip(
+        service.postChatMessageEffect(otherUserContext, {
+          chatId: privateChat.id,
+          parts: [{ text: "Cross-user private write.", type: "text" }],
+          role: "user",
+          source: "human",
+        })
+      )
+      const privateApiKeyReadError = yield* Effect.flip(
+        service.getChatEffect(apiKeyContext, {
+          chatId: privateChat.id,
+        })
+      )
+
+      assert.deepStrictEqual(
+        ownerChats.map((record) => record.id).sort(),
+        [organizationChat.id, privateChat.id].sort()
+      )
+      assert.deepStrictEqual(
+        otherUserChats.map((record) => record.id).sort(),
+        [organizationChat.id, otherPrivateChat.id].sort()
+      )
+      assert.deepStrictEqual(
+        apiKeyChats.map((record) => record.id),
+        [organizationChat.id]
+      )
+      assert.ok(wrongOwnerCreateError instanceof ChatInputError)
+      assert.strictEqual(wrongOwnerCreateError.field, "ownerUserId")
+      assert.ok(privateReadError instanceof ChatNotFoundError)
+      assert.ok(privateWriteError instanceof ChatNotFoundError)
+      assert.ok(privateApiKeyReadError instanceof ChatNotFoundError)
+    })
+  )
+
   it.effect("adds participants to the organization-scoped transcript", () =>
     Effect.gen(function* () {
       const { service } = createTestChatService()
@@ -427,6 +504,15 @@ describe("chat service lifecycle package tests", () => {
         resourceId: "doc_1",
         resourceType: "document",
       })
+      const invalidPartIndexError = yield* Effect.flip(
+        service.recordChatMessageCitationEffect(context, {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          partIndex: 1,
+          resourceId: "doc_1",
+          resourceType: "document",
+        })
+      )
       const transcript = yield* service.getChatTranscriptEffect(context, {
         chatId: chat.id,
       })
@@ -439,6 +525,8 @@ describe("chat service lifecycle package tests", () => {
       assert.strictEqual(citation.id, "chatcite_test_1")
       assert.strictEqual(citation.documentChunkId, "docchunk_1")
       assert.strictEqual(citation.partIndex, 0)
+      assert.ok(invalidPartIndexError instanceof ChatInputError)
+      assert.strictEqual(invalidPartIndexError.field, "partIndex")
       assert.deepStrictEqual(
         transcript.citations.map((record) => record.id),
         [citation.id]

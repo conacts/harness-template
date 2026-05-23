@@ -29,7 +29,10 @@ export const createChatEffect = Effect.fn("api.chats.service.createChat")(functi
   input: CreateChatRequest
 ) {
   const context = yield* createChatContextEffect(actor)
-  const createdChat = yield* chatService.createChatEffect(context, input)
+  const createdChat = yield* chatService.createChatEffect(context, {
+    ...input,
+    visibility: input.visibility ?? "organization",
+  })
 
   return serializeChat(createdChat)
 })

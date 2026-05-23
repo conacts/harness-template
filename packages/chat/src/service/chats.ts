@@ -6,11 +6,14 @@ import {
   ensureChatActiveEffect,
   ensureChatInContextEffect,
   getChatRecordEffect,
+  isChatVisibleToContext,
+  maxChatListLimit,
   normalizeContextEffect,
   normalizeLimitEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
   resolveWorkspaceIdEffect,
+  validateChatOwnerVisibilityEffect,
 } from "./context.js"
 import type { ChatServiceDependencies } from "./dependencies.js"
 import type {
@@ -46,6 +49,12 @@ export function createChatOperations(
     const chatId = yield* normalizeRequiredTextEffect("chatId", dependencies.createChatId())
     const ownerUserId = yield* normalizeRequiredTextEffect("ownerUserId", input.ownerUserId)
     const title = yield* normalizeRequiredTextEffect("title", input.title)
+    const visibility = input.visibility ?? "private"
+    yield* validateChatOwnerVisibilityEffect({
+      context: normalizedContext,
+      ownerUserId,
+      visibility,
+    })
 
     const chat = yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
@@ -76,7 +85,7 @@ export function createChatOperations(
           status: "active",
           title,
           updatedAt: createdAt,
-          visibility: input.visibility ?? "private",
+          visibility,
           workspaceId,
         })
 
@@ -99,9 +108,10 @@ export function createChatOperations(
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const limit = yield* normalizeLimitEffect(input.limit)
 
-    return yield* repository.listChatsEffect({
-      limit: yield* normalizeLimitEffect(input.limit),
+    const chats = yield* repository.listChatsEffect({
+      limit: maxChatListLimit,
       organizationId: normalizedContext.organizationId,
       ownerUserId: yield* normalizeOptionalTextEffect("ownerUserId", input.ownerUserId),
       status: input.status,
@@ -111,6 +121,8 @@ export function createChatOperations(
           ? (normalizedContext.workspaceId ?? undefined)
           : yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId),
     })
+
+    return chats.filter((chat) => isChatVisibleToContext(normalizedContext, chat)).slice(0, limit)
   })
 
   const getChatEffect = Effect.fn("chat.service.getChat")(function* (

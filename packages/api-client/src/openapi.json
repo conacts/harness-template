@@ -3572,7 +3572,8 @@
           "visibility": {
             "type": "string",
             "enum": ["private", "organization"],
-            "example": "private"
+            "description": "Visibility for the created chat. Organization-scoped API-key calls default to organization visibility when omitted.",
+            "example": "organization"
           },
           "workspaceId": {
             "type": "string",
