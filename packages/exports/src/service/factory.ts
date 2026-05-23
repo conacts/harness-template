@@ -272,7 +272,15 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       exportArtifactId: exportArtifact.id,
       organizationId: exportArtifact.organizationId,
       storageObjectId: storageObject.id,
-    })
+    }).pipe(
+      Effect.catch((error: ExportsServiceError) =>
+        cleanupUploadedExportStorageEffect({
+          error,
+          organizationId: exportArtifact.organizationId,
+          storageObjectId: storageObject.id,
+        })
+      )
+    )
   })
 
   const getExportEffect = Effect.fn("exports.service.getExport")(function* (input: GetExportInput) {
@@ -383,6 +391,32 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       exportArtifactId: input.exportArtifactId,
       organizationId: input.organizationId,
     }).pipe(Effect.flatMap(() => Effect.fail(input.error)))
+  }
+
+  function cleanupUploadedExportStorageEffect(input: {
+    readonly error: ExportsServiceError
+    readonly organizationId: string
+    readonly storageObjectId: string
+  }): Effect.Effect<never, ExportsServiceError> {
+    return dependencies.storageService
+      .deleteStorageObjectEffect({
+        owner: {
+          organizationId: input.organizationId,
+          type: "organization",
+        },
+        storageObjectId: input.storageObjectId,
+      })
+      .pipe(
+        Effect.mapError(
+          (cause: StorageError) =>
+            new ExportStorageError({
+              cause,
+              operation: "cleanupExportStorageObject",
+              storageObjectId: input.storageObjectId,
+            })
+        ),
+        Effect.flatMap(() => Effect.fail(input.error))
+      )
   }
 }
 

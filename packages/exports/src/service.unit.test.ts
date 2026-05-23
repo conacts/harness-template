@@ -7,13 +7,14 @@ import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { exportAuditActions } from "./audit/index.js"
 import {
   ExportInvalidStateError,
+  ExportInputError,
   ExportNotFoundError,
   ExportRenderError,
   ExportStorageError,
 } from "./errors.js"
 import { createMarkdownExportRenderer } from "./renderers/index.js"
 import { createExportsService } from "./service.js"
-import { createMemoryExportsRepository } from "./repository.js"
+import { createMemoryExportsRepository, type ExportsRepository } from "./repository.js"
 import { createFakeExportStorageService } from "./testing/index.js"
 
 describe("createExportsService", () => {
@@ -310,6 +311,59 @@ describe("createExportsService", () => {
       assert.strictEqual(failed.status, "failed")
       assert.strictEqual(failed.errorCode, "ExportStorageError")
       assert.strictEqual(failed.storageObjectId, null)
+    })
+  )
+
+  it.effect("cleans up uploaded storage when finalization fails", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const baseRepository = createMemoryExportsRepository()
+      const repository = {
+        ...baseRepository,
+        completeExportArtifactEffect: () => Effect.succeed(null),
+      } satisfies ExportsRepository
+      const storage = createFakeExportStorageService()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        storage,
+      })
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          organizationId: "org_1",
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: "## Claim\n\nSupported.\n",
+            title: "Evidence Packet",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const storageObjects = yield* storage.listStorageObjectsEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+      })
+
+      expect(error).toBeInstanceOf(ExportInputError)
+      assert.deepStrictEqual(
+        storageObjects.map((storageObject) => ({
+          id: storageObject.id,
+          status: storageObject.status,
+        })),
+        [
+          {
+            id: "obj_export_1",
+            status: "deleted",
+          },
+        ]
+      )
     })
   )
 

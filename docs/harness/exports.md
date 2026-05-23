@@ -134,8 +134,11 @@ marks the pending export failed and returns the original typed failure.
 
 Storage writes are not inside database transactions. This is deliberate:
 provider calls cannot be rolled back by Postgres. The authoritative DB state and
-required audit writes are transactional; storage cleanup/retry policy can be
-added later when exports needs reliable outbox fan-out.
+required audit writes are transactional. If storage upload succeeds but the
+final export completion transaction fails, the service must attempt a
+compensating storage cleanup so available bytes do not remain orphaned without a
+linked completed export. This cleanup is best-effort process-local
+compensation; reliable retry/outbox fan-out is still future work.
 
 ## Audit Integration
 
