@@ -10,9 +10,9 @@ The reference implementations are:
 - `packages/evidence/src/service/transactions/` for claim creation, citation
   attachment, and support-status transitions that coordinate evidence rows and
   required audit events.
-- `packages/documents/src/service/transactions/` for parse-run start,
-  completion, and failure transitions that coordinate parse state, chunks,
-  source spans, and required audit events.
+- `packages/documents/src/service/transactions/` for document creation, version
+  creation, and parse-run start, completion, and failure transitions that
+  coordinate document state, chunks, source spans, and required audit events.
 - `packages/ai/src/service/transactions/` for generation start, completion,
   and failure transitions that coordinate the AI generation ledger and required
   audit events.
@@ -267,19 +267,21 @@ Before committing a transaction migration, check:
 
 ## Example: Documents
 
-Documents parse work is intentionally split into small transitions:
+Documents lifecycle work is intentionally split into small transitions:
 
 ```text
-transaction 1: create running parse run -> audit document.parse.started
+transaction 1: create document -> audit document.created
+transaction 2: create document version -> audit document.version.created
+transaction 3: create running parse run -> audit document.parse.started
 external work: storage read, parser execution, AI extraction if used
-transaction 2a: insert chunks/source spans -> mark completed -> audit document.parse.completed
-transaction 2b: mark failed -> audit document.parse.failed
+transaction 4a: insert chunks/source spans -> mark completed -> audit document.parse.completed
+transaction 4b: mark failed -> audit document.parse.failed
 ```
 
-`createDocumentEffect`, `createDocumentVersionEffect`, and
-`createUploadDocumentVersionEffect` remain fail-loud/non-atomic. They can move
-behind the transaction runner later if product requirements make a persisted
-document/version without audit invalid product state.
+Upload-backed document versions validate storage metadata before opening the
+transaction. The transaction writes only the document-version row and required
+`document.version.created` audit event; storage bytes and provider calls stay
+outside.
 
 ## Example: Evidence
 

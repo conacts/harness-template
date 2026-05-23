@@ -120,10 +120,11 @@ The current reference implementations are:
   citation attachment, and support-status updates. It writes evidence rows and
   records the required evidence audit event in one transaction on the default
   DB-backed path.
-- `packages/documents/src/service/transactions/`, used by parse-run start,
-  completion, and failure transitions. It updates document parse state, writes
-  chunks/source spans when completing a parse, and records required parse audit
-  events in one transaction on the default DB-backed path.
+- `packages/documents/src/service/transactions/`, used by document creation,
+  version creation, and parse-run start, completion, and failure transitions.
+  It writes document lifecycle rows, chunks/source spans when completing a
+  parse, and records required document audit events in one transaction on the
+  default DB-backed path.
 - `packages/ai/src/service/transactions/`, used by generation start,
   completion, and failure transitions. It creates or updates the
   `ai_generations` ledger row and records the required generation audit event in
@@ -258,9 +259,10 @@ package service:
 The documents API adapter starts a parse run before parser execution and calls
 `failParseRunEffect` when parser execution fails. That keeps the audit timeline
 and durable parse-run state aligned even when parsing rejects expected input.
-Parse-run start, completion, and failure use the package-local transaction
-runner on the default DB-backed path, so required parse audit failures roll
-back the matching parse-run status changes and chunk/source-span writes.
+Document creation, version creation, parse-run start, completion, and failure
+use the package-local transaction runner on the default DB-backed path, so
+required document audit failures roll back the matching document lifecycle row
+changes and chunk/source-span writes.
 
 `packages/agents` records delegated-work ledger events through its
 package-local transaction runner on the default DB-backed path:

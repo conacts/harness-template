@@ -197,9 +197,16 @@ after audit fails.
 
 ## Transaction Semantics
 
-Parse-run lifecycle transitions are transaction-aware on the default DB-backed
+Document lifecycle transitions are transaction-aware on the default DB-backed
 path:
 
+- `createDocumentEffect` creates the document row and writes
+  `document.created` in one transaction.
+- `createDocumentVersionEffect` appends an immutable text/fixture/generated
+  version and writes `document.version.created` in one transaction.
+- `createUploadDocumentVersionEffect` validates the available storage object
+  outside the transaction, then appends the upload-backed immutable version and
+  writes `document.version.created` in one transaction.
 - `startParseRunEffect` creates the parse-run row and writes
   `document.parse.started` in one transaction.
 - `completeParseRunEffect` inserts chunks/source spans, marks the run
@@ -207,18 +214,21 @@ path:
 - `failParseRunEffect` marks the run failed and writes `document.parse.failed`
   in one transaction.
 
-If a required parse audit write fails, the matching parse-run mutation and
-chunk/source-span writes roll back. Parser execution, storage reads, AI calls,
-provider calls, queue publishing, and workflow starts must stay outside these
-transactions. The direct runner is used when tests or adapters provide custom
-repositories or audit services.
+If a required document audit write fails, the matching document row,
+document-version row, parse-run mutation, and chunk/source-span writes roll
+back. Parser execution, storage reads/writes, AI calls, provider calls, queue
+publishing, and workflow starts must stay outside these transactions. The
+direct runner is used when tests or adapters provide custom repositories or
+audit services.
 
 The transaction runner is a short database-only lifecycle boundary. It should
 contain only:
 
+- document row creation;
+- document version row creation;
 - document parse-run row creation or update;
 - document chunk and source-span inserts for parse completion;
-- required document parse audit writes;
+- required document audit writes;
 - future outbox rows, if the document package later owns post-commit fan-out.
 
 It must not contain:
@@ -231,20 +241,11 @@ It must not contain:
 - workflow starts;
 - email, Stripe, or webhook calls.
 
-`createDocumentEffect`, `createDocumentVersionEffect`, and
-`createUploadDocumentVersionEffect` intentionally remain fail-loud and
-non-atomic for now. The current impact is limited to a created document/version
-whose required audit write failed. That tradeoff is acceptable while the parse
-lifecycle is the only multi-row document transition. If product requirements
-make document/version audit inseparable from creation, move only the row insert
-and required audit write into `service/transactions/`; keep storage validation
-and provider work outside the transaction.
-
-Document/version creation should not become transactional merely because it
-emits audit. The deciding question is whether the product state transition and
-audit event are inseparable enough that a persisted row without audit would be
-incorrect product state. When the answer is yes, the owning package service
-adds a `service/transactions/` runner and DB-backed rollback tests.
+Document/version creation is transactional because documents are the artifact
+system of record. A document or immutable source version without its required
+audit event is treated as incorrect product state. Upload-backed versions still
+keep storage validation and byte-provider work outside the transaction; the
+transaction only creates the document-version row and required audit event.
 
 ## API Visibility
 

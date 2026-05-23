@@ -4,10 +4,13 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import {
   auditEvent,
+  document,
   documentChunk,
   documentParseRun,
   documentSourceSpan,
+  documentVersion,
   organization,
+  storageObject,
 } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
@@ -39,6 +42,193 @@ afterEach(async () => {
 })
 
 describe("documents service transaction integration", () => {
+  it("commits document creation and required audit writes together", async () => {
+    const organizationRecord = await createTestOrganization("document_commit")
+    const service = createDocumentsService({
+      createDocumentId: () => `doc_tx_document_commit_${organizationRecord.id}`,
+    })
+    const documentRecord = await Effect.runPromise(
+      service.createDocumentEffect({
+        context: {
+          requestId: "request_documents_document_create_commit",
+        },
+        organizationId: organizationRecord.id,
+        sourceType: "fixture",
+        title: "Security Policy",
+      })
+    )
+    const persistedDocument = await getDocument(documentRecord.id, organizationRecord.id)
+    const createdAuditEvents = await listAuditEvents({
+      action: documentAuditActions.created,
+      organizationId: organizationRecord.id,
+      resourceId: documentRecord.id,
+    })
+
+    expect(persistedDocument?.id).toBe(documentRecord.id)
+    expect(createdAuditEvents).toHaveLength(1)
+    expect(createdAuditEvents[0]).toMatchObject({
+      action: documentAuditActions.created,
+      organizationId: organizationRecord.id,
+      requestId: "request_documents_document_create_commit",
+      resourceId: documentRecord.id,
+      resourceType: "document",
+    })
+  })
+
+  it("rolls back document creation when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("document_rollback")
+    const documentId = `doc_tx_document_rollback_${organizationRecord.id}`
+    const service = createDocumentsService({
+      createDocumentId: () => documentId,
+    })
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createDocumentEffect({
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+          sourceType: "fixture",
+          title: "Security Policy",
+        })
+      )
+    )
+    const persistedDocument = await getDocument(documentId, organizationRecord.id)
+    const createdAuditEvents = await listAuditEvents({
+      action: documentAuditActions.created,
+      organizationId: organizationRecord.id,
+      resourceId: documentId,
+    })
+
+    expect(error).toBeInstanceOf(DocumentsAuditRecordError)
+    expect(error._tag).toBe("DocumentsAuditRecordError")
+    expect(persistedDocument).toBeNull()
+    expect(createdAuditEvents).toEqual([])
+  })
+
+  it("commits text version creation and required audit writes together", async () => {
+    const organizationRecord = await createTestOrganization("version_commit")
+    const service = createDocumentsService({
+      createVersionId: () => `docver_tx_version_commit_${organizationRecord.id}`,
+    })
+    const documentRecord = await Effect.runPromise(
+      service.createDocumentEffect({
+        organizationId: organizationRecord.id,
+        sourceType: "fixture",
+        title: "Security Policy",
+      })
+    )
+    const version = await Effect.runPromise(
+      service.createDocumentVersionEffect({
+        contentType: "text/plain",
+        context: {
+          requestId: "request_documents_version_create_commit",
+        },
+        documentId: documentRecord.id,
+        organizationId: organizationRecord.id,
+        sourceType: "fixture",
+      })
+    )
+    const persistedVersion = await getVersion(version.id, organizationRecord.id)
+    const createdAuditEvents = await listAuditEvents({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      resourceId: version.id,
+    })
+
+    expect(persistedVersion?.id).toBe(version.id)
+    expect(persistedVersion?.versionNumber).toBe(1)
+    expect(createdAuditEvents).toHaveLength(1)
+    expect(createdAuditEvents[0]).toMatchObject({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      requestId: "request_documents_version_create_commit",
+      resourceId: version.id,
+      resourceType: "document_version",
+    })
+  })
+
+  it("rolls back text version creation when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("version_rollback")
+    const versionId = `docver_tx_version_rollback_${organizationRecord.id}`
+    const service = createDocumentsService({
+      createVersionId: () => versionId,
+    })
+    const documentRecord = await Effect.runPromise(
+      service.createDocumentEffect({
+        organizationId: organizationRecord.id,
+        sourceType: "fixture",
+        title: "Security Policy",
+      })
+    )
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createDocumentVersionEffect({
+          contentType: "text/plain",
+          context: {
+            requestId: " ",
+          },
+          documentId: documentRecord.id,
+          organizationId: organizationRecord.id,
+          sourceType: "fixture",
+        })
+      )
+    )
+    const persistedVersion = await getVersion(versionId, organizationRecord.id)
+    const createdAuditEvents = await listAuditEvents({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      resourceId: versionId,
+    })
+
+    expect(error).toBeInstanceOf(DocumentsAuditRecordError)
+    expect(error._tag).toBe("DocumentsAuditRecordError")
+    expect(persistedVersion).toBeNull()
+    expect(createdAuditEvents).toEqual([])
+  })
+
+  it("rolls back upload version creation when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("upload_version_rollback")
+    const versionId = `docver_tx_upload_rollback_${organizationRecord.id}`
+    const service = createDocumentsService({
+      createVersionId: () => versionId,
+    })
+    const documentRecord = await Effect.runPromise(
+      service.createDocumentEffect({
+        organizationId: organizationRecord.id,
+        sourceType: "fixture",
+        title: "Security Policy",
+      })
+    )
+    const storageObjectRecord = await createAvailableStorageObject({
+      label: "upload_version_rollback",
+      organizationId: organizationRecord.id,
+    })
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createUploadDocumentVersionEffect({
+          context: {
+            requestId: " ",
+          },
+          documentId: documentRecord.id,
+          organizationId: organizationRecord.id,
+          storageObjectId: storageObjectRecord.id,
+        })
+      )
+    )
+    const persistedVersion = await getVersion(versionId, organizationRecord.id)
+    const createdAuditEvents = await listAuditEvents({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      resourceId: versionId,
+    })
+
+    expect(error).toBeInstanceOf(DocumentsAuditRecordError)
+    expect(error._tag).toBe("DocumentsAuditRecordError")
+    expect(persistedVersion).toBeNull()
+    expect(createdAuditEvents).toEqual([])
+  })
+
   it("commits parse completion status, chunks, source spans, and audit together", async () => {
     const organizationRecord = await createTestOrganization("complete_commit")
     const service = createDocumentsService()
@@ -325,6 +515,31 @@ async function createTestOrganization(label: string) {
   return organizationRecord
 }
 
+async function createAvailableStorageObject(input: {
+  readonly label: string
+  readonly organizationId: string
+}) {
+  const runId = crypto.randomUUID().slice(0, 8)
+  const id = `obj_documents_${input.label}_${runId}`
+
+  await dbClient.db.insert(storageObject).values({
+    availableAt: new Date(),
+    byteSize: 39,
+    checksumSha256: `sha256:${runId}`,
+    contentType: "text/plain",
+    id,
+    objectKey: `orgs/${input.organizationId}/documents/${id}.txt`,
+    organizationId: input.organizationId,
+    originalFilename: `${input.label}.txt`,
+    ownerId: input.organizationId,
+    ownerType: "organization",
+    purpose: "document",
+    status: "available",
+  })
+
+  return { id }
+}
+
 async function createDocumentVersionFixture(input: {
   readonly label: string
   readonly organizationId: string
@@ -352,6 +567,31 @@ async function createDocumentVersionFixture(input: {
       sourceType: "fixture",
     })
   )
+}
+
+async function getDocument(documentId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(document)
+    .where(and(eq(document.id, documentId), eq(document.organizationId, organizationId)))
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function getVersion(documentVersionId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(documentVersion)
+    .where(
+      and(
+        eq(documentVersion.id, documentVersionId),
+        eq(documentVersion.organizationId, organizationId)
+      )
+    )
+    .limit(1)
+
+  return rows[0] ?? null
 }
 
 async function getParseRun(parseRunId: string, organizationId: string) {
@@ -390,6 +630,18 @@ function listParseAuditEvents(input: {
   readonly organizationId: string
   readonly parseRunId: string
 }) {
+  return listAuditEvents({
+    action: input.action,
+    organizationId: input.organizationId,
+    resourceId: input.parseRunId,
+  })
+}
+
+function listAuditEvents(input: {
+  readonly action: string
+  readonly organizationId: string
+  readonly resourceId: string
+}) {
   return dbClient.db
     .select()
     .from(auditEvent)
@@ -397,7 +649,7 @@ function listParseAuditEvents(input: {
       and(
         eq(auditEvent.organizationId, input.organizationId),
         eq(auditEvent.action, input.action),
-        eq(auditEvent.resourceId, input.parseRunId)
+        eq(auditEvent.resourceId, input.resourceId)
       )
     )
 }

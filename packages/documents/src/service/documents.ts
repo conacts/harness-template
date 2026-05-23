@@ -25,21 +25,25 @@ export function createDocumentOperations(
   const createDocumentEffect = Effect.fn("documents.service.createDocument")(function* (
     input: CreateDocumentInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
     const recordInput = yield* normalizeCreateDocumentInputEffect({
       createDocumentId: dependencies.createDocumentId,
       input,
       now: dependencies.now,
     })
-    const document = yield* repository.createDocumentEffect(recordInput)
 
-    yield* recordDocumentCreatedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      context: input.context,
-      document,
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const document = yield* repository.createDocumentEffect(recordInput)
 
-    return document
+        yield* recordDocumentCreatedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          document,
+        })
+
+        return document
+      })
+    )
   })
 
   const getDocumentEffect = Effect.fn("documents.service.getDocument")(function* (
