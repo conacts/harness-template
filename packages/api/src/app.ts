@@ -22,6 +22,7 @@ import {
 } from "./modules/cron/index.js"
 import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
 import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidence/index.js"
+import { createExportRoutes, type ExportsApiService } from "./modules/exports/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import { createPaymentRoutes, type PaymentsApiService } from "./modules/payments/index.js"
 import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
@@ -43,6 +44,7 @@ export type CreateApiAppOptions = {
   cronService?: CronService
   documentsService?: DocumentsApiService
   evidenceService?: EvidenceApiService
+  exportsService?: ExportsApiService
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   paymentsService?: PaymentsApiService
@@ -122,6 +124,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/evidence",
     createEvidenceRoutes({
       service: options.evidenceService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/exports",
+    createExportRoutes({
+      service: options.exportsService,
       verifyApiKey,
     })
   )

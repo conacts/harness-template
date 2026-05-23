@@ -1,9 +1,11 @@
 import type { AuditService } from "@repo/audit"
+import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type { ExportAuditContext } from "../audit/index.js"
 import type { ExportsServiceError } from "../errors.js"
 import type { ExportArtifactFormat } from "../exports.js"
+import type { ExportRenderer } from "../renderers/index.js"
 import type {
   ExportArtifactMetadata,
   ExportArtifactRecord,
@@ -48,6 +50,11 @@ export type FailExportInput = {
   readonly organizationId: string
 } & ExportAuditContext
 
+export type RenderAndStoreExportInput<TInput> = Omit<CreateExportInput, "format"> & {
+  readonly renderer: ExportRenderer<TInput>
+  readonly rendererInput: TInput
+}
+
 export type GetExportInput = {
   readonly exportArtifactId: string
   readonly organizationId: string
@@ -74,6 +81,9 @@ export type ExportsService = {
   readonly listExportsEffect: (
     input: ListExportsInput
   ) => ExportsServiceEffect<readonly ExportArtifactRecord[]>
+  readonly renderAndStoreExportEffect: <TInput>(
+    input: RenderAndStoreExportInput<TInput>
+  ) => ExportsServiceEffect<ExportArtifactRecord>
 }
 
 export type CreateExportsServiceOptions = {
@@ -82,4 +92,5 @@ export type CreateExportsServiceOptions = {
   readonly getRepository?: () => ExportsRepository | Promise<ExportsRepository>
   readonly now?: () => Date
   readonly packageName?: string
+  readonly storage?: StorageService
 }

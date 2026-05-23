@@ -1,11 +1,14 @@
 import { Effect } from "effect"
 
+import type { StorageError } from "@repo/storage"
+
 import {
   recordExportCompletedAuditEffect,
   recordExportCreatedAuditEffect,
   recordExportFailedAuditEffect,
 } from "../audit/index.js"
-import { ExportNotFoundError } from "../errors.js"
+import { ExportNotFoundError, ExportStorageError, type ExportsServiceError } from "../errors.js"
+import type { RenderedExport } from "../renderers/index.js"
 import { getExportArtifactMimeType } from "../exports.js"
 import { createCheckHealthEffect, createExportsServiceDependencies } from "./dependencies.js"
 import type {
@@ -16,6 +19,7 @@ import type {
   FailExportInput,
   GetExportInput,
   ListExportsInput,
+  RenderAndStoreExportInput,
 } from "./types.js"
 import {
   createDefaultFileName,
@@ -195,6 +199,64 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
     )
   })
 
+  const renderAndStoreExportEffect: ExportsService["renderAndStoreExportEffect"] = Effect.fn(
+    "exports.service.renderAndStoreExport"
+  )(function* <TInput>(input: RenderAndStoreExportInput<TInput>) {
+    const exportArtifact = yield* createExportEffect({
+      actor: input.actor,
+      context: input.context,
+      createdByUserId: input.createdByUserId,
+      fileName: input.fileName,
+      format: input.renderer.format,
+      metadataJson: input.metadataJson,
+      organizationId: input.organizationId,
+      sourceResource: input.sourceResource,
+      title: input.title,
+      workspaceId: input.workspaceId,
+    })
+
+    const rendered = yield* input.renderer.renderEffect(input.rendererInput).pipe(
+      Effect.matchEffect({
+        onFailure: (error) =>
+          markCreatedExportFailedEffect({
+            error,
+            exportArtifactId: exportArtifact.id,
+            organizationId: exportArtifact.organizationId,
+            input,
+          }),
+        onSuccess: Effect.succeed,
+      })
+    )
+
+    const storageObject = yield* reserveAndUploadRenderedExportEffect({
+      createdByUserId: exportArtifact.createdByUserId,
+      fileName: exportArtifact.fileName,
+      organizationId: exportArtifact.organizationId,
+      rendered,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: (error) =>
+          markCreatedExportFailedEffect({
+            error,
+            exportArtifactId: exportArtifact.id,
+            organizationId: exportArtifact.organizationId,
+            input,
+          }),
+        onSuccess: Effect.succeed,
+      })
+    )
+
+    return yield* completeExportEffect({
+      actor: input.actor,
+      byteSize: rendered.byteSize,
+      checksumSha256: rendered.checksumSha256,
+      context: input.context,
+      exportArtifactId: exportArtifact.id,
+      organizationId: exportArtifact.organizationId,
+      storageObjectId: storageObject.id,
+    })
+  })
+
   const getExportEffect = Effect.fn("exports.service.getExport")(function* (input: GetExportInput) {
     const repository = yield* dependencies.resolveRepositoryEffect()
 
@@ -229,5 +291,95 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
     failExportEffect,
     getExportEffect,
     listExportsEffect,
+    renderAndStoreExportEffect,
   }
+
+  function reserveAndUploadRenderedExportEffect(input: {
+    readonly createdByUserId: string | null
+    readonly fileName: string
+    readonly organizationId: string
+    readonly rendered: RenderedExport
+  }) {
+    const owner = {
+      organizationId: input.organizationId,
+      type: "organization",
+    } as const
+
+    return Effect.gen(function* () {
+      const storageObject = yield* dependencies.storageService
+        .reserveStorageObjectEffect({
+          byteSize: input.rendered.byteSize,
+          checksumSha256: input.rendered.checksumSha256,
+          contentType: input.rendered.mimeType,
+          createdByUserId: input.createdByUserId,
+          originalFilename: input.fileName,
+          owner,
+          purpose: "export",
+          visibility: "private",
+        })
+        .pipe(
+          Effect.mapError(
+            (cause: StorageError) =>
+              new ExportStorageError({
+                cause,
+                operation: "reserveExportStorageObject",
+              })
+          )
+        )
+
+      const result = yield* dependencies.storageService
+        .uploadReservedStorageObjectEffect({
+          body: input.rendered.body,
+          checksumSha256: input.rendered.checksumSha256,
+          owner,
+          storageObjectId: storageObject.id,
+        })
+        .pipe(
+          Effect.mapError(
+            (cause: StorageError) =>
+              new ExportStorageError({
+                cause,
+                operation: "uploadExportStorageObject",
+                storageObjectId: storageObject.id,
+              })
+          )
+        )
+
+      return result.storageObject
+    })
+  }
+
+  function markCreatedExportFailedEffect<TInput>(input: {
+    readonly error: ExportsServiceError
+    readonly exportArtifactId: string
+    readonly organizationId: string
+    readonly input: RenderAndStoreExportInput<TInput>
+  }): Effect.Effect<never, ExportsServiceError> {
+    const summary = createExportFailureSummary(input.error)
+
+    return failExportEffect({
+      actor: input.input.actor,
+      context: input.input.context,
+      errorCode: summary.errorCode,
+      errorMessage: summary.errorMessage,
+      exportArtifactId: input.exportArtifactId,
+      organizationId: input.organizationId,
+    }).pipe(Effect.flatMap(() => Effect.fail(input.error)))
+  }
+}
+
+function createExportFailureSummary(error: ExportsServiceError): {
+  readonly errorCode: string
+  readonly errorMessage: string
+} {
+  return {
+    errorCode: error._tag,
+    errorMessage: truncateExportFailureMessage(error.message),
+  }
+}
+
+function truncateExportFailureMessage(message: string): string {
+  const normalized = message.trim()
+
+  return normalized.length > 500 ? normalized.slice(0, 497) + "..." : normalized
 }

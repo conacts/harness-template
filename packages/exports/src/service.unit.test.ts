@@ -5,9 +5,16 @@ import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 
 import { exportAuditActions } from "./audit/index.js"
-import { ExportInvalidStateError, ExportNotFoundError } from "./errors.js"
+import {
+  ExportInvalidStateError,
+  ExportNotFoundError,
+  ExportRenderError,
+  ExportStorageError,
+} from "./errors.js"
+import { createMarkdownExportRenderer } from "./renderers/index.js"
 import { createExportsService } from "./service.js"
 import { createMemoryExportsRepository } from "./repository.js"
+import { createFakeExportStorageService } from "./testing/index.js"
 
 describe("createExportsService", () => {
   it.effect("returns a health result for the package", () =>
@@ -181,6 +188,128 @@ describe("createExportsService", () => {
       )
 
       expect(error).toBeInstanceOf(ExportInvalidStateError)
+    })
+  )
+
+  it.effect("renders, stores, and completes export artifacts", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+        storage: createFakeExportStorageService(),
+      })
+      const completed = yield* service.renderAndStoreExportEffect({
+        createdByUserId: "user_1",
+        organizationId: "org_1",
+        renderer: createMarkdownExportRenderer(),
+        rendererInput: {
+          body: "## Claim\n\nSupported.\n",
+          title: "Evidence Packet",
+        },
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(completed.status, "completed")
+      assert.strictEqual(completed.storageObjectId, "obj_export_1")
+      assert.strictEqual(completed.byteSize, 40)
+      assert.strictEqual(
+        completed.checksumSha256,
+        "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a"
+      )
+      assert.deepStrictEqual(
+        auditEvents.map((event) => event.action).sort(),
+        [exportAuditActions.completed, exportAuditActions.created].sort()
+      )
+    })
+  )
+
+  it.effect("marks created exports failed when rendering fails", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        storage: createFakeExportStorageService(),
+      })
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          organizationId: "org_1",
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: " ",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const failed = yield* service.getExportEffect({
+        exportArtifactId: "export_artifact_1",
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.failed,
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(ExportRenderError)
+      assert.strictEqual(failed.status, "failed")
+      assert.strictEqual(failed.errorCode, "ExportRenderError")
+      assert.strictEqual(auditEvents[0]?.resourceId, "export_artifact_1")
+    })
+  )
+
+  it.effect("marks created exports failed when storage upload fails", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        storage: createFakeExportStorageService({
+          failUpload: true,
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          organizationId: "org_1",
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: "## Claim\n\nSupported.\n",
+            title: "Evidence Packet",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const failed = yield* service.getExportEffect({
+        exportArtifactId: "export_artifact_1",
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(ExportStorageError)
+      assert.strictEqual(failed.status, "failed")
+      assert.strictEqual(failed.errorCode, "ExportStorageError")
+      assert.strictEqual(failed.storageObjectId, null)
     })
   )
 

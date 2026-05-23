@@ -10,4 +10,5 @@ export type {
   FailExportInput,
   GetExportInput,
   ListExportsInput,
+  RenderAndStoreExportInput,
 } from "./types.js"

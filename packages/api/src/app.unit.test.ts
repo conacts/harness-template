@@ -16,6 +16,7 @@ import type {
   BillingCheckoutSessionResponse,
   PaymentsApiService,
 } from "./modules/payments/index.js"
+import type { ExportArtifactResponse, ExportsApiService } from "./modules/exports/index.js"
 import type { WorkspaceResponse } from "./modules/workspaces/index.js"
 
 const workspaceActor = {
@@ -105,6 +106,31 @@ const billingCheckoutSessionResponse = {
   successUrl: "https://app.example.com/billing/success",
   updatedAt: "2026-05-22T00:00:00.000Z",
 } satisfies BillingCheckoutSessionResponse
+const exportArtifactResponse = {
+  byteSize: 40,
+  checksumSha256: "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a",
+  completedAt: "2026-05-23T00:00:00.000Z",
+  createdAt: "2026-05-23T00:00:00.000Z",
+  createdByUserId: null,
+  errorCode: null,
+  errorMessage: null,
+  failedAt: null,
+  fileName: "evidence-packet.md",
+  format: "markdown",
+  id: "export_123",
+  metadataJson: null,
+  mimeType: "text/markdown",
+  organizationId: "org_123",
+  sourceResource: {
+    id: "eclaim_123",
+    type: "evidence_claim",
+  },
+  status: "completed",
+  storageObjectId: "obj_123",
+  title: "Evidence Packet",
+  updatedAt: "2026-05-23T00:00:00.000Z",
+  workspaceId: "workspace_123",
+} satisfies ExportArtifactResponse
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -333,6 +359,48 @@ describe("api app", () => {
     })
   })
 
+  it("mounts export routes through API key auth and the injected service", async () => {
+    const exportsService = createExportsServiceStub()
+    const app = createApiTestApp({
+      exportsService,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
+    })
+    const response = await app.request("/exports", {
+      body: JSON.stringify({
+        format: "markdown",
+        input: {
+          body: "The export body.",
+        },
+        organizationId: "org_123",
+        sourceResource: {
+          id: "eclaim_123",
+          type: "evidence_claim",
+        },
+        title: "Evidence Packet",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(exportArtifactResponse)
+    expect(response.status).toBe(201)
+    expect(exportsService.createExportEffect).toHaveBeenCalledWith(workspaceActor, {
+      format: "markdown",
+      input: {
+        body: "The export body.",
+      },
+      organizationId: "org_123",
+      sourceResource: {
+        id: "eclaim_123",
+        type: "evidence_claim",
+      },
+      title: "Evidence Packet",
+    })
+  })
+
   it("rejects workspace writes without write permissions", async () => {
     const workspacesService = createWorkspacesServiceStub()
     const app = createApiTestApp({
@@ -497,6 +565,34 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
+
+    expect(exportsPath).toBeDefined()
+    expect(exportsPath.get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(exportsPath.post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/exports/{exportId}"].get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/exports/{exportId}/complete"].post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/exports/{exportId}/fail"].post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
     const chatsPath = document.paths["/chats"] ?? document.paths["/chats/"]
 
     expect(chatsPath).toBeDefined()
@@ -645,6 +741,33 @@ function createPaymentsServiceStub(
         Effect.succeed({
           customer: null,
           subscription: null,
+        })
+      ),
+  }
+}
+
+function createExportsServiceStub(overrides: Partial<ExportsApiService> = {}): ExportsApiService {
+  return {
+    completeExportEffect:
+      overrides.completeExportEffect ??
+      vi.fn<ExportsApiService["completeExportEffect"]>(() =>
+        Effect.succeed(exportArtifactResponse)
+      ),
+    createExportEffect:
+      overrides.createExportEffect ??
+      vi.fn<ExportsApiService["createExportEffect"]>(() => Effect.succeed(exportArtifactResponse)),
+    failExportEffect:
+      overrides.failExportEffect ??
+      vi.fn<ExportsApiService["failExportEffect"]>(() => Effect.succeed(exportArtifactResponse)),
+    getExportEffect:
+      overrides.getExportEffect ??
+      vi.fn<ExportsApiService["getExportEffect"]>(() => Effect.succeed(exportArtifactResponse)),
+    listExportsEffect:
+      overrides.listExportsEffect ??
+      vi.fn<ExportsApiService["listExportsEffect"]>(() =>
+        Effect.succeed({
+          exports: [exportArtifactResponse],
+          total: 1,
         })
       ),
   }

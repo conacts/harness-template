@@ -79,9 +79,49 @@ export class ExportAuditRecordError extends Schema.TaggedErrorClass<ExportAuditR
   }
 }
 
+export class ExportRenderError extends Schema.TaggedErrorClass<ExportRenderError>()(
+  "ExportRenderError",
+  {
+    format: Schema.String,
+    message: Schema.String,
+    path: Schema.String,
+  }
+) {
+  constructor(args: { readonly format: string; readonly message: string; readonly path?: string }) {
+    super({
+      ...args,
+      path: args.path ?? "$",
+    })
+  }
+}
+
+export class ExportStorageError extends Schema.TaggedErrorClass<ExportStorageError>()(
+  "ExportStorageError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+    storageObjectId: Schema.NullOr(Schema.String),
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly storageObjectId?: string | null
+  }) {
+    super({
+      ...args,
+      message: `Exports storage operation failed: ${args.operation}.`,
+      storageObjectId: args.storageObjectId ?? null,
+    })
+  }
+}
+
 export type ExportsServiceError =
   | ExportAuditRecordError
   | ExportInvalidStateError
   | ExportInputError
   | ExportNotFoundError
   | ExportRepositoryError
+  | ExportRenderError
+  | ExportStorageError

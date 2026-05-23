@@ -1,4 +1,5 @@
 import { createAuditService, type AuditService } from "@repo/audit"
+import { createStorageService, type StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
 import { ExportRepositoryError } from "../errors.js"
@@ -19,6 +20,7 @@ export type ExportsServiceDependencies = {
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<ExportsRepository, ExportRepositoryError>
   readonly runLifecycleTransactionEffect: RunExportsLifecycleTransactionEffect
+  readonly storageService: StorageService
 }
 
 export function createExportsServiceDependencies(
@@ -52,6 +54,7 @@ export function createExportsServiceDependencies(
       resolveRepositoryEffect,
       useDefaultTransaction: !options.audit && !getRepository,
     }),
+    storageService: options.storage ?? createStorageService(),
   }
 }
 

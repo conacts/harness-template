@@ -219,11 +219,39 @@ after documents, audit, and storage prove the ingestion contract.
 
 ### Phase 7: Exports
 
-Add exports late enough to follow real product demand, but not so late that
-customer value is hidden.
+Build `packages/exports` as the stored, auditable artifact output layer.
 
-The first formats should be boring and inspectable: JSON and Markdown. XLSX,
-CSV, DOCX, and PDF should follow only when product workflows need them.
+Exports should turn durable product state into reproducible customer-facing
+artifacts without absorbing product semantics. SEC-1 questionnaire packets,
+GOV-2 proposal matrices, ACC-1 exception reports, and similar deliverables
+belong in product packages. The exports package owns lifecycle records,
+deterministic renderers, storage linkage, audit events, action declarations,
+and the API-visible artifact read model.
+
+Current baseline:
+
+- `export_artifact` table with JSON/Markdown format vocabulary and
+  pending/completed/failed status vocabulary;
+- Effect-backed service, Drizzle repository, memory repository, and typed
+  errors;
+- lifecycle transactions for create, complete, and fail audit writes;
+- pure JSON and Markdown renderer contracts with checksum and byte-size
+  calculation;
+- storage-orchestrated `renderAndStoreExportEffect`;
+- organization-scoped API routes for create/get/list/complete/fail;
+- action declarations for export capabilities with reverse OpenAPI coverage;
+- an API-live journey proving document/evidence source creation, Markdown
+  export generation, storage object verification, and export audit events.
+
+Still future work:
+
+- signed download URL policy;
+- CLI or SDK exposure when product workflows need it;
+- XLSX, CSV, DOCX, PDF, HTML, ZIP, or richer packet renderers;
+- product-specific export builders;
+- outbox-backed reliable cleanup or notification fan-out.
+
+See `docs/harness/exports.md` for the durable exports contract.
 
 ## AI Operation Rows
 
