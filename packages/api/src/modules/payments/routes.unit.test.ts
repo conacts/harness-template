@@ -3,7 +3,7 @@ import type { ApiActorContext } from "@repo/auth"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
-import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
+import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
 
 import { PaymentsOrganizationForbiddenError } from "./errors.js"

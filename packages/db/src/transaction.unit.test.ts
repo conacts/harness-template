@@ -75,11 +75,12 @@ describe("database transaction helpers", () => {
     const error = findFailedError(exit)
 
     expect(error).toBeInstanceOf(DatabaseTransactionError)
-
-    if (error instanceof DatabaseTransactionError) {
-      expect(error.cause).toBe(cause)
-      expect(error.operation).toBe("runDatabaseTransaction")
-    }
+    expect(error).toEqual(
+      expect.objectContaining({
+        cause,
+        operation: "runDatabaseTransaction",
+      })
+    )
 
     expect(database.calls).toBe(1)
     expect(database.commits).toBe(0)

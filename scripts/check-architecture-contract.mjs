@@ -91,7 +91,7 @@ function isDbTransactionPath(relativePath) {
 
 function isPackageAuditImplementationPath(relativePath) {
   return (
-    /^packages\/audit\/src\//.test(relativePath) ||
+    relativePath.startsWith("packages/audit/src/") ||
     /^packages\/[^/]+\/src\/audit\//.test(relativePath)
   )
 }

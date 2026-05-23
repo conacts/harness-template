@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { runDatabaseTransactionEffect } from "@repo/db/transaction"
 
@@ -11,6 +11,6 @@ describe("payments repository transaction executor compatibility", () => {
       Effect.sync(() => createDrizzlePaymentsRepository(transaction))
     )
 
-    void program
+    expect(program).toBeDefined()
   })
 })

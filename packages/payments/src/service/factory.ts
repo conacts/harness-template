@@ -19,7 +19,6 @@ import type {
   CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
-  PaymentsRepository,
   UpsertSubscriptionSnapshotRecordInput as UpsertSubscriptionSnapshotRepositoryInput,
 } from "../repository/index.js"
 import { createPaymentsLifecycleTransactionRunner } from "./transactions/index.js"

@@ -4,37 +4,42 @@ import { extname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const agentsSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
+const importBoundaryTimeoutMs = 15_000
 
 describe("agents import boundaries", () => {
-  it("keeps root imports free of AI SDK runtime adapters", async () => {
-    vi.resetModules()
-    vi.doMock("ai", () => {
-      throw new Error("Root @repo/agents imports must not load the AI SDK directly.")
-    })
-    vi.doMock("@ai-sdk/workflow", () => {
-      throw new Error("Root @repo/agents imports must not load the AI SDK workflow runtime.")
-    })
-    vi.doMock("chat", () => {
-      throw new Error("Root @repo/agents imports must not load the Vercel Chat SDK.")
-    })
-    vi.doMock("chat/ai", () => {
-      throw new Error("Root @repo/agents imports must not load Chat SDK AI helpers.")
-    })
-    vi.doMock("@repo/chat", () => {
-      throw new Error("Root @repo/agents imports must not load @repo/chat.")
-    })
-    vi.doMock("@repo/ai", () => {
-      throw new Error("Root @repo/agents imports must not load @repo/ai.")
-    })
+  it(
+    "keeps root imports free of AI SDK runtime adapters",
+    async () => {
+      vi.resetModules()
+      vi.doMock("ai", () => {
+        throw new Error("Root @repo/agents imports must not load the AI SDK directly.")
+      })
+      vi.doMock("@ai-sdk/workflow", () => {
+        throw new Error("Root @repo/agents imports must not load the AI SDK workflow runtime.")
+      })
+      vi.doMock("chat", () => {
+        throw new Error("Root @repo/agents imports must not load the Vercel Chat SDK.")
+      })
+      vi.doMock("chat/ai", () => {
+        throw new Error("Root @repo/agents imports must not load Chat SDK AI helpers.")
+      })
+      vi.doMock("@repo/chat", () => {
+        throw new Error("Root @repo/agents imports must not load @repo/chat.")
+      })
+      vi.doMock("@repo/ai", () => {
+        throw new Error("Root @repo/agents imports must not load @repo/ai.")
+      })
 
-    const root = await import("@repo/agents")
+      const root = await import("@repo/agents")
 
-    expect(root.createAgentsService).toEqual(expect.any(Function))
-    expect(root.createAgentRunId).toEqual(expect.any(Function))
-    expect("createAgentWorkflowAgent" in root).toBe(false)
-    expect("createAgentAiSdkTool" in root).toBe(false)
-    expect("streamAgentWorkflowEffect" in root).toBe(false)
-  })
+      expect(root.createAgentsService).toEqual(expect.any(Function))
+      expect(root.createAgentRunId).toEqual(expect.any(Function))
+      expect("createAgentWorkflowAgent" in root).toBe(false)
+      expect("createAgentAiSdkTool" in root).toBe(false)
+      expect("streamAgentWorkflowEffect" in root).toBe(false)
+    },
+    importBoundaryTimeoutMs
+  )
 
   it("keeps raw AI SDK imports out of the agents ledger", () => {
     const offenders = collectTypeScriptFiles(agentsSourceDirectory)

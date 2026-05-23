@@ -80,11 +80,10 @@ describe("PaymentsApiService", () => {
 
     expect(exit._tag).toBe("Failure")
     expect(payments.getBillingStatusEffect).not.toHaveBeenCalled()
-    if (exit._tag === "Failure") {
-      expect(exit.cause.reasons.find(Cause.isFailReason)?.error).toBeInstanceOf(
-        PaymentsOrganizationForbiddenError
-      )
-    }
+    const error =
+      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
+
+    expect(error).toBeInstanceOf(PaymentsOrganizationForbiddenError)
   })
 })
 

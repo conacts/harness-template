@@ -4,11 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { PaymentsAuditRecordError, PaymentsInputError, PaymentsNotFoundError } from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
-import {
-  createPaymentsService,
-  type CreateCheckoutSessionRecordInput,
-  type UpsertSubscriptionSnapshotInput,
-} from "./service.js"
+import { createPaymentsService } from "./service.js"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
