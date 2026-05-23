@@ -5,6 +5,10 @@ import { WorkspaceRepositoryError } from "./errors.js"
 import { createNoopWorkspaceQueuePublisher, type WorkspaceQueuePublisher } from "./queues/index.js"
 import type { WorkspaceRepository } from "./repository.js"
 import { createDefaultWorkspaceRepositoryEffect } from "./repository.js"
+import {
+  createWorkspacesLifecycleTransactionRunner,
+  type RunWorkspacesLifecycleTransactionEffect,
+} from "./service/transactions/index.js"
 
 export type WorkspaceRepositoryResolver = () => Promise<WorkspaceRepository> | WorkspaceRepository
 
@@ -40,26 +44,22 @@ export class WorkspaceAuditService extends Context.Service<WorkspaceAuditService
   "workspaces.audit"
 ) {}
 
+export class WorkspacesLifecycleTransactionRunnerService extends Context.Service<
+  WorkspacesLifecycleTransactionRunnerService,
+  RunWorkspacesLifecycleTransactionEffect
+>()("workspaces.lifecycleTransactionRunner") {}
+
 export function createWorkspacesRepositoryProviderLayer(
   options: CreateWorkspacesRepositoryProviderLayerOptions = {}
 ) {
-  const getRepository = options.getRepository
+  const resolveRepositoryEffect = createResolveWorkspaceRepositoryEffect({
+    getRepository: options.getRepository,
+    operation: "resolveWorkspaceRepository",
+    span: "workspaces.dependencies.resolveRepository",
+  })
 
   return Layer.succeed(WorkspacesRepositoryProvider)({
-    getRepositoryEffect: Effect.fn("workspaces.dependencies.resolveRepository")(function* () {
-      if (!getRepository) {
-        return yield* createDefaultWorkspaceRepositoryEffect()
-      }
-
-      return yield* Effect.tryPromise({
-        try: () => Promise.resolve(getRepository()),
-        catch: (cause) =>
-          new WorkspaceRepositoryError({
-            cause,
-            operation: "resolveWorkspaceRepository",
-          }),
-      })
-    }),
+    getRepositoryEffect: resolveRepositoryEffect,
   })
 }
 
@@ -75,12 +75,56 @@ function createWorkspaceAuditLayer(options: CreateWorkspaceAuditLayerOptions = {
   return Layer.succeed(WorkspaceAuditService)(options.audit ?? createAuditService())
 }
 
+function createWorkspacesLifecycleTransactionRunnerLayer(
+  options: CreateWorkspacesDependenciesLayerOptions = {}
+) {
+  const getRepository = options.getRepository
+  const auditService = options.audit ?? createAuditService()
+  const resolveRepositoryEffect = createResolveWorkspaceRepositoryEffect({
+    getRepository,
+    operation: "resolveWorkspaceTransactionRepository",
+    span: "workspaces.dependencies.resolveTransactionRepository",
+  })
+
+  return Layer.succeed(WorkspacesLifecycleTransactionRunnerService)(
+    createWorkspacesLifecycleTransactionRunner({
+      auditService,
+      resolveRepositoryEffect,
+      useDefaultTransaction: !getRepository && !options.audit,
+    })
+  )
+}
+
 export function createWorkspacesDependenciesLayer(
   options: CreateWorkspacesDependenciesLayerOptions = {}
 ) {
   return Layer.mergeAll(
     createWorkspacesRepositoryProviderLayer(options),
     createWorkspaceQueuePublisherLayer(options),
-    createWorkspaceAuditLayer(options)
+    createWorkspaceAuditLayer(options),
+    createWorkspacesLifecycleTransactionRunnerLayer(options)
   )
+}
+
+function createResolveWorkspaceRepositoryEffect(args: {
+  readonly getRepository: WorkspaceRepositoryResolver | undefined
+  readonly operation: string
+  readonly span: string
+}) {
+  return Effect.fn(args.span)(function* () {
+    const getRepository = args.getRepository
+
+    if (!getRepository) {
+      return yield* createDefaultWorkspaceRepositoryEffect()
+    }
+
+    return yield* Effect.tryPromise({
+      try: () => Promise.resolve(getRepository()),
+      catch: (cause) =>
+        new WorkspaceRepositoryError({
+          cause,
+          operation: args.operation,
+        }),
+    })
+  })
 }

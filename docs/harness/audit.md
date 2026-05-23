@@ -128,6 +128,10 @@ The current reference implementations are:
   completion, and failure transitions. It creates or updates the
   `ai_generations` ledger row and records the required generation audit event in
   one transaction on the default DB-backed path.
+- `packages/workspaces/src/service/transactions/`, used by workspace create,
+  update, and delete transitions. It mutates the workspace row and records the
+  required workspace audit event in one transaction on the default DB-backed
+  path. Queue publishing stays after commit.
 
 Their integration tests prove both the commit case and rollback when required
 audit recording fails.
@@ -221,10 +225,11 @@ When an API module records audit events:
 
 ## Current Reference
 
-`packages/workspaces` records workspace lifecycle events after workspace
-persistence. `workspace.created` is recorded before queue publishing; update and
-delete currently have no queue fan-out. Future durable app-owned packages may
-follow that fail-loud non-atomic shape when the tradeoff is acceptable.
+`packages/workspaces` records workspace lifecycle events through its
+package-local transaction runner. Workspace create, update, and delete row
+changes commit or roll back with their required audit events on the default
+DB-backed path. `workspace.created` queue publishing stays outside the
+transaction and runs only after the row and audit event commit.
 
 `packages/documents` records document lifecycle events directly from the
 package service:

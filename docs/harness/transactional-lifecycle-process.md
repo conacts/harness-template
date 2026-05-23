@@ -15,6 +15,9 @@ The reference implementations are:
 - `packages/ai/src/service/transactions/` for generation start, completion,
   and failure transitions that coordinate the AI generation ledger and required
   audit events.
+- `packages/workspaces/src/service/transactions/` for workspace create, update,
+  and delete transitions that coordinate workspace rows and required audit
+  events while leaving queue publishing after commit.
 
 ## Non-Negotiable Rules
 
@@ -280,6 +283,21 @@ The failed transition commits the failed ledger state and failed audit event
 first, then returns the original provider or validation error to the caller.
 If the required failed audit write fails, the failed ledger state rolls back and
 the service returns the audit failure.
+
+## Example: Workspaces
+
+Workspace mutations are short app-owned state transitions:
+
+```text
+transaction 1: create workspace -> audit workspace.created
+post-commit fan-out: publish workspace.created queue event
+transaction 2: update workspace -> audit workspace.updated
+transaction 3: delete workspace -> audit workspace.deleted
+```
+
+Queue publishing is deliberately outside the creation transaction. If queue
+publishing fails, the workspace row and required audit event remain committed,
+and the service returns the queue failure loudly.
 
 ## Commands
 
