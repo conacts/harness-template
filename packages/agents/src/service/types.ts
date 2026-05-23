@@ -110,6 +110,14 @@ export type RecordAgentToolInvocationInput = {
   readonly toolName?: string
 }
 
+export type PreflightAgentToolInvocationInput = {
+  readonly agentRunId: string
+  readonly input?: unknown
+  readonly toolCallId?: string | null
+  readonly toolId: string
+  readonly toolName?: string
+}
+
 export type RecordAgentArtifactInput = {
   readonly agentRunId: string
   readonly artifactType: string
@@ -194,6 +202,14 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input?: ListAgentRunsInput
   ) => AgentsServiceEffect<readonly AgentRunRecord[]>
+  readonly getNextAgentRunStepSequenceEffect: (
+    context: AgentOrganizationContext,
+    input: { readonly agentRunId: string }
+  ) => AgentsServiceEffect<number>
+  readonly preflightAgentToolInvocationEffect: (
+    context: AgentOrganizationContext,
+    input: PreflightAgentToolInvocationInput
+  ) => AgentsServiceEffect<void>
   readonly recordAgentArtifactEffect: (
     context: AgentOrganizationContext,
     input: RecordAgentArtifactInput

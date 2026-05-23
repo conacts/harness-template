@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import {
@@ -320,6 +320,26 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows[0] ?? null
   })
+  const findMaxAgentRunStepSequenceEffect = Effect.fn("agents.repository.findMaxRunStepSequence")(
+    function* (input: { readonly agentRunId: string; readonly organizationId: string }) {
+      const rows = yield* queryEffect("findMaxAgentRunStepSequence", () =>
+        database
+          .select({
+            maxSequence: sql<number | null>`max(${agentRunStep.sequence})`,
+          })
+          .from(agentRunStep)
+          .where(
+            and(
+              eq(agentRunStep.agentRunId, input.agentRunId),
+              eq(agentRunStep.organizationId, input.organizationId)
+            )
+          )
+          .limit(1)
+      )
+
+      return rows[0]?.maxSequence ?? null
+    }
+  )
   const updateAgentToolInvocationStatusEffect = Effect.fn(
     "agents.repository.updateToolInvocationStatus"
   )(function* (input: UpdateAgentToolInvocationStatusRecordInput) {
@@ -462,6 +482,7 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     findAgentRunByIdEffect,
     findAgentToolInvocationByIdEffect,
     findAgentToolInvocationByToolCallIdEffect,
+    findMaxAgentRunStepSequenceEffect,
     findChatByIdEffect,
     findChatMessageByIdEffect,
     findChatStreamByIdEffect,

@@ -125,6 +125,14 @@ function executeAgentToolEffect<TInput, TOutput, TError>(input: {
   readonly toolCallId: string
 }) {
   return Effect.gen(function* () {
+    yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
+      agentRunId: input.run.id,
+      input: input.input,
+      toolCallId: input.toolCallId,
+      toolId: input.definition.id,
+      toolName: input.definition.toolName,
+    })
+
     const output = yield* executeToolEffect(input.definition, {
       context: input.executionContext,
       input: input.input,

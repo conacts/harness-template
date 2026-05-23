@@ -273,6 +273,10 @@ export type AgentsRepository = {
     readonly organizationId: string
     readonly toolCallId: string
   }) => Effect.Effect<AgentToolInvocationRecord | null, AgentsRepositoryError>
+  readonly findMaxAgentRunStepSequenceEffect: (input: {
+    readonly agentRunId: string
+    readonly organizationId: string
+  }) => Effect.Effect<number | null, AgentsRepositoryError>
   readonly findLatestAgentApprovalRequestByToolInvocationIdEffect: (input: {
     readonly organizationId: string
     readonly toolInvocationId: string

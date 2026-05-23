@@ -31,7 +31,9 @@ export const agentActionManifest = [
     surfaces: [{ operationId: "recordAgentStep", type: "api" }],
   }),
   defineAction({
-    auditExpectations: [{ action: agentAuditActions.toolInvoked, outcomes: ["success"] }],
+    auditExpectations: [
+      { action: agentAuditActions.toolInvoked, outcomes: ["success", "failure"] },
+    ],
     id: "agents.tool.invoke",
     kind: "mutation",
     owner: "@repo/agents",
@@ -53,7 +55,9 @@ export const agentActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: agentAuditActions.approvalResolved, outcomes: ["success"] }],
+    auditExpectations: [
+      { action: agentAuditActions.approvalResolved, outcomes: ["success", "denied"] },
+    ],
     id: "agents.approval.resolve",
     kind: "mutation",
     owner: "@repo/agents",
@@ -94,7 +98,7 @@ export const agentActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: agentAuditActions.runCanceled, outcomes: ["success"] }],
+    auditExpectations: [{ action: agentAuditActions.runCanceled, outcomes: ["skipped"] }],
     id: "agents.run.cancel",
     kind: "mutation",
     owner: "@repo/agents",

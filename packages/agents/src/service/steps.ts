@@ -15,7 +15,27 @@ import type { AgentsService, RecordAgentStepInput } from "./types.js"
 
 export function createAgentStepOperations(
   dependencies: AgentsServiceDependencies
-): Pick<AgentsService, "recordAgentStepEffect"> {
+): Pick<AgentsService, "getNextAgentRunStepSequenceEffect" | "recordAgentStepEffect"> {
+  const getNextAgentRunStepSequenceEffect = Effect.fn("agents.service.getNextRunStepSequence")(
+    function* (context: AgentOrganizationContext, input: { readonly agentRunId: string }) {
+      yield* assertContextEffect(context)
+
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const run = yield* getNonTerminalRunRecordEffect(
+        repository,
+        context,
+        input.agentRunId,
+        "allocate step sequence"
+      )
+      const maxSequence = yield* repository.findMaxAgentRunStepSequenceEffect({
+        agentRunId: run.id,
+        organizationId: run.organizationId,
+      })
+
+      return (maxSequence ?? -1) + 1
+    }
+  )
+
   const recordAgentStepEffect = Effect.fn("agents.service.recordStep")(function* (
     context: AgentOrganizationContext,
     input: RecordAgentStepInput
@@ -91,6 +111,7 @@ export function createAgentStepOperations(
   })
 
   return {
+    getNextAgentRunStepSequenceEffect,
     recordAgentStepEffect,
   }
 }

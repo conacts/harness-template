@@ -59,20 +59,25 @@ export const streamAgentWorkflowEffect = Effect.fn("agents.sdk.aiSdk.streamWorkf
 export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
   input: CreateAgentWorkflowCallbacksInput
 ) {
-  const allocateSequence = createSequenceAllocator()
-
   const experimental_onStepStart: WorkflowAgentOnStepStartCallback<
     TTools,
     AgentWorkflowRuntimeContext
   > = async (event) => {
     await Effect.runPromise(
-      input.agents.recordAgentStepEffect(createCallbackContext(event.runtimeContext), {
-        agentRunId: event.runtimeContext.agentRunId,
-        kind: "model_call",
-        sequence: allocateSequence(),
-        startedAt: new Date(),
-        status: "running",
-        title: `Model step ${event.stepNumber + 1} started`,
+      Effect.gen(function* () {
+        const context = createCallbackContext(event.runtimeContext)
+        const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
+          agentRunId: event.runtimeContext.agentRunId,
+        })
+
+        return yield* input.agents.recordAgentStepEffect(context, {
+          agentRunId: event.runtimeContext.agentRunId,
+          kind: "model_call",
+          sequence,
+          startedAt: new Date(),
+          status: "running",
+          title: `Model step ${event.stepNumber + 1} started`,
+        })
       })
     )
   }
@@ -81,13 +86,20 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
     AgentWorkflowRuntimeContext
   > = async (event) => {
     await Effect.runPromise(
-      input.agents.recordAgentStepEffect(createCallbackContext(event.runtimeContext), {
-        agentRunId: event.runtimeContext.agentRunId,
-        kind: "model_call",
-        sequence: allocateSequence(),
-        completedAt: new Date(),
-        status: "completed",
-        title: `Model step ${event.stepNumber + 1} completed`,
+      Effect.gen(function* () {
+        const context = createCallbackContext(event.runtimeContext)
+        const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
+          agentRunId: event.runtimeContext.agentRunId,
+        })
+
+        return yield* input.agents.recordAgentStepEffect(context, {
+          agentRunId: event.runtimeContext.agentRunId,
+          kind: "model_call",
+          sequence,
+          completedAt: new Date(),
+          status: "completed",
+          title: `Model step ${event.stepNumber + 1} completed`,
+        })
       })
     )
   }
@@ -96,7 +108,6 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
       recordToolExecutionStartEffect({
         agents: input.agents,
         event,
-        sequence: allocateSequence(),
       })
     )
   }
@@ -105,7 +116,6 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
       recordToolExecutionEndEffect({
         agents: input.agents,
         event,
-        sequence: allocateSequence(),
       })
     )
   }
@@ -131,11 +141,13 @@ function createCallbackContext(runtimeContext: AgentWorkflowRuntimeContext) {
 function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
   readonly agents: AgentsService
   readonly event: Parameters<WorkflowAgentOnToolExecutionStartCallback<TTools>>[0]
-  readonly sequence: number
 }) {
   return Effect.gen(function* () {
     const toolContext = yield* decodeToolContextEffect(input.event.toolContext)
     const context = createCallbackContext(toolContext)
+    const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
+      agentRunId: toolContext.agentRunId,
+    })
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
       input: input.event.toolCall.input,
@@ -151,7 +163,7 @@ function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
       agentRunId: toolContext.agentRunId,
       kind: "tool_call",
       metadataJson: createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId),
-      sequence: input.sequence,
+      sequence,
       startedAt: new Date(),
       status: "running",
       title: `Tool ${toolContext.toolName} started`,
@@ -171,12 +183,14 @@ function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
 function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
   readonly agents: AgentsService
   readonly event: Parameters<WorkflowAgentOnToolExecutionEndCallback<TTools>>[0]
-  readonly sequence: number
 }) {
   return Effect.gen(function* () {
     const toolContext = yield* decodeToolContextEffect(input.event.toolContext)
     const context = createCallbackContext(toolContext)
     const metadata = createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId)
+    const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
+      agentRunId: toolContext.agentRunId,
+    })
     const status = input.event.success ? "completed" : "failed"
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
@@ -201,7 +215,7 @@ function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
         ...metadata,
         durationMs: input.event.durationMs,
       },
-      sequence: input.sequence,
+      sequence,
       completedAt: input.event.success ? new Date() : null,
       failedAt: input.event.success ? null : new Date(),
       status: input.event.success ? "completed" : "failed",
@@ -237,16 +251,5 @@ function createToolCallbackMetadata(toolContext: AgentWorkflowToolContext, toolC
     toolCallId,
     toolId: toolContext.toolId,
     toolName: toolContext.toolName,
-  }
-}
-
-function createSequenceAllocator() {
-  let sequence = 0
-
-  return () => {
-    const current = sequence
-    sequence += 1
-
-    return current
   }
 }

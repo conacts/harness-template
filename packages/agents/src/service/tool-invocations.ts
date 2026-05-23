@@ -30,11 +30,32 @@ import {
   resolveToolApprovalRequiredEffect,
   resolveToolInvocationStatusEffect,
 } from "./tool-policy.js"
-import type { AgentsService, RecordAgentToolInvocationInput } from "./types.js"
+import type {
+  AgentsService,
+  PreflightAgentToolInvocationInput,
+  RecordAgentToolInvocationInput,
+} from "./types.js"
 
 export function createAgentToolInvocationOperations(
   dependencies: AgentsServiceDependencies
-): Pick<AgentsService, "recordAgentToolInvocationEffect"> {
+): Pick<AgentsService, "preflightAgentToolInvocationEffect" | "recordAgentToolInvocationEffect"> {
+  const preflightAgentToolInvocationEffect = Effect.fn("agents.service.preflightToolInvocation")(
+    function* (context: AgentOrganizationContext, input: PreflightAgentToolInvocationInput) {
+      yield* assertContextEffect(context)
+      yield* assertNonEmptyStringEffect(input.toolId, "toolId")
+
+      const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
+      const repository = yield* dependencies.resolveRepositoryEffect()
+
+      yield* resolveToolInvocationPolicyEffect({
+        context,
+        descriptor,
+        input,
+        repository,
+      })
+    }
+  )
+
   const recordAgentToolInvocationEffect = Effect.fn("agents.service.recordToolInvocation")(
     function* (context: AgentOrganizationContext, input: RecordAgentToolInvocationInput) {
       yield* assertContextEffect(context)
@@ -55,6 +76,7 @@ export function createAgentToolInvocationOperations(
   )
 
   return {
+    preflightAgentToolInvocationEffect,
     recordAgentToolInvocationEffect,
   }
 }
@@ -71,51 +93,21 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     readonly repository: AgentsRepository
   }
 ) {
-  const run = yield* getNonTerminalRunRecordEffect(
-    input.repository,
-    input.context,
-    input.input.agentRunId,
-    "record tool invocation"
-  )
-  const permissionSnapshot = yield* getRunPermissionSnapshotEffect(
-    input.repository,
-    input.context,
-    run.id
-  )
+  const policy = yield* resolveToolInvocationPolicyEffect({
+    context: input.context,
+    descriptor: input.descriptor,
+    input: input.input,
+    repository: input.repository,
+  })
 
-  yield* assertToolNameMatchesDescriptorEffect(input.descriptor, input.input.toolName ?? null)
-  yield* assertToolAllowedEffect(run, input.descriptor.id)
-  yield* assertToolPermissionsEffect(permissionSnapshot, input.descriptor)
-
-  if (input.input.toolCallId !== undefined && input.input.toolCallId !== null) {
-    yield* assertNonEmptyStringEffect(input.input.toolCallId, "toolCallId")
-    const existing = yield* input.repository.findAgentToolInvocationByToolCallIdEffect({
-      agentRunId: run.id,
-      organizationId: input.context.organizationId,
-      toolCallId: input.input.toolCallId,
+  if (policy.existing) {
+    return yield* updateExistingAgentToolInvocationEffect(dependencies, {
+      auditService: input.auditService,
+      context: input.context,
+      existing: policy.existing,
+      input: input.input,
+      repository: input.repository,
     })
-
-    if (existing) {
-      if (
-        existing.toolId !== input.descriptor.id ||
-        existing.toolName !== input.descriptor.toolName
-      ) {
-        return yield* Effect.fail(
-          new AgentsInputError({
-            field: "toolCallId",
-            message: "toolCallId already belongs to a different tool invocation.",
-          })
-        )
-      }
-
-      return yield* updateExistingAgentToolInvocationEffect(dependencies, {
-        auditService: input.auditService,
-        context: input.context,
-        existing,
-        input: input.input,
-        repository: input.repository,
-      })
-    }
   }
 
   const approvalRequired = yield* resolveToolApprovalRequiredEffect(
@@ -146,7 +138,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   )
 
   const toolInvocation = yield* input.repository.createAgentToolInvocationEffect({
-    agentRunId: run.id,
+    agentRunId: policy.run.id,
     aiGenerationId: input.input.aiGenerationId ?? null,
     approvalRequired,
     canceledAt: timestamps.canceledAt,
@@ -159,7 +151,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     inputHash:
       input.input.inputHash ??
       createInvocationHash(input.input, "input", input.input.redactedInputJson),
-    organizationId: run.organizationId,
+    organizationId: policy.run.organizationId,
     outputHash:
       input.input.outputHash ??
       createInvocationHash(input.input, "output", input.input.redactedOutputJson),
@@ -170,7 +162,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     toolCallId: input.input.toolCallId ?? null,
     toolId: input.descriptor.id,
     toolName: input.descriptor.toolName,
-    workspaceId: run.workspaceId,
+    workspaceId: policy.run.workspaceId,
   })
 
   yield* recordAgentToolInvokedAuditEffect(input.auditService, {
@@ -180,6 +172,63 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
 
   return toolInvocation
 })
+
+const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolInvocationPolicy")(
+  function* (input: {
+    readonly context: AgentOrganizationContext
+    readonly descriptor: ToolDescriptor
+    readonly input: Pick<RecordAgentToolInvocationInput, "agentRunId" | "toolCallId" | "toolName">
+    readonly repository: AgentsRepository
+  }) {
+    const run = yield* getNonTerminalRunRecordEffect(
+      input.repository,
+      input.context,
+      input.input.agentRunId,
+      "record tool invocation"
+    )
+    const permissionSnapshot = yield* getRunPermissionSnapshotEffect(
+      input.repository,
+      input.context,
+      run.id
+    )
+
+    yield* assertToolNameMatchesDescriptorEffect(input.descriptor, input.input.toolName ?? null)
+    yield* assertToolAllowedEffect(run, input.descriptor.id)
+    yield* assertToolPermissionsEffect(permissionSnapshot, input.descriptor)
+
+    if (input.input.toolCallId === undefined || input.input.toolCallId === null) {
+      return {
+        existing: null,
+        run,
+      }
+    }
+
+    yield* assertNonEmptyStringEffect(input.input.toolCallId, "toolCallId")
+
+    const existing = yield* input.repository.findAgentToolInvocationByToolCallIdEffect({
+      agentRunId: run.id,
+      organizationId: input.context.organizationId,
+      toolCallId: input.input.toolCallId,
+    })
+
+    if (
+      existing &&
+      (existing.toolId !== input.descriptor.id || existing.toolName !== input.descriptor.toolName)
+    ) {
+      return yield* Effect.fail(
+        new AgentsInputError({
+          field: "toolCallId",
+          message: "toolCallId already belongs to a different tool invocation.",
+        })
+      )
+    }
+
+    return {
+      existing,
+      run,
+    }
+  }
+)
 
 const updateExistingAgentToolInvocationEffect = Effect.fn(
   "agents.service.updateExistingToolInvocation"

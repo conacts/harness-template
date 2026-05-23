@@ -159,6 +159,18 @@ export function createMemoryAgentsRepository(
             )
             .map(cloneRecord)[0] ?? null
       ),
+    findMaxAgentRunStepSequenceEffect: (input) =>
+      Effect.sync(() => {
+        const sequences = [...steps.values()]
+          .filter(
+            (record) =>
+              record.agentRunId === input.agentRunId &&
+              record.organizationId === input.organizationId
+          )
+          .map((record) => record.sequence)
+
+        return sequences.length > 0 ? Math.max(...sequences) : null
+      }),
     findLatestAgentApprovalRequestByToolInvocationIdEffect: (input) =>
       Effect.sync(
         () =>

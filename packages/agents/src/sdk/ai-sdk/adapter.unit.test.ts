@@ -155,6 +155,82 @@ describe("AI SDK v7 agents adapter", () => {
     })
   )
 
+  it.effect("preflights tool policy before executing product side effects", () =>
+    Effect.gen(function* () {
+      let executeCalled = false
+      const allowedTool = createWeatherTool()
+      const disallowedTool = defineTool({
+        id: "billing.charge",
+        inputSchema: z.object({ amount: z.number() }),
+        outputSchema: z.object({ charged: z.boolean() }),
+        requiredPermissions: [{ permissions: ["charge"], resource: "billing" }],
+        toolName: "billing_charge",
+        executeEffect: () => {
+          executeCalled = true
+
+          return Effect.succeed({
+            charged: true,
+          })
+        },
+      })
+      const repository = createMemoryAgentsRepository()
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const service = createAgentsService({
+        audit,
+        getRepository: () => repository,
+        tools: createToolsService({
+          tools: [createRegisteredTool(allowedTool), createRegisteredTool(disallowedTool)],
+        }),
+      })
+      const { run } = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: [allowedTool.id],
+        modelProfile: "fast",
+        objective: "Answer the weather question.",
+        origin: "chat",
+        permissions: createRequiredPermissionKeys(disallowedTool),
+      })
+      const aiTool = createAgentAiSdkTool(disallowedTool, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            Promise.resolve(
+              execute(
+                { amount: 100 },
+                {
+                  context: {
+                    ...runtimeContext,
+                    toolId: "billing.charge",
+                    toolName: "billing_charge",
+                  },
+                  messages: [],
+                  toolCallId: "tool_call_disallowed",
+                }
+              )
+            ),
+          catch: (cause) => cause,
+        })
+      )
+
+      assert.instanceOf(error, AgentsSdkAdapterError)
+      assert.strictEqual(executeCalled, false)
+      assert.strictEqual(repository.listToolInvocations().length, 0)
+    })
+  )
+
   it.effect("records failed tool invocations before surfacing adapter errors", () =>
     Effect.gen(function* () {
       const definition = defineTool({
@@ -427,6 +503,48 @@ describe("AI SDK v7 agents adapter", () => {
       assert.strictEqual(steps[0]?.sequence, 0)
       assert.strictEqual(steps[1]?.status, "completed")
       assert.strictEqual(steps[1]?.sequence, 1)
+    })
+  )
+
+  it.effect("continues workflow callback step sequences from the existing ledger", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        run,
+      })
+      const callbacks = createAgentWorkflowCallbacks({
+        agents: service,
+      })
+
+      yield* service.recordAgentStepEffect(testContext, {
+        agentRunId: run.id,
+        kind: "system",
+        sequence: 5,
+        startedAt: new Date("2026-01-01T00:00:00.000Z"),
+        status: "running",
+        title: "Existing runtime step",
+      })
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.experimental_onStepStart({
+            messages: [],
+            model: "openai/gpt-5",
+            runtimeContext,
+            stepNumber: 1,
+            steps: [],
+            toolsContext: {},
+          } satisfies Parameters<typeof callbacks.experimental_onStepStart>[0])
+        )
+      )
+
+      const callbackStep = repository
+        .listSteps()
+        .find((step) => step.title === "Model step 2 started")
+
+      assert.ok(callbackStep)
+      assert.strictEqual(callbackStep.sequence, 6)
     })
   )
 
