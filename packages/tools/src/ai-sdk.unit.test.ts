@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 import { z } from "zod/v4"
 
 import { toAiSdkTool, toAiSdkTools } from "./ai-sdk.js"
-import { ToolExecutionError, ToolInputValidationError } from "./errors.js"
+import { ToolDefinitionError, ToolExecutionError, ToolInputValidationError } from "./errors.js"
 import { defineTool } from "./tool.js"
 import { buildToolExecutionContext } from "./testing/index.js"
 
@@ -75,15 +75,23 @@ describe("AI SDK tool adapter", () => {
 
   it.effect("keeps dynamic approval functions compatible with AI SDK tools", () =>
     Effect.gen(function* () {
+      let approvalOrganizationId: string | null = null
       const definition = defineTool({
         id: "payments.refund",
         inputSchema: z.object({ amount: z.number() }),
         outputSchema: z.object({ approved: z.boolean() }),
-        needsApproval: ({ amount }) => amount > 100,
+        needsApproval: ({ amount }, { context }) => {
+          approvalOrganizationId = context.organizationId
+
+          return amount > 100
+        },
         executeEffect: () => Effect.succeed({ approved: true }),
       })
       const aiTool = toAiSdkTool(definition, {
-        getExecutionContext: () => buildToolExecutionContext(),
+        getExecutionContext: () =>
+          buildToolExecutionContext({
+            organizationId: "org_from_context_provider",
+          }),
       })
       const needsApproval = aiTool.needsApproval
 
@@ -95,6 +103,7 @@ describe("AI SDK tool adapter", () => {
         )
 
         assert.strictEqual(approval, true)
+        assert.strictEqual(approvalOrganizationId, "org_from_context_provider")
       }
     })
   )
@@ -176,6 +185,31 @@ describe("AI SDK tool adapter", () => {
       })
 
       assert.deepStrictEqual(Object.keys(tools), ["documents_parse"])
+    })
+  )
+
+  it.effect("rejects duplicate AI SDK tool names", () =>
+    Effect.sync(() => {
+      const firstDefinition = defineTool({
+        id: "documents.parse-file",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+      const secondDefinition = defineTool({
+        id: "documents.parse_file",
+        inputSchema: z.object({ value: z.string() }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+
+      assert.throws(
+        () =>
+          toAiSdkTools([firstDefinition, secondDefinition], {
+            getExecutionContext: () => buildToolExecutionContext(),
+          }),
+        ToolDefinitionError
+      )
     })
   )
 })

@@ -231,6 +231,26 @@ type RuntimeValidatableSchema<TValue> = {
     | SchemaValidationFailure
 }
 
+type StandardSchemaValidationSuccess<TValue> = {
+  readonly issues?: undefined
+  readonly value: TValue
+}
+
+type StandardSchemaValidationFailure = {
+  readonly issues: readonly { readonly message: string }[]
+}
+
+type StandardSchema<TValue> = {
+  readonly "~standard": {
+    readonly validate: (
+      value: unknown
+    ) =>
+      | PromiseLike<StandardSchemaValidationSuccess<TValue> | StandardSchemaValidationFailure>
+      | StandardSchemaValidationSuccess<TValue>
+      | StandardSchemaValidationFailure
+  }
+}
+
 type SafeParseSuccess<TValue> = {
   readonly data: TValue
   readonly success: true
@@ -245,35 +265,82 @@ type SafeParsableSchema<TValue> = {
   readonly safeParse: (value: unknown) => SafeParseSuccess<TValue> | SafeParseFailure
 }
 
-const validateToolSchemaEffect = Effect.fn("tools.tool.validateSchema")(function* <TValue>(
+type AsyncSafeParsableSchema<TValue> = {
+  readonly safeParseAsync: (
+    value: unknown
+  ) => PromiseLike<SafeParseSuccess<TValue> | SafeParseFailure>
+}
+
+function validateToolSchemaEffect<TValue>(
   schema: ToolSchema<TValue>,
   value: unknown
-) {
-  if (isSafeParsableSchema(schema)) {
-    const result = schema.safeParse(value)
-
-    if (result.success) {
-      return result.data
+): Effect.Effect<TValue, string> {
+  return Effect.gen(function* () {
+    if (typeof schema === "function") {
+      return yield* validateToolSchemaEffect(schema(), value)
     }
 
-    return yield* Effect.fail(getValidationErrorMessage(result.error))
-  }
+    if (isAsyncSafeParsableSchema(schema)) {
+      const result = yield* Effect.tryPromise({
+        try: () => Promise.resolve(schema.safeParseAsync(value)),
+        catch: getValidationErrorMessage,
+      })
 
-  if (isRuntimeValidatableSchema(schema)) {
-    const result = yield* Effect.tryPromise({
-      try: () => Promise.resolve(schema.validate(value)),
-      catch: getValidationErrorMessage,
-    })
+      if (result.success) {
+        return result.data
+      }
 
-    if (result.success) {
-      return result.value
+      return yield* Effect.fail(getValidationErrorMessage(result.error))
     }
 
-    return yield* Effect.fail(getValidationErrorMessage(result.error))
-  }
+    if (isSafeParsableSchema(schema)) {
+      const result = yield* Effect.try({
+        try: () => schema.safeParse(value),
+        catch: getValidationErrorMessage,
+      })
 
-  return yield* Effect.fail("Tool schema must include runtime validation for direct execution.")
-})
+      if (result.success) {
+        return result.data
+      }
+
+      return yield* Effect.fail(getValidationErrorMessage(result.error))
+    }
+
+    if (isRuntimeValidatableSchema(schema)) {
+      const result = yield* Effect.tryPromise({
+        try: () => Promise.resolve(schema.validate(value)),
+        catch: getValidationErrorMessage,
+      })
+
+      if (result.success) {
+        return result.value
+      }
+
+      return yield* Effect.fail(getValidationErrorMessage(result.error))
+    }
+
+    if (isStandardSchema(schema)) {
+      const result = yield* Effect.tryPromise({
+        try: () => Promise.resolve(schema["~standard"].validate(value)),
+        catch: getValidationErrorMessage,
+      })
+
+      if ("value" in result) {
+        return result.value
+      }
+
+      return yield* Effect.fail(getStandardSchemaIssuesMessage(result.issues))
+    }
+
+    return yield* Effect.fail("Tool schema must include runtime validation for direct execution.")
+  })
+}
+
+function isAsyncSafeParsableSchema<TValue>(
+  schema: ToolSchema<TValue>
+): schema is ToolSchema<TValue> & AsyncSafeParsableSchema<TValue> {
+  return typeof getObjectProperty(schema, "safeParseAsync") === "function"
+}
 
 function isSafeParsableSchema<TValue>(
   schema: ToolSchema<TValue>
@@ -287,12 +354,26 @@ function isRuntimeValidatableSchema<TValue>(
   return typeof getObjectProperty(schema, "validate") === "function"
 }
 
+function isStandardSchema<TValue>(
+  schema: ToolSchema<TValue>
+): schema is ToolSchema<TValue> & StandardSchema<TValue> {
+  return typeof getObjectProperty(schema, "~standard") === "object"
+}
+
 function getObjectProperty(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) {
+  if ((typeof value !== "object" && typeof value !== "function") || value === null) {
     return undefined
   }
 
-  return (value as Record<string, unknown>)[key]
+  return Reflect.get(value, key)
+}
+
+function getStandardSchemaIssuesMessage(
+  issues: readonly { readonly message: string }[] | undefined
+): string {
+  const firstIssue = issues?.[0]
+
+  return firstIssue?.message ?? "Schema validation failed."
 }
 
 function getValidationErrorMessage(error: unknown): string {

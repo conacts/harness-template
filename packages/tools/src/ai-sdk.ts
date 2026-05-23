@@ -6,11 +6,17 @@ import {
   type ToolSet,
 } from "ai"
 
-import { ToolExecutionError, isToolPrimitiveError } from "./errors.js"
-import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } from "./tool.js"
+import { ToolDefinitionError, ToolExecutionError, isToolPrimitiveError } from "./errors.js"
+import {
+  executeToolEffect,
+  type ToolDefinition,
+  type ToolExecutionContext,
+  type ToolApprovalInput,
+  type ToolNeedsApproval,
+} from "./tool.js"
 
 export type AiSdkToolContextProvider<TInput> = (
-  input: TInput,
+  input: ToolApprovalInput<TInput>,
   options: ToolExecutionOptions<ToolExecutionContext>
 ) => ToolExecutionContext | PromiseLike<ToolExecutionContext>
 
@@ -23,7 +29,7 @@ type AiSdkToolOutput<TOutput> = [TOutput] extends [never] ? unknown : TOutput
 export function toAiSdkTool<TInput, TOutput, TError = never>(
   definition: ToolDefinition<TInput, AiSdkToolOutput<TOutput>, TError>,
   options: ToAiSdkToolOptions<TInput>
-): AiSdkTool<TInput, AiSdkToolOutput<TOutput>> {
+): AiSdkTool<TInput, AiSdkToolOutput<TOutput>, ToolExecutionContext> {
   return aiSdkTool<TInput, AiSdkToolOutput<TOutput>, ToolExecutionContext>({
     description: definition.description,
     inputExamples: definition.inputExamples,
@@ -36,7 +42,7 @@ export function toAiSdkTool<TInput, TOutput, TError = never>(
       })),
       toolId: definition.id,
     },
-    needsApproval: definition.needsApproval,
+    needsApproval: createAiSdkNeedsApproval(definition.needsApproval, options),
     onInputAvailable: definition.onInputAvailable,
     onInputDelta: definition.onInputDelta,
     onInputStart: definition.onInputStart,
@@ -77,8 +83,34 @@ export function toAiSdkTools<TInput, TOutput, TError = never>(
   const tools: ToolSet = {}
 
   for (const definition of definitions) {
+    if (tools[definition.toolName] !== undefined) {
+      throw new ToolDefinitionError({
+        reason: `AI SDK tool names must be unique. Duplicate toolName: ${definition.toolName}.`,
+        toolId: definition.id,
+      })
+    }
+
     tools[definition.toolName] = toAiSdkTool(definition, options)
   }
 
   return tools
+}
+
+function createAiSdkNeedsApproval<TInput>(
+  needsApproval: ToolNeedsApproval<TInput>,
+  options: ToAiSdkToolOptions<TInput>
+): AiSdkTool<TInput, unknown, ToolExecutionContext>["needsApproval"] {
+  if (typeof needsApproval !== "function") {
+    return needsApproval
+  }
+
+  return async (input, executionOptions) => {
+    const context = await options.getExecutionContext(input, executionOptions)
+
+    return await needsApproval(input, {
+      context,
+      messages: executionOptions.messages,
+      toolCallId: executionOptions.toolCallId,
+    })
+  }
 }

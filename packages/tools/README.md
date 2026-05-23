@@ -64,10 +64,11 @@ export const parseDocumentTool = defineTool({
 ```
 
 Schemas may be Zod schemas or another AI SDK `FlexibleSchema`. Direct
-Effect-backed execution validates with Zod `safeParse` when available or a
-schema-provided `validate` function. Non-Zod schemas must provide runtime
-validation if they will be executed through `executeToolEffect`,
-`createRegisteredTool`, or the service registry.
+Effect-backed execution validates with async Zod parsing when available, AI SDK
+lazy schemas, standard-schema validators, or a schema-provided `validate`
+function. Non-Zod schemas must provide runtime validation if they will be
+executed through `executeToolEffect`, `createRegisteredTool`, or the service
+registry.
 
 Direct execution through `executeToolEffect` preserves typed product errors.
 Dynamic execution through `createRegisteredTool` wraps non-tool product
@@ -94,8 +95,9 @@ const tools = toAiSdkTools([parseDocumentTool], {
 ```
 
 The adapter returns AI SDK `tool(...)` definitions keyed by each tool's
-`toolName`. `packages/tools` owns Effect execution, validation, metadata, and
-typed tool errors. The AI SDK owns model-side tool calling and streaming.
+`toolName` and rejects duplicate names before building the tool set.
+`packages/tools` owns Effect execution, validation, metadata, and typed tool
+errors. The AI SDK owns model-side tool calling and streaming.
 
 ## Audit Boundary
 

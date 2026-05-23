@@ -9,6 +9,7 @@ import {
   defineTool,
   describeTool,
   executeToolEffect,
+  type ToolSchema,
 } from "./tool.js"
 import {
   ToolExecutionError,
@@ -77,6 +78,54 @@ const textValueJsonSchema = jsonSchema<{ value: string }>(
   }
 )
 
+const lazyTextValueJsonSchema = () => textValueJsonSchema
+
+const standardTextValueSchema: ToolSchema<{ value: string }> = {
+  "~standard": {
+    version: 1,
+    vendor: "tools-test",
+    validate: (value: unknown) => {
+      const result = validateTextValue(value)
+
+      if (result.success) {
+        return {
+          value: result.value,
+        }
+      }
+
+      return {
+        issues: [
+          {
+            message: result.error.message,
+          },
+        ],
+      }
+    },
+    jsonSchema: {
+      input: () => ({
+        additionalProperties: false,
+        properties: {
+          value: {
+            type: "string",
+          },
+        },
+        required: ["value"],
+        type: "object",
+      }),
+      output: () => ({
+        additionalProperties: false,
+        properties: {
+          value: {
+            type: "string",
+          },
+        },
+        required: ["value"],
+        type: "object",
+      }),
+    },
+  },
+}
+
 describe("tools", () => {
   it.effect("defines descriptors with safe defaults", () =>
     Effect.sync(() => {
@@ -144,6 +193,84 @@ describe("tools", () => {
       assert.deepStrictEqual(output, {
         value: "POLICY",
       })
+    })
+  )
+
+  it.effect("supports AI SDK lazy schema forms with runtime validation", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.lazy_extract",
+        inputSchema: lazyTextValueJsonSchema,
+        outputSchema: lazyTextValueJsonSchema,
+        executeEffect: ({ input }) =>
+          Effect.succeed({
+            value: input.value.toUpperCase(),
+          }),
+      })
+
+      const output = yield* executeToolEffect(tool, {
+        context: buildToolExecutionContext(),
+        input: {
+          value: "policy",
+        },
+      })
+
+      assert.deepStrictEqual(output, {
+        value: "POLICY",
+      })
+    })
+  )
+
+  it.effect("supports standard-schema forms with runtime validation", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.standard_extract",
+        inputSchema: standardTextValueSchema,
+        outputSchema: standardTextValueSchema,
+        executeEffect: ({ input }) =>
+          Effect.succeed({
+            value: input.value.toUpperCase(),
+          }),
+      })
+
+      const output = yield* executeToolEffect(tool, {
+        context: buildToolExecutionContext(),
+        input: {
+          value: "policy",
+        },
+      })
+
+      assert.deepStrictEqual(output, {
+        value: "POLICY",
+      })
+    })
+  )
+
+  it.effect("maps async schema validation failures to typed tool errors", () =>
+    Effect.gen(function* () {
+      const tool = defineTool({
+        id: "documents.async_extract",
+        inputSchema: z.object({
+          value: z.string().refine(async (value) => value === "policy", {
+            message: "Expected policy.",
+          }),
+        }),
+        outputSchema: z.object({ value: z.string() }),
+        executeEffect: ({ input }) => Effect.succeed(input),
+      })
+
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: buildToolExecutionContext(),
+          input: {
+            value: "questionnaire",
+          },
+        })
+      )
+
+      assert.instanceOf(error, ToolInputValidationError)
+      assert.strictEqual(error.toolId, "documents.async_extract")
+      assert.match(error.reason, /Expected policy/)
     })
   )
 
