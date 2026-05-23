@@ -1,0 +1,2 @@
+ALTER TABLE "storage_object" DROP CONSTRAINT "storage_object_organization_owner_check";--> statement-breakpoint
+ALTER TABLE "storage_object" ADD CONSTRAINT "storage_object_organization_owner_check" CHECK ("storage_object"."owner_type" <> 'organization' or ("storage_object"."organization_id" is not null and "storage_object"."organization_id" = "storage_object"."owner_id"));

@@ -79,6 +79,11 @@ use. `deleted` means the object should no longer be served. `quarantined` is for
 future security or policy checks. `failed` is for failed upload or generation
 attempts.
 
+Lifecycle metadata updates must include the expected current status at the
+repository layer. Service prechecks are not enough: concurrent `available`,
+`failed`, and `deleted` transitions must not overwrite each other after both
+callers have passed an earlier state check.
+
 The database stores lifecycle metadata in `storage_object`. Future audit events
 should record who transitioned an object and why; do not overload the object row
 with full audit history.
@@ -86,10 +91,13 @@ with full audit history.
 `StorageService` owns the first upload-native object lifecycle:
 
 - `reserveStorageObjectEffect` creates a `pending` row with a deterministic
-  object key.
+  object key. Custom object keys are allowed only after passing the same
+  provider object-key validation used by byte operations.
 - `uploadReservedStorageObjectEffect` loads the reserved row by owner scope,
   uploads bytes to the reserved key, and marks the row `available` after the
-  provider write succeeds.
+  provider write succeeds. The upload body must have a known byte length and
+  checksum before the provider call; the service verifies byte size and any
+  supplied reserved checksum before marking metadata available.
 - `markStorageObjectAvailableEffect` is available for non-Blob flows that have
   already made bytes durable and need to complete the metadata transition.
 - `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
@@ -134,8 +142,13 @@ Blob writes must be boring and deterministic:
 
 Product packages should prefer `uploadReservedStorageObjectEffect` and
 `deleteStorageObjectEffect` over calling the lower-level Blob adapter directly.
-The lower-level adapter remains useful for provider-specific tests or future
-flows that need a different metadata transaction boundary.
+Those high-level byte operations currently support `vercel_blob` objects only.
+Rows reserved with future providers such as `s3` or `local_fake` may still use
+metadata-only lifecycle helpers when another documented adapter has handled the
+bytes, but storage-owned upload/read/delete helpers must reject unsupported
+providers until real provider dispatch exists. The lower-level adapter remains
+useful for provider-specific tests or future flows that need a different
+metadata transaction boundary.
 
 Signed URL, listing, and broader binary download helpers should be added only
 when a product flow needs them. Keep those helpers behind storage-owned typed
@@ -156,6 +169,11 @@ Storage object reads and lifecycle transitions must be scoped by the normalized
 owner, not only by object id. Service calls such as get, mark-available, and
 mark-deleted require the same owner scope used for listing so future API routes
 or product packages cannot accidentally cross tenant boundaries.
+
+Organization-owned rows must have a non-null `organization_id` equal to
+`owner_id`. PostgreSQL check constraints treat null results as passing, so the
+database check must explicitly require `organization_id is not null` for
+`owner_type = 'organization'`.
 
 ## Product Actions
 

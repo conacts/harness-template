@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import {
+  StorageBlobKeyError,
   StorageBlobProviderError,
   StorageBlobNotFoundError,
   StorageObjectInputError,
@@ -93,7 +94,7 @@ describe("createStorageService", () => {
 
       const result = yield* service.uploadReservedStorageObjectEffect({
         body: "hello",
-        checksumSha256: "2cf24dba",
+        checksumSha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
         owner: {
           organizationId: "org_1",
           type: "organization",
@@ -108,8 +109,92 @@ describe("createStorageService", () => {
       assert.strictEqual(uploadCall.maximumSizeInBytes, 5)
       assert.strictEqual(result.upload.pathname, "orgs/org_1/documents/obj_1/notes.txt")
       assert.strictEqual(result.storageObject.status, "available")
-      assert.strictEqual(result.storageObject.checksumSha256, "2cf24dba")
+      assert.strictEqual(
+        result.storageObject.checksumSha256,
+        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+      )
       assert.deepStrictEqual(result.storageObject.availableAt, stableDate)
+    })
+  )
+
+  it.effect("rejects upload bodies that do not match reserved byte metadata", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 6,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const record = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "byteSize")
+      assert.strictEqual(blobService.uploadCalls.length, 0)
+      assert.strictEqual(record.status, "pending")
+    })
+  )
+
+  it.effect("rejects upload bodies that do not match reserved checksum metadata", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        checksumSha256: "wrong_checksum",
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "checksumSha256")
+      assert.strictEqual(blobService.uploadCalls.length, 0)
     })
   )
 
@@ -247,6 +332,78 @@ describe("createStorageService", () => {
       assert.strictEqual(readCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
       assert.strictEqual(result.contentText, "hello\nworld")
       assert.strictEqual(result.storageObject.id, "obj_1")
+    })
+  )
+
+  it.effect("rejects byte operations for unsupported providers", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService({
+        textByObjectKey: new Map([["orgs/org_1/documents/obj_1/notes.txt", "hello"]]),
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        provider: "s3",
+        purpose: "document",
+      })
+      const uploadError = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      yield* service.markStorageObjectAvailableEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const readError = yield* Effect.flip(
+        service.readStorageObjectTextEffect({
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const deleteError = yield* Effect.flip(
+        service.deleteStorageObjectEffect({
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(uploadError, StorageObjectInputError)
+      assert.strictEqual(uploadError.field, "provider")
+      assert.instanceOf(readError, StorageObjectInputError)
+      assert.strictEqual(readError.field, "provider")
+      assert.instanceOf(deleteError, StorageObjectInputError)
+      assert.strictEqual(deleteError.field, "provider")
+      assert.strictEqual(blobService.uploadCalls.length, 0)
+      assert.strictEqual(blobService.readCalls.length, 0)
+      assert.strictEqual(blobService.deleteCalls.length, 0)
     })
   )
 
@@ -564,6 +721,28 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("validates custom object keys during reservation", () =>
+    Effect.gen(function* () {
+      const service = createStorageService({
+        getRepository: () => createMemoryStorageObjectRepository(),
+      })
+      const error = yield* Effect.flip(
+        service.reserveStorageObjectEffect({
+          byteSize: 1,
+          contentType: "text/plain",
+          objectKey: "/invalid/key",
+          owner: {
+            type: "system",
+          },
+          purpose: "upload",
+        })
+      )
+
+      assert.instanceOf(error, StorageBlobKeyError)
+      assert.strictEqual(error.field, "objectKey")
+    })
+  )
+
   it.effect("fails when marking a missing object deleted", () =>
     Effect.gen(function* () {
       const service = createStorageService({
@@ -633,6 +812,10 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
         const record = records.get(input.storageObjectId)
 
         if (!record || !storageObjectMatchesScope(record, input)) {
+          return null
+        }
+
+        if (input.expectedStatus && record.status !== input.expectedStatus) {
           return null
         }
 

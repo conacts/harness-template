@@ -51,6 +51,7 @@ export type UpdateStorageObjectStatusInput = StorageObjectScopeInput & {
   readonly availableAt?: Date | null
   readonly checksumSha256?: string | null
   readonly deletedAt?: Date | null
+  readonly expectedStatus?: StorageObjectRecord["status"]
   readonly status: StorageObjectStatus
 }
 
@@ -146,7 +147,7 @@ export function createDrizzleStorageObjectRepository(
             deletedAt: input.deletedAt,
             status: input.status,
           })
-          .where(storageObjectScopeWhere(input))
+          .where(storageObjectUpdateWhere(input))
           .returning()
 
         return rows[0] ?? null
@@ -204,4 +205,14 @@ function storageObjectScopeWhere(input: StorageObjectScopeInput) {
     eq(storageObject.ownerType, input.ownerType),
     eq(storageObject.ownerId, input.ownerId)
   )
+}
+
+function storageObjectUpdateWhere(input: UpdateStorageObjectStatusInput) {
+  const conditions = [storageObjectScopeWhere(input)]
+
+  if (input.expectedStatus) {
+    conditions.push(eq(storageObject.status, input.expectedStatus))
+  }
+
+  return and(...conditions)
 }

@@ -73,7 +73,7 @@ export const storageObject = pgTable(
     check("storage_object_object_key_check", sql`length(trim(${table.objectKey})) > 0`),
     check(
       "storage_object_organization_owner_check",
-      sql`${table.ownerType} <> 'organization' or ${table.organizationId} = ${table.ownerId}`
+      sql`${table.ownerType} <> 'organization' or (${table.organizationId} is not null and ${table.organizationId} = ${table.ownerId})`
     ),
     index("storage_object_owner_idx").on(table.ownerType, table.ownerId),
     index("storage_object_organization_id_idx").on(table.organizationId),

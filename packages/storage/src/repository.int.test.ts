@@ -82,6 +82,7 @@ describe("Drizzle storage object repository", () => {
         availableAt,
         checksumSha256: "checksum",
         deletedAt: null,
+        expectedStatus: "pending",
         organizationId: primaryOrganization.id,
         ownerId: primaryOrganization.id,
         ownerType: "organization",
@@ -92,6 +93,15 @@ describe("Drizzle storage object repository", () => {
         deletedAt: new Date("2026-05-21T00:00:00.000Z"),
         organizationId: otherOrganization.id,
         ownerId: otherOrganization.id,
+        ownerType: "organization",
+        status: "deleted",
+        storageObjectId: primaryStorageObject.id,
+      })
+      const rejectedByExpectedStatus = yield* repository.updateStorageObjectStatusEffect({
+        deletedAt: new Date("2026-05-21T00:00:00.000Z"),
+        expectedStatus: "pending",
+        organizationId: primaryOrganization.id,
+        ownerId: primaryOrganization.id,
         ownerType: "organization",
         status: "deleted",
         storageObjectId: primaryStorageObject.id,
@@ -108,6 +118,7 @@ describe("Drizzle storage object repository", () => {
       assert.strictEqual(updated?.checksumSha256, "checksum")
       assert.deepStrictEqual(updated?.availableAt, availableAt)
       assert.strictEqual(updatedByOtherOwner, null)
+      assert.strictEqual(rejectedByExpectedStatus, null)
     }).pipe(
       Effect.ensuring(
         Effect.promise(async () => {
@@ -136,7 +147,7 @@ describe("Drizzle storage object repository", () => {
 
       yield* Effect.tryPromise(() => dbClient.db.insert(organization).values(testOrganization))
 
-      const error = yield* Effect.flip(
+      const unsupportedProviderError = yield* Effect.flip(
         Effect.tryPromise({
           try: () =>
             dbClient.pool.query(
@@ -175,8 +186,51 @@ describe("Drizzle storage object repository", () => {
           catch: (cause) => cause,
         })
       )
+      const nullOrganizationOwnerError = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            dbClient.pool.query(
+              `
+                insert into storage_object (
+                  id,
+                  owner_type,
+                  owner_id,
+                  organization_id,
+                  provider,
+                  bucket,
+                  object_key,
+                  content_type,
+                  byte_size,
+                  status,
+                  visibility,
+                  purpose
+                )
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+              `,
+              [
+                `obj_storage_null_org_${runId}`,
+                "organization",
+                testOrganization.id,
+                null,
+                "vercel_blob",
+                "default",
+                `orgs/${testOrganization.id}/exports/obj_storage_null_org_${runId}`,
+                "text/csv",
+                1024,
+                "pending",
+                "private",
+                "export",
+              ]
+            ),
+          catch: (cause) => cause,
+        })
+      )
 
-      assert.include(getErrorMessage(error), "storage_object_provider_check")
+      assert.include(getErrorMessage(unsupportedProviderError), "storage_object_provider_check")
+      assert.include(
+        getErrorMessage(nullOrganizationOwnerError),
+        "storage_object_organization_owner_check"
+      )
     }).pipe(
       Effect.ensuring(
         Effect.promise(async () => {

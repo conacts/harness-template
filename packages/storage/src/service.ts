@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 import { Effect } from "effect"
 
 import {
@@ -23,6 +25,7 @@ import {
   type StorageObjectPurpose,
   type StorageObjectVisibility,
 } from "./objects.js"
+import { assertStorageProviderObjectKeyEffect } from "./providers/index.js"
 import type { StorageObjectRecord, StorageObjectRepository } from "./repository.js"
 import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
@@ -168,6 +171,8 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
         purpose: input.purpose,
       })
 
+    yield* assertStorageProviderObjectKeyEffect(objectKey)
+
     return yield* repository.createStorageObjectEffect({
       bucket: input.bucket,
       byteSize: input.byteSize,
@@ -234,18 +239,17 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
         availableAt: now(),
         checksumSha256: input.checksumSha256,
         deletedAt: null,
+        expectedStatus: existingRecord.status,
         status: "available",
       })
 
-      if (!record) {
-        return yield* Effect.fail(
-          new StorageObjectNotFoundError({
-            storageObjectId: input.storageObjectId,
-          })
-        )
-      }
+      const availableRecord = yield* assertStorageObjectStatusUpdateEffect(repository, {
+        nextStatus: "available",
+        record,
+        scope: createStorageObjectScope(input),
+      })
 
-      return record
+      return availableRecord
     }
   )
   const markStorageObjectFailedEffect = Effect.fn("storage.service.markFailed")(function* (input: {
@@ -264,18 +268,17 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       ...createStorageObjectScope(input),
       availableAt: null,
       deletedAt: null,
+      expectedStatus: existingRecord.status,
       status: "failed",
     })
 
-    if (!record) {
-      return yield* Effect.fail(
-        new StorageObjectNotFoundError({
-          storageObjectId: input.storageObjectId,
-        })
-      )
-    }
+    const failedRecord = yield* assertStorageObjectStatusUpdateEffect(repository, {
+      nextStatus: "failed",
+      record,
+      scope: createStorageObjectScope(input),
+    })
 
-    return record
+    return failedRecord
   })
   const markStorageObjectDeletedEffect = Effect.fn("storage.service.markDeleted")(
     function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
@@ -295,30 +298,37 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
         ...createStorageObjectScope(input),
         availableAt: null,
         deletedAt: now(),
+        expectedStatus: existingRecord.status,
         status: "deleted",
       })
 
-      if (!record) {
-        return yield* Effect.fail(
-          new StorageObjectNotFoundError({
-            storageObjectId: input.storageObjectId,
-          })
-        )
-      }
+      const deletedRecord = yield* assertStorageObjectStatusUpdateEffect(repository, {
+        allowAlreadyDeleted: true,
+        nextStatus: "deleted",
+        record,
+        scope: createStorageObjectScope(input),
+      })
 
-      return record
+      return deletedRecord
     }
   )
   const uploadReservedStorageObjectEffect = Effect.fn("storage.service.uploadReserved")(function* (
     input: UploadReservedStorageObjectInput
   ) {
-    const blobService = yield* resolveBlobServiceEffect()
     const storageObject = yield* getStorageObjectEffect(input)
 
+    yield* assertVercelBlobStorageObjectEffect(storageObject, "uploadReservedStorageObject")
     yield* assertStorageObjectTransitionEffect({
       nextStatus: "available",
       storageObject,
     })
+    const bodySnapshot = yield* createStorageBlobBodySnapshotEffect(input.body)
+    const checksumSha256 = yield* verifyUploadBodyMatchesMetadataEffect({
+      actual: bodySnapshot,
+      expectedByteSize: storageObject.byteSize,
+      expectedChecksumSha256: input.checksumSha256 ?? storageObject.checksumSha256,
+    })
+    const blobService = yield* resolveBlobServiceEffect()
 
     const upload = yield* blobService
       .uploadStorageObjectBlobEffect({
@@ -342,7 +352,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       )
 
     const availableObject = yield* markStorageObjectAvailableEffect({
-      checksumSha256: input.checksumSha256,
+      checksumSha256,
       owner: input.owner,
       storageObjectId: input.storageObjectId,
     })
@@ -355,8 +365,9 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
   const readStorageObjectTextEffect = Effect.fn("storage.service.readText")(function* (
     input: ReadStorageObjectTextInput
   ) {
-    const blobService = yield* resolveBlobServiceEffect()
     const storageObject = yield* getStorageObjectEffect(input)
+
+    yield* assertVercelBlobStorageObjectEffect(storageObject, "readStorageObjectText")
 
     if (storageObject.status !== "available") {
       return yield* Effect.fail(
@@ -367,6 +378,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       )
     }
 
+    const blobService = yield* resolveBlobServiceEffect()
     const result = yield* blobService.readStorageObjectBlobTextEffect({
       abortSignal: input.abortSignal,
       access: input.access,
@@ -386,10 +398,13 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     readonly storageObjectId: string
     readonly token?: BlobReadWriteToken
   }) {
-    const blobService = yield* resolveBlobServiceEffect()
     const storageObject = yield* getStorageObjectEffect(input)
 
+    yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
+
     if (storageObject.status !== "deleted") {
+      const blobService = yield* resolveBlobServiceEffect()
+
       yield* blobService.deleteStorageObjectBlobEffect({
         abortSignal: input.abortSignal,
         objectKey: storageObject.objectKey,
@@ -462,6 +477,138 @@ const assertStorageObjectTransitionEffect = Effect.fn("storage.service.assertTra
     }
   }
 )
+
+const assertStorageObjectStatusUpdateEffect = Effect.fn("storage.service.assertStatusUpdate")(
+  function* (
+    repository: StorageObjectRepository,
+    input: {
+      readonly allowAlreadyDeleted?: boolean
+      readonly nextStatus: keyof typeof allowedStorageObjectStatusTransitions
+      readonly record: StorageObjectRecord | null
+      readonly scope: ReturnType<typeof createStorageObjectScope>
+    }
+  ) {
+    if (input.record) {
+      return input.record
+    }
+
+    const current = yield* repository.findStorageObjectByIdEffect(input.scope)
+
+    if (!current) {
+      return yield* Effect.fail(
+        new StorageObjectNotFoundError({
+          storageObjectId: input.scope.storageObjectId,
+        })
+      )
+    }
+
+    if (input.allowAlreadyDeleted && current.status === "deleted") {
+      return current
+    }
+
+    return yield* Effect.fail(
+      new StorageObjectInputError({
+        field: "status",
+        message: `Cannot mark storage object ${current.id} ${input.nextStatus} from ${current.status}.`,
+      })
+    )
+  }
+)
+
+const assertVercelBlobStorageObjectEffect = Effect.fn("storage.service.assertVercelBlobProvider")(
+  function* (storageObject: StorageObjectRecord, operation: string) {
+    if (storageObject.provider !== "vercel_blob") {
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: "provider",
+          message: `Storage object ${storageObject.id} uses provider ${storageObject.provider}; ${operation} supports vercel_blob objects only.`,
+        })
+      )
+    }
+  }
+)
+
+type StorageBlobBodySnapshot = {
+  readonly byteSize: number
+  readonly checksumSha256: string
+}
+
+const createStorageBlobBodySnapshotEffect = Effect.fn("storage.service.snapshotUploadBody")(
+  function* (body: StorageBlobBody) {
+    if (typeof body === "string") {
+      return createStorageBlobBodySnapshot(new TextEncoder().encode(body))
+    }
+
+    if (body instanceof Uint8Array) {
+      return createStorageBlobBodySnapshot(body)
+    }
+
+    if (body instanceof ArrayBuffer) {
+      return createStorageBlobBodySnapshot(new Uint8Array(body))
+    }
+
+    if (body instanceof Blob) {
+      const arrayBuffer = yield* Effect.tryPromise({
+        try: () => body.arrayBuffer(),
+        catch: (cause) =>
+          new StorageObjectInputError({
+            field: "body",
+            message: `Storage upload body could not be inspected before upload: ${String(cause)}`,
+          }),
+      })
+
+      return createStorageBlobBodySnapshot(new Uint8Array(arrayBuffer))
+    }
+
+    return yield* Effect.fail(
+      new StorageObjectInputError({
+        field: "body",
+        message:
+          "Storage uploads require a body with a known byte size and checksum before metadata can be marked available.",
+      })
+    )
+  }
+)
+
+const verifyUploadBodyMatchesMetadataEffect = Effect.fn("storage.service.verifyUploadBodyMetadata")(
+  function* (input: {
+    readonly actual: StorageBlobBodySnapshot
+    readonly expectedByteSize: number
+    readonly expectedChecksumSha256?: string | null
+  }) {
+    if (input.actual.byteSize !== input.expectedByteSize) {
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: "byteSize",
+          message: `Storage upload body byte size ${input.actual.byteSize} does not match reserved size ${input.expectedByteSize}.`,
+        })
+      )
+    }
+
+    const expectedChecksumSha256 = input.expectedChecksumSha256?.trim() || null
+
+    if (
+      expectedChecksumSha256 &&
+      expectedChecksumSha256.toLowerCase() !== input.actual.checksumSha256
+    ) {
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: "checksumSha256",
+          message: "Storage upload body checksum does not match reserved checksum metadata.",
+        })
+      )
+    }
+
+    return input.actual.checksumSha256
+  }
+)
+
+function createStorageBlobBodySnapshot(bytes: Uint8Array): StorageBlobBodySnapshot {
+  return {
+    byteSize: bytes.byteLength,
+    checksumSha256: createHash("sha256").update(bytes).digest("hex"),
+  }
+}
 
 function createStorageObjectScope(input: {
   readonly owner: StorageObjectOwner
