@@ -6,6 +6,7 @@ import {
   ActionDefinitionError,
   ActionNotFoundError,
   ActionRegistryError,
+  ActionRequiredCoverageError,
   actionsPackageStatus,
 } from "./index.js"
 
@@ -35,6 +36,12 @@ describe("@repo/actions shell", () => {
       const notFoundError = new ActionNotFoundError({
         actionId: "documents.parse",
       })
+      const requiredCoverageError = new ActionRequiredCoverageError({
+        owner: "@repo/documents",
+        reason: "required api operation is not declared by an action owned by this package",
+        reference: "createDocument",
+        referenceType: "api operation",
+      })
 
       assert.strictEqual(definitionError._tag, "ActionDefinitionError")
       assert.strictEqual(definitionError.actionId, "documents.parse")
@@ -46,6 +53,9 @@ describe("@repo/actions shell", () => {
       assert.strictEqual(coverageError.referenceType, "api operation")
       assert.strictEqual(notFoundError._tag, "ActionNotFoundError")
       assert.strictEqual(notFoundError.actionId, "documents.parse")
+      assert.strictEqual(requiredCoverageError._tag, "ActionRequiredCoverageError")
+      assert.strictEqual(requiredCoverageError.owner, "@repo/documents")
+      assert.strictEqual(requiredCoverageError.reference, "createDocument")
     })
   )
 })

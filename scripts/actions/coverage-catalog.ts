@@ -15,20 +15,37 @@ const repositoryJourneyIds = [
 ] as const
 
 export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
+  const openApiDocument = readOpenApiDocument()
+
   return normalizeActionCoverageCatalog({
-    apiOperationIds: readOpenApiOperationIds(),
+    apiOperationIds: collectOpenApiOperationIds(openApiDocument),
     cliCommands: repositoryCliCommands,
     journeyIds: repositoryJourneyIds,
+    requiredApiOperationIdsByOwner: [
+      {
+        operationIds: collectOpenApiOperationIdsByTag(openApiDocument, "Documents"),
+        owner: "@repo/documents",
+      },
+    ],
   })
 }
 
-function readOpenApiOperationIds(): string[] {
-  const openApiDocument = parseJsonFile(
-    new URL("../../packages/api-client/src/openapi.json", import.meta.url)
-  )
+function readOpenApiDocument(): unknown {
+  return parseJsonFile(new URL("../../packages/api-client/src/openapi.json", import.meta.url))
+}
+
+function collectOpenApiOperationIds(openApiDocument: unknown): string[] {
   const operationIds: string[] = []
 
   collectOperationIds(openApiDocument, operationIds)
+
+  return operationIds
+}
+
+function collectOpenApiOperationIdsByTag(openApiDocument: unknown, tag: string): string[] {
+  const operationIds: string[] = []
+
+  collectOperationIdsByTag(openApiDocument, tag, operationIds)
 
   return operationIds
 }
@@ -59,6 +76,35 @@ function collectOperationIds(value: unknown, operationIds: string[]): void {
   for (const nestedValue of Object.values(value)) {
     collectOperationIds(nestedValue, operationIds)
   }
+}
+
+function collectOperationIdsByTag(value: unknown, tag: string, operationIds: string[]): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectOperationIdsByTag(item, tag, operationIds)
+    }
+
+    return
+  }
+
+  if (!isRecord(value)) {
+    return
+  }
+
+  const operationId = value.operationId
+  const tags = value.tags
+
+  if (typeof operationId === "string" && hasOpenApiTag(tags, tag)) {
+    operationIds.push(operationId)
+  }
+
+  for (const nestedValue of Object.values(value)) {
+    collectOperationIdsByTag(nestedValue, tag, operationIds)
+  }
+}
+
+function hasOpenApiTag(tags: unknown, expectedTag: string): boolean {
+  return Array.isArray(tags) && tags.some((tag) => tag === expectedTag)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

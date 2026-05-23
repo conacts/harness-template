@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { defineAction } from "./action.js"
 import { checkActionCoverageEffect } from "./coverage.js"
-import { ActionCoverageError } from "./errors.js"
+import { ActionCoverageError, ActionRequiredCoverageError } from "./errors.js"
 
 describe("action surface coverage", () => {
   it.effect("checks structured surface and journey references against a catalog", () =>
@@ -43,8 +43,10 @@ describe("action surface coverage", () => {
 
       assert.deepStrictEqual(summary, {
         checkedJourneyRequirementCount: 1,
+        checkedRequiredApiOperationCount: 0,
         checkedSurfaceReferenceCount: 7,
         journeyRequirementCount: 1,
+        requiredApiOperationCount: 0,
         surfaceReferenceCount: 7,
         uncheckedJourneyRequirementCount: 0,
         uncheckedSurfaceReferenceCount: 0,
@@ -71,8 +73,10 @@ describe("action surface coverage", () => {
 
       assert.deepStrictEqual(summary, {
         checkedJourneyRequirementCount: 0,
+        checkedRequiredApiOperationCount: 0,
         checkedSurfaceReferenceCount: 0,
         journeyRequirementCount: 1,
+        requiredApiOperationCount: 0,
         surfaceReferenceCount: 2,
         uncheckedJourneyRequirementCount: 1,
         uncheckedSurfaceReferenceCount: 2,
@@ -130,6 +134,66 @@ describe("action surface coverage", () => {
       assert.strictEqual(error.actionId, "documents.chunks.list")
       assert.strictEqual(error.reference, "documents.uploaded-text")
       assert.strictEqual(error.referenceType, "journey")
+    })
+  )
+
+  it.effect("requires selected API operations to be declared by the owning package", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["create"], resource: "document" }],
+        surfaces: [{ operationId: "createDocument", type: "api" }],
+      })
+
+      const summary = yield* checkActionCoverageEffect({
+        actions: [action],
+        catalog: {
+          requiredApiOperationIdsByOwner: [
+            {
+              operationIds: ["createDocument"],
+              owner: "@repo/documents",
+            },
+          ],
+        },
+      })
+
+      assert.strictEqual(summary.checkedRequiredApiOperationCount, 1)
+      assert.strictEqual(summary.requiredApiOperationCount, 1)
+    })
+  )
+
+  it.effect("rejects missing required API operations with typed failures", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["create"], resource: "document" }],
+        surfaces: [{ operationId: "createDocument", type: "api" }],
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            requiredApiOperationIdsByOwner: [
+              {
+                operationIds: ["createDocument", "createTextDocumentVersion"],
+                owner: "@repo/documents",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/documents")
+      assert.strictEqual(error.reference, "createTextDocumentVersion")
+      assert.strictEqual(error.referenceType, "api operation")
     })
   )
 })

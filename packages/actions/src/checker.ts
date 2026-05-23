@@ -69,6 +69,7 @@ function formatOptionalCoverageSummary(coverage: ActionCoverageSummary | undefin
   return [
     `Surface coverage: ${coverage.checkedSurfaceReferenceCount}/${coverage.surfaceReferenceCount} checked; ${coverage.uncheckedSurfaceReferenceCount} unchecked.`,
     `Journey coverage: ${coverage.checkedJourneyRequirementCount}/${coverage.journeyRequirementCount} checked; ${coverage.uncheckedJourneyRequirementCount} unchecked.`,
+    `Required API coverage: ${coverage.checkedRequiredApiOperationCount}/${coverage.requiredApiOperationCount} checked.`,
   ]
     .join("\n")
     .concat("\n")

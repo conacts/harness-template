@@ -1,5 +1,16 @@
 import type { ActionCoverageCatalog } from "./coverage.js"
 
+type OptionalStringCatalogKey =
+  | "apiOperationIds"
+  | "cliCommands"
+  | "cronJobIds"
+  | "harnessCommands"
+  | "journeyIds"
+  | "sdkMethods"
+  | "toolIds"
+  | "toolNames"
+  | "workflowIds"
+
 export function normalizeActionCoverageCatalog(
   catalog: ActionCoverageCatalog
 ): ActionCoverageCatalog {
@@ -9,6 +20,7 @@ export function normalizeActionCoverageCatalog(
     ...normalizeOptionalCatalogValues("cronJobIds", catalog.cronJobIds),
     ...normalizeOptionalCatalogValues("harnessCommands", catalog.harnessCommands),
     ...normalizeOptionalCatalogValues("journeyIds", catalog.journeyIds),
+    ...normalizeRequiredApiOperationCoverage(catalog.requiredApiOperationIdsByOwner),
     ...normalizeOptionalCatalogValues("sdkMethods", catalog.sdkMethods),
     ...normalizeOptionalCatalogValues("toolIds", catalog.toolIds),
     ...normalizeOptionalCatalogValues("toolNames", catalog.toolNames),
@@ -16,9 +28,9 @@ export function normalizeActionCoverageCatalog(
   }
 }
 
-function normalizeOptionalCatalogValues<TKey extends keyof ActionCoverageCatalog>(
+function normalizeOptionalCatalogValues<TKey extends OptionalStringCatalogKey>(
   key: TKey,
-  values: ActionCoverageCatalog[TKey]
+  values: readonly string[] | undefined
 ): Pick<ActionCoverageCatalog, TKey> | object {
   if (values === undefined) {
     return {}
@@ -27,4 +39,46 @@ function normalizeOptionalCatalogValues<TKey extends keyof ActionCoverageCatalog
   return {
     [key]: [...new Set(values)].sort(),
   }
+}
+
+function normalizeRequiredApiOperationCoverage(
+  values: ActionCoverageCatalog["requiredApiOperationIdsByOwner"]
+): Pick<ActionCoverageCatalog, "requiredApiOperationIdsByOwner"> | object {
+  if (values === undefined) {
+    return {}
+  }
+
+  const operationIdsByOwner = new Map<string, Set<string>>()
+
+  for (const value of values) {
+    const operationIds = getOrCreateOperationIds(operationIdsByOwner, value.owner)
+
+    for (const operationId of value.operationIds) {
+      operationIds.add(operationId)
+    }
+  }
+
+  return {
+    requiredApiOperationIdsByOwner: [...operationIdsByOwner.entries()]
+      .map(([owner, operationIds]) => ({
+        operationIds: [...operationIds].sort(),
+        owner,
+      }))
+      .sort((left, right) => left.owner.localeCompare(right.owner)),
+  }
+}
+
+function getOrCreateOperationIds(
+  operationIdsByOwner: Map<string, Set<string>>,
+  owner: string
+): Set<string> {
+  const existing = operationIdsByOwner.get(owner)
+
+  if (existing !== undefined) {
+    return existing
+  }
+
+  const operationIds = new Set<string>()
+  operationIdsByOwner.set(owner, operationIds)
+  return operationIds
 }

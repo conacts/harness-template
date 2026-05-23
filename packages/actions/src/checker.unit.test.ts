@@ -82,8 +82,10 @@ describe("action manifest checker", () => {
         actionIds: ["documents.create"],
         coverage: {
           checkedJourneyRequirementCount: 1,
+          checkedRequiredApiOperationCount: 0,
           checkedSurfaceReferenceCount: 1,
           journeyRequirementCount: 1,
+          requiredApiOperationCount: 0,
           surfaceReferenceCount: 1,
           uncheckedJourneyRequirementCount: 0,
           uncheckedSurfaceReferenceCount: 0,
@@ -139,8 +141,10 @@ describe("action manifest checker", () => {
           actionIds: ["documents.create"],
           coverage: {
             checkedJourneyRequirementCount: 1,
+            checkedRequiredApiOperationCount: 0,
             checkedSurfaceReferenceCount: 1,
             journeyRequirementCount: 1,
+            requiredApiOperationCount: 0,
             surfaceReferenceCount: 2,
             uncheckedJourneyRequirementCount: 0,
             uncheckedSurfaceReferenceCount: 1,
@@ -151,6 +155,7 @@ describe("action manifest checker", () => {
           "- documents.create",
           "Surface coverage: 1/2 checked; 1 unchecked.",
           "Journey coverage: 1/1 checked; 0 unchecked.",
+          "Required API coverage: 0/0 checked.",
           "",
         ].join("\n")
       )

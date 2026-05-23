@@ -163,7 +163,9 @@ Storage is a provider primitive, not the product capability manifest. The
 upload-native product actions currently live in `packages/documents` because
 users and agents are creating, finalizing, and parsing document versions. Storage
 should get its own action manifest only when storage objects become directly
-user-facing product capabilities.
+user-facing product capabilities. Do not add storage actions just to satisfy
+document upload coverage; document routes should be covered by
+`@repo/documents` actions.
 
 The current upload-native proof path is
 `packages/journeys/src/journeys/documents.e2e.test.ts`: create an organization

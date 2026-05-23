@@ -6,6 +6,7 @@ export const documentActionManifest = [
   defineAction({
     auditExpectations: [{ action: documentAuditActions.created, outcomes: ["success"] }],
     id: "documents.create",
+    journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document" }],
@@ -72,6 +73,7 @@ export const documentActionManifest = [
   }),
   defineAction({
     id: "documents.chunks.list",
+    journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
     kind: "query",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["read"], resource: "document_chunk" }],

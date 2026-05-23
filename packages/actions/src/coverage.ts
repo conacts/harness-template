@@ -1,8 +1,13 @@
 import { Effect } from "effect"
 
 import type { ActionDefinition } from "./action.js"
-import { ActionCoverageError } from "./errors.js"
+import { ActionCoverageError, ActionRequiredCoverageError } from "./errors.js"
 import type { ActionStructuredSurfaceReference, ActionSurfaceReference } from "./vocabulary.js"
+
+export type ActionRequiredApiOperationCoverage = {
+  readonly operationIds: readonly string[]
+  readonly owner: string
+}
 
 export type ActionCoverageCatalog = {
   readonly apiOperationIds?: readonly string[]
@@ -10,6 +15,7 @@ export type ActionCoverageCatalog = {
   readonly cronJobIds?: readonly string[]
   readonly harnessCommands?: readonly string[]
   readonly journeyIds?: readonly string[]
+  readonly requiredApiOperationIdsByOwner?: readonly ActionRequiredApiOperationCoverage[]
   readonly sdkMethods?: readonly string[]
   readonly toolIds?: readonly string[]
   readonly toolNames?: readonly string[]
@@ -18,8 +24,10 @@ export type ActionCoverageCatalog = {
 
 export type ActionCoverageSummary = {
   readonly checkedJourneyRequirementCount: number
+  readonly checkedRequiredApiOperationCount: number
   readonly checkedSurfaceReferenceCount: number
   readonly journeyRequirementCount: number
+  readonly requiredApiOperationCount: number
   readonly surfaceReferenceCount: number
   readonly uncheckedJourneyRequirementCount: number
   readonly uncheckedSurfaceReferenceCount: number
@@ -59,6 +67,12 @@ export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(fun
       recordJourneyRequirementStatus(summary, status)
     }
   }
+
+  yield* checkRequiredApiOperationCoverageEffect({
+    actions: input.actions,
+    catalog: input.catalog,
+    summary,
+  })
 
   return summary
 })
@@ -203,11 +217,84 @@ const checkOptionalReferenceEffect = Effect.fn("actions.coverage.checkOptionalRe
   }
 )
 
+const checkRequiredApiOperationCoverageEffect = Effect.fn(
+  "actions.coverage.checkRequiredApiOperationCoverage"
+)(function* (input: {
+  readonly actions: readonly ActionDefinition[]
+  readonly catalog: ActionCoverageCatalog
+  readonly summary: MutableActionCoverageSummary
+}) {
+  const requirements = input.catalog.requiredApiOperationIdsByOwner ?? []
+
+  if (requirements.length === 0) {
+    return
+  }
+
+  const operationIdsByOwner = createApiOperationIdsByOwner(input.actions)
+
+  for (const requirement of requirements) {
+    const declaredOperationIds = operationIdsByOwner.get(requirement.owner) ?? new Set<string>()
+
+    for (const operationId of requirement.operationIds) {
+      input.summary.requiredApiOperationCount += 1
+
+      if (declaredOperationIds.has(operationId)) {
+        input.summary.checkedRequiredApiOperationCount += 1
+        continue
+      }
+
+      return yield* Effect.fail(
+        new ActionRequiredCoverageError({
+          owner: requirement.owner,
+          reason: "required api operation is not declared by an action owned by this package",
+          reference: operationId,
+          referenceType: "api operation",
+        })
+      )
+    }
+  }
+})
+
+function createApiOperationIdsByOwner(
+  actions: readonly ActionDefinition[]
+): Map<string, Set<string>> {
+  const operationIdsByOwner = new Map<string, Set<string>>()
+
+  for (const action of actions) {
+    const operationIds = getOrCreateOperationIdSet(operationIdsByOwner, action.owner)
+
+    for (const surface of action.surfaces) {
+      if (typeof surface !== "string" && surface.type === "api") {
+        operationIds.add(surface.operationId)
+      }
+    }
+  }
+
+  return operationIdsByOwner
+}
+
+function getOrCreateOperationIdSet(
+  operationIdsByOwner: Map<string, Set<string>>,
+  owner: string
+): Set<string> {
+  const existing = operationIdsByOwner.get(owner)
+
+  if (existing !== undefined) {
+    return existing
+  }
+
+  const operationIds = new Set<string>()
+  operationIdsByOwner.set(owner, operationIds)
+  return operationIds
+}
+
 function createEmptyCoverageSummary(): MutableActionCoverageSummary {
   return {
     checkedJourneyRequirementCount: 0,
+    checkedRequiredApiOperationCount: 0,
     checkedSurfaceReferenceCount: 0,
     journeyRequirementCount: 0,
+    requiredApiOperationCount: 0,
     surfaceReferenceCount: 0,
     uncheckedJourneyRequirementCount: 0,
     uncheckedSurfaceReferenceCount: 0,
@@ -246,8 +333,10 @@ function assertUnhandledStructuredSurface(surface: never): never {
 
 type MutableActionCoverageSummary = {
   checkedJourneyRequirementCount: number
+  checkedRequiredApiOperationCount: number
   checkedSurfaceReferenceCount: number
   journeyRequirementCount: number
+  requiredApiOperationCount: number
   surfaceReferenceCount: number
   uncheckedJourneyRequirementCount: number
   uncheckedSurfaceReferenceCount: number

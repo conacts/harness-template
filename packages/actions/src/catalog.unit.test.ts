@@ -10,10 +10,26 @@ describe("action coverage catalog helpers", () => {
         normalizeActionCoverageCatalog({
           apiOperationIds: ["updateWorkspace", "createWorkspace", "createWorkspace"],
           cliCommands: [],
+          requiredApiOperationIdsByOwner: [
+            {
+              operationIds: ["parseUploadedTextDocumentVersion", "createDocument"],
+              owner: "@repo/documents",
+            },
+            {
+              operationIds: ["createDocument"],
+              owner: "@repo/documents",
+            },
+          ],
         }),
         {
           apiOperationIds: ["createWorkspace", "updateWorkspace"],
           cliCommands: [],
+          requiredApiOperationIdsByOwner: [
+            {
+              operationIds: ["createDocument", "parseUploadedTextDocumentVersion"],
+              owner: "@repo/documents",
+            },
+          ],
         }
       )
     })

@@ -259,6 +259,10 @@ GET /documents/versions/{documentVersionId}/chunks
 ```
 
 The corresponding action declarations live in `packages/documents/src/actions.ts`.
+Root `pnpm actions:check` reverse-checks every `Documents` OpenAPI operation
+against those declarations, so adding a public document route without a matching
+`@repo/documents` action is drift.
+
 The upload-native path is intentionally more specific than the older generic
 version actions:
 
@@ -267,9 +271,16 @@ version actions:
 - `documents.version.upload.text.finalize`
 - `documents.version.upload.text.parse`
 
+`documents.version.upload.text.reserve` is still an action because it is a
+public mutation that reserves document-owned upload metadata. It has an explicit
+audit opt-out: the product-visible audit event is `document.version.created`,
+which is emitted after bytes are available and a version is actually created.
+
 `documents.version.upload.text.create` and
 `documents.version.upload.text.parse` are covered by the
-`documents.uploaded-text` journey in `packages/journeys`.
+`documents.uploaded-text` journey in `packages/journeys`. The same journey also
+proves `documents.create` and `documents.chunks.list`. Reserve and finalize do
+not claim journey coverage until a journey exercises those exact API routes.
 
 All routes are organization-scoped and require Better Auth API keys. Write
 routes require `organization: ["write"]`; chunk listing requires

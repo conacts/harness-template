@@ -177,10 +177,18 @@ checked when the corresponding catalog field exists. Legacy shorthand surfaces
 and omitted catalog fields are counted as unchecked so migration can happen
 package by package.
 
+Catalogs can also mark selected API operations as required for a package owner.
+That reverse check protects package-by-package adoption: if a public document
+route appears in OpenAPI with the `Documents` tag, root `pnpm actions:check`
+fails until a `@repo/documents` action declares the matching structured API
+surface. Add reverse checks only for domains whose manifests are ready to be
+treated as complete.
+
 Root `pnpm actions:check` now wires the catalogs that have stable source-of-truth
 data:
 
 - API operation ids from the generated OpenAPI snapshot;
+- required `Documents` API operation ids owned by `@repo/documents`;
 - workspace CLI commands;
 - journey ids for package-level durable flows.
 
@@ -203,3 +211,17 @@ The expected future direction is coverage enforcement:
 - tool-linked actions have generated or hand-authored tools;
 - harness-exposed actions have at least one harness/API journey;
 - API/CLI/SDK surfaces cannot drift silently from the manifest.
+
+## Documents And Storage
+
+Document upload-native behavior is intentionally represented as document
+actions, not storage actions. `packages/storage` reserves metadata, writes
+bytes, reads text, and manages provider lifecycle. `packages/documents` owns the
+product capabilities users and agents invoke: create a document, create or
+finalize upload-backed text versions, parse uploaded text, and list chunks.
+
+`documents.version.upload.text.reserve` remains a product action because it is a
+public mutation that reserves storage metadata for a document version workflow.
+It explicitly opts out of audit because the product-visible lifecycle event is
+`document.version.created`, emitted only once bytes are available and a durable
+document version exists.

@@ -56,6 +56,29 @@ export class ActionCoverageError extends Schema.TaggedErrorClass<ActionCoverageE
   }
 }
 
+export class ActionRequiredCoverageError extends Schema.TaggedErrorClass<ActionRequiredCoverageError>()(
+  "ActionRequiredCoverageError",
+  {
+    message: Schema.String,
+    owner: Schema.String,
+    reason: Schema.String,
+    reference: Schema.String,
+    referenceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly owner: string
+    readonly reason: string
+    readonly reference: string
+    readonly referenceType: string
+  }) {
+    super({
+      ...args,
+      message: `Required action coverage check failed for ${args.owner}: ${args.reason}.`,
+    })
+  }
+}
+
 export class ActionNotFoundError extends Schema.TaggedErrorClass<ActionNotFoundError>()(
   "ActionNotFoundError",
   {
@@ -75,4 +98,5 @@ export type ActionsError =
   | ActionCoverageError
   | ActionDefinitionError
   | ActionNotFoundError
+  | ActionRequiredCoverageError
   | ActionRegistryError
