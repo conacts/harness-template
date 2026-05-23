@@ -165,6 +165,38 @@ describe("action surface coverage", () => {
     })
   )
 
+  it.effect("does not let internal actions satisfy required public API coverage", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "documents.create.internal",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: [{ operationId: "createDocument", type: "api" }],
+        visibility: "internal",
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            requiredApiOperationIdsByOwner: [
+              {
+                operationIds: ["createDocument"],
+                owner: "@repo/documents",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/documents")
+      assert.strictEqual(error.reference, "createDocument")
+      assert.strictEqual(error.referenceType, "api operation")
+      assert.match(error.message, /api operation: createDocument/)
+    })
+  )
+
   it.effect("rejects missing required API operations with typed failures", () =>
     Effect.gen(function* () {
       const action = defineAction({
@@ -194,6 +226,7 @@ describe("action surface coverage", () => {
       assert.strictEqual(error.owner, "@repo/documents")
       assert.strictEqual(error.reference, "createTextDocumentVersion")
       assert.strictEqual(error.referenceType, "api operation")
+      assert.match(error.message, /api operation: createTextDocumentVersion/)
     })
   )
 })

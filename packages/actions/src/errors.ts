@@ -51,7 +51,7 @@ export class ActionCoverageError extends Schema.TaggedErrorClass<ActionCoverageE
   }) {
     super({
       ...args,
-      message: `Action coverage check failed for ${args.actionId}: ${args.reason}.`,
+      message: `Action coverage check failed for ${args.actionId}: ${args.reason} (${args.referenceType}: ${args.reference}).`,
     })
   }
 }
@@ -74,7 +74,7 @@ export class ActionRequiredCoverageError extends Schema.TaggedErrorClass<ActionR
   }) {
     super({
       ...args,
-      message: `Required action coverage check failed for ${args.owner}: ${args.reason}.`,
+      message: `Required action coverage check failed for ${args.owner}: ${args.reason} (${args.referenceType}: ${args.reference}).`,
     })
   }
 }

@@ -230,7 +230,7 @@ const checkRequiredApiOperationCoverageEffect = Effect.fn(
     return
   }
 
-  const operationIdsByOwner = createApiOperationIdsByOwner(input.actions)
+  const operationIdsByOwner = createPublicApiOperationIdsByOwner(input.actions)
 
   for (const requirement of requirements) {
     const declaredOperationIds = operationIdsByOwner.get(requirement.owner) ?? new Set<string>()
@@ -255,12 +255,16 @@ const checkRequiredApiOperationCoverageEffect = Effect.fn(
   }
 })
 
-function createApiOperationIdsByOwner(
+function createPublicApiOperationIdsByOwner(
   actions: readonly ActionDefinition[]
 ): Map<string, Set<string>> {
   const operationIdsByOwner = new Map<string, Set<string>>()
 
   for (const action of actions) {
+    if (action.visibility !== "public") {
+      continue
+    }
+
     const operationIds = getOrCreateOperationIdSet(operationIdsByOwner, action.owner)
 
     for (const surface of action.surfaces) {
