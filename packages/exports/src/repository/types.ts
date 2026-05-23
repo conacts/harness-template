@@ -36,6 +36,11 @@ export type CreateExportArtifactRecordInput = {
   readonly workspaceId?: string | null
 }
 
+type ExportWorkspaceOwnershipInput = {
+  readonly organizationId: string
+  readonly workspaceId: string
+}
+
 export type GetExportArtifactRecordInput = {
   readonly exportArtifactId: string
   readonly organizationId: string
@@ -79,6 +84,9 @@ export type ExportsRepository = {
   readonly getExportArtifactEffect: (
     input: GetExportArtifactRecordInput
   ) => Effect.Effect<ExportArtifactRecord | null, ExportRepositoryError>
+  readonly exportWorkspaceBelongsToOrganizationEffect: (
+    input: ExportWorkspaceOwnershipInput
+  ) => Effect.Effect<boolean, ExportRepositoryError>
   readonly listExportArtifactsEffect: (
     input: ListExportArtifactRecordsInput
   ) => Effect.Effect<readonly ExportArtifactRecord[], ExportRepositoryError>

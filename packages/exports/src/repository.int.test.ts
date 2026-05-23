@@ -10,6 +10,7 @@ import {
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
+import { ExportRepositoryError } from "./errors.js"
 import { createDrizzleExportsRepository, type ExportsRepository } from "./repository.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -217,6 +218,51 @@ describe("Drizzle exports repository", () => {
     )
 
     expect(getErrorMessage(error)).toContain("export_artifact_format_check")
+  })
+
+  it("rejects workspace references outside the export organization", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const primaryOrganization = buildOrganization({
+      id: `org_exports_workspace_${runId}_primary`,
+      slug: `exports-workspace-${runId}-primary`,
+    })
+    const otherOrganization = buildOrganization({
+      id: `org_exports_workspace_${runId}_other`,
+      slug: `exports-workspace-${runId}-other`,
+    })
+    const otherWorkspace = buildWorkspace({
+      id: `workspace_exports_workspace_${runId}_other`,
+      organizationId: otherOrganization.id,
+      slug: `exports-workspace-${runId}-other`,
+    })
+    const exportInput = createExportArtifactInput(primaryOrganization.id, {
+      id: `export_artifact_workspace_${runId}`,
+      workspaceId: otherWorkspace.id,
+    })
+
+    createdOrganizationIds.push(primaryOrganization.id, otherOrganization.id)
+    createdWorkspaceIds.push(otherWorkspace.id)
+
+    await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
+    await dbClient.db.insert(workspace).values(otherWorkspace)
+
+    const error = await Effect.runPromise(
+      Effect.flip(repository.createExportArtifactEffect(exportInput))
+    )
+    const persisted = await Effect.runPromise(
+      repository.getExportArtifactEffect({
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+
+    expect(error).toBeInstanceOf(ExportRepositoryError)
+    if (!(error instanceof ExportRepositoryError)) {
+      throw new Error("Expected workspace ownership failure to be a repository error.")
+    }
+
+    expect(getErrorMessage(error.cause)).toContain("does not belong to organization")
+    expect(persisted).toBeNull()
   })
 
   it("keeps lifecycle transitions pending-only and tenant-scoped", async () => {

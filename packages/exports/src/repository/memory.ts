@@ -13,6 +13,7 @@ import type {
 
 type CreateMemoryExportsRepositoryOptions = {
   readonly records?: readonly ExportArtifactRecord[]
+  readonly workspaceOrganizationIds?: ReadonlyMap<string, string>
 }
 
 export function createMemoryExportsRepository(
@@ -21,11 +22,22 @@ export function createMemoryExportsRepository(
   const records = new Map<string, ExportArtifactRecord>(
     (options.records ?? []).map((record) => [record.id, record])
   )
+  const workspaceOrganizationIds = options.workspaceOrganizationIds
 
   return {
     createExportArtifactEffect: (input) =>
       Effect.try({
         try: () => {
+          if (
+            input.workspaceId &&
+            workspaceOrganizationIds &&
+            workspaceOrganizationIds.get(input.workspaceId) !== input.organizationId
+          ) {
+            throw new Error(
+              `Workspace ${input.workspaceId} does not belong to organization ${input.organizationId}.`
+            )
+          }
+
           const createdAt = input.createdAt ?? new Date()
           const record = {
             byteSize: input.byteSize ?? null,
@@ -129,6 +141,18 @@ export function createMemoryExportsRepository(
           new ExportRepositoryError({
             cause,
             operation: "failExportArtifact",
+          }),
+      }),
+    exportWorkspaceBelongsToOrganizationEffect: (input) =>
+      Effect.try({
+        try: () =>
+          workspaceOrganizationIds
+            ? workspaceOrganizationIds.get(input.workspaceId) === input.organizationId
+            : true,
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "exportWorkspaceBelongsToOrganization",
           }),
       }),
     getExportArtifactEffect: (input: GetExportArtifactRecordInput) =>

@@ -63,9 +63,15 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       input.fileName === undefined
         ? createDefaultFileName(title, format)
         : yield* normalizeRequiredTextEffect("fileName", input.fileName)
+    const workspaceId = yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
+        yield* requireWorkspaceOwnedByOrganizationEffect(repository, {
+          organizationId,
+          workspaceId,
+        })
+
         const exportArtifact = yield* repository.createExportArtifactEffect({
           createdAt,
           id: yield* normalizeRequiredTextEffect("id", dependencies.createId()),
@@ -82,7 +88,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
           sourceResourceType,
           title,
           updatedAt: createdAt,
-          workspaceId: yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId),
+          workspaceId,
         })
 
         yield* recordExportCreatedAuditEffect(auditService, {
@@ -438,4 +444,34 @@ const classifyMissingFailTransitionEffect = Effect.fn(
   })
 
   return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId: input.exportArtifactId }))
+})
+
+const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
+  "exports.service.requireWorkspaceOwnedByOrganization"
+)(function* (
+  repository: ExportsRepository,
+  input: {
+    readonly organizationId: string
+    readonly workspaceId: string | null
+  }
+) {
+  if (!input.workspaceId) {
+    return
+  }
+
+  const belongsToOrganization = yield* repository.exportWorkspaceBelongsToOrganizationEffect({
+    organizationId: input.organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (belongsToOrganization) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new ExportInputError({
+      field: "workspaceId",
+      message: "Exports workspaceId must reference a workspace owned by the export organization.",
+    })
+  )
 })

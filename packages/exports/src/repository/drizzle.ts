@@ -1,7 +1,7 @@
 import { and, desc, eq, exists, isNull, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { exportArtifact, storageObject } from "@repo/db/schema"
+import { exportArtifact, storageObject, workspace } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { ExportRepositoryError } from "../errors.js"
@@ -20,6 +20,24 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
   const createExportArtifactEffect = Effect.fn("exports.repository.createArtifact")(function* (
     input: CreateExportArtifactRecordInput
   ) {
+    if (input.workspaceId) {
+      const workspaceBelongsToOrganization = yield* exportWorkspaceBelongsToOrganizationEffect({
+        organizationId: input.organizationId,
+        workspaceId: input.workspaceId,
+      })
+
+      if (!workspaceBelongsToOrganization) {
+        return yield* Effect.fail(
+          new ExportRepositoryError({
+            cause: new Error(
+              `Workspace ${input.workspaceId} does not belong to organization ${input.organizationId}.`
+            ),
+            operation: "createExportArtifact",
+          })
+        )
+      }
+    }
+
     const rows = yield* Effect.tryPromise({
       try: () => database.insert(exportArtifact).values(input).returning(),
       catch: (cause) =>
@@ -116,6 +134,31 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
     return rows[0] ?? null
   })
 
+  const exportWorkspaceBelongsToOrganizationEffect = Effect.fn(
+    "exports.repository.workspaceBelongsToOrganization"
+  )(function* (input) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select({ id: workspace.id })
+          .from(workspace)
+          .where(
+            and(
+              eq(workspace.id, input.workspaceId),
+              eq(workspace.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "exportWorkspaceBelongsToOrganization",
+        }),
+    })
+
+    return rows.length > 0
+  })
+
   const getExportArtifactEffect = Effect.fn("exports.repository.getArtifact")(function* (
     input: GetExportArtifactRecordInput
   ) {
@@ -173,6 +216,7 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
   return {
     completeExportArtifactEffect,
     createExportArtifactEffect,
+    exportWorkspaceBelongsToOrganizationEffect,
     failExportArtifactEffect,
     getExportArtifactEffect,
     listExportArtifactsEffect,

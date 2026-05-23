@@ -116,6 +116,64 @@ describe("Exports service transactions", () => {
     expect(rows).toHaveLength(0)
   })
 
+  it("rejects export creation with workspaces from another organization", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const otherOrganization = buildOrganization({
+      id: `org_exports_service_workspace_${runId}_other`,
+      slug: `exports-service-workspace-${runId}-other`,
+    })
+    const otherWorkspace = buildWorkspace({
+      id: `workspace_exports_service_workspace_${runId}_other`,
+      organizationId: otherOrganization.id,
+      slug: `exports-service-workspace-${runId}-other`,
+    })
+    const exportArtifactId = `export_artifact_service_workspace_${runId}`
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    createdOrganizationIds.push(otherOrganization.id)
+    createdWorkspaceIds.push(otherWorkspace.id)
+
+    await dbClient.db.insert(organization).values(otherOrganization)
+    await dbClient.db.insert(workspace).values(otherWorkspace)
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createExportEffect({
+          format: "markdown",
+          organizationId: setup.organizationId,
+          sourceResource: {
+            id: "claim_service_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+          workspaceId: otherWorkspace.id,
+        })
+      )
+    )
+    const rows = await dbClient.db
+      .select()
+      .from(exportArtifact)
+      .where(eq(exportArtifact.id, exportArtifactId))
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.created,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(error).toBeInstanceOf(ExportInputError)
+    if (!(error instanceof ExportInputError)) {
+      throw new Error("Expected workspace ownership failure to be an input error.")
+    }
+
+    expect(error.field).toBe("workspaceId")
+    expect(rows).toHaveLength(0)
+    expect(auditRows).toHaveLength(0)
+  })
+
   it("commits completion and required audit together", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const setup = await createExportTestScope(runId)
