@@ -1,7 +1,7 @@
 # Payments Package Rules
 
-`packages/payments` owns Stripe environment validation and server-side Stripe
-SDK helpers.
+`packages/payments` owns Stripe environment validation, server-side Stripe SDK
+helpers, and durable billing record services.
 
 ## Do
 
@@ -11,13 +11,15 @@ SDK helpers.
   Stripe values in this package.
 - Validate Stripe key prefixes and fail loudly when a payment workflow needs a
   missing key.
+- Keep durable billing customer, checkout-session, and subscription writes
+  behind the package repository/service boundary.
 - Define idempotency behavior before adding retries around Stripe mutations.
 
 ## Do Not
 
 - Do not add webhook secrets or webhook handling until a real Stripe webhook
   flow exists.
-- Do not introduce `PaymentsService` while this package only owns env
-  validation and client construction.
+- Do not put product plan policy, entitlement rules, or pricing-page behavior in
+  this package.
 - Do not log card data, raw webhook bodies, Stripe secrets, or full provider
   request payloads.

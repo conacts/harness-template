@@ -41,6 +41,7 @@
     }
   },
   "devDependencies": {
+    "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",
@@ -48,7 +49,10 @@
     "vitest": "^4.1.6"
   },
   "dependencies": {
+    "@repo/db": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
+    "drizzle-orm": "^0.45.2",
+    "effect": "4.0.0-beta.69",
     "stripe": "^22.1.1",
     "zod": "^4.4.3"
   }

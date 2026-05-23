@@ -1,0 +1,274 @@
+import { Cause, Effect, Exit } from "effect"
+import { describe, expect, it } from "vitest"
+
+import { PaymentsInputError, PaymentsNotFoundError } from "./errors.js"
+import {
+  createPaymentsService,
+  type CreateCheckoutSessionRecordInput,
+  type UpsertSubscriptionSnapshotInput,
+} from "./service.js"
+import type {
+  BillingCheckoutSessionRecord,
+  BillingCustomerRecord,
+  BillingSubscriptionRecord,
+  PaymentsRepository,
+} from "./repository.js"
+
+describe("PaymentsService", () => {
+  it("creates and finds active billing customers", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      createCustomerId: () => "billing_customer_test",
+      getRepository: () => repository,
+    })
+
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        email: " billing@example.com ",
+        metadataJson: { source: "test" },
+        name: " Test Billing ",
+        organizationId: " org_123 ",
+        providerCustomerId: " cus_123 ",
+      })
+    )
+    const found = await Effect.runPromise(
+      service.findBillingCustomerByOrganizationEffect({
+        organizationId: "org_123",
+      })
+    )
+
+    expect(customer).toMatchObject({
+      email: "billing@example.com",
+      id: "billing_customer_test",
+      name: "Test Billing",
+      organizationId: "org_123",
+      provider: "stripe",
+      providerCustomerId: "cus_123",
+      status: "active",
+    })
+    expect(found?.id).toBe(customer.id)
+  })
+
+  it("records checkout completion and subscription snapshots", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const completedAt = new Date("2026-05-22T12:00:00.000Z")
+    const service = createPaymentsService({
+      createCheckoutSessionId: () => "billing_checkout_test",
+      createCustomerId: () => "billing_customer_test",
+      createSubscriptionId: () => "billing_subscription_test",
+      getRepository: () => repository,
+      now: () => completedAt,
+    })
+
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+    const checkout = await Effect.runPromise(
+      service.createCheckoutSessionRecordEffect({
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        idempotencyKey: "checkout:org_123:test",
+        mode: "subscription",
+        organizationId: customer.organizationId,
+        providerCheckoutSessionId: "cs_test_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const completed = await Effect.runPromise(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkout.id,
+        organizationId: customer.organizationId,
+      })
+    )
+    const subscription = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        billingCustomerId: customer.id,
+        currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
+        currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
+        organizationId: customer.organizationId,
+        providerPriceId: "price_test_123",
+        providerSubscriptionId: "sub_test_123",
+        status: "active",
+      })
+    )
+    const updatedSubscription = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        billingCustomerId: customer.id,
+        cancelAtPeriodEnd: true,
+        organizationId: customer.organizationId,
+        providerPriceId: "price_test_456",
+        providerSubscriptionId: "sub_test_123",
+        status: "past_due",
+      })
+    )
+
+    expect(completed.status).toBe("completed")
+    expect(completed.completedAt).toEqual(completedAt)
+    expect(completed.providerCheckoutSessionId).toBe("cs_test_123")
+    expect(subscription.id).toBe("billing_subscription_test")
+    expect(updatedSubscription.id).toBe(subscription.id)
+    expect(updatedSubscription.providerPriceId).toBe("price_test_456")
+    expect(updatedSubscription.status).toBe("past_due")
+    expect(updatedSubscription.cancelAtPeriodEnd).toBe(true)
+  })
+
+  it("fails with typed errors for invalid input and missing checkout sessions", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      getRepository: () => repository,
+    })
+    const invalidUrlExit = await Effect.runPromiseExit(
+      service.createCheckoutSessionRecordEffect({
+        billingCustomerId: "billing_customer_1",
+        cancelUrl: "not-a-url",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const missingCheckoutExit = await Effect.runPromiseExit(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: "billing_checkout_missing",
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(invalidUrlExit)).toBeInstanceOf(PaymentsInputError)
+    expect(findFailedError(missingCheckoutExit)).toBeInstanceOf(PaymentsNotFoundError)
+  })
+})
+
+function createMemoryPaymentsRepository(): PaymentsRepository {
+  const customers: BillingCustomerRecord[] = []
+  const checkoutSessions: BillingCheckoutSessionRecord[] = []
+  const subscriptions: BillingSubscriptionRecord[] = []
+
+  return {
+    createBillingCustomerRecordEffect: (input) => {
+      const now = new Date()
+      const record = {
+        createdAt: now,
+        email: input.email ?? null,
+        id: input.id,
+        metadataJson: input.metadataJson ?? null,
+        name: input.name ?? null,
+        organizationId: input.organizationId,
+        provider: input.provider,
+        providerCustomerId: input.providerCustomerId,
+        status: input.status ?? "active",
+        updatedAt: now,
+      } satisfies BillingCustomerRecord
+
+      customers.push(record)
+
+      return Effect.succeed(record)
+    },
+    createCheckoutSessionRecordEffect: (input) => {
+      const now = new Date()
+      const record = {
+        billingCustomerId: input.billingCustomerId,
+        cancelUrl: input.cancelUrl,
+        completedAt: null,
+        createdAt: now,
+        errorSummary: null,
+        expiresAt: input.expiresAt ?? null,
+        id: input.id,
+        idempotencyKey: input.idempotencyKey ?? null,
+        metadataJson: input.metadataJson ?? null,
+        mode: input.mode,
+        organizationId: input.organizationId,
+        provider: input.provider,
+        providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
+        status: input.status ?? "pending",
+        successUrl: input.successUrl,
+        updatedAt: now,
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions.push(record)
+
+      return Effect.succeed(record)
+    },
+    findBillingCustomerByOrganizationEffect: (input) =>
+      Effect.succeed(
+        customers.find(
+          (customer) =>
+            customer.organizationId === input.organizationId &&
+            customer.provider === input.provider &&
+            customer.status === (input.status ?? "active")
+        ) ?? null
+      ),
+    markCheckoutSessionCompletedEffect: (input) => {
+      const index = checkoutSessions.findIndex(
+        (checkoutSession) =>
+          checkoutSession.id === input.checkoutSessionId &&
+          checkoutSession.organizationId === input.organizationId
+      )
+      const existing = checkoutSessions[index]
+
+      if (!existing) {
+        return Effect.succeed(null)
+      }
+
+      const updated = {
+        ...existing,
+        completedAt: input.completedAt,
+        errorSummary: null,
+        metadataJson: input.metadataJson ?? existing.metadataJson,
+        providerCheckoutSessionId:
+          input.providerCheckoutSessionId ?? existing.providerCheckoutSessionId,
+        status: "completed",
+        updatedAt: input.completedAt,
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions[index] = updated
+
+      return Effect.succeed(updated)
+    },
+    upsertSubscriptionSnapshotEffect: (input) => {
+      const now = new Date()
+      const index = subscriptions.findIndex(
+        (subscription) =>
+          subscription.provider === input.provider &&
+          subscription.providerSubscriptionId === input.providerSubscriptionId
+      )
+      const existing = subscriptions[index]
+      const record = {
+        billingCustomerId: input.billingCustomerId ?? existing?.billingCustomerId ?? null,
+        cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? existing?.cancelAtPeriodEnd ?? false,
+        canceledAt: input.canceledAt ?? existing?.canceledAt ?? null,
+        createdAt: existing?.createdAt ?? now,
+        currentPeriodEnd: input.currentPeriodEnd ?? existing?.currentPeriodEnd ?? null,
+        currentPeriodStart: input.currentPeriodStart ?? existing?.currentPeriodStart ?? null,
+        id: existing?.id ?? input.id,
+        metadataJson: input.metadataJson ?? existing?.metadataJson ?? null,
+        organizationId: input.organizationId,
+        provider: input.provider,
+        providerPriceId: input.providerPriceId ?? existing?.providerPriceId ?? null,
+        providerSubscriptionId: input.providerSubscriptionId,
+        status: input.status,
+        trialEnd: input.trialEnd ?? existing?.trialEnd ?? null,
+        trialStart: input.trialStart ?? existing?.trialStart ?? null,
+        updatedAt: now,
+      } satisfies BillingSubscriptionRecord
+
+      if (existing) {
+        subscriptions[index] = record
+      } else {
+        subscriptions.push(record)
+      }
+
+      return Effect.succeed(record)
+    },
+  }
+}
+
+function findFailedError(exit: Exit.Exit<unknown, unknown>): unknown {
+  if (Exit.isSuccess(exit)) {
+    return undefined
+  }
+
+  return exit.cause.reasons.find(Cause.isFailReason)?.error
+}

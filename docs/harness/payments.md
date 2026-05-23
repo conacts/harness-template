@@ -6,6 +6,9 @@ Stripe payment infrastructure lives in `packages/payments`.
 
 - `packages/payments/src/env.ts`: typed Stripe environment contract.
 - `packages/payments/src/server.ts`: server-side Stripe SDK helpers.
+- `packages/payments/src/repository.ts`: durable billing record persistence.
+- `packages/payments/src/service.ts`: Effect-backed billing record service with
+  validation and typed failures.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
 
@@ -61,16 +64,23 @@ persistence, or webhook route handling until a product flow needs them.
 
 ## Effect Boundary
 
-Do not add `PaymentsService` while this package only owns env validation,
-Stripe client construction, and raw schema. Those helpers should stay plain and
-fail loudly through T3 Env and key prefix checks.
+`PaymentsService` owns durable billing record behavior:
 
-Add an Effect-backed `PaymentsService` when the package owns checkout,
-customer, subscription, refund, webhook verification, or similar Stripe
-operations. Mutating Stripe calls must define their idempotency key strategy
-before adding retries. Typed payment failures should include operation names
-and safe provider codes, but never secrets, card data, full request payloads, or
-raw webhook bodies.
+- `createBillingCustomerRecordEffect`;
+- `findBillingCustomerByOrganizationEffect`;
+- `createCheckoutSessionRecordEffect`;
+- `markCheckoutSessionCompletedEffect`;
+- `upsertSubscriptionSnapshotEffect`.
+
+The service is intentionally provider-light. It records safe billing state that
+app-owned routes, webhooks, or workflows can use later, but it does not create
+live Stripe Checkout Sessions, verify webhooks, enforce entitlements, or define
+product plan policy yet.
+
+Mutating Stripe calls must define their idempotency key strategy before adding
+retries. Typed payment failures should include operation names and safe provider
+codes, but never secrets, card data, full request payloads, or raw webhook
+bodies.
 
 ## Local Tooling
 
