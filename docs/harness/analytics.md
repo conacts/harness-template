@@ -50,13 +50,18 @@ NEXT_PUBLIC_GA_MEASUREMENT_ID=
 
 The web app uses `/ingest` as a PostHog reverse proxy path. The client SDK sends
 browser traffic to that relative path, and `apps/web/next.config.ts` rewrites it
-to PostHog's US ingestion endpoints. The client SDK uses
-`NEXT_PUBLIC_POSTHOG_HOST` as the PostHog UI host.
+to the ingest and asset hosts derived from `NEXT_PUBLIC_POSTHOG_HOST`.
+`https://us.posthog.com` maps to `https://us.i.posthog.com` and
+`https://us-assets.i.posthog.com`; `https://eu.posthog.com` maps to the EU
+ingest and asset hosts. Self-hosted PostHog origins are used directly for
+ingest and assets. The client SDK uses `NEXT_PUBLIC_POSTHOG_HOST` as the
+PostHog UI host.
 
-Server-side analytics uses `NEXT_PUBLIC_POSTHOG_HOST` directly and configures
-`flushAt: 1` and `flushInterval: 0` so short-lived server processes do not leave
-events batched in memory. Always call `await analytics?.shutdown()` after
-server-side capture work that must be flushed before process exit.
+Server-side analytics treats `NEXT_PUBLIC_POSTHOG_HOST` as the PostHog UI host
+and passes the derived ingest host to `posthog-node`. It configures `flushAt: 1`
+and `flushInterval: 0` so short-lived server processes do not leave events
+batched in memory. Always call `await analytics?.shutdown()` after server-side
+capture work that must be flushed before process exit.
 
 Do not add a private PostHog admin API key until the API app has a concrete
 PostHog admin API workflow. Normal capture only needs the project token.

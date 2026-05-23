@@ -12,6 +12,7 @@ const nextConfig = {
     rewrites: async () =>
       createPostHogProxyRewrites({
         path: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
+        postHogHost: env.NEXT_PUBLIC_POSTHOG_HOST,
       }),
   }),
   ...(allowedDevOrigins ? { allowedDevOrigins } : {}),
