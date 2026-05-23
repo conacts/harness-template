@@ -11,9 +11,10 @@ Stripe payment infrastructure lives in `packages/payments`.
   Stripe helpers.
 - `packages/payments/src/audit/*`: package-local billing lifecycle audit
   actions.
-- `packages/payments/src/repository.ts`: durable billing record persistence.
-- `packages/payments/src/service.ts`: Effect-backed billing record service with
-  validation and typed failures.
+- `packages/payments/src/repository.ts` and
+  `packages/payments/src/repository/*`: durable billing record persistence.
+- `packages/payments/src/service.ts` and `packages/payments/src/service/*`:
+  Effect-backed billing record service with validation and typed failures.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
 - `packages/api/src/modules/payments/*`: thin API visibility for checkout

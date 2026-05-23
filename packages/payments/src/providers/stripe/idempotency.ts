@@ -13,6 +13,13 @@ export type StripeSubscriptionMutationIdempotencyKeyInput = {
   readonly providerSubscriptionId: string
 }
 
+export class StripeIdempotencyKeySegmentError extends Error {
+  constructor() {
+    super("Stripe idempotency key segments must not be empty.")
+    this.name = "StripeIdempotencyKeySegmentError"
+  }
+}
+
 export function createStripeCustomerIdempotencyKey(
   input: StripeCustomerIdempotencyKeyInput
 ): string {
@@ -45,5 +52,11 @@ function createStripeIdempotencyKey(parts: readonly string[]): string {
 }
 
 function normalizeIdempotencyKeySegment(value: string): string {
-  return value.trim().replaceAll(/[^A-Za-z0-9._-]/g, "_")
+  const normalized = value.trim().replaceAll(/[^A-Za-z0-9._-]/g, "_")
+
+  if (!normalized) {
+    throw new StripeIdempotencyKeySegmentError()
+  }
+
+  return normalized
 }

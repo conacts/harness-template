@@ -4,6 +4,7 @@ import {
   createStripeCheckoutSessionIdempotencyKey,
   createStripeCustomerIdempotencyKey,
   createStripeSubscriptionMutationIdempotencyKey,
+  StripeIdempotencyKeySegmentError,
 } from "./idempotency.js"
 
 describe("Stripe idempotency keys", () => {
@@ -37,5 +38,14 @@ describe("Stripe idempotency keys", () => {
         organizationId: "org/123",
       })
     ).toBe("harness:billing.checkout_session.create:org_123:billing_checkout_123")
+  })
+
+  it("fails loudly when a segment is empty after normalization", () => {
+    expect(() =>
+      createStripeCheckoutSessionIdempotencyKey({
+        billingCheckoutSessionId: " ",
+        organizationId: "org_123",
+      })
+    ).toThrow(StripeIdempotencyKeySegmentError)
   })
 })

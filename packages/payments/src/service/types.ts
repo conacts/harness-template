@@ -1,0 +1,116 @@
+import type { AuditService } from "@repo/audit"
+import { Effect } from "effect"
+
+import type { BillingMetadata, BillingProvider } from "@repo/db/schema"
+
+import type { PaymentsAuditContext } from "../audit/index.js"
+import type { PaymentsServiceError } from "../errors.js"
+import type {
+  BillingCheckoutSessionRecord,
+  BillingCustomerRecord,
+  BillingSubscriptionRecord,
+  PaymentsRepository,
+} from "../repository/index.js"
+
+export type PaymentsHealth = {
+  readonly ok: true
+  readonly packageName: string
+}
+
+export type CreateBillingCustomerRecordInput = {
+  readonly email?: string | null
+  readonly id?: string
+  readonly metadataJson?: BillingMetadata | null
+  readonly name?: string | null
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+  readonly providerCustomerId: string
+} & PaymentsAuditContext
+
+export type FindBillingCustomerByOrganizationInput = {
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+}
+
+export type CreateCheckoutSessionRecordInput = {
+  readonly billingCustomerId: string
+  readonly cancelUrl: string
+  readonly expiresAt?: Date | null
+  readonly id?: string
+  readonly idempotencyKey?: string | null
+  readonly metadataJson?: BillingMetadata | null
+  readonly mode: BillingCheckoutSessionRecord["mode"]
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+  readonly providerCheckoutSessionId?: string | null
+  readonly successUrl: string
+} & PaymentsAuditContext
+
+export type MarkCheckoutSessionCompletedInput = {
+  readonly checkoutSessionId: string
+  readonly completedAt?: Date
+  readonly metadataJson?: BillingMetadata | null
+  readonly organizationId: string
+  readonly providerCheckoutSessionId?: string | null
+} & PaymentsAuditContext
+
+export type UpsertSubscriptionSnapshotInput = {
+  readonly billingCustomerId?: string | null
+  readonly cancelAtPeriodEnd?: boolean
+  readonly canceledAt?: Date | null
+  readonly currentPeriodEnd?: Date | null
+  readonly currentPeriodStart?: Date | null
+  readonly id?: string
+  readonly metadataJson?: BillingMetadata | null
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+  readonly providerPriceId?: string | null
+  readonly providerSubscriptionId: string
+  readonly status: BillingSubscriptionRecord["status"]
+  readonly trialEnd?: Date | null
+  readonly trialStart?: Date | null
+} & PaymentsAuditContext
+
+export type GetBillingStatusInput = {
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+}
+
+export type BillingStatus = {
+  readonly customer: BillingCustomerRecord | null
+  readonly subscription: BillingSubscriptionRecord | null
+}
+
+export type PaymentsServiceEffect<T> = Effect.Effect<T, PaymentsServiceError>
+
+export type PaymentsService = {
+  readonly checkHealthEffect: () => Effect.Effect<PaymentsHealth>
+  readonly createBillingCustomerRecordEffect: (
+    input: CreateBillingCustomerRecordInput
+  ) => PaymentsServiceEffect<BillingCustomerRecord>
+  readonly createCheckoutSessionRecordEffect: (
+    input: CreateCheckoutSessionRecordInput
+  ) => PaymentsServiceEffect<BillingCheckoutSessionRecord>
+  readonly findBillingCustomerByOrganizationEffect: (
+    input: FindBillingCustomerByOrganizationInput
+  ) => PaymentsServiceEffect<BillingCustomerRecord | null>
+  readonly getBillingStatusEffect: (
+    input: GetBillingStatusInput
+  ) => PaymentsServiceEffect<BillingStatus>
+  readonly markCheckoutSessionCompletedEffect: (
+    input: MarkCheckoutSessionCompletedInput
+  ) => PaymentsServiceEffect<BillingCheckoutSessionRecord>
+  readonly upsertSubscriptionSnapshotEffect: (
+    input: UpsertSubscriptionSnapshotInput
+  ) => PaymentsServiceEffect<BillingSubscriptionRecord>
+}
+
+export type CreatePaymentsServiceOptions = {
+  readonly audit?: AuditService
+  readonly createCheckoutSessionId?: () => string
+  readonly createCustomerId?: () => string
+  readonly createSubscriptionId?: () => string
+  readonly getRepository?: () => PaymentsRepository | Promise<PaymentsRepository>
+  readonly now?: () => Date
+  readonly packageName?: string
+}

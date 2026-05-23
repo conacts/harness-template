@@ -6,6 +6,7 @@ export {
   getStripeClient,
   STRIPE_API_VERSION,
   Stripe,
+  StripeIdempotencyKeySegmentError,
   type StripeCheckoutSessionIdempotencyKeyInput,
   type StripeClientOptions,
   type StripeCustomerIdempotencyKeyInput,

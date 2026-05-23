@@ -10,6 +10,7 @@ export {
   createStripeCheckoutSessionIdempotencyKey,
   createStripeCustomerIdempotencyKey,
   createStripeSubscriptionMutationIdempotencyKey,
+  StripeIdempotencyKeySegmentError,
   type StripeCheckoutSessionIdempotencyKeyInput,
   type StripeCustomerIdempotencyKeyInput,
   type StripeSubscriptionMutationIdempotencyKeyInput,
