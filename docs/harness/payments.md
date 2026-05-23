@@ -6,6 +6,8 @@ Stripe payment infrastructure lives in `packages/payments`.
 
 - `packages/payments/src/env.ts`: typed Stripe environment contract.
 - `packages/payments/src/server.ts`: server-side Stripe SDK helpers.
+- `packages/db/src/schema/billing.ts`: durable billing customer, checkout
+  session, and subscription records.
 
 Application payment flows should import the server client from
 `@repo/payments/server` and keep product lookup, permissions, and checkout route
@@ -42,11 +44,26 @@ Use Checkout Sessions for one-time payments and subscriptions unless a specific
 product requirement forces a lower-level API. Start with hosted or embedded
 Checkout before considering custom Payment Element flows.
 
+## Durable Billing Records
+
+The template starts with a thin durable billing foundation:
+
+- `billing_customer`: one organization-scoped provider customer snapshot;
+- `billing_checkout_session`: a ledger for checkout attempts created by the app;
+- `billing_subscription`: a provider subscription snapshot.
+
+These tables store safe provider identifiers, status values, idempotency keys,
+redacted metadata, and lifecycle timestamps. They must not store card data,
+Stripe secrets, raw webhook bodies, or full provider request payloads.
+
+Do not add product plan policy, entitlements, pricing-page UI, invoice
+persistence, or webhook route handling until a product flow needs them.
+
 ## Effect Boundary
 
-Do not add `PaymentsService` while this package only owns env validation and
-Stripe client construction. Those helpers should stay plain and fail loudly
-through T3 Env and key prefix checks.
+Do not add `PaymentsService` while this package only owns env validation,
+Stripe client construction, and raw schema. Those helpers should stay plain and
+fail loudly through T3 Env and key prefix checks.
 
 Add an Effect-backed `PaymentsService` when the package owns checkout,
 customer, subscription, refund, webhook verification, or similar Stripe

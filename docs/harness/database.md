@@ -139,6 +139,16 @@ allowed tool ids, approval policy, budgets, tool invocations, run steps, and
 artifacts should explain what delegated work was allowed and what happened
 without storing raw provider bodies, secrets, or large customer payloads.
 
+`billing_customer`, `billing_checkout_session`, and `billing_subscription` are
+the durable billing foundation. `packages/db` owns the schema and migration,
+while `packages/payments` owns future repositories and services. Billing records
+are organization-scoped Stripe snapshots and ledgers. They should capture safe
+provider identifiers, status, idempotency keys, redacted metadata, and lifecycle
+timestamps without storing card data, Stripe secrets, raw webhook bodies, or
+full provider request payloads. Product-specific plans, entitlements, limits,
+pricing-page UI, invoices, and webhook route behavior should stay outside the
+base schema until a real product flow needs them.
+
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in
 every repository update unless a specific write path intentionally needs to

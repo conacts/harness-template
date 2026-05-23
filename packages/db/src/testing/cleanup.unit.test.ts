@@ -28,6 +28,9 @@ describe("database cleanup helpers", () => {
       aiGenerationIds: ["ai_gen_1", "ai_gen_1"],
       auditEventIds: ["audit_1", "audit_1"],
       apiKeyIds: ["key_1", "key_1"],
+      billingCheckoutSessionIds: ["billing_checkout_1", "billing_checkout_1"],
+      billingCustomerIds: ["billing_customer_1", "billing_customer_1"],
+      billingSubscriptionIds: ["billing_subscription_1", "billing_subscription_1"],
       chatAttachmentIds: ["chatatt_1", "chatatt_1"],
       chatCitationIds: ["chatcite_1", "chatcite_1"],
       chatIds: ["chat_1", "chat_1"],
@@ -110,6 +113,27 @@ describe("database cleanup helpers", () => {
       query('delete from "chat" where "id" = any($1::text[])', ["chat_1"]),
       query('delete from "chat" where "organization_id" = any($1::text[])', ["org_1"]),
       query('delete from "chat" where "owner_user_id" = any($1::text[])', ["user_1"]),
+      query('delete from "billing_subscription" where "id" = any($1::text[])', [
+        "billing_subscription_1",
+      ]),
+      query('delete from "billing_subscription" where "billing_customer_id" = any($1::text[])', [
+        "billing_customer_1",
+      ]),
+      query('delete from "billing_subscription" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "billing_checkout_session" where "id" = any($1::text[])', [
+        "billing_checkout_1",
+      ]),
+      query(
+        'delete from "billing_checkout_session" where "billing_customer_id" = any($1::text[])',
+        ["billing_customer_1"]
+      ),
+      query('delete from "billing_checkout_session" where "organization_id" = any($1::text[])', [
+        "org_1",
+      ]),
+      query('delete from "billing_customer" where "id" = any($1::text[])', ["billing_customer_1"]),
+      query('delete from "billing_customer" where "organization_id" = any($1::text[])', ["org_1"]),
       query('delete from "evidence_citation" where "id" = any($1::text[])', [
         "evidence_citation_1",
       ]),
