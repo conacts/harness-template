@@ -64,18 +64,38 @@ Emit audit after the authoritative state change succeeds and before downstream
 fan-out such as queue publishing. Under the current implementation, audit is
 not best-effort: if audit recording fails, the service should fail loudly.
 
-This creates one known limitation until we add a transaction standard across
-domain repositories and audit repositories: a primary state change may persist
-before audit recording fails. Do not paper over that with best-effort audit
-writes. Prefer adding a transaction-aware repository boundary for workflows
-that require all-or-nothing semantics.
+Simple lifecycle transitions may stay fail-loud and non-atomic when the
+business impact is acceptable and the local docs state that tradeoff. Do not
+paper over audit failures with best-effort writes. When the product write and
+audit event describe one inseparable state transition, use the shared
+transaction boundary instead.
 
-## Transaction And Outbox Decision
+## Transaction Boundary
 
-The current audit contract is fail-loud but not atomic across product writes and
-audit writes. That is acceptable for the present package surface because audit
-failures are visible, typed, and tested. It is not the final standard for
-high-value lifecycle transitions.
+`packages/db` owns the shared transaction primitive:
+
+- `runDatabaseTransactionEffect`;
+- `runDatabaseTransactionWithEffect`;
+- transaction and repository executor types;
+- `DatabaseTransactionError`.
+
+The helper only starts a Drizzle transaction, passes the transaction executor to
+the caller, commits on success, rolls back on failure, and maps wrapper failures
+into a typed database error. It must not know about audit, documents, evidence,
+queues, workflows, or product behavior.
+
+Repositories should accept structural query executors when they need to work
+inside a transaction. A repository should still perform boring persistence
+queries and should not open transactions itself.
+
+Services own lifecycle transactions. A service decides when a product write,
+required audit write, and future outbox write must succeed or fail together.
+
+Transactional functions belong to the package that owns the single product
+state transition being made authoritative. Keep boring persistence queries in
+repository modules. Keep transaction runners in `service/transactions/` next to
+the service logic that decides when a transaction is required. Audit, outbox,
+and ledger writes follow the owning transition and do not decide ownership.
 
 When a package needs all-or-nothing semantics, use a single transaction boundary
 that performs these writes together:
@@ -94,23 +114,60 @@ external effects must not happen inside the database transaction. They should be
 driven by an outbox row written in the same transaction, then dispatched after
 commit by a worker, workflow, queue consumer, or explicit process boundary.
 
-Do not implement package-local transaction patterns one package at a time. The
-first package that truly needs atomic product-write plus audit-write behavior
-should introduce the shared transaction boundary and outbox shape, then migrate
-other packages deliberately.
+The current reference implementations are:
+
+- `packages/evidence/src/service/transactions/`, used by claim creation,
+  citation attachment, and support-status updates. It writes evidence rows and
+  records the required evidence audit event in one transaction on the default
+  DB-backed path.
+- `packages/documents/src/service/transactions/`, used by document creation,
+  version creation, and parse-run start, completion, and failure transitions.
+  It writes document lifecycle rows, chunks/source spans when completing a
+  parse, and records required document audit events in one transaction on the
+  default DB-backed path.
+- `packages/ai/src/service/transactions/`, used by generation start,
+  completion, and failure transitions. It creates or updates the
+  `ai_generations` ledger row and records the required generation audit event in
+  one transaction on the default DB-backed path.
+- `packages/workspaces/src/service/transactions/`, used by workspace create,
+  update, and delete transitions. It mutates the workspace row and records the
+  required workspace audit event in one transaction on the default DB-backed
+  path. Queue publishing stays after commit.
+- `packages/payments/src/service/transactions/`, used by billing customer,
+  checkout-session, and subscription-snapshot transitions. It mutates the
+  billing row and records the required billing audit event in one transaction on
+  the default DB-backed path. Stripe provider calls stay outside the
+  transaction.
+- `packages/chat/src/service/transactions/`, used by chat, participant,
+  message, citation, and stream lifecycle transitions. It mutates the durable
+  chat ledger row and records the required chat audit event in one transaction
+  on the default DB-backed path. Chat SDK runtime adapters stay outside the
+  transaction.
+- `packages/agents/src/service/transactions/`, used by agent profile, run,
+  step, tool invocation, approval, and artifact lifecycle transitions. It
+  mutates durable agent ledger rows and records required agent audit events in
+  one transaction on the default DB-backed path. AI SDK runtime adapters and
+  product tool execution stay outside the transaction.
+
+Their integration tests prove both the commit case and rollback when required
+audit recording fails.
 
 The standard transaction boundary should:
 
 - live in the package that owns the durable behavior, not in `apps/*`;
-- accept a transaction-capable repository context explicitly;
+- use the shared `@repo/db` transaction helper;
+- pass the transaction executor into package repositories explicitly;
 - keep audit required, typed, and package-local at the service boundary;
-- insert outbox records after required audit events and before commit;
+- insert future outbox records after required audit events and before commit;
 - never keep a transaction open while calling model providers, storage
   providers, payment providers, email providers, or other remote systems;
 - expose tests proving product writes roll back when required audit inserts
   fail;
 - expose tests proving downstream fan-out is not dispatched when the
-  transaction rolls back.
+  transaction rolls back once outbox/fan-out exists.
+
+Use `docs/harness/transactional-lifecycle-process.md` as the step-by-step
+process for applying this standard to another package.
 
 Long-running workflows should be modeled as multiple small transactions rather
 than one large transaction. For example:
@@ -123,6 +180,10 @@ transaction 2: mark parse run completed/failed -> audit terminal event -> outbox
 
 That keeps state, audit, and fan-out aligned without holding locks across slow
 or unreliable external work.
+
+Outbox remains future work. Do not add a generic outbox table until a package
+owns reliable post-commit fan-out that cannot be expressed as a direct
+transactional audit history entry.
 
 ## Metadata Rules
 
@@ -180,11 +241,11 @@ When an API module records audit events:
 
 ## Current Reference
 
-`packages/workspaces` records workspace lifecycle events after workspace
-persistence. `workspace.created` is recorded before queue publishing; update and
-delete currently have no queue fan-out. Future durable app-owned packages should
-follow that shape unless their local docs explain a stronger transaction
-boundary.
+`packages/workspaces` records workspace lifecycle events through its
+package-local transaction runner. Workspace create, update, and delete row
+changes commit or roll back with their required audit events on the default
+DB-backed path. `workspace.created` queue publishing stays outside the
+transaction and runs only after the row and audit event commit.
 
 `packages/documents` records document lifecycle events directly from the
 package service:
@@ -198,9 +259,13 @@ package service:
 The documents API adapter starts a parse run before parser execution and calls
 `failParseRunEffect` when parser execution fails. That keeps the audit timeline
 and durable parse-run state aligned even when parsing rejects expected input.
+Document creation, version creation, parse-run start, completion, and failure
+use the package-local transaction runner on the default DB-backed path, so
+required document audit failures roll back the matching document lifecycle row
+changes and chunk/source-span writes.
 
-`packages/agents` records delegated-work ledger events directly from the
-package service:
+`packages/agents` records delegated-work ledger events through its
+package-local transaction runner on the default DB-backed path:
 
 - `agent.profile.created`
 - `agent.run.started`
@@ -213,9 +278,48 @@ package service:
 - `agent.run.failed`
 - `agent.run.canceled`
 
-These audit writes are required. A failed audit write returns an
-`AgentsAuditRecordError` after the authoritative ledger write has succeeded,
-matching the current non-transactional audit limitation described above.
+These audit writes are required. Profile creation, run start, terminal run
+status changes, step recording, tool invocation recording, approval
+request/resolution, and artifact recording commit or roll back with the
+matching required audit event. AI SDK runtime loops, model calls, product tool
+execution, chat message commits, queues, workflows, storage, and provider SDK
+calls stay outside the transaction.
+
+`packages/chat` records durable AI chat lifecycle events through its
+package-local transaction runner on the default DB-backed path:
+
+- `chat.created`
+- `chat.archived`
+- `chat.participant.added`
+- `chat.message.posted`
+- `chat.citation.recorded`
+- `chat.stream.started`
+- `chat.stream.completed`
+- `chat.stream.failed`
+- `chat.stream.canceled`
+
+Each transition commits or rolls back the chat ledger row change with the
+required audit event. Chat SDK adapters, platform webhooks, model providers, and
+agent runtime work stay outside the transaction. Message attachments remain a
+direct ledger write for now because they do not currently emit a required audit
+event.
+
+`packages/evidence` is the first reference for transaction-aware audit writes.
+Claim creation, citation attachment, and support-status updates each run the
+evidence row writes and required evidence audit event in one short transaction
+on the default DB-backed path. The custom repository/audit path remains direct
+for explicit test adapters. DB-backed integration tests prove evidence row
+changes roll back when required audit recording fails.
+
+`packages/ai` applies the transaction runner shape to generation lifecycle
+state transitions. Model provider calls and output validation stay outside the
+transaction; only `ai_generations` row changes and required audit events are
+grouped together.
+
+`packages/payments` applies the transaction runner shape to billing lifecycle
+state transitions. Stripe SDK calls and webhook verification stay outside the
+transaction; only billing row changes and required audit events are grouped
+together.
 
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages

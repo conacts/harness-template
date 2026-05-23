@@ -22,63 +22,66 @@ export function createEvidenceCitationOperations(
   const attachCitationEffect = Effect.fn("evidence.service.attachCitation")(function* (
     input: AttachEvidenceCitationInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const claim = yield* getEvidenceClaimRecordEffect(repository, {
-      evidenceClaimId: input.evidenceClaimId,
-      organizationId: input.organizationId,
-    })
-    const recordInput = yield* normalizeAttachCitationInputEffect({
-      claim,
-      createCitationId: dependencies.createCitationId,
-      input,
-      now: dependencies.now,
-    })
-    const source = yield* repository.getEvidenceCitationSourceEffect({
-      documentChunkId: recordInput.documentChunkId,
-      documentId: recordInput.documentId,
-      documentSourceSpanId: recordInput.documentSourceSpanId,
-      documentVersionId: recordInput.documentVersionId,
-      organizationId: recordInput.organizationId,
-    })
-
-    if (!source) {
-      return yield* Effect.fail(
-        new EvidenceNotFoundError({
-          resourceId: recordInput.documentSourceSpanId ?? recordInput.documentChunkId,
-          resourceType: "evidence_citation_source",
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const claim = yield* getEvidenceClaimRecordEffect(repository, {
+          evidenceClaimId: input.evidenceClaimId,
+          organizationId: input.organizationId,
         })
-      )
-    }
-
-    const existingCitation = yield* repository.getEvidenceCitationBySourceEffect({
-      documentChunkId: recordInput.documentChunkId,
-      documentSourceSpanId: recordInput.documentSourceSpanId,
-      evidenceClaimId: recordInput.evidenceClaimId,
-      organizationId: recordInput.organizationId,
-      relation: recordInput.relation,
-    })
-
-    if (existingCitation) {
-      return yield* Effect.fail(
-        new EvidenceCitationConflictError({
+        const recordInput = yield* normalizeAttachCitationInputEffect({
+          claim,
+          createCitationId: dependencies.createCitationId,
+          input,
+          now: dependencies.now,
+        })
+        const source = yield* repository.getEvidenceCitationSourceEffect({
           documentChunkId: recordInput.documentChunkId,
-          documentSourceSpanId: recordInput.documentSourceSpanId ?? null,
+          documentId: recordInput.documentId,
+          documentSourceSpanId: recordInput.documentSourceSpanId,
+          documentVersionId: recordInput.documentVersionId,
+          organizationId: recordInput.organizationId,
+        })
+
+        if (!source) {
+          return yield* Effect.fail(
+            new EvidenceNotFoundError({
+              resourceId: recordInput.documentSourceSpanId ?? recordInput.documentChunkId,
+              resourceType: "evidence_citation_source",
+            })
+          )
+        }
+
+        const existingCitation = yield* repository.getEvidenceCitationBySourceEffect({
+          documentChunkId: recordInput.documentChunkId,
+          documentSourceSpanId: recordInput.documentSourceSpanId,
           evidenceClaimId: recordInput.evidenceClaimId,
+          organizationId: recordInput.organizationId,
           relation: recordInput.relation,
         })
-      )
-    }
 
-    const citation = yield* repository.createEvidenceCitationEffect(recordInput)
+        if (existingCitation) {
+          return yield* Effect.fail(
+            new EvidenceCitationConflictError({
+              documentChunkId: recordInput.documentChunkId,
+              documentSourceSpanId: recordInput.documentSourceSpanId ?? null,
+              evidenceClaimId: recordInput.evidenceClaimId,
+              relation: recordInput.relation,
+            })
+          )
+        }
 
-    yield* recordEvidenceCitationAttachedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      citation,
-      claim,
-      context: input.context,
-    })
+        const citation = yield* repository.createEvidenceCitationEffect(recordInput)
 
-    return citation
+        yield* recordEvidenceCitationAttachedAuditEffect(auditService, {
+          actor: input.actor,
+          citation,
+          claim,
+          context: input.context,
+        })
+
+        return citation
+      })
+    )
   })
 
   const listCitationsEffect = Effect.fn("evidence.service.listCitations")(function* (

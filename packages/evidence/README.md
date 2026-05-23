@@ -48,11 +48,29 @@ wrappers when downstream providers, audit, queues, or repositories fail.
 - Claim bundles are read models for downstream exports, evals, and agents. They
   return the claim, citations, source-resource metadata, support status, and
   citation count without changing state.
+- On the default DB-backed path, claim creation, citation attachment, and
+  support-status updates run in one short database transaction with their
+  required audit event. If required audit cannot be recorded, the matching
+  evidence row change rolls back.
+- Custom repository or custom audit service wiring stays direct so tests and
+  explicit adapters do not need to implement transaction machinery.
+
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create claim | `createClaimEffect` | transactional | `evidence_claim`, `audit_event` | none |
+| Attach citation | `attachCitationEffect` | transactional | `evidence_citation`, `audit_event` | citation source lookup inside transaction |
+| Update support status | `updateClaimSupportStatusEffect` | transactional | `evidence_claim`, `audit_event` | none |
+| Read claim bundle | `getClaimBundleEffect` | read-only | none | none |
+| Get/list claims and citations | `getClaimEffect`, `listClaimsEffect`, `listCitationsEffect` | read-only | none | none |
 
 ## Verification
 
-The package has unit, repository integration, vocabulary-drift, and import
-boundary tests. The cross-package runtime proof lives in
+The package has unit, repository integration, service transaction integration,
+vocabulary-drift, and import boundary tests. The transaction integration tests
+prove evidence lifecycle writes commit with required audit and roll back when
+audit recording fails. The cross-package runtime proof lives in
 `packages/journeys/src/journeys/evidence.e2e.test.ts` and exercises documents,
 evidence, audit, API auth, OpenAPI client typing, conflict responses, and the
 claim bundle read model through the running API.

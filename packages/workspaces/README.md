@@ -56,6 +56,19 @@ Workspace-specific queue publishing and handlers live in `src/queues/`. The
 service should publish through `WorkspaceQueuePublisher`; API/runtime adapters
 decide whether that publisher is the no-op local publisher or Vercel Queues.
 
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create workspace | `createWorkspaceEffect` | transactional commit + post-commit fan-out | `workspace`, `audit_event` | queue publish after commit |
+| Update workspace | `updateWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
+| Delete workspace | `deleteWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
+| Get/list workspaces | `getWorkspaceEffect`, `listWorkspacesEffect` | read-only | none | none |
+
+Queue publishing is deliberately outside the create transaction. If workspace
+creation must eventually guarantee queue delivery, add an outbox row inside the
+workspace transaction before dispatching it from a separate worker.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/workspaces`, not in this package.

@@ -1,0 +1,408 @@
+# Transactional Lifecycle Process
+
+Use this process when a package owns durable product state and a lifecycle
+transition might need all-or-nothing audit. The goal is not to make every
+service transactional. The goal is to make the transitions that matter
+mechanically obvious, testable, and safe.
+
+The reference implementations are:
+
+- `packages/evidence/src/service/transactions/` for claim creation, citation
+  attachment, and support-status transitions that coordinate evidence rows and
+  required audit events.
+- `packages/documents/src/service/transactions/` for document creation, version
+  creation, and parse-run start, completion, and failure transitions that
+  coordinate document state, chunks, source spans, and required audit events.
+- `packages/ai/src/service/transactions/` for generation start, completion,
+  and failure transitions that coordinate the AI generation ledger and required
+  audit events.
+- `packages/workspaces/src/service/transactions/` for workspace create, update,
+  and delete transitions that coordinate workspace rows and required audit
+  events while leaving queue publishing after commit.
+- `packages/payments/src/service/transactions/` for billing customer,
+  checkout-session, and subscription-snapshot transitions that coordinate
+  billing rows and required audit events while leaving Stripe provider calls
+  outside the transaction.
+- `packages/chat/src/service/transactions/` for chat, participant, message,
+  citation, and stream lifecycle transitions that coordinate durable chat
+  ledger rows and required audit events while leaving Chat SDK/runtime work
+  outside the transaction.
+- `packages/agents/src/service/transactions/` for agent profile, run, step,
+  tool invocation, approval, and artifact ledger transitions that coordinate
+  durable agent rows and required audit events while leaving AI SDK runtime work
+  and product tool execution outside the transaction.
+
+## Non-Negotiable Rules
+
+Keep these rules intact before applying this structure to another package:
+
+1. Do not add blanket transactions.
+
+   Add `service/transactions/` only when a package has a concrete lifecycle
+   transition where product rows and required audit must commit or roll back
+   together.
+
+2. Model one transition per transaction.
+
+   A transaction can write multiple rows, but it must represent one
+   authoritative product state transition. Split functions that mutate multiple
+   unrelated lifecycles.
+
+3. Keep repositories boring.
+
+   Repositories accept executors. They do not open transactions, import
+   transaction runners, emit audit, call providers, or decide lifecycle policy.
+
+4. Keep external work outside.
+
+   Never hold a database transaction open across AI calls, storage bytes,
+   parser execution, Stripe, email, queues, workflow starts, webhook calls, or
+   provider SDK calls.
+
+5. Let audit follow ownership.
+
+   The package that owns the product lifecycle transition owns the required
+   audit write. Audit does not decide where the transaction lives.
+
+6. Use database mode for the default path and direct mode for injected tests.
+
+   Default DB-backed services use the database runner. Custom repositories or
+   custom audit services use the direct runner.
+
+7. Document non-atomic choices.
+
+   If a lifecycle remains fail-loud/non-atomic, the package doc must say so and
+   explain why the row without audit is acceptable for now.
+
+8. Test rollback before expanding.
+
+   Add DB-backed tests for success and audit-failure rollback before migrating
+   the next lifecycle transition.
+
+9. Protect import boundaries.
+
+   Transaction runners must not import provider, parser, storage, AI runtime,
+   queue, workflow, email, Stripe, or webhook code.
+
+10. Prefer small transaction phases.
+
+    Long workflows should become multiple short transactions with external work
+    between them.
+
+## The Deciding Question
+
+Ask one question before adding transaction code:
+
+> Which package owns the single product state transition being made
+> authoritative?
+
+Put the transaction runner in that package under `src/service/transactions/`.
+Audit, outbox, and ledger writes follow the owning transition. They do not
+decide ownership.
+
+If a function edits multiple unrelated lifecycles, split it. A transaction can
+coordinate multiple row writes, but it should still represent one product state
+transition.
+
+## What Belongs In The Transaction
+
+A transaction runner should contain only database writes needed for the one
+authoritative lifecycle transition:
+
+- product row inserts or updates;
+- required audit event inserts;
+- ledger rows owned by the same transition;
+- future outbox rows for post-commit fan-out.
+
+It must not contain external work:
+
+- provider SDK calls;
+- storage reads or writes;
+- parser execution;
+- AI generation;
+- queue publishing;
+- workflow starts;
+- email delivery;
+- Stripe calls;
+- webhooks.
+
+Do external work before or after the transaction. If post-commit fan-out must
+be reliable, write an outbox row inside the transaction and dispatch it after
+commit.
+
+## Package Shape
+
+Add this folder only when a real transaction-aware transition exists:
+
+```text
+packages/<owner>/src/service/transactions/
+  database.ts
+  direct.ts
+  factory.ts
+  types.ts
+  index.ts
+```
+
+`database.ts` creates package repositories and required audit services from the
+same transaction executor.
+
+`direct.ts` keeps memory repositories, custom repositories, and test audit
+services simple. It does not open a database transaction.
+
+`factory.ts` chooses database mode for the default DB-backed path and direct
+mode for injected repositories or audit services.
+
+`types.ts` exports one runner type such as:
+
+```ts
+export type Run<Package>LifecycleTransactionEffect = <A, E>(
+  run: (dependencies: {
+    readonly auditService: AuditService
+    readonly repository: PackageRepository
+  }) => Effect.Effect<A, E>
+) => Effect.Effect<A, E | PackageRepositoryError>
+```
+
+The package service dependencies should receive the runner:
+
+```ts
+type PackageServiceDependencies = {
+  readonly resolveRepositoryEffect: () => Effect.Effect<PackageRepository, PackageRepositoryError>
+  readonly runLifecycleTransactionEffect: RunPackageLifecycleTransactionEffect
+}
+```
+
+Repositories stay boring. They accept transaction-capable executors, but they
+do not import or open transaction runners.
+
+## Migration Sequence
+
+Use this order when upgrading an existing package:
+
+1. Map lifecycle transitions.
+
+   List the service methods that mutate durable state. For each method, name
+   the one product state transition it represents.
+
+2. Classify each transition.
+
+   Mark each transition as:
+
+   - `transactional`: product rows and required audit must commit or roll back
+     together;
+   - `fail-loud/non-atomic`: audit failure fails the service call, but a
+     persisted row without audit is acceptable for now;
+   - `external-work-only`: no DB transaction belongs here.
+
+3. Make the repository executor-compatible.
+
+   The Drizzle repository should accept the default database executor and the
+   transaction executor. Add a guard test like:
+
+   ```ts
+   runDatabaseTransactionEffect((transaction) =>
+     Effect.sync(() => createDrizzlePackageRepository(transaction))
+   )
+   ```
+
+4. Add `service/transactions/`.
+
+   Mirror the evidence/documents runner shape. The DB runner should construct
+   every repository and required audit service from the same transaction
+   executor.
+
+5. Inject the runner into service dependencies.
+
+   Default DB-backed services use the database runner. Custom repositories or
+   custom audit services use the direct runner.
+
+6. Move one lifecycle transition at a time.
+
+   Keep validation and external work outside the transaction. Put only the row
+   changes and required audit write inside the runner callback.
+
+7. Add rollback tests before continuing.
+
+   Do not migrate the next transition until success and rollback behavior is
+   covered for the current one.
+
+8. Document the decisions.
+
+   Update the package doc with which transitions are transactional, which remain
+   fail-loud/non-atomic, and which external work is explicitly excluded.
+
+## Test Matrix
+
+For every transaction-aware lifecycle transition, add DB-backed integration
+tests that prove:
+
+- success commits product rows and required audit together;
+- required audit failure rolls back the product rows;
+- downstream fan-out does not run when the transaction rolls back, once fan-out
+  exists;
+- external/provider work is not imported or executed inside the transaction.
+
+For transitions that remain fail-loud/non-atomic, add or keep tests proving:
+
+- audit success is recorded on the normal path;
+- audit failure fails the service call;
+- any accepted non-atomic behavior is documented in the package doc.
+
+Fast service unit tests should keep using memory repositories and package-local
+testing helpers. DB-backed rollback behavior belongs in `*.int.test.ts`.
+
+## Review Checklist
+
+Before committing a transaction migration, check:
+
+- The transaction runner lives in `packages/<owner>/src/service/transactions/`.
+- No repository imports `runDatabaseTransactionEffect`.
+- No transaction runner imports provider, storage, parser, AI, queue, workflow,
+  email, Stripe, or webhook code.
+- The service dependency object receives `runLifecycleTransactionEffect`.
+- Custom repository/audit injection still works through the direct runner.
+- DB-backed tests prove commit and rollback.
+- Package docs name transactional and non-atomic transitions.
+- `pnpm architecture:check` passes.
+
+## Example: Documents
+
+Documents lifecycle work is intentionally split into small transitions:
+
+```text
+transaction 1: create document -> audit document.created
+transaction 2: create document version -> audit document.version.created
+transaction 3: create running parse run -> audit document.parse.started
+external work: storage read, parser execution, AI extraction if used
+transaction 4a: insert chunks/source spans -> mark completed -> audit document.parse.completed
+transaction 4b: mark failed -> audit document.parse.failed
+```
+
+Upload-backed document versions validate storage metadata before opening the
+transaction. The transaction writes only the document-version row and required
+`document.version.created` audit event; storage bytes and provider calls stay
+outside.
+
+## Example: Evidence
+
+Evidence writes are short support lifecycle transitions:
+
+```text
+transaction 1: create claim -> audit evidence.claim.created
+transaction 2: attach citation -> audit evidence.citation.attached
+transaction 3: update support status -> audit evidence.claim.support_status.updated
+```
+
+Evidence transaction runners should only read/write local evidence and cited
+document rows plus the required audit event. AI support scoring, document
+parsing, exports, evals, provider calls, and workflow starts stay outside these
+transactions.
+
+## Example: AI
+
+AI generation work is also split into short lifecycle transitions:
+
+```text
+transaction 1: create pending ai_generation -> audit ai.generation.started
+external work: model provider call and output validation
+transaction 2a: mark completed -> audit ai.generation.completed
+transaction 2b: mark failed -> audit ai.generation.failed
+```
+
+The failed transition commits the failed ledger state and failed audit event
+first, then returns the original provider or validation error to the caller.
+If the required failed audit write fails, the failed ledger state rolls back and
+the service returns the audit failure.
+
+## Example: Workspaces
+
+Workspace mutations are short app-owned state transitions:
+
+```text
+transaction 1: create workspace -> audit workspace.created
+post-commit fan-out: publish workspace.created queue event
+transaction 2: update workspace -> audit workspace.updated
+transaction 3: delete workspace -> audit workspace.deleted
+```
+
+Queue publishing is deliberately outside the creation transaction. If queue
+publishing fails, the workspace row and required audit event remain committed,
+and the service returns the queue failure loudly.
+
+## Example: Payments
+
+Billing record writes are short lifecycle transitions:
+
+```text
+transaction 1: create billing_customer -> audit billing.customer.created
+transaction 2: create billing_checkout_session -> audit billing.checkout.started
+transaction 3: mark checkout completed -> audit billing.checkout.completed
+transaction 4: upsert billing_subscription -> audit billing.subscription.updated
+```
+
+Stripe provider calls, webhook verification, customer portal sessions, and
+checkout-session creation against Stripe must not run inside these
+transactions. The transaction runner persists safe local billing state and
+required audit events only.
+
+## Example: Chat
+
+Chat ledger writes are short transcript lifecycle transitions:
+
+```text
+transaction 1: create chat -> audit chat.created
+transaction 2: archive chat -> audit chat.archived
+transaction 3: add participant -> audit chat.participant.added
+transaction 4: post message -> audit chat.message.posted
+transaction 5: record citation -> audit chat.citation.recorded
+transaction 6a: start stream -> audit chat.stream.started
+transaction 6b: complete stream -> audit chat.stream.completed
+transaction 6c: fail stream -> audit chat.stream.failed
+transaction 6d: cancel stream -> audit chat.stream.canceled
+```
+
+Chat SDK platform adapters, AI model calls, agent runtime loops, and webhook
+handling must stay outside these transactions. Stream rows are mutable runtime
+lifecycle records; committed chat messages remain append-only. Message
+attachments currently remain direct non-audited ledger writes.
+
+## Example: Agents
+
+Agent ledger writes are short delegated-work lifecycle transitions:
+
+```text
+transaction 1: create profile -> audit agent.profile.created
+transaction 2: start run + permission snapshot -> audit agent.run.started
+transaction 3: record run step -> audit agent.run.step.recorded
+transaction 4: record tool invocation -> audit agent.tool.invoked
+transaction 5: request approval -> audit agent.approval.requested
+transaction 6: resolve approval -> audit agent.approval.resolved
+transaction 7: record artifact -> audit agent.artifact.recorded
+transaction 8a: complete run -> audit agent.run.completed
+transaction 8b: fail run -> audit agent.run.failed
+transaction 8c: cancel run -> audit agent.run.canceled
+```
+
+AI SDK agent loops, model calls, product tool execution, chat message commits,
+storage operations, workflows, queues, and provider SDK calls must stay outside
+these transactions. The transaction runner persists safe local agent ledger
+state and required audit events only.
+
+## Commands
+
+Run focused checks first:
+
+```bash
+pnpm --filter <package> test:unit
+pnpm --filter <package> test:int
+pnpm --filter <package> typecheck
+pnpm --filter <package> build
+pnpm architecture:check
+```
+
+When the package is consumed by API adapters, also run:
+
+```bash
+pnpm --filter @repo/api typecheck
+pnpm --filter @repo/api build
+```

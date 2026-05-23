@@ -22,13 +22,6 @@ export function createParticipantOperations(
     input: AddChatParticipantInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const chat = yield* getChatRecordEffect(repository, {
-      chatId: input.chatId,
-      organizationId: normalizedContext.organizationId,
-    })
-    yield* ensureChatInContextEffect(normalizedContext, chat)
-    yield* ensureChatActiveEffect(chat, "add participant to")
     const joinedAt = dependencies.now()
     const agentProfileId = yield* normalizeOptionalTextEffect(
       "agentProfileId",
@@ -42,24 +35,49 @@ export function createParticipantOperations(
       userId,
     })
 
-    const participant = yield* repository.addChatParticipantEffect({
-      agentProfileId,
-      chatId: chat.id,
-      displayName: yield* normalizeOptionalTextEffect("displayName", input.displayName),
-      id: yield* normalizeRequiredTextEffect("participantId", dependencies.createParticipantId()),
-      joinedAt,
-      leftAt: null,
-      organizationId: chat.organizationId,
-      participantType: input.participantType,
-      userId,
-      workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat),
-    })
+    const displayName = yield* normalizeOptionalTextEffect("displayName", input.displayName)
+    const participantId = yield* normalizeRequiredTextEffect(
+      "participantId",
+      dependencies.createParticipantId()
+    )
 
-    yield* recordParticipantAddedAuditEffect(dependencies.auditService, {
-      actor: normalizedContext.actor,
-      context: normalizedContext.auditContext,
-      participant,
-    })
+    const participant = yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const chat = yield* getChatRecordEffect(repository, {
+            chatId: input.chatId,
+            organizationId: normalizedContext.organizationId,
+          })
+          yield* ensureChatInContextEffect(normalizedContext, chat)
+          yield* ensureChatActiveEffect(chat, "add participant to")
+
+          const workspaceId = yield* resolveWorkspaceIdEffect(
+            normalizedContext,
+            input.workspaceId,
+            chat
+          )
+          const record = yield* repository.addChatParticipantEffect({
+            agentProfileId,
+            chatId: chat.id,
+            displayName,
+            id: participantId,
+            joinedAt,
+            leftAt: null,
+            organizationId: chat.organizationId,
+            participantType: input.participantType,
+            userId,
+            workspaceId,
+          })
+
+          yield* recordParticipantAddedAuditEffect(auditService, {
+            actor: normalizedContext.actor,
+            context: normalizedContext.auditContext,
+            participant: record,
+          })
+
+          return record
+        })
+    )
 
     return participant
   })

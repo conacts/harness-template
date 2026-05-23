@@ -178,8 +178,9 @@ Product-visible document lifecycle transitions should emit audit events through
 - `document.parse.failed`
 
 Emit audit after the authoritative document state change succeeds and before
-downstream fan-out. Audit should remain fail-loud unless a future
-transaction-aware boundary explicitly changes that behavior.
+downstream fan-out. Audit should remain fail-loud. When a document lifecycle
+transition needs all-or-nothing state and audit, use the package-local
+transaction runner.
 
 `packages/documents` currently emits:
 
@@ -193,6 +194,58 @@ transaction-aware boundary explicitly changes that behavior.
 Audit failures fail the service call. This means callers composing multiple
 document lifecycle calls through Effect do not continue into downstream work
 after audit fails.
+
+## Transaction Semantics
+
+Document lifecycle transitions are transaction-aware on the default DB-backed
+path:
+
+- `createDocumentEffect` creates the document row and writes
+  `document.created` in one transaction.
+- `createDocumentVersionEffect` appends an immutable text/fixture/generated
+  version and writes `document.version.created` in one transaction.
+- `createUploadDocumentVersionEffect` validates the available storage object
+  outside the transaction, then appends the upload-backed immutable version and
+  writes `document.version.created` in one transaction.
+- `startParseRunEffect` creates the parse-run row and writes
+  `document.parse.started` in one transaction.
+- `completeParseRunEffect` inserts chunks/source spans, marks the run
+  completed, and writes `document.parse.completed` in one transaction.
+- `failParseRunEffect` marks the run failed and writes `document.parse.failed`
+  in one transaction.
+
+If a required document audit write fails, the matching document row,
+document-version row, parse-run mutation, and chunk/source-span writes roll
+back. Parser execution, storage reads/writes, AI calls, provider calls, queue
+publishing, and workflow starts must stay outside these transactions. The
+direct runner is used when tests or adapters provide custom repositories or
+audit services.
+
+The transaction runner is a short database-only lifecycle boundary. It should
+contain only:
+
+- document row creation;
+- document version row creation;
+- document parse-run row creation or update;
+- document chunk and source-span inserts for parse completion;
+- required document audit writes;
+- future outbox rows, if the document package later owns post-commit fan-out.
+
+It must not contain:
+
+- storage reads or writes;
+- parser execution;
+- AI generation;
+- provider SDK calls;
+- queue publishing;
+- workflow starts;
+- email, Stripe, or webhook calls.
+
+Document/version creation is transactional because documents are the artifact
+system of record. A document or immutable source version without its required
+audit event is treated as incorrect product state. Upload-backed versions still
+keep storage validation and byte-provider work outside the transaction; the
+transaction only creates the document-version row and required audit event.
 
 ## API Visibility
 
@@ -303,6 +356,18 @@ Use memory repositories from `@repo/documents/testing` for fast service tests.
 Use Drizzle repository integration tests only when validating actual database
 queries or migration-backed behavior.
 
+Transaction-aware parse lifecycle tests should prove:
+
+- successful parse start commits the running parse-run row and
+  `document.parse.started`;
+- successful parse completion commits parse-run status, chunks, source spans,
+  and `document.parse.completed`;
+- successful parse failure commits failed status and `document.parse.failed`;
+- required audit failure rolls back the matching row changes and chunk/source
+  span writes;
+- transaction runner modules do not import parser, storage, AI, or provider
+  code.
+
 ## Current State
 
 The current slice establishes schema, repository boundaries, memory repository
@@ -312,7 +377,9 @@ version, parse-run, chunk, and source-span operations.
 The parser boundary now includes a plain text parser, deterministic fake parser,
 AI extraction parser seam, chunking rules, source-span shape, and parse result
 validation. The lifecycle service also consumes `packages/audit` as a kernel
-primitive and emits document lifecycle audit events.
+primitive, emits document lifecycle audit events, and runs parse-run start,
+completion, and failure writes through the package-local transaction runner on
+the DB-backed path.
 
 The API visibility slice exposes document creation, pasted text versions,
 upload-backed text versions, pasted/uploaded text parsing, and chunk listing

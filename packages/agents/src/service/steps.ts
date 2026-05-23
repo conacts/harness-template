@@ -32,54 +32,60 @@ export function createAgentStepOperations(
       )
     }
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      input.agentRunId,
-      "record step"
-    )
-
-    yield* assertToolInvocationBelongsToRunEffect(
-      repository,
-      context,
-      input.toolInvocationId ?? null,
-      run.id
-    )
-    yield* assertApprovalBelongsToRunEffect(
-      repository,
-      context,
-      input.approvalRequestId ?? null,
-      run.id
-    )
-
     const timestamps = yield* normalizeStepTimestampsEffect(input, dependencies.now)
+    const stepId = dependencies.createStepId()
 
-    const step = yield* repository.createAgentRunStepEffect({
-      agentRunId: run.id,
-      aiGenerationId: input.aiGenerationId ?? null,
-      approvalRequestId: input.approvalRequestId ?? null,
-      completedAt: timestamps.completedAt,
-      errorCode: input.errorCode ?? null,
-      errorMessage: input.errorMessage ?? null,
-      failedAt: timestamps.failedAt,
-      id: dependencies.createStepId(),
-      kind: input.kind,
-      metadataJson: input.metadataJson ?? null,
-      organizationId: run.organizationId,
-      sequence: input.sequence,
-      startedAt: timestamps.startedAt,
-      status: input.status,
-      summary: input.summary ?? null,
-      title: input.title,
-      toolInvocationId: input.toolInvocationId ?? null,
-      workspaceId: run.workspaceId,
-    })
+    const step = yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const run = yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          input.agentRunId,
+          "record step"
+        )
 
-    yield* recordAgentRunStepRecordedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      step,
-    })
+        yield* assertToolInvocationBelongsToRunEffect(
+          repository,
+          context,
+          input.toolInvocationId ?? null,
+          run.id
+        )
+        yield* assertApprovalBelongsToRunEffect(
+          repository,
+          context,
+          input.approvalRequestId ?? null,
+          run.id
+        )
+
+        const record = yield* repository.createAgentRunStepEffect({
+          agentRunId: run.id,
+          aiGenerationId: input.aiGenerationId ?? null,
+          approvalRequestId: input.approvalRequestId ?? null,
+          completedAt: timestamps.completedAt,
+          errorCode: input.errorCode ?? null,
+          errorMessage: input.errorMessage ?? null,
+          failedAt: timestamps.failedAt,
+          id: stepId,
+          kind: input.kind,
+          metadataJson: input.metadataJson ?? null,
+          organizationId: run.organizationId,
+          sequence: input.sequence,
+          startedAt: timestamps.startedAt,
+          status: input.status,
+          summary: input.summary ?? null,
+          title: input.title,
+          toolInvocationId: input.toolInvocationId ?? null,
+          workspaceId: run.workspaceId,
+        })
+
+        yield* recordAgentRunStepRecordedAuditEffect(auditService, {
+          actor: context.actor,
+          step: record,
+        })
+
+        return record
+      })
+    )
 
     return step
   })

@@ -255,6 +255,18 @@ agent.run.canceled
 
 Run lifecycle audit failures should fail loudly.
 
+On the default DB-backed path, required agent ledger audit writes are
+transactional with the owning ledger transition. Profile creation, run start and
+terminal status changes, step recording, tool invocation recording, approval
+request/resolution, and artifact recording use the package-local
+`src/service/transactions/` runner. If required audit recording fails, the
+matching agent row changes roll back.
+
+Keep external execution outside this boundary. AI SDK `WorkflowAgent` loops,
+model calls, tool execution, chat message commits, storage operations, workflow
+starts, queues, and provider SDK calls should not run inside an agent lifecycle
+transaction.
+
 ## AI SDK Relationship
 
 The AI SDK v7 `WorkflowAgent` is a useful execution engine for background and

@@ -1,0 +1,277 @@
+import { and, eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+
+import { auditEvent, organization, workspace } from "@repo/db/schema"
+import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+
+import type { WorkspaceActorContext } from "./actors.js"
+import { workspaceAuditActions } from "./audit/index.js"
+import { WorkspaceAuditRecordError, WorkspaceQueuePublishError } from "./errors.js"
+import type { WorkspaceQueuePublisher } from "./queues/index.js"
+import { createDrizzleWorkspaceRepository } from "./repository.js"
+import { createWorkspacesService } from "./service.js"
+
+type DbClientModule = typeof import("@repo/db/client")
+
+let dbClient: DbClientModule
+
+const createdOrganizationIds: string[] = []
+
+beforeAll(async () => {
+  loadResolvedHarnessEnv()
+  dbClient = await import("@repo/db/client")
+
+  await dbClient.pool.query("select 1")
+})
+
+afterEach(async () => {
+  await cleanupTestDatabaseResources(dbClient.pool, {
+    organizationIds: createdOrganizationIds,
+  })
+
+  createdOrganizationIds.length = 0
+})
+
+describe("workspaces service transaction integration", () => {
+  it("commits workspace creation and required audit before queue fan-out", async () => {
+    const organizationRecord = await createTestOrganization("create_commit")
+    const queuePublisher = createWorkspaceQueuePublisherStub()
+    const service = createWorkspacesService({
+      queuePublisher,
+    })
+
+    const record = await Effect.runPromise(
+      service.createWorkspaceEffect(createActor(organizationRecord.id), {
+        name: "Control Plane",
+        organizationId: organizationRecord.id,
+        slug: "control-plane",
+      })
+    )
+    const persistedWorkspace = await getWorkspace(record.id, organizationRecord.id)
+    const auditEvents = await listWorkspaceAuditEvents(record.id, organizationRecord.id)
+
+    expect(persistedWorkspace?.slug).toBe("control-plane")
+    expect(auditEvents.map((event) => event.action)).toEqual([workspaceAuditActions.created])
+    expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+      workspaceId: record.id,
+    })
+  })
+
+  it("rolls back workspace creation and skips queue fan-out when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("create_rollback")
+    const queuePublisher = createWorkspaceQueuePublisherStub()
+    const service = createWorkspacesService({
+      queuePublisher,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createWorkspaceEffect(
+          createActor(organizationRecord.id, {
+            actorId: " ",
+          }),
+          {
+            name: "Control Plane",
+            organizationId: organizationRecord.id,
+            slug: "control-plane",
+          }
+        )
+      )
+    )
+    const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
+    expect(persistedWorkspace).toBeNull()
+    expect(auditEvents).toEqual([])
+    expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+  })
+
+  it("rolls back workspace updates when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("update_rollback")
+    const existing = await createWorkspaceFixture({
+      organizationId: organizationRecord.id,
+      slug: "control-plane",
+    })
+    const service = createWorkspacesService()
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.updateWorkspaceEffect(
+          createActor(organizationRecord.id, {
+            actorId: " ",
+          }),
+          {
+            workspaceId: existing.id,
+            values: {
+              name: "Updated Workspace",
+              slug: "updated-workspace",
+            },
+          }
+        )
+      )
+    )
+    const persistedWorkspace = await getWorkspace(existing.id, organizationRecord.id)
+    const auditEvents = await listWorkspaceAuditEvents(existing.id, organizationRecord.id)
+
+    expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
+    expect(persistedWorkspace?.name).toBe(existing.name)
+    expect(persistedWorkspace?.slug).toBe("control-plane")
+    expect(auditEvents).toEqual([])
+  })
+
+  it("rolls back workspace deletes when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("delete_rollback")
+    const existing = await createWorkspaceFixture({
+      organizationId: organizationRecord.id,
+      slug: "control-plane",
+    })
+    const service = createWorkspacesService()
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.deleteWorkspaceEffect(
+          createActor(organizationRecord.id, {
+            actorId: " ",
+          }),
+          {
+            workspaceId: existing.id,
+          }
+        )
+      )
+    )
+    const persistedWorkspace = await getWorkspace(existing.id, organizationRecord.id)
+    const auditEvents = await listWorkspaceAuditEvents(existing.id, organizationRecord.id)
+
+    expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
+    expect(persistedWorkspace?.id).toBe(existing.id)
+    expect(auditEvents).toEqual([])
+  })
+
+  it("keeps queue publishing outside the creation transaction", async () => {
+    const organizationRecord = await createTestOrganization("queue_failure")
+    const queuePublisher = createWorkspaceQueuePublisherStub({
+      publishWorkspaceCreatedEffect: vi.fn<
+        WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]
+      >(() =>
+        Effect.fail(new WorkspaceQueuePublishError({ cause: new Error("queue unavailable") }))
+      ),
+    })
+    const service = createWorkspacesService({
+      queuePublisher,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createWorkspaceEffect(createActor(organizationRecord.id), {
+          name: "Control Plane",
+          organizationId: organizationRecord.id,
+          slug: "control-plane",
+        })
+      )
+    )
+    const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
+    const auditEvents = persistedWorkspace
+      ? await listWorkspaceAuditEvents(persistedWorkspace.id, organizationRecord.id)
+      : []
+
+    expect(error).toBeInstanceOf(WorkspaceQueuePublishError)
+    expect(persistedWorkspace?.slug).toBe("control-plane")
+    expect(auditEvents.map((event) => event.action)).toEqual([workspaceAuditActions.created])
+  })
+})
+
+async function createTestOrganization(label: string) {
+  const runId = crypto.randomUUID().slice(0, 8)
+  const organizationRecord = buildOrganization({
+    id: `org_workspaces_service_${label}_${runId}`,
+    slug: `workspaces-service-${label}-${runId}`,
+  })
+
+  createdOrganizationIds.push(organizationRecord.id)
+
+  await dbClient.db.insert(organization).values(organizationRecord)
+
+  return organizationRecord
+}
+
+function createActor(
+  organizationId: string,
+  overrides: Partial<WorkspaceActorContext> = {}
+): WorkspaceActorContext {
+  return {
+    actorId: "api_key_1",
+    actorType: "api_key",
+    configId: "config_1",
+    environment: "test",
+    organizationId,
+    ...overrides,
+  }
+}
+
+async function createWorkspaceFixture(input: {
+  readonly organizationId: string
+  readonly slug: string
+}) {
+  const repository = createDrizzleWorkspaceRepository(dbClient.db)
+  const runId = crypto.randomUUID().slice(0, 8)
+
+  return Effect.runPromise(
+    repository.createWorkspaceEffect({
+      description: null,
+      id: `workspace_service_${runId}`,
+      name: "Control Plane",
+      organizationId: input.organizationId,
+      slug: input.slug,
+    })
+  )
+}
+
+async function getWorkspace(workspaceId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(workspace)
+    .where(and(eq(workspace.id, workspaceId), eq(workspace.organizationId, organizationId)))
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function getWorkspaceBySlug(slug: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(workspace)
+    .where(and(eq(workspace.slug, slug), eq(workspace.organizationId, organizationId)))
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+function listWorkspaceAuditEvents(workspaceId: string, organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(auditEvent)
+    .where(
+      and(
+        eq(auditEvent.organizationId, organizationId),
+        eq(auditEvent.resourceId, workspaceId),
+        eq(auditEvent.resourceType, "workspace")
+      )
+    )
+}
+
+function listOrganizationAuditEvents(organizationId: string) {
+  return dbClient.db.select().from(auditEvent).where(eq(auditEvent.organizationId, organizationId))
+}
+
+function createWorkspaceQueuePublisherStub(
+  overrides: Partial<WorkspaceQueuePublisher> = {}
+): WorkspaceQueuePublisher {
+  return {
+    publishWorkspaceCreatedEffect:
+      overrides.publishWorkspaceCreatedEffect ??
+      vi.fn<WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]>(() => Effect.void),
+  }
+}

@@ -187,7 +187,7 @@ integration shape:
 The workspaces package is the reference. Its `workspace.created` use case persists
 the workspace, records audit, then publishes the queue event. Audit is fail-loud,
 not best-effort. See `docs/harness/audit.md` for the cross-package audit
-contract and the current transaction limitation.
+contract, transaction standard, and post-commit fan-out rules.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

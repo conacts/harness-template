@@ -54,11 +54,37 @@ package.
 
 - Split the starter repository if the file grows beyond one obvious boundary.
 - Add a Drizzle repository that accepts an injected DB client.
+- Make the Drizzle repository accept transaction-capable executors when a
+  service lifecycle needs all-or-nothing writes.
 - Keep the memory repository available for unit tests.
 - Keep service code dependent on the repository interface, not Drizzle.
 - Add `@repo/db` as a package dependency only when the Drizzle repository lands.
 - Add `@repo/harness` as a dev dependency if the integration test needs
   `loadResolvedHarnessEnv`.
+
+## Transaction Upgrade
+
+Add transaction behavior only after naming one product state transition that
+must become authoritative.
+
+| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| --- | --- | --- | --- | --- | --- |
+| TODO | TODO | TODO | TODO | TODO | TODO |
+
+Mode values: `transactional`, `fail-loud/non-atomic`, `external-work-only`, or
+`read-only`.
+
+- What is the one product state transition?
+- Does it need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the owning service logic.
+- Keep transaction runners out of repository modules.
+- Keep providers, queues, workflows, email, storage, Stripe, and AI calls
+  outside database transactions.
+- If a transition stays fail-loud/non-atomic, document the reason in the matrix.
+- Add a guard test proving the Drizzle repository accepts
+  `runDatabaseTransactionEffect((tx) => Effect.sync(() => createDrizzle...Repository(tx)))`.
+- Add an integration test proving the product write rolls back when required
+  audit recording fails.
 
 ## Repository Integration Test Stub
 

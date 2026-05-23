@@ -1,7 +1,6 @@
-import Stripe from "stripe"
 import { describe, expect, it } from "vitest"
 
-import { createStripeClient, STRIPE_API_VERSION } from "./server.js"
+import { createStripeClient, STRIPE_API_VERSION, Stripe } from "./server.js"
 
 describe("createStripeClient", () => {
   it("creates a Stripe client pinned to the package API version", () => {

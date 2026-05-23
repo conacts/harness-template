@@ -28,6 +28,9 @@ Repositories are persistence adapters. They should know Drizzle and database
 shape, but they should not own transport policy or framework response codes.
 `null` is acceptable at the repository boundary for "not found"; services should
 translate that into package errors when the caller needs a typed failure.
+Repositories should accept a structural query executor when the same repository
+must run against the root database client and a Drizzle transaction executor.
+They should not open transactions themselves.
 
 Environment contracts live with their owner. Use T3 Env in the app or package
 that consumes the variables. Raw `process.env` reads should stay inside the
@@ -45,6 +48,55 @@ Capability folders are opt-in and should make package behavior obvious:
   package-specific payload schemas, publishers, and handlers there;
 - do not create empty capability folders. Add them in the same change that adds
   real behavior.
+
+## Transaction Boundaries
+
+`packages/db` owns the shared transaction primitive. Use
+`runDatabaseTransactionEffect` for the default root database executor and
+`runDatabaseTransactionWithEffect` when tests or runtime wiring pass an explicit
+transaction-capable executor.
+
+The transaction helper is intentionally boring. It starts a Drizzle
+transaction, passes the transaction executor into the callback, commits on
+success, rolls back on failure, and maps database wrapper failures into
+`DatabaseTransactionError`. It does not know about audit, queues, providers,
+outbox rows, or package lifecycles.
+
+Domain services decide when to use a transaction. Use one short transaction
+when the authoritative product write and required audit write describe one
+inseparable lifecycle transition. Do not hold a transaction open while calling
+model providers, storage providers, payment providers, email providers, queues,
+webhooks, workflow starters, or any other remote system.
+
+Transactional functions belong to the package that owns the single product
+state transition being made authoritative. Keep boring persistence queries in
+repository modules. Keep transaction runners in `service/transactions/` next to
+the service logic that decides when a transaction is required. Audit, outbox,
+and ledger writes follow the owning transition and do not decide ownership.
+Use `docs/harness/transactional-lifecycle-process.md` before applying this
+structure to another package.
+
+`pnpm architecture:check` flags package audit writes that do not use
+`runLifecycleTransactionEffect`. Use
+`architecture-allow required-audit-outside-transaction` only for a deliberately
+documented fail-loud/non-atomic lifecycle where rollback is not required.
+
+The reference implementation is evidence support-status updates:
+
+```text
+evidence service
+  -> run database transaction
+  -> create evidence repository from tx
+  -> create audit repository from tx
+  -> update evidence claim support status
+  -> record evidence.claim.support_status.updated
+  -> commit or roll back together
+```
+
+Future packages should copy that shape only for lifecycle transitions that need
+all-or-nothing semantics. Simpler lifecycle writes may stay fail-loud and
+non-atomic when the local package docs state the tradeoff and tests prove the
+audit failure is visible.
 
 ## Error Model
 
@@ -118,6 +170,9 @@ Domain-specific code can replace the starter service, but keep the same package
 shape unless there is a documented reason to diverge. Generated packages
 intentionally do not include `src/audit/` or `src/queues/`; add those folders
 only when the package owns real audit or queue behavior.
+Generated durable packages include a blank transaction matrix and checklist in
+their README. Fill that matrix before adding `src/service/transactions/`, and
+keep non-atomic lifecycle decisions documented there.
 
 Provider shell packages are intentionally plain. If a new package only owns env
 validation, constants, templates, SDK client factories, or direct SDK

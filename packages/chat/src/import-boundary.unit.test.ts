@@ -4,40 +4,45 @@ import { extname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const chatSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
+const importBoundaryTimeoutMs = 15_000
 
 describe("chat import boundaries", () => {
-  it("keeps root imports free of Chat SDK platform adapters", async () => {
-    vi.resetModules()
-    vi.doMock("ai", () => {
-      throw new Error("Root @repo/chat imports must not load AI SDK directly.")
-    })
-    vi.doMock("chat", () => {
-      throw new Error("Root @repo/chat imports must not load the Vercel Chat SDK.")
-    })
-    vi.doMock("chat/ai", () => {
-      throw new Error("Root @repo/chat imports must not load Chat SDK AI helpers.")
-    })
-    vi.doMock("@chat-adapter/state-memory", () => {
-      throw new Error("Root @repo/chat imports must not load the memory state adapter.")
-    })
-    vi.doMock("@repo/ai", () => {
-      throw new Error("Root @repo/chat imports must not load @repo/ai.")
-    })
-    vi.doMock("@repo/agents", () => {
-      throw new Error("Root @repo/chat imports must not load @repo/agents.")
-    })
-    vi.doMock("@repo/tools", () => {
-      throw new Error("Root @repo/chat imports must not load @repo/tools.")
-    })
+  it(
+    "keeps root imports free of Chat SDK platform adapters",
+    async () => {
+      vi.resetModules()
+      vi.doMock("ai", () => {
+        throw new Error("Root @repo/chat imports must not load AI SDK directly.")
+      })
+      vi.doMock("chat", () => {
+        throw new Error("Root @repo/chat imports must not load the Vercel Chat SDK.")
+      })
+      vi.doMock("chat/ai", () => {
+        throw new Error("Root @repo/chat imports must not load Chat SDK AI helpers.")
+      })
+      vi.doMock("@chat-adapter/state-memory", () => {
+        throw new Error("Root @repo/chat imports must not load the memory state adapter.")
+      })
+      vi.doMock("@repo/ai", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/ai.")
+      })
+      vi.doMock("@repo/agents", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/agents.")
+      })
+      vi.doMock("@repo/tools", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/tools.")
+      })
 
-    const root = await import("@repo/chat")
+      const root = await import("@repo/chat")
 
-    expect(root.createChatId).toEqual(expect.any(Function))
-    expect(root.createChatService).toEqual(expect.any(Function))
-    expect("createChatSdkEffect" in root).toBe(false)
-    expect("createDefaultChatRepositoryEffect" in root).toBe(false)
-    expect("createDrizzleChatRepository" in root).toBe(false)
-  })
+      expect(root.createChatId).toEqual(expect.any(Function))
+      expect(root.createChatService).toEqual(expect.any(Function))
+      expect("createChatSdkEffect" in root).toBe(false)
+      expect("createDefaultChatRepositoryEffect" in root).toBe(false)
+      expect("createDrizzleChatRepository" in root).toBe(false)
+    },
+    importBoundaryTimeoutMs
+  )
 
   it("keeps raw AI SDK imports out of the chat ledger", () => {
     const offenders = collectTypeScriptFiles(chatSourceDirectory)

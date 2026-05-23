@@ -58,8 +58,42 @@ product-specific behavior unless this package is explicitly the reusable owner.
 - Is this provider plumbing, a durable primitive, a product domain, or a
   transport adapter?
 - Does this package need audit, queues, storage, workflows, documents, or AI?
+- What is the one product state transition this package makes authoritative?
+- Does that transition need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the service logic that owns that
+  transition.
+- Do not put transaction runners in repositories.
+- Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
+  in database transactions.
 - What is the first end-to-end proof path?
 - Which docs must be updated in the same change?
+
+{{#if isDurablePrimitive}}
+## Transaction Matrix
+
+Fill this in before making a lifecycle transition durable enough to require
+all-or-nothing audit. Keep each row focused on one authoritative product state
+transition.
+
+| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| --- | --- | --- | --- | --- | --- |
+| TODO | TODO | TODO | TODO | TODO | TODO |
+
+Mode values: `transactional`, `fail-loud/non-atomic`, `external-work-only`, or
+`read-only`.
+
+## Transaction Checklist
+
+- What is the one product state transition?
+- Does it write product-visible state?
+- Does it emit required audit?
+- Does it need all-or-nothing rollback with that audit event?
+- Are provider, queue, workflow, email, storage, Stripe, parser, and AI calls
+  outside the transaction?
+- If transactional, does the runner live in `src/service/transactions/`?
+- If non-atomic, is the reason documented in this matrix?
+
+{{/if}}
 
 ## First Slice
 

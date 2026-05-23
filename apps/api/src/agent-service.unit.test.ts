@@ -62,7 +62,7 @@ describe("API agent service", () => {
   it("creates an agents API service with the harness dev tool registry enabled", async () => {
     const modules = mockAgentServiceModules()
     const tools = { kind: "harness-dev-tools" }
-    const createHarnessDevToolsService = vi.fn(() => tools)
+    const createHarnessDevToolsService = vi.fn<() => typeof tools>(() => tools)
 
     vi.doMock("@repo/tools/testing", () => ({
       createHarnessDevToolsService,
@@ -86,11 +86,21 @@ type MockAgentsApiServiceOptions = {
 }
 
 function mockAgentServiceModules() {
-  const createAgentsService = vi.fn((options: MockAgentsServiceOptions = {}) => ({
+  const createAgentsService = vi.fn<
+    (options?: MockAgentsServiceOptions) => {
+      readonly kind: string
+      readonly tools?: unknown
+    }
+  >((options: MockAgentsServiceOptions = {}) => ({
     kind: "agents-service",
     tools: options.tools,
   }))
-  const createAgentsApiService = vi.fn((options: MockAgentsApiServiceOptions) => ({
+  const createAgentsApiService = vi.fn<
+    (options: MockAgentsApiServiceOptions) => {
+      readonly agents: unknown
+      readonly kind: string
+    }
+  >((options: MockAgentsApiServiceOptions) => ({
     agents: options.agents,
     kind: "agents-api-service",
   }))

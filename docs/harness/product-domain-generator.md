@@ -36,6 +36,9 @@ opinionated starter slice that teaches the repo standard:
 - audit, tools, queues, and workflows are explicit capability folders, not
   hidden side effects;
 - database work is deliberate and reviewed instead of guessed by a generator.
+- transaction work is explicit: generated docs should ask for the single
+  product state transition, whether all-or-nothing audit is required, and where
+  the transaction runner belongs before code is written.
 
 The generator should not invent business rules, table designs, permissions, or
 provider behavior.
@@ -155,6 +158,55 @@ The generated service can be a starter lifecycle such as `create<Domain>Record`
 or `record<Domain>Event`. The name is less important than the shape: package
 service first, API adapter second, journey proof third.
 
+## Transaction Rails
+
+Generated packages should not include transaction code by default. They should
+include a blank transaction matrix and checklist rails that ask:
+
+- What is the one product state transition?
+- Does it need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the service logic that owns that
+  transition.
+- Do not put transaction runners in repositories.
+- Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
+  in database transactions.
+- If a transition stays fail-loud/non-atomic, is the reason documented in the
+  matrix?
+
+The generated package README and product durability doc should include a blank
+matrix with one row per lifecycle transition:
+
+```md
+| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| --- | --- | --- | --- | --- | --- |
+| TODO | TODO | TODO | TODO | TODO | TODO |
+```
+
+Mode values are `transactional`, `fail-loud/non-atomic`,
+`external-work-only`, and `read-only`.
+
+The package should add transaction code only after a concrete lifecycle
+transition exists. The deciding question is: is there one authoritative product
+state transition where the durable row changes, required audit event, and future
+outbox row must commit or roll back together? If yes, the owning package service
+gets `service/transactions/`; if no, keep fail-loud audit in the normal service
+flow and document the tradeoff.
+
+When a domain becomes DB-backed, its Drizzle repository should accept
+transaction-capable executors and include a guard test proving it can be
+constructed inside `runDatabaseTransactionEffect`. Repository modules still stay
+boring and must not own transaction runners.
+
+Transaction-aware domains should include DB-backed tests proving:
+
+- success commits product rows and required audit together;
+- required audit failure rolls back the matching product rows;
+- provider, parser, AI, queue, workflow, email, Stripe, and webhook calls do not
+  run inside the transaction.
+
+Use `docs/harness/transactional-lifecycle-process.md` when upgrading generated
+rails into a real transaction-aware package.
+
 ## Capabilities
 
 The generator should create capability folders only when they contain real
@@ -185,6 +237,13 @@ packages/<domain>/src/audit/index.ts
 The starter service should emit one product-visible audit action and fail
 loudly if audit recording fails. This keeps audit as a product contract instead
 of optional logging.
+
+Because the generated starter repository is memory-backed and intentionally
+non-transactional, the starter service carries an
+`architecture-allow required-audit-outside-transaction` comment. Remove that
+comment when replacing the starter lifecycle with a DB-backed transaction
+runner, or keep it only when the package README and durability doc explicitly
+document the fail-loud/non-atomic tradeoff.
 
 ### Tools
 
@@ -228,6 +287,12 @@ Instead, generate `docs/products/<domain>/database.md` for data-model notes and
 - Generate and review a Drizzle migration.
 - Replace starter repository behavior with a DB-backed repository.
 - Add repository integration tests.
+- Fill the transaction matrix with every product-visible lifecycle transition.
+- Decide which lifecycle transitions remain fail-loud/non-atomic.
+- Add `service/transactions/` only for all-or-nothing product state
+  transitions.
+- Add rollback tests for required audit failures on transactional transitions.
+- Add boundary tests proving external/provider work stays outside transactions.
 - Update journeys to verify the durable side effect.
 ```
 
@@ -344,7 +409,8 @@ domain expects.
 
 `durability.md` should hold the mechanical upgrade checklist for schema,
 cleanup, DB testing builders/factories, DB-backed repository work, repository
-integration tests, and journey side-effect verification.
+integration tests, transaction matrix decisions, and journey side-effect
+verification.
 
 `flows.md` should contain Mermaid diagrams only when they clarify real package,
 API, audit, queue, workflow, provider, or state-transition boundaries.

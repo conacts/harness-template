@@ -35,15 +35,20 @@ export function createDocumentVersionOperations(
       },
       now: dependencies.now,
     })
-    const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
-    yield* recordDocumentVersionCreatedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      context: input.context,
-      version,
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
-    return version
+        yield* recordDocumentVersionCreatedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          version,
+        })
+
+        return version
+      })
+    )
   })
 
   const createUploadDocumentVersionEffect = Effect.fn("documents.service.createUploadVersion")(
@@ -74,15 +79,20 @@ export function createDocumentVersionOperations(
         },
         now: dependencies.now,
       })
-      const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
-      yield* recordDocumentVersionCreatedAuditEffect(dependencies.auditService, {
-        actor: input.actor,
-        context: input.context,
-        version,
-      })
+      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
-      return version
+          yield* recordDocumentVersionCreatedAuditEffect(auditService, {
+            actor: input.actor,
+            context: input.context,
+            version,
+          })
+
+          return version
+        })
+      )
     }
   )
 

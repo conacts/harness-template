@@ -1,0 +1,211 @@
+import { OpenAPIHono } from "@hono/zod-openapi"
+import type { ApiActorContext } from "@repo/auth"
+import { Effect } from "effect"
+import { describe, expect, it, vi } from "vitest"
+
+import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
+import { errorHandler } from "../../middleware/error-handler.js"
+
+import { PaymentsOrganizationForbiddenError } from "./errors.js"
+import { createPaymentRoutes } from "./routes.js"
+import type {
+  BillingCheckoutSessionResponse,
+  BillingStatusResponse,
+  CreateBillingCheckoutSessionRequest,
+} from "./schemas.js"
+import type { PaymentsApiService } from "./service.js"
+
+const validActor = {
+  actorType: "api_key",
+  apiKeyId: "key_123",
+  configId: "org_test",
+  environment: "test",
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+describe("payments routes", () => {
+  it("creates billing checkout-session records through the service", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const request = {
+      billingCustomerId: "billing_customer_123",
+      cancelUrl: "https://app.example.com/billing/cancel",
+      mode: "subscription",
+      organizationId: "org_123",
+      successUrl: "https://app.example.com/billing/success",
+    } satisfies CreateBillingCheckoutSessionRequest
+    const response = await app.request("/checkout-sessions", {
+      body: JSON.stringify(request),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(checkoutSessionResponse)
+    expect(response.status).toBe(201)
+    expect(service.createCheckoutSessionEffect).toHaveBeenCalledWith(validActor, request)
+  })
+
+  it("gets billing status through the service", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/status?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual(billingStatusResponse)
+    expect(response.status).toBe(200)
+    expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validActor, {
+      organizationId: "org_123",
+    })
+  })
+
+  it("rejects checkout creation without write permissions", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => ({
+        ...validActor,
+        permissions: {
+          organization: ["read"],
+        },
+      }),
+    })
+    const response = await app.request("/checkout-sessions", {
+      body: JSON.stringify({
+        billingCustomerId: "billing_customer_123",
+        cancelUrl: "https://app.example.com/billing/cancel",
+        organizationId: "org_123",
+        successUrl: "https://app.example.com/billing/success",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "read-only-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(response.status).toBe(403)
+    expect(service.createCheckoutSessionEffect).not.toHaveBeenCalled()
+  })
+
+  it("maps payments service errors to JSON responses", async () => {
+    const service = createPaymentsServiceStub({
+      getBillingStatusEffect: vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
+        Effect.fail(
+          new PaymentsOrganizationForbiddenError({
+            actorOrganizationId: "org_other",
+            organizationId: "org_123",
+          })
+        )
+      ),
+    })
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/status?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "PAYMENTS_ORGANIZATION_FORBIDDEN",
+      error:
+        "Payments routes require an organization-scoped API key for the requested organization.",
+    })
+    expect(response.status).toBe(403)
+  })
+})
+
+function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route("/", createPaymentRoutes(options))
+
+  return app
+}
+
+function createPaymentsServiceStub(
+  overrides: Partial<PaymentsApiService> = {}
+): PaymentsApiService {
+  return {
+    createCheckoutSessionEffect:
+      overrides.createCheckoutSessionEffect ??
+      vi.fn<PaymentsApiService["createCheckoutSessionEffect"]>(() =>
+        Effect.succeed(checkoutSessionResponse)
+      ),
+    getBillingStatusEffect:
+      overrides.getBillingStatusEffect ??
+      vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
+        Effect.succeed(billingStatusResponse)
+      ),
+  }
+}
+
+const checkoutSessionResponse = {
+  billingCustomerId: "billing_customer_123",
+  cancelUrl: "https://app.example.com/billing/cancel",
+  completedAt: null,
+  createdAt: "2026-05-22T00:00:00.000Z",
+  expiresAt: null,
+  id: "billing_checkout_123",
+  idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_123",
+  mode: "subscription",
+  organizationId: "org_123",
+  provider: "stripe",
+  providerCheckoutSessionId: null,
+  status: "pending",
+  successUrl: "https://app.example.com/billing/success",
+  updatedAt: "2026-05-22T00:00:00.000Z",
+} satisfies BillingCheckoutSessionResponse
+
+const billingStatusResponse = {
+  customer: {
+    createdAt: "2026-05-22T00:00:00.000Z",
+    email: "billing@example.com",
+    id: "billing_customer_123",
+    name: "Example Inc.",
+    organizationId: "org_123",
+    provider: "stripe",
+    providerCustomerId: "cus_123",
+    status: "active",
+    updatedAt: "2026-05-22T00:00:00.000Z",
+  },
+  subscription: {
+    billingCustomerId: "billing_customer_123",
+    cancelAtPeriodEnd: false,
+    canceledAt: null,
+    createdAt: "2026-05-22T00:00:00.000Z",
+    currentPeriodEnd: "2026-07-01T00:00:00.000Z",
+    currentPeriodStart: "2026-06-01T00:00:00.000Z",
+    id: "billing_subscription_123",
+    organizationId: "org_123",
+    provider: "stripe",
+    providerPriceId: "price_123",
+    providerSubscriptionId: "sub_123",
+    status: "active",
+    trialEnd: null,
+    trialStart: null,
+    updatedAt: "2026-05-22T00:00:00.000Z",
+  },
+} satisfies BillingStatusResponse

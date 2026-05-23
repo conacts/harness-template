@@ -25,13 +25,6 @@ export function createMessageOperations(
     input: PostChatMessageInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const chat = yield* getChatRecordEffect(repository, {
-      chatId: input.chatId,
-      organizationId: normalizedContext.organizationId,
-    })
-    yield* ensureChatInContextEffect(normalizedContext, chat)
-    yield* ensureChatActiveEffect(chat, "post message to")
     yield* validateMessageRoleSourceEffect({
       role: input.role,
       source: input.source,
@@ -48,26 +41,53 @@ export function createMessageOperations(
       source: input.source,
     })
 
-    const message = yield* repository.postChatMessageEffect({
-      agentRunId,
-      aiGenerationId,
-      chatId: chat.id,
-      createdAt: dependencies.now(),
-      createdByActor: normalizedContext.actor,
-      id: yield* normalizeRequiredTextEffect("messageId", dependencies.createMessageId()),
-      metadata: yield* normalizeMetadataEffect(input.metadata),
-      organizationId: chat.organizationId,
-      parts: yield* normalizeMessagePartsEffect(input.parts),
-      role: input.role,
-      source: input.source,
-      workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat),
-    })
+    const createdAt = dependencies.now()
+    const messageId = yield* normalizeRequiredTextEffect(
+      "messageId",
+      dependencies.createMessageId()
+    )
+    const metadata = yield* normalizeMetadataEffect(input.metadata)
+    const parts = yield* normalizeMessagePartsEffect(input.parts)
 
-    yield* recordMessagePostedAuditEffect(dependencies.auditService, {
-      actor: normalizedContext.actor,
-      context: normalizedContext.auditContext,
-      message,
-    })
+    const message = yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const chat = yield* getChatRecordEffect(repository, {
+            chatId: input.chatId,
+            organizationId: normalizedContext.organizationId,
+          })
+          yield* ensureChatInContextEffect(normalizedContext, chat)
+          yield* ensureChatActiveEffect(chat, "post message to")
+
+          const workspaceId = yield* resolveWorkspaceIdEffect(
+            normalizedContext,
+            input.workspaceId,
+            chat
+          )
+          const record = yield* repository.postChatMessageEffect({
+            agentRunId,
+            aiGenerationId,
+            chatId: chat.id,
+            createdAt,
+            createdByActor: normalizedContext.actor,
+            id: messageId,
+            metadata,
+            organizationId: chat.organizationId,
+            parts,
+            role: input.role,
+            source: input.source,
+            workspaceId,
+          })
+
+          yield* recordMessagePostedAuditEffect(auditService, {
+            actor: normalizedContext.actor,
+            context: normalizedContext.auditContext,
+            message: record,
+          })
+
+          return record
+        })
+    )
 
     return message
   })

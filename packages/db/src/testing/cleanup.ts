@@ -13,6 +13,9 @@ export type CleanupTestDatabaseResourcesInput = {
   aiGenerationIds?: string[]
   auditEventIds?: string[]
   apiKeyIds?: string[]
+  billingCheckoutSessionIds?: string[]
+  billingCustomerIds?: string[]
+  billingSubscriptionIds?: string[]
   chatAttachmentIds?: string[]
   chatCitationIds?: string[]
   chatIds?: string[]
@@ -46,6 +49,9 @@ export async function cleanupTestDatabaseResources(
   const auditEventIds = unique(input.auditEventIds)
   const aiGenerationIds = unique(input.aiGenerationIds)
   const apiKeyIds = unique(input.apiKeyIds)
+  const billingCheckoutSessionIds = unique(input.billingCheckoutSessionIds)
+  const billingCustomerIds = unique(input.billingCustomerIds)
+  const billingSubscriptionIds = unique(input.billingSubscriptionIds)
   const chatAttachmentIds = unique(input.chatAttachmentIds)
   const chatCitationIds = unique(input.chatCitationIds)
   const chatIds = unique(input.chatIds)
@@ -260,6 +266,46 @@ export async function cleanupTestDatabaseResources(
     database,
     'delete from "chat" where "owner_user_id" = any($1::text[])',
     userIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_subscription" where "id" = any($1::text[])',
+    billingSubscriptionIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_subscription" where "billing_customer_id" = any($1::text[])',
+    billingCustomerIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_subscription" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_checkout_session" where "id" = any($1::text[])',
+    billingCheckoutSessionIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_checkout_session" where "billing_customer_id" = any($1::text[])',
+    billingCustomerIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_checkout_session" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_customer" where "id" = any($1::text[])',
+    billingCustomerIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "billing_customer" where "organization_id" = any($1::text[])',
+    organizationIds
   )
   await deleteWhereAny(
     database,

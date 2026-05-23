@@ -1,14 +1,14 @@
 import { and, desc, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import { workspace } from "@repo/db/schema"
+import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { WorkspaceRepositoryError, WorkspaceSlugConflictError } from "./errors.js"
 
 export type WorkspaceRecord = InferSelectModel<typeof workspace>
-type WorkspaceDatabase = typeof databaseClient
+type WorkspaceDatabase = DatabaseRepositoryExecutor | DefaultDatabaseExecutor
 type WorkspaceWriteError = WorkspaceRepositoryError | WorkspaceSlugConflictError
 
 export type CreateWorkspaceRecordInput = {

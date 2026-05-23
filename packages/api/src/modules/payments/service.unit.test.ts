@@ -1,0 +1,173 @@
+import type { ApiActorContext } from "@repo/auth"
+import type {
+  BillingCheckoutSessionRecord,
+  BillingCustomerRecord,
+  BillingSubscriptionRecord,
+  PaymentsService,
+} from "@repo/payments"
+import { Cause, Effect } from "effect"
+import { describe, expect, it, vi } from "vitest"
+
+import { PaymentsOrganizationForbiddenError } from "./errors.js"
+import { createPaymentsApiService } from "./service.js"
+
+const actor = {
+  actorType: "api_key",
+  apiKeyId: "key_123",
+  configId: "org_test",
+  environment: "test",
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+describe("PaymentsApiService", () => {
+  it("creates checkout-session records with API actor audit context", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+
+    const response = await Effect.runPromise(
+      service.createCheckoutSessionEffect(actor, {
+        billingCustomerId: "billing_customer_123",
+        cancelUrl: "https://app.example.com/billing/cancel",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://app.example.com/billing/success",
+      })
+    )
+
+    expect(response.id).toBe("billing_checkout_123")
+    expect(payments.createCheckoutSessionRecordEffect).toHaveBeenCalledWith({
+      actor: {
+        id: "key_123",
+        type: "api_key",
+      },
+      billingCustomerId: "billing_customer_123",
+      cancelUrl: "https://app.example.com/billing/cancel",
+      idempotencyKey: undefined,
+      mode: "subscription",
+      organizationId: "org_123",
+      successUrl: "https://app.example.com/billing/success",
+    })
+  })
+
+  it("gets billing status for the actor organization", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+
+    const response = await Effect.runPromise(
+      service.getBillingStatusEffect(actor, {
+        organizationId: "org_123",
+      })
+    )
+
+    expect(response.customer?.id).toBe("billing_customer_123")
+    expect(response.subscription?.id).toBe("billing_subscription_123")
+    expect(payments.getBillingStatusEffect).toHaveBeenCalledWith({
+      organizationId: "org_123",
+    })
+  })
+
+  it("rejects requests for a different organization", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+    const exit = await Effect.runPromiseExit(
+      service.getBillingStatusEffect(actor, {
+        organizationId: "org_other",
+      })
+    )
+
+    expect(exit._tag).toBe("Failure")
+    expect(payments.getBillingStatusEffect).not.toHaveBeenCalled()
+    const error =
+      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
+
+    expect(error).toBeInstanceOf(PaymentsOrganizationForbiddenError)
+  })
+})
+
+function createPaymentsServiceStub(): PaymentsService {
+  return {
+    checkHealthEffect: vi.fn<PaymentsService["checkHealthEffect"]>(() =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/payments",
+      })
+    ),
+    createBillingCustomerRecordEffect: vi.fn<PaymentsService["createBillingCustomerRecordEffect"]>(
+      () => Effect.succeed(billingCustomerRecord)
+    ),
+    createCheckoutSessionRecordEffect: vi.fn<PaymentsService["createCheckoutSessionRecordEffect"]>(
+      () => Effect.succeed(billingCheckoutSessionRecord)
+    ),
+    findBillingCustomerByOrganizationEffect: vi.fn<
+      PaymentsService["findBillingCustomerByOrganizationEffect"]
+    >(() => Effect.succeed(billingCustomerRecord)),
+    getBillingStatusEffect: vi.fn<PaymentsService["getBillingStatusEffect"]>(() =>
+      Effect.succeed({
+        customer: billingCustomerRecord,
+        subscription: billingSubscriptionRecord,
+      })
+    ),
+    markCheckoutSessionCompletedEffect: vi.fn<
+      PaymentsService["markCheckoutSessionCompletedEffect"]
+    >(() => Effect.succeed(billingCheckoutSessionRecord)),
+    upsertSubscriptionSnapshotEffect: vi.fn<PaymentsService["upsertSubscriptionSnapshotEffect"]>(
+      () => Effect.succeed(billingSubscriptionRecord)
+    ),
+  }
+}
+
+const recordDate = new Date("2026-05-22T00:00:00.000Z")
+
+const billingCustomerRecord = {
+  createdAt: recordDate,
+  email: "billing@example.com",
+  id: "billing_customer_123",
+  metadataJson: null,
+  name: "Example Inc.",
+  organizationId: "org_123",
+  provider: "stripe",
+  providerCustomerId: "cus_123",
+  status: "active",
+  updatedAt: recordDate,
+} satisfies BillingCustomerRecord
+
+const billingCheckoutSessionRecord = {
+  billingCustomerId: "billing_customer_123",
+  cancelUrl: "https://app.example.com/billing/cancel",
+  completedAt: null,
+  createdAt: recordDate,
+  errorSummary: null,
+  expiresAt: null,
+  id: "billing_checkout_123",
+  idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_123",
+  metadataJson: null,
+  mode: "subscription",
+  organizationId: "org_123",
+  provider: "stripe",
+  providerCheckoutSessionId: null,
+  status: "pending",
+  successUrl: "https://app.example.com/billing/success",
+  updatedAt: recordDate,
+} satisfies BillingCheckoutSessionRecord
+
+const billingSubscriptionRecord = {
+  billingCustomerId: "billing_customer_123",
+  cancelAtPeriodEnd: false,
+  canceledAt: null,
+  createdAt: recordDate,
+  currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
+  currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
+  id: "billing_subscription_123",
+  metadataJson: null,
+  organizationId: "org_123",
+  provider: "stripe",
+  providerPriceId: "price_123",
+  providerSubscriptionId: "sub_123",
+  status: "active",
+  trialEnd: null,
+  trialStart: null,
+  updatedAt: recordDate,
+} satisfies BillingSubscriptionRecord

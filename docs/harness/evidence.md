@@ -163,11 +163,33 @@ Product-visible evidence lifecycle transitions should emit audit events:
 - `evidence.citation.attached`
 - `evidence.claim.support_status.updated`
 
-Audit writes are required. Emit audit after the authoritative evidence write
-succeeds and before downstream fan-out. Until a transaction-aware audit boundary
-exists, evidence has the same known limitation as documents and agents: the
-primary row may persist before audit recording fails. Do not convert required
-audit writes into best-effort logging.
+Audit writes are required. Do not convert required audit writes into
+best-effort logging.
+
+Evidence is transaction-aware for every required product-visible lifecycle
+event. On the default DB-backed path:
+
+- `createClaimEffect` creates the claim and records `evidence.claim.created` in
+  one short database transaction.
+- `attachCitationEffect` verifies the claim/source, creates the citation, and
+  records `evidence.citation.attached` in one short database transaction.
+- `updateClaimSupportStatusEffect` reads the claim, updates support status, and
+  records `evidence.claim.support_status.updated` in one short database
+  transaction.
+
+If the required audit insert fails, the evidence row change rolls back.
+
+That reference is intentionally narrow:
+
+- custom repository or custom audit service wiring uses the direct in-process
+  path, which keeps memory tests and explicit adapters simple;
+- no provider calls, queue publishing, workflow starts, or other remote work
+  happen inside the transaction;
+- DB-backed integration tests prove commit and audit-failure rollback for
+  claim creation, citation attachment, and support-status updates.
+
+Future evidence lifecycle transitions should use the transaction path only when
+the evidence write and audit write are one inseparable state change.
 
 Audit metadata must not contain raw document chunks, raw prompts, raw model
 responses, or secrets. Prefer ids, counts, statuses, relation names, hashes, and
@@ -199,6 +221,8 @@ Evidence tests should cover:
   references;
 - service behavior using memory repositories;
 - required audit writes and fail-loud audit behavior;
+- DB-backed transaction guardrails for claim creation, citation attachment, and
+  support-status commit/audit rollback;
 - tenant mismatch rejection for cross-organization citations;
 - duplicate citation rejection and no-op support update rejection;
 - repository integration tests for DB-backed persistence and constraints;

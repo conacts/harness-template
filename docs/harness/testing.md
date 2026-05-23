@@ -65,6 +65,12 @@ pnpm --filter <workspace> test:watch
   the failure path. Audit failure should stop downstream fan-out such as queue
   publishing unless the owning package has documented a stronger transaction
   boundary.
+- For transaction-aware lifecycle transitions, add DB-backed integration tests
+  that prove success commits all rows and required audit together, and that
+  required audit failure rolls back the matching product rows. Keep provider,
+  parser, AI, queue, workflow, email, Stripe, and webhook work outside the
+  transaction and protect that rule with a focused boundary test when the risk
+  is non-obvious.
 
 ## Shared Vitest Config
 
@@ -141,7 +147,8 @@ an auth testing helper instead of adding password behavior to a DB user builder.
   parser helpers, and document test constants. Use these helpers for lifecycle
   service tests instead of hand-assembling document/version/parse-run graphs.
   Parser behavior should have dedicated parser unit tests, while service tests
-  should assert durable state, audit events, and failure transitions.
+  should assert durable state, audit events, failure transitions, and rollback
+  behavior for transaction-aware parse lifecycle transitions.
 - `apps/web/test-support`: web app render helpers and browser-flow fixtures once
   they are needed.
 - Package-local helpers should stay close to the package. Promote to a shared

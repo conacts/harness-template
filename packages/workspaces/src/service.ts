@@ -15,7 +15,7 @@ import {
 } from "./errors.js"
 import {
   createWorkspacesDependenciesLayer,
-  WorkspaceAuditService,
+  WorkspacesLifecycleTransactionRunnerService,
   WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
   type CreateWorkspacesDependenciesLayerOptions,
@@ -106,22 +106,27 @@ const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
 ) {
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
 
-  const repositoryProvider = yield* WorkspacesRepositoryProvider
-  const audit = yield* WorkspaceAuditService
   const queuePublisher = yield* WorkspaceQueuePublisherService
-  const repository = yield* repositoryProvider.getRepositoryEffect()
-  const record = yield* repository.createWorkspaceEffect({
-    description: input.description ?? null,
-    id: createWorkspaceId(),
-    name: input.name,
-    organizationId: input.organizationId,
-    slug: input.slug,
-  } satisfies CreateWorkspaceRecordInput)
+  const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
+  const workspaceId = createWorkspaceId()
+  const record = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+    Effect.gen(function* () {
+      const workspace = yield* repository.createWorkspaceEffect({
+        description: input.description ?? null,
+        id: workspaceId,
+        name: input.name,
+        organizationId: input.organizationId,
+        slug: input.slug,
+      } satisfies CreateWorkspaceRecordInput)
 
-  yield* recordWorkspaceCreatedAuditEffect(audit, {
-    actor,
-    workspace: record,
-  })
+      yield* recordWorkspaceCreatedAuditEffect(auditService, {
+        actor,
+        workspace,
+      })
+
+      return workspace
+    })
+  )
 
   yield* queuePublisher.publishWorkspaceCreatedEffect({
     workspaceId: record.id,
@@ -135,36 +140,40 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
   input: { readonly workspaceId: string }
 ) {
   const organizationId = yield* requireOrganizationActorEffect(actor)
-  const repositoryProvider = yield* WorkspacesRepositoryProvider
-  const audit = yield* WorkspaceAuditService
-  const repository = yield* repositoryProvider.getRepositoryEffect()
-  const workspace = yield* repository.findWorkspaceByIdEffect({
-    organizationId,
-    workspaceId: input.workspaceId,
-  })
+  const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
+  const result = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+    Effect.gen(function* () {
+      const workspace = yield* repository.findWorkspaceByIdEffect({
+        organizationId,
+        workspaceId: input.workspaceId,
+      })
 
-  if (!workspace) {
-    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
-  }
+      if (!workspace) {
+        return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+      }
 
-  const deleted = yield* repository.deleteWorkspaceEffect({
-    organizationId,
-    workspaceId: input.workspaceId,
-  })
+      const deleted = yield* repository.deleteWorkspaceEffect({
+        organizationId,
+        workspaceId: input.workspaceId,
+      })
 
-  if (!deleted) {
-    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
-  }
+      if (!deleted) {
+        return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+      }
 
-  yield* recordWorkspaceDeletedAuditEffect(audit, {
-    actor,
-    workspace,
-  })
+      yield* recordWorkspaceDeletedAuditEffect(auditService, {
+        actor,
+        workspace,
+      })
 
-  return {
-    deleted: true,
-    workspaceId: input.workspaceId,
-  } satisfies DeleteWorkspaceResult
+      return {
+        deleted: true,
+        workspaceId: input.workspaceId,
+      } satisfies DeleteWorkspaceResult
+    })
+  )
+
+  return result
 })
 
 const getWorkspaceEffect = Effect.fn("workspaces.service.get")(function* (
@@ -213,27 +222,31 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
   yield* assertWorkspaceUpdateValuesEffect(input.values)
 
   const organizationId = yield* requireOrganizationActorEffect(actor)
-  const repositoryProvider = yield* WorkspacesRepositoryProvider
-  const audit = yield* WorkspaceAuditService
-  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
   const values = {
     ...input.values,
   } satisfies UpdateWorkspaceRecordInput
-  const record = yield* repository.updateWorkspaceEffect({
-    organizationId,
-    workspaceId: input.workspaceId,
-    values,
-  })
+  const record = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+    Effect.gen(function* () {
+      const workspace = yield* repository.updateWorkspaceEffect({
+        organizationId,
+        workspaceId: input.workspaceId,
+        values,
+      })
 
-  if (!record) {
-    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
-  }
+      if (!workspace) {
+        return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+      }
 
-  yield* recordWorkspaceUpdatedAuditEffect(audit, {
-    actor,
-    updatedFields: getUpdatedWorkspaceFields(input.values),
-    workspace: record,
-  })
+      yield* recordWorkspaceUpdatedAuditEffect(auditService, {
+        actor,
+        updatedFields: getUpdatedWorkspaceFields(input.values),
+        workspace,
+      })
+
+      return workspace
+    })
+  )
 
   return record
 })

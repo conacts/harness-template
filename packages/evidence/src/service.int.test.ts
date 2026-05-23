@@ -1,0 +1,395 @@
+import { and, eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
+
+import {
+  auditEvent,
+  document,
+  documentChunk,
+  documentParseRun,
+  documentSourceSpan,
+  documentVersion,
+  evidenceCitation,
+  evidenceClaim,
+  organization,
+} from "@repo/db/schema"
+import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+
+import { evidenceAuditActions } from "./audit/index.js"
+import { EvidenceAuditRecordError } from "./errors.js"
+import { createEvidenceService } from "./service.js"
+
+type DbClientModule = typeof import("@repo/db/client")
+
+let dbClient: DbClientModule
+
+const createdOrganizationIds: string[] = []
+
+beforeAll(async () => {
+  loadResolvedHarnessEnv()
+  dbClient = await import("@repo/db/client")
+
+  await dbClient.pool.query("select 1")
+})
+
+afterEach(async () => {
+  await cleanupTestDatabaseResources(dbClient.pool, {
+    organizationIds: createdOrganizationIds,
+  })
+
+  createdOrganizationIds.length = 0
+})
+
+describe("evidence service transaction integration", () => {
+  it("commits claim creation and required audit writes together", async () => {
+    const organizationRecord = await createTestOrganization("claim_commit")
+    const service = createEvidenceService({
+      createClaimId: () => `eclaim_claim_commit_${organizationRecord.id}`,
+    })
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        context: {
+          requestId: "request_evidence_claim_commit",
+        },
+        organizationId: organizationRecord.id,
+      })
+    )
+    const persistedClaim = await getClaim(claim.id, organizationRecord.id)
+    const claimAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.claimCreated,
+      organizationId: organizationRecord.id,
+      resourceId: claim.id,
+    })
+
+    expect(persistedClaim?.id).toBe(claim.id)
+    expect(claimAuditEvents).toHaveLength(1)
+    expect(claimAuditEvents[0]).toMatchObject({
+      action: evidenceAuditActions.claimCreated,
+      organizationId: organizationRecord.id,
+      requestId: "request_evidence_claim_commit",
+      resourceId: claim.id,
+      resourceType: "evidence_claim",
+    })
+  })
+
+  it("rolls back claim creation when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("claim_rollback")
+    const claimId = `eclaim_claim_rollback_${organizationRecord.id}`
+    const service = createEvidenceService({
+      createClaimId: () => claimId,
+    })
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createClaimEffect({
+          claimText: "Vendor encrypts customer data at rest.",
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+        })
+      )
+    )
+    const persistedClaim = await getClaim(claimId, organizationRecord.id)
+    const claimAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.claimCreated,
+      organizationId: organizationRecord.id,
+      resourceId: claimId,
+    })
+
+    expect(error).toBeInstanceOf(EvidenceAuditRecordError)
+    expect(error._tag).toBe("EvidenceAuditRecordError")
+    expect(persistedClaim).toBeNull()
+    expect(claimAuditEvents).toEqual([])
+  })
+
+  it("commits citation attachment and required audit writes together", async () => {
+    const organizationRecord = await createTestOrganization("citation_commit")
+    const citationSource = await createTestCitationSource(organizationRecord.id, "citation_commit")
+    const service = createEvidenceService({
+      createCitationId: () => `ecite_citation_commit_${organizationRecord.id}`,
+    })
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const citation = await Effect.runPromise(
+      service.attachCitationEffect({
+        context: {
+          requestId: "request_evidence_citation_commit",
+        },
+        documentChunkId: citationSource.documentChunkId,
+        documentId: citationSource.documentId,
+        documentSourceSpanId: citationSource.documentSourceSpanId,
+        documentVersionId: citationSource.documentVersionId,
+        evidenceClaimId: claim.id,
+        organizationId: organizationRecord.id,
+        relation: "supports",
+      })
+    )
+    const persistedCitation = await getCitation(citation.id, organizationRecord.id)
+    const citationAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.citationAttached,
+      organizationId: organizationRecord.id,
+      resourceId: citation.id,
+    })
+
+    expect(persistedCitation?.id).toBe(citation.id)
+    expect(citationAuditEvents).toHaveLength(1)
+    expect(citationAuditEvents[0]).toMatchObject({
+      action: evidenceAuditActions.citationAttached,
+      organizationId: organizationRecord.id,
+      requestId: "request_evidence_citation_commit",
+      resourceId: citation.id,
+      resourceType: "evidence_citation",
+    })
+  })
+
+  it("rolls back citation attachment when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("citation_rollback")
+    const citationSource = await createTestCitationSource(
+      organizationRecord.id,
+      "citation_rollback"
+    )
+    const citationId = `ecite_citation_rollback_${organizationRecord.id}`
+    const service = createEvidenceService({
+      createCitationId: () => citationId,
+    })
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.attachCitationEffect({
+          context: {
+            requestId: " ",
+          },
+          documentChunkId: citationSource.documentChunkId,
+          documentId: citationSource.documentId,
+          documentSourceSpanId: citationSource.documentSourceSpanId,
+          documentVersionId: citationSource.documentVersionId,
+          evidenceClaimId: claim.id,
+          organizationId: organizationRecord.id,
+          relation: "supports",
+        })
+      )
+    )
+    const persistedCitation = await getCitation(citationId, organizationRecord.id)
+    const citationAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.citationAttached,
+      organizationId: organizationRecord.id,
+      resourceId: citationId,
+    })
+
+    expect(error).toBeInstanceOf(EvidenceAuditRecordError)
+    expect(error._tag).toBe("EvidenceAuditRecordError")
+    expect(persistedCitation).toBeNull()
+    expect(citationAuditEvents).toEqual([])
+  })
+
+  it("commits support-status updates and required audit writes together", async () => {
+    const organizationRecord = await createTestOrganization("commit")
+    const service = createEvidenceService()
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const updated = await Effect.runPromise(
+      service.updateClaimSupportStatusEffect({
+        confidenceScore: 92,
+        context: {
+          requestId: "request_evidence_transaction_commit",
+        },
+        evidenceClaimId: claim.id,
+        organizationId: organizationRecord.id,
+        supportStatus: "supported",
+      })
+    )
+    const persistedClaim = await getClaim(claim.id, organizationRecord.id)
+    const supportAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.supportStatusUpdated,
+      organizationId: organizationRecord.id,
+      resourceId: claim.id,
+    })
+
+    expect(updated.supportStatus).toBe("supported")
+    expect(updated.confidenceScore).toBe(92)
+    expect(persistedClaim?.supportStatus).toBe("supported")
+    expect(persistedClaim?.confidenceScore).toBe(92)
+    expect(supportAuditEvents).toHaveLength(1)
+    expect(supportAuditEvents[0]).toMatchObject({
+      action: evidenceAuditActions.supportStatusUpdated,
+      organizationId: organizationRecord.id,
+      requestId: "request_evidence_transaction_commit",
+      resourceId: claim.id,
+      resourceType: "evidence_claim",
+    })
+    expect(supportAuditEvents[0]?.metadataJson).toMatchObject({
+      nextConfidenceScore: 92,
+      nextSupportStatus: "supported",
+      previousConfidenceScore: null,
+      previousSupportStatus: "unassessed",
+    })
+  })
+
+  it("rolls back support-status updates when required audit recording fails", async () => {
+    const organizationRecord = await createTestOrganization("rollback")
+    const service = createEvidenceService()
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.updateClaimSupportStatusEffect({
+          confidenceScore: 92,
+          context: {
+            requestId: " ",
+          },
+          evidenceClaimId: claim.id,
+          organizationId: organizationRecord.id,
+          supportStatus: "supported",
+        })
+      )
+    )
+    const persistedClaim = await getClaim(claim.id, organizationRecord.id)
+    const supportAuditEvents = await listAuditEvents({
+      action: evidenceAuditActions.supportStatusUpdated,
+      organizationId: organizationRecord.id,
+      resourceId: claim.id,
+    })
+
+    expect(error).toBeInstanceOf(EvidenceAuditRecordError)
+    expect(error._tag).toBe("EvidenceAuditRecordError")
+    expect(persistedClaim?.supportStatus).toBe("unassessed")
+    expect(persistedClaim?.confidenceScore).toBeNull()
+    expect(supportAuditEvents).toEqual([])
+  })
+})
+
+async function createTestOrganization(label: string) {
+  const runId = crypto.randomUUID().slice(0, 8)
+  const organizationRecord = buildOrganization({
+    id: `org_evidence_service_${label}_${runId}`,
+    slug: `evidence-service-${label}-${runId}`,
+  })
+
+  createdOrganizationIds.push(organizationRecord.id)
+
+  await dbClient.db.insert(organization).values(organizationRecord)
+
+  return organizationRecord
+}
+
+async function createTestCitationSource(organizationId: string, label: string) {
+  const runId = crypto.randomUUID().slice(0, 8)
+  const documentId = `doc_evidence_${label}_${runId}`
+  const documentVersionId = `docver_evidence_${label}_${runId}`
+  const documentParseRunId = `docparse_evidence_${label}_${runId}`
+  const documentChunkId = `docchunk_evidence_${label}_${runId}`
+  const documentSourceSpanId = `docspan_evidence_${label}_${runId}`
+
+  await dbClient.db.insert(document).values({
+    id: documentId,
+    organizationId,
+    sourceType: "fixture",
+    title: `Evidence ${label} Source`,
+  })
+  await dbClient.db.insert(documentVersion).values({
+    contentType: "text/plain",
+    documentId,
+    id: documentVersionId,
+    organizationId,
+    sourceType: "fixture",
+    versionNumber: 1,
+  })
+  await dbClient.db.insert(documentParseRun).values({
+    chunkCount: 1,
+    documentId,
+    documentVersionId,
+    id: documentParseRunId,
+    organizationId,
+    parserType: "plain_text",
+    status: "completed",
+  })
+  await dbClient.db.insert(documentChunk).values({
+    chunkIndex: 0,
+    contentText: "All customer data is encrypted at rest.",
+    documentId,
+    documentParseRunId,
+    documentVersionId,
+    id: documentChunkId,
+    organizationId,
+  })
+  await dbClient.db.insert(documentSourceSpan).values({
+    documentChunkId,
+    documentId,
+    documentVersionId,
+    endOffset: 17,
+    id: documentSourceSpanId,
+    organizationId,
+    spanKind: "text_offset",
+    startOffset: 0,
+  })
+
+  return {
+    documentChunkId,
+    documentId,
+    documentSourceSpanId,
+    documentVersionId,
+  }
+}
+
+async function getClaim(evidenceClaimId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(evidenceClaim)
+    .where(
+      and(eq(evidenceClaim.id, evidenceClaimId), eq(evidenceClaim.organizationId, organizationId))
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function getCitation(evidenceCitationId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(evidenceCitation)
+    .where(
+      and(
+        eq(evidenceCitation.id, evidenceCitationId),
+        eq(evidenceCitation.organizationId, organizationId)
+      )
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function listAuditEvents(input: {
+  readonly action: string
+  readonly organizationId: string
+  readonly resourceId: string
+}) {
+  return dbClient.db
+    .select()
+    .from(auditEvent)
+    .where(
+      and(
+        eq(auditEvent.organizationId, input.organizationId),
+        eq(auditEvent.action, input.action),
+        eq(auditEvent.resourceId, input.resourceId)
+      )
+    )
+}

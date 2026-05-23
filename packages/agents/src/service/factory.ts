@@ -12,7 +12,7 @@ export function createAgentsService(options: CreateAgentsServiceOptions = {}): A
   const toolInvocationOperations = createAgentToolInvocationOperations(dependencies)
 
   return {
-    ...createAgentApprovalOperations(dependencies, toolInvocationOperations),
+    ...createAgentApprovalOperations(dependencies),
     ...createAgentArtifactOperations(dependencies),
     ...createAgentProfileOperations(dependencies),
     ...createAgentRunOperations(dependencies),

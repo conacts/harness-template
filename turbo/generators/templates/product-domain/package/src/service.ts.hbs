@@ -80,6 +80,9 @@ const create{{ pascalName }}Effect = Effect.fn("{{ name }}.service.create")(func
     workspaceId: input.workspaceId ?? null,
   })
 
+  // architecture-allow required-audit-outside-transaction: generated memory-backed
+  // starter audit is fail-loud/non-atomic until the durability checklist adds
+  // service/transactions for the real domain lifecycle.
   yield* record{{ pascalName }}CreatedAuditEffect(audit, {
     actor,
     record,

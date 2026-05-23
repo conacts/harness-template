@@ -148,6 +148,34 @@ Package-local lifecycle audit actions are:
 - `chat.stream.failed`
 - `chat.stream.canceled`
 
+On the default DB-backed path, audited lifecycle writes use the package-local
+transaction runner under `src/service/transactions/`. Chat creation, archive,
+participant add, message append, citation record, and stream start/complete/
+fail/cancel commit or roll back their ledger row changes with the required
+audit event. Custom repository or audit-service injection uses the direct runner
+for tests and adapters, but it does not open a database transaction.
+
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create chat | `createChatEffect` | transactional | `chat`, `audit_event` | none |
+| Archive chat | `archiveChatEffect` | transactional | `chat`, `audit_event` | none |
+| Add participant | `addChatParticipantEffect` | transactional | `chat_participant`, `audit_event` | none |
+| Post message | `postChatMessageEffect` | transactional | `chat_message`, `audit_event` | AI/agent work before message commit |
+| Record citation | `recordChatMessageCitationEffect` | transactional | `chat_message_citation`, `audit_event` | citation source validation before or during service call |
+| Start stream | `startChatStreamEffect` | transactional | `chat_stream`, `audit_event` | Chat SDK/runtime stream starts after commit |
+| Complete stream | `completeChatStreamEffect` | transactional | `chat_stream`, `audit_event` | streaming work before completion commit |
+| Fail stream | `failChatStreamEffect` | transactional | `chat_stream`, `audit_event` | streaming failure captured before failure commit |
+| Cancel stream | `cancelChatStreamEffect` | transactional | `chat_stream`, `audit_event` | cancellation request before cancel commit |
+| Attach resource | `attachChatMessageResourceEffect` | direct ledger write | `chat_message_attachment` | no required audit event yet |
+| Read transcript | `getChatEffect`, `listChatsEffect`, `getChatTranscriptEffect` | read-only | none | none |
+
+Keep Chat SDK platform adapters, AI model calls, agent runtime loops, queues,
+workflows, and webhook handling outside this transaction runner. Message
+attachments remain direct ledger writes for now because they do not currently
+emit a required audit event.
+
 ## Repository
 
 `src/repository/` owns the Drizzle-backed ledger boundary. It scopes every

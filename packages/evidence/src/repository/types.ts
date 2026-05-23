@@ -1,8 +1,8 @@
 import type { InferSelectModel } from "drizzle-orm"
 import type { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
 import { evidenceCitation, evidenceClaim } from "@repo/db/schema"
+import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import type { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
@@ -18,7 +18,7 @@ export type EvidenceCitationSourceRecord = {
   readonly organizationId: string
 }
 
-export type EvidenceDatabase = typeof databaseClient
+export type EvidenceDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
 
 export type CreateEvidenceClaimRecordInput = {
   readonly aiGenerationId?: string | null

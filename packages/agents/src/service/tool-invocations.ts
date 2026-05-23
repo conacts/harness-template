@@ -1,5 +1,8 @@
 import { Effect } from "effect"
 
+import type { AuditService } from "@repo/audit"
+import type { ToolDescriptor } from "@repo/tools"
+
 import {
   agentToolInvocationResourceType,
   type AgentJsonObject,
@@ -37,102 +40,17 @@ export function createAgentToolInvocationOperations(
       yield* assertContextEffect(context)
       yield* assertNonEmptyStringEffect(input.toolId, "toolId")
 
-      const repository = yield* dependencies.resolveRepositoryEffect()
-      const run = yield* getNonTerminalRunRecordEffect(
-        repository,
-        context,
-        input.agentRunId,
-        "record tool invocation"
-      )
-      const permissionSnapshot = yield* getRunPermissionSnapshotEffect(repository, context, run.id)
       const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
 
-      yield* assertToolNameMatchesDescriptorEffect(descriptor, input.toolName ?? null)
-      yield* assertToolAllowedEffect(run, descriptor.id)
-      yield* assertToolPermissionsEffect(permissionSnapshot, descriptor)
-
-      if (input.toolCallId !== undefined && input.toolCallId !== null) {
-        yield* assertNonEmptyStringEffect(input.toolCallId, "toolCallId")
-        const existing = yield* repository.findAgentToolInvocationByToolCallIdEffect({
-          agentRunId: run.id,
-          organizationId: context.organizationId,
-          toolCallId: input.toolCallId,
+      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+        recordAgentToolInvocationWithRepositoriesEffect(dependencies, {
+          auditService,
+          context,
+          descriptor,
+          input,
+          repository,
         })
-
-        if (existing) {
-          if (existing.toolId !== descriptor.id || existing.toolName !== descriptor.toolName) {
-            return yield* Effect.fail(
-              new AgentsInputError({
-                field: "toolCallId",
-                message: "toolCallId already belongs to a different tool invocation.",
-              })
-            )
-          }
-
-          return yield* updateExistingAgentToolInvocationEffect(dependencies, {
-            context,
-            existing,
-            input,
-            repository,
-          })
-        }
-      }
-
-      const approvalRequired = yield* resolveToolApprovalRequiredEffect(
-        descriptor,
-        input.approvalRequired,
-        input.status
       )
-      const status = yield* resolveToolInvocationStatusEffect(
-        descriptor,
-        input.status,
-        approvalRequired
-      )
-      const errorMessage = createSanitizedToolErrorSummary(input.errorMessage ?? null, input.error)
-      const timestamps = yield* normalizeToolInvocationTimestampsEffect(
-        {
-          canceledAt: input.canceledAt ?? null,
-          completedAt: input.completedAt ?? null,
-          deniedAt: input.deniedAt ?? null,
-          errorMessage,
-          failedAt: input.failedAt ?? null,
-          startedAt: input.startedAt ?? null,
-          status,
-        },
-        dependencies.now
-      )
-
-      const toolInvocation = yield* repository.createAgentToolInvocationEffect({
-        agentRunId: run.id,
-        aiGenerationId: input.aiGenerationId ?? null,
-        approvalRequired,
-        canceledAt: timestamps.canceledAt,
-        completedAt: timestamps.completedAt,
-        deniedAt: timestamps.deniedAt,
-        errorCode: input.errorCode ?? null,
-        errorMessage,
-        failedAt: timestamps.failedAt,
-        id: dependencies.createToolInvocationId(),
-        inputHash: input.inputHash ?? createInvocationHash(input, "input", input.redactedInputJson),
-        organizationId: run.organizationId,
-        outputHash:
-          input.outputHash ?? createInvocationHash(input, "output", input.redactedOutputJson),
-        redactedInputJson: input.redactedInputJson ?? null,
-        redactedOutputJson: input.redactedOutputJson ?? null,
-        startedAt: timestamps.startedAt,
-        status,
-        toolCallId: input.toolCallId ?? null,
-        toolId: descriptor.id,
-        toolName: descriptor.toolName,
-        workspaceId: run.workspaceId,
-      })
-
-      yield* recordAgentToolInvokedAuditEffect(dependencies.auditService, {
-        actor: context.actor,
-        toolInvocation,
-      })
-
-      return toolInvocation
     }
   )
 
@@ -140,6 +58,128 @@ export function createAgentToolInvocationOperations(
     recordAgentToolInvocationEffect,
   }
 }
+
+export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
+  "agents.service.recordToolInvocationWithRepositories"
+)(function* (
+  dependencies: AgentsServiceDependencies,
+  input: {
+    readonly auditService: AuditService
+    readonly context: AgentOrganizationContext
+    readonly descriptor: ToolDescriptor
+    readonly input: RecordAgentToolInvocationInput
+    readonly repository: AgentsRepository
+  }
+) {
+  const run = yield* getNonTerminalRunRecordEffect(
+    input.repository,
+    input.context,
+    input.input.agentRunId,
+    "record tool invocation"
+  )
+  const permissionSnapshot = yield* getRunPermissionSnapshotEffect(
+    input.repository,
+    input.context,
+    run.id
+  )
+
+  yield* assertToolNameMatchesDescriptorEffect(input.descriptor, input.input.toolName ?? null)
+  yield* assertToolAllowedEffect(run, input.descriptor.id)
+  yield* assertToolPermissionsEffect(permissionSnapshot, input.descriptor)
+
+  if (input.input.toolCallId !== undefined && input.input.toolCallId !== null) {
+    yield* assertNonEmptyStringEffect(input.input.toolCallId, "toolCallId")
+    const existing = yield* input.repository.findAgentToolInvocationByToolCallIdEffect({
+      agentRunId: run.id,
+      organizationId: input.context.organizationId,
+      toolCallId: input.input.toolCallId,
+    })
+
+    if (existing) {
+      if (
+        existing.toolId !== input.descriptor.id ||
+        existing.toolName !== input.descriptor.toolName
+      ) {
+        return yield* Effect.fail(
+          new AgentsInputError({
+            field: "toolCallId",
+            message: "toolCallId already belongs to a different tool invocation.",
+          })
+        )
+      }
+
+      return yield* updateExistingAgentToolInvocationEffect(dependencies, {
+        auditService: input.auditService,
+        context: input.context,
+        existing,
+        input: input.input,
+        repository: input.repository,
+      })
+    }
+  }
+
+  const approvalRequired = yield* resolveToolApprovalRequiredEffect(
+    input.descriptor,
+    input.input.approvalRequired,
+    input.input.status
+  )
+  const status = yield* resolveToolInvocationStatusEffect(
+    input.descriptor,
+    input.input.status,
+    approvalRequired
+  )
+  const errorMessage = createSanitizedToolErrorSummary(
+    input.input.errorMessage ?? null,
+    input.input.error
+  )
+  const timestamps = yield* normalizeToolInvocationTimestampsEffect(
+    {
+      canceledAt: input.input.canceledAt ?? null,
+      completedAt: input.input.completedAt ?? null,
+      deniedAt: input.input.deniedAt ?? null,
+      errorMessage,
+      failedAt: input.input.failedAt ?? null,
+      startedAt: input.input.startedAt ?? null,
+      status,
+    },
+    dependencies.now
+  )
+
+  const toolInvocation = yield* input.repository.createAgentToolInvocationEffect({
+    agentRunId: run.id,
+    aiGenerationId: input.input.aiGenerationId ?? null,
+    approvalRequired,
+    canceledAt: timestamps.canceledAt,
+    completedAt: timestamps.completedAt,
+    deniedAt: timestamps.deniedAt,
+    errorCode: input.input.errorCode ?? null,
+    errorMessage,
+    failedAt: timestamps.failedAt,
+    id: dependencies.createToolInvocationId(),
+    inputHash:
+      input.input.inputHash ??
+      createInvocationHash(input.input, "input", input.input.redactedInputJson),
+    organizationId: run.organizationId,
+    outputHash:
+      input.input.outputHash ??
+      createInvocationHash(input.input, "output", input.input.redactedOutputJson),
+    redactedInputJson: input.input.redactedInputJson ?? null,
+    redactedOutputJson: input.input.redactedOutputJson ?? null,
+    startedAt: timestamps.startedAt,
+    status,
+    toolCallId: input.input.toolCallId ?? null,
+    toolId: input.descriptor.id,
+    toolName: input.descriptor.toolName,
+    workspaceId: run.workspaceId,
+  })
+
+  yield* recordAgentToolInvokedAuditEffect(input.auditService, {
+    actor: input.context.actor,
+    toolInvocation,
+  })
+
+  return toolInvocation
+})
 
 const updateExistingAgentToolInvocationEffect = Effect.fn(
   "agents.service.updateExistingToolInvocation"
@@ -149,6 +189,7 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
     readonly context: AgentOrganizationContext
     readonly existing: AgentToolInvocationRecord
     readonly input: RecordAgentToolInvocationInput
+    readonly auditService: AuditService
     readonly repository: AgentsRepository
   }
 ) {
@@ -252,7 +293,7 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
     )
   }
 
-  yield* recordAgentToolInvokedAuditEffect(dependencies.auditService, {
+  yield* recordAgentToolInvokedAuditEffect(input.auditService, {
     actor: input.context.actor,
     toolInvocation: updated,
   })

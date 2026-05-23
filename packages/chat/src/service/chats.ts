@@ -37,48 +37,58 @@ export function createChatOperations(
     input: CreateChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
-    const repository = yield* dependencies.resolveRepositoryEffect()
     const forkedFromChatId = yield* normalizeOptionalTextEffect(
       "forkedFromChatId",
       input.forkedFromChatId
     )
 
-    const forkedFromChat = forkedFromChatId
-      ? yield* getChatRecordEffect(repository, {
-          chatId: forkedFromChatId,
-          organizationId: normalizedContext.organizationId,
-        })
-      : undefined
-
-    if (forkedFromChat) {
-      yield* ensureChatInContextEffect(normalizedContext, forkedFromChat)
-    }
-
     const createdAt = dependencies.now()
-    const chat = yield* repository.createChatEffect({
-      createdAt,
-      createdByActor: normalizedContext.actor,
-      forkedFromChatId,
-      id: yield* normalizeRequiredTextEffect("chatId", dependencies.createChatId()),
-      organizationId: normalizedContext.organizationId,
-      origin: input.origin ?? "user",
-      ownerUserId: yield* normalizeRequiredTextEffect("ownerUserId", input.ownerUserId),
-      status: "active",
-      title: yield* normalizeRequiredTextEffect("title", input.title),
-      updatedAt: createdAt,
-      visibility: input.visibility ?? "private",
-      workspaceId: yield* resolveWorkspaceIdEffect(
-        normalizedContext,
-        input.workspaceId,
-        forkedFromChat
-      ),
-    })
+    const chatId = yield* normalizeRequiredTextEffect("chatId", dependencies.createChatId())
+    const ownerUserId = yield* normalizeRequiredTextEffect("ownerUserId", input.ownerUserId)
+    const title = yield* normalizeRequiredTextEffect("title", input.title)
 
-    yield* recordChatCreatedAuditEffect(dependencies.auditService, {
-      actor: normalizedContext.actor,
-      context: normalizedContext.auditContext,
-      chat,
-    })
+    const chat = yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const forkedFromChat = forkedFromChatId
+          ? yield* getChatRecordEffect(repository, {
+              chatId: forkedFromChatId,
+              organizationId: normalizedContext.organizationId,
+            })
+          : undefined
+
+        if (forkedFromChat) {
+          yield* ensureChatInContextEffect(normalizedContext, forkedFromChat)
+        }
+
+        const workspaceId = yield* resolveWorkspaceIdEffect(
+          normalizedContext,
+          input.workspaceId,
+          forkedFromChat
+        )
+        const record = yield* repository.createChatEffect({
+          createdAt,
+          createdByActor: normalizedContext.actor,
+          forkedFromChatId,
+          id: chatId,
+          organizationId: normalizedContext.organizationId,
+          origin: input.origin ?? "user",
+          ownerUserId,
+          status: "active",
+          title,
+          updatedAt: createdAt,
+          visibility: input.visibility ?? "private",
+          workspaceId,
+        })
+
+        yield* recordChatCreatedAuditEffect(auditService, {
+          actor: normalizedContext.actor,
+          context: normalizedContext.auditContext,
+          chat: record,
+        })
+
+        return record
+      })
+    )
 
     return chat
   })
@@ -148,33 +158,42 @@ export function createChatOperations(
     input: ArchiveChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const chat = yield* getChatRecordEffect(repository, {
-      chatId: input.chatId,
-      organizationId: normalizedContext.organizationId,
-    })
-    yield* ensureChatInContextEffect(normalizedContext, chat)
-    yield* ensureChatActiveEffect(chat, "archive")
-    const archived = yield* repository.archiveChatEffect({
-      archivedAt: dependencies.now(),
-      chatId: chat.id,
-      organizationId: chat.organizationId,
-    })
+    const archivedAt = dependencies.now()
 
-    if (!archived) {
-      return yield* Effect.fail(
-        new ChatNotFoundError({
-          resourceId: chat.id,
-          resourceType: "chat",
+    const archived = yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const chat = yield* getChatRecordEffect(repository, {
+            chatId: input.chatId,
+            organizationId: normalizedContext.organizationId,
+          })
+          yield* ensureChatInContextEffect(normalizedContext, chat)
+          yield* ensureChatActiveEffect(chat, "archive")
+
+          const record = yield* repository.archiveChatEffect({
+            archivedAt,
+            chatId: chat.id,
+            organizationId: chat.organizationId,
+          })
+
+          if (!record) {
+            return yield* Effect.fail(
+              new ChatNotFoundError({
+                resourceId: chat.id,
+                resourceType: "chat",
+              })
+            )
+          }
+
+          yield* recordChatArchivedAuditEffect(auditService, {
+            actor: normalizedContext.actor,
+            context: normalizedContext.auditContext,
+            chat: record,
+          })
+
+          return record
         })
-      )
-    }
-
-    yield* recordChatArchivedAuditEffect(dependencies.auditService, {
-      actor: normalizedContext.actor,
-      context: normalizedContext.auditContext,
-      chat: archived,
-    })
+    )
 
     return archived
   })

@@ -1,6 +1,6 @@
 import type { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
+import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 import type {
   AgentApprovalRequest as AgentApprovalRequestRow,
   AgentArtifact as AgentArtifactRow,
@@ -23,7 +23,7 @@ import type {
 } from "../agents.js"
 import type { AgentsRepositoryError } from "../errors.js"
 
-export type AgentsDatabase = typeof databaseClient
+export type AgentsDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
 
 export type AgentProfileRecord = AgentProfileRow
 export type AgentRunRecord = AgentRunRow

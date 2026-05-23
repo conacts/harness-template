@@ -1,0 +1,30 @@
+import { Effect } from "effect"
+
+import { runPromiseEffectOrThrow } from "../../effect.js"
+import { ApiError } from "../../errors.js"
+
+import type { PaymentsApiServiceError } from "./errors.js"
+import type { PaymentsApiServiceEffect } from "./service.js"
+
+export function runPaymentsRouteEffect<T>(effect: PaymentsApiServiceEffect<T>): Promise<T> {
+  return runPromiseEffectOrThrow(Effect.mapError(effect, toPaymentsApiError))
+}
+
+function toPaymentsApiError(error: PaymentsApiServiceError): ApiError {
+  switch (error._tag) {
+    case "PaymentsAuditRecordError":
+      return new ApiError(500, "PAYMENTS_AUDIT_RECORD_FAILED", error.message)
+    case "PaymentsInputError":
+      return new ApiError(400, "PAYMENTS_VALIDATION_FAILED", error.message)
+    case "PaymentsNotFoundError":
+      return new ApiError(404, "PAYMENTS_RESOURCE_NOT_FOUND", error.message)
+    case "PaymentsOrganizationForbiddenError":
+      return new ApiError(403, "PAYMENTS_ORGANIZATION_FORBIDDEN", error.message)
+    case "PaymentsRepositoryError":
+      return new ApiError(500, "PAYMENTS_REPOSITORY_FAILED", error.message)
+  }
+
+  const exhaustive: never = error
+
+  return exhaustive
+}

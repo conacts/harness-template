@@ -5,11 +5,27 @@ Stripe payment infrastructure lives in `packages/payments`.
 ## Package Boundary
 
 - `packages/payments/src/env.ts`: typed Stripe environment contract.
-- `packages/payments/src/server.ts`: server-side Stripe SDK helpers.
+- `packages/payments/src/providers/stripe/*`: Stripe SDK helpers and
+  Stripe-specific idempotency keys.
+- `packages/payments/src/server.ts`: compatibility re-export for server-side
+  Stripe helpers.
+- `packages/payments/src/audit/*`: package-local billing lifecycle audit
+  actions.
+- `packages/payments/src/repository.ts` and
+  `packages/payments/src/repository/*`: durable billing record persistence.
+- `packages/payments/src/service.ts` and `packages/payments/src/service/*`:
+  Effect-backed billing record service with validation and typed failures.
+- `packages/payments/src/service/transactions/*`: package-local transaction
+  runners for billing row changes and required billing audit events.
+- `packages/db/src/schema/billing.ts`: durable billing customer, checkout
+  session, and subscription records.
+- `packages/api/src/modules/payments/*`: thin API visibility for checkout
+  record creation and billing status reads.
 
-Application payment flows should import the server client from
-`@repo/payments/server` and keep product lookup, permissions, and checkout route
-shape in the app or domain module that owns the business model.
+Application payment flows should import Stripe-specific helpers from
+`@repo/payments/providers/stripe` or the compatibility `@repo/payments/server`
+subpath. Keep product lookup, permissions, and checkout route shape in the app
+or domain module that owns the business model.
 
 ## Environment
 
@@ -42,18 +58,109 @@ Use Checkout Sessions for one-time payments and subscriptions unless a specific
 product requirement forces a lower-level API. Start with hosted or embedded
 Checkout before considering custom Payment Element flows.
 
+## Stripe Provider Boundary
+
+Stripe SDK imports and live Stripe API calls belong under
+`packages/payments/src/providers/stripe/*`. The payments service coordinates the
+sequence around provider calls and durable record writes:
+
+1. validate package input;
+2. derive durable record ids;
+3. derive the Stripe idempotency key for any Stripe mutation;
+4. call the Stripe provider helper;
+5. persist the durable billing record or terminal failure state.
+
+Do not call the Stripe SDK from API routes, product packages, workflows, or the
+payments repository. Provider code should return safe provider identifiers and
+sanitized error summaries only.
+
+## Durable Billing Records
+
+The template starts with a thin durable billing foundation:
+
+- `billing_customer`: one organization-scoped provider customer snapshot;
+- `billing_checkout_session`: a ledger for checkout attempts created by the app;
+- `billing_subscription`: a provider subscription snapshot.
+
+These tables store safe provider identifiers, status values, idempotency keys,
+redacted metadata, and lifecycle timestamps. They must not store card data,
+Stripe secrets, raw webhook bodies, or full provider request payloads.
+
+Do not add product plan policy, entitlements, pricing-page UI, invoice
+persistence, or webhook route handling until a product flow needs them.
+
+## Audit Events
+
+Payments emits only product-visible lifecycle events:
+
+- `billing.customer.created`;
+- `billing.checkout.started`;
+- `billing.checkout.completed`;
+- `billing.subscription.updated`.
+
+Required audit writes fail loudly. The current implementation follows the
+repository-wide transaction standard documented in [`audit.md`](./audit.md):
+on the default DB-backed path, the billing record write and required audit event
+commit or roll back together.
+
+The transactional billing lifecycle transitions are:
+
+```text
+transaction 1: create billing_customer -> audit billing.customer.created
+transaction 2: create billing_checkout_session -> audit billing.checkout.started
+transaction 3: mark checkout completed -> audit billing.checkout.completed
+transaction 4: upsert billing_subscription -> audit billing.subscription.updated
+```
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create billing customer | `createBillingCustomerRecordEffect` | transactional | `billing_customer`, `audit_event` | Stripe customer creation before local record, when used |
+| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Stripe Checkout Session creation before local record, when used |
+| Mark checkout completed | `markCheckoutSessionCompletedEffect` | transactional | `billing_checkout_session`, `audit_event` | webhook verification before local commit |
+| Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
+| Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
+
+Custom repository or audit-service injection uses the direct transaction runner
+for memory tests and explicit adapters. That path still fails loudly on audit
+errors, but it does not open a database transaction.
+
+## API Surface
+
+The API surface is intentionally thin:
+
+- `POST /payments/checkout-sessions` creates a durable checkout-session record;
+- `GET /payments/status?organizationId=...` returns the active billing customer
+  and latest subscription snapshot.
+
+This is not a billing admin API. It does not expose broad customer management,
+subscription mutation, invoice access, entitlements, or webhook behavior.
+
 ## Effect Boundary
 
-Do not add `PaymentsService` while this package only owns env validation and
-Stripe client construction. Those helpers should stay plain and fail loudly
-through T3 Env and key prefix checks.
+`PaymentsService` owns durable billing record behavior:
 
-Add an Effect-backed `PaymentsService` when the package owns checkout,
-customer, subscription, refund, webhook verification, or similar Stripe
-operations. Mutating Stripe calls must define their idempotency key strategy
-before adding retries. Typed payment failures should include operation names
-and safe provider codes, but never secrets, card data, full request payloads, or
-raw webhook bodies.
+- `createBillingCustomerRecordEffect`;
+- `findBillingCustomerByOrganizationEffect`;
+- `createCheckoutSessionRecordEffect`;
+- `markCheckoutSessionCompletedEffect`;
+- `upsertSubscriptionSnapshotEffect`.
+
+The service is intentionally provider-light. It records safe billing state that
+app-owned routes, webhooks, or workflows can use later, but it does not create
+live Stripe Checkout Sessions, verify webhooks, enforce entitlements, or define
+product plan policy yet.
+
+Stripe provider calls must stay outside `service/transactions/`. The
+transaction runner is only for durable billing rows and required audit events.
+If a future API route or workflow calls Stripe before creating a local record,
+the Stripe call happens before the transaction; if a future post-commit action
+must be reliable, write an outbox row inside the billing transaction and
+dispatch it after commit.
+
+Mutating Stripe calls must define their idempotency key strategy before adding
+retries. Typed payment failures should include operation names and safe provider
+codes, but never secrets, card data, full request payloads, or raw webhook
+bodies.
 
 ## Local Tooling
 

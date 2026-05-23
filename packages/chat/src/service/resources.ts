@@ -64,47 +64,75 @@ export function createResourceOperations(
   const recordChatMessageCitationEffect = Effect.fn("chat.service.recordMessageCitation")(
     function* (context: ChatOrganizationContext, input: RecordChatMessageCitationInput) {
       const normalizedContext = yield* normalizeContextEffect(context)
-      const repository = yield* dependencies.resolveRepositoryEffect()
+      const createdAt = dependencies.now()
+      const documentChunkId = yield* normalizeOptionalTextEffect(
+        "documentChunkId",
+        input.documentChunkId
+      )
+      const documentId = yield* normalizeOptionalTextEffect("documentId", input.documentId)
+      const documentSourceSpanId = yield* normalizeOptionalTextEffect(
+        "documentSourceSpanId",
+        input.documentSourceSpanId
+      )
+      const citationId = yield* normalizeRequiredTextEffect(
+        "citationId",
+        dependencies.createCitationId()
+      )
+      const metadata = yield* normalizeMetadataEffect(input.metadata)
+      const partIndex = yield* normalizeOptionalNonNegativeIntegerEffect(
+        "partIndex",
+        input.partIndex
+      )
+      const quoteHash = yield* normalizeOptionalTextEffect("quoteHash", input.quoteHash)
+      const resourceId = yield* normalizeRequiredTextEffect("resourceId", input.resourceId)
+      const resourceType = yield* normalizeRequiredTextEffect("resourceType", input.resourceType)
 
-      const chat = yield* getChatRecordEffect(repository, {
-        chatId: input.chatId,
-        organizationId: normalizedContext.organizationId,
-      })
-      yield* ensureChatInContextEffect(normalizedContext, chat)
-      yield* ensureChatActiveEffect(chat, "record citation on")
-      const message = yield* getChatMessageRecordEffect(repository, {
-        chatId: input.chatId,
-        chatMessageId: input.chatMessageId,
-        organizationId: normalizedContext.organizationId,
-      })
-      const citation = yield* repository.recordChatMessageCitationEffect({
-        chatId: message.chatId,
-        chatMessageId: message.id,
-        createdAt: dependencies.now(),
-        documentChunkId: yield* normalizeOptionalTextEffect(
-          "documentChunkId",
-          input.documentChunkId
-        ),
-        documentId: yield* normalizeOptionalTextEffect("documentId", input.documentId),
-        documentSourceSpanId: yield* normalizeOptionalTextEffect(
-          "documentSourceSpanId",
-          input.documentSourceSpanId
-        ),
-        id: yield* normalizeRequiredTextEffect("citationId", dependencies.createCitationId()),
-        metadata: yield* normalizeMetadataEffect(input.metadata),
-        organizationId: message.organizationId,
-        partIndex: yield* normalizeOptionalNonNegativeIntegerEffect("partIndex", input.partIndex),
-        quoteHash: yield* normalizeOptionalTextEffect("quoteHash", input.quoteHash),
-        resourceId: yield* normalizeRequiredTextEffect("resourceId", input.resourceId),
-        resourceType: yield* normalizeRequiredTextEffect("resourceType", input.resourceType),
-        workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, message),
-      })
+      const citation = yield* dependencies.runLifecycleTransactionEffect(
+        ({ auditService, repository }) =>
+          Effect.gen(function* () {
+            const chat = yield* getChatRecordEffect(repository, {
+              chatId: input.chatId,
+              organizationId: normalizedContext.organizationId,
+            })
+            yield* ensureChatInContextEffect(normalizedContext, chat)
+            yield* ensureChatActiveEffect(chat, "record citation on")
 
-      yield* recordMessageCitationRecordedAuditEffect(dependencies.auditService, {
-        actor: normalizedContext.actor,
-        citation,
-        context: normalizedContext.auditContext,
-      })
+            const message = yield* getChatMessageRecordEffect(repository, {
+              chatId: input.chatId,
+              chatMessageId: input.chatMessageId,
+              organizationId: normalizedContext.organizationId,
+            })
+            const workspaceId = yield* resolveWorkspaceIdEffect(
+              normalizedContext,
+              input.workspaceId,
+              message
+            )
+            const record = yield* repository.recordChatMessageCitationEffect({
+              chatId: message.chatId,
+              chatMessageId: message.id,
+              createdAt,
+              documentChunkId,
+              documentId,
+              documentSourceSpanId,
+              id: citationId,
+              metadata,
+              organizationId: message.organizationId,
+              partIndex,
+              quoteHash,
+              resourceId,
+              resourceType,
+              workspaceId,
+            })
+
+            yield* recordMessageCitationRecordedAuditEffect(auditService, {
+              actor: normalizedContext.actor,
+              citation: record,
+              context: normalizedContext.auditContext,
+            })
+
+            return record
+          })
+      )
 
       return citation
     }

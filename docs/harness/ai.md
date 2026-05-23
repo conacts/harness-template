@@ -143,6 +143,25 @@ it to `completed` or `failed`. Fake mode may use in-memory repositories in
 tests, but the production service path should not perform unrecorded model
 calls.
 
+The default DB-backed service path uses a package-local transaction runner for
+generation lifecycle writes:
+
+```text
+transaction 1: create pending ai_generation -> audit ai.generation.started
+external work: model provider call and output validation
+transaction 2a: mark completed -> audit ai.generation.completed
+transaction 2b: mark failed -> audit ai.generation.failed
+```
+
+Only durable row changes and required audit writes belong in these
+transactions. Provider calls, output validation, recorded replay lookup, token
+estimation, storage reads, queues, workflows, and other external work must stay
+outside the transaction boundary.
+
+Custom repository or audit-service injection uses the direct transaction runner
+for memory tests and explicit adapters. That path still fails loudly on audit
+errors, but it does not open a database transaction.
+
 ## Audit Events
 
 `packages/ai` emits required audit events for generation lifecycle transitions:
@@ -152,16 +171,22 @@ calls.
 - `ai.generation.failed`.
 
 `ai.generation.started` is recorded after the pending generation row is created
-and before provider work starts. If the started audit event cannot be recorded,
-the service fails and does not call the provider.
+and before provider work starts. On the default DB-backed path, the pending row
+and started audit event commit or roll back together. If the started audit event
+cannot be recorded, the service fails, the pending row rolls back, and the
+provider is not called.
 
-`ai.generation.completed` is recorded after the generation row is completed. If
-the completed audit event cannot be recorded, the service fails loudly even
-though the generation row may already be completed.
+`ai.generation.completed` is recorded when the generation row is completed. On
+the default DB-backed path, the completed status and completed audit event
+commit or roll back together. If the completed audit event cannot be recorded,
+the completed status rolls back.
 
-`ai.generation.failed` is recorded after the generation row is marked failed. If
-that audit event cannot be recorded, the service returns the audit failure
-instead of hiding it behind the provider or validation failure.
+`ai.generation.failed` is recorded when the generation row is marked failed. On
+the default DB-backed path, the failed status and failed audit event commit or
+roll back together. When the failure row and audit event commit successfully,
+the service returns the original provider or validation failure to the caller.
+If the failed audit event cannot be recorded, the service returns the audit
+failure and the failed status rolls back.
 
 AI audit metadata may include ids, hashes, operation kind, mode, provider,
 model, model profile, token usage, latency, and stable error codes. It must not

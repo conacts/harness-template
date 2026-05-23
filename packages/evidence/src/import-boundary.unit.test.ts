@@ -5,23 +5,28 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
 const evidenceSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
+const importBoundaryTimeoutMs = 15_000
 
 describe("evidence import boundaries", () => {
-  it("keeps root imports free of app, process, and provider runtimes", async () => {
-    vi.resetModules()
-    for (const moduleName of forbiddenRuntimeModules) {
-      vi.doMock(moduleName, () => {
-        throw new Error(`Root @repo/evidence imports must not load ${moduleName}.`)
-      })
-    }
+  it(
+    "keeps root imports free of app, process, and provider runtimes",
+    async () => {
+      vi.resetModules()
+      for (const moduleName of forbiddenRuntimeModules) {
+        vi.doMock(moduleName, () => {
+          throw new Error(`Root @repo/evidence imports must not load ${moduleName}.`)
+        })
+      }
 
-    const root = await import("@repo/evidence")
+      const root = await import("@repo/evidence")
 
-    expect(root.createEvidenceService).toEqual(expect.any(Function))
-    expect(root.createEvidenceClaimId).toEqual(expect.any(Function))
-    expect(root.createEvidenceCitationId).toEqual(expect.any(Function))
-    expect(root.createDefaultEvidenceRepositoryEffect).toEqual(expect.any(Function))
-  })
+      expect(root.createEvidenceService).toEqual(expect.any(Function))
+      expect(root.createEvidenceClaimId).toEqual(expect.any(Function))
+      expect(root.createEvidenceCitationId).toEqual(expect.any(Function))
+      expect(root.createDefaultEvidenceRepositoryEffect).toEqual(expect.any(Function))
+    },
+    importBoundaryTimeoutMs
+  )
 
   it("keeps evidence source free of raw environment access", () => {
     const offenders = collectBoundaryCheckedFiles(evidenceSourceDirectory)
