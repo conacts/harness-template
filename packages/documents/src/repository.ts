@@ -101,6 +101,7 @@ export type CreateDocumentParseRunRecordInput = {
 }
 
 export type UpdateDocumentParseRunRecordInput = {
+  readonly expectedStatus?: DocumentParseRunStatus
   readonly organizationId: string
   readonly parseRunId: string
   readonly values: {
@@ -388,12 +389,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
         database
           .update(documentParseRun)
           .set(input.values)
-          .where(
-            and(
-              eq(documentParseRun.id, input.parseRunId),
-              eq(documentParseRun.organizationId, input.organizationId)
-            )
-          )
+          .where(and(...createDocumentParseRunUpdateConditions(input)))
           .returning(),
       catch: (cause) =>
         new DocumentsRepositoryError({
@@ -586,6 +582,19 @@ function createDocumentSourceSpanConditions(input: ListDocumentSourceSpanRecords
 
   if (input.chunkId) {
     conditions.push(eq(documentSourceSpan.documentChunkId, input.chunkId))
+  }
+
+  return conditions
+}
+
+function createDocumentParseRunUpdateConditions(input: UpdateDocumentParseRunRecordInput) {
+  const conditions = [
+    eq(documentParseRun.id, input.parseRunId),
+    eq(documentParseRun.organizationId, input.organizationId),
+  ]
+
+  if (input.expectedStatus) {
+    conditions.push(eq(documentParseRun.status, input.expectedStatus))
   }
 
   return conditions

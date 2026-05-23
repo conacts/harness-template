@@ -65,9 +65,9 @@ transactional with the owning document state transition.
 | Create document | `createDocumentEffect` | transactional | `document`, `audit_event` | none |
 | Create non-upload version | `createDocumentVersionEffect` | transactional | `document_version`, `audit_event` | none |
 | Create upload-backed version | `createUploadDocumentVersionEffect` | external validation + transactional commit | `document_version`, `audit_event` | storage object lookup before transaction |
-| Start parse run | `startParseRunEffect` | transactional | `document_parse_run`, `audit_event` | none |
-| Complete parse run | `completeParseRunEffect` | transactional | `document_parse_run`, `document_chunk`, `document_source_span`, `audit_event` | storage read, parser execution, and AI extraction before transaction |
-| Fail parse run | `failParseRunEffect` | transactional | `document_parse_run`, `audit_event` | none |
+| Start parse run | `startParseRunEffect` | transactional | `document_parse_run`, `audit_event` | requires an available document version |
+| Complete parse run | `completeParseRunEffect` | transactional guarded update | `document_parse_run`, `document_chunk`, `document_source_span`, `audit_event` | storage read, parser execution, and AI extraction before transaction |
+| Fail parse run | `failParseRunEffect` | transactional guarded update | `document_parse_run`, `audit_event` | none |
 | Parse uploaded text | `parseUploadedTextDocumentVersionEffect` | external work + transactional phases | delegates to parse-run transitions | storage read and parser execution outside transaction |
 | Get/list documents | `getDocumentEffect`, `getDocumentVersionEffect`, `listDocumentsEffect`, `listDocumentChunksEffect` | read-only | none | none |
 
@@ -143,7 +143,9 @@ database directly.
 
 The AI extraction parser is fake-first and generic. It proves the kernel flow
 `documents -> audit -> ai -> document chunks` without implementing real OCR,
-PDF parsing, or product-specific extraction.
+PDF parsing, or product-specific extraction. It rejects oversized source text
+before model execution; callers need a chunked extraction path for larger
+documents.
 
 If parsing fails after a parse run starts, the adapter or orchestrator should
 call `failParseRunEffect` so the durable parse-run state and audit timeline do

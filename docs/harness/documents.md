@@ -126,6 +126,9 @@ generic and fake-first:
   parser chunks;
 - it uses the stable prompt id `documents.ai_extraction` and prompt version
   `1`;
+- it rejects source text above the package-level character cap before calling
+  `packages/ai`; larger inputs need a chunked extraction path instead of one
+  unbounded prompt;
 - it emits one normalized extracted-text chunk with a source span covering the
   submitted parser input;
 - it maps AI failures into `DocumentsParserError` so parse orchestrators can
@@ -155,7 +158,8 @@ Use `createDocumentsService` for document lifecycle behavior:
 - `getDocumentEffect`: read one document by organization and id.
 - `getDocumentVersionEffect`: read one version by organization and id.
 - `listDocumentsEffect`: list documents for an organization.
-- `startParseRunEffect`: mark a parser attempt as running.
+- `startParseRunEffect`: mark a parser attempt as running for an `available`
+  document version.
 - `completeParseRunEffect`: persist chunks/source spans and mark the run
   completed.
 - `failParseRunEffect`: mark the run failed and record the failure audit event.
@@ -246,6 +250,11 @@ system of record. A document or immutable source version without its required
 audit event is treated as incorrect product state. Upload-backed versions still
 keep storage validation and byte-provider work outside the transaction; the
 transaction only creates the document-version row and required audit event.
+
+Parse completion and failure updates use guarded status transitions inside the
+transaction. If a competing worker has already moved the run out of `running`,
+the losing transition rolls back any chunks/source spans it attempted to insert
+and does not emit a contradictory terminal audit event.
 
 ## API Visibility
 

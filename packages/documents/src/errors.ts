@@ -63,6 +63,27 @@ export class DocumentsParseRunStateError extends Schema.TaggedErrorClass<Documen
   }
 }
 
+export class DocumentsVersionStateError extends Schema.TaggedErrorClass<DocumentsVersionStateError>()(
+  "DocumentsVersionStateError",
+  {
+    documentVersionId: Schema.String,
+    message: Schema.String,
+    status: Schema.String,
+    transition: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly documentVersionId: string
+    readonly status: string
+    readonly transition: string
+  }) {
+    super({
+      ...args,
+      message: `Document version ${args.documentVersionId} cannot transition from ${args.status} using ${args.transition}.`,
+    })
+  }
+}
+
 export class DocumentsParseResultError extends Schema.TaggedErrorClass<DocumentsParseResultError>()(
   "DocumentsParseResultError",
   {
@@ -134,3 +155,4 @@ export type DocumentsServiceError =
   | DocumentsParserError
   | DocumentsRepositoryError
   | DocumentsStorageObjectError
+  | DocumentsVersionStateError

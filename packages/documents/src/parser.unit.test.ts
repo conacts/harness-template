@@ -186,6 +186,48 @@ describe("document parsers", () => {
       assert.strictEqual(new Set(auditEvents.map((event) => event.id)).size, 2)
     })
   )
+
+  it.effect("rejects oversized AI extraction input before provider execution", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository()
+      const auditService = createAuditService({
+        createId: createParserAuditIdFactory(),
+        getRepository: () => auditRepository,
+        now: () => documentsTestDate,
+      })
+      const aiRepository = createMemoryAiGenerationRepository()
+      const ai = createAiService({
+        createGenerationId: () => "aigen_oversized_input_1",
+        audit: auditService,
+        getRepository: () => aiRepository,
+        now: () => documentsTestDate,
+        provider: createFakeAiProvider({
+          text: () => {
+            throw new Error("Provider should not be called for oversized source text.")
+          },
+        }),
+      })
+      const parser = createAiExtractionDocumentParser({
+        ai,
+        maxSourceCharacters: 10,
+        organizationId: "org_1",
+      })
+      const error = yield* Effect.flip(
+        parser.parseEffect({
+          contentText: "12345678901",
+        })
+      )
+      const auditEvents = yield* auditService.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.instanceOf(error, DocumentsParseResultError)
+      assert.strictEqual(error.field, "contentText")
+      assert.deepStrictEqual(aiRepository.listGenerations(), [])
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
 })
 
 function createParserAuditIdFactory(): () => string {

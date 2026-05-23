@@ -236,4 +236,76 @@ describe("Drizzle documents repository", () => {
 
     expect(versions.map((record) => record.versionNumber).sort()).toEqual([1, 2, 3, 4, 5])
   })
+
+  it("guards parse-run updates with the expected current status", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const primaryOrganization = buildOrganization({
+      id: `org_documents_guard_${runId}`,
+      slug: `documents-guard-${runId}`,
+    })
+
+    createdOrganizationIds.push(primaryOrganization.id)
+
+    await dbClient.db.insert(organization).values(primaryOrganization)
+
+    const document = await Effect.runPromise(
+      repository.createDocumentEffect(
+        buildCreateDocumentRecordInput({
+          id: `doc_guard_${runId}`,
+          organizationId: primaryOrganization.id,
+          title: "Guarded Parse Run Policy",
+        })
+      )
+    )
+
+    createdDocumentIds.push(document.id)
+
+    const version = await Effect.runPromise(
+      repository.createDocumentVersionEffect(
+        buildCreateDocumentVersionRecordInput({
+          documentId: document.id,
+          id: `docver_guard_${runId}`,
+          organizationId: primaryOrganization.id,
+          versionNumber: 1,
+        })
+      )
+    )
+    const parseRun = await Effect.runPromise(
+      repository.createDocumentParseRunEffect(
+        buildCreateDocumentParseRunRecordInput({
+          documentId: document.id,
+          documentVersionId: version.id,
+          id: `docparse_guard_${runId}`,
+          organizationId: primaryOrganization.id,
+          status: "running",
+        })
+      )
+    )
+    const completed = await Effect.runPromise(
+      repository.updateDocumentParseRunEffect({
+        expectedStatus: "running",
+        organizationId: primaryOrganization.id,
+        parseRunId: parseRun.id,
+        values: {
+          completedAt: new Date("2026-05-20T00:00:00.000Z"),
+          status: "completed",
+        },
+      })
+    )
+    const rejected = await Effect.runPromise(
+      repository.updateDocumentParseRunEffect({
+        expectedStatus: "running",
+        organizationId: primaryOrganization.id,
+        parseRunId: parseRun.id,
+        values: {
+          errorMessage: "Parser failed.",
+          failedAt: new Date("2026-05-20T00:00:00.000Z"),
+          status: "failed",
+        },
+      })
+    )
+
+    expect(completed?.status).toBe("completed")
+    expect(rejected).toBeNull()
+  })
 })

@@ -192,4 +192,47 @@ describe("memory documents repository", () => {
       assert.strictEqual(secondVersion.versionNumber, 2)
     })
   )
+
+  it.effect("guards parse-run updates with the expected current status", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const document = yield* repository.createDocumentEffect(buildCreateDocumentRecordInput())
+      const version = yield* repository.createDocumentVersionEffect(
+        buildCreateDocumentVersionRecordInput({
+          documentId: document.id,
+          organizationId: document.organizationId,
+        })
+      )
+      const parseRun = yield* repository.createDocumentParseRunEffect(
+        buildCreateDocumentParseRunRecordInput({
+          documentId: document.id,
+          documentVersionId: version.id,
+          organizationId: document.organizationId,
+          status: "running",
+        })
+      )
+      const completed = yield* repository.updateDocumentParseRunEffect({
+        expectedStatus: "running",
+        organizationId: document.organizationId,
+        parseRunId: parseRun.id,
+        values: {
+          completedAt: documentsTestDate,
+          status: "completed",
+        },
+      })
+      const rejected = yield* repository.updateDocumentParseRunEffect({
+        expectedStatus: "running",
+        organizationId: document.organizationId,
+        parseRunId: parseRun.id,
+        values: {
+          errorMessage: "Parser failed.",
+          failedAt: documentsTestDate,
+          status: "failed",
+        },
+      })
+
+      assert.strictEqual(completed?.status, "completed")
+      assert.strictEqual(rejected, null)
+    })
+  )
 })

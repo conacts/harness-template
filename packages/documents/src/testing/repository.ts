@@ -176,6 +176,10 @@ export function createMemoryDocumentsRepository(
           return null
         }
 
+        if (input.expectedStatus && existing.status !== input.expectedStatus) {
+          return null
+        }
+
         const record = updateDocumentParseRunRecord(existing, input)
 
         parseRuns.set(record.id, record)

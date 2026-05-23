@@ -32,6 +32,8 @@ export function toDocumentsApiError(error: DocumentsApiServiceError): ApiError {
       return new ApiError(400, "DOCUMENT_PARSE_RESULT_INVALID", error.message)
     case "DocumentsParseRunStateError":
       return new ApiError(409, "DOCUMENT_PARSE_RUN_STATE", error.message)
+    case "DocumentsVersionStateError":
+      return new ApiError(409, "DOCUMENT_VERSION_STATE", error.message)
     case "DocumentsRepositoryError":
       return new ApiError(500, "DOCUMENT_REPOSITORY_FAILED", error.message)
     case "DocumentsStorageObjectError":

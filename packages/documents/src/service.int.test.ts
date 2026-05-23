@@ -499,6 +499,83 @@ describe("documents service transaction integration", () => {
     expect(persistedParseRun?.errorMessage).toBeNull()
     expect(failedAuditEvents).toEqual([])
   })
+
+  it("allows only one terminal parse-run transition to commit", async () => {
+    const organizationRecord = await createTestOrganization("terminal_guard")
+    const service = createDocumentsService()
+    const version = await createDocumentVersionFixture({
+      label: "terminal_guard",
+      organizationId: organizationRecord.id,
+      service,
+    })
+    const parseRun = await Effect.runPromise(
+      service.startParseRunEffect({
+        context: {
+          requestId: "request_documents_parse_start_terminal_guard",
+        },
+        documentVersionId: version.id,
+        organizationId: organizationRecord.id,
+        parserType: "plain_text",
+      })
+    )
+
+    const results = await Promise.allSettled([
+      Effect.runPromise(
+        service.completeParseRunEffect({
+          chunks: [
+            {
+              contentText: "Only one terminal transition should win.",
+            },
+          ],
+          context: {
+            requestId: "request_documents_parse_complete_terminal_guard",
+          },
+          organizationId: organizationRecord.id,
+          parseRunId: parseRun.id,
+        })
+      ),
+      Effect.runPromise(
+        service.failParseRunEffect({
+          context: {
+            requestId: "request_documents_parse_fail_terminal_guard",
+          },
+          errorMessage: "Competing parser failure.",
+          organizationId: organizationRecord.id,
+          parseRunId: parseRun.id,
+        })
+      ),
+    ])
+    const resultStatuses = results.map((result) => result.status)
+    const persistedParseRun = await getParseRun(parseRun.id, organizationRecord.id)
+    const chunks = await listChunks(parseRun.id, organizationRecord.id)
+    const completedAuditEvents = await listParseAuditEvents({
+      action: documentAuditActions.parseCompleted,
+      organizationId: organizationRecord.id,
+      parseRunId: parseRun.id,
+    })
+    const failedAuditEvents = await listParseAuditEvents({
+      action: documentAuditActions.parseFailed,
+      organizationId: organizationRecord.id,
+      parseRunId: parseRun.id,
+    })
+
+    expect(resultStatuses.filter((status) => status === "fulfilled")).toHaveLength(1)
+    expect(resultStatuses.filter((status) => status === "rejected")).toHaveLength(1)
+    expect(
+      [completedAuditEvents.length, failedAuditEvents.length].sort((left, right) => left - right)
+    ).toEqual([0, 1])
+
+    if (persistedParseRun?.status === "completed") {
+      expect(chunks).toHaveLength(1)
+      expect(completedAuditEvents).toHaveLength(1)
+      expect(failedAuditEvents).toHaveLength(0)
+    } else {
+      expect(persistedParseRun?.status).toBe("failed")
+      expect(chunks).toHaveLength(0)
+      expect(completedAuditEvents).toHaveLength(0)
+      expect(failedAuditEvents).toHaveLength(1)
+    }
+  })
 })
 
 async function createTestOrganization(label: string) {

@@ -28,13 +28,18 @@ import {
   DocumentsParseRunStateError,
   DocumentsParserError,
   DocumentsStorageObjectError,
+  DocumentsVersionStateError,
 } from "./errors.js"
 import {
   aiExtractionParserType,
   createAiExtractionDocumentParser,
 } from "./parsers/ai-extraction.js"
 import { createDocumentsService } from "./service.js"
-import { createMemoryDocumentsRepository, documentsTestDate } from "./testing/index.js"
+import {
+  buildCreateDocumentVersionRecordInput,
+  createMemoryDocumentsRepository,
+  documentsTestDate,
+} from "./testing/index.js"
 
 describe("createDocumentsService", () => {
   it.effect("returns a health result for the package", () =>
@@ -505,6 +510,46 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("rejects parse-run starts for non-available document versions", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsService({
+        audit: audit.service,
+        getRepository: () => repository,
+      })
+
+      for (const status of ["pending", "failed", "deleted"] as const) {
+        const version = yield* repository.createDocumentVersionEffect(
+          buildCreateDocumentVersionRecordInput({
+            documentId: "doc_1",
+            id: `docver_${status}`,
+            organizationId: "org_1",
+            status,
+          })
+        )
+        const error = yield* Effect.flip(
+          service.startParseRunEffect({
+            documentVersionId: version.id,
+            organizationId: version.organizationId,
+            parserType: "plain_text",
+          })
+        )
+
+        assert.instanceOf(error, DocumentsVersionStateError)
+        assert.strictEqual(error.documentVersionId, version.id)
+        assert.strictEqual(error.status, status)
+      }
+
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(events, [])
+    })
+  )
+
   it.effect("starts and completes parse runs with durable chunks", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()
@@ -836,7 +881,14 @@ describe("createDocumentsService", () => {
         type: "api_key",
       } satisfies AuditActor
       const audit = createTestAuditHarness()
-      const aiRepository = createMemoryAiGenerationRepository()
+      const aiRepository = createMemoryAiGenerationRepository({
+        workspaceLinks: [
+          {
+            id: "workspace_1",
+            organizationId: "org_1",
+          },
+        ],
+      })
       const documentsRepository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({

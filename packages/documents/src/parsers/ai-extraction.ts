@@ -11,11 +11,13 @@ import { validateDocumentParseResultEffect } from "../parser.js"
 export const aiExtractionParserType = "ai_extraction"
 export const aiExtractionPromptId = "documents.ai_extraction"
 export const aiExtractionPromptVersion = "1"
+export const defaultAiExtractionMaxSourceCharacters = 100_000
 
 export type CreateAiExtractionDocumentParserOptions = {
   readonly actor?: AuditActor
   readonly ai?: AiService
   readonly context?: AuditContext
+  readonly maxSourceCharacters?: number
   readonly modelProfile?: string
   readonly organizationId: string
   readonly parserType?: string
@@ -33,6 +35,7 @@ export function createAiExtractionDocumentParser(
     parseEffect: Effect.fn("documents.parsers.aiExtraction.parse")(function* (input) {
       const sourceText = yield* normalizeAiParserSourceEffect({
         contentText: input.contentText,
+        maxSourceCharacters: options.maxSourceCharacters ?? defaultAiExtractionMaxSourceCharacters,
         parserType,
       })
       const generation = yield* ai
@@ -108,12 +111,26 @@ function createAiExtractionParseResult(
 }
 
 const normalizeAiParserSourceEffect = Effect.fn("documents.parsers.aiExtraction.normalizeSource")(
-  function* (input: { readonly contentText: string; readonly parserType: string }) {
+  function* (input: {
+    readonly contentText: string
+    readonly maxSourceCharacters: number
+    readonly parserType: string
+  }) {
     if (!input.contentText.trim()) {
       return yield* Effect.fail(
         new DocumentsParseResultError({
           field: "contentText",
           message: "AI extraction parser requires non-empty source text.",
+          parserType: input.parserType,
+        })
+      )
+    }
+
+    if (input.contentText.length > input.maxSourceCharacters) {
+      return yield* Effect.fail(
+        new DocumentsParseResultError({
+          field: "contentText",
+          message: `AI extraction parser source text exceeds the ${input.maxSourceCharacters} character limit. Use a chunked extraction path for larger inputs.`,
           parserType: input.parserType,
         })
       )

@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
-import { DocumentsParseRunStateError } from "../errors.js"
-import type { DocumentParseRunRecord } from "../repository.js"
+import { DocumentsParseRunStateError, DocumentsVersionStateError } from "../errors.js"
+import type { DocumentParseRunRecord, DocumentVersionRecord } from "../repository.js"
 
 export const assertParseRunCanTransitionEffect = Effect.fn(
   "documents.service.assertParseRunTransition"
@@ -11,6 +11,20 @@ export const assertParseRunCanTransitionEffect = Effect.fn(
       new DocumentsParseRunStateError({
         parseRunId: parseRun.id,
         status: parseRun.status,
+        transition,
+      })
+    )
+  }
+})
+
+export const assertDocumentVersionAvailableEffect = Effect.fn(
+  "documents.service.assertDocumentVersionAvailable"
+)(function* (version: DocumentVersionRecord, transition: string) {
+  if (version.status !== "available") {
+    return yield* Effect.fail(
+      new DocumentsVersionStateError({
+        documentVersionId: version.id,
+        status: version.status,
         transition,
       })
     )

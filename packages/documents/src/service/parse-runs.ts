@@ -8,19 +8,22 @@ import {
 import {
   DocumentsInputError,
   DocumentsNotFoundError,
+  DocumentsParseRunStateError,
   type DocumentsServiceError,
 } from "../errors.js"
 import { createPlainTextDocumentParser, plainTextParserType } from "../parsers/plain-text.js"
 import type {
   CreateDocumentChunkRecordInput,
   CreateDocumentSourceSpanRecordInput,
+  DocumentParseRunRecord,
   DocumentVersionRecord,
   DocumentChunkRecord,
   DocumentSourceSpanRecord,
+  DocumentsRepository,
 } from "../repository.js"
 import type { DocumentsServiceDependencies } from "./dependencies.js"
 import { getDocumentParseRunRecordEffect, getDocumentVersionRecordEffect } from "./lookups.js"
-import { assertParseRunCanTransitionEffect } from "./state.js"
+import { assertDocumentVersionAvailableEffect, assertParseRunCanTransitionEffect } from "./state.js"
 import { readOrganizationStorageObjectTextEffect } from "./storage.js"
 import type {
   CompleteParseRunInput,
@@ -64,6 +67,7 @@ export function createParseRunOperations(
       documentVersionId,
       organizationId,
     })
+    yield* assertDocumentVersionAvailableEffect(version, "startParseRun")
     const createdAt = dependencies.now()
     const parseRunId = yield* normalizeRequiredTextEffect("id", dependencies.createParseRunId())
 
@@ -115,6 +119,7 @@ export function createParseRunOperations(
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const failed = yield* repository.updateDocumentParseRunEffect({
+          expectedStatus: "running",
           organizationId,
           parseRunId,
           values: {
@@ -124,23 +129,20 @@ export function createParseRunOperations(
             updatedAt: failedAt,
           },
         })
-
-        if (!failed) {
-          return yield* Effect.fail(
-            new DocumentsNotFoundError({
-              resourceId: parseRunId,
-              resourceType: "document_parse_run",
-            })
-          )
-        }
+        const terminalParseRun = yield* requireGuardedParseRunUpdateEffect(repository, {
+          organizationId,
+          parseRun: failed,
+          parseRunId,
+          transition: "failParseRun",
+        })
 
         yield* recordDocumentParseFailedAuditEffect(auditService, {
           actor: input.actor,
           context: input.context,
-          parseRun: failed,
+          parseRun: terminalParseRun,
         })
 
-        return failed
+        return terminalParseRun
       })
     )
   })
@@ -202,6 +204,7 @@ export function createParseRunOperations(
 
         const completedAt = dependencies.now()
         const completed = yield* repository.updateDocumentParseRunEffect({
+          expectedStatus: "running",
           organizationId,
           parseRunId,
           values: {
@@ -213,26 +216,23 @@ export function createParseRunOperations(
             updatedAt: completedAt,
           },
         })
-
-        if (!completed) {
-          return yield* Effect.fail(
-            new DocumentsNotFoundError({
-              resourceId: parseRunId,
-              resourceType: "document_parse_run",
-            })
-          )
-        }
+        const terminalParseRun = yield* requireGuardedParseRunUpdateEffect(repository, {
+          organizationId,
+          parseRun: completed,
+          parseRunId,
+          transition: "completeParseRun",
+        })
 
         yield* recordDocumentParseCompletedAuditEffect(auditService, {
           actor: input.actor,
           context: input.context,
-          parseRun: completed,
+          parseRun: terminalParseRun,
           sourceSpanCount: sourceSpanRecords.length,
         })
 
         return {
           chunks: chunkRecords,
-          parseRun: completed,
+          parseRun: terminalParseRun,
           sourceSpans: sourceSpanRecords,
         } satisfies CompleteParseRunResult
       })
@@ -347,6 +347,44 @@ const getUploadedTextStorageObjectIdEffect = Effect.fn(
   }
 
   return version.storageObjectId
+})
+
+const requireGuardedParseRunUpdateEffect = Effect.fn(
+  "documents.service.requireGuardedParseRunUpdate"
+)(function* (
+  repository: DocumentsRepository,
+  input: {
+    readonly organizationId: string
+    readonly parseRun: DocumentParseRunRecord | null
+    readonly parseRunId: string
+    readonly transition: string
+  }
+) {
+  if (input.parseRun) {
+    return input.parseRun
+  }
+
+  const current = yield* repository.getDocumentParseRunEffect({
+    organizationId: input.organizationId,
+    parseRunId: input.parseRunId,
+  })
+
+  if (!current) {
+    return yield* Effect.fail(
+      new DocumentsNotFoundError({
+        resourceId: input.parseRunId,
+        resourceType: "document_parse_run",
+      })
+    )
+  }
+
+  return yield* Effect.fail(
+    new DocumentsParseRunStateError({
+      parseRunId: current.id,
+      status: current.status,
+      transition: input.transition,
+    })
+  )
 })
 
 function isPlainTextContentType(contentType: string): boolean {
