@@ -113,48 +113,52 @@ export function createEvidenceClaimOperations(
 
   const updateClaimSupportStatusEffect = Effect.fn("evidence.service.updateSupportStatus")(
     function* (input: UpdateEvidenceClaimSupportStatusInput) {
-      const repository = yield* dependencies.resolveRepositoryEffect()
-      const claim = yield* getEvidenceClaimRecordEffect(repository, {
-        evidenceClaimId: input.evidenceClaimId,
-        organizationId: input.organizationId,
-      })
       const normalized = yield* normalizeUpdateSupportStatusInputEffect({
         input,
         now: dependencies.now,
       })
 
-      if (!hasMeaningfulSupportUpdate(claim, normalized)) {
-        return yield* Effect.fail(
-          new EvidenceClaimUnchangedError({
+      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const claim = yield* getEvidenceClaimRecordEffect(repository, {
+            evidenceClaimId: input.evidenceClaimId,
+            organizationId: input.organizationId,
+          })
+
+          if (!hasMeaningfulSupportUpdate(claim, normalized)) {
+            return yield* Effect.fail(
+              new EvidenceClaimUnchangedError({
+                evidenceClaimId: claim.id,
+              })
+            )
+          }
+
+          const updated = yield* repository.updateEvidenceClaimSupportStatusEffect({
             evidenceClaimId: claim.id,
+            organizationId: claim.organizationId,
+            values: normalized,
           })
-        )
-      }
 
-      const updated = yield* repository.updateEvidenceClaimSupportStatusEffect({
-        evidenceClaimId: claim.id,
-        organizationId: claim.organizationId,
-        values: normalized,
-      })
+          if (!updated) {
+            return yield* Effect.fail(
+              new EvidenceNotFoundError({
+                resourceId: claim.id,
+                resourceType: "evidence_claim",
+              })
+            )
+          }
 
-      if (!updated) {
-        return yield* Effect.fail(
-          new EvidenceNotFoundError({
-            resourceId: claim.id,
-            resourceType: "evidence_claim",
+          yield* recordEvidenceSupportStatusUpdatedAuditEffect(auditService, {
+            actor: input.actor,
+            claim: updated,
+            context: input.context,
+            previousConfidenceScore: claim.confidenceScore,
+            previousSupportStatus: claim.supportStatus,
           })
-        )
-      }
 
-      yield* recordEvidenceSupportStatusUpdatedAuditEffect(dependencies.auditService, {
-        actor: input.actor,
-        claim: updated,
-        context: input.context,
-        previousConfidenceScore: claim.confidenceScore,
-        previousSupportStatus: claim.supportStatus,
-      })
-
-      return updated
+          return updated
+        })
+      )
     }
   )
 
