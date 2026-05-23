@@ -12,7 +12,7 @@ import {
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { exportAuditActions } from "./audit/index.js"
-import { ExportAuditRecordError } from "./errors.js"
+import { ExportAuditRecordError, ExportInputError } from "./errors.js"
 import { createExportsService } from "./service.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -217,6 +217,75 @@ describe("Exports service transactions", () => {
     expect(rows[0]?.storageObjectId).toBeNull()
     expect(rows[0]?.completedAt).toBeNull()
   })
+
+  it("rejects completion with storage objects from another organization", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const otherOrganization = buildOrganization({
+      id: `org_exports_service_storage_${runId}_other`,
+      slug: `exports-service-storage-${runId}-other`,
+    })
+    createdOrganizationIds.push(otherOrganization.id)
+
+    await dbClient.db.insert(organization).values(otherOrganization)
+
+    const otherStorageObjectId = await createExportStorageObject({
+      id: `obj_exports_service_storage_${runId}_other`,
+      organizationId: otherOrganization.id,
+      runId,
+    })
+    const exportArtifactId = `export_artifact_service_storage_${runId}`
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    createdExportArtifactIds.push(exportArtifactId)
+
+    await Effect.runPromise(
+      service.createExportEffect({
+        format: "markdown",
+        organizationId: setup.organizationId,
+        sourceResource: {
+          id: "claim_service_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+        workspaceId: setup.workspaceId,
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.completeExportEffect({
+          byteSize: 1024,
+          checksumSha256: "sha256:service-export",
+          exportArtifactId,
+          organizationId: setup.organizationId,
+          storageObjectId: otherStorageObjectId,
+        })
+      )
+    )
+    const rows = await dbClient.db
+      .select()
+      .from(exportArtifact)
+      .where(eq(exportArtifact.id, exportArtifactId))
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.completed,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(error).toBeInstanceOf(ExportInputError)
+    if (!(error instanceof ExportInputError)) {
+      throw new Error("Expected storage ownership failure to be an input error.")
+    }
+
+    expect(error.field).toBe("storageObjectId")
+    expect(rows[0]?.status).toBe("pending")
+    expect(rows[0]?.storageObjectId).toBeNull()
+    expect(auditRows).toHaveLength(0)
+  })
 })
 
 async function createExportTestScope(
@@ -245,6 +314,7 @@ async function createExportTestScope(
 }
 
 async function createExportStorageObject(input: {
+  readonly id?: string
   readonly organizationId: string
   readonly runId: string
 }): Promise<string> {
@@ -252,7 +322,7 @@ async function createExportStorageObject(input: {
     availableAt: new Date("2026-01-01T00:01:00.000Z"),
     checksumSha256: "sha256:service-export",
     contentType: "text/markdown",
-    id: `obj_exports_service_${input.runId}`,
+    id: input.id ?? `obj_exports_service_${input.runId}`,
     organizationId: input.organizationId,
     ownerId: input.organizationId,
     ownerType: "organization",

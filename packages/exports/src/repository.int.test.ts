@@ -218,6 +218,105 @@ describe("Drizzle exports repository", () => {
 
     expect(getErrorMessage(error)).toContain("export_artifact_format_check")
   })
+
+  it("keeps lifecycle transitions pending-only and tenant-scoped", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const primaryOrganization = buildOrganization({
+      id: `org_exports_transition_${runId}_primary`,
+      slug: `exports-transition-${runId}-primary`,
+    })
+    const otherOrganization = buildOrganization({
+      id: `org_exports_transition_${runId}_other`,
+      slug: `exports-transition-${runId}-other`,
+    })
+    const primaryStorageObject = buildStorageObject({
+      availableAt: new Date("2026-01-01T00:01:00.000Z"),
+      checksumSha256: "sha256:primary-export",
+      contentType: "text/markdown",
+      id: `obj_exports_transition_${runId}_primary`,
+      organizationId: primaryOrganization.id,
+      ownerId: primaryOrganization.id,
+      ownerType: "organization",
+      purpose: "export",
+      status: "available",
+    })
+    const otherStorageObject = buildStorageObject({
+      availableAt: new Date("2026-01-01T00:01:00.000Z"),
+      checksumSha256: "sha256:other-export",
+      contentType: "text/markdown",
+      id: `obj_exports_transition_${runId}_other`,
+      organizationId: otherOrganization.id,
+      ownerId: otherOrganization.id,
+      ownerType: "organization",
+      purpose: "export",
+      status: "available",
+    })
+    const exportInput = createExportArtifactInput(primaryOrganization.id, {
+      id: `export_artifact_transition_${runId}`,
+    })
+
+    createdExportArtifactIds.push(exportInput.id)
+    createdOrganizationIds.push(primaryOrganization.id, otherOrganization.id)
+    createdStorageObjectIds.push(primaryStorageObject.id, otherStorageObject.id)
+
+    await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
+    await dbClient.db.insert(storageObject).values([primaryStorageObject, otherStorageObject])
+    await Effect.runPromise(repository.createExportArtifactEffect(exportInput))
+
+    const crossOrgCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:other-export",
+        completedAt: new Date("2026-01-01T00:02:00.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: otherStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:00.000Z"),
+      })
+    )
+    const pendingAfterCrossOrgStorage = await Effect.runPromise(
+      repository.getExportArtifactEffect({
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+
+    const completed = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:primary-export",
+        completedAt: new Date("2026-01-01T00:03:00.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: primaryStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:03:00.000Z"),
+      })
+    )
+    const rejectedTerminalFail = await Effect.runPromise(
+      repository.failExportArtifactEffect({
+        errorMessage: "Renderer failed after completion.",
+        exportArtifactId: exportInput.id,
+        failedAt: new Date("2026-01-01T00:04:00.000Z"),
+        organizationId: primaryOrganization.id,
+        updatedAt: new Date("2026-01-01T00:04:00.000Z"),
+      })
+    )
+    const completedAfterRejectedFail = await Effect.runPromise(
+      repository.getExportArtifactEffect({
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+
+    expect(crossOrgCompletion).toBeNull()
+    expect(pendingAfterCrossOrgStorage?.status).toBe("pending")
+    expect(pendingAfterCrossOrgStorage?.storageObjectId).toBeNull()
+    expect(completed?.status).toBe("completed")
+    expect(completed?.storageObjectId).toBe(primaryStorageObject.id)
+    expect(rejectedTerminalFail).toBeNull()
+    expect(completedAfterRejectedFail?.status).toBe("completed")
+    expect(completedAfterRejectedFail?.storageObjectId).toBe(primaryStorageObject.id)
+  })
 })
 
 function createExportArtifactInput(

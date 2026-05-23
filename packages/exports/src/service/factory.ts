@@ -7,7 +7,12 @@ import {
   recordExportCreatedAuditEffect,
   recordExportFailedAuditEffect,
 } from "../audit/index.js"
-import { ExportNotFoundError, ExportStorageError, type ExportsServiceError } from "../errors.js"
+import {
+  ExportInputError,
+  ExportNotFoundError,
+  ExportStorageError,
+  type ExportsServiceError,
+} from "../errors.js"
 import type { RenderedExport } from "../renderers/index.js"
 import { getExportArtifactMimeType } from "../exports.js"
 import { createCheckHealthEffect, createExportsServiceDependencies } from "./dependencies.js"
@@ -136,7 +141,23 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
 
         if (!exportArtifact) {
-          return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
+          const current = yield* getExportArtifactRecordEffect(repository, {
+            exportArtifactId,
+            organizationId,
+          })
+
+          yield* requireExportArtifactStatusEffect(current, {
+            expected: "pending",
+            transition: "complete",
+          })
+
+          return yield* Effect.fail(
+            new ExportInputError({
+              field: "storageObjectId",
+              message:
+                "Exports storageObjectId must reference a storage object owned by the export organization.",
+            })
+          )
         }
 
         yield* recordExportCompletedAuditEffect(auditService, {
@@ -185,6 +206,16 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
 
         if (!exportArtifact) {
+          const current = yield* getExportArtifactRecordEffect(repository, {
+            exportArtifactId,
+            organizationId,
+          })
+
+          yield* requireExportArtifactStatusEffect(current, {
+            expected: "pending",
+            transition: "fail",
+          })
+
           return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
         }
 

@@ -1,7 +1,7 @@
-import { and, desc, eq, isNull, type SQL } from "drizzle-orm"
+import { and, desc, eq, exists, isNull, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { exportArtifact } from "@repo/db/schema"
+import { exportArtifact, storageObject } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { ExportRepositoryError } from "../errors.js"
@@ -56,7 +56,19 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
           .where(
             and(
               eq(exportArtifact.id, input.exportArtifactId),
-              eq(exportArtifact.organizationId, input.organizationId)
+              eq(exportArtifact.organizationId, input.organizationId),
+              eq(exportArtifact.status, "pending"),
+              exists(
+                database
+                  .select({ id: storageObject.id })
+                  .from(storageObject)
+                  .where(
+                    and(
+                      eq(storageObject.id, input.storageObjectId),
+                      eq(storageObject.organizationId, input.organizationId)
+                    )
+                  )
+              )
             )
           )
           .returning(),
@@ -89,7 +101,8 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
           .where(
             and(
               eq(exportArtifact.id, input.exportArtifactId),
-              eq(exportArtifact.organizationId, input.organizationId)
+              eq(exportArtifact.organizationId, input.organizationId),
+              eq(exportArtifact.status, "pending")
             )
           )
           .returning(),

@@ -66,7 +66,11 @@ export function createMemoryExportsRepository(
         try: () => {
           const existing = records.get(input.exportArtifactId)
 
-          if (!existing || existing.organizationId !== input.organizationId) {
+          if (
+            !existing ||
+            existing.organizationId !== input.organizationId ||
+            existing.status !== "pending"
+          ) {
             return null
           }
 
@@ -98,7 +102,11 @@ export function createMemoryExportsRepository(
         try: () => {
           const existing = records.get(input.exportArtifactId)
 
-          if (!existing || existing.organizationId !== input.organizationId) {
+          if (
+            !existing ||
+            existing.organizationId !== input.organizationId ||
+            existing.status !== "pending"
+          ) {
             return null
           }
 
