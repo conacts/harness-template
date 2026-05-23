@@ -76,6 +76,11 @@ and ledger writes follow the owning transition and do not decide ownership.
 Use `docs/harness/transactional-lifecycle-process.md` before applying this
 structure to another package.
 
+`pnpm architecture:check` flags package audit writes that do not use
+`runLifecycleTransactionEffect`. Use
+`architecture-allow required-audit-outside-transaction` only for a deliberately
+documented fail-loud/non-atomic lifecycle where rollback is not required.
+
 The reference implementation is evidence support-status updates:
 
 ```text
@@ -165,6 +170,9 @@ Domain-specific code can replace the starter service, but keep the same package
 shape unless there is a documented reason to diverge. Generated packages
 intentionally do not include `src/audit/` or `src/queues/`; add those folders
 only when the package owns real audit or queue behavior.
+Generated durable packages include a blank transaction matrix and checklist in
+their README. Fill that matrix before adding `src/service/transactions/`, and
+keep non-atomic lifecycle decisions documented there.
 
 Provider shell packages are intentionally plain. If a new package only owns env
 validation, constants, templates, SDK client factories, or direct SDK

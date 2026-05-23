@@ -134,9 +134,10 @@ sequenceDiagram
   Service-->>Service: "return original parser failure"
 ```
 
-## Current Transaction Boundary
+## Transaction Boundary
 
-Domain writes and audit writes are fail-loud but not currently wrapped in one
-database transaction. A required audit failure fails the service call, but a
-previous document row may already exist. This is acceptable for the current
-template slice; see `packages/documents/TODO.md` before changing this behavior.
+Document lifecycle writes and required audit writes are transactional on the
+default DB-backed path. Document creation, version creation, parse-run start,
+parse completion, and parse failure commit or roll back with their matching
+audit event. Storage reads, parser execution, AI extraction, queue publishing,
+workflow starts, and provider calls stay outside the transaction boundary.

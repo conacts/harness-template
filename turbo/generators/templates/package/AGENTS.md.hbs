@@ -25,6 +25,9 @@ consumer are clear.
 - Do not put transaction runners in repositories.
 - Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
   in database transactions.
+{{#if isDurablePrimitive}}
+- Fill the README transaction matrix before adding transaction runners.
+{{/if}}
 - What is the first end-to-end proof path?
 - Which repo docs must be updated in the same change?
 

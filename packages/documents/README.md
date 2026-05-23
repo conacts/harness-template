@@ -55,8 +55,21 @@ Lifecycle methods emit audit events through `@repo/audit`. Inject `audit` in
 tests or specialized runtimes; the default service uses the standard audit
 package wiring.
 
-Audit is fail-loud but not currently transactional with document writes. See
-`TODO.md` before changing that boundary.
+On the default DB-backed path, required lifecycle audit writes are
+transactional with the owning document state transition.
+
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create document | `createDocumentEffect` | transactional | `document`, `audit_event` | none |
+| Create non-upload version | `createDocumentVersionEffect` | transactional | `document_version`, `audit_event` | none |
+| Create upload-backed version | `createUploadDocumentVersionEffect` | external validation + transactional commit | `document_version`, `audit_event` | storage object lookup before transaction |
+| Start parse run | `startParseRunEffect` | transactional | `document_parse_run`, `audit_event` | none |
+| Complete parse run | `completeParseRunEffect` | transactional | `document_parse_run`, `document_chunk`, `document_source_span`, `audit_event` | storage read, parser execution, and AI extraction before transaction |
+| Fail parse run | `failParseRunEffect` | transactional | `document_parse_run`, `audit_event` | none |
+| Parse uploaded text | `parseUploadedTextDocumentVersionEffect` | external work + transactional phases | delegates to parse-run transitions | storage read and parser execution outside transaction |
+| Get/list documents | `getDocumentEffect`, `getDocumentVersionEffect`, `listDocumentsEffect`, `listDocumentChunksEffect` | read-only | none | none |
 
 Document-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic

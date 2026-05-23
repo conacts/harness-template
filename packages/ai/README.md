@@ -51,6 +51,18 @@ wrong.
 
 Live or recorded model operations should never bypass the operation ledger.
 
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Start text generation | `generateTextEffect` | transactional start phase | `ai_generation`, `audit_event` | none before commit |
+| Complete text generation | `generateTextEffect` | external work + transactional completion | `ai_generation`, `audit_event` | provider call and output normalization before completion transaction |
+| Fail text generation | `generateTextEffect` | external work + transactional failure | `ai_generation`, `audit_event` | provider/validation failure captured before failure transaction |
+| Start object generation | `generateObjectEffect` | transactional start phase | `ai_generation`, `audit_event` | none before commit |
+| Complete object generation | `generateObjectEffect` | external work + transactional completion | `ai_generation`, `audit_event` | provider call and schema validation before completion transaction |
+| Fail object generation | `generateObjectEffect` | external work + transactional failure | `ai_generation`, `audit_event` | provider/validation failure captured before failure transaction |
+| Runtime/config health | `checkHealthEffect`, `getRuntimeConfigEffect` | read-only | none | env/config reads only |
+
 ## Audit Events
 
 Generation lifecycle events are required audit events:

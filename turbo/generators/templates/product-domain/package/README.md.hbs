@@ -78,6 +78,19 @@ When {{ titleName }} becomes durable, add DB-level testing builders/factories in
 `packages/db/src/testing`, cleanup support in `packages/db/src/testing/cleanup.ts`,
 and a DB-backed `src/repository.int.test.ts`.
 
+## Transaction Matrix
+
+Fill this in before making any {{ titleName }} lifecycle transition durable
+enough to require all-or-nothing audit. Keep each row focused on one
+authoritative product state transition.
+
+| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| --- | --- | --- | --- | --- | --- |
+| TODO | TODO | TODO | TODO | TODO | TODO |
+
+Mode values: `transactional`, `fail-loud/non-atomic`, `external-work-only`, or
+`read-only`.
+
 ## Transaction Checklist
 
 Before adding a transaction, answer:
@@ -87,6 +100,8 @@ Before adding a transaction, answer:
 - Can every write inside the transaction be a local database write?
 - Will provider, queue, workflow, email, storage, Stripe, and AI calls stay
   outside the transaction?
+- If the transition remains fail-loud/non-atomic, is the reason documented in
+  the matrix?
 
 If the answer is yes, add `service/transactions/` beside the owning service
 logic. Repositories should accept transaction-capable executors, but they should

@@ -113,6 +113,23 @@ loops, model calls, tool execution, chat message commits, storage operations,
 queue publishing, and provider SDK calls must finish before or after a short
 ledger transaction.
 
+## Transaction Matrix
+
+| Transition | Service Method | Mode | Atomic Writes | External Work |
+|---|---|---|---|---|
+| Create profile | `createAgentProfileEffect` | transactional | `agent_profile`, `audit_event` | none |
+| Start run | `startAgentRunEffect` | transactional | `agent_run`, `agent_permission_snapshot`, `audit_event` | none |
+| Record step | `recordAgentStepEffect` | transactional | `agent_run_step`, `audit_event` | model/tool work before step commit |
+| Record tool invocation | `recordAgentToolInvocationEffect` | transactional | `agent_tool_invocation`, `audit_event` | product tool execution before result commit |
+| Request tool approval | `requestAgentToolApprovalEffect` | transactional | `agent_tool_invocation`, `agent_approval_request`, `audit_event` | AI SDK approval interruption before commit |
+| Request approval | `requestAgentApprovalEffect` | transactional | `agent_approval_request`, `audit_event` | none |
+| Resolve approval | `resolveAgentApprovalEffect` | transactional | `agent_approval_request`, `audit_event` | human decision before resolution commit |
+| Record artifact | `recordAgentArtifactEffect` | transactional | `agent_artifact`, `audit_event` | storage/provider work before artifact commit |
+| Complete run | `completeAgentRunEffect` | transactional | `agent_run`, `audit_event` | agent loop before terminal commit |
+| Fail run | `failAgentRunEffect` | transactional | `agent_run`, `audit_event` | failure captured before terminal commit |
+| Cancel run | `cancelAgentRunEffect` | transactional | `agent_run`, `audit_event` | cancellation request before terminal commit |
+| Read runs | `getAgentRunEffect`, `listAgentRunsEffect` | read-only | none | none |
+
 ## Runtime Direction
 
 The durable ledger belongs here. The model/tool loop is exposed through the

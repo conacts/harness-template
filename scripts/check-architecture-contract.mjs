@@ -81,8 +81,19 @@ function isPackageServiceTransactionPath(relativePath) {
   )
 }
 
+function isPackageSourcePath(relativePath) {
+  return /^packages\/[^/]+\/src\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
+}
+
 function isDbTransactionPath(relativePath) {
   return /^packages\/db\/src\/transaction\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
+}
+
+function isPackageAuditImplementationPath(relativePath) {
+  return (
+    /^packages\/audit\/src\//.test(relativePath) ||
+    /^packages\/[^/]+\/src\/audit\//.test(relativePath)
+  )
 }
 
 function isRepositoryPath(relativePath) {
@@ -95,6 +106,21 @@ function hasTransactionRunnerImport(sourceText) {
   }
 
   return /\brunDatabaseTransaction(?:Effect|WithEffect)\b/.test(sourceText)
+}
+
+function hasRequiredAuditWrite(sourceText) {
+  return (
+    /\brecord[A-Za-z0-9]+AuditEffect\s*\(/.test(sourceText) ||
+    /\.recordAuditEventEffect\s*\(/.test(sourceText)
+  )
+}
+
+function usesLifecycleTransactionRunner(sourceText) {
+  return /\brunLifecycleTransactionEffect\b/.test(sourceText)
+}
+
+function hasRequiredAuditOutsideTransactionException(sourceText) {
+  return /architecture-allow\s+required-audit-outside-transaction\b/.test(sourceText)
 }
 
 function checkCapabilityFolders() {
@@ -169,6 +195,49 @@ function checkTransactionBoundaries() {
   return failures
 }
 
+function checkRequiredAuditWritesUseTransactions() {
+  const failures = []
+
+  for (const absolutePath of walkFiles(root)) {
+    const relativePath = relative(absolutePath)
+
+    if (!isPackageSourcePath(relativePath)) {
+      continue
+    }
+
+    if (isTestSource(relativePath)) {
+      continue
+    }
+
+    if (
+      isPackageAuditImplementationPath(relativePath) ||
+      isPackageServiceTransactionPath(relativePath)
+    ) {
+      continue
+    }
+
+    const sourceText = readText(absolutePath)
+
+    if (!hasRequiredAuditWrite(sourceText)) {
+      continue
+    }
+
+    if (usesLifecycleTransactionRunner(sourceText)) {
+      continue
+    }
+
+    if (hasRequiredAuditOutsideTransactionException(sourceText)) {
+      continue
+    }
+
+    failures.push(
+      `${relativePath} records package audit outside a lifecycle transaction runner. Required audit writes should happen inside runLifecycleTransactionEffect, or the file must document a deliberate fail-loud/non-atomic exception with architecture-allow required-audit-outside-transaction.`
+    )
+  }
+
+  return failures
+}
+
 function checkNoPackageImportsApps() {
   const failures = []
   const importPattern =
@@ -226,6 +295,7 @@ function checkRawEnvironmentReads() {
 const failures = [
   ...checkCapabilityFolders(),
   ...checkTransactionBoundaries(),
+  ...checkRequiredAuditWritesUseTransactions(),
   ...checkNoPackageImportsApps(),
   ...checkRawEnvironmentReads(),
 ]
