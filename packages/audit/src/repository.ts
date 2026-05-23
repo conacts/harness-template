@@ -1,15 +1,15 @@
 import { and, desc, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
 import { auditEvent } from "@repo/db/schema"
+import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { AuditRepositoryError } from "./errors.js"
 import type { AuditActorType, AuditOutcome, AuditResource } from "./events.js"
 import type { AuditMetadata } from "./metadata.js"
 
 export type AuditEventRecord = InferSelectModel<typeof auditEvent>
-type AuditDatabase = typeof databaseClient
+type AuditDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select">
 
 export type CreateAuditEventRecordInput = {
   readonly action: string

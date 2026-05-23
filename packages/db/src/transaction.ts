@@ -12,6 +12,10 @@ export type DatabaseTransactionExecutor<TDatabase> =
 
 export type DefaultDatabaseExecutor = typeof databaseClient
 export type DefaultDatabaseTransaction = DatabaseTransactionExecutor<DefaultDatabaseExecutor>
+export type DatabaseRepositoryExecutor = Pick<
+  DefaultDatabaseExecutor,
+  "delete" | "insert" | "select" | "update"
+>
 
 export function runDatabaseTransactionEffect<A, E, R>(
   run: (transaction: DefaultDatabaseTransaction) => Effect.Effect<A, E, R>
