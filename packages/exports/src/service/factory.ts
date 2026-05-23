@@ -422,7 +422,7 @@ const classifyMissingCompleteTransitionEffect = Effect.fn(
     new ExportInputError({
       field: "storageObjectId",
       message:
-        "Exports storageObjectId must reference a storage object owned by the export organization.",
+        "Exports storageObjectId must reference an available export storage object owned by the export organization with matching byte size and checksum.",
     })
   )
 })

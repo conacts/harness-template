@@ -97,6 +97,36 @@ describe("export routes", () => {
     expect(service.createExportEffect).toHaveBeenCalledWith(validActor, request)
   })
 
+  it("rejects JSON export creation without an input payload", async () => {
+    const service = createExportsServiceStub()
+    const app = createTestExportsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        format: "json",
+        organizationId: "org_123",
+        sourceResource: {
+          id: "eclaim_123",
+          type: "evidence_claim",
+        },
+        title: "Evidence Packet",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toMatchObject({
+      code: "VALIDATION_FAILED",
+    })
+    expect(response.status).toBe(400)
+    expect(service.createExportEffect).not.toHaveBeenCalled()
+  })
+
   it("lists and reads export artifacts through the service", async () => {
     const service = createExportsServiceStub()
     const app = createTestExportsApp({

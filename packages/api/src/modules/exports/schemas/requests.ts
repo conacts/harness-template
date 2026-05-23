@@ -33,11 +33,16 @@ const markdownExportInputSchema = z
   })
   .openapi("MarkdownExportInput")
 
-const createJsonExportRequestSchema = exportBaseRequestSchema.extend({
-  format: z.literal("json").openapi({
-    example: "json",
-  }),
-  input: z.unknown().openapi({
+const jsonExportInputSchema = z
+  .union([
+    z.null(),
+    z.boolean(),
+    z.number().finite(),
+    z.string(),
+    z.array(z.unknown()),
+    z.record(z.string(), z.unknown()),
+  ])
+  .openapi("JsonExportInput", {
     example: {
       claims: [
         {
@@ -46,7 +51,13 @@ const createJsonExportRequestSchema = exportBaseRequestSchema.extend({
         },
       ],
     },
+  })
+
+const createJsonExportRequestSchema = exportBaseRequestSchema.extend({
+  format: z.literal("json").openapi({
+    example: "json",
   }),
+  input: jsonExportInputSchema,
 })
 
 const createMarkdownExportRequestSchema = exportBaseRequestSchema.extend({

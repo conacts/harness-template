@@ -83,7 +83,11 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
                   .where(
                     and(
                       eq(storageObject.id, input.storageObjectId),
-                      eq(storageObject.organizationId, input.organizationId)
+                      eq(storageObject.organizationId, input.organizationId),
+                      eq(storageObject.status, "available"),
+                      eq(storageObject.purpose, "export"),
+                      eq(storageObject.byteSize, input.byteSize),
+                      eq(storageObject.checksumSha256, input.checksumSha256)
                     )
                   )
               )

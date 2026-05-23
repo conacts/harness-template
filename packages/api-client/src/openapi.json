@@ -1629,18 +1629,10 @@
                 "example": "json"
               },
               "input": {
-                "nullable": true,
-                "example": {
-                  "claims": [
-                    {
-                      "id": "eclaim_123",
-                      "supportStatus": "supported"
-                    }
-                  ]
-                }
+                "$ref": "#/components/schemas/JsonExportInput"
               }
             },
-            "required": ["organizationId", "sourceResource", "title", "format"]
+            "required": ["organizationId", "sourceResource", "title", "format", "input"]
           },
           {
             "type": "object",
@@ -1697,6 +1689,42 @@
             "required": ["organizationId", "sourceResource", "title", "format", "input"]
           }
         ]
+      },
+      "JsonExportInput": {
+        "anyOf": [
+          {
+            "nullable": true
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "nullable": true
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          }
+        ],
+        "example": {
+          "claims": [
+            {
+              "id": "eclaim_123",
+              "supportStatus": "supported"
+            }
+          ]
+        }
       },
       "MarkdownExportInput": {
         "type": "object",

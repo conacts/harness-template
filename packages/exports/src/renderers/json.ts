@@ -59,13 +59,13 @@ const normalizeJsonExportValueEffect: (
   }
 
   if (isPlainRecord(value)) {
-    const normalized: Record<string, JsonExportValue> = {}
+    const entries: Array<readonly [string, JsonExportValue]> = []
 
     for (const [key, item] of Object.entries(value)) {
-      normalized[key] = yield* normalizeJsonExportValueEffect(item, `${path}.${key}`)
+      entries.push([key, yield* normalizeJsonExportValueEffect(item, `${path}.${key}`)])
     }
 
-    return normalized
+    return Object.fromEntries(entries)
   }
 
   return yield* failJsonRenderEffect({
@@ -80,15 +80,15 @@ function sortJsonExportValue(value: JsonExportValue): JsonExportValue {
   }
 
   if (isJsonExportObject(value)) {
-    const sorted: Record<string, JsonExportValue> = {}
+    const sortedEntries: Array<readonly [string, JsonExportValue]> = []
 
     for (const [key, item] of Object.entries(value).sort(([left], [right]) =>
       left.localeCompare(right)
     )) {
-      sorted[key] = sortJsonExportValue(item)
+      sortedEntries.push([key, sortJsonExportValue(item)])
     }
 
-    return sorted
+    return Object.fromEntries(sortedEntries)
   }
 
   return value

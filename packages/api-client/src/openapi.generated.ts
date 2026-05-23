@@ -1653,17 +1653,7 @@ export interface components {
            * @enum {string}
            */
           format: "json"
-          /**
-           * @example {
-           *       "claims": [
-           *         {
-           *           "id": "eclaim_123",
-           *           "supportStatus": "supported"
-           *         }
-           *       ]
-           *     }
-           */
-          input?: unknown
+          input: components["schemas"]["JsonExportInput"]
         }
       | {
           /** @example user_123 */
@@ -1691,6 +1681,25 @@ export interface components {
            */
           format: "markdown"
           input: components["schemas"]["MarkdownExportInput"]
+        }
+    /**
+     * @example {
+     *       "claims": [
+     *         {
+     *           "id": "eclaim_123",
+     *           "supportStatus": "supported"
+     *         }
+     *       ]
+     *     }
+     */
+    JsonExportInput:
+      | unknown
+      | boolean
+      | number
+      | string
+      | unknown[]
+      | {
+          [key: string]: unknown
         }
     MarkdownExportInput: {
       /**

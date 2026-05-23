@@ -286,6 +286,27 @@ describe("Drizzle exports repository", () => {
       purpose: "export",
       status: "available",
     })
+    const pendingStorageObject = buildStorageObject({
+      checksumSha256: "sha256:primary-export",
+      contentType: "text/markdown",
+      id: `obj_exports_transition_${runId}_pending`,
+      organizationId: primaryOrganization.id,
+      ownerId: primaryOrganization.id,
+      ownerType: "organization",
+      purpose: "export",
+      status: "pending",
+    })
+    const documentStorageObject = buildStorageObject({
+      availableAt: new Date("2026-01-01T00:01:00.000Z"),
+      checksumSha256: "sha256:primary-export",
+      contentType: "text/markdown",
+      id: `obj_exports_transition_${runId}_document`,
+      organizationId: primaryOrganization.id,
+      ownerId: primaryOrganization.id,
+      ownerType: "organization",
+      purpose: "document",
+      status: "available",
+    })
     const otherStorageObject = buildStorageObject({
       availableAt: new Date("2026-01-01T00:01:00.000Z"),
       checksumSha256: "sha256:other-export",
@@ -303,10 +324,22 @@ describe("Drizzle exports repository", () => {
 
     createdExportArtifactIds.push(exportInput.id)
     createdOrganizationIds.push(primaryOrganization.id, otherOrganization.id)
-    createdStorageObjectIds.push(primaryStorageObject.id, otherStorageObject.id)
+    createdStorageObjectIds.push(
+      primaryStorageObject.id,
+      pendingStorageObject.id,
+      documentStorageObject.id,
+      otherStorageObject.id
+    )
 
     await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
-    await dbClient.db.insert(storageObject).values([primaryStorageObject, otherStorageObject])
+    await dbClient.db
+      .insert(storageObject)
+      .values([
+        primaryStorageObject,
+        pendingStorageObject,
+        documentStorageObject,
+        otherStorageObject,
+      ])
     await Effect.runPromise(repository.createExportArtifactEffect(exportInput))
 
     const crossOrgCompletion = await Effect.runPromise(
@@ -318,6 +351,39 @@ describe("Drizzle exports repository", () => {
         organizationId: primaryOrganization.id,
         storageObjectId: otherStorageObject.id,
         updatedAt: new Date("2026-01-01T00:02:00.000Z"),
+      })
+    )
+    const pendingStorageCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:primary-export",
+        completedAt: new Date("2026-01-01T00:02:30.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: pendingStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:30.000Z"),
+      })
+    )
+    const documentStorageCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:primary-export",
+        completedAt: new Date("2026-01-01T00:02:45.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: documentStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:45.000Z"),
+      })
+    )
+    const checksumMismatchCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:mismatch",
+        completedAt: new Date("2026-01-01T00:02:50.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: primaryStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:50.000Z"),
       })
     )
     const pendingAfterCrossOrgStorage = await Effect.runPromise(
@@ -355,6 +421,9 @@ describe("Drizzle exports repository", () => {
     )
 
     expect(crossOrgCompletion).toBeNull()
+    expect(pendingStorageCompletion).toBeNull()
+    expect(documentStorageCompletion).toBeNull()
+    expect(checksumMismatchCompletion).toBeNull()
     expect(pendingAfterCrossOrgStorage?.status).toBe("pending")
     expect(pendingAfterCrossOrgStorage?.storageObjectId).toBeNull()
     expect(completed?.status).toBe("completed")

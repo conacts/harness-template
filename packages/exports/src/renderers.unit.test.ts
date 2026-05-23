@@ -27,6 +27,24 @@ describe("export renderers", () => {
     })
   )
 
+  it.effect("preserves JSON keys that overlap with object prototype properties", () =>
+    Effect.gen(function* () {
+      const renderer = createJsonExportRenderer()
+      const rendered = yield* renderer.renderEffect(
+        parseJsonFixture('{"constructor":{"name":"safe"},"__proto__":{"polluted":true},"a":1}')
+      )
+
+      assert.deepStrictEqual(rendered, {
+        body: '{\n  "__proto__": {\n    "polluted": true\n  },\n  "a": 1,\n  "constructor": {\n    "name": "safe"\n  }\n}\n',
+        byteSize: 99,
+        checksumSha256: "ba924959dd1c9b1164893667c025208b186a13923438db057576aca51344109b",
+        fileExtension: "json",
+        format: "json",
+        mimeType: "application/json",
+      })
+    })
+  )
+
   it.effect("rejects non JSON-compatible values", () =>
     Effect.gen(function* () {
       const renderer = createJsonExportRenderer()
@@ -76,3 +94,7 @@ describe("export renderers", () => {
     })
   )
 })
+
+function parseJsonFixture(value: string): unknown {
+  return JSON.parse(value)
+}
