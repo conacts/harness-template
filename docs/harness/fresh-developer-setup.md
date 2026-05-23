@@ -225,16 +225,24 @@ pnpm openapi:check
 pnpm workspace:check
 ```
 
-Run the full confidence path before larger handoffs:
+Run the practical pull-request gate before normal handoffs:
+
+```bash
+pnpm ci:pr
+```
+
+Add targeted DB or e2e checks when the change touches persistence, migrations,
+running API behavior, or cross-package journeys. Run the heavier confidence path
+before broad or high-risk handoffs:
 
 ```bash
 pnpm verify
 ```
 
-`pnpm ready` remains an alias for `pnpm verify`. `pnpm test` runs unit and
-integration tests. `pnpm test:e2e` is explicit because e2e tests may start or
-reuse live local services. Use `pnpm verify:full` when a handoff should include
-API e2e coverage.
+`pnpm ready` remains an alias for the heavier `pnpm verify` gate. `pnpm test`
+runs unit and integration tests. `pnpm test:e2e` is explicit because e2e tests
+may start or reuse live local services. Use `pnpm verify:full` when a handoff
+should include API e2e coverage.
 
 Reference:
 

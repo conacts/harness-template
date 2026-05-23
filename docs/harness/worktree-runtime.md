@@ -54,7 +54,8 @@ and resource derivation continue to come from the path or explicit
   `.evlog/logs`.
 - `pnpm start`: build, then start the API and web app on deterministic direct
   ports without d3k, portless, or Studio.
-- `pnpm verify`: run database setup plus the default verification path.
+- `pnpm ci:pr`: run the practical default local and pull-request gate.
+- `pnpm verify`: run database setup plus the heavier local handoff path.
 - `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 `pnpm runtime:setup` and `pnpm runtime:doctor` are explicit harness-owned
@@ -64,7 +65,7 @@ commands. Agent-facing docs should prefer `pnpm runtime:setup` and
 `pnpm doctor`, because `pnpm doctor` is pnpm's own diagnostic command and does
 not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
 needs raw JSON without pnpm script headers.
-`pnpm ready` remains an alias for `pnpm verify`.
+`pnpm ready` remains an alias for the heavier `pnpm verify` gate.
 
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.

@@ -74,9 +74,11 @@ ignored and should not be committed.
 The tracked GitHub Actions workflow runs `pnpm ci:pr` on pushes to `main` and
 pull requests. This is the fast PR gate: workspace/docs/generator/architecture
 contracts, action manifest validation, OpenAPI drift, and unit tests. Vercel
-builds the deployable apps separately, while `pnpm verify` remains the fuller
-local handoff gate for database setup, build, typecheck, lint, and standard
-tests. Do not add CI-only database setup that bypasses the harness contract.
+builds the deployable apps separately. Local handoffs should use `pnpm ci:pr`
+plus targeted DB/e2e checks by default, while `pnpm verify` remains the heavier
+gate for database setup, build, typecheck, lint, and standard tests when broad
+coverage is needed. Do not add CI-only database setup that bypasses the harness
+contract.
 
 ## Local Links
 

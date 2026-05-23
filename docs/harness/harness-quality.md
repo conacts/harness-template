@@ -18,13 +18,15 @@ pnpm install
 cp .env.example .env.local
 pnpm runtime:setup
 pnpm db:setup
-pnpm verify
+pnpm ci:pr
 pnpm dev
 ```
 
-`pnpm verify` is the default handoff gate. `pnpm dev` is the normal local
-runtime gate. If either path fails on a correctly prepared machine, the harness
-is not healthy.
+`pnpm ci:pr` is the default local and pull-request handoff gate. Pair it with
+targeted DB or e2e checks for persistence and running API changes. `pnpm verify`
+is the heavier DB/build/typecheck handoff gate, and `pnpm dev` is the normal
+local runtime gate. If these paths fail on a correctly prepared machine, the
+harness is not healthy.
 
 The acceptance path must not require production credentials. Local work uses
 Vercel Development env, local Postgres, worktree-derived runtime files, and
@@ -241,8 +243,9 @@ Expected:
 
 - CI installs from the lockfile;
 - CI runs `pnpm ci:pr` as the fast pull-request gate;
-- `pnpm verify` remains the fuller local handoff gate for DB setup, build,
-  lint, typecheck, and standard tests;
+- local handoffs use `pnpm ci:pr` plus targeted DB/e2e checks by default;
+- `pnpm verify` remains the heavier local handoff gate for DB setup, build,
+  lint, typecheck, and standard tests when broad coverage is needed;
 - CI has no hidden production-only secrets;
 - local failures reproduce CI failures.
 

@@ -17,15 +17,20 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
-Use `pnpm ci:pr` for the fast pull-request confidence path. It checks the
-workspace, documentation, generator snapshots, architecture contract, action
-manifest, OpenAPI drift, and unit tests without starting local database
-services or building every app.
+Use `pnpm ci:pr` as the practical default local and pull-request confidence
+path. It checks the workspace, documentation, generator snapshots, architecture
+contract, action manifest, OpenAPI drift, and unit tests without starting local
+database services or building every app.
 
-Use `pnpm verify` for the default full local handoff confidence path. It checks the
-workspace script contract, provisions the current worktree database through
-`pnpm db:setup`, checks OpenAPI drift, then runs format, lint, typecheck,
-build, and standard tests.
+Pair `pnpm ci:pr` with targeted DB or e2e checks when the change touches
+persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
+package-scoped commands such as `pnpm --filter @repo/documents test:int` or
+`pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
+
+Use `pnpm verify` as the heavier local handoff gate, not the default PR check.
+It checks the workspace script contract, provisions the current worktree
+database through `pnpm db:setup`, checks OpenAPI drift, then runs format, lint,
+typecheck, build, and standard tests.
 
 Use watch mode during local development:
 

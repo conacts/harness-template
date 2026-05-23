@@ -108,9 +108,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Treat `Dockerfile.agent` as a machine-baseline specification for disposable
   agent shells. Do not turn it into the application runtime or make Docker a
   required local workflow without updating `docs/harness/machine-requirements.md`.
-- Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm verify` as the
-  canonical first-checkout and handoff commands. Use `pnpm runtime:setup`
-  directly because `pnpm setup` is pnpm's own setup command.
+- Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm ci:pr` as the
+  canonical first-checkout and PR handoff commands. Use `pnpm verify` as the
+  heavier DB/build/typecheck handoff gate when a change needs that coverage.
+  Run `pnpm runtime:setup` directly because `pnpm setup` is pnpm's own setup
+  command.
 - Keep `.codex/config.toml` tracked, secret-free, and disabled by default for
   optional provider MCP servers. Keep `.codex/.env.local` ignored. Run
   `pnpm codex:setup` in each worktree that needs repo-scoped MCP environment

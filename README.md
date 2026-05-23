@@ -158,10 +158,13 @@ The target local lifecycle is:
    an interrupted dev session.
 7. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
    migration, portless, app, and browser-readiness checks.
-8. `pnpm ci:pr`: run the fast pull-request contract used by GitHub Actions.
-9. `pnpm verify`: compose workspace contract checks, database setup, and the
-   default verification path.
-10. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
+8. `pnpm ci:pr`: run the practical default pull-request gate used by GitHub
+   Actions.
+9. Targeted DB or e2e checks: run package-specific `test:int`, `test:e2e`, or
+   journey checks when the change touches persistence or running API flows.
+10. `pnpm verify`: run the heavier DB/build/typecheck handoff gate when a change
+    needs broad local coverage.
+11. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
 
