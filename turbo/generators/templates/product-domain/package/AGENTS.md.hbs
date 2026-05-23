@@ -10,6 +10,13 @@ Package status: `app-owned domain`.
 - Which behavior belongs in this package versus `packages/api/src/modules/{{ name }}`?
 - Does this domain need audit, queues, storage, workflows, documents, AI, tools,
   evidence, or exports?
+- What is the one product state transition this domain makes authoritative?
+- Does that transition need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the service logic that owns that
+  transition.
+- Do not put transaction runners in repositories.
+- Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
+  in database transactions.
 - What is the first end-to-end proof path?
 - Which docs must be updated in the same change?
 
@@ -35,3 +42,6 @@ Package status: `app-owned domain`.
 - Do not add a DB-backed repository without DB schema, cleanup helpers,
   `packages/db/src/testing` builders/factories, and repository integration
   tests.
+- Do not put transaction runner code in repository modules.
+- Do not hold a database transaction open while calling providers, queues,
+  workflows, email, storage, Stripe, or AI.

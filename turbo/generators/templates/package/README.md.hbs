@@ -58,6 +58,13 @@ product-specific behavior unless this package is explicitly the reusable owner.
 - Is this provider plumbing, a durable primitive, a product domain, or a
   transport adapter?
 - Does this package need audit, queues, storage, workflows, documents, or AI?
+- What is the one product state transition this package makes authoritative?
+- Does that transition need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the service logic that owns that
+  transition.
+- Do not put transaction runners in repositories.
+- Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
+  in database transactions.
 - What is the first end-to-end proof path?
 - Which docs must be updated in the same change?
 

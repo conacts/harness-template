@@ -36,6 +36,9 @@ opinionated starter slice that teaches the repo standard:
 - audit, tools, queues, and workflows are explicit capability folders, not
   hidden side effects;
 - database work is deliberate and reviewed instead of guessed by a generator.
+- transaction work is explicit: generated docs should ask for the single
+  product state transition, whether all-or-nothing audit is required, and where
+  the transaction runner belongs before code is written.
 
 The generator should not invent business rules, table designs, permissions, or
 provider behavior.
@@ -154,6 +157,24 @@ flowchart TD
 The generated service can be a starter lifecycle such as `create<Domain>Record`
 or `record<Domain>Event`. The name is less important than the shape: package
 service first, API adapter second, journey proof third.
+
+## Transaction Rails
+
+Generated packages should not include transaction code by default. They should
+include checklist rails that ask:
+
+- What is the one product state transition?
+- Does it need all-or-nothing audit?
+- If yes, add `service/transactions/` beside the service logic that owns that
+  transition.
+- Do not put transaction runners in repositories.
+- Do not wrap providers, queues, workflows, email, storage, Stripe, or AI calls
+  in database transactions.
+
+When a domain becomes DB-backed, its Drizzle repository should accept
+transaction-capable executors and include a guard test proving it can be
+constructed inside `runDatabaseTransactionEffect`. Repository modules still stay
+boring and must not own transaction runners.
 
 ## Capabilities
 

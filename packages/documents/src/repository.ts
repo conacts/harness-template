@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
 import {
   document,
   documentChunk,
@@ -9,6 +8,7 @@ import {
   documentSourceSpan,
   documentVersion,
 } from "@repo/db/schema"
+import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { DocumentsRepositoryError } from "./errors.js"
 import type {
@@ -25,7 +25,7 @@ export type DocumentParseRunRecord = InferSelectModel<typeof documentParseRun>
 export type DocumentChunkRecord = InferSelectModel<typeof documentChunk>
 export type DocumentSourceSpanRecord = InferSelectModel<typeof documentSourceSpan>
 
-type DocumentsDatabase = typeof databaseClient
+type DocumentsDatabase = DatabaseRepositoryExecutor | DefaultDatabaseExecutor
 
 export type CreateDocumentRecordInput = {
   readonly createdAt?: Date
@@ -279,44 +279,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
   const createNextDocumentVersionEffect = Effect.fn("documents.repository.createNextVersion")(
     function* (input: CreateNextDocumentVersionRecordInput) {
       const rows = yield* Effect.tryPromise({
-        try: () =>
-          database.transaction(async (tx) => {
-            const documentRows = await tx
-              .select({ id: document.id })
-              .from(document)
-              .where(
-                and(
-                  eq(document.id, input.documentId),
-                  eq(document.organizationId, input.organizationId)
-                )
-              )
-              .limit(1)
-              .for("update")
-
-            if (!documentRows[0]) {
-              return []
-            }
-
-            const latestVersionRows = await tx
-              .select({ versionNumber: documentVersion.versionNumber })
-              .from(documentVersion)
-              .where(
-                and(
-                  eq(documentVersion.documentId, input.documentId),
-                  eq(documentVersion.organizationId, input.organizationId)
-                )
-              )
-              .orderBy(desc(documentVersion.versionNumber))
-              .limit(1)
-
-            return tx
-              .insert(documentVersion)
-              .values({
-                ...input,
-                versionNumber: getNextDocumentVersionNumber(latestVersionRows[0]?.versionNumber),
-              })
-              .returning()
-          }),
+        try: () => createNextDocumentVersionRows(database, input),
         catch: (cause) =>
           new DocumentsRepositoryError({
             cause,
@@ -547,6 +510,57 @@ export const createDefaultDocumentsRepositoryEffect = Effect.fn(
 
 function getNextDocumentVersionNumber(latestVersionNumber: number | undefined): number {
   return (latestVersionNumber ?? 0) + 1
+}
+
+function createNextDocumentVersionRows(
+  database: DocumentsDatabase,
+  input: CreateNextDocumentVersionRecordInput
+): Promise<DocumentVersionRecord[]> {
+  if ("transaction" in database) {
+    return database.transaction((transaction) =>
+      createNextDocumentVersionRowsWithExecutor(transaction, input)
+    )
+  }
+
+  return createNextDocumentVersionRowsWithExecutor(database, input)
+}
+
+async function createNextDocumentVersionRowsWithExecutor(
+  database: DatabaseRepositoryExecutor,
+  input: CreateNextDocumentVersionRecordInput
+): Promise<DocumentVersionRecord[]> {
+  const documentRows = await database
+    .select({ id: document.id })
+    .from(document)
+    .where(
+      and(eq(document.id, input.documentId), eq(document.organizationId, input.organizationId))
+    )
+    .limit(1)
+    .for("update")
+
+  if (!documentRows[0]) {
+    return []
+  }
+
+  const latestVersionRows = await database
+    .select({ versionNumber: documentVersion.versionNumber })
+    .from(documentVersion)
+    .where(
+      and(
+        eq(documentVersion.documentId, input.documentId),
+        eq(documentVersion.organizationId, input.organizationId)
+      )
+    )
+    .orderBy(desc(documentVersion.versionNumber))
+    .limit(1)
+
+  return database
+    .insert(documentVersion)
+    .values({
+      ...input,
+      versionNumber: getNextDocumentVersionNumber(latestVersionRows[0]?.versionNumber),
+    })
+    .returning()
 }
 
 function createDocumentChunkConditions(input: ListDocumentChunkRecordsInput) {
