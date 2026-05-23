@@ -147,6 +147,10 @@
     "packages/actions": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
+    },
+    "packages/exports": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "project": ["src/**/*.ts"]
     }
   }
 }

@@ -1,0 +1,231 @@
+import { assert, describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+
+import { exportAuditActions } from "./audit/index.js"
+import { ExportInvalidStateError, ExportNotFoundError } from "./errors.js"
+import { createExportsService } from "./service.js"
+import { createMemoryExportsRepository } from "./repository.js"
+
+describe("createExportsService", () => {
+  it.effect("returns a health result for the package", () =>
+    Effect.gen(function* () {
+      const service = createExportsService()
+      const result = yield* service.checkHealthEffect()
+
+      assert.deepStrictEqual(result, {
+        ok: true,
+        packageName: "@repo/exports",
+      })
+    })
+  )
+
+  it.effect("creates, gets, and lists pending export artifacts", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+      })
+      const created = yield* service.createExportEffect({
+        createdByUserId: "user_1",
+        format: "markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+      const found = yield* service.getExportEffect({
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+      })
+      const records = yield* service.listExportsEffect({ organizationId: "org_1" })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.created,
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(created.id, "export_artifact_1")
+      assert.strictEqual(created.status, "pending")
+      assert.strictEqual(created.fileName, "evidence-packet.md")
+      assert.strictEqual(created.mimeType, "text/markdown")
+      assert.strictEqual(created.organizationId, "org_1")
+      assert.strictEqual(created.sourceResourceId, "claim_1")
+      assert.strictEqual(created.sourceResourceType, "evidence.claim")
+      assert.deepStrictEqual(found, created)
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["export_artifact_1"]
+      )
+      assert.strictEqual(auditEvents[0]?.resourceId, "export_artifact_1")
+    })
+  )
+
+  it.effect("completes pending export artifacts with required audit", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+      })
+      const created = yield* service.createExportEffect({
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+      const completed = yield* service.completeExportEffect({
+        byteSize: 256,
+        checksumSha256: "sha256:export",
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+        storageObjectId: "obj_export_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.completed,
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(completed.status, "completed")
+      assert.strictEqual(completed.storageObjectId, "obj_export_1")
+      assert.strictEqual(completed.byteSize, 256)
+      assert.strictEqual(completed.checksumSha256, "sha256:export")
+      assert.strictEqual(auditEvents[0]?.resourceId, "export_artifact_1")
+      assert.strictEqual(auditEvents[0]?.targetId, "obj_export_1")
+    })
+  )
+
+  it.effect("fails pending export artifacts with required audit", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+      })
+      const created = yield* service.createExportEffect({
+        format: "markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+      const failed = yield* service.failExportEffect({
+        errorCode: "render_failed",
+        errorMessage: "Renderer returned invalid markdown.",
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.failed,
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(failed.status, "failed")
+      assert.strictEqual(failed.errorCode, "render_failed")
+      assert.strictEqual(failed.errorMessage, "Renderer returned invalid markdown.")
+      assert.strictEqual(auditEvents[0]?.resourceId, "export_artifact_1")
+      assert.strictEqual(auditEvents[0]?.outcome, "failure")
+    })
+  )
+
+  it.effect("rejects terminal export artifact transitions", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+      })
+      const created = yield* service.createExportEffect({
+        format: "markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+
+      yield* service.failExportEffect({
+        errorMessage: "Renderer failed.",
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+      })
+
+      const error = yield* Effect.flip(
+        service.completeExportEffect({
+          byteSize: 1,
+          checksumSha256: "sha256:export",
+          exportArtifactId: created.id,
+          organizationId: "org_1",
+          storageObjectId: "obj_export_1",
+        })
+      )
+
+      expect(error).toBeInstanceOf(ExportInvalidStateError)
+    })
+  )
+
+  it.effect("scopes export reads by organization", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: () => "export_artifact_1",
+        getRepository: () => repository,
+      })
+
+      yield* service.createExportEffect({
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+
+      const error = yield* Effect.flip(
+        service.getExportEffect({
+          exportArtifactId: "export_artifact_1",
+          organizationId: "org_other",
+        })
+      )
+
+      expect(error).toBeInstanceOf(ExportNotFoundError)
+    })
+  )
+})
+
+function createTestAuditService() {
+  const repository = createMemoryAuditEventRepository()
+
+  return createAuditService({
+    createId: createIdSequence(["audit_1", "audit_2", "audit_3", "audit_4"]),
+    getRepository: () => repository,
+  })
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  let index = 0
+
+  return () => values[index++] ?? "id_overflow"
+}

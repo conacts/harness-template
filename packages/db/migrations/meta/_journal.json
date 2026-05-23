@@ -29,6 +29,13 @@
       "when": 1779497626983,
       "tag": "0003_graceful_giant_man",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1779568424988,
+      "tag": "0004_good_titanium_man",
+      "breakpoints": true
     }
   ]
 }

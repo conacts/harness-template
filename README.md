@@ -36,6 +36,8 @@ debug in parallel without sharing mutable application state.
 - `packages/email`: React Email templates and Resend client helpers.
 - `packages/evidence`: durable claim, citation, support-status, and source
   bundle records for evidence-backed outputs.
+- `packages/exports`: export artifact lifecycle records for stored,
+  auditable JSON and Markdown customer-facing deliverables.
 - `packages/feature-flags`: Vercel Flags definitions, access helpers, and
   toolbar wiring.
 - `packages/harness`: single home for harness runtime logic and CLI commands.
