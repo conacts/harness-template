@@ -35,7 +35,7 @@ export type ApiKeyManager = {
     userId?: string
   }) => Promise<ManagedApiKeyList>
   revokeApiKey: (input: {
-    configId?: string
+    configId: string
     keyId: string
     userId: string
   }) => Promise<ManagedApiKey>

@@ -82,7 +82,7 @@ export function registerApiKeyCommands(context: CommandRegistrationContext): voi
   apiKeys
     .command("revoke")
     .description("Disable a Better Auth API key without deleting its record.")
-    .option("--config-id <id>", "Better Auth API key config id.")
+    .requiredOption("--config-id <id>", "Better Auth API key config id.")
     .requiredOption("--key-id <id>", "API key id to revoke.")
     .requiredOption("--user-id <id>", "User authorized to revoke the API key.")
     .action(async (options: ApiKeyRevokeCommandOptions) => {

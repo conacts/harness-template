@@ -32,7 +32,7 @@ export type ApiKeyListOptions = CommandOptions & {
 }
 
 export type ApiKeyRevokeOptions = CommandOptions & {
-  configId?: string
+  configId: string
   keyId: string
   userId: string
 }

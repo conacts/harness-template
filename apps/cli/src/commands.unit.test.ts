@@ -143,6 +143,7 @@ describe("CLI command handlers", () => {
   it("revokes API keys through the injected auth manager", async () => {
     const result = await runApiKeyRevoke({
       apiKeyManager: createApiKeyManagerFixture(),
+      configId: "org_test",
       keyId: "key_123",
       userId: "user_123",
     })

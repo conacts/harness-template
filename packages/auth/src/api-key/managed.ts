@@ -76,7 +76,7 @@ export type ManagedApiKeyList = {
 }
 
 export type RevokeManagedApiKeyInput = {
-  configId?: string
+  configId: string
   keyId: string
   userId: string
 }
@@ -118,7 +118,7 @@ export type ManagedApiKeyAuthApi = {
   }) => Promise<BetterAuthApiKey>
   readonly updateApiKey: (input: {
     readonly body: {
-      readonly configId?: ApiKeyConfigId
+      readonly configId: ApiKeyConfigId
       readonly enabled: boolean
       readonly keyId: string
       readonly userId: string
@@ -204,7 +204,7 @@ export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")
   input: RevokeManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
 ) {
-  const configId = yield* parseOptionalApiKeyConfigIdEffect(input.configId)
+  const configId = yield* parseRequiredApiKeyConfigIdEffect(input.configId)
   const authApi = yield* resolveManagedApiKeyAuthApiEffect(options.authApi)
   const updated = yield* Effect.tryPromise({
     try: () =>
@@ -253,12 +253,12 @@ const resolveManagedApiKeyDatabaseEffect = Effect.fn("auth.managedApiKeys.resolv
 )
 
 const parseRequiredApiKeyConfigIdEffect = Effect.fn("auth.managedApiKeys.parseRequiredConfigId")(
-  function* (configId: string) {
-    if (isApiKeyConfigId(configId)) {
+  function* (configId: string | undefined) {
+    if (configId && isApiKeyConfigId(configId)) {
       return configId
     }
 
-    return yield* Effect.fail(createUnknownApiKeyConfigError(configId))
+    return yield* Effect.fail(createUnknownApiKeyConfigError(configId ?? "<missing>"))
   }
 )
 
