@@ -9,6 +9,8 @@ describe("audit metadata", () => {
     assert.strictEqual(isSensitiveAuditMetadataKey("authorization"), true)
     assert.strictEqual(isSensitiveAuditMetadataKey("rawPrompt"), true)
     assert.strictEqual(isSensitiveAuditMetadataKey("api_key"), true)
+    assert.strictEqual(isSensitiveAuditMetadataKey("providerResponseBody"), true)
+    assert.strictEqual(isSensitiveAuditMetadataKey("rawPromptText"), true)
     assert.strictEqual(isSensitiveAuditMetadataKey("rawCount"), false)
   })
 
@@ -17,6 +19,8 @@ describe("audit metadata", () => {
       const metadata = yield* redactAuditMetadataEffect({
         counts: [1, 2, 3],
         nested: {
+          providerResponseBody: "provider payload",
+          responseBody: "response payload",
           safe: "value",
           secret: "hidden",
         },
@@ -26,6 +30,8 @@ describe("audit metadata", () => {
       assert.deepStrictEqual(metadata, {
         counts: [1, 2, 3],
         nested: {
+          providerResponseBody: "[REDACTED]",
+          responseBody: "[REDACTED]",
           safe: "value",
           secret: "[REDACTED]",
         },

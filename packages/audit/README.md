@@ -66,7 +66,7 @@ the service unless they are testing repository behavior directly.
 Packages that need audit should inject `AuditService` through their dependency
 boundary. Do not import a mutable singleton into domain services.
 
-Use this order for product-visible lifecycle transitions:
+Use this order for simple product-visible lifecycle transitions:
 
 ```text
 persist authoritative state
@@ -78,12 +78,16 @@ persist authoritative state
 Audit is fail-loud. If `recordAuditEventEffect` fails, the owning service should
 map the failure into its own typed error and stop downstream fan-out.
 
-The workspaces module is the first reference integration. It records
-`workspace.created` after workspace persistence and before queue publishing.
+When the product state change and required audit event must commit or roll back
+together, the owning package should use its package-local
+`service/transactions/` runner with the shared `@repo/db` transaction executor.
+Repositories remain boring; the audit package does not open cross-package
+transactions on behalf of callers.
 
-## Current Limit
+## Transaction Boundary
 
-The current repository does not yet provide a shared transaction boundary that
-spans product repositories and the audit repository. Until that exists, do not
-pretend audit is transactional. If a workflow needs all-or-nothing semantics,
-add a transaction-aware boundary instead of making audit best-effort.
+Several durable packages now use transaction-aware lifecycle runners for
+row-plus-audit writes on the default DB-backed path. Keep provider calls,
+storage byte writes, AI calls, queue publishing, and email delivery outside
+those short transactions. Read `docs/harness/audit.md` and
+`docs/harness/transactional-lifecycle-process.md` before changing this pattern.

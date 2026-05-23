@@ -72,20 +72,20 @@ export function createAuditService(options: CreateAuditServiceOptions = {}): Aud
   const recordAuditEventEffect = Effect.fn("audit.service.record")(function* (
     input: RecordAuditEventInput
   ) {
-    const repository = yield* resolveRepositoryEffect()
     const recordInput = yield* normalizeRecordAuditEventInputEffect({
       createId,
       input,
       now,
     })
+    const repository = yield* resolveRepositoryEffect()
 
     return yield* repository.createAuditEventEffect(recordInput)
   })
   const listAuditEventsEffect = Effect.fn("audit.service.list")(function* (
     input: ListAuditEventsInput
   ) {
-    const repository = yield* resolveRepositoryEffect()
     const normalized = yield* normalizeListAuditEventsInputEffect(input)
+    const repository = yield* resolveRepositoryEffect()
 
     return yield* repository.listAuditEventsEffect(normalized)
   })

@@ -5,6 +5,7 @@ import type {
   AuditEventRepository,
   CreateAuditEventRecordInput,
 } from "../repository.js"
+import { AuditRepositoryError } from "../errors.js"
 import type { ListAuditEventRecordsInput } from "../repository.js"
 import { auditTestDate } from "./types.js"
 
@@ -23,8 +24,17 @@ export function createMemoryAuditEventRepository(
 
   return {
     createAuditEventEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const record = createAuditEventRecord(input, now())
+
+        if (records.has(record.id)) {
+          return yield* Effect.fail(
+            new AuditRepositoryError({
+              cause: new Error(`Audit event ${record.id} already exists.`),
+              operation: "createAuditEvent",
+            })
+          )
+        }
 
         records.set(record.id, record)
 

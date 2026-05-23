@@ -1,0 +1,39 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import { AuditRepositoryError } from "../errors.js"
+import { createMemoryAuditEventRepository } from "./repository.js"
+import { auditTestDate } from "./types.js"
+
+describe("memory audit event repository", () => {
+  it.effect("rejects duplicate audit event ids like the database primary key", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository({
+        now: () => auditTestDate,
+      })
+      const input = {
+        action: "workspace.created",
+        actorType: "api_key" as const,
+        id: "audit_duplicate",
+        organizationId: "org_1",
+        outcome: "success" as const,
+        resourceId: "workspace_1",
+        resourceType: "workspace",
+      }
+
+      yield* repository.createAuditEventEffect(input)
+      const error = yield* Effect.flip(repository.createAuditEventEffect(input))
+      const records = yield* repository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.instanceOf(error, AuditRepositoryError)
+      assert.strictEqual(error.operation, "createAuditEvent")
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["audit_duplicate"]
+      )
+    })
+  )
+})

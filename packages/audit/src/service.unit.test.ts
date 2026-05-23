@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { AuditInputError, AuditMetadataError } from "./errors.js"
+import { AuditInputError, AuditMetadataError, AuditRepositoryError } from "./errors.js"
 import { createAuditService } from "./service.js"
 import {
   auditEventInputBuilder,
@@ -169,8 +169,12 @@ describe("createAuditService", () => {
 
   it.effect("fails loudly for invalid event input", () =>
     Effect.gen(function* () {
+      let repositoryResolved = false
       const service = createAuditService({
-        getRepository: () => createMemoryAuditEventRepository(),
+        getRepository: () => {
+          repositoryResolved = true
+          throw new Error("repository unavailable")
+        },
       })
       const error = yield* Effect.flip(
         service.recordAuditEventEffect(
@@ -186,6 +190,7 @@ describe("createAuditService", () => {
 
       assert.instanceOf(error, AuditInputError)
       assert.strictEqual(error.field, "organizationId")
+      assert.strictEqual(repositoryResolved, false)
     })
   )
 
@@ -226,8 +231,12 @@ describe("createAuditService", () => {
 
   it.effect("fails loudly for blank list filters", () =>
     Effect.gen(function* () {
+      let repositoryResolved = false
       const service = createAuditService({
-        getRepository: () => createMemoryAuditEventRepository(),
+        getRepository: () => {
+          repositoryResolved = true
+          throw new Error("repository unavailable")
+        },
       })
       const error = yield* Effect.flip(
         service.listAuditEventsEffect({
@@ -238,13 +247,18 @@ describe("createAuditService", () => {
 
       assert.instanceOf(error, AuditInputError)
       assert.strictEqual(error.field, "action")
+      assert.strictEqual(repositoryResolved, false)
     })
   )
 
   it.effect("rejects non-json metadata", () =>
     Effect.gen(function* () {
+      let repositoryResolved = false
       const service = createAuditService({
-        getRepository: () => createMemoryAuditEventRepository(),
+        getRepository: () => {
+          repositoryResolved = true
+          throw new Error("repository unavailable")
+        },
       })
       const error = yield* Effect.flip(
         service.recordAuditEventEffect(
@@ -258,6 +272,23 @@ describe("createAuditService", () => {
 
       assert.instanceOf(error, AuditMetadataError)
       assert.strictEqual(error.path, "$.startedAt")
+      assert.strictEqual(repositoryResolved, false)
+    })
+  )
+
+  it.effect("reports repository failures only after valid input normalization", () =>
+    Effect.gen(function* () {
+      const service = createAuditService({
+        getRepository: () => {
+          throw new Error("repository unavailable")
+        },
+      })
+      const error = yield* Effect.flip(
+        service.recordAuditEventEffect(auditEventInputBuilder().build())
+      )
+
+      assert.instanceOf(error, AuditRepositoryError)
+      assert.strictEqual(error.operation, "resolveAuditEventRepository")
     })
   )
 })

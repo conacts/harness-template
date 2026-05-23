@@ -32,6 +32,14 @@ const sensitiveKeyFragments = [
   "credential",
   "password",
   "privatekey",
+  "providerresponse",
+  "rawdocument",
+  "rawprompt",
+  "rawproviderpayload",
+  "requestbody",
+  "requestheaders",
+  "responsebody",
+  "responseheaders",
   "secret",
 ]
 
