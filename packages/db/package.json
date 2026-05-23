@@ -51,6 +51,14 @@
       "types": "./src/postgres-errors.ts",
       "default": "./src/postgres-errors.ts"
     },
+    "./transaction": {
+      "production": {
+        "types": "./dist/src/transaction.d.ts",
+        "default": "./dist/src/transaction.js"
+      },
+      "types": "./src/transaction.ts",
+      "default": "./src/transaction.ts"
+    },
     "./schema": {
       "production": {
         "types": "./dist/src/schema/index.d.ts",
@@ -71,6 +79,7 @@
   "dependencies": {
     "@t3-oss/env-core": "^0.13.11",
     "drizzle-orm": "^0.45.2",
+    "effect": "4.0.0-beta.69",
     "pg": "^8.21.0",
     "zod": "^4.4.3"
   },
