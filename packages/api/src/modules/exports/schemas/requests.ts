@@ -2,6 +2,14 @@ import { z } from "@hono/zod-openapi"
 
 import { exportSourceResourceSchema, metadataSchema, nonBlankStringSchema } from "./shared.js"
 
+type JsonExportInput =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly JsonExportInput[]
+  | { readonly [key: string]: JsonExportInput }
+
 const exportBaseRequestSchema = z.object({
   createdByUserId: nonBlankStringSchema.nullable().optional().openapi({
     example: "user_123",
@@ -33,15 +41,16 @@ const markdownExportInputSchema = z
   })
   .openapi("MarkdownExportInput")
 
-const jsonExportInputSchema = z
-  .union([
-    z.null(),
-    z.boolean(),
-    z.number().finite(),
-    z.string(),
-    z.array(z.unknown()),
-    z.record(z.string(), z.unknown()),
-  ])
+const jsonExportInputSchema: z.ZodType<JsonExportInput> = z
+  .any()
+  .superRefine((value, context) => {
+    if (!isJsonExportInput(value)) {
+      context.addIssue({
+        code: "custom",
+        message: "JSON export input must be a finite JSON value.",
+      })
+    }
+  })
   .openapi("JsonExportInput", {
     example: {
       claims: [
@@ -51,6 +60,19 @@ const jsonExportInputSchema = z
         },
       ],
     },
+    oneOf: [
+      { type: "boolean" },
+      { type: "number" },
+      { type: "string" },
+      {
+        items: { $ref: "#/components/schemas/JsonExportInput" },
+        type: "array",
+      },
+      {
+        additionalProperties: { $ref: "#/components/schemas/JsonExportInput" },
+        type: "object",
+      },
+    ],
   })
 
 const createJsonExportRequestSchema = exportBaseRequestSchema.extend({
@@ -163,3 +185,33 @@ export type CreateExportRequest = z.infer<typeof createExportRequestSchema>
 export type ExportListQuery = z.infer<typeof exportListQuerySchema>
 export type ExportOrganizationQuery = z.infer<typeof exportOrganizationQuerySchema>
 export type FailExportRequest = z.infer<typeof failExportRequestSchema>
+
+function isJsonExportInput(value: unknown): value is JsonExportInput {
+  if (value === null) {
+    return true
+  }
+
+  if (typeof value === "boolean" || typeof value === "string") {
+    return true
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value)
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isJsonExportInput)
+  }
+
+  if (typeof value !== "object") {
+    return false
+  }
+
+  const prototype = Object.getPrototypeOf(value)
+
+  if (prototype !== Object.prototype && prototype !== null) {
+    return false
+  }
+
+  return Object.values(value).every(isJsonExportInput)
+}

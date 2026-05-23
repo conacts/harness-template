@@ -4,11 +4,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { createApiApp } from "@repo/api"
 import openapiTS, { astToString } from "openapi-typescript"
 import type { OpenAPI3 } from "openapi-typescript"
+import ts from "typescript"
 
 const checkOnly = process.argv.includes("--check")
 const srcDirectory = new URL("../src/", import.meta.url)
 const openApiJsonPath = new URL("../src/openapi.json", import.meta.url)
 const openApiTypesPath = new URL("../src/openapi.generated.ts", import.meta.url)
+const jsonExportInputSchemaPath = "#/components/schemas/JsonExportInput"
+// Keep recursive JSON export payloads useful in generated clients without
+// producing a self-referential interface property.
+const jsonExportValueTypeSource =
+  "export type JsonExportValue = null | boolean | number | string | JsonExportValue[] | { [key: string]: JsonExportValue };"
 
 async function main(): Promise<void> {
   const document = await createOpenApiDocument()
@@ -50,7 +56,16 @@ async function createOpenApiDocument(): Promise<unknown> {
 }
 
 async function createOpenApiTypes(document: unknown): Promise<string> {
-  const ast = await openapiTS(document as OpenAPI3)
+  const ast = await openapiTS(document as OpenAPI3, {
+    inject: jsonExportValueTypeSource,
+    transform: (_schema, options) => {
+      if (options.path === jsonExportInputSchemaPath) {
+        return ts.factory.createTypeReferenceNode("JsonExportValue")
+      }
+
+      return undefined
+    },
+  })
   const source = astToString(ast)
 
   return formatWithOxfmt(source, openApiTypesPath.pathname)

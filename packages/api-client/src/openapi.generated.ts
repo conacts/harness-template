@@ -1,3 +1,12 @@
+export type JsonExportValue =
+  | null
+  | boolean
+  | number
+  | string
+  | JsonExportValue[]
+  | {
+      [key: string]: JsonExportValue
+    }
 export interface paths {
   "/health": {
     parameters: {
@@ -1692,15 +1701,7 @@ export interface components {
      *       ]
      *     }
      */
-    JsonExportInput:
-      | unknown
-      | boolean
-      | number
-      | string
-      | unknown[]
-      | {
-          [key: string]: unknown
-        }
+    JsonExportInput: JsonExportValue
     MarkdownExportInput: {
       /**
        * @example ## Summary

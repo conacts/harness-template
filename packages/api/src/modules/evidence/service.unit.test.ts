@@ -36,6 +36,7 @@ describe("createEvidenceApiService", () => {
             organizationId: "org_123",
           }),
         ],
+        workspaceLinks: [{ id: "workspace_123", organizationId: "org_123" }],
       })
       const auditRepository = createMemoryAuditEventRepository()
       const audit = createAuditService({
