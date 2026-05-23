@@ -116,9 +116,9 @@ commit by a worker, workflow, queue consumer, or explicit process boundary.
 
 The current reference implementations are:
 
-- `packages/evidence/src/service/transactions/`, used by
-  `updateClaimSupportStatusEffect`. It updates the evidence claim and records
-  `evidence.claim.support_status.updated` in one transaction on the default
+- `packages/evidence/src/service/transactions/`, used by claim creation,
+  citation attachment, and support-status updates. It writes evidence rows and
+  records the required evidence audit event in one transaction on the default
   DB-backed path.
 - `packages/documents/src/service/transactions/`, used by parse-run start,
   completion, and failure transitions. It updates document parse state, writes
@@ -303,11 +303,11 @@ direct ledger write for now because they do not currently emit a required audit
 event.
 
 `packages/evidence` is the first reference for transaction-aware audit writes.
-`updateClaimSupportStatusEffect` runs claim read, support-status update, and
-`evidence.claim.support_status.updated` in one short transaction on the default
-DB-backed path. The custom repository/audit path remains direct for explicit
-test adapters. Its DB-backed integration test proves the support-status update
-rolls back when required audit recording fails.
+Claim creation, citation attachment, and support-status updates each run the
+evidence row writes and required evidence audit event in one short transaction
+on the default DB-backed path. The custom repository/audit path remains direct
+for explicit test adapters. DB-backed integration tests prove evidence row
+changes roll back when required audit recording fails.
 
 `packages/ai` applies the transaction runner shape to generation lifecycle
 state transitions. Model provider calls and output validation stay outside the

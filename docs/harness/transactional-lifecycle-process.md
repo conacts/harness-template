@@ -7,8 +7,9 @@ mechanically obvious, testable, and safe.
 
 The reference implementations are:
 
-- `packages/evidence/src/service/transactions/` for a small single-row support
-  status transition.
+- `packages/evidence/src/service/transactions/` for claim creation, citation
+  attachment, and support-status transitions that coordinate evidence rows and
+  required audit events.
 - `packages/documents/src/service/transactions/` for parse-run start,
   completion, and failure transitions that coordinate parse state, chunks,
   source spans, and required audit events.
@@ -279,6 +280,21 @@ transaction 2b: mark failed -> audit document.parse.failed
 `createUploadDocumentVersionEffect` remain fail-loud/non-atomic. They can move
 behind the transaction runner later if product requirements make a persisted
 document/version without audit invalid product state.
+
+## Example: Evidence
+
+Evidence writes are short support lifecycle transitions:
+
+```text
+transaction 1: create claim -> audit evidence.claim.created
+transaction 2: attach citation -> audit evidence.citation.attached
+transaction 3: update support status -> audit evidence.claim.support_status.updated
+```
+
+Evidence transaction runners should only read/write local evidence and cited
+document rows plus the required audit event. AI support scoring, document
+parsing, exports, evals, provider calls, and workflow starts stay outside these
+transactions.
 
 ## Example: AI
 

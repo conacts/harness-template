@@ -40,21 +40,25 @@ export function createEvidenceClaimOperations(
   const createClaimEffect = Effect.fn("evidence.service.createClaim")(function* (
     input: CreateEvidenceClaimInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
     const recordInput = yield* normalizeCreateClaimInputEffect({
       createClaimId: dependencies.createClaimId,
       input,
       now: dependencies.now,
     })
-    const claim = yield* repository.createEvidenceClaimEffect(recordInput)
 
-    yield* recordEvidenceClaimCreatedAuditEffect(dependencies.auditService, {
-      actor: input.actor,
-      claim,
-      context: input.context,
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const claim = yield* repository.createEvidenceClaimEffect(recordInput)
 
-    return claim
+        yield* recordEvidenceClaimCreatedAuditEffect(auditService, {
+          actor: input.actor,
+          claim,
+          context: input.context,
+        })
+
+        return claim
+      })
+    )
   })
 
   const getClaimEffect = Effect.fn("evidence.service.getClaim")(function* (
