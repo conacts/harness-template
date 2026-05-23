@@ -18,6 +18,11 @@ export type EvidenceCitationSourceRecord = {
   readonly organizationId: string
 }
 
+export type EvidenceOrganizationLinkRecordInput = {
+  readonly id: string
+  readonly organizationId: string
+}
+
 export type EvidenceDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
 
 export type CreateEvidenceClaimRecordInput = {
@@ -107,6 +112,12 @@ export type EvidenceRepository = {
   readonly createEvidenceClaimEffect: (
     input: CreateEvidenceClaimRecordInput
   ) => Effect.Effect<EvidenceClaimRecord, EvidenceRepositoryError>
+  readonly evidenceAiGenerationBelongsToOrganizationEffect: (
+    input: EvidenceOrganizationLinkRecordInput
+  ) => Effect.Effect<boolean, EvidenceRepositoryError>
+  readonly evidenceWorkspaceBelongsToOrganizationEffect: (
+    input: EvidenceOrganizationLinkRecordInput
+  ) => Effect.Effect<boolean, EvidenceRepositoryError>
   readonly getEvidenceCitationBySourceEffect: (
     input: GetEvidenceCitationBySourceRecordInput
   ) => Effect.Effect<EvidenceCitationRecord | null, EvidenceRepositoryError>

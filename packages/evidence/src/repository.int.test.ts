@@ -2,14 +2,21 @@ import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import {
+  aiGeneration,
   document,
   documentChunk,
   documentParseRun,
   documentSourceSpan,
   documentVersion,
   organization,
+  workspace,
 } from "@repo/db/schema"
-import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import {
+  buildAiGeneration,
+  buildOrganization,
+  buildWorkspace,
+  cleanupTestDatabaseResources,
+} from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { EvidenceCitationConflictError } from "./errors.js"
@@ -54,10 +61,22 @@ describe("Drizzle evidence repository", () => {
     const parseRunId = `docparse_evidence_repo_${runId}`
     const chunkId = `docchunk_evidence_repo_${runId}`
     const sourceSpanId = `docspan_evidence_repo_${runId}`
+    const primaryWorkspace = buildWorkspace({
+      id: `workspace_evidence_repo_${runId}`,
+      organizationId: primaryOrganization.id,
+      slug: `evidence-repo-${runId}`,
+    })
+    const primaryAiGeneration = buildAiGeneration({
+      id: `ai_gen_evidence_repo_${runId}`,
+      organizationId: primaryOrganization.id,
+      workspaceId: primaryWorkspace.id,
+    })
 
     createdOrganizationIds.push(primaryOrganization.id, otherOrganization.id)
 
     await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
+    await dbClient.db.insert(workspace).values(primaryWorkspace)
+    await dbClient.db.insert(aiGeneration).values(primaryAiGeneration)
     await dbClient.db.insert(document).values({
       id: documentId,
       organizationId: primaryOrganization.id,
@@ -100,14 +119,40 @@ describe("Drizzle evidence repository", () => {
       startOffset: 0,
     })
 
+    const workspaceMatches = await Effect.runPromise(
+      repository.evidenceWorkspaceBelongsToOrganizationEffect({
+        id: primaryWorkspace.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const workspaceMismatch = await Effect.runPromise(
+      repository.evidenceWorkspaceBelongsToOrganizationEffect({
+        id: primaryWorkspace.id,
+        organizationId: otherOrganization.id,
+      })
+    )
+    const aiGenerationMatches = await Effect.runPromise(
+      repository.evidenceAiGenerationBelongsToOrganizationEffect({
+        id: primaryAiGeneration.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const aiGenerationMismatch = await Effect.runPromise(
+      repository.evidenceAiGenerationBelongsToOrganizationEffect({
+        id: primaryAiGeneration.id,
+        organizationId: otherOrganization.id,
+      })
+    )
     const claim = await Effect.runPromise(
       repository.createEvidenceClaimEffect({
+        aiGenerationId: primaryAiGeneration.id,
         claimKey: "answer.1",
         claimText: "Vendor encrypts customer data at rest.",
         id: `eclaim_repo_${runId}`,
         organizationId: primaryOrganization.id,
         sourceResourceId: "answer_1",
         sourceResourceType: "sec1_answer",
+        workspaceId: primaryWorkspace.id,
       })
     )
     const source = await Effect.runPromise(
@@ -170,6 +215,30 @@ describe("Drizzle evidence repository", () => {
         relation: "related",
       })
     )
+    const nullSpanCitation = await Effect.runPromise(
+      repository.createEvidenceCitationEffect({
+        documentChunkId: chunkId,
+        documentId,
+        documentVersionId,
+        evidenceClaimId: claim.id,
+        id: `ecite_repo_${runId}_null_span`,
+        organizationId: primaryOrganization.id,
+        relation: "contradicts",
+      })
+    )
+    const duplicateNullSpanCitationError = await Effect.runPromise(
+      Effect.flip(
+        repository.createEvidenceCitationEffect({
+          documentChunkId: chunkId,
+          documentId,
+          documentVersionId,
+          evidenceClaimId: claim.id,
+          id: `ecite_repo_${runId}_null_span_duplicate`,
+          organizationId: primaryOrganization.id,
+          relation: "contradicts",
+        })
+      )
+    )
     const updated = await Effect.runPromise(
       repository.updateEvidenceClaimSupportStatusEffect({
         evidenceClaimId: claim.id,
@@ -208,16 +277,29 @@ describe("Drizzle evidence repository", () => {
       })
     )
 
+    expect(workspaceMatches).toBe(true)
+    expect(workspaceMismatch).toBe(false)
+    expect(aiGenerationMatches).toBe(true)
+    expect(aiGenerationMismatch).toBe(false)
     expect(source?.documentSourceSpanId).toBe(sourceSpanId)
+    expect(claim.workspaceId).toBe(primaryWorkspace.id)
+    expect(claim.aiGenerationId).toBe(primaryAiGeneration.id)
     expect(citation.evidenceClaimId).toBe(claim.id)
     expect(duplicateCitationError).toBeInstanceOf(EvidenceCitationConflictError)
     expect(duplicateCitationError._tag).toBe("EvidenceCitationConflictError")
     expect(citationBySource?.id).toBe(citation.id)
     expect(relatedCitation.relation).toBe("related")
+    expect(nullSpanCitation.documentSourceSpanId).toBeNull()
+    expect(duplicateNullSpanCitationError).toBeInstanceOf(EvidenceCitationConflictError)
+    expect(duplicateNullSpanCitationError._tag).toBe("EvidenceCitationConflictError")
     expect(updated?.supportStatus).toBe("supported")
     expect(updated?.confidenceScore).toBe(95)
     expect(claims.map((record) => record.id)).toEqual([claim.id])
-    expect(citations.map((record) => record.id)).toEqual([citation.id, relatedCitation.id])
+    expect(citations.map((record) => record.id)).toEqual([
+      citation.id,
+      relatedCitation.id,
+      nullSpanCitation.id,
+    ])
     expect(limitedCitations.map((record) => record.id)).toEqual([citation.id])
     expect(otherOrganizationClaim).toBeNull()
   })

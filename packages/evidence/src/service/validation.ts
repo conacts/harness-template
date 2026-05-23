@@ -157,6 +157,68 @@ export const getEvidenceClaimRecordEffect = Effect.fn("evidence.service.getClaim
   return claim
 })
 
+export const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
+  "evidence.service.requireWorkspaceOwnedByOrganization"
+)(function* (
+  repository: EvidenceRepository,
+  input: {
+    readonly organizationId: string
+    readonly workspaceId: string | null
+  }
+) {
+  if (!input.workspaceId) {
+    return
+  }
+
+  const belongsToOrganization = yield* repository.evidenceWorkspaceBelongsToOrganizationEffect({
+    id: input.workspaceId,
+    organizationId: input.organizationId,
+  })
+
+  if (belongsToOrganization) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new EvidenceInputError({
+      field: "workspaceId",
+      message:
+        "Evidence workspaceId must reference a workspace owned by the evidence organization.",
+    })
+  )
+})
+
+export const requireAiGenerationOwnedByOrganizationEffect = Effect.fn(
+  "evidence.service.requireAiGenerationOwnedByOrganization"
+)(function* (
+  repository: EvidenceRepository,
+  input: {
+    readonly aiGenerationId: string | null
+    readonly organizationId: string
+  }
+) {
+  if (!input.aiGenerationId) {
+    return
+  }
+
+  const belongsToOrganization = yield* repository.evidenceAiGenerationBelongsToOrganizationEffect({
+    id: input.aiGenerationId,
+    organizationId: input.organizationId,
+  })
+
+  if (belongsToOrganization) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new EvidenceInputError({
+      field: "aiGenerationId",
+      message:
+        "Evidence aiGenerationId must reference an AI generation owned by the evidence organization.",
+    })
+  )
+})
+
 export const normalizeSourceResourceEffect = Effect.fn("evidence.service.normalizeSourceResource")(
   function* (input: EvidenceSourceResourceInput) {
     return {

@@ -35,7 +35,9 @@ describe("createEvidenceService", () => {
   it.effect("creates and lists normalized claims with required audit", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()
-      const repository = createMemoryEvidenceRepository()
+      const repository = createMemoryEvidenceRepository({
+        workspaceLinks: [{ id: "workspace_1", organizationId: "org_1" }],
+      })
       const service = createEvidenceService({
         audit,
         createClaimId: createIdSequence([" eclaim_1 ", "eclaim_2"]),
@@ -106,6 +108,7 @@ describe("createEvidenceService", () => {
             organizationId: "org_1",
           }),
         ],
+        workspaceLinks: [{ id: "workspace_1", organizationId: "org_1" }],
       })
       const service = createEvidenceService({
         audit,
@@ -204,6 +207,73 @@ describe("createEvidenceService", () => {
       assert.strictEqual(error.documentChunkId, "docchunk_1")
       assert.strictEqual(error.documentSourceSpanId, null)
       assert.strictEqual(error.relation, "supports")
+    })
+  )
+
+  it.effect("rejects linked workspaces and AI generations from another organization", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        aiGenerationLinks: [
+          { id: "aigen_other", organizationId: "other_org" },
+          { id: "aigen_org_1", organizationId: "org_1" },
+        ],
+        sources: [
+          createEvidenceCitationSourceRecord({
+            documentChunkId: "docchunk_1",
+            documentId: "doc_1",
+            documentSourceSpanId: null,
+            documentVersionId: "docver_1",
+            organizationId: "org_1",
+          }),
+        ],
+        workspaceLinks: [{ id: "workspace_other", organizationId: "other_org" }],
+      })
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        createClaimId: createIdSequence(["eclaim_1", "eclaim_2", "eclaim_3"]),
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const workspaceError = yield* Effect.flip(
+        service.createClaimEffect({
+          claimText: "Vendor encrypts customer data at rest.",
+          organizationId: "org_1",
+          workspaceId: "workspace_other",
+        })
+      )
+      const aiGenerationError = yield* Effect.flip(
+        service.createClaimEffect({
+          aiGenerationId: "aigen_other",
+          claimText: "Vendor encrypts customer data at rest.",
+          organizationId: "org_1",
+        })
+      )
+      const claim = yield* service.createClaimEffect({
+        aiGenerationId: "aigen_org_1",
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_1",
+      })
+      const citationAiGenerationError = yield* Effect.flip(
+        service.attachCitationEffect({
+          aiGenerationId: "aigen_other",
+          documentChunkId: "docchunk_1",
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          evidenceClaimId: claim.id,
+          organizationId: "org_1",
+          relation: "supports",
+        })
+      )
+
+      assert.strictEqual(workspaceError._tag, "EvidenceInputError")
+      assert.ok(workspaceError instanceof EvidenceInputError)
+      assert.strictEqual(workspaceError.field, "workspaceId")
+      assert.strictEqual(aiGenerationError._tag, "EvidenceInputError")
+      assert.ok(aiGenerationError instanceof EvidenceInputError)
+      assert.strictEqual(aiGenerationError.field, "aiGenerationId")
+      assert.strictEqual(citationAiGenerationError._tag, "EvidenceInputError")
+      assert.ok(citationAiGenerationError instanceof EvidenceInputError)
+      assert.strictEqual(citationAiGenerationError.field, "aiGenerationId")
     })
   )
 

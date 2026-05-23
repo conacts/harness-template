@@ -1,0 +1,3 @@
+DROP INDEX "evidence_citation_claim_source_relation_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "evidence_citation_claim_chunk_relation_null_span_unique" ON "evidence_citation" USING btree ("evidence_claim_id","document_chunk_id","relation") WHERE "evidence_citation"."document_source_span_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "evidence_citation_claim_chunk_span_relation_unique" ON "evidence_citation" USING btree ("evidence_claim_id","document_chunk_id","document_source_span_id","relation") WHERE "evidence_citation"."document_source_span_id" is not null;

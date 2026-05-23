@@ -14,6 +14,7 @@ import {
   maxCitationListLimit,
   normalizeAttachCitationInputEffect,
   normalizeLimitEffect,
+  requireAiGenerationOwnedByOrganizationEffect,
 } from "./validation.js"
 
 export function createEvidenceCitationOperations(
@@ -34,6 +35,11 @@ export function createEvidenceCitationOperations(
           input,
           now: dependencies.now,
         })
+        yield* requireAiGenerationOwnedByOrganizationEffect(repository, {
+          aiGenerationId: recordInput.aiGenerationId ?? null,
+          organizationId: recordInput.organizationId,
+        })
+
         const source = yield* repository.getEvidenceCitationSourceEffect({
           documentChunkId: recordInput.documentChunkId,
           documentId: recordInput.documentId,

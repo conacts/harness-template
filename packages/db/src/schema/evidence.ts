@@ -158,12 +158,12 @@ export const evidenceCitation = pgTable(
     index("evidence_citation_document_source_span_id_idx").on(table.documentSourceSpanId),
     index("evidence_citation_ai_generation_id_idx").on(table.aiGenerationId),
     index("evidence_citation_relation_idx").on(table.organizationId, table.relation),
-    uniqueIndex("evidence_citation_claim_source_relation_unique").on(
-      table.evidenceClaimId,
-      table.documentChunkId,
-      table.documentSourceSpanId,
-      table.relation
-    ),
+    uniqueIndex("evidence_citation_claim_chunk_relation_null_span_unique")
+      .on(table.evidenceClaimId, table.documentChunkId, table.relation)
+      .where(sql`${table.documentSourceSpanId} is null`),
+    uniqueIndex("evidence_citation_claim_chunk_span_relation_unique")
+      .on(table.evidenceClaimId, table.documentChunkId, table.documentSourceSpanId, table.relation)
+      .where(sql`${table.documentSourceSpanId} is not null`),
   ]
 )
 

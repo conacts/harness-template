@@ -2,7 +2,14 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
-import { documentChunk, documentSourceSpan, evidenceCitation, evidenceClaim } from "@repo/db/schema"
+import {
+  aiGeneration,
+  documentChunk,
+  documentSourceSpan,
+  evidenceCitation,
+  evidenceClaim,
+  workspace,
+} from "@repo/db/schema"
 
 import { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type {
@@ -108,6 +115,53 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
     })
 
     return rows[0] ?? null
+  })
+
+  const evidenceWorkspaceBelongsToOrganizationEffect = Effect.fn(
+    "evidence.repository.workspaceBelongsToOrganization"
+  )(function* (input: { readonly id: string; readonly organizationId: string }) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select({ id: workspace.id })
+          .from(workspace)
+          .where(
+            and(eq(workspace.id, input.id), eq(workspace.organizationId, input.organizationId))
+          )
+          .limit(1),
+      catch: (cause) =>
+        new EvidenceRepositoryError({
+          cause,
+          operation: "evidenceWorkspaceBelongsToOrganization",
+        }),
+    })
+
+    return rows.length > 0
+  })
+
+  const evidenceAiGenerationBelongsToOrganizationEffect = Effect.fn(
+    "evidence.repository.aiGenerationBelongsToOrganization"
+  )(function* (input: { readonly id: string; readonly organizationId: string }) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select({ id: aiGeneration.id })
+          .from(aiGeneration)
+          .where(
+            and(
+              eq(aiGeneration.id, input.id),
+              eq(aiGeneration.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new EvidenceRepositoryError({
+          cause,
+          operation: "evidenceAiGenerationBelongsToOrganization",
+        }),
+    })
+
+    return rows.length > 0
   })
 
   const createEvidenceCitationEffect = Effect.fn("evidence.repository.createCitation")(function* (
@@ -270,6 +324,8 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
   return {
     createEvidenceCitationEffect,
     createEvidenceClaimEffect,
+    evidenceAiGenerationBelongsToOrganizationEffect,
+    evidenceWorkspaceBelongsToOrganizationEffect,
     getEvidenceCitationBySourceEffect,
     getEvidenceCitationSourceEffect,
     getEvidenceClaimEffect,
@@ -294,6 +350,16 @@ function createEvidenceCitationWriteError(
       cause,
       POSTGRES_SQLSTATE.uniqueViolation,
       "evidence_citation_claim_source_relation_unique"
+    ) ||
+    isPostgresError(
+      cause,
+      POSTGRES_SQLSTATE.uniqueViolation,
+      "evidence_citation_claim_chunk_relation_null_span_unique"
+    ) ||
+    isPostgresError(
+      cause,
+      POSTGRES_SQLSTATE.uniqueViolation,
+      "evidence_citation_claim_chunk_span_relation_unique"
     )
   ) {
     return new EvidenceCitationConflictError(args)

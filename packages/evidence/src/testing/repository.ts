@@ -6,6 +6,7 @@ import type {
   EvidenceCitationRecord,
   EvidenceCitationSourceRecord,
   EvidenceClaimRecord,
+  EvidenceOrganizationLinkRecordInput,
   EvidenceRepository,
   GetEvidenceCitationSourceRecordInput,
   ListEvidenceCitationRecordsInput,
@@ -16,10 +17,12 @@ import { EvidenceCitationConflictError } from "../errors.js"
 import { evidenceTestDate } from "./types.js"
 
 export type CreateMemoryEvidenceRepositoryOptions = {
+  readonly aiGenerationLinks?: readonly EvidenceOrganizationLinkRecordInput[]
   readonly citations?: readonly EvidenceCitationRecord[]
   readonly claims?: readonly EvidenceClaimRecord[]
   readonly now?: () => Date
   readonly sources?: readonly EvidenceCitationSourceRecord[]
+  readonly workspaceLinks?: readonly EvidenceOrganizationLinkRecordInput[]
 }
 
 export function createMemoryEvidenceRepository(
@@ -34,6 +37,12 @@ export function createMemoryEvidenceRepository(
   )
   const sources = new Map<string, EvidenceCitationSourceRecord>(
     (options.sources ?? []).map((record) => [createSourceKey(record), record])
+  )
+  const workspaceLinks = new Set(
+    (options.workspaceLinks ?? []).map((record) => createOrganizationLinkKey(record))
+  )
+  const aiGenerationLinks = new Set(
+    (options.aiGenerationLinks ?? []).map((record) => createOrganizationLinkKey(record))
   )
 
   return {
@@ -71,6 +80,10 @@ export function createMemoryEvidenceRepository(
 
         return record
       }),
+    evidenceAiGenerationBelongsToOrganizationEffect: (input) =>
+      Effect.sync(() => aiGenerationLinks.has(createOrganizationLinkKey(input))),
+    evidenceWorkspaceBelongsToOrganizationEffect: (input) =>
+      Effect.sync(() => workspaceLinks.has(createOrganizationLinkKey(input))),
     getEvidenceCitationSourceEffect: (input) =>
       Effect.sync(() => sources.get(createSourceLookupKey(input)) ?? null),
     getEvidenceCitationBySourceEffect: (input) =>
@@ -268,6 +281,10 @@ function createSourceKey(input: EvidenceCitationSourceRecord): string {
     input.documentChunkId,
     input.documentSourceSpanId ?? "",
   ].join(":")
+}
+
+function createOrganizationLinkKey(input: EvidenceOrganizationLinkRecordInput): string {
+  return `${input.organizationId}:${input.id}`
 }
 
 function createSourceLookupKey(input: GetEvidenceCitationSourceRecordInput): string {

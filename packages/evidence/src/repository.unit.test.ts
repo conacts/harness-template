@@ -84,4 +84,36 @@ describe("memory evidence repository", () => {
       assert.strictEqual(lookup?.id, "ecite_1")
     })
   )
+
+  it.effect("checks workspace and AI generation organization ownership links", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        aiGenerationLinks: [{ id: "aigen_1", organizationId: "org_1" }],
+        workspaceLinks: [{ id: "workspace_1", organizationId: "org_1" }],
+      })
+
+      const workspaceMatch = yield* repository.evidenceWorkspaceBelongsToOrganizationEffect({
+        id: "workspace_1",
+        organizationId: "org_1",
+      })
+      const workspaceMismatch = yield* repository.evidenceWorkspaceBelongsToOrganizationEffect({
+        id: "workspace_1",
+        organizationId: "other_org",
+      })
+      const aiGenerationMatch = yield* repository.evidenceAiGenerationBelongsToOrganizationEffect({
+        id: "aigen_1",
+        organizationId: "org_1",
+      })
+      const aiGenerationMismatch =
+        yield* repository.evidenceAiGenerationBelongsToOrganizationEffect({
+          id: "aigen_1",
+          organizationId: "other_org",
+        })
+
+      assert.strictEqual(workspaceMatch, true)
+      assert.strictEqual(workspaceMismatch, false)
+      assert.strictEqual(aiGenerationMatch, true)
+      assert.strictEqual(aiGenerationMismatch, false)
+    })
+  )
 })
