@@ -20,6 +20,7 @@ import {
   type BillingSubscriptionRecord,
   type PaymentsRepository,
 } from "./repository.js"
+import { createStripeCheckoutSessionIdempotencyKey } from "./providers/stripe/idempotency.js"
 
 export type PaymentsHealth = {
   readonly ok: true
@@ -175,6 +176,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const createCheckoutSessionRecordEffect = Effect.fn("payments.service.createCheckoutSession")(
     function* (input: CreateCheckoutSessionRecordInput) {
       const repository = yield* resolveRepositoryEffect()
+      const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
+        "billingCheckoutSessionId",
+        input.id ?? createCheckoutSessionId()
+      )
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
 
       return yield* repository.createCheckoutSessionRecordEffect({
         billingCustomerId: yield* normalizeRequiredTextEffect(
@@ -183,14 +192,16 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         ),
         cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
         expiresAt: input.expiresAt,
-        id: yield* normalizeRequiredTextEffect(
-          "billingCheckoutSessionId",
-          input.id ?? createCheckoutSessionId()
-        ),
-        idempotencyKey: normalizeOptionalText(input.idempotencyKey),
+        id: billingCheckoutSessionId,
+        idempotencyKey:
+          normalizeOptionalText(input.idempotencyKey) ??
+          createStripeCheckoutSessionIdempotencyKey({
+            billingCheckoutSessionId,
+            organizationId,
+          }),
         metadataJson: input.metadataJson,
         mode: input.mode,
-        organizationId: yield* normalizeRequiredTextEffect("organizationId", input.organizationId),
+        organizationId,
         provider: input.provider ?? "stripe",
         providerCheckoutSessionId: normalizeOptionalText(input.providerCheckoutSessionId),
         status: "pending",

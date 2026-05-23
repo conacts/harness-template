@@ -11,6 +11,8 @@ helpers, and durable billing record services.
   Stripe values in this package.
 - Validate Stripe key prefixes and fail loudly when a payment workflow needs a
   missing key.
+- Keep Stripe SDK calls and Stripe mutation helpers under
+  `src/providers/stripe/`.
 - Keep durable billing customer, checkout-session, and subscription writes
   behind the package repository/service boundary.
 - Define idempotency behavior before adding retries around Stripe mutations.

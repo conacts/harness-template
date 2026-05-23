@@ -38,6 +38,14 @@
       },
       "types": "./src/server.ts",
       "default": "./src/server.ts"
+    },
+    "./providers/stripe": {
+      "production": {
+        "types": "./dist/providers/stripe/index.d.ts",
+        "default": "./dist/providers/stripe/index.js"
+      },
+      "types": "./src/providers/stripe/index.ts",
+      "default": "./src/providers/stripe/index.ts"
     }
   },
   "devDependencies": {

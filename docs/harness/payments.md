@@ -5,16 +5,20 @@ Stripe payment infrastructure lives in `packages/payments`.
 ## Package Boundary
 
 - `packages/payments/src/env.ts`: typed Stripe environment contract.
-- `packages/payments/src/server.ts`: server-side Stripe SDK helpers.
+- `packages/payments/src/providers/stripe/*`: Stripe SDK helpers and
+  Stripe-specific idempotency keys.
+- `packages/payments/src/server.ts`: compatibility re-export for server-side
+  Stripe helpers.
 - `packages/payments/src/repository.ts`: durable billing record persistence.
 - `packages/payments/src/service.ts`: Effect-backed billing record service with
   validation and typed failures.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
 
-Application payment flows should import the server client from
-`@repo/payments/server` and keep product lookup, permissions, and checkout route
-shape in the app or domain module that owns the business model.
+Application payment flows should import Stripe-specific helpers from
+`@repo/payments/providers/stripe` or the compatibility `@repo/payments/server`
+subpath. Keep product lookup, permissions, and checkout route shape in the app
+or domain module that owns the business model.
 
 ## Environment
 
@@ -46,6 +50,22 @@ handling. Webhook signing secrets are a separate contract from API keys.
 Use Checkout Sessions for one-time payments and subscriptions unless a specific
 product requirement forces a lower-level API. Start with hosted or embedded
 Checkout before considering custom Payment Element flows.
+
+## Stripe Provider Boundary
+
+Stripe SDK imports and live Stripe API calls belong under
+`packages/payments/src/providers/stripe/*`. The payments service coordinates the
+sequence around provider calls and durable record writes:
+
+1. validate package input;
+2. derive durable record ids;
+3. derive the Stripe idempotency key for any Stripe mutation;
+4. call the Stripe provider helper;
+5. persist the durable billing record or terminal failure state.
+
+Do not call the Stripe SDK from API routes, product packages, workflows, or the
+payments repository. Provider code should return safe provider identifiers and
+sanitized error summaries only.
 
 ## Durable Billing Records
 

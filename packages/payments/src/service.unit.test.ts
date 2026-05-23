@@ -70,7 +70,6 @@ describe("PaymentsService", () => {
       service.createCheckoutSessionRecordEffect({
         billingCustomerId: customer.id,
         cancelUrl: "https://example.com/cancel",
-        idempotencyKey: "checkout:org_123:test",
         mode: "subscription",
         organizationId: customer.organizationId,
         providerCheckoutSessionId: "cs_test_123",
@@ -107,6 +106,9 @@ describe("PaymentsService", () => {
 
     expect(completed.status).toBe("completed")
     expect(completed.completedAt).toEqual(completedAt)
+    expect(checkout.idempotencyKey).toBe(
+      "harness:billing.checkout_session.create:org_123:billing_checkout_test"
+    )
     expect(completed.providerCheckoutSessionId).toBe("cs_test_123")
     expect(subscription.id).toBe("billing_subscription_test")
     expect(updatedSubscription.id).toBe(subscription.id)
