@@ -5,7 +5,7 @@ import path from "node:path"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { formatHarnessCliError, runHarnessCliEffect } from "./cli-runner.js"
+import { formatHarnessCliError, mergeHarnessExecEnv, runHarnessCliEffect } from "./cli-runner.js"
 import {
   CodexExampleEnvMissingError,
   CodexLocalEnvMissingError,
@@ -80,6 +80,28 @@ describe("runHarnessCli", () => {
       assert.include(formatHarnessCliError(error), "Local Codex env file is missing.")
     })
   )
+})
+
+describe("mergeHarnessExecEnv", () => {
+  it("lets explicit shell values override generated runtime values", () => {
+    const env = mergeHarnessExecEnv({
+      nodeExtraCaCerts: "/certs/portless-ca.pem",
+      runtimeEnv: {
+        DATABASE_URL: "postgres://generated/runtime",
+        HARNESS_WORKSPACE: "generated",
+        NEXT_PUBLIC_API_URL: "https://generated.localhost",
+      },
+      shellEnv: {
+        DATABASE_URL: "postgres://shell/override",
+        HARNESS_WORKSPACE: "shell",
+      },
+    })
+
+    assert.strictEqual(env.DATABASE_URL, "postgres://shell/override")
+    assert.strictEqual(env.HARNESS_WORKSPACE, "shell")
+    assert.strictEqual(env.NEXT_PUBLIC_API_URL, "https://generated.localhost")
+    assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
+  })
 })
 
 function createBufferedWriter() {

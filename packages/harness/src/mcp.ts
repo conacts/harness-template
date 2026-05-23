@@ -9,14 +9,7 @@ import {
 } from "./errors.js"
 import { runPromiseEffectOrThrow, runSyncEffectOrThrow } from "./internal/effect-runtime.js"
 import { HarnessProcess, provideHarnessPlatform } from "./platform.js"
-
-const LOCAL_POSTGRES_HOSTS = new Set([
-  "localhost",
-  "127.0.0.1",
-  "::1",
-  "[::1]",
-  "host.docker.internal",
-])
+import { isLocalPostgresHost } from "./postgres-url.js"
 
 export type McpCommand = {
   readonly args: readonly string[]
@@ -78,7 +71,7 @@ export const assertLocalPostgresUrlEffect = Effect.fn("harness.mcp.assertLocalPo
       )
     }
 
-    if (!LOCAL_POSTGRES_HOSTS.has(url.hostname)) {
+    if (!isLocalPostgresHost(url.hostname)) {
       return yield* Effect.fail(new PostgresMcpRemoteDatabaseUrlError({ host: url.hostname }))
     }
 

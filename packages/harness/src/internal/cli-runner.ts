@@ -70,6 +70,18 @@ function ok(exitCode = 0): HarnessCliRunResult {
   return { exitCode }
 }
 
+export function mergeHarnessExecEnv(options: {
+  readonly nodeExtraCaCerts?: string
+  readonly runtimeEnv: Record<string, string>
+  readonly shellEnv: NodeJS.ProcessEnv
+}): NodeJS.ProcessEnv {
+  return {
+    ...options.runtimeEnv,
+    ...options.shellEnv,
+    ...(options.nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts } : {}),
+  }
+}
+
 function usageError(output: string): Effect.Effect<never, HarnessUsageError> {
   return Effect.fail(
     new HarnessUsageError({
@@ -391,11 +403,11 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
     })
     const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
 
-    childEnv = {
-      ...options.env,
-      ...runtimeEnv,
-      ...(nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: nodeExtraCaCerts } : {}),
-    }
+    childEnv = mergeHarnessExecEnv({
+      nodeExtraCaCerts,
+      runtimeEnv,
+      shellEnv: options.env,
+    })
     childCwd = context.repoRoot
   }
 

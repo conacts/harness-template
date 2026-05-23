@@ -48,7 +48,9 @@ describe("findHarnessPortListenerProcesses", () => {
         " 10 node current.js",
         " 11 node /repo/apps/api/.output/server/index.mjs",
         " 12 next-server (v16.2.6)",
+        " 13 python -m http.server 3940",
       ].join("\n"),
+      repoRoot: "/repo",
     })
 
     expect(matches).toEqual([
@@ -57,10 +59,26 @@ describe("findHarnessPortListenerProcesses", () => {
         pid: 11,
         port: 4231,
       },
+    ])
+  })
+
+  it("skips port listeners that are not current-repo harness services", () => {
+    const matches = findHarnessPortListenerProcesses({
+      currentPid: 10,
+      listenersByPort: new Map([[4231, [11, 12, 13]]]),
+      psOutput: [
+        " 11 node /other/apps/api/.output/server/index.mjs",
+        " 12 node /repo/scripts/custom-server.js",
+        " 13 node /repo/apps/api/.output/server/index.mjs",
+      ].join("\n"),
+      repoRoot: "/repo",
+    })
+
+    expect(matches).toEqual([
       {
-        command: "next-server (v16.2.6)",
-        pid: 12,
-        port: 3940,
+        command: "node /repo/apps/api/.output/server/index.mjs",
+        pid: 13,
+        port: 4231,
       },
     ])
   })

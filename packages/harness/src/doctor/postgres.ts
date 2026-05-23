@@ -4,6 +4,7 @@ import { Effect } from "effect"
 
 import { redactUrl } from "../env.js"
 import { HarnessFileSystem, HarnessPostgres, provideHarnessPlatform } from "../platform.js"
+import { isLocalPostgresHost } from "../postgres-url.js"
 import {
   type MigrationDoctorReport,
   type MigrationDoctorStatus,
@@ -42,6 +43,22 @@ export const checkDrizzleMigrationsEffect = Effect.fn("harness.doctor.checkDrizz
         appliedCount: null,
         current: false,
         error: "DATABASE_URL must be a valid postgres:// or postgresql:// URL.",
+        expectedCount: expected.count,
+        latestAppliedAt: null,
+        latestExpectedAt: expected.latestCreatedAt,
+        status: "unreachable",
+      }
+
+      return report
+    }
+
+    const localUrl = validateLocalPostgresDoctorUrl(options.databaseUrl)
+
+    if (!localUrl.ok) {
+      const report: MigrationDoctorReport = {
+        appliedCount: null,
+        current: false,
+        error: localUrl.error,
         expectedCount: expected.count,
         latestAppliedAt: null,
         latestExpectedAt: expected.latestCreatedAt,
@@ -125,6 +142,18 @@ export const checkPostgresConnectionEffect = Effect.fn("harness.doctor.checkPost
       return report
     }
 
+    const localUrl = validateLocalPostgresDoctorUrl(databaseUrl)
+
+    if (!localUrl.ok) {
+      const report: PostgresConnectionReport = {
+        error: localUrl.error,
+        reachable: false,
+        status: "invalid-url",
+      }
+
+      return report
+    }
+
     const postgres = yield* HarnessPostgres
     const result = yield* postgres.ping({ databaseUrl }).pipe(
       Effect.match({
@@ -186,6 +215,23 @@ function formatPostgresError(error: unknown, databaseUrl: string): string {
   const message = error instanceof Error ? error.message : String(error)
 
   return message.replaceAll(databaseUrl, redactUrl(databaseUrl))
+}
+
+function validateLocalPostgresDoctorUrl(
+  databaseUrl: string
+): { readonly ok: true } | { readonly error: string; readonly ok: false } {
+  const url = new URL(databaseUrl)
+
+  if (isLocalPostgresHost(url.hostname)) {
+    return {
+      ok: true,
+    }
+  }
+
+  return {
+    error: `DATABASE_URL host must be local for harness doctor checks. Received: ${url.hostname}.`,
+    ok: false,
+  }
 }
 
 type ExpectedDrizzleMigrationsResult =

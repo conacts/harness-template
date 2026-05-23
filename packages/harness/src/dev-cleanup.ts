@@ -37,6 +37,7 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
         HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
       ),
       psOutput: processList,
+      repoRoot: context.repoRoot,
     })
     const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
 
@@ -56,6 +57,7 @@ export function findHarnessPortListenerProcesses(options: {
   currentPid?: number
   listenersByPort: Map<number, number[]>
   psOutput: string
+  repoRoot: string
 }): DevProcessMatch[] {
   const commandsByPid = parseProcessCommands(options.psOutput)
   const matches: DevProcessMatch[] = []
@@ -66,8 +68,14 @@ export function findHarnessPortListenerProcesses(options: {
         continue
       }
 
+      const command = commandsByPid.get(pid)
+
+      if (!command || !isRepoOwnedHarnessServiceCommand(command, options.repoRoot)) {
+        continue
+      }
+
       matches.push({
-        command: commandsByPid.get(pid) ?? `process listening on port ${port}`,
+        command,
         pid,
         port,
       })
@@ -76,6 +84,21 @@ export function findHarnessPortListenerProcesses(options: {
 
   return matches
 }
+
+function isRepoOwnedHarnessServiceCommand(command: string, repoRoot: string): boolean {
+  return (
+    command.includes(repoRoot) &&
+    HARNESS_SERVICE_COMMAND_MARKERS.some((marker) => command.includes(marker))
+  )
+}
+
+const HARNESS_SERVICE_COMMAND_MARKERS = [
+  ".output/server/index.mjs",
+  "drizzle-kit studio",
+  "email dev",
+  "next dev",
+  "nitro dev",
+]
 
 export function findPortlessDevProcesses(options: {
   currentPid?: number

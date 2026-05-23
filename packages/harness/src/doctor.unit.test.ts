@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest"
 
 import { resolveHarnessContext } from "./context.js"
 import {
+  checkDrizzleMigrations,
+  checkPostgresConnection,
   classifyPostgresError,
   createDoctorReport,
   type MigrationDoctorReport,
@@ -349,5 +351,32 @@ describe("classifyPostgresError", () => {
 
   it("classifies refused connections", () => {
     expect(classifyPostgresError({ code: "ECONNREFUSED" })).toBe("unreachable")
+  })
+})
+
+describe("Postgres doctor checks", () => {
+  it("rejects remote Postgres URLs before connection checks", async () => {
+    const report = await checkPostgresConnection(
+      "postgres://postgres:postgres@example.neon.tech/postgres"
+    )
+
+    expect(report).toMatchObject({
+      reachable: false,
+      status: "invalid-url",
+    })
+    expect(report.error).toContain("host must be local")
+  })
+
+  it("rejects remote Postgres URLs before migration queries", async () => {
+    const report = await checkDrizzleMigrations({
+      databaseUrl: "postgres://postgres:postgres@example.neon.tech/postgres",
+      repoRoot: path.resolve(process.cwd(), "../.."),
+    })
+
+    expect(report).toMatchObject({
+      current: false,
+      status: "unreachable",
+    })
+    expect(report.error).toContain("host must be local")
   })
 })

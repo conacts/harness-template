@@ -11,8 +11,7 @@ import {
 import { redactUrl } from "./env.js"
 import { runPromiseEffectOrThrow } from "./internal/effect-runtime.js"
 import { HarnessPostgres, provideHarnessPlatform } from "./platform.js"
-
-const LOCAL_POSTGRES_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "host.docker.internal"])
+import { isLocalPostgresHost } from "./postgres-url.js"
 
 export type HarnessDatabaseSetupResult = {
   created: boolean
@@ -105,7 +104,7 @@ function assertLocalPostgresUrlEffect(
   return Effect.gen(function* () {
     const url = yield* parsePostgresSetupUrlEffect(databaseUrl)
 
-    if (!LOCAL_POSTGRES_HOSTS.has(url.hostname)) {
+    if (!isLocalPostgresHost(url.hostname)) {
       return yield* Effect.fail(new HarnessPostgresRemoteSetupUrlError({ host: url.hostname }))
     }
   })

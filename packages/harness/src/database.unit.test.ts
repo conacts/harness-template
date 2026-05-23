@@ -14,6 +14,7 @@ import {
   HarnessPostgresSetupUrlInvalidError,
 } from "./errors.js"
 import { HarnessPostgres } from "./platform.js"
+import { isLocalPostgresHost } from "./postgres-url.js"
 
 const unusedHarnessPostgres: Context.Service.Shape<typeof HarnessPostgres> = {
   ping: () =>
@@ -70,6 +71,11 @@ describe("setupHarnessDatabase", () => {
       assert.include(error.message, "postgres://")
     })
   )
+
+  it("treats IPv6 loopback Postgres hosts as local", () => {
+    assert.isTrue(isLocalPostgresHost("[::1]"))
+    assert.isTrue(isLocalPostgresHost("::1"))
+  })
 
   it.effect("explains local Postgres connection failures with recommended fixes", () =>
     Effect.gen(function* () {
