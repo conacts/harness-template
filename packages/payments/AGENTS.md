@@ -15,6 +15,7 @@ helpers, and durable billing record services.
   `src/providers/stripe/`.
 - Keep durable billing customer, checkout-session, and subscription writes
   behind the package repository/service boundary.
+- Emit only product-visible billing lifecycle audit events from `src/audit/`.
 - Define idempotency behavior before adding retries around Stripe mutations.
 
 ## Do Not

@@ -34,6 +34,11 @@ export type FindBillingCustomerByOrganizationRecordInput = {
   readonly status?: BillingCustomerStatus
 }
 
+export type FindBillingSubscriptionByOrganizationRecordInput = {
+  readonly organizationId: string
+  readonly provider: BillingProvider
+}
+
 export type CreateCheckoutSessionRecordInput = {
   readonly billingCustomerId: string
   readonly cancelUrl: string
@@ -84,6 +89,9 @@ export type PaymentsRepository = {
   readonly findBillingCustomerByOrganizationEffect: (
     input: FindBillingCustomerByOrganizationRecordInput
   ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
+  readonly findBillingSubscriptionByOrganizationEffect: (
+    input: FindBillingSubscriptionByOrganizationRecordInput
+  ) => Effect.Effect<BillingSubscriptionRecord | null, PaymentsRepositoryError>
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
@@ -134,6 +142,32 @@ export function createDrizzlePaymentsRepository(
         new PaymentsRepositoryError({
           cause,
           operation: "findBillingCustomerByOrganization",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
+  const findBillingSubscriptionByOrganizationEffect = Effect.fn(
+    "payments.repository.findSubscriptionByOrganization"
+  )(function* (input: FindBillingSubscriptionByOrganizationRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(billingSubscription)
+          .where(
+            and(
+              eq(billingSubscription.organizationId, input.organizationId),
+              eq(billingSubscription.provider, input.provider)
+            )
+          )
+          .orderBy(desc(billingSubscription.updatedAt), desc(billingSubscription.createdAt))
+          .limit(1),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "findBillingSubscriptionByOrganization",
         }),
     })
 
@@ -226,6 +260,7 @@ export function createDrizzlePaymentsRepository(
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
     findBillingCustomerByOrganizationEffect,
+    findBillingSubscriptionByOrganizationEffect,
     markCheckoutSessionCompletedEffect,
     upsertSubscriptionSnapshotEffect,
   }

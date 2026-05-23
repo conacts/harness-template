@@ -1,7 +1,15 @@
+import { createAuditService, type AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import type { BillingMetadata, BillingProvider } from "@repo/db/schema"
 
+import type { PaymentsAuditContext } from "./audit/index.js"
+import {
+  recordBillingCheckoutCompletedAuditEffect,
+  recordBillingCheckoutStartedAuditEffect,
+  recordBillingCustomerCreatedAuditEffect,
+  recordBillingSubscriptionUpdatedAuditEffect,
+} from "./audit/index.js"
 import {
   PaymentsInputError,
   PaymentsNotFoundError,
@@ -35,7 +43,7 @@ export type CreateBillingCustomerRecordInput = {
   readonly organizationId: string
   readonly provider?: BillingProvider
   readonly providerCustomerId: string
-}
+} & PaymentsAuditContext
 
 export type FindBillingCustomerByOrganizationInput = {
   readonly organizationId: string
@@ -54,7 +62,7 @@ export type CreateCheckoutSessionRecordInput = {
   readonly provider?: BillingProvider
   readonly providerCheckoutSessionId?: string | null
   readonly successUrl: string
-}
+} & PaymentsAuditContext
 
 export type MarkCheckoutSessionCompletedInput = {
   readonly checkoutSessionId: string
@@ -62,7 +70,7 @@ export type MarkCheckoutSessionCompletedInput = {
   readonly metadataJson?: BillingMetadata | null
   readonly organizationId: string
   readonly providerCheckoutSessionId?: string | null
-}
+} & PaymentsAuditContext
 
 export type UpsertSubscriptionSnapshotInput = {
   readonly billingCustomerId?: string | null
@@ -79,6 +87,16 @@ export type UpsertSubscriptionSnapshotInput = {
   readonly status: BillingSubscriptionRecord["status"]
   readonly trialEnd?: Date | null
   readonly trialStart?: Date | null
+} & PaymentsAuditContext
+
+export type GetBillingStatusInput = {
+  readonly organizationId: string
+  readonly provider?: BillingProvider
+}
+
+export type BillingStatus = {
+  readonly customer: BillingCustomerRecord | null
+  readonly subscription: BillingSubscriptionRecord | null
 }
 
 export type PaymentsServiceEffect<T> = Effect.Effect<T, PaymentsServiceError>
@@ -94,6 +112,9 @@ export type PaymentsService = {
   readonly findBillingCustomerByOrganizationEffect: (
     input: FindBillingCustomerByOrganizationInput
   ) => PaymentsServiceEffect<BillingCustomerRecord | null>
+  readonly getBillingStatusEffect: (
+    input: GetBillingStatusInput
+  ) => PaymentsServiceEffect<BillingStatus>
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedInput
   ) => PaymentsServiceEffect<BillingCheckoutSessionRecord>
@@ -103,6 +124,7 @@ export type PaymentsService = {
 }
 
 export type CreatePaymentsServiceOptions = {
+  readonly audit?: AuditService
   readonly createCheckoutSessionId?: () => string
   readonly createCustomerId?: () => string
   readonly createSubscriptionId?: () => string
@@ -115,6 +137,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
   const createCustomerId = options.createCustomerId ?? createBillingCustomerId
   const createSubscriptionId = options.createSubscriptionId ?? createBillingSubscriptionId
+  const auditService = options.audit ?? createAuditService()
   const getRepository = options.getRepository
   const now = options.now ?? (() => new Date())
   const packageName = options.packageName ?? "@repo/payments"
@@ -146,7 +169,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   ) {
     const repository = yield* resolveRepositoryEffect()
 
-    return yield* repository.createBillingCustomerRecordEffect({
+    const customer = yield* repository.createBillingCustomerRecordEffect({
       email: normalizeOptionalText(input.email),
       id: yield* normalizeRequiredTextEffect("billingCustomerId", input.id ?? createCustomerId()),
       metadataJson: input.metadataJson,
@@ -159,6 +182,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       ),
       status: "active",
     })
+
+    yield* recordBillingCustomerCreatedAuditEffect(auditService, {
+      actor: input.actor,
+      context: input.context,
+      customer,
+    })
+
+    return customer
   })
 
   const findBillingCustomerByOrganizationEffect = Effect.fn(
@@ -173,6 +204,31 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     })
   })
 
+  const getBillingStatusEffect = Effect.fn("payments.service.getBillingStatus")(function* (
+    input: GetBillingStatusInput
+  ) {
+    const repository = yield* resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const provider = input.provider ?? "stripe"
+    const customer = yield* repository.findBillingCustomerByOrganizationEffect({
+      organizationId,
+      provider,
+      status: "active",
+    })
+    const subscription = yield* repository.findBillingSubscriptionByOrganizationEffect({
+      organizationId,
+      provider,
+    })
+
+    return {
+      customer,
+      subscription,
+    } satisfies BillingStatus
+  })
+
   const createCheckoutSessionRecordEffect = Effect.fn("payments.service.createCheckoutSession")(
     function* (input: CreateCheckoutSessionRecordInput) {
       const repository = yield* resolveRepositoryEffect()
@@ -185,7 +241,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         input.organizationId
       )
 
-      return yield* repository.createCheckoutSessionRecordEffect({
+      const checkoutSession = yield* repository.createCheckoutSessionRecordEffect({
         billingCustomerId: yield* normalizeRequiredTextEffect(
           "billingCustomerId",
           input.billingCustomerId
@@ -207,6 +263,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         status: "pending",
         successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
       })
+
+      yield* recordBillingCheckoutStartedAuditEffect(auditService, {
+        actor: input.actor,
+        checkoutSession,
+        context: input.context,
+      })
+
+      return checkoutSession
     }
   )
 
@@ -235,6 +299,12 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       )
     }
 
+    yield* recordBillingCheckoutCompletedAuditEffect(auditService, {
+      actor: input.actor,
+      checkoutSession: record,
+      context: input.context,
+    })
+
     return record
   })
 
@@ -242,7 +312,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     function* (input: UpsertSubscriptionSnapshotInput) {
       const repository = yield* resolveRepositoryEffect()
 
-      return yield* repository.upsertSubscriptionSnapshotEffect({
+      const subscription = yield* repository.upsertSubscriptionSnapshotEffect({
         billingCustomerId: normalizeOptionalText(input.billingCustomerId),
         cancelAtPeriodEnd: input.cancelAtPeriodEnd,
         canceledAt: input.canceledAt,
@@ -264,6 +334,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         trialEnd: input.trialEnd,
         trialStart: input.trialStart,
       })
+
+      yield* recordBillingSubscriptionUpdatedAuditEffect(auditService, {
+        actor: input.actor,
+        context: input.context,
+        subscription,
+      })
+
+      return subscription
     }
   )
 
@@ -272,6 +350,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
     findBillingCustomerByOrganizationEffect,
+    getBillingStatusEffect,
     markCheckoutSessionCompletedEffect,
     upsertSubscriptionSnapshotEffect,
   }

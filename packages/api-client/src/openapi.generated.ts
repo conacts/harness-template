@@ -755,6 +755,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/payments/checkout-sessions": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create a billing checkout-session record. */
+    post: operations["createBillingCheckoutSession"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/payments/status": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get organization billing status. */
+    get: operations["getBillingStatus"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -868,6 +902,11 @@ export interface components {
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
+      | "PAYMENTS_AUDIT_RECORD_FAILED"
+      | "PAYMENTS_ORGANIZATION_FORBIDDEN"
+      | "PAYMENTS_REPOSITORY_FAILED"
+      | "PAYMENTS_RESOURCE_NOT_FOUND"
+      | "PAYMENTS_VALIDATION_FAILED"
       | "WORKSPACE_AUDIT_RECORD_FAILED"
       | "WORKSPACE_QUEUE_PUBLISH_FAILED"
       | "WORKSPACE_NOT_FOUND"
@@ -2706,6 +2745,190 @@ export interface components {
       /** @example Provider failed. */
       errorMessage: string
     }
+    BillingCheckoutSession: {
+      /** @example billing_customer_123 */
+      billingCustomerId: string
+      /**
+       * Format: uri
+       * @example https://app.example.com/billing/cancel
+       */
+      cancelUrl: string
+      /**
+       * Format: date-time
+       * @example null
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      createdAt: string
+      /**
+       * Format: date-time
+       * @example null
+       */
+      expiresAt: string | null
+      /** @example billing_checkout_123 */
+      id: string
+      /** @example harness:billing.checkout_session.create:org_123:billing_checkout_123 */
+      idempotencyKey: string | null
+      /**
+       * @example subscription
+       * @enum {string}
+       */
+      mode: "payment" | "subscription" | "setup"
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example stripe
+       * @enum {string}
+       */
+      provider: "stripe"
+      /** @example cs_test_123 */
+      providerCheckoutSessionId: string | null
+      /**
+       * @example pending
+       * @enum {string}
+       */
+      status: "pending" | "completed" | "expired" | "canceled" | "failed"
+      /**
+       * Format: uri
+       * @example https://app.example.com/billing/success
+       */
+      successUrl: string
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    CreateBillingCheckoutSessionRequest: {
+      /** @example billing_customer_123 */
+      billingCustomerId: string
+      /**
+       * Format: uri
+       * @example https://app.example.com/billing/cancel
+       */
+      cancelUrl: string
+      /** @example checkout:org_123:price_123 */
+      idempotencyKey?: string | null
+      /**
+       * @default subscription
+       * @example subscription
+       * @enum {string}
+       */
+      mode: "payment" | "subscription" | "setup"
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * Format: uri
+       * @example https://app.example.com/billing/success
+       */
+      successUrl: string
+    }
+    BillingStatus: {
+      customer: components["schemas"]["BillingCustomer"]
+      subscription: components["schemas"]["BillingSubscription"]
+    }
+    BillingCustomer: {
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example billing@example.com */
+      email: string | null
+      /** @example billing_customer_123 */
+      id: string
+      /** @example Example Inc. */
+      name: string | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example stripe
+       * @enum {string}
+       */
+      provider: "stripe"
+      /** @example cus_123 */
+      providerCustomerId: string
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "active" | "archived"
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      updatedAt: string
+    } | null
+    BillingSubscription: {
+      /** @example billing_customer_123 */
+      billingCustomerId: string | null
+      /** @example false */
+      cancelAtPeriodEnd: boolean
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      createdAt: string
+      /**
+       * Format: date-time
+       * @example 2026-07-01T00:00:00.000Z
+       */
+      currentPeriodEnd: string | null
+      /**
+       * Format: date-time
+       * @example 2026-06-01T00:00:00.000Z
+       */
+      currentPeriodStart: string | null
+      /** @example billing_subscription_123 */
+      id: string
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example stripe
+       * @enum {string}
+       */
+      provider: "stripe"
+      /** @example price_123 */
+      providerPriceId: string | null
+      /** @example sub_123 */
+      providerSubscriptionId: string
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status:
+        | "incomplete"
+        | "incomplete_expired"
+        | "trialing"
+        | "active"
+        | "past_due"
+        | "canceled"
+        | "unpaid"
+        | "paused"
+      /**
+       * Format: date-time
+       * @example null
+       */
+      trialEnd: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      trialStart: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-22T00:00:00.000Z
+       */
+      updatedAt: string
+    } | null
   }
   responses: never
   parameters: never
@@ -6108,6 +6331,124 @@ export interface operations {
         }
       }
       /** @description The chat operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createBillingCheckoutSession: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateBillingCheckoutSessionRequest"]
+      }
+    }
+    responses: {
+      /** @description The created billing checkout-session record. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["BillingCheckoutSession"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The payments operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getBillingStatus: {
+    parameters: {
+      query: {
+        organizationId: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current billing status. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["BillingStatus"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The payments operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown

@@ -14,6 +14,13 @@ export {
   type StripeSecretKey,
 } from "./env.js"
 export {
+  paymentsAuditActions,
+  type PaymentsAuditAction,
+  type PaymentsAuditContext,
+} from "./audit/index.js"
+export { paymentsActionManifest } from "./actions.js"
+export {
+  PaymentsAuditRecordError,
   PaymentsInputError,
   PaymentsNotFoundError,
   PaymentsRepositoryError,
@@ -33,6 +40,7 @@ export {
   type CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   type CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
   type FindBillingCustomerByOrganizationRecordInput,
+  type FindBillingSubscriptionByOrganizationRecordInput,
   type MarkCheckoutSessionCompletedRecordInput,
   type PaymentsRepository,
   type UpsertSubscriptionSnapshotRecordInput,
@@ -43,6 +51,8 @@ export {
   type CreateCheckoutSessionRecordInput,
   type CreatePaymentsServiceOptions,
   type FindBillingCustomerByOrganizationInput,
+  type BillingStatus,
+  type GetBillingStatusInput,
   type MarkCheckoutSessionCompletedInput,
   type PaymentsHealth,
   type PaymentsService,

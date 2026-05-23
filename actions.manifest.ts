@@ -3,6 +3,7 @@ import { agentActionManifest } from "./packages/agents/src/actions.js"
 import { chatActionManifest } from "./packages/chat/src/actions.js"
 import { documentActionManifest } from "./packages/documents/src/actions.js"
 import { evidenceActionManifest } from "./packages/evidence/src/actions.js"
+import { paymentsActionManifest } from "./packages/payments/src/actions.js"
 import { workspaceActionManifest } from "./packages/workspaces/src/actions.js"
 // Generator insertion point: action manifest imports.
 
@@ -12,6 +13,7 @@ export const actionManifest = [
   ...evidenceActionManifest,
   ...agentActionManifest,
   ...chatActionManifest,
+  ...paymentsActionManifest,
   // Generator insertion point: action manifest entries.
 ] satisfies readonly ActionDefinition[]
 export type KernelActionManifest = typeof actionManifest

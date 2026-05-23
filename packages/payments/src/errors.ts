@@ -1,5 +1,20 @@
 import { Schema } from "effect"
 
+export class PaymentsAuditRecordError extends Schema.TaggedErrorClass<PaymentsAuditRecordError>()(
+  "PaymentsAuditRecordError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Payments audit event recording failed.",
+    })
+  }
+}
+
 export class PaymentsInputError extends Schema.TaggedErrorClass<PaymentsInputError>()(
   "PaymentsInputError",
   {
@@ -41,6 +56,7 @@ export class PaymentsRepositoryError extends Schema.TaggedErrorClass<PaymentsRep
 }
 
 export type PaymentsServiceError =
+  | PaymentsAuditRecordError
   | PaymentsInputError
   | PaymentsNotFoundError
   | PaymentsRepositoryError

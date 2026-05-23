@@ -12,6 +12,10 @@ import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import type { AiApiService, GenerateAiTextResponse } from "./modules/ai/index.js"
 import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
+import type {
+  BillingCheckoutSessionResponse,
+  PaymentsApiService,
+} from "./modules/payments/index.js"
 import type { WorkspaceResponse } from "./modules/workspaces/index.js"
 
 const workspaceActor = {
@@ -85,6 +89,22 @@ const aiTextResponse = {
   },
   text: "Generated response text.",
 } satisfies GenerateAiTextResponse
+const billingCheckoutSessionResponse = {
+  billingCustomerId: "billing_customer_123",
+  cancelUrl: "https://app.example.com/billing/cancel",
+  completedAt: null,
+  createdAt: "2026-05-22T00:00:00.000Z",
+  expiresAt: null,
+  id: "billing_checkout_123",
+  idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_123",
+  mode: "subscription",
+  organizationId: "org_123",
+  provider: "stripe",
+  providerCheckoutSessionId: null,
+  status: "pending",
+  successUrl: "https://app.example.com/billing/success",
+  updatedAt: "2026-05-22T00:00:00.000Z",
+} satisfies BillingCheckoutSessionResponse
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -282,6 +302,37 @@ describe("api app", () => {
     })
   })
 
+  it("mounts payments routes through API key auth and the injected service", async () => {
+    const paymentsService = createPaymentsServiceStub()
+    const app = createApiTestApp({
+      paymentsService,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? workspaceActor : null),
+    })
+    const response = await app.request("/payments/checkout-sessions", {
+      body: JSON.stringify({
+        billingCustomerId: "billing_customer_123",
+        cancelUrl: "https://app.example.com/billing/cancel",
+        organizationId: "org_123",
+        successUrl: "https://app.example.com/billing/success",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(billingCheckoutSessionResponse)
+    expect(response.status).toBe(201)
+    expect(paymentsService.createCheckoutSessionEffect).toHaveBeenCalledWith(workspaceActor, {
+      billingCustomerId: "billing_customer_123",
+      cancelUrl: "https://app.example.com/billing/cancel",
+      mode: "subscription",
+      organizationId: "org_123",
+      successUrl: "https://app.example.com/billing/success",
+    })
+  })
+
   it("rejects workspace writes without write permissions", async () => {
     const workspacesService = createWorkspacesServiceStub()
     const app = createApiTestApp({
@@ -436,6 +487,16 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(document.paths["/payments/checkout-sessions"].post.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(document.paths["/payments/status"].get.security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
     const chatsPath = document.paths["/chats"] ?? document.paths["/chats/"]
 
     expect(chatsPath).toBeDefined()
@@ -566,5 +627,25 @@ function createAiServiceStub(overrides: Partial<AiApiService> = {}): AiApiServic
     generateTextEffect:
       overrides.generateTextEffect ??
       vi.fn<AiApiService["generateTextEffect"]>(() => Effect.succeed(aiTextResponse)),
+  }
+}
+
+function createPaymentsServiceStub(
+  overrides: Partial<PaymentsApiService> = {}
+): PaymentsApiService {
+  return {
+    createCheckoutSessionEffect:
+      overrides.createCheckoutSessionEffect ??
+      vi.fn<PaymentsApiService["createCheckoutSessionEffect"]>(() =>
+        Effect.succeed(billingCheckoutSessionResponse)
+      ),
+    getBillingStatusEffect:
+      overrides.getBillingStatusEffect ??
+      vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
+        Effect.succeed({
+          customer: null,
+          subscription: null,
+        })
+      ),
   }
 }

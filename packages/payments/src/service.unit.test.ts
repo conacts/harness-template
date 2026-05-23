@@ -1,7 +1,9 @@
+import { AuditRepositoryError, type AuditService, type RecordAuditEventInput } from "@repo/audit"
 import { Cause, Effect, Exit } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { PaymentsInputError, PaymentsNotFoundError } from "./errors.js"
+import { PaymentsAuditRecordError, PaymentsInputError, PaymentsNotFoundError } from "./errors.js"
+import { paymentsAuditActions } from "./audit/index.js"
 import {
   createPaymentsService,
   type CreateCheckoutSessionRecordInput,
@@ -17,7 +19,9 @@ import type {
 describe("PaymentsService", () => {
   it("creates and finds active billing customers", async () => {
     const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
     const service = createPaymentsService({
+      audit,
       createCustomerId: () => "billing_customer_test",
       getRepository: () => repository,
     })
@@ -47,12 +51,17 @@ describe("PaymentsService", () => {
       status: "active",
     })
     expect(found?.id).toBe(customer.id)
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+    ])
   })
 
   it("records checkout completion and subscription snapshots", async () => {
     const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
     const completedAt = new Date("2026-05-22T12:00:00.000Z")
     const service = createPaymentsService({
+      audit,
       createCheckoutSessionId: () => "billing_checkout_test",
       createCustomerId: () => "billing_customer_test",
       createSubscriptionId: () => "billing_subscription_test",
@@ -115,6 +124,78 @@ describe("PaymentsService", () => {
     expect(updatedSubscription.providerPriceId).toBe("price_test_456")
     expect(updatedSubscription.status).toBe("past_due")
     expect(updatedSubscription.cancelAtPeriodEnd).toBe(true)
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+      paymentsAuditActions.checkoutCompleted,
+      paymentsAuditActions.subscriptionUpdated,
+      paymentsAuditActions.subscriptionUpdated,
+    ])
+    expect(audit.events[1]).toMatchObject({
+      context: {
+        idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_test",
+      },
+      resource: {
+        id: "billing_checkout_test",
+        type: "billing_checkout_session",
+      },
+    })
+  })
+
+  it("reads billing status without recording audit events", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const service = createPaymentsService({
+      audit,
+      createCustomerId: () => "billing_customer_test",
+      createSubscriptionId: () => "billing_subscription_test",
+      getRepository: () => repository,
+    })
+
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+    const subscription = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        billingCustomerId: customer.id,
+        organizationId: "org_123",
+        providerSubscriptionId: "sub_123",
+        status: "active",
+      })
+    )
+
+    audit.events.length = 0
+
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        organizationId: "org_123",
+      })
+    )
+
+    expect(status.customer?.id).toBe(customer.id)
+    expect(status.subscription?.id).toBe(subscription.id)
+    expect(audit.events).toEqual([])
+  })
+
+  it("fails loudly when required audit writes fail", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      audit: createFailingAuditService(),
+      createCustomerId: () => "billing_customer_test",
+      getRepository: () => repository,
+    })
+
+    const exit = await Effect.runPromiseExit(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(PaymentsAuditRecordError)
   })
 
   it("fails with typed errors for invalid input and missing checkout sessions", async () => {
@@ -202,6 +283,16 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
             customer.status === (input.status ?? "active")
         ) ?? null
       ),
+    findBillingSubscriptionByOrganizationEffect: (input) =>
+      Effect.succeed(
+        subscriptions
+          .filter(
+            (subscription) =>
+              subscription.organizationId === input.organizationId &&
+              subscription.provider === input.provider
+          )
+          .at(-1) ?? null
+      ),
     markCheckoutSessionCompletedEffect: (input) => {
       const index = checkoutSessions.findIndex(
         (checkoutSession) =>
@@ -264,6 +355,67 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
 
       return Effect.succeed(record)
     },
+  }
+}
+
+function createMemoryAuditService(): AuditService & {
+  readonly events: RecordAuditEventInput[]
+} {
+  const events: RecordAuditEventInput[] = []
+
+  return {
+    events,
+    checkHealthEffect: () =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/audit",
+      }),
+    getResourceTimelineEffect: () => Effect.succeed([]),
+    listAuditEventsEffect: () => Effect.succeed([]),
+    recordAuditEventEffect: (input) => {
+      events.push(input)
+
+      return Effect.succeed({
+        action: input.action,
+        actorId: input.actor.id ?? null,
+        actorType: input.actor.type,
+        correlationId: input.context?.correlationId ?? null,
+        createdAt: new Date("2026-05-22T00:00:00.000Z"),
+        id: `audit_${events.length}`,
+        idempotencyKey: input.context?.idempotencyKey ?? null,
+        message: input.message ?? null,
+        metadataJson: input.metadata ?? null,
+        occurredAt: input.occurredAt ?? new Date("2026-05-22T00:00:00.000Z"),
+        organizationId: input.organizationId,
+        outcome: input.outcome,
+        requestId: input.context?.requestId ?? null,
+        resourceId: input.resource.id,
+        resourceType: input.resource.type,
+        targetId: input.target?.id ?? null,
+        targetType: input.target?.type ?? null,
+        updatedAt: new Date("2026-05-22T00:00:00.000Z"),
+        workflowRunId: input.context?.workflowRunId ?? null,
+      })
+    },
+  }
+}
+
+function createFailingAuditService(): AuditService {
+  return {
+    checkHealthEffect: () =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/audit",
+      }),
+    getResourceTimelineEffect: () => Effect.succeed([]),
+    listAuditEventsEffect: () => Effect.succeed([]),
+    recordAuditEventEffect: () =>
+      Effect.fail(
+        new AuditRepositoryError({
+          cause: new Error("audit unavailable"),
+          operation: "recordAuditEvent",
+        })
+      ),
   }
 }
 

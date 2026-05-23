@@ -478,6 +478,9 @@ importers:
       '@repo/logger':
         specifier: workspace:*
         version: link:../logger
+      '@repo/payments':
+        specifier: workspace:*
+        version: link:../payments
       '@repo/queues':
         specifier: workspace:*
         version: link:../queues
@@ -1062,6 +1065,12 @@ importers:
 
   packages/payments:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
+      '@repo/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@repo/db':
         specifier: workspace:*
         version: link:../db

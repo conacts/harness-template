@@ -1,0 +1,144 @@
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+
+import {
+  type ApiAuthVariables,
+  type ApiKeyVerifier,
+  getApiActor,
+  requireApiKey,
+} from "../../middleware/api-key-auth.js"
+import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonContentType, jsonResponse } from "../../openapi.js"
+import { errorResponseSchema } from "../../schemas.js"
+
+import { runPaymentsRouteEffect } from "./route-errors.js"
+import {
+  billingCheckoutSessionResponseSchema,
+  billingStatusQuerySchema,
+  billingStatusResponseSchema,
+  createBillingCheckoutSessionRequestSchema,
+} from "./schemas.js"
+import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
+
+type CreatePaymentRoutesOptions = {
+  readonly service?: PaymentsApiService
+  readonly verifyApiKey: ApiKeyVerifier
+}
+
+const apiKeySecurity = [
+  {
+    ApiKeyAuth: [],
+  },
+]
+const readPaymentsPermissions = {
+  organization: ["read"],
+}
+const writePaymentsPermissions = {
+  organization: ["write"],
+}
+
+const missingApiKeyResponse = jsonResponse(
+  "The request is missing a valid API key.",
+  errorResponseSchema
+)
+const invalidBodyResponse = jsonResponse("The request body is invalid.", errorResponseSchema)
+const paymentsForbiddenResponse = jsonResponse(
+  "The API key cannot access the requested organization.",
+  errorResponseSchema
+)
+const paymentsUnexpectedFailureResponse = jsonResponse(
+  "The payments operation failed unexpectedly.",
+  errorResponseSchema
+)
+
+const createCheckoutSessionRoute = createRoute({
+  method: "post",
+  operationId: "createBillingCheckoutSession",
+  path: "/checkout-sessions",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: createBillingCheckoutSessionRequestSchema,
+        },
+      },
+      required: true,
+    },
+  },
+  responses: {
+    201: jsonResponse(
+      "The created billing checkout-session record.",
+      billingCheckoutSessionResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: paymentsForbiddenResponse,
+    500: paymentsUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Create a billing checkout-session record.",
+  tags: ["Payments"],
+})
+
+const getBillingStatusRoute = createRoute({
+  method: "get",
+  operationId: "getBillingStatus",
+  path: "/status",
+  request: {
+    query: billingStatusQuerySchema,
+  },
+  responses: {
+    200: jsonResponse("The current billing status.", billingStatusResponseSchema),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: paymentsForbiddenResponse,
+    500: paymentsUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Get organization billing status.",
+  tags: ["Payments"],
+})
+
+export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
+  const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
+    defaultHook: validationErrorHook,
+  })
+  const service = options.service ?? createPaymentsApiService()
+
+  app.openapi(
+    {
+      ...createCheckoutSessionRoute,
+      middleware: requireApiKey({
+        permissions: writePaymentsPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      return c.json(
+        await runPaymentsRouteEffect(
+          service.createCheckoutSessionEffect(getApiActor(c), c.req.valid("json"))
+        ),
+        201
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...getBillingStatusRoute,
+      middleware: requireApiKey({
+        permissions: readPaymentsPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      return c.json(
+        await runPaymentsRouteEffect(
+          service.getBillingStatusEffect(getApiActor(c), c.req.valid("query"))
+        ),
+        200
+      )
+    }
+  )
+
+  return app
+}

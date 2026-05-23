@@ -23,6 +23,7 @@ import {
 import { createDocumentRoutes, type DocumentsApiService } from "./modules/documents/index.js"
 import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidence/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
+import { createPaymentRoutes, type PaymentsApiService } from "./modules/payments/index.js"
 import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
@@ -44,6 +45,7 @@ export type CreateApiAppOptions = {
   evidenceService?: EvidenceApiService
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
+  paymentsService?: PaymentsApiService
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
   // Generator insertion point: API module options.
@@ -141,6 +143,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/chats",
     createChatRoutes({
       service: options.chatsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/payments",
+    createPaymentRoutes({
+      service: options.paymentsService,
       verifyApiKey,
     })
   )

@@ -9,11 +9,15 @@ Stripe payment infrastructure lives in `packages/payments`.
   Stripe-specific idempotency keys.
 - `packages/payments/src/server.ts`: compatibility re-export for server-side
   Stripe helpers.
+- `packages/payments/src/audit/*`: package-local billing lifecycle audit
+  actions.
 - `packages/payments/src/repository.ts`: durable billing record persistence.
 - `packages/payments/src/service.ts`: Effect-backed billing record service with
   validation and typed failures.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
+- `packages/api/src/modules/payments/*`: thin API visibility for checkout
+  record creation and billing status reads.
 
 Application payment flows should import Stripe-specific helpers from
 `@repo/payments/providers/stripe` or the compatibility `@repo/payments/server`
@@ -81,6 +85,32 @@ Stripe secrets, raw webhook bodies, or full provider request payloads.
 
 Do not add product plan policy, entitlements, pricing-page UI, invoice
 persistence, or webhook route handling until a product flow needs them.
+
+## Audit Events
+
+Payments emits only product-visible lifecycle events:
+
+- `billing.customer.created`;
+- `billing.checkout.started`;
+- `billing.checkout.completed`;
+- `billing.subscription.updated`.
+
+Required audit writes fail loudly. The current implementation follows the
+repository-wide non-atomic audit standard documented in
+[`audit.md`](./audit.md): a billing record write can persist before a required
+audit write fails, and callers must treat the failed Effect as a failed
+operation.
+
+## API Surface
+
+The API surface is intentionally thin:
+
+- `POST /payments/checkout-sessions` creates a durable checkout-session record;
+- `GET /payments/status?organizationId=...` returns the active billing customer
+  and latest subscription snapshot.
+
+This is not a billing admin API. It does not expose broad customer management,
+subscription mutation, invoice access, entitlements, or webhook behavior.
 
 ## Effect Boundary
 

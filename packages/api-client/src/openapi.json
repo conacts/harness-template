@@ -167,6 +167,11 @@
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
+          "PAYMENTS_AUDIT_RECORD_FAILED",
+          "PAYMENTS_ORGANIZATION_FORBIDDEN",
+          "PAYMENTS_REPOSITORY_FAILED",
+          "PAYMENTS_RESOURCE_NOT_FOUND",
+          "PAYMENTS_VALIDATION_FAILED",
           "WORKSPACE_AUDIT_RECORD_FAILED",
           "WORKSPACE_QUEUE_PUBLISH_FAILED",
           "WORKSPACE_NOT_FOUND",
@@ -3919,6 +3924,313 @@
           }
         },
         "required": ["errorMessage"]
+      },
+      "BillingCheckoutSession": {
+        "type": "object",
+        "properties": {
+          "billingCustomerId": {
+            "type": "string",
+            "example": "billing_customer_123"
+          },
+          "cancelUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://app.example.com/billing/cancel"
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "id": {
+            "type": "string",
+            "example": "billing_checkout_123"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "harness:billing.checkout_session.create:org_123:billing_checkout_123"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["payment", "subscription", "setup"],
+            "example": "subscription"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["stripe"],
+            "example": "stripe"
+          },
+          "providerCheckoutSessionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "cs_test_123"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "completed", "expired", "canceled", "failed"],
+            "example": "pending"
+          },
+          "successUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://app.example.com/billing/success"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "billingCustomerId",
+          "cancelUrl",
+          "completedAt",
+          "createdAt",
+          "expiresAt",
+          "id",
+          "idempotencyKey",
+          "mode",
+          "organizationId",
+          "provider",
+          "providerCheckoutSessionId",
+          "status",
+          "successUrl",
+          "updatedAt"
+        ]
+      },
+      "CreateBillingCheckoutSessionRequest": {
+        "type": "object",
+        "properties": {
+          "billingCustomerId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "billing_customer_123"
+          },
+          "cancelUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://app.example.com/billing/cancel"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "checkout:org_123:price_123"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["payment", "subscription", "setup"],
+            "default": "subscription",
+            "example": "subscription"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "successUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://app.example.com/billing/success"
+          }
+        },
+        "required": ["billingCustomerId", "cancelUrl", "organizationId", "successUrl"]
+      },
+      "BillingStatus": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/BillingCustomer"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/BillingSubscription"
+          }
+        },
+        "required": ["customer", "subscription"]
+      },
+      "BillingCustomer": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": "billing@example.com"
+          },
+          "id": {
+            "type": "string",
+            "example": "billing_customer_123"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Example Inc."
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["stripe"],
+            "example": "stripe"
+          },
+          "providerCustomerId": {
+            "type": "string",
+            "example": "cus_123"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "archived"],
+            "example": "active"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "createdAt",
+          "email",
+          "id",
+          "name",
+          "organizationId",
+          "provider",
+          "providerCustomerId",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "BillingSubscription": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "billingCustomerId": {
+            "type": "string",
+            "nullable": true,
+            "example": "billing_customer_123"
+          },
+          "cancelAtPeriodEnd": {
+            "type": "boolean",
+            "example": false
+          },
+          "canceledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          },
+          "currentPeriodEnd": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-07-01T00:00:00.000Z"
+          },
+          "currentPeriodStart": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-06-01T00:00:00.000Z"
+          },
+          "id": {
+            "type": "string",
+            "example": "billing_subscription_123"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["stripe"],
+            "example": "stripe"
+          },
+          "providerPriceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "price_123"
+          },
+          "providerSubscriptionId": {
+            "type": "string",
+            "example": "sub_123"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "incomplete_expired",
+              "trialing",
+              "active",
+              "past_due",
+              "canceled",
+              "unpaid",
+              "paused"
+            ],
+            "example": "active"
+          },
+          "trialEnd": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "trialStart": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-22T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "billingCustomerId",
+          "cancelAtPeriodEnd",
+          "canceledAt",
+          "createdAt",
+          "currentPeriodEnd",
+          "currentPeriodStart",
+          "id",
+          "organizationId",
+          "provider",
+          "providerPriceId",
+          "providerSubscriptionId",
+          "status",
+          "trialEnd",
+          "trialStart",
+          "updatedAt"
+        ]
       }
     },
     "parameters": {}
@@ -8498,6 +8810,156 @@
           },
           "500": {
             "description": "The chat operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/checkout-sessions": {
+      "post": {
+        "operationId": "createBillingCheckoutSession",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a billing checkout-session record.",
+        "tags": ["Payments"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBillingCheckoutSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created billing checkout-session record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckoutSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The payments operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/status": {
+      "get": {
+        "operationId": "getBillingStatus",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get organization billing status.",
+        "tags": ["Payments"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current billing status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The payments operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
