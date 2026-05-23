@@ -71,6 +71,32 @@ function isTypeScriptSource(relativePath) {
   return /\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
 }
 
+function isTestSource(relativePath) {
+  return /\.(test|spec)\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
+}
+
+function isPackageServiceTransactionPath(relativePath) {
+  return /^packages\/[^/]+\/src\/service\/transactions\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(
+    relativePath
+  )
+}
+
+function isDbTransactionPath(relativePath) {
+  return /^packages\/db\/src\/transaction\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
+}
+
+function isRepositoryPath(relativePath) {
+  return /^packages\/[^/]+\/src\/repository(?:\/|\.ts$)/.test(relativePath)
+}
+
+function hasTransactionRunnerImport(sourceText) {
+  if (!/from\s+["']@repo\/db\/transaction["']/.test(sourceText)) {
+    return false
+  }
+
+  return /\brunDatabaseTransaction(?:Effect|WithEffect)\b/.test(sourceText)
+}
+
 function checkCapabilityFolders() {
   const failures = []
 
@@ -93,6 +119,51 @@ function checkCapabilityFolders() {
         )
       }
     }
+  }
+
+  return failures
+}
+
+function checkTransactionBoundaries() {
+  const failures = []
+
+  for (const absolutePath of walkFiles(root)) {
+    const relativePath = relative(absolutePath)
+
+    if (!isTypeScriptSource(relativePath)) {
+      continue
+    }
+
+    if (/^packages\/[^/]+\/src\/repository\/transactions\//.test(relativePath)) {
+      failures.push(
+        `${relativePath} places transaction runner code under repository/transactions. Keep transaction runners in service/transactions/ next to the owning lifecycle service.`
+      )
+    }
+
+    const sourceText = readText(absolutePath)
+
+    if (!hasTransactionRunnerImport(sourceText)) {
+      continue
+    }
+
+    if (isTestSource(relativePath)) {
+      continue
+    }
+
+    if (isRepositoryPath(relativePath)) {
+      failures.push(
+        `${relativePath} imports database transaction runners from a repository module. Repositories should accept executors but must not open transactions.`
+      )
+      continue
+    }
+
+    if (isDbTransactionPath(relativePath) || isPackageServiceTransactionPath(relativePath)) {
+      continue
+    }
+
+    failures.push(
+      `${relativePath} imports database transaction runners outside packages/*/src/service/transactions or tests. Transactional functions belong beside the service lifecycle that owns the state transition.`
+    )
   }
 
   return failures
@@ -154,6 +225,7 @@ function checkRawEnvironmentReads() {
 
 const failures = [
   ...checkCapabilityFolders(),
+  ...checkTransactionBoundaries(),
   ...checkNoPackageImportsApps(),
   ...checkRawEnvironmentReads(),
 ]

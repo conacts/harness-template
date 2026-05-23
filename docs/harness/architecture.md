@@ -68,6 +68,12 @@ inseparable lifecycle transition. Do not hold a transaction open while calling
 model providers, storage providers, payment providers, email providers, queues,
 webhooks, workflow starters, or any other remote system.
 
+Transactional functions belong to the package that owns the single product
+state transition being made authoritative. Keep boring persistence queries in
+repository modules. Keep transaction runners in `service/transactions/` next to
+the service logic that decides when a transaction is required. Audit, outbox,
+and ledger writes follow the owning transition and do not decide ownership.
+
 The reference implementation is evidence support-status updates:
 
 ```text

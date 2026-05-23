@@ -91,6 +91,12 @@ queries and should not open transactions itself.
 Services own lifecycle transactions. A service decides when a product write,
 required audit write, and future outbox write must succeed or fail together.
 
+Transactional functions belong to the package that owns the single product
+state transition being made authoritative. Keep boring persistence queries in
+repository modules. Keep transaction runners in `service/transactions/` next to
+the service logic that decides when a transaction is required. Audit, outbox,
+and ledger writes follow the owning transition and do not decide ownership.
+
 When a package needs all-or-nothing semantics, use a single transaction boundary
 that performs these writes together:
 

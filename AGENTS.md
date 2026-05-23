@@ -208,6 +208,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   parse API key headers or session cookies in downstream packages.
 - Keep Drizzle schema, migrations, and database client code inside
   `packages/db`.
+- Transactional functions belong to the package that owns the single product
+  state transition being made authoritative. Keep boring persistence queries in
+  repository modules. Keep transaction runners in `service/transactions/` next
+  to the service logic that decides when a transaction is required. Audit,
+  outbox, and ledger writes follow the owning transition and do not decide
+  ownership.
 - Keep durable document, version, parse-run, chunk, and source-span behavior
   inside `packages/documents`. Product packages should compose documents rather
   than encode document persistence themselves.
