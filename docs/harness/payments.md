@@ -15,6 +15,8 @@ Stripe payment infrastructure lives in `packages/payments`.
   `packages/payments/src/repository/*`: durable billing record persistence.
 - `packages/payments/src/service.ts` and `packages/payments/src/service/*`:
   Effect-backed billing record service with validation and typed failures.
+- `packages/payments/src/service/transactions/*`: package-local transaction
+  runners for billing row changes and required billing audit events.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
 - `packages/api/src/modules/payments/*`: thin API visibility for checkout
@@ -97,10 +99,22 @@ Payments emits only product-visible lifecycle events:
 - `billing.subscription.updated`.
 
 Required audit writes fail loudly. The current implementation follows the
-repository-wide non-atomic audit standard documented in
-[`audit.md`](./audit.md): a billing record write can persist before a required
-audit write fails, and callers must treat the failed Effect as a failed
-operation.
+repository-wide transaction standard documented in [`audit.md`](./audit.md):
+on the default DB-backed path, the billing record write and required audit event
+commit or roll back together.
+
+The transactional billing lifecycle transitions are:
+
+```text
+transaction 1: create billing_customer -> audit billing.customer.created
+transaction 2: create billing_checkout_session -> audit billing.checkout.started
+transaction 3: mark checkout completed -> audit billing.checkout.completed
+transaction 4: upsert billing_subscription -> audit billing.subscription.updated
+```
+
+Custom repository or audit-service injection uses the direct transaction runner
+for memory tests and explicit adapters. That path still fails loudly on audit
+errors, but it does not open a database transaction.
 
 ## API Surface
 
@@ -127,6 +141,13 @@ The service is intentionally provider-light. It records safe billing state that
 app-owned routes, webhooks, or workflows can use later, but it does not create
 live Stripe Checkout Sessions, verify webhooks, enforce entitlements, or define
 product plan policy yet.
+
+Stripe provider calls must stay outside `service/transactions/`. The
+transaction runner is only for durable billing rows and required audit events.
+If a future API route or workflow calls Stripe before creating a local record,
+the Stripe call happens before the transaction; if a future post-commit action
+must be reliable, write an outbox row inside the billing transaction and
+dispatch it after commit.
 
 Mutating Stripe calls must define their idempotency key strategy before adding
 retries. Typed payment failures should include operation names and safe provider

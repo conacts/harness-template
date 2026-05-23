@@ -15,7 +15,14 @@ import {
 } from "../ids.js"
 import { createStripeCheckoutSessionIdempotencyKey } from "../providers/stripe/index.js"
 import { createDefaultPaymentsRepositoryEffect } from "../repository/index.js"
-import type { PaymentsRepository } from "../repository/index.js"
+import type {
+  CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
+  CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
+  MarkCheckoutSessionCompletedRecordInput,
+  PaymentsRepository,
+  UpsertSubscriptionSnapshotRecordInput as UpsertSubscriptionSnapshotRepositoryInput,
+} from "../repository/index.js"
+import { createPaymentsLifecycleTransactionRunner } from "./transactions/index.js"
 import type {
   BillingStatus,
   CreateBillingCustomerRecordInput,
@@ -58,6 +65,11 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         }),
     })
   })
+  const runLifecycleTransactionEffect = createPaymentsLifecycleTransactionRunner({
+    auditService,
+    resolveRepositoryEffect,
+    useDefaultTransaction: !getRepository && !options.audit,
+  })
 
   const checkHealthEffect = Effect.fn("payments.service.checkHealth")(() =>
     Effect.succeed({
@@ -69,9 +81,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const createBillingCustomerRecordEffect = Effect.fn("payments.service.createCustomer")(function* (
     input: CreateBillingCustomerRecordInput
   ) {
-    const repository = yield* resolveRepositoryEffect()
-
-    const customer = yield* repository.createBillingCustomerRecordEffect({
+    const createRecordInput = {
       email: normalizeOptionalText(input.email),
       id: yield* normalizeRequiredTextEffect("billingCustomerId", input.id ?? createCustomerId()),
       metadataJson: input.metadataJson,
@@ -83,13 +93,21 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         input.providerCustomerId
       ),
       status: "active",
-    })
+    } satisfies CreateBillingCustomerRepositoryRecordInput
 
-    yield* recordBillingCustomerCreatedAuditEffect(auditService, {
-      actor: input.actor,
-      context: input.context,
-      customer,
-    })
+    const customer = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const record = yield* repository.createBillingCustomerRecordEffect(createRecordInput)
+
+        yield* recordBillingCustomerCreatedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          customer: record,
+        })
+
+        return record
+      })
+    )
 
     return customer
   })
@@ -133,7 +151,6 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
   const createCheckoutSessionRecordEffect = Effect.fn("payments.service.createCheckoutSession")(
     function* (input: CreateCheckoutSessionRecordInput) {
-      const repository = yield* resolveRepositoryEffect()
       const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
         "billingCheckoutSessionId",
         input.id ?? createCheckoutSessionId()
@@ -142,8 +159,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         "organizationId",
         input.organizationId
       )
-
-      const checkoutSession = yield* repository.createCheckoutSessionRecordEffect({
+      const createRecordInput = {
         billingCustomerId: yield* normalizeRequiredTextEffect(
           "billingCustomerId",
           input.billingCustomerId
@@ -164,13 +180,21 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         providerCheckoutSessionId: normalizeOptionalText(input.providerCheckoutSessionId),
         status: "pending",
         successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
-      })
+      } satisfies CreateCheckoutSessionRepositoryRecordInput
 
-      yield* recordBillingCheckoutStartedAuditEffect(auditService, {
-        actor: input.actor,
-        checkoutSession,
-        context: input.context,
-      })
+      const checkoutSession = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const record = yield* repository.createCheckoutSessionRecordEffect(createRecordInput)
+
+          yield* recordBillingCheckoutStartedAuditEffect(auditService, {
+            actor: input.actor,
+            checkoutSession: record,
+            context: input.context,
+          })
+
+          return record
+        })
+      )
 
       return checkoutSession
     }
@@ -179,42 +203,47 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const markCheckoutSessionCompletedEffect = Effect.fn(
     "payments.service.markCheckoutSessionCompleted"
   )(function* (input: MarkCheckoutSessionCompletedInput) {
-    const repository = yield* resolveRepositoryEffect()
     const checkoutSessionId = yield* normalizeRequiredTextEffect(
       "checkoutSessionId",
       input.checkoutSessionId
     )
-    const record = yield* repository.markCheckoutSessionCompletedEffect({
+    const markCompletedInput = {
       checkoutSessionId,
       completedAt: input.completedAt ?? now(),
       metadataJson: input.metadataJson,
       organizationId: yield* normalizeRequiredTextEffect("organizationId", input.organizationId),
       providerCheckoutSessionId: normalizeOptionalTextIfPresent(input.providerCheckoutSessionId),
-    })
+    } satisfies MarkCheckoutSessionCompletedRecordInput
 
-    if (!record) {
-      return yield* Effect.fail(
-        new PaymentsNotFoundError({
-          resourceId: checkoutSessionId,
-          resourceType: "checkout_session",
+    const record = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const completed = yield* repository.markCheckoutSessionCompletedEffect(markCompletedInput)
+
+        if (!completed) {
+          return yield* Effect.fail(
+            new PaymentsNotFoundError({
+              resourceId: checkoutSessionId,
+              resourceType: "checkout_session",
+            })
+          )
+        }
+
+        yield* recordBillingCheckoutCompletedAuditEffect(auditService, {
+          actor: input.actor,
+          checkoutSession: completed,
+          context: input.context,
         })
-      )
-    }
 
-    yield* recordBillingCheckoutCompletedAuditEffect(auditService, {
-      actor: input.actor,
-      checkoutSession: record,
-      context: input.context,
-    })
+        return completed
+      })
+    )
 
     return record
   })
 
   const upsertSubscriptionSnapshotEffect = Effect.fn("payments.service.upsertSubscription")(
     function* (input: UpsertSubscriptionSnapshotInput) {
-      const repository = yield* resolveRepositoryEffect()
-
-      const subscription = yield* repository.upsertSubscriptionSnapshotEffect({
+      const upsertInput = {
         billingCustomerId: normalizeOptionalText(input.billingCustomerId),
         cancelAtPeriodEnd: input.cancelAtPeriodEnd,
         canceledAt: input.canceledAt,
@@ -235,13 +264,21 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         status: input.status,
         trialEnd: input.trialEnd,
         trialStart: input.trialStart,
-      })
+      } satisfies UpsertSubscriptionSnapshotRepositoryInput
 
-      yield* recordBillingSubscriptionUpdatedAuditEffect(auditService, {
-        actor: input.actor,
-        context: input.context,
-        subscription,
-      })
+      const subscription = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const record = yield* repository.upsertSubscriptionSnapshotEffect(upsertInput)
+
+          yield* recordBillingSubscriptionUpdatedAuditEffect(auditService, {
+            actor: input.actor,
+            context: input.context,
+            subscription: record,
+          })
+
+          return record
+        })
+      )
 
       return subscription
     }

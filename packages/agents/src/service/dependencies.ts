@@ -14,6 +14,10 @@ import {
 } from "../agents.js"
 import { AgentsRepositoryError } from "../errors.js"
 import { createDefaultAgentsRepositoryEffect, type AgentsRepository } from "../repository/index.js"
+import {
+  createAgentsLifecycleTransactionRunner,
+  type RunAgentsLifecycleTransactionEffect,
+} from "./transactions/index.js"
 import type { AgentsHealth, AgentsService, CreateAgentsServiceOptions } from "./types.js"
 
 export type AgentsServiceDependencies = {
@@ -28,6 +32,7 @@ export type AgentsServiceDependencies = {
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<AgentsRepository, AgentsRepositoryError>
+  readonly runLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect
   readonly toolsService: ToolsService
 }
 
@@ -35,9 +40,24 @@ export function createAgentsServiceDependencies(
   options: CreateAgentsServiceOptions = {}
 ): AgentsServiceDependencies {
   const getRepository = options.getRepository
+  const auditService = options.audit ?? createAuditService()
+  const resolveRepositoryEffect = Effect.fn("agents.service.resolveRepository")(function* () {
+    if (!getRepository) {
+      return yield* createDefaultAgentsRepositoryEffect()
+    }
+
+    return yield* Effect.tryPromise({
+      try: () => Promise.resolve(getRepository()),
+      catch: (cause) =>
+        new AgentsRepositoryError({
+          cause,
+          operation: "resolveAgentsRepository",
+        }),
+    })
+  })
 
   return {
-    auditService: options.audit ?? createAuditService(),
+    auditService,
     createApprovalRequestId: options.createApprovalRequestId ?? createAgentApprovalRequestId,
     createArtifactId: options.createArtifactId ?? createAgentArtifactId,
     createPermissionSnapshotId:
@@ -48,19 +68,11 @@ export function createAgentsServiceDependencies(
     createToolInvocationId: options.createToolInvocationId ?? createAgentToolInvocationId,
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/agents",
-    resolveRepositoryEffect: Effect.fn("agents.service.resolveRepository")(function* () {
-      if (!getRepository) {
-        return yield* createDefaultAgentsRepositoryEffect()
-      }
-
-      return yield* Effect.tryPromise({
-        try: () => Promise.resolve(getRepository()),
-        catch: (cause) =>
-          new AgentsRepositoryError({
-            cause,
-            operation: "resolveAgentsRepository",
-          }),
-      })
+    resolveRepositoryEffect,
+    runLifecycleTransactionEffect: createAgentsLifecycleTransactionRunner({
+      auditService,
+      resolveRepositoryEffect,
+      useDefaultTransaction: !getRepository && !options.audit,
     }),
     toolsService: options.tools ?? createToolsService(),
   }

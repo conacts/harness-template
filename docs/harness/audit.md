@@ -132,6 +132,21 @@ The current reference implementations are:
   update, and delete transitions. It mutates the workspace row and records the
   required workspace audit event in one transaction on the default DB-backed
   path. Queue publishing stays after commit.
+- `packages/payments/src/service/transactions/`, used by billing customer,
+  checkout-session, and subscription-snapshot transitions. It mutates the
+  billing row and records the required billing audit event in one transaction on
+  the default DB-backed path. Stripe provider calls stay outside the
+  transaction.
+- `packages/chat/src/service/transactions/`, used by chat, participant,
+  message, citation, and stream lifecycle transitions. It mutates the durable
+  chat ledger row and records the required chat audit event in one transaction
+  on the default DB-backed path. Chat SDK runtime adapters stay outside the
+  transaction.
+- `packages/agents/src/service/transactions/`, used by agent profile, run,
+  step, tool invocation, approval, and artifact lifecycle transitions. It
+  mutates durable agent ledger rows and records required agent audit events in
+  one transaction on the default DB-backed path. AI SDK runtime adapters and
+  product tool execution stay outside the transaction.
 
 Their integration tests prove both the commit case and rollback when required
 audit recording fails.
@@ -247,8 +262,8 @@ Parse-run start, completion, and failure use the package-local transaction
 runner on the default DB-backed path, so required parse audit failures roll
 back the matching parse-run status changes and chunk/source-span writes.
 
-`packages/agents` records delegated-work ledger events directly from the
-package service:
+`packages/agents` records delegated-work ledger events through its
+package-local transaction runner on the default DB-backed path:
 
 - `agent.profile.created`
 - `agent.run.started`
@@ -261,9 +276,31 @@ package service:
 - `agent.run.failed`
 - `agent.run.canceled`
 
-These audit writes are required. A failed audit write returns an
-`AgentsAuditRecordError` after the authoritative ledger write has succeeded,
-matching the current non-transactional audit limitation described above.
+These audit writes are required. Profile creation, run start, terminal run
+status changes, step recording, tool invocation recording, approval
+request/resolution, and artifact recording commit or roll back with the
+matching required audit event. AI SDK runtime loops, model calls, product tool
+execution, chat message commits, queues, workflows, storage, and provider SDK
+calls stay outside the transaction.
+
+`packages/chat` records durable AI chat lifecycle events through its
+package-local transaction runner on the default DB-backed path:
+
+- `chat.created`
+- `chat.archived`
+- `chat.participant.added`
+- `chat.message.posted`
+- `chat.citation.recorded`
+- `chat.stream.started`
+- `chat.stream.completed`
+- `chat.stream.failed`
+- `chat.stream.canceled`
+
+Each transition commits or rolls back the chat ledger row change with the
+required audit event. Chat SDK adapters, platform webhooks, model providers, and
+agent runtime work stay outside the transaction. Message attachments remain a
+direct ledger write for now because they do not currently emit a required audit
+event.
 
 `packages/evidence` is the first reference for transaction-aware audit writes.
 `updateClaimSupportStatusEffect` runs claim read, support-status update, and
@@ -272,15 +309,15 @@ DB-backed path. The custom repository/audit path remains direct for explicit
 test adapters. Its DB-backed integration test proves the support-status update
 rolls back when required audit recording fails.
 
-`packages/documents` applies the same transaction runner shape to parse-run
-state transitions. Parser execution, storage reads, and AI calls stay outside
-the transaction; only parse-run row changes, chunk/source-span writes, and
-required audit events are grouped together.
-
 `packages/ai` applies the transaction runner shape to generation lifecycle
 state transitions. Model provider calls and output validation stay outside the
 transaction; only `ai_generations` row changes and required audit events are
 grouped together.
+
+`packages/payments` applies the transaction runner shape to billing lifecycle
+state transitions. Stripe SDK calls and webhook verification stay outside the
+transaction; only billing row changes and required audit events are grouped
+together.
 
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages

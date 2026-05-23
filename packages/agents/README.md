@@ -72,6 +72,8 @@ approval/tool transitions are recorded as durable state changes.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and
   run update helpers.
 - `src/service/scope.ts` owns organization/workspace context checks.
+- `src/service/transactions/` owns short database transaction runners for
+  lifecycle writes that must commit or roll back with required audit events.
 - `src/sdk/ai-sdk/` owns the AI SDK v7 `WorkflowAgent` adapter, serializable
   runtime context helpers, tool context helpers, transcript-to-model-message
   conversion, and append-only model-step callbacks.
@@ -93,6 +95,23 @@ Required audit writes fail loudly. The package emits package-local actions such
 as `agent.run.started`, `agent.tool.invoked`, `agent.approval.requested`,
 `agent.approval.resolved`, `agent.run.completed`, `agent.run.failed`, and
 `agent.run.canceled` after the corresponding authoritative ledger write.
+
+On the default DB-backed service path, audited ledger transitions use
+`src/service/transactions/` so the product rows and required audit event commit
+or roll back together:
+
+- profile creation;
+- run start, completion, failure, and cancellation;
+- run step recording;
+- tool invocation recording;
+- approval request and resolution;
+- artifact recording.
+
+The direct runner is used only for injected repositories or custom audit
+services in tests. Runtime work stays outside these transactions: AI SDK agent
+loops, model calls, tool execution, chat message commits, storage operations,
+queue publishing, and provider SDK calls must finish before or after a short
+ledger transaction.
 
 ## Runtime Direction
 

@@ -57,84 +57,91 @@ export function createAgentRunOperations(
     yield* assertContextEffect(context)
     yield* assertNonEmptyStringEffect(input.objective, "objective")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const profile = yield* getOptionalProfileEffect(
-      repository,
-      context,
-      input.agentProfileId ?? null
-    )
-
-    if (profile && profile.status !== "active") {
-      return yield* Effect.fail(
-        new AgentsStateError({
-          action: "start run from",
-          resourceId: profile.id,
-          resourceType: agentProfileResourceType,
-          status: profile.status,
-        })
-      )
-    }
-
-    const linkScope = yield* resolveChatLinkScopeEffect(repository, context, input)
-    const modelProfile = input.modelProfile ?? profile?.defaultModelProfile ?? null
-
-    if (!modelProfile) {
-      return yield* Effect.fail(
-        new AgentsInputError({
-          field: "modelProfile",
-          message: "Agent run modelProfile is required when no profile default model is available.",
-        })
-      )
-    }
-
-    yield* assertNonEmptyStringEffect(modelProfile, "modelProfile")
-
     const startedAt = dependencies.now()
     const allowedToolIds = input.allowedToolIds ?? []
-    const run = yield* repository.createAgentRunEffect({
-      agentProfileId: profile?.id ?? null,
-      allowedToolIdsJson: allowedToolIds,
-      budgetJson: input.budgetJson ?? null,
-      chatId: linkScope.chatId,
-      chatStreamId: input.chatStreamId ?? null,
-      correlationId: input.correlationId ?? context.correlationId ?? null,
-      id: dependencies.createRunId(),
-      idempotencyKey: input.idempotencyKey ?? null,
-      initiatingActorId: context.actor.id ?? null,
-      initiatingActorType: context.actor.type,
-      modelProfile,
-      objective: input.objective,
-      organizationId: context.organizationId,
-      origin: input.origin,
-      policyJson: input.policyJson ?? null,
-      requestId: input.requestId ?? context.requestId ?? null,
-      startedAt,
-      triggerMessageId: input.triggerMessageId ?? null,
-      workflowRunId: input.workflowRunId ?? null,
-      workspaceId: linkScope.workspaceId,
-    })
-    const permissionSnapshot = yield* repository.createAgentPermissionSnapshotEffect({
-      actorId: context.actor.id ?? null,
-      actorType: context.actor.type,
-      agentRunId: run.id,
-      allowedToolIdsJson: allowedToolIds,
-      approvalPolicyJson: input.approvalPolicyJson ?? null,
-      budgetJson: input.budgetJson ?? null,
-      id: dependencies.createPermissionSnapshotId(),
-      organizationId: context.organizationId,
-      permissionsJson: input.permissions ?? [],
-      workspaceId: run.workspaceId,
-    })
+    const runId = dependencies.createRunId()
+    const permissionSnapshotId = dependencies.createPermissionSnapshotId()
 
-    yield* recordAgentRunStartedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      run,
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const profile = yield* getOptionalProfileEffect(
+          repository,
+          context,
+          input.agentProfileId ?? null
+        )
 
-    return {
-      permissionSnapshot,
-      run,
-    } satisfies StartAgentRunResult
+        if (profile && profile.status !== "active") {
+          return yield* Effect.fail(
+            new AgentsStateError({
+              action: "start run from",
+              resourceId: profile.id,
+              resourceType: agentProfileResourceType,
+              status: profile.status,
+            })
+          )
+        }
+
+        const linkScope = yield* resolveChatLinkScopeEffect(repository, context, input)
+        const modelProfile = input.modelProfile ?? profile?.defaultModelProfile ?? null
+
+        if (!modelProfile) {
+          return yield* Effect.fail(
+            new AgentsInputError({
+              field: "modelProfile",
+              message:
+                "Agent run modelProfile is required when no profile default model is available.",
+            })
+          )
+        }
+
+        yield* assertNonEmptyStringEffect(modelProfile, "modelProfile")
+
+        const run = yield* repository.createAgentRunEffect({
+          agentProfileId: profile?.id ?? null,
+          allowedToolIdsJson: allowedToolIds,
+          budgetJson: input.budgetJson ?? null,
+          chatId: linkScope.chatId,
+          chatStreamId: input.chatStreamId ?? null,
+          correlationId: input.correlationId ?? context.correlationId ?? null,
+          id: runId,
+          idempotencyKey: input.idempotencyKey ?? null,
+          initiatingActorId: context.actor.id ?? null,
+          initiatingActorType: context.actor.type,
+          modelProfile,
+          objective: input.objective,
+          organizationId: context.organizationId,
+          origin: input.origin,
+          policyJson: input.policyJson ?? null,
+          requestId: input.requestId ?? context.requestId ?? null,
+          startedAt,
+          triggerMessageId: input.triggerMessageId ?? null,
+          workflowRunId: input.workflowRunId ?? null,
+          workspaceId: linkScope.workspaceId,
+        })
+        const permissionSnapshot = yield* repository.createAgentPermissionSnapshotEffect({
+          actorId: context.actor.id ?? null,
+          actorType: context.actor.type,
+          agentRunId: run.id,
+          allowedToolIdsJson: allowedToolIds,
+          approvalPolicyJson: input.approvalPolicyJson ?? null,
+          budgetJson: input.budgetJson ?? null,
+          id: permissionSnapshotId,
+          organizationId: context.organizationId,
+          permissionsJson: input.permissions ?? [],
+          workspaceId: run.workspaceId,
+        })
+
+        yield* recordAgentRunStartedAuditEffect(auditService, {
+          actor: context.actor,
+          run,
+        })
+
+        return {
+          permissionSnapshot,
+          run,
+        } satisfies StartAgentRunResult
+      })
+    )
   })
 
   const getAgentRunEffect = Effect.fn("agents.service.getRun")(function* (
@@ -180,31 +187,36 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: CompleteAgentRunInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      input.agentRunId,
-      "complete"
+    const completedAt = dependencies.now()
+
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const run = yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          input.agentRunId,
+          "complete"
+        )
+
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+          agentRunId: run.id,
+          values: {
+            completedAt,
+            errorCode: null,
+            errorMessage: null,
+            startedAt: run.startedAt,
+            status: "completed",
+          },
+        })
+
+        yield* recordAgentRunCompletedAuditEffect(auditService, {
+          actor: context.actor,
+          run: updated,
+        })
+
+        return updated
+      })
     )
-
-    const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
-      agentRunId: run.id,
-      values: {
-        completedAt: dependencies.now(),
-        errorCode: null,
-        errorMessage: null,
-        startedAt: run.startedAt,
-        status: "completed",
-      },
-    })
-
-    yield* recordAgentRunCompletedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      run: updated,
-    })
-
-    return updated
   })
 
   const failAgentRunEffect = Effect.fn("agents.service.failRun")(function* (
@@ -213,57 +225,72 @@ export function createAgentRunOperations(
   ) {
     yield* assertNonEmptyStringEffect(input.errorMessage, "errorMessage")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(repository, context, input.agentRunId, "fail")
+    const failedAt = dependencies.now()
 
-    const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
-      agentRunId: run.id,
-      values: {
-        errorCode: input.errorCode ?? null,
-        errorMessage: input.errorMessage,
-        failedAt: dependencies.now(),
-        startedAt: run.startedAt,
-        status: "failed",
-      },
-    })
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const run = yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          input.agentRunId,
+          "fail"
+        )
 
-    yield* recordAgentRunFailedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      run: updated,
-    })
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+          agentRunId: run.id,
+          values: {
+            errorCode: input.errorCode ?? null,
+            errorMessage: input.errorMessage,
+            failedAt,
+            startedAt: run.startedAt,
+            status: "failed",
+          },
+        })
 
-    return updated
+        yield* recordAgentRunFailedAuditEffect(auditService, {
+          actor: context.actor,
+          run: updated,
+        })
+
+        return updated
+      })
+    )
   })
 
   const cancelAgentRunEffect = Effect.fn("agents.service.cancelRun")(function* (
     context: AgentOrganizationContext,
     input: CancelAgentRunInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      input.agentRunId,
-      "cancel"
+    const canceledAt = dependencies.now()
+
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const run = yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          input.agentRunId,
+          "cancel"
+        )
+
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+          agentRunId: run.id,
+          values: {
+            canceledAt,
+            errorCode: input.errorCode ?? null,
+            errorMessage: input.errorMessage ?? null,
+            startedAt: run.startedAt,
+            status: "canceled",
+          },
+        })
+
+        yield* recordAgentRunCanceledAuditEffect(auditService, {
+          actor: context.actor,
+          run: updated,
+        })
+
+        return updated
+      })
     )
-
-    const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
-      agentRunId: run.id,
-      values: {
-        canceledAt: dependencies.now(),
-        errorCode: input.errorCode ?? null,
-        errorMessage: input.errorMessage ?? null,
-        startedAt: run.startedAt,
-        status: "canceled",
-      },
-    })
-
-    yield* recordAgentRunCanceledAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      run: updated,
-    })
-
-    return updated
   })
 
   return {

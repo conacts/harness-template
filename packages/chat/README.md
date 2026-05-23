@@ -148,6 +148,18 @@ Package-local lifecycle audit actions are:
 - `chat.stream.failed`
 - `chat.stream.canceled`
 
+On the default DB-backed path, audited lifecycle writes use the package-local
+transaction runner under `src/service/transactions/`. Chat creation, archive,
+participant add, message append, citation record, and stream start/complete/
+fail/cancel commit or roll back their ledger row changes with the required
+audit event. Custom repository or audit-service injection uses the direct runner
+for tests and adapters, but it does not open a database transaction.
+
+Keep Chat SDK platform adapters, AI model calls, agent runtime loops, queues,
+workflows, and webhook handling outside this transaction runner. Message
+attachments remain direct ledger writes for now because they do not currently
+emit a required audit event.
+
 ## Repository
 
 `src/repository/` owns the Drizzle-backed ledger boundary. It scopes every

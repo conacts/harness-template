@@ -18,24 +18,30 @@ export function createAgentProfileOperations(
     yield* assertNonEmptyStringEffect(input.slug, "slug")
     yield* assertNonEmptyStringEffect(input.defaultModelProfile, "defaultModelProfile")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const profileId = dependencies.createProfileId()
+    const profile = yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const record = yield* repository.createAgentProfileEffect({
+            defaultModelProfile: input.defaultModelProfile,
+            description: input.description ?? null,
+            id: profileId,
+            instructionsVersion: input.instructionsVersion ?? null,
+            metadataJson: input.metadataJson ?? null,
+            name: input.name,
+            organizationId: context.organizationId,
+            slug: input.slug,
+          })
 
-    const profile = yield* repository.createAgentProfileEffect({
-      defaultModelProfile: input.defaultModelProfile,
-      description: input.description ?? null,
-      id: dependencies.createProfileId(),
-      instructionsVersion: input.instructionsVersion ?? null,
-      metadataJson: input.metadataJson ?? null,
-      name: input.name,
-      organizationId: context.organizationId,
-      slug: input.slug,
-    })
+          yield* recordAgentProfileCreatedAuditEffect(auditService, {
+            actor: context.actor,
+            context: createContextAuditContext(context),
+            profile: record,
+          })
 
-    yield* recordAgentProfileCreatedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      context: createContextAuditContext(context),
-      profile,
-    })
+          return record
+        })
+    )
 
     return profile
   })

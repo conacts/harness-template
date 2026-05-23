@@ -1,0 +1,293 @@
+import { and, eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
+
+import {
+  auditEvent,
+  billingCheckoutSession,
+  billingCustomer,
+  billingSubscription,
+  organization,
+} from "@repo/db/schema"
+import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+
+import { paymentsAuditActions } from "./audit/index.js"
+import { PaymentsAuditRecordError } from "./errors.js"
+import { createDrizzlePaymentsRepository } from "./repository.js"
+import { createPaymentsService } from "./service.js"
+
+type DbClientModule = typeof import("@repo/db/client")
+
+let dbClient: DbClientModule
+
+const createdOrganizationIds: string[] = []
+
+beforeAll(async () => {
+  loadResolvedHarnessEnv()
+  dbClient = await import("@repo/db/client")
+
+  await dbClient.pool.query("select 1")
+})
+
+afterEach(async () => {
+  await cleanupTestDatabaseResources(dbClient.pool, {
+    organizationIds: createdOrganizationIds,
+  })
+
+  createdOrganizationIds.length = 0
+})
+
+describe("payments service transaction integration", () => {
+  it("commits billing customer creation and required audit together", async () => {
+    const organizationRecord = await createTestOrganization("customer_commit")
+    const customerId = `billing_customer_tx_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createCustomerId: () => customerId,
+    })
+
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        email: "billing@example.com",
+        name: "Billing Owner",
+        organizationId: organizationRecord.id,
+        providerCustomerId: `cus_${crypto.randomUUID().slice(0, 8)}`,
+      })
+    )
+    const persistedCustomer = await getBillingCustomer(customer.id, organizationRecord.id)
+    const auditEvents = await listBillingAuditEvents(customer.id, organizationRecord.id)
+
+    expect(customer.id).toBe(customerId)
+    expect(persistedCustomer?.id).toBe(customerId)
+    expect(auditEvents.map((event) => event.action)).toEqual([paymentsAuditActions.customerCreated])
+  })
+
+  it("rolls back billing customer creation when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("customer_rollback")
+    const customerId = `billing_customer_tx_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createCustomerId: () => customerId,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createBillingCustomerRecordEffect({
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+          providerCustomerId: `cus_${crypto.randomUUID().slice(0, 8)}`,
+        })
+      )
+    )
+    const persistedCustomer = await getBillingCustomer(customerId, organizationRecord.id)
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    expect(persistedCustomer).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+
+  it("rolls back checkout session creation when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("checkout_rollback")
+    const customer = await createBillingCustomerFixture(organizationRecord.id)
+    const checkoutSessionId = `billing_checkout_tx_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createCheckoutSessionId: () => checkoutSessionId,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createCheckoutSessionRecordEffect({
+          billingCustomerId: customer.id,
+          cancelUrl: "https://example.com/cancel",
+          context: {
+            requestId: " ",
+          },
+          mode: "subscription",
+          organizationId: organizationRecord.id,
+          successUrl: "https://example.com/success",
+        })
+      )
+    )
+    const persistedCheckoutSession = await getBillingCheckoutSession(
+      checkoutSessionId,
+      organizationRecord.id
+    )
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    expect(persistedCheckoutSession).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+
+  it("rolls back checkout completion when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("checkout_complete_rollback")
+    const customer = await createBillingCustomerFixture(organizationRecord.id)
+    const checkoutSession = await createBillingCheckoutSessionFixture({
+      billingCustomerId: customer.id,
+      organizationId: organizationRecord.id,
+    })
+    const service = createPaymentsService({
+      now: () => new Date("2026-05-23T18:00:00.000Z"),
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.markCheckoutSessionCompletedEffect({
+          checkoutSessionId: checkoutSession.id,
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+        })
+      )
+    )
+    const persistedCheckoutSession = await getBillingCheckoutSession(
+      checkoutSession.id,
+      organizationRecord.id
+    )
+    const auditEvents = await listBillingAuditEvents(checkoutSession.id, organizationRecord.id)
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    expect(persistedCheckoutSession?.status).toBe("pending")
+    expect(persistedCheckoutSession?.completedAt).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+
+  it("rolls back subscription snapshots when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("subscription_rollback")
+    const customer = await createBillingCustomerFixture(organizationRecord.id)
+    const subscriptionId = `billing_subscription_tx_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createSubscriptionId: () => subscriptionId,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.upsertSubscriptionSnapshotEffect({
+          billingCustomerId: customer.id,
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+          providerSubscriptionId: `sub_${crypto.randomUUID().slice(0, 8)}`,
+          status: "active",
+        })
+      )
+    )
+    const persistedSubscription = await getBillingSubscription(
+      subscriptionId,
+      organizationRecord.id
+    )
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    expect(persistedSubscription).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+})
+
+async function createTestOrganization(label: string) {
+  const runId = crypto.randomUUID().slice(0, 8)
+  const organizationRecord = buildOrganization({
+    id: `org_payments_service_${label}_${runId}`,
+    slug: `payments-service-${label}-${runId}`,
+  })
+
+  createdOrganizationIds.push(organizationRecord.id)
+
+  await dbClient.db.insert(organization).values(organizationRecord)
+
+  return organizationRecord
+}
+
+async function createBillingCustomerFixture(organizationId: string) {
+  const repository = createDrizzlePaymentsRepository(dbClient.db)
+  const runId = crypto.randomUUID().slice(0, 8)
+
+  return Effect.runPromise(
+    repository.createBillingCustomerRecordEffect({
+      id: `billing_customer_fixture_${runId}`,
+      organizationId,
+      provider: "stripe",
+      providerCustomerId: `cus_fixture_${runId}`,
+    })
+  )
+}
+
+async function createBillingCheckoutSessionFixture(input: {
+  readonly billingCustomerId: string
+  readonly organizationId: string
+}) {
+  const repository = createDrizzlePaymentsRepository(dbClient.db)
+  const runId = crypto.randomUUID().slice(0, 8)
+
+  return Effect.runPromise(
+    repository.createCheckoutSessionRecordEffect({
+      billingCustomerId: input.billingCustomerId,
+      cancelUrl: "https://example.com/cancel",
+      id: `billing_checkout_fixture_${runId}`,
+      idempotencyKey: `checkout_fixture_${runId}`,
+      mode: "subscription",
+      organizationId: input.organizationId,
+      provider: "stripe",
+      successUrl: "https://example.com/success",
+    })
+  )
+}
+
+async function getBillingCustomer(customerId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(billingCustomer)
+    .where(
+      and(eq(billingCustomer.id, customerId), eq(billingCustomer.organizationId, organizationId))
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function getBillingCheckoutSession(checkoutSessionId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(billingCheckoutSession)
+    .where(
+      and(
+        eq(billingCheckoutSession.id, checkoutSessionId),
+        eq(billingCheckoutSession.organizationId, organizationId)
+      )
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function getBillingSubscription(subscriptionId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(billingSubscription)
+    .where(
+      and(
+        eq(billingSubscription.id, subscriptionId),
+        eq(billingSubscription.organizationId, organizationId)
+      )
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+function listBillingAuditEvents(resourceId: string, organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(auditEvent)
+    .where(
+      and(eq(auditEvent.organizationId, organizationId), eq(auditEvent.resourceId, resourceId))
+    )
+}
+
+function listOrganizationAuditEvents(organizationId: string) {
+  return dbClient.db.select().from(auditEvent).where(eq(auditEvent.organizationId, organizationId))
+}

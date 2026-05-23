@@ -1,6 +1,6 @@
 import type { Effect } from "effect"
 
-import type { db as databaseClient } from "@repo/db/client"
+import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import type {
   ChatActor,
@@ -22,7 +22,7 @@ import type {
 } from "../chat.js"
 import type { ChatRepositoryError } from "../errors.js"
 
-export type ChatDatabase = typeof databaseClient
+export type ChatDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
 
 export type CreateChatRecordInput = {
   readonly archivedAt?: Date | null

@@ -11,6 +11,10 @@ import {
 } from "../chat.js"
 import { ChatRepositoryError } from "../errors.js"
 import { createDefaultChatRepositoryEffect, type ChatRepository } from "../repository/index.js"
+import {
+  createChatLifecycleTransactionRunner,
+  type RunChatLifecycleTransactionEffect,
+} from "./transactions/index.js"
 import type { ChatHealth, ChatService, CreateChatServiceOptions } from "./types.js"
 
 export type ChatServiceDependencies = {
@@ -24,15 +28,31 @@ export type ChatServiceDependencies = {
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<ChatRepository, ChatRepositoryError>
+  readonly runLifecycleTransactionEffect: RunChatLifecycleTransactionEffect
 }
 
 export function createChatServiceDependencies(
   options: CreateChatServiceOptions = {}
 ): ChatServiceDependencies {
   const getRepository = options.getRepository
+  const auditService = options.audit ?? createAuditService()
+  const resolveRepositoryEffect = Effect.fn("chat.service.resolveRepository")(function* () {
+    if (!getRepository) {
+      return yield* createDefaultChatRepositoryEffect()
+    }
+
+    return yield* Effect.tryPromise({
+      try: () => Promise.resolve(getRepository()),
+      catch: (cause) =>
+        new ChatRepositoryError({
+          cause,
+          operation: "resolveChatRepository",
+        }),
+    })
+  })
 
   return {
-    auditService: options.audit ?? createAuditService(),
+    auditService,
     createAttachmentId: options.createAttachmentId ?? createChatAttachmentId,
     createCitationId: options.createCitationId ?? createChatCitationId,
     createChatId: options.createChatId ?? createChatId,
@@ -41,19 +61,11 @@ export function createChatServiceDependencies(
     createStreamId: options.createStreamId ?? createChatStreamId,
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",
-    resolveRepositoryEffect: Effect.fn("chat.service.resolveRepository")(function* () {
-      if (!getRepository) {
-        return yield* createDefaultChatRepositoryEffect()
-      }
-
-      return yield* Effect.tryPromise({
-        try: () => Promise.resolve(getRepository()),
-        catch: (cause) =>
-          new ChatRepositoryError({
-            cause,
-            operation: "resolveChatRepository",
-          }),
-      })
+    resolveRepositoryEffect,
+    runLifecycleTransactionEffect: createChatLifecycleTransactionRunner({
+      auditService,
+      resolveRepositoryEffect,
+      useDefaultTransaction: !getRepository && !options.audit,
     }),
   }
 }

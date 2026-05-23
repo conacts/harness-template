@@ -270,6 +270,16 @@ chat.stream.canceled
 Required audit events should fail loudly. Do not make lifecycle audit
 best-effort.
 
+On the default DB-backed path, chat lifecycle writes that emit required audit
+events should use `packages/chat/src/service/transactions/`. The transaction
+contains only the durable chat ledger write and matching audit event. It should
+not include Chat SDK adapter work, AI provider calls, agent runtime loops,
+queues, workflows, webhooks, or other external effects.
+
+Message attachments remain direct ledger writes until they own a product-visible
+audit event. If that changes, move the attachment row write and audit event into
+the chat lifecycle transaction runner and add DB-backed rollback tests.
+
 ## First Package Journey
 
 The first package-level test journey should prove:

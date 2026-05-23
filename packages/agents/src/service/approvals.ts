@@ -1,3 +1,4 @@
+import type { AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
@@ -11,6 +12,7 @@ import {
   recordAgentApprovalResolvedAuditEffect,
 } from "../audit/index.js"
 import { AgentsLinkMismatchError, AgentsNotFoundError, AgentsStateError } from "../errors.js"
+import type { AgentsRepository } from "../repository/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
 import {
   assertToolInvocationCanRequestApprovalEffect,
@@ -20,6 +22,8 @@ import {
 } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import { approvalResolutionToolStatusValues } from "./status.js"
+import { recordAgentToolInvocationWithRepositoriesEffect } from "./tool-invocations.js"
+import { getToolDescriptorEffect } from "./tool-policy.js"
 import type {
   AgentsService,
   RequestAgentApprovalInput,
@@ -27,11 +31,8 @@ import type {
   ResolveAgentApprovalInput,
 } from "./types.js"
 
-type AgentToolInvocationOperations = Pick<AgentsService, "recordAgentToolInvocationEffect">
-
 export function createAgentApprovalOperations(
-  dependencies: AgentsServiceDependencies,
-  toolInvocationOperations: AgentToolInvocationOperations
+  dependencies: AgentsServiceDependencies
 ): Pick<
   AgentsService,
   "requestAgentApprovalEffect" | "requestAgentToolApprovalEffect" | "resolveAgentApprovalEffect"
@@ -43,74 +44,14 @@ export function createAgentApprovalOperations(
     yield* assertContextEffect(context)
     yield* assertNonEmptyStringEffect(input.reason, "reason")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      input.agentRunId,
-      "request approval"
-    )
-    const toolInvocation = yield* getOptionalToolInvocationEffect(
-      repository,
-      context,
-      input.toolInvocationId ?? null
-    )
-
-    if (toolInvocation && toolInvocation.agentRunId !== run.id) {
-      return yield* Effect.fail(
-        new AgentsLinkMismatchError({
-          leftResourceId: toolInvocation.id,
-          leftResourceType: agentToolInvocationResourceType,
-          rightResourceId: run.id,
-          rightResourceType: agentRunResourceType,
-        })
-      )
-    }
-
-    if (toolInvocation) {
-      yield* assertToolInvocationCanRequestApprovalEffect(toolInvocation)
-    }
-
-    const approval = yield* repository.createAgentApprovalRequestEffect({
-      agentRunId: run.id,
-      createdAt: dependencies.now(),
-      expiresAt: input.expiresAt ?? null,
-      id: dependencies.createApprovalRequestId(),
-      metadataJson: input.metadataJson ?? null,
-      organizationId: run.organizationId,
-      reason: input.reason,
-      requestedByActorId: context.actor.id ?? null,
-      requestedByActorType: context.actor.type,
-      toolInvocationId: toolInvocation?.id ?? null,
-      workspaceId: run.workspaceId,
-    })
-
-    if (toolInvocation) {
-      yield* repository.updateAgentToolInvocationStatusEffect({
-        organizationId: context.organizationId,
-        toolInvocationId: toolInvocation.id,
-        values: {
-          approvalRequired: true,
-          status: "waiting_for_approval",
-        },
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      createAgentApprovalRequestWithRepositoriesEffect(dependencies, {
+        auditService,
+        context,
+        input,
+        repository,
       })
-    }
-
-    yield* repository.updateAgentRunStatusEffect({
-      agentRunId: run.id,
-      organizationId: context.organizationId,
-      values: {
-        startedAt: run.startedAt,
-        status: "waiting_for_approval",
-      },
-    })
-
-    yield* recordAgentApprovalRequestedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      approval,
-    })
-
-    return approval
+    )
   })
 
   const requestAgentToolApprovalEffect = Effect.fn("agents.service.requestToolApproval")(function* (
@@ -121,58 +62,74 @@ export function createAgentApprovalOperations(
     yield* assertNonEmptyStringEffect(input.reason, "reason")
     yield* assertNonEmptyStringEffect(input.toolCallId, "toolCallId")
 
-    const toolInvocation = yield* toolInvocationOperations.recordAgentToolInvocationEffect(
-      context,
-      {
-        agentRunId: input.agentRunId,
-        aiGenerationId: input.aiGenerationId ?? null,
-        approvalRequired: true,
-        input: input.input,
-        inputHash: input.inputHash ?? null,
-        redactedInputJson: input.redactedInputJson ?? null,
-        status: "waiting_for_approval",
-        toolCallId: input.toolCallId,
-        toolId: input.toolId,
-        toolName: input.toolName,
-      }
-    )
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const existingApproval =
-      yield* repository.findLatestAgentApprovalRequestByToolInvocationIdEffect({
-        organizationId: context.organizationId,
-        toolInvocationId: toolInvocation.id,
-      })
+    const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
 
-    if (existingApproval) {
-      if (existingApproval.status === "pending") {
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const toolInvocation = yield* recordAgentToolInvocationWithRepositoriesEffect(
+          dependencies,
+          {
+            auditService,
+            context,
+            descriptor,
+            input: {
+              agentRunId: input.agentRunId,
+              aiGenerationId: input.aiGenerationId ?? null,
+              approvalRequired: true,
+              input: input.input,
+              inputHash: input.inputHash ?? null,
+              redactedInputJson: input.redactedInputJson ?? null,
+              status: "waiting_for_approval",
+              toolCallId: input.toolCallId,
+              toolId: input.toolId,
+              toolName: input.toolName,
+            },
+            repository,
+          }
+        )
+        const existingApproval =
+          yield* repository.findLatestAgentApprovalRequestByToolInvocationIdEffect({
+            organizationId: context.organizationId,
+            toolInvocationId: toolInvocation.id,
+          })
+
+        if (existingApproval) {
+          if (existingApproval.status === "pending") {
+            return {
+              approval: existingApproval,
+              toolInvocation,
+            }
+          }
+
+          return yield* Effect.fail(
+            new AgentsStateError({
+              action: "request approval for",
+              resourceId: existingApproval.id,
+              resourceType: agentApprovalRequestResourceType,
+              status: existingApproval.status,
+            })
+          )
+        }
+
+        const approval = yield* createAgentApprovalRequestWithRepositoriesEffect(dependencies, {
+          auditService,
+          context,
+          input: {
+            agentRunId: input.agentRunId,
+            expiresAt: input.expiresAt ?? null,
+            metadataJson: input.metadataJson ?? null,
+            reason: input.reason,
+            toolInvocationId: toolInvocation.id,
+          },
+          repository,
+        })
+
         return {
-          approval: existingApproval,
+          approval,
           toolInvocation,
         }
-      }
-
-      return yield* Effect.fail(
-        new AgentsStateError({
-          action: "request approval for",
-          resourceId: existingApproval.id,
-          resourceType: agentApprovalRequestResourceType,
-          status: existingApproval.status,
-        })
-      )
-    }
-
-    const approval = yield* requestAgentApprovalEffect(context, {
-      agentRunId: input.agentRunId,
-      expiresAt: input.expiresAt ?? null,
-      metadataJson: input.metadataJson ?? null,
-      reason: input.reason,
-      toolInvocationId: toolInvocation.id,
-    })
-
-    return {
-      approval,
-      toolInvocation,
-    }
+      })
+    )
   })
 
   const resolveAgentApprovalEffect = Effect.fn("agents.service.resolveApproval")(function* (
@@ -181,69 +138,76 @@ export function createAgentApprovalOperations(
   ) {
     yield* assertContextEffect(context)
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const approval = yield* getApprovalRecordEffect(repository, context, input.approvalRequestId)
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const approval = yield* getApprovalRecordEffect(
+          repository,
+          context,
+          input.approvalRequestId
+        )
 
-    if (approval.status !== "pending") {
-      return yield* Effect.fail(
-        new AgentsStateError({
-          action: "resolve",
-          resourceId: approval.id,
-          resourceType: agentApprovalRequestResourceType,
-          status: approval.status,
+        if (approval.status !== "pending") {
+          return yield* Effect.fail(
+            new AgentsStateError({
+              action: "resolve",
+              resourceId: approval.id,
+              resourceType: agentApprovalRequestResourceType,
+              status: approval.status,
+            })
+          )
+        }
+
+        const run = yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          approval.agentRunId,
+          "resolve approval"
+        )
+        const resolvedAt = dependencies.now()
+        const updated = yield* repository.updateAgentApprovalRequestStatusEffect({
+          approvalRequestId: approval.id,
+          organizationId: context.organizationId,
+          values: {
+            resolvedAt,
+            resolvedByUserId: input.resolvedByUserId ?? null,
+            status: input.status,
+          },
         })
-      )
-    }
 
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      approval.agentRunId,
-      "resolve approval"
-    )
-    const resolvedAt = dependencies.now()
-    const updated = yield* repository.updateAgentApprovalRequestStatusEffect({
-      approvalRequestId: approval.id,
-      organizationId: context.organizationId,
-      values: {
-        resolvedAt,
-        resolvedByUserId: input.resolvedByUserId ?? null,
-        status: input.status,
-      },
-    })
+        if (!updated) {
+          return yield* Effect.fail(
+            new AgentsNotFoundError({
+              resourceId: approval.id,
+              resourceType: agentApprovalRequestResourceType,
+            })
+          )
+        }
 
-    if (!updated) {
-      return yield* Effect.fail(
-        new AgentsNotFoundError({
-          resourceId: approval.id,
-          resourceType: agentApprovalRequestResourceType,
+        if (approval.toolInvocationId) {
+          yield* repository.updateAgentToolInvocationStatusEffect({
+            organizationId: context.organizationId,
+            toolInvocationId: approval.toolInvocationId,
+            values: approvalResolutionToolStatusValues(input.status, resolvedAt),
+          })
+        }
+
+        yield* repository.updateAgentRunStatusEffect({
+          agentRunId: run.id,
+          organizationId: context.organizationId,
+          values: {
+            startedAt: run.startedAt,
+            status: "running",
+          },
         })
-      )
-    }
 
-    if (approval.toolInvocationId) {
-      yield* repository.updateAgentToolInvocationStatusEffect({
-        organizationId: context.organizationId,
-        toolInvocationId: approval.toolInvocationId,
-        values: approvalResolutionToolStatusValues(input.status, resolvedAt),
+        yield* recordAgentApprovalResolvedAuditEffect(auditService, {
+          actor: context.actor,
+          approval: updated,
+        })
+
+        return updated
       })
-    }
-
-    yield* repository.updateAgentRunStatusEffect({
-      agentRunId: run.id,
-      organizationId: context.organizationId,
-      values: {
-        startedAt: run.startedAt,
-        status: "running",
-      },
-    })
-
-    yield* recordAgentApprovalResolvedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      approval: updated,
-    })
-
-    return updated
+    )
   })
 
   return {
@@ -252,3 +216,83 @@ export function createAgentApprovalOperations(
     resolveAgentApprovalEffect,
   }
 }
+
+const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
+  "agents.service.createApprovalRequestWithRepositories"
+)(function* (
+  dependencies: AgentsServiceDependencies,
+  input: {
+    readonly auditService: AuditService
+    readonly context: AgentOrganizationContext
+    readonly input: RequestAgentApprovalInput
+    readonly repository: AgentsRepository
+  }
+) {
+  const run = yield* getNonTerminalRunRecordEffect(
+    input.repository,
+    input.context,
+    input.input.agentRunId,
+    "request approval"
+  )
+  const toolInvocation = yield* getOptionalToolInvocationEffect(
+    input.repository,
+    input.context,
+    input.input.toolInvocationId ?? null
+  )
+
+  if (toolInvocation && toolInvocation.agentRunId !== run.id) {
+    return yield* Effect.fail(
+      new AgentsLinkMismatchError({
+        leftResourceId: toolInvocation.id,
+        leftResourceType: agentToolInvocationResourceType,
+        rightResourceId: run.id,
+        rightResourceType: agentRunResourceType,
+      })
+    )
+  }
+
+  if (toolInvocation) {
+    yield* assertToolInvocationCanRequestApprovalEffect(toolInvocation)
+  }
+
+  const approval = yield* input.repository.createAgentApprovalRequestEffect({
+    agentRunId: run.id,
+    createdAt: dependencies.now(),
+    expiresAt: input.input.expiresAt ?? null,
+    id: dependencies.createApprovalRequestId(),
+    metadataJson: input.input.metadataJson ?? null,
+    organizationId: run.organizationId,
+    reason: input.input.reason,
+    requestedByActorId: input.context.actor.id ?? null,
+    requestedByActorType: input.context.actor.type,
+    toolInvocationId: toolInvocation?.id ?? null,
+    workspaceId: run.workspaceId,
+  })
+
+  if (toolInvocation) {
+    yield* input.repository.updateAgentToolInvocationStatusEffect({
+      organizationId: input.context.organizationId,
+      toolInvocationId: toolInvocation.id,
+      values: {
+        approvalRequired: true,
+        status: "waiting_for_approval",
+      },
+    })
+  }
+
+  yield* input.repository.updateAgentRunStatusEffect({
+    agentRunId: run.id,
+    organizationId: input.context.organizationId,
+    values: {
+      startedAt: run.startedAt,
+      status: "waiting_for_approval",
+    },
+  })
+
+  yield* recordAgentApprovalRequestedAuditEffect(input.auditService, {
+    actor: input.context.actor,
+    approval,
+  })
+
+  return approval
+})

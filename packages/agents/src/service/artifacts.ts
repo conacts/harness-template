@@ -20,35 +20,48 @@ export function createAgentArtifactOperations(
     yield* assertNonEmptyStringEffect(input.resourceType, "resourceType")
     yield* assertNonEmptyStringEffect(input.resourceId, "resourceId")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
-      context,
-      input.agentRunId,
-      "record artifact"
+    const artifactId = dependencies.createArtifactId()
+
+    const artifact = yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const run = yield* getNonTerminalRunRecordEffect(
+            repository,
+            context,
+            input.agentRunId,
+            "record artifact"
+          )
+
+          yield* assertChatMessageLinkEffect(
+            repository,
+            context,
+            input.chatMessageId ?? null,
+            run.chatId
+          )
+
+          const record = yield* repository.createAgentArtifactEffect({
+            agentRunId: run.id,
+            artifactType: input.artifactType,
+            chatMessageId: input.chatMessageId ?? null,
+            documentId: input.documentId ?? null,
+            id: artifactId,
+            label: input.label ?? null,
+            metadataJson: input.metadataJson ?? null,
+            organizationId: run.organizationId,
+            resourceId: input.resourceId,
+            resourceType: input.resourceType,
+            storageObjectId: input.storageObjectId ?? null,
+            workspaceId: run.workspaceId,
+          })
+
+          yield* recordAgentArtifactRecordedAuditEffect(auditService, {
+            actor: context.actor,
+            artifact: record,
+          })
+
+          return record
+        })
     )
-
-    yield* assertChatMessageLinkEffect(repository, context, input.chatMessageId ?? null, run.chatId)
-
-    const artifact = yield* repository.createAgentArtifactEffect({
-      agentRunId: run.id,
-      artifactType: input.artifactType,
-      chatMessageId: input.chatMessageId ?? null,
-      documentId: input.documentId ?? null,
-      id: dependencies.createArtifactId(),
-      label: input.label ?? null,
-      metadataJson: input.metadataJson ?? null,
-      organizationId: run.organizationId,
-      resourceId: input.resourceId,
-      resourceType: input.resourceType,
-      storageObjectId: input.storageObjectId ?? null,
-      workspaceId: run.workspaceId,
-    })
-
-    yield* recordAgentArtifactRecordedAuditEffect(dependencies.auditService, {
-      actor: context.actor,
-      artifact,
-    })
 
     return artifact
   })

@@ -18,6 +18,18 @@ The reference implementations are:
 - `packages/workspaces/src/service/transactions/` for workspace create, update,
   and delete transitions that coordinate workspace rows and required audit
   events while leaving queue publishing after commit.
+- `packages/payments/src/service/transactions/` for billing customer,
+  checkout-session, and subscription-snapshot transitions that coordinate
+  billing rows and required audit events while leaving Stripe provider calls
+  outside the transaction.
+- `packages/chat/src/service/transactions/` for chat, participant, message,
+  citation, and stream lifecycle transitions that coordinate durable chat
+  ledger rows and required audit events while leaving Chat SDK/runtime work
+  outside the transaction.
+- `packages/agents/src/service/transactions/` for agent profile, run, step,
+  tool invocation, approval, and artifact ledger transitions that coordinate
+  durable agent rows and required audit events while leaving AI SDK runtime work
+  and product tool execution outside the transaction.
 
 ## Non-Negotiable Rules
 
@@ -298,6 +310,65 @@ transaction 3: delete workspace -> audit workspace.deleted
 Queue publishing is deliberately outside the creation transaction. If queue
 publishing fails, the workspace row and required audit event remain committed,
 and the service returns the queue failure loudly.
+
+## Example: Payments
+
+Billing record writes are short lifecycle transitions:
+
+```text
+transaction 1: create billing_customer -> audit billing.customer.created
+transaction 2: create billing_checkout_session -> audit billing.checkout.started
+transaction 3: mark checkout completed -> audit billing.checkout.completed
+transaction 4: upsert billing_subscription -> audit billing.subscription.updated
+```
+
+Stripe provider calls, webhook verification, customer portal sessions, and
+checkout-session creation against Stripe must not run inside these
+transactions. The transaction runner persists safe local billing state and
+required audit events only.
+
+## Example: Chat
+
+Chat ledger writes are short transcript lifecycle transitions:
+
+```text
+transaction 1: create chat -> audit chat.created
+transaction 2: archive chat -> audit chat.archived
+transaction 3: add participant -> audit chat.participant.added
+transaction 4: post message -> audit chat.message.posted
+transaction 5: record citation -> audit chat.citation.recorded
+transaction 6a: start stream -> audit chat.stream.started
+transaction 6b: complete stream -> audit chat.stream.completed
+transaction 6c: fail stream -> audit chat.stream.failed
+transaction 6d: cancel stream -> audit chat.stream.canceled
+```
+
+Chat SDK platform adapters, AI model calls, agent runtime loops, and webhook
+handling must stay outside these transactions. Stream rows are mutable runtime
+lifecycle records; committed chat messages remain append-only. Message
+attachments currently remain direct non-audited ledger writes.
+
+## Example: Agents
+
+Agent ledger writes are short delegated-work lifecycle transitions:
+
+```text
+transaction 1: create profile -> audit agent.profile.created
+transaction 2: start run + permission snapshot -> audit agent.run.started
+transaction 3: record run step -> audit agent.run.step.recorded
+transaction 4: record tool invocation -> audit agent.tool.invoked
+transaction 5: request approval -> audit agent.approval.requested
+transaction 6: resolve approval -> audit agent.approval.resolved
+transaction 7: record artifact -> audit agent.artifact.recorded
+transaction 8a: complete run -> audit agent.run.completed
+transaction 8b: fail run -> audit agent.run.failed
+transaction 8c: cancel run -> audit agent.run.canceled
+```
+
+AI SDK agent loops, model calls, product tool execution, chat message commits,
+storage operations, workflows, queues, and provider SDK calls must stay outside
+these transactions. The transaction runner persists safe local agent ledger
+state and required audit events only.
 
 ## Commands
 

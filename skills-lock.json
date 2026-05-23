@@ -287,6 +287,12 @@
       "skillPath": "skills/oauth/SKILL.md",
       "computedHash": "9dbf0a5cc15d805924816a4df6654b105a163618ff986c79f6974211164b34a7"
     },
+    "opensrc": {
+      "source": "vercel-labs/opensrc",
+      "sourceType": "github",
+      "skillPath": "skills/opensrc/SKILL.md",
+      "computedHash": "20d4395d64cae1e0de62053e1084c0ef58fbf573326a38fbd04f4bb677f0d729"
+    },
     "organization-best-practices": {
       "source": "better-auth/skills",
       "sourceType": "github",
