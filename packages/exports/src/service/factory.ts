@@ -15,6 +15,7 @@ import {
 } from "../errors.js"
 import type { RenderedExport } from "../renderers/index.js"
 import { getExportArtifactMimeType } from "../exports.js"
+import type { ExportsRepository } from "../repository/index.js"
 import { createCheckHealthEffect, createExportsServiceDependencies } from "./dependencies.js"
 import type {
   CompleteExportInput,
@@ -141,23 +142,10 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
 
         if (!exportArtifact) {
-          const current = yield* getExportArtifactRecordEffect(repository, {
+          return yield* classifyMissingCompleteTransitionEffect(repository, {
             exportArtifactId,
             organizationId,
           })
-
-          yield* requireExportArtifactStatusEffect(current, {
-            expected: "pending",
-            transition: "complete",
-          })
-
-          return yield* Effect.fail(
-            new ExportInputError({
-              field: "storageObjectId",
-              message:
-                "Exports storageObjectId must reference a storage object owned by the export organization.",
-            })
-          )
         }
 
         yield* recordExportCompletedAuditEffect(auditService, {
@@ -206,17 +194,10 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
 
         if (!exportArtifact) {
-          const current = yield* getExportArtifactRecordEffect(repository, {
+          return yield* classifyMissingFailTransitionEffect(repository, {
             exportArtifactId,
             organizationId,
           })
-
-          yield* requireExportArtifactStatusEffect(current, {
-            expected: "pending",
-            transition: "fail",
-          })
-
-          return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
         }
 
         yield* recordExportFailedAuditEffect(auditService, {
@@ -414,3 +395,47 @@ function truncateExportFailureMessage(message: string): string {
 
   return normalized.length > 500 ? normalized.slice(0, 497) + "..." : normalized
 }
+
+const classifyMissingCompleteTransitionEffect = Effect.fn(
+  "exports.service.classifyMissingCompleteTransition"
+)(function* (
+  repository: ExportsRepository,
+  input: {
+    readonly exportArtifactId: string
+    readonly organizationId: string
+  }
+) {
+  const current = yield* getExportArtifactRecordEffect(repository, input)
+
+  yield* requireExportArtifactStatusEffect(current, {
+    expected: "pending",
+    transition: "complete",
+  })
+
+  return yield* Effect.fail(
+    new ExportInputError({
+      field: "storageObjectId",
+      message:
+        "Exports storageObjectId must reference a storage object owned by the export organization.",
+    })
+  )
+})
+
+const classifyMissingFailTransitionEffect = Effect.fn(
+  "exports.service.classifyMissingFailTransition"
+)(function* (
+  repository: ExportsRepository,
+  input: {
+    readonly exportArtifactId: string
+    readonly organizationId: string
+  }
+) {
+  const current = yield* getExportArtifactRecordEffect(repository, input)
+
+  yield* requireExportArtifactStatusEffect(current, {
+    expected: "pending",
+    transition: "fail",
+  })
+
+  return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId: input.exportArtifactId }))
+})
