@@ -1,7 +1,7 @@
 import { and, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { aiGeneration } from "@repo/db/schema"
+import { aiGeneration, workspace } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { AiRepositoryError } from "./errors.js"
@@ -61,7 +61,15 @@ export type FailAiGenerationRecordInput = {
   }
 }
 
+export type AiWorkspaceOrganizationLinkInput = {
+  readonly id: string
+  readonly organizationId: string
+}
+
 export type AiGenerationRepository = {
+  readonly aiWorkspaceBelongsToOrganizationEffect: (
+    input: AiWorkspaceOrganizationLinkInput
+  ) => Effect.Effect<boolean, AiRepositoryError>
   readonly completeGenerationEffect: (
     input: CompleteAiGenerationRecordInput
   ) => Effect.Effect<AiGenerationRecord | null, AiRepositoryError>
@@ -74,6 +82,30 @@ export type AiGenerationRepository = {
 }
 
 export function createDrizzleAiGenerationRepository(database: AiDatabase): AiGenerationRepository {
+  const aiWorkspaceBelongsToOrganizationEffect = Effect.fn(
+    "ai.repository.workspaceBelongsToOrganization"
+  )(function* (input: AiWorkspaceOrganizationLinkInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select({
+            id: workspace.id,
+          })
+          .from(workspace)
+          .where(
+            and(eq(workspace.id, input.id), eq(workspace.organizationId, input.organizationId))
+          )
+          .limit(1),
+      catch: (cause) =>
+        new AiRepositoryError({
+          cause,
+          operation: "workspaceBelongsToOrganization",
+        }),
+    })
+
+    return rows.length > 0
+  })
+
   const createGenerationEffect = Effect.fn("ai.repository.createGeneration")(function* (
     input: CreateAiGenerationRecordInput
   ) {
@@ -151,6 +183,7 @@ export function createDrizzleAiGenerationRepository(database: AiDatabase): AiGen
   })
 
   return {
+    aiWorkspaceBelongsToOrganizationEffect,
     completeGenerationEffect,
     createGenerationEffect,
     failGenerationEffect,

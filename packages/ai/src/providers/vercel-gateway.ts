@@ -1,4 +1,4 @@
-import { generateText as aiSdkGenerateText, Output } from "ai"
+import { createGateway, generateText as aiSdkGenerateText, Output } from "ai"
 import type { LanguageModelUsage } from "ai"
 import { Effect } from "effect"
 
@@ -13,6 +13,7 @@ import {
 import type { AiObjectSchema, AiProvider, AiTokenUsage } from "../provider.js"
 
 export type VercelAiGatewayTextCall = {
+  readonly auth: VercelAiGatewayAuth
   readonly model: string
   readonly prompt: string
 }
@@ -54,6 +55,11 @@ type GatewayResponseMetadata = {
   readonly timestamp: Date
 }
 
+export type VercelAiGatewayAuth = {
+  readonly apiKey: string | null
+  readonly oidcToken: string | null
+}
+
 export function createVercelAiGatewayProvider(
   options: CreateVercelAiGatewayProviderOptions = {}
 ): AiProvider {
@@ -61,6 +67,7 @@ export function createVercelAiGatewayProvider(
   const provider = options.providerName ?? "vercel-ai-gateway"
   const generateText = options.generateText ?? generateTextWithAiSdk
   const generateObject = options.generateObject ?? generateObjectWithAiSdk
+  const auth = createGatewayAuth(aiEnv)
 
   return {
     mode: "live",
@@ -79,6 +86,7 @@ export function createVercelAiGatewayProvider(
       return yield* Effect.tryPromise({
         try: () =>
           generateObject({
+            auth,
             model: input.model,
             prompt: input.prompt,
             schema: input.schema,
@@ -95,6 +103,7 @@ export function createVercelAiGatewayProvider(
       return yield* Effect.tryPromise({
         try: () =>
           generateText({
+            auth,
             model: input.model,
             prompt: input.prompt,
           }),
@@ -113,7 +122,7 @@ async function generateTextWithAiSdk(
   input: VercelAiGatewayTextCall
 ): Promise<VercelAiGatewayTextResponse> {
   const result = await aiSdkGenerateText({
-    model: input.model,
+    model: createGatewayModel(input),
     prompt: input.prompt,
   })
 
@@ -133,7 +142,7 @@ async function generateObjectWithAiSdk<TOutput>(
   input: VercelAiGatewayObjectCall<TOutput>
 ): Promise<VercelAiGatewayObjectResponse> {
   const result = await aiSdkGenerateText({
-    model: input.model,
+    model: createGatewayModel(input),
     output: Output.object({
       schema: input.schema,
     }),
@@ -158,6 +167,38 @@ function mapUsage(usage: LanguageModelUsage): AiTokenUsage {
     outputTokens: usage.outputTokens,
     totalTokens: usage.totalTokens,
   }
+}
+
+function createGatewayAuth(aiEnv: AiEnv): VercelAiGatewayAuth {
+  return {
+    apiKey: aiEnv.AI_GATEWAY_API_KEY ?? null,
+    oidcToken: aiEnv.VERCEL_OIDC_TOKEN ?? null,
+  }
+}
+
+function createGatewayModel(input: VercelAiGatewayTextCall) {
+  return createGateway(createGatewayOptions(input.auth))(input.model)
+}
+
+function createGatewayOptions(auth: VercelAiGatewayAuth): Parameters<typeof createGateway>[0] {
+  if (auth.apiKey) {
+    return {
+      apiKey: auth.apiKey,
+    }
+  }
+
+  if (auth.oidcToken) {
+    return {
+      // The Gateway SDK's explicit token hook is named apiKey; set the auth-method header
+      // so injected OIDC tokens do not fall back to process-scoped OIDC lookup.
+      apiKey: auth.oidcToken,
+      headers: {
+        "ai-gateway-auth-method": "oidc",
+      },
+    }
+  }
+
+  return {}
 }
 
 function createGatewayMetadata(args: {

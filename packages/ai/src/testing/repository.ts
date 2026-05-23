@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import type {
   AiGenerationRecord,
   AiGenerationRepository,
+  AiWorkspaceOrganizationLinkInput,
   CompleteAiGenerationRecordInput,
   CreateAiGenerationRecordInput,
   FailAiGenerationRecordInput,
@@ -12,6 +13,7 @@ import { aiTestDate } from "./types.js"
 export type CreateMemoryAiGenerationRepositoryOptions = {
   readonly generations?: readonly AiGenerationRecord[]
   readonly now?: () => Date
+  readonly workspaceLinks?: readonly AiWorkspaceOrganizationLinkInput[]
 }
 
 export type MemoryAiGenerationRepository = AiGenerationRepository & {
@@ -25,8 +27,13 @@ export function createMemoryAiGenerationRepository(
   const generations = new Map<string, AiGenerationRecord>(
     (options.generations ?? []).map((record) => [record.id, record])
   )
+  const workspaceLinks = new Set(
+    (options.workspaceLinks ?? []).map((link) => createWorkspaceLinkKey(link))
+  )
 
   return {
+    aiWorkspaceBelongsToOrganizationEffect: (input) =>
+      Effect.sync(() => workspaceLinks.has(createWorkspaceLinkKey(input))),
     completeGenerationEffect: (input) =>
       Effect.sync(() => {
         const existing = generations.get(input.generationId)
@@ -65,6 +72,10 @@ export function createMemoryAiGenerationRepository(
       }),
     listGenerations: () => [...generations.values()],
   }
+}
+
+function createWorkspaceLinkKey(input: AiWorkspaceOrganizationLinkInput): string {
+  return `${input.organizationId}:${input.id}`
 }
 
 function createAiGenerationRecord(

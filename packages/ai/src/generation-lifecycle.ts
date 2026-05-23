@@ -50,7 +50,6 @@ type ExecuteAiGenerationLifecycleArgs<TResult, TProviderResult> = {
   readonly now: () => Date
   readonly operationKind: AiOperationKind
   readonly provider: AiProvider
-  readonly repository: AiGenerationRepository
   readonly runLifecycleTransactionEffect: RunAiLifecycleTransactionEffect
   readonly runProviderEffect: (input: {
     readonly generation: AiGenerationRecord

@@ -143,6 +143,101 @@ describe("createAiService", () => {
     })
   )
 
+  it.effect(
+    "records workspace-scoped generations when the workspace belongs to the organization",
+    () =>
+      Effect.gen(function* () {
+        const repository = createMemoryAiGenerationRepository({
+          workspaceLinks: [
+            {
+              id: "workspace_1",
+              organizationId: "org_1",
+            },
+          ],
+        })
+        const service = createAiService({
+          createGenerationId: () => "ai_gen_workspace_1",
+          audit: createTestAuditHarness().service,
+          getRepository: () => repository,
+          now: () => aiTestDate,
+        })
+        const result = yield* service.generateTextEffect({
+          organizationId: "org_1",
+          prompt: "Summarize the policy.",
+          workspaceId: "workspace_1",
+        })
+
+        assert.strictEqual(result.generation.workspaceId, "workspace_1")
+        assert.strictEqual(result.generation.organizationId, "org_1")
+        assert.strictEqual(result.generation.status, "completed")
+      })
+  )
+
+  it.effect("rejects cross-organization workspace ids before provider work", () =>
+    Effect.gen(function* () {
+      let providerCalls = 0
+      const repository = createMemoryAiGenerationRepository({
+        workspaceLinks: [
+          {
+            id: "workspace_other",
+            organizationId: "org_other",
+          },
+        ],
+      })
+      const service = createAiService({
+        createGenerationId: () => "ai_gen_cross_org_workspace_1",
+        audit: createTestAuditHarness().service,
+        getRepository: () => repository,
+        now: () => aiTestDate,
+        provider: createFakeAiProvider({
+          text: () => {
+            providerCalls += 1
+
+            return "provider should not run"
+          },
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.generateTextEffect({
+          organizationId: "org_1",
+          prompt: "Summarize the policy.",
+          workspaceId: "workspace_other",
+        })
+      )
+
+      assert.instanceOf(error, AiInputError)
+      assert.strictEqual(error.field, "workspaceId")
+      assert.strictEqual(providerCalls, 0)
+      assert.strictEqual(repository.listGenerations().length, 0)
+    })
+  )
+
+  it.effect("reuses custom repositories across direct lifecycle transitions", () =>
+    Effect.gen(function* () {
+      const repositories: ReturnType<typeof createMemoryAiGenerationRepository>[] = []
+      const service = createAiService({
+        createGenerationId: () => "ai_gen_custom_repository_1",
+        audit: createTestAuditHarness().service,
+        getRepository: () => {
+          const repository = createMemoryAiGenerationRepository()
+
+          repositories.push(repository)
+
+          return repository
+        },
+        now: () => aiTestDate,
+      })
+      const result = yield* service.generateTextEffect({
+        organizationId: "org_1",
+        prompt: "Generate text.",
+      })
+
+      assert.strictEqual(result.generation.status, "completed")
+      assert.strictEqual(repositories.length, 1)
+      assert.strictEqual(repositories[0]?.listGenerations()[0]?.status, "completed")
+    })
+  )
+
   it.effect("generates deterministic fake objects and validates the result shape", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()

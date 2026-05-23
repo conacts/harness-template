@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { auditEvent, aiGeneration, organization } from "@repo/db/schema"
-import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { auditEvent, aiGeneration, organization, workspace } from "@repo/db/schema"
+import { buildOrganization, buildWorkspace, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import {
@@ -11,7 +11,12 @@ import {
   recordAiGenerationCompletedAuditEffect,
   recordAiGenerationFailedAuditEffect,
 } from "./audit/index.js"
-import { AiAuditRecordError, AiGenerationNotFoundError, AiProviderError } from "./errors.js"
+import {
+  AiAuditRecordError,
+  AiGenerationNotFoundError,
+  AiInputError,
+  AiProviderError,
+} from "./errors.js"
 import { createFakeAiProvider } from "./providers/fake.js"
 import { createDrizzleAiGenerationRepository } from "./repository.js"
 import { createAiService } from "./service.js"
@@ -137,6 +142,47 @@ describe("AI service transaction integration", () => {
       aiAuditActions.generationFailed,
       aiAuditActions.generationStarted,
     ])
+  })
+
+  it("rejects workspace ids from another organization before persistence", async () => {
+    const organizationRecord = await createTestOrganization("workspace_scope")
+    const otherOrganizationRecord = await createTestOrganization("workspace_scope_other")
+    const otherWorkspace = buildWorkspace({
+      id: `workspace_ai_cross_org_${crypto.randomUUID().slice(0, 8)}`,
+      organizationId: otherOrganizationRecord.id,
+    })
+    const generationId = `ai_gen_tx_cross_org_workspace_${crypto.randomUUID().slice(0, 8)}`
+    let providerCalls = 0
+    const service = createAiService({
+      createGenerationId: () => generationId,
+      now: () => new Date("2026-05-23T12:12:00.000Z"),
+      provider: createFakeAiProvider({
+        text: () => {
+          providerCalls += 1
+
+          return "provider should not run"
+        },
+      }),
+    })
+
+    await dbClient.db.insert(workspace).values(otherWorkspace)
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.generateTextEffect({
+          organizationId: organizationRecord.id,
+          prompt: "Summarize the policy.",
+          requestId: "request_ai_tx_cross_org_workspace",
+          workspaceId: otherWorkspace.id,
+        })
+      )
+    )
+    const persistedGeneration = await getGeneration(generationId, organizationRecord.id)
+
+    expect(error).toBeInstanceOf(AiInputError)
+    expect((error as AiInputError).field).toBe("workspaceId")
+    expect(providerCalls).toBe(0)
+    expect(persistedGeneration).toBeNull()
   })
 
   it("rolls back completed status when completed audit recording fails inside the runner", async () => {

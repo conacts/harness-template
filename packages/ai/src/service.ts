@@ -108,6 +108,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
   const createGenerationId = options.createGenerationId ?? createDefaultAiGenerationId
   const getRepository = options.getRepository
   const now = options.now ?? (() => new Date())
+  let resolvedCustomRepository: AiGenerationRepository | null = null
   const runtimeConfig = {
     defaultMode: aiEnv.AI_MODE,
     defaultModelProfile: aiEnv.AI_MODEL_PROFILE,
@@ -117,7 +118,11 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       return yield* createDefaultAiGenerationRepositoryEffect()
     }
 
-    return yield* Effect.tryPromise({
+    if (resolvedCustomRepository) {
+      return resolvedCustomRepository
+    }
+
+    const repository = yield* Effect.tryPromise({
       try: () => Promise.resolve(getRepository()),
       catch: (cause) =>
         new AiRepositoryError({
@@ -125,6 +130,10 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
           operation: "resolveAiGenerationRepository",
         }),
     })
+
+    resolvedCustomRepository = repository
+
+    return repository
   })
   const runLifecycleTransactionEffect = createAiLifecycleTransactionRunner({
     auditService,
@@ -174,6 +183,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       modelProfile: normalized.modelProfile,
     })
     const repository = yield* resolveRepositoryEffect()
+    yield* requireWorkspaceOwnedByOrganizationEffect(repository, normalized)
     const generationId = yield* normalizeRequiredTextEffect("generationId", createGenerationId())
 
     return yield* executeAiGenerationLifecycleEffect<
@@ -201,7 +211,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       now,
       operationKind: "generate_text",
       provider,
-      repository,
       runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateTextEffect({
@@ -224,6 +233,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       modelProfile: normalized.modelProfile,
     })
     const repository = yield* resolveRepositoryEffect()
+    yield* requireWorkspaceOwnedByOrganizationEffect(repository, normalized)
     const generationId = yield* normalizeRequiredTextEffect("generationId", createGenerationId())
 
     return yield* executeAiGenerationLifecycleEffect<
@@ -263,7 +273,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       now,
       operationKind: "generate_object",
       provider,
-      repository,
       runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateObjectEffect({
@@ -347,6 +356,28 @@ const normalizeGenerationInputEffect = Effect.fn("ai.service.normalizeGeneration
     } satisfies NormalizedGenerationInput
   }
 )
+
+const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
+  "ai.service.requireWorkspaceOwnedByOrganization"
+)(function* (repository: AiGenerationRepository, input: NormalizedGenerationInput) {
+  if (!input.workspaceId) {
+    return
+  }
+
+  const belongsToOrganization = yield* repository.aiWorkspaceBelongsToOrganizationEffect({
+    id: input.workspaceId,
+    organizationId: input.organizationId,
+  })
+
+  if (!belongsToOrganization) {
+    return yield* Effect.fail(
+      new AiInputError({
+        field: "workspaceId",
+        message: "workspaceId must reference a workspace owned by organizationId.",
+      })
+    )
+  }
+})
 
 function normalizeModelProfileEffect(value: string): Effect.Effect<string, AiInputError> {
   const normalized = value.trim()
