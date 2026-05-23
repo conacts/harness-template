@@ -16,6 +16,10 @@ export type CreateWorkspacesRepositoryProviderLayerOptions = {
   readonly getRepository?: WorkspaceRepositoryResolver
 }
 
+export type CreateWorkspacesLifecycleTransactionRunnerLayerOptions = {
+  readonly runLifecycleTransactionEffect?: RunWorkspacesLifecycleTransactionEffect
+}
+
 export type CreateWorkspaceQueuePublisherLayerOptions = {
   readonly queuePublisher?: WorkspaceQueuePublisher
 }
@@ -26,6 +30,7 @@ export type CreateWorkspaceAuditLayerOptions = {
 
 export type CreateWorkspacesDependenciesLayerOptions = CreateWorkspaceQueuePublisherLayerOptions &
   CreateWorkspaceAuditLayerOptions &
+  CreateWorkspacesLifecycleTransactionRunnerLayerOptions &
   CreateWorkspacesRepositoryProviderLayerOptions
 
 export class WorkspacesRepositoryProvider extends Context.Service<
@@ -78,6 +83,12 @@ function createWorkspaceAuditLayer(options: CreateWorkspaceAuditLayerOptions = {
 function createWorkspacesLifecycleTransactionRunnerLayer(
   options: CreateWorkspacesDependenciesLayerOptions = {}
 ) {
+  if (options.runLifecycleTransactionEffect) {
+    return Layer.succeed(WorkspacesLifecycleTransactionRunnerService)(
+      options.runLifecycleTransactionEffect
+    )
+  }
+
   const getRepository = options.getRepository
   const auditService = options.audit ?? createAuditService()
   const resolveRepositoryEffect = createResolveWorkspaceRepositoryEffect({
@@ -90,7 +101,7 @@ function createWorkspacesLifecycleTransactionRunnerLayer(
     createWorkspacesLifecycleTransactionRunner({
       auditService,
       resolveRepositoryEffect,
-      useDefaultTransaction: !getRepository && !options.audit,
+      useDefaultTransaction: !getRepository,
     })
   )
 }

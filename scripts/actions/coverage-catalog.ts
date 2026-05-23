@@ -6,6 +6,8 @@ import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.
 const repositoryCliCommands = [
   "workspaces create",
   "workspaces delete",
+  "workspaces get",
+  "workspaces list",
   "workspaces update",
 ] as const
 

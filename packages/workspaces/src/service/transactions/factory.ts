@@ -9,7 +9,9 @@ export function createWorkspacesLifecycleTransactionRunner(
   input: WorkspacesLifecycleTransactionRunnerInput
 ): RunWorkspacesLifecycleTransactionEffect {
   if (input.useDefaultTransaction) {
-    return createDatabaseWorkspacesLifecycleTransactionRunner()
+    return createDatabaseWorkspacesLifecycleTransactionRunner({
+      auditService: input.auditService,
+    })
   }
 
   return createDirectWorkspacesLifecycleTransactionRunner(input)

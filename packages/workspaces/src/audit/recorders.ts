@@ -22,11 +22,9 @@ export function recordWorkspaceCreatedAuditEffect(
         type: input.actor.actorType,
       },
       message: "Workspace created.",
-      metadata: {
-        actorConfigId: input.actor.configId,
-        actorEnvironment: input.actor.environment,
+      metadata: createWorkspaceAuditMetadata(input.actor, {
         workspaceSlug: input.workspace.slug,
-      },
+      }),
       organizationId: input.workspace.organizationId,
       outcome: "success",
       resource: {
@@ -53,12 +51,10 @@ export function recordWorkspaceUpdatedAuditEffect(
         type: input.actor.actorType,
       },
       message: "Workspace updated.",
-      metadata: {
-        actorConfigId: input.actor.configId,
-        actorEnvironment: input.actor.environment,
+      metadata: createWorkspaceAuditMetadata(input.actor, {
         updatedFields: input.updatedFields,
         workspaceSlug: input.workspace.slug,
-      },
+      }),
       organizationId: input.workspace.organizationId,
       outcome: "success",
       resource: {
@@ -84,11 +80,9 @@ export function recordWorkspaceDeletedAuditEffect(
         type: input.actor.actorType,
       },
       message: "Workspace deleted.",
-      metadata: {
-        actorConfigId: input.actor.configId,
-        actorEnvironment: input.actor.environment,
+      metadata: createWorkspaceAuditMetadata(input.actor, {
         workspaceSlug: input.workspace.slug,
-      },
+      }),
       organizationId: input.workspace.organizationId,
       outcome: "success",
       resource: {
@@ -97,4 +91,15 @@ export function recordWorkspaceDeletedAuditEffect(
       },
     })
     .pipe(Effect.mapError((cause) => new WorkspaceAuditRecordError({ cause })))
+}
+
+function createWorkspaceAuditMetadata(
+  actor: WorkspaceActorContext,
+  metadata: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  return {
+    ...(actor.configId === undefined ? {} : { actorConfigId: actor.configId }),
+    ...(actor.environment === undefined ? {} : { actorEnvironment: actor.environment }),
+    ...metadata,
+  }
 }

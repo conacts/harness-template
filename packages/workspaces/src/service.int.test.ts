@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { AuditInputError, type AuditService } from "@repo/audit"
 import { auditEvent, organization, workspace } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
@@ -78,6 +79,32 @@ describe("workspaces service transaction integration", () => {
             slug: "control-plane",
           }
         )
+      )
+    )
+    const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
+    expect(persistedWorkspace).toBeNull()
+    expect(auditEvents).toEqual([])
+    expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
+  })
+
+  it("keeps injected audit failures inside the default DB transaction path", async () => {
+    const organizationRecord = await createTestOrganization("custom_audit_rollback")
+    const queuePublisher = createWorkspaceQueuePublisherStub()
+    const service = createWorkspacesService({
+      audit: createFailingAuditService(),
+      queuePublisher,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createWorkspaceEffect(createActor(organizationRecord.id), {
+          name: "Control Plane",
+          organizationId: organizationRecord.id,
+          slug: "control-plane",
+        })
       )
     )
     const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
@@ -274,4 +301,25 @@ function createWorkspaceQueuePublisherStub(
       overrides.publishWorkspaceCreatedEffect ??
       vi.fn<WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]>(() => Effect.void),
   }
+}
+
+function createFailingAuditService(): AuditService {
+  const fail = () =>
+    Effect.fail(
+      new AuditInputError({
+        field: "organizationId",
+        message: "Audit organizationId must be a non-empty string.",
+      })
+    )
+
+  return {
+    checkHealthEffect: () =>
+      Effect.succeed({
+        ok: true,
+        packageName: "@repo/audit",
+      }),
+    getResourceTimelineEffect: fail,
+    listAuditEventsEffect: fail,
+    recordAuditEventEffect: fail,
+  } satisfies AuditService
 }

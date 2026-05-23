@@ -4,6 +4,26 @@ import { workspaceAuditActions } from "./audit/actions.js"
 
 export const workspaceActionManifest = [
   defineAction({
+    id: "workspaces.list",
+    kind: "query",
+    owner: "@repo/workspaces",
+    requiredPermissions: [{ permissions: ["read"], resource: "workspace" }],
+    surfaces: [
+      { operationId: "listWorkspaces", type: "api" },
+      { command: "workspaces list", type: "cli" },
+    ],
+  }),
+  defineAction({
+    id: "workspaces.get",
+    kind: "query",
+    owner: "@repo/workspaces",
+    requiredPermissions: [{ permissions: ["read"], resource: "workspace" }],
+    surfaces: [
+      { operationId: "getWorkspace", type: "api" },
+      { command: "workspaces get", type: "cli" },
+    ],
+  }),
+  defineAction({
     auditExpectations: [{ action: workspaceAuditActions.created, outcomes: ["success"] }],
     id: "workspaces.create",
     kind: "mutation",

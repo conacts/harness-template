@@ -98,6 +98,26 @@ describe("workspace audit recorders", () => {
     })
   )
 
+  it.effect("omits undefined optional actor metadata", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const actor = buildWorkspaceActorContext({
+        configId: undefined,
+        environment: undefined,
+      })
+      const workspace = buildWorkspaceRecord()
+
+      const event = yield* recordWorkspaceCreatedAuditEffect(audit, {
+        actor,
+        workspace,
+      })
+
+      assert.deepStrictEqual(event.metadataJson, {
+        workspaceSlug: workspace.slug,
+      })
+    })
+  )
+
   it.effect("maps audit failures to workspace audit failures", () =>
     Effect.gen(function* () {
       const actor = buildWorkspaceActorContext()

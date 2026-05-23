@@ -69,6 +69,13 @@ Queue publishing is deliberately outside the create transaction. If workspace
 creation must eventually guarantee queue delivery, add an outbox row inside the
 workspace transaction before dispatching it from a separate worker.
 
+Injected audit services do not disable the default DB transaction path. If the
+audit write fails, workspace create/update/delete writes roll back before queue
+fan-out. Injecting a custom repository opts into custom persistence mode; callers
+that need a transaction-aware custom repository should provide
+`runLifecycleTransactionEffect` instead of relying on the direct repository
+resolver.
+
 ## API Adapter
 
 HTTP routes live in `packages/api/src/modules/workspaces`, not in this package.

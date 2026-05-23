@@ -7,9 +7,11 @@ import {
   createWorkspacesDependenciesLayer,
   WorkspaceAuditService,
   WorkspaceQueuePublisherService,
+  WorkspacesLifecycleTransactionRunnerService,
   WorkspacesRepositoryProvider,
 } from "./dependencies.js"
 import { createNoopWorkspaceQueuePublisher } from "./queues/index.js"
+import type { RunWorkspacesLifecycleTransactionEffect } from "./service/transactions/index.js"
 import { createInMemoryWorkspaceRepository } from "./testing/index.js"
 
 describe("workspace dependencies", () => {
@@ -41,6 +43,31 @@ describe("workspace dependencies", () => {
       assert.strictEqual(resolved.auditService, audit)
       assert.strictEqual(resolved.repository, repository)
       assert.strictEqual(resolved.queuePublisherService, queuePublisher)
+    })
+  )
+
+  it.effect("provides injected lifecycle transaction runners for custom persistence", () =>
+    Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const { repository } = createInMemoryWorkspaceRepository()
+      const runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect = (run) =>
+        run({
+          auditService: audit,
+          repository,
+        })
+      const dependenciesLayer = createWorkspacesDependenciesLayer({
+        audit,
+        getRepository: () => repository,
+        runLifecycleTransactionEffect,
+      })
+
+      const resolved = yield* Effect.gen(function* () {
+        return yield* WorkspacesLifecycleTransactionRunnerService
+      }).pipe(Effect.provide(dependenciesLayer))
+
+      assert.strictEqual(resolved, runLifecycleTransactionEffect)
     })
   )
 
