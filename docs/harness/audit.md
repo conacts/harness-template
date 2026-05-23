@@ -64,18 +64,32 @@ Emit audit after the authoritative state change succeeds and before downstream
 fan-out such as queue publishing. Under the current implementation, audit is
 not best-effort: if audit recording fails, the service should fail loudly.
 
-This creates one known limitation until we add a transaction standard across
-domain repositories and audit repositories: a primary state change may persist
-before audit recording fails. Do not paper over that with best-effort audit
-writes. Prefer adding a transaction-aware repository boundary for workflows
-that require all-or-nothing semantics.
+Simple lifecycle transitions may stay fail-loud and non-atomic when the
+business impact is acceptable and the local docs state that tradeoff. Do not
+paper over audit failures with best-effort writes. When the product write and
+audit event describe one inseparable state transition, use the shared
+transaction boundary instead.
 
-## Transaction And Outbox Decision
+## Transaction Boundary
 
-The current audit contract is fail-loud but not atomic across product writes and
-audit writes. That is acceptable for the present package surface because audit
-failures are visible, typed, and tested. It is not the final standard for
-high-value lifecycle transitions.
+`packages/db` owns the shared transaction primitive:
+
+- `runDatabaseTransactionEffect`;
+- `runDatabaseTransactionWithEffect`;
+- transaction and repository executor types;
+- `DatabaseTransactionError`.
+
+The helper only starts a Drizzle transaction, passes the transaction executor to
+the caller, commits on success, rolls back on failure, and maps wrapper failures
+into a typed database error. It must not know about audit, documents, evidence,
+queues, workflows, or product behavior.
+
+Repositories should accept structural query executors when they need to work
+inside a transaction. A repository should still perform boring persistence
+queries and should not open transactions itself.
+
+Services own lifecycle transactions. A service decides when a product write,
+required audit write, and future outbox write must succeed or fail together.
 
 When a package needs all-or-nothing semantics, use a single transaction boundary
 that performs these writes together:
@@ -94,23 +108,26 @@ external effects must not happen inside the database transaction. They should be
 driven by an outbox row written in the same transaction, then dispatched after
 commit by a worker, workflow, queue consumer, or explicit process boundary.
 
-Do not implement package-local transaction patterns one package at a time. The
-first package that truly needs atomic product-write plus audit-write behavior
-should introduce the shared transaction boundary and outbox shape, then migrate
-other packages deliberately.
+The current reference implementation is
+`packages/evidence/src/service/transactions.ts`, used by
+`updateClaimSupportStatusEffect`. It updates the evidence claim and records
+`evidence.claim.support_status.updated` in one transaction on the default
+DB-backed path. Its integration tests prove both the commit case and rollback
+when required audit recording fails.
 
 The standard transaction boundary should:
 
 - live in the package that owns the durable behavior, not in `apps/*`;
-- accept a transaction-capable repository context explicitly;
+- use the shared `@repo/db` transaction helper;
+- pass the transaction executor into package repositories explicitly;
 - keep audit required, typed, and package-local at the service boundary;
-- insert outbox records after required audit events and before commit;
+- insert future outbox records after required audit events and before commit;
 - never keep a transaction open while calling model providers, storage
   providers, payment providers, email providers, or other remote systems;
 - expose tests proving product writes roll back when required audit inserts
   fail;
 - expose tests proving downstream fan-out is not dispatched when the
-  transaction rolls back.
+  transaction rolls back once outbox/fan-out exists.
 
 Long-running workflows should be modeled as multiple small transactions rather
 than one large transaction. For example:
@@ -123,6 +140,10 @@ transaction 2: mark parse run completed/failed -> audit terminal event -> outbox
 
 That keeps state, audit, and fan-out aligned without holding locks across slow
 or unreliable external work.
+
+Outbox remains future work. Do not add a generic outbox table until a package
+owns reliable post-commit fan-out that cannot be expressed as a direct
+transactional audit history entry.
 
 ## Metadata Rules
 
@@ -182,9 +203,8 @@ When an API module records audit events:
 
 `packages/workspaces` records workspace lifecycle events after workspace
 persistence. `workspace.created` is recorded before queue publishing; update and
-delete currently have no queue fan-out. Future durable app-owned packages should
-follow that shape unless their local docs explain a stronger transaction
-boundary.
+delete currently have no queue fan-out. Future durable app-owned packages may
+follow that fail-loud non-atomic shape when the tradeoff is acceptable.
 
 `packages/documents` records document lifecycle events directly from the
 package service:
@@ -216,6 +236,13 @@ package service:
 These audit writes are required. A failed audit write returns an
 `AgentsAuditRecordError` after the authoritative ledger write has succeeded,
 matching the current non-transactional audit limitation described above.
+
+`packages/evidence` is the reference for transaction-aware audit writes.
+`updateClaimSupportStatusEffect` runs claim read, support-status update, and
+`evidence.claim.support_status.updated` in one short transaction on the default
+DB-backed path. The custom repository/audit path remains direct for explicit
+test adapters. Its DB-backed integration test proves the support-status update
+rolls back when required audit recording fails.
 
 `packages/audit` is now the first kernel package with a real DB-backed service.
 Use its structure as the package-level reference for future behavior packages

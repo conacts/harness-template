@@ -163,11 +163,26 @@ Product-visible evidence lifecycle transitions should emit audit events:
 - `evidence.citation.attached`
 - `evidence.claim.support_status.updated`
 
-Audit writes are required. Emit audit after the authoritative evidence write
-succeeds and before downstream fan-out. Until a transaction-aware audit boundary
-exists, evidence has the same known limitation as documents and agents: the
-primary row may persist before audit recording fails. Do not convert required
-audit writes into best-effort logging.
+Audit writes are required. Do not convert required audit writes into
+best-effort logging.
+
+Evidence is the first reference package for transaction-aware audit writes. On
+the default DB-backed path, `updateClaimSupportStatusEffect` runs claim lookup,
+support-status update, and `evidence.claim.support_status.updated` in one short
+database transaction. If the audit insert fails, the support-status update rolls
+back.
+
+That reference is intentionally narrow:
+
+- claim creation and citation attachment remain fail-loud direct writes for now;
+- custom repository or custom audit service wiring uses the direct in-process
+  path, which keeps memory tests and explicit adapters simple;
+- no provider calls, queue publishing, workflow starts, or other remote work
+  happen inside the transaction;
+- the DB-backed integration test proves both commit and audit-failure rollback.
+
+Future evidence lifecycle transitions should use the transaction path only when
+the evidence write and audit write are one inseparable state change.
 
 Audit metadata must not contain raw document chunks, raw prompts, raw model
 responses, or secrets. Prefer ids, counts, statuses, relation names, hashes, and
@@ -199,6 +214,8 @@ Evidence tests should cover:
   references;
 - service behavior using memory repositories;
 - required audit writes and fail-loud audit behavior;
+- DB-backed transaction guardrails for support-status commit and audit-failure
+  rollback;
 - tenant mismatch rejection for cross-organization citations;
 - duplicate citation rejection and no-op support update rejection;
 - repository integration tests for DB-backed persistence and constraints;
