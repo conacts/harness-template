@@ -7,3 +7,9 @@ pre-commit:
       run: pnpm knip
     - name: build
       run: pnpm build
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: unit tests
+      run: pnpm test:unit
