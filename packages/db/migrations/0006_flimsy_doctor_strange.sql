@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "billing_customer_id_organization_id_unique" ON "billing_customer" USING btree ("id","organization_id");--> statement-breakpoint
+ALTER TABLE "billing_checkout_session" ADD CONSTRAINT "billing_checkout_session_customer_organization_fk" FOREIGN KEY ("billing_customer_id","organization_id") REFERENCES "public"."billing_customer"("id","organization_id") ON DELETE no action ON UPDATE no action;

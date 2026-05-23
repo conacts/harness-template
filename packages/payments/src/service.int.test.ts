@@ -13,7 +13,7 @@ import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testin
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { paymentsAuditActions } from "./audit/index.js"
-import { PaymentsAuditRecordError } from "./errors.js"
+import { PaymentsAuditRecordError, PaymentsLinkMismatchError } from "./errors.js"
 import { createDrizzlePaymentsRepository } from "./repository.js"
 import { createPaymentsService } from "./service.js"
 
@@ -121,6 +121,37 @@ describe("payments service transaction integration", () => {
     expect(auditEvents).toEqual([])
   })
 
+  it("rejects checkout session creation for another organization's customer", async () => {
+    const organizationA = await createTestOrganization("checkout_cross_customer_a")
+    const organizationB = await createTestOrganization("checkout_cross_customer_b")
+    const customer = await createBillingCustomerFixture(organizationA.id)
+    const checkoutSessionId = `billing_checkout_tx_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createCheckoutSessionId: () => checkoutSessionId,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createCheckoutSessionRecordEffect({
+          billingCustomerId: customer.id,
+          cancelUrl: "https://example.com/cancel",
+          mode: "subscription",
+          organizationId: organizationB.id,
+          successUrl: "https://example.com/success",
+        })
+      )
+    )
+    const persistedCheckoutSession = await getBillingCheckoutSession(
+      checkoutSessionId,
+      organizationB.id
+    )
+    const auditEvents = await listOrganizationAuditEvents(organizationB.id)
+
+    expect(error).toBeInstanceOf(PaymentsLinkMismatchError)
+    expect(persistedCheckoutSession).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+
   it("rolls back checkout completion when required audit fails", async () => {
     const organizationRecord = await createTestOrganization("checkout_complete_rollback")
     const customer = await createBillingCustomerFixture(organizationRecord.id)
@@ -153,6 +184,40 @@ describe("payments service transaction integration", () => {
     expect(persistedCheckoutSession?.status).toBe("pending")
     expect(persistedCheckoutSession?.completedAt).toBeNull()
     expect(auditEvents).toEqual([])
+  })
+
+  it("treats replayed checkout completion as idempotent", async () => {
+    const organizationRecord = await createTestOrganization("checkout_complete_replay")
+    const customer = await createBillingCustomerFixture(organizationRecord.id)
+    const checkoutSession = await createBillingCheckoutSessionFixture({
+      billingCustomerId: customer.id,
+      organizationId: organizationRecord.id,
+    })
+    const completedAt = new Date("2026-05-23T19:00:00.000Z")
+    const service = createPaymentsService({
+      now: () => completedAt,
+    })
+
+    const completed = await Effect.runPromise(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkoutSession.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    const replayed = await Effect.runPromise(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkoutSession.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    const auditEvents = await listBillingAuditEvents(checkoutSession.id, organizationRecord.id)
+
+    expect(completed.status).toBe("completed")
+    expect(replayed.id).toBe(completed.id)
+    expect(replayed.completedAt).toEqual(completedAt)
+    expect(auditEvents.map((event) => event.action)).toEqual([
+      paymentsAuditActions.checkoutCompleted,
+    ])
   })
 
   it("rolls back subscription snapshots when required audit fails", async () => {

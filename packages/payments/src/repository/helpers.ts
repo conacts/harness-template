@@ -47,6 +47,52 @@ export function createSubscriptionSnapshotValues(input: UpsertSubscriptionSnapsh
   } satisfies typeof billingSubscription.$inferInsert
 }
 
+export function createSubscriptionSnapshotUpdateValues(
+  input: UpsertSubscriptionSnapshotRecordInput
+) {
+  const values: Partial<typeof billingSubscription.$inferInsert> = {
+    status: input.status,
+  }
+
+  if (input.billingCustomerId !== undefined) {
+    values.billingCustomerId = input.billingCustomerId
+  }
+
+  if (input.cancelAtPeriodEnd !== undefined) {
+    values.cancelAtPeriodEnd = input.cancelAtPeriodEnd
+  }
+
+  if (input.canceledAt !== undefined) {
+    values.canceledAt = input.canceledAt
+  }
+
+  if (input.currentPeriodEnd !== undefined) {
+    values.currentPeriodEnd = input.currentPeriodEnd
+  }
+
+  if (input.currentPeriodStart !== undefined) {
+    values.currentPeriodStart = input.currentPeriodStart
+  }
+
+  if (input.metadataJson !== undefined) {
+    values.metadataJson = input.metadataJson
+  }
+
+  if (input.providerPriceId !== undefined) {
+    values.providerPriceId = input.providerPriceId
+  }
+
+  if (input.trialEnd !== undefined) {
+    values.trialEnd = input.trialEnd
+  }
+
+  if (input.trialStart !== undefined) {
+    values.trialStart = input.trialStart
+  }
+
+  return values
+}
+
 export function requireSingleRecord<T>(
   rows: readonly T[],
   args: {

@@ -16,12 +16,16 @@ function toPaymentsApiError(error: PaymentsApiServiceError): ApiError {
       return new ApiError(500, "PAYMENTS_AUDIT_RECORD_FAILED", error.message)
     case "PaymentsInputError":
       return new ApiError(400, "PAYMENTS_VALIDATION_FAILED", error.message)
+    case "PaymentsLinkMismatchError":
+      return new ApiError(409, "PAYMENTS_LINK_MISMATCH", error.message)
     case "PaymentsNotFoundError":
       return new ApiError(404, "PAYMENTS_RESOURCE_NOT_FOUND", error.message)
     case "PaymentsOrganizationForbiddenError":
       return new ApiError(403, "PAYMENTS_ORGANIZATION_FORBIDDEN", error.message)
     case "PaymentsRepositoryError":
       return new ApiError(500, "PAYMENTS_REPOSITORY_FAILED", error.message)
+    case "PaymentsStateError":
+      return new ApiError(409, "PAYMENTS_INVALID_STATE", error.message)
   }
 
   const exhaustive: never = error

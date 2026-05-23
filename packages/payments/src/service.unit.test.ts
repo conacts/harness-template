@@ -2,7 +2,13 @@ import { AuditRepositoryError, type AuditService, type RecordAuditEventInput } f
 import { Cause, Effect, Exit } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { PaymentsAuditRecordError, PaymentsInputError, PaymentsNotFoundError } from "./errors.js"
+import {
+  PaymentsAuditRecordError,
+  PaymentsInputError,
+  PaymentsLinkMismatchError,
+  PaymentsNotFoundError,
+  PaymentsStateError,
+} from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
 import { createPaymentsService } from "./service.js"
 import type {
@@ -138,6 +144,160 @@ describe("PaymentsService", () => {
     })
   })
 
+  it("rejects checkout sessions linked to another organization's customer", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      audit: createMemoryAuditService(),
+      getRepository: () => repository,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_a",
+        providerCustomerId: "cus_org_a",
+      })
+    )
+
+    const exit = await Effect.runPromiseExit(
+      service.createCheckoutSessionRecordEffect({
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        mode: "subscription",
+        organizationId: "org_b",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(PaymentsLinkMismatchError)
+  })
+
+  it("preserves subscription tenant and omitted cancellation snapshots", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      audit: createMemoryAuditService(),
+      createCustomerId: () => "billing_customer_org_a",
+      createSubscriptionId: () => "billing_subscription_org_a",
+      getRepository: () => repository,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_a",
+        providerCustomerId: "cus_org_a",
+      })
+    )
+    const subscription = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        billingCustomerId: customer.id,
+        cancelAtPeriodEnd: true,
+        organizationId: "org_a",
+        providerSubscriptionId: "sub_shared",
+        status: "active",
+      })
+    )
+
+    const partialUpdate = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        organizationId: "org_a",
+        providerSubscriptionId: "sub_shared",
+        status: "past_due",
+      })
+    )
+    const crossOrgExit = await Effect.runPromiseExit(
+      service.upsertSubscriptionSnapshotEffect({
+        organizationId: "org_b",
+        providerSubscriptionId: "sub_shared",
+        status: "active",
+      })
+    )
+
+    expect(partialUpdate.id).toBe(subscription.id)
+    expect(partialUpdate.cancelAtPeriodEnd).toBe(true)
+    expect(partialUpdate.billingCustomerId).toBe(customer.id)
+    expect(findFailedError(crossOrgExit)).toBeInstanceOf(PaymentsLinkMismatchError)
+  })
+
+  it("does not duplicate audit events for replayed checkout completion", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_test",
+      createCustomerId: () => "billing_customer_test",
+      getRepository: () => repository,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+    const checkout = await Effect.runPromise(
+      service.createCheckoutSessionRecordEffect({
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    await Effect.runPromise(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkout.id,
+        organizationId: "org_123",
+      })
+    )
+    const replay = await Effect.runPromise(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkout.id,
+        organizationId: "org_123",
+      })
+    )
+
+    expect(replay.status).toBe("completed")
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+      paymentsAuditActions.checkoutCompleted,
+    ])
+  })
+
+  it("rejects completing non-pending checkout sessions", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      audit: createMemoryAuditService(),
+      createCheckoutSessionId: () => "billing_checkout_test",
+      createCustomerId: () => "billing_customer_test",
+      getRepository: () => repository,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+    const checkout = await Effect.runPromise(
+      repository.createCheckoutSessionRecordEffect({
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        id: "billing_checkout_failed",
+        mode: "subscription",
+        organizationId: "org_123",
+        provider: "stripe",
+        status: "failed",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    const exit = await Effect.runPromiseExit(
+      service.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkout.id,
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(PaymentsStateError)
+  })
+
   it("reads billing status without recording audit events", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
@@ -270,6 +430,8 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
 
       return Effect.succeed(record)
     },
+    findBillingCustomerByIdEffect: (input) =>
+      Effect.succeed(customers.find((customer) => customer.id === input.billingCustomerId) ?? null),
     findBillingCustomerByOrganizationEffect: (input) =>
       Effect.succeed(
         customers.find(
@@ -289,11 +451,28 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           )
           .at(-1) ?? null
       ),
+    findBillingSubscriptionByProviderEffect: (input) =>
+      Effect.succeed(
+        subscriptions.find(
+          (subscription) =>
+            subscription.provider === input.provider &&
+            subscription.providerSubscriptionId === input.providerSubscriptionId
+        ) ?? null
+      ),
+    findCheckoutSessionByIdEffect: (input) =>
+      Effect.succeed(
+        checkoutSessions.find(
+          (checkoutSession) =>
+            checkoutSession.id === input.checkoutSessionId &&
+            checkoutSession.organizationId === input.organizationId
+        ) ?? null
+      ),
     markCheckoutSessionCompletedEffect: (input) => {
       const index = checkoutSessions.findIndex(
         (checkoutSession) =>
           checkoutSession.id === input.checkoutSessionId &&
-          checkoutSession.organizationId === input.organizationId
+          checkoutSession.organizationId === input.organizationId &&
+          checkoutSession.status === "pending"
       )
       const existing = checkoutSessions[index]
 
@@ -325,21 +504,39 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
       )
       const existing = subscriptions[index]
       const record = {
-        billingCustomerId: input.billingCustomerId ?? existing?.billingCustomerId ?? null,
-        cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? existing?.cancelAtPeriodEnd ?? false,
-        canceledAt: input.canceledAt ?? existing?.canceledAt ?? null,
+        billingCustomerId:
+          input.billingCustomerId !== undefined
+            ? input.billingCustomerId
+            : (existing?.billingCustomerId ?? null),
+        cancelAtPeriodEnd:
+          input.cancelAtPeriodEnd !== undefined
+            ? input.cancelAtPeriodEnd
+            : (existing?.cancelAtPeriodEnd ?? false),
+        canceledAt:
+          input.canceledAt !== undefined ? input.canceledAt : (existing?.canceledAt ?? null),
         createdAt: existing?.createdAt ?? now,
-        currentPeriodEnd: input.currentPeriodEnd ?? existing?.currentPeriodEnd ?? null,
-        currentPeriodStart: input.currentPeriodStart ?? existing?.currentPeriodStart ?? null,
+        currentPeriodEnd:
+          input.currentPeriodEnd !== undefined
+            ? input.currentPeriodEnd
+            : (existing?.currentPeriodEnd ?? null),
+        currentPeriodStart:
+          input.currentPeriodStart !== undefined
+            ? input.currentPeriodStart
+            : (existing?.currentPeriodStart ?? null),
         id: existing?.id ?? input.id,
-        metadataJson: input.metadataJson ?? existing?.metadataJson ?? null,
-        organizationId: input.organizationId,
+        metadataJson:
+          input.metadataJson !== undefined ? input.metadataJson : (existing?.metadataJson ?? null),
+        organizationId: existing?.organizationId ?? input.organizationId,
         provider: input.provider,
-        providerPriceId: input.providerPriceId ?? existing?.providerPriceId ?? null,
+        providerPriceId:
+          input.providerPriceId !== undefined
+            ? input.providerPriceId
+            : (existing?.providerPriceId ?? null),
         providerSubscriptionId: input.providerSubscriptionId,
         status: input.status,
-        trialEnd: input.trialEnd ?? existing?.trialEnd ?? null,
-        trialStart: input.trialStart ?? existing?.trialStart ?? null,
+        trialEnd: input.trialEnd !== undefined ? input.trialEnd : (existing?.trialEnd ?? null),
+        trialStart:
+          input.trialStart !== undefined ? input.trialStart : (existing?.trialStart ?? null),
         updatedAt: now,
       } satisfies BillingSubscriptionRecord
 

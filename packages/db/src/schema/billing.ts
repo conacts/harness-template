@@ -2,6 +2,7 @@ import { sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import {
   boolean,
   check,
+  foreignKey,
   index,
   jsonb,
   text,
@@ -80,6 +81,7 @@ export const billingCustomer = pgTable(
       sql`${table.metadataJson} is null or jsonb_typeof(${table.metadataJson}) = 'object'`
     ),
     index("billing_customer_organization_id_idx").on(table.organizationId),
+    uniqueIndex("billing_customer_id_organization_id_unique").on(table.id, table.organizationId),
     uniqueIndex("billing_customer_provider_customer_id_unique").on(
       table.provider,
       table.providerCustomerId
@@ -150,6 +152,11 @@ export const billingCheckoutSession = pgTable(
       table.status
     ),
     index("billing_checkout_session_customer_id_idx").on(table.billingCustomerId),
+    foreignKey({
+      columns: [table.billingCustomerId, table.organizationId],
+      foreignColumns: [billingCustomer.id, billingCustomer.organizationId],
+      name: "billing_checkout_session_customer_organization_fk",
+    }),
     uniqueIndex("billing_checkout_session_provider_session_id_unique").on(
       table.provider,
       table.providerCheckoutSessionId

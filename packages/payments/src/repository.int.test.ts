@@ -1,10 +1,11 @@
-import { Effect } from "effect"
+import { Cause, Effect, Exit } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import { organization } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
+import { PaymentsRepositoryError } from "./errors.js"
 import { createDrizzlePaymentsRepository, type PaymentsRepository } from "./repository.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -138,4 +139,117 @@ describe("Drizzle payments repository", () => {
     expect(updatedSubscription.status).toBe("past_due")
     expect(updatedSubscription.cancelAtPeriodEnd).toBe(true)
   })
+
+  it("preserves subscription tenant and omitted cancellation fields", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const organizationA = buildOrganization({
+      id: `org_payments_repo_a_${runId}`,
+      slug: `payments-repo-a-${runId}`,
+    })
+    const organizationB = buildOrganization({
+      id: `org_payments_repo_b_${runId}`,
+      slug: `payments-repo-b-${runId}`,
+    })
+
+    createdOrganizationIds.push(organizationA.id, organizationB.id)
+
+    await dbClient.db.insert(organization).values([organizationA, organizationB])
+
+    const customer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: `billing_customer_${runId}`,
+        organizationId: organizationA.id,
+        provider: "stripe",
+        providerCustomerId: `cus_${runId}`,
+      })
+    )
+    const subscription = await Effect.runPromise(
+      repository.upsertSubscriptionSnapshotEffect({
+        billingCustomerId: customer.id,
+        cancelAtPeriodEnd: true,
+        id: `billing_subscription_${runId}`,
+        organizationId: organizationA.id,
+        provider: "stripe",
+        providerSubscriptionId: `sub_${runId}`,
+        status: "active",
+      })
+    )
+    const partialUpdate = await Effect.runPromise(
+      repository.upsertSubscriptionSnapshotEffect({
+        id: `billing_subscription_unused_${runId}`,
+        organizationId: organizationA.id,
+        provider: "stripe",
+        providerSubscriptionId: `sub_${runId}`,
+        status: "past_due",
+      })
+    )
+    const crossTenantExit = await Effect.runPromiseExit(
+      repository.upsertSubscriptionSnapshotEffect({
+        id: `billing_subscription_cross_${runId}`,
+        organizationId: organizationB.id,
+        provider: "stripe",
+        providerSubscriptionId: `sub_${runId}`,
+        status: "active",
+      })
+    )
+
+    createdBillingCustomerIds.push(customer.id)
+    createdBillingSubscriptionIds.push(subscription.id)
+
+    expect(partialUpdate.id).toBe(subscription.id)
+    expect(partialUpdate.organizationId).toBe(organizationA.id)
+    expect(partialUpdate.billingCustomerId).toBe(customer.id)
+    expect(partialUpdate.cancelAtPeriodEnd).toBe(true)
+    expect(Exit.isFailure(crossTenantExit)).toBe(true)
+    expect(findFailedError(crossTenantExit)).toBeInstanceOf(PaymentsRepositoryError)
+  })
+
+  it("rejects checkout sessions linked to another organization's customer", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const organizationA = buildOrganization({
+      id: `org_payments_repo_customer_a_${runId}`,
+      slug: `payments-repo-customer-a-${runId}`,
+    })
+    const organizationB = buildOrganization({
+      id: `org_payments_repo_customer_b_${runId}`,
+      slug: `payments-repo-customer-b-${runId}`,
+    })
+
+    createdOrganizationIds.push(organizationA.id, organizationB.id)
+
+    await dbClient.db.insert(organization).values([organizationA, organizationB])
+
+    const customer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: `billing_customer_cross_${runId}`,
+        organizationId: organizationA.id,
+        provider: "stripe",
+        providerCustomerId: `cus_cross_${runId}`,
+      })
+    )
+    const exit = await Effect.runPromiseExit(
+      repository.createCheckoutSessionRecordEffect({
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        id: `billing_checkout_cross_${runId}`,
+        mode: "subscription",
+        organizationId: organizationB.id,
+        provider: "stripe",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    createdBillingCustomerIds.push(customer.id)
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(findFailedError(exit)).toBeInstanceOf(PaymentsRepositoryError)
+  })
 })
+
+function findFailedError(exit: Exit.Exit<unknown, unknown>): unknown {
+  if (Exit.isSuccess(exit)) {
+    return undefined
+  }
+
+  return exit.cause.reasons.find(Cause.isFailReason)?.error
+}

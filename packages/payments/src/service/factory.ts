@@ -7,7 +7,12 @@ import {
   recordBillingCustomerCreatedAuditEffect,
   recordBillingSubscriptionUpdatedAuditEffect,
 } from "../audit/index.js"
-import { PaymentsNotFoundError, PaymentsRepositoryError } from "../errors.js"
+import {
+  PaymentsLinkMismatchError,
+  PaymentsNotFoundError,
+  PaymentsRepositoryError,
+  PaymentsStateError,
+} from "../errors.js"
 import {
   createBillingCheckoutSessionId,
   createBillingCustomerId,
@@ -19,6 +24,7 @@ import type {
   CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
+  PaymentsRepository,
   UpsertSubscriptionSnapshotRecordInput as UpsertSubscriptionSnapshotRepositoryInput,
 } from "../repository/index.js"
 import { createPaymentsLifecycleTransactionRunner } from "./transactions/index.js"
@@ -158,11 +164,13 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         "organizationId",
         input.organizationId
       )
+      const billingCustomerId = yield* normalizeRequiredTextEffect(
+        "billingCustomerId",
+        input.billingCustomerId
+      )
+      const provider = input.provider ?? "stripe"
       const createRecordInput = {
-        billingCustomerId: yield* normalizeRequiredTextEffect(
-          "billingCustomerId",
-          input.billingCustomerId
-        ),
+        billingCustomerId,
         cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
         expiresAt: input.expiresAt,
         id: billingCheckoutSessionId,
@@ -175,7 +183,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         metadataJson: input.metadataJson,
         mode: input.mode,
         organizationId,
-        provider: input.provider ?? "stripe",
+        provider,
         providerCheckoutSessionId: normalizeOptionalText(input.providerCheckoutSessionId),
         status: "pending",
         successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
@@ -183,6 +191,12 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
       const checkoutSession = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {
+          yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
+            billingCustomerId,
+            expectedOrganizationId: organizationId,
+            expectedProvider: provider,
+          })
+
           const record = yield* repository.createCheckoutSessionRecordEffect(createRecordInput)
 
           yield* recordBillingCheckoutStartedAuditEffect(auditService, {
@@ -216,13 +230,53 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
     const record = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
-        const completed = yield* repository.markCheckoutSessionCompletedEffect(markCompletedInput)
+        const existing = yield* repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId,
+          organizationId: markCompletedInput.organizationId,
+        })
 
-        if (!completed) {
+        if (!existing) {
           return yield* Effect.fail(
             new PaymentsNotFoundError({
               resourceId: checkoutSessionId,
               resourceType: "checkout_session",
+            })
+          )
+        }
+
+        if (existing.status === "completed") {
+          return existing
+        }
+
+        if (existing.status !== "pending") {
+          return yield* Effect.fail(
+            new PaymentsStateError({
+              action: "completed",
+              resourceId: checkoutSessionId,
+              resourceType: "checkout_session",
+              status: existing.status,
+            })
+          )
+        }
+
+        const completed = yield* repository.markCheckoutSessionCompletedEffect(markCompletedInput)
+
+        if (!completed) {
+          const current = yield* repository.findCheckoutSessionByIdEffect({
+            checkoutSessionId,
+            organizationId: markCompletedInput.organizationId,
+          })
+
+          if (current?.status === "completed") {
+            return current
+          }
+
+          return yield* Effect.fail(
+            new PaymentsStateError({
+              action: "completed",
+              resourceId: checkoutSessionId,
+              resourceType: "checkout_session",
+              status: current?.status ?? "missing",
             })
           )
         }
@@ -242,8 +296,18 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
   const upsertSubscriptionSnapshotEffect = Effect.fn("payments.service.upsertSubscription")(
     function* (input: UpsertSubscriptionSnapshotInput) {
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      const provider = input.provider ?? "stripe"
+      const billingCustomerId = normalizeOptionalTextIfPresent(input.billingCustomerId)
+      const providerSubscriptionId = yield* normalizeRequiredTextEffect(
+        "providerSubscriptionId",
+        input.providerSubscriptionId
+      )
       const upsertInput = {
-        billingCustomerId: normalizeOptionalText(input.billingCustomerId),
+        billingCustomerId,
         cancelAtPeriodEnd: input.cancelAtPeriodEnd,
         canceledAt: input.canceledAt,
         currentPeriodEnd: input.currentPeriodEnd,
@@ -253,13 +317,10 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           input.id ?? createSubscriptionId()
         ),
         metadataJson: input.metadataJson,
-        organizationId: yield* normalizeRequiredTextEffect("organizationId", input.organizationId),
-        provider: input.provider ?? "stripe",
-        providerPriceId: normalizeOptionalText(input.providerPriceId),
-        providerSubscriptionId: yield* normalizeRequiredTextEffect(
-          "providerSubscriptionId",
-          input.providerSubscriptionId
-        ),
+        organizationId,
+        provider,
+        providerPriceId: normalizeOptionalTextIfPresent(input.providerPriceId),
+        providerSubscriptionId,
         status: input.status,
         trialEnd: input.trialEnd,
         trialStart: input.trialStart,
@@ -267,6 +328,20 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
       const subscription = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {
+          if (billingCustomerId) {
+            yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
+              billingCustomerId,
+              expectedOrganizationId: organizationId,
+              expectedProvider: provider,
+            })
+          }
+
+          yield* ensureProviderSubscriptionBelongsToOrganizationEffect(repository, {
+            expectedOrganizationId: organizationId,
+            provider,
+            providerSubscriptionId,
+          })
+
           const record = yield* repository.upsertSubscriptionSnapshotEffect(upsertInput)
 
           yield* recordBillingSubscriptionUpdatedAuditEffect(auditService, {
@@ -293,3 +368,68 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     upsertSubscriptionSnapshotEffect,
   }
 }
+
+const ensureBillingCustomerBelongsToOrganizationEffect = Effect.fn(
+  "payments.service.ensureCustomerBelongsToOrganization"
+)(function* (
+  repository: PaymentsRepository,
+  input: {
+    readonly billingCustomerId: string
+    readonly expectedOrganizationId: string
+    readonly expectedProvider: "stripe"
+  }
+) {
+  const customer = yield* repository.findBillingCustomerByIdEffect({
+    billingCustomerId: input.billingCustomerId,
+  })
+
+  if (!customer) {
+    return yield* Effect.fail(
+      new PaymentsNotFoundError({
+        resourceId: input.billingCustomerId,
+        resourceType: "billing_customer",
+      })
+    )
+  }
+
+  if (
+    customer.organizationId !== input.expectedOrganizationId ||
+    customer.provider !== input.expectedProvider
+  ) {
+    return yield* Effect.fail(
+      new PaymentsLinkMismatchError({
+        leftResourceId: input.billingCustomerId,
+        leftResourceType: "billing_customer",
+        rightResourceId: input.expectedOrganizationId,
+        rightResourceType: "organization",
+      })
+    )
+  }
+})
+
+const ensureProviderSubscriptionBelongsToOrganizationEffect = Effect.fn(
+  "payments.service.ensureProviderSubscriptionBelongsToOrganization"
+)(function* (
+  repository: PaymentsRepository,
+  input: {
+    readonly expectedOrganizationId: string
+    readonly provider: "stripe"
+    readonly providerSubscriptionId: string
+  }
+) {
+  const existing = yield* repository.findBillingSubscriptionByProviderEffect({
+    provider: input.provider,
+    providerSubscriptionId: input.providerSubscriptionId,
+  })
+
+  if (existing && existing.organizationId !== input.expectedOrganizationId) {
+    return yield* Effect.fail(
+      new PaymentsLinkMismatchError({
+        leftResourceId: input.providerSubscriptionId,
+        leftResourceType: "provider_subscription",
+        rightResourceId: input.expectedOrganizationId,
+        rightResourceType: "organization",
+      })
+    )
+  }
+})

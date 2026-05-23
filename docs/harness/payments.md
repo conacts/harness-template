@@ -86,6 +86,14 @@ These tables store safe provider identifiers, status values, idempotency keys,
 redacted metadata, and lifecycle timestamps. They must not store card data,
 Stripe secrets, raw webhook bodies, or full provider request payloads.
 
+Billing rows are tenant-scoped. Checkout sessions must link to a billing
+customer in the same organization, and the DB schema enforces that relationship
+for checkout records. Subscription snapshots must not move an existing provider
+subscription across organizations; service and repository upserts fail loudly
+instead of reassigning the durable row. Omitted optional subscription fields are
+treated as partial snapshot data and do not clear existing cancellation or
+customer-link state unless the caller explicitly passes `null` or a new value.
+
 Do not add product plan policy, entitlements, pricing-page UI, invoice
 persistence, or webhook route handling until a product flow needs them.
 
@@ -119,6 +127,11 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 | Mark checkout completed | `markCheckoutSessionCompletedEffect` | transactional | `billing_checkout_session`, `audit_event` | webhook verification before local commit |
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
+
+Checkout completion is idempotent for replayed provider notifications: if the
+session is already `completed`, the service returns the existing row and does
+not emit another `billing.checkout.completed` audit event. Completing
+non-pending terminal sessions fails loudly with a typed state error.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
