@@ -164,6 +164,14 @@
           "EVIDENCE_REPOSITORY_FAILED",
           "EVIDENCE_RESOURCE_NOT_FOUND",
           "EVIDENCE_VALIDATION_FAILED",
+          "EXPORT_AUDIT_RECORD_FAILED",
+          "EXPORT_INVALID_STATE",
+          "EXPORT_NOT_FOUND",
+          "EXPORT_RENDER_FAILED",
+          "EXPORT_REPOSITORY_FAILED",
+          "EXPORT_STORAGE_FAILED",
+          "EXPORT_VALIDATION_FAILED",
+          "EXPORTS_ORGANIZATION_FORBIDDEN",
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
@@ -1425,6 +1433,390 @@
           }
         },
         "required": ["organizationId", "supportStatus"]
+      },
+      "ExportArtifact": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 4096
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "example": "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a"
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-23T00:00:00.000Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-23T00:00:00.000Z"
+          },
+          "createdByUserId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "failedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "fileName": {
+            "type": "string",
+            "example": "evidence-packet.md"
+          },
+          "format": {
+            "type": "string",
+            "enum": ["json", "markdown"],
+            "example": "markdown"
+          },
+          "id": {
+            "type": "string",
+            "example": "export_123"
+          },
+          "metadataJson": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "source": "journey"
+            }
+          },
+          "mimeType": {
+            "type": "string",
+            "example": "text/markdown"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "sourceResource": {
+            "$ref": "#/components/schemas/ExportSourceResource"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "completed", "failed"],
+            "example": "completed"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "nullable": true,
+            "example": "obj_123"
+          },
+          "title": {
+            "type": "string",
+            "example": "Evidence Packet"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-23T00:00:00.000Z"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "byteSize",
+          "checksumSha256",
+          "completedAt",
+          "createdAt",
+          "createdByUserId",
+          "errorCode",
+          "errorMessage",
+          "failedAt",
+          "fileName",
+          "format",
+          "id",
+          "metadataJson",
+          "mimeType",
+          "organizationId",
+          "sourceResource",
+          "status",
+          "storageObjectId",
+          "title",
+          "updatedAt",
+          "workspaceId"
+        ]
+      },
+      "ExportSourceResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "eclaim_123"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "example": "evidence_claim"
+          }
+        },
+        "required": ["id", "type"]
+      },
+      "CreateExportRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "createdByUserId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "example": "user_123"
+              },
+              "fileName": {
+                "type": "string",
+                "minLength": 1,
+                "example": "evidence-packet.md"
+              },
+              "metadataJson": {
+                "type": "object",
+                "nullable": true,
+                "additionalProperties": {
+                  "nullable": true
+                },
+                "example": {
+                  "source": "journey"
+                }
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1,
+                "example": "org_123"
+              },
+              "sourceResource": {
+                "$ref": "#/components/schemas/ExportSourceResource"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Evidence Packet"
+              },
+              "workspaceId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "example": "workspace_123"
+              },
+              "format": {
+                "type": "string",
+                "enum": ["json"],
+                "example": "json"
+              },
+              "input": {
+                "$ref": "#/components/schemas/JsonExportInput"
+              }
+            },
+            "required": ["organizationId", "sourceResource", "title", "format", "input"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "createdByUserId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "example": "user_123"
+              },
+              "fileName": {
+                "type": "string",
+                "minLength": 1,
+                "example": "evidence-packet.md"
+              },
+              "metadataJson": {
+                "type": "object",
+                "nullable": true,
+                "additionalProperties": {
+                  "nullable": true
+                },
+                "example": {
+                  "source": "journey"
+                }
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1,
+                "example": "org_123"
+              },
+              "sourceResource": {
+                "$ref": "#/components/schemas/ExportSourceResource"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Evidence Packet"
+              },
+              "workspaceId": {
+                "type": "string",
+                "nullable": true,
+                "minLength": 1,
+                "example": "workspace_123"
+              },
+              "format": {
+                "type": "string",
+                "enum": ["markdown"],
+                "example": "markdown"
+              },
+              "input": {
+                "$ref": "#/components/schemas/MarkdownExportInput"
+              }
+            },
+            "required": ["organizationId", "sourceResource", "title", "format", "input"]
+          }
+        ]
+      },
+      "JsonExportInput": {
+        "anyOf": [
+          {
+            "nullable": true
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "nullable": true
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          }
+        ],
+        "example": {
+          "claims": [
+            {
+              "id": "eclaim_123",
+              "supportStatus": "supported"
+            }
+          ]
+        }
+      },
+      "MarkdownExportInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "example": "## Summary\n\nThe control is supported by cited evidence."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Evidence Packet"
+          }
+        },
+        "required": ["body"]
+      },
+      "ExportListResponse": {
+        "type": "object",
+        "properties": {
+          "exports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportArtifact"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["exports", "total"]
+      },
+      "CompleteExportRequest": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 4096
+          },
+          "checksumSha256": {
+            "type": "string",
+            "minLength": 1,
+            "example": "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-23T00:00:00.000Z"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "obj_123"
+          }
+        },
+        "required": ["byteSize", "checksumSha256", "organizationId", "storageObjectId"]
+      },
+      "FailExportRequest": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "EXPORT_RENDER_FAILED"
+          },
+          "errorMessage": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Export rendering failed."
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-23T00:00:00.000Z"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["errorMessage", "organizationId"]
       },
       "AgentProfile": {
         "type": "object",
@@ -6151,6 +6543,484 @@
           },
           "500": {
             "description": "The evidence operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exports": {
+      "post": {
+        "operationId": "createExport",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Render and store a JSON or Markdown export artifact.",
+        "tags": ["Exports"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created export artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportArtifact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The export storage operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listExports",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List export artifacts.",
+        "tags": ["Exports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 500,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "workspace_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "workspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Export artifacts for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exports/{exportId}": {
+      "get": {
+        "operationId": "getExport",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get an export artifact.",
+        "tags": ["Exports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "export_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "exportId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested export artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportArtifact"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested export artifact does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exports/{exportId}/complete": {
+      "post": {
+        "operationId": "completeExport",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Complete a pending export artifact.",
+        "tags": ["Exports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "export_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "exportId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed export artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportArtifact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested export artifact does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The export operation conflicts with the current export state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exports/{exportId}/fail": {
+      "post": {
+        "operationId": "failExport",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Mark a pending export artifact failed.",
+        "tags": ["Exports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "export_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "exportId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The failed export artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportArtifact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested export artifact does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The export operation conflicts with the current export state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The export operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {

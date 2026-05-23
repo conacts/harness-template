@@ -32,6 +32,7 @@ describe("database-managed updated_at triggers", () => {
       "document",
       "document_parse_run",
       "evidence_claim",
+      "export_artifact",
       "organization",
       "session",
       "storage_object",

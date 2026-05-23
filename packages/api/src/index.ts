@@ -12,6 +12,7 @@ export { createChatsApiService, createChatRoutes } from "./modules/chats/index.j
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
 export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
+export { createExportsApiService, createExportRoutes } from "./modules/exports/index.js"
 export { createPaymentRoutes, createPaymentsApiService } from "./modules/payments/index.js"
 export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module exports.
@@ -88,6 +89,17 @@ export type {
   EvidenceOrganizationQuery,
   UpdateEvidenceSupportStatusRequest,
 } from "./modules/evidence/index.js"
+export type {
+  CompleteExportRequest,
+  CreateExportRequest,
+  ExportArtifactResponse,
+  ExportListQuery,
+  ExportListResponse,
+  ExportOrganizationQuery,
+  ExportsApiService,
+  ExportsApiServiceEffect,
+  FailExportRequest,
+} from "./modules/exports/index.js"
 export type {
   BillingCheckoutSessionResponse,
   BillingCustomerResponse,

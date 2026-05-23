@@ -344,6 +344,75 @@ export interface paths {
     patch: operations["updateEvidenceSupportStatus"]
     trace?: never
   }
+  "/exports": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List export artifacts. */
+    get: operations["listExports"]
+    put?: never
+    /** Render and store a JSON or Markdown export artifact. */
+    post: operations["createExport"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/exports/{exportId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get an export artifact. */
+    get: operations["getExport"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/exports/{exportId}/complete": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Complete a pending export artifact. */
+    post: operations["completeExport"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/exports/{exportId}/fail": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Mark a pending export artifact failed. */
+    post: operations["failExport"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/agents/profiles": {
     parameters: {
       query?: never
@@ -899,6 +968,14 @@ export interface components {
       | "EVIDENCE_REPOSITORY_FAILED"
       | "EVIDENCE_RESOURCE_NOT_FOUND"
       | "EVIDENCE_VALIDATION_FAILED"
+      | "EXPORT_AUDIT_RECORD_FAILED"
+      | "EXPORT_INVALID_STATE"
+      | "EXPORT_NOT_FOUND"
+      | "EXPORT_RENDER_FAILED"
+      | "EXPORT_REPOSITORY_FAILED"
+      | "EXPORT_STORAGE_FAILED"
+      | "EXPORT_VALIDATION_FAILED"
+      | "EXPORTS_ORGANIZATION_FORBIDDEN"
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
@@ -1478,6 +1555,194 @@ export interface components {
         | "partially_supported"
         | "unsupported"
         | "contradicted"
+    }
+    ExportArtifact: {
+      /** @example 4096 */
+      byteSize: number | null
+      /** @example 9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a */
+      checksumSha256: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-23T00:00:00.000Z
+       */
+      completedAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-23T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example user_123 */
+      createdByUserId: string | null
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example evidence-packet.md */
+      fileName: string
+      /**
+       * @example markdown
+       * @enum {string}
+       */
+      format: "json" | "markdown"
+      /** @example export_123 */
+      id: string
+      /**
+       * @example {
+       *       "source": "journey"
+       *     }
+       */
+      metadataJson: {
+        [key: string]: unknown
+      } | null
+      /** @example text/markdown */
+      mimeType: string
+      /** @example org_123 */
+      organizationId: string
+      sourceResource: components["schemas"]["ExportSourceResource"]
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "pending" | "completed" | "failed"
+      /** @example obj_123 */
+      storageObjectId: string | null
+      /** @example Evidence Packet */
+      title: string
+      /**
+       * Format: date-time
+       * @example 2026-05-23T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example workspace_123 */
+      workspaceId: string | null
+    }
+    ExportSourceResource: {
+      /** @example eclaim_123 */
+      id: string
+      /** @example evidence_claim */
+      type: string
+    }
+    CreateExportRequest:
+      | {
+          /** @example user_123 */
+          createdByUserId?: string | null
+          /** @example evidence-packet.md */
+          fileName?: string
+          /**
+           * @example {
+           *       "source": "journey"
+           *     }
+           */
+          metadataJson?: {
+            [key: string]: unknown
+          } | null
+          /** @example org_123 */
+          organizationId: string
+          sourceResource: components["schemas"]["ExportSourceResource"]
+          /** @example Evidence Packet */
+          title: string
+          /** @example workspace_123 */
+          workspaceId?: string | null
+          /**
+           * @example json
+           * @enum {string}
+           */
+          format: "json"
+          input: components["schemas"]["JsonExportInput"]
+        }
+      | {
+          /** @example user_123 */
+          createdByUserId?: string | null
+          /** @example evidence-packet.md */
+          fileName?: string
+          /**
+           * @example {
+           *       "source": "journey"
+           *     }
+           */
+          metadataJson?: {
+            [key: string]: unknown
+          } | null
+          /** @example org_123 */
+          organizationId: string
+          sourceResource: components["schemas"]["ExportSourceResource"]
+          /** @example Evidence Packet */
+          title: string
+          /** @example workspace_123 */
+          workspaceId?: string | null
+          /**
+           * @example markdown
+           * @enum {string}
+           */
+          format: "markdown"
+          input: components["schemas"]["MarkdownExportInput"]
+        }
+    /**
+     * @example {
+     *       "claims": [
+     *         {
+     *           "id": "eclaim_123",
+     *           "supportStatus": "supported"
+     *         }
+     *       ]
+     *     }
+     */
+    JsonExportInput:
+      | unknown
+      | boolean
+      | number
+      | string
+      | unknown[]
+      | {
+          [key: string]: unknown
+        }
+    MarkdownExportInput: {
+      /**
+       * @example ## Summary
+       *
+       *     The control is supported by cited evidence.
+       */
+      body: string
+      /** @example Evidence Packet */
+      title?: string | null
+    }
+    ExportListResponse: {
+      exports: components["schemas"]["ExportArtifact"][]
+      /** @example 1 */
+      total: number
+    }
+    CompleteExportRequest: {
+      /** @example 4096 */
+      byteSize: number
+      /** @example 9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a */
+      checksumSha256: string
+      /**
+       * Format: date-time
+       * @example 2026-05-23T00:00:00.000Z
+       */
+      completedAt?: string
+      /** @example org_123 */
+      organizationId: string
+      /** @example obj_123 */
+      storageObjectId: string
+    }
+    FailExportRequest: {
+      /** @example EXPORT_RENDER_FAILED */
+      errorCode?: string | null
+      /** @example Export rendering failed. */
+      errorMessage: string
+      /**
+       * Format: date-time
+       * @example 2026-05-23T00:00:00.000Z
+       */
+      failedAt?: string
+      /** @example org_123 */
+      organizationId: string
     }
     AgentProfile: {
       /**
@@ -4349,6 +4614,355 @@ export interface operations {
         }
       }
       /** @description The evidence operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listExports: {
+    parameters: {
+      query: {
+        limit?: number
+        organizationId: string
+        workspaceId?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Export artifacts for the organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExportListResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateExportRequest"]
+      }
+    }
+    responses: {
+      /** @description The created export artifact. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExportArtifact"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export storage operation failed. */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getExport: {
+    parameters: {
+      query: {
+        organizationId: string
+      }
+      header?: never
+      path: {
+        exportId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested export artifact. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExportArtifact"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested export artifact does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  completeExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompleteExportRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed export artifact. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExportArtifact"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested export artifact does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation conflicts with the current export state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  failExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FailExportRequest"]
+      }
+    }
+    responses: {
+      /** @description The failed export artifact. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ExportArtifact"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested export artifact does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation conflicts with the current export state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
           [name: string]: unknown

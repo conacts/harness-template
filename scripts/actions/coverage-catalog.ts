@@ -11,6 +11,7 @@ const repositoryCliCommands = [
 
 const repositoryJourneyIds = [
   "documents.uploaded-text",
+  "exports.markdown",
   // Generator insertion point: action journey ids.
 ] as const
 
@@ -25,6 +26,10 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
       {
         operationIds: collectOpenApiOperationIdsByTag(openApiDocument, "Documents"),
         owner: "@repo/documents",
+      },
+      {
+        operationIds: collectOpenApiOperationIdsByTag(openApiDocument, "Exports"),
+        owner: "@repo/exports",
       },
     ],
   })

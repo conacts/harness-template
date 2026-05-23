@@ -65,6 +65,11 @@ export type EvidenceOrganizationQuery = OperationQuery<"getEvidenceClaim">
 export type AttachEvidenceCitationRequest = OperationRequestBody<"attachEvidenceCitation">
 export type EvidenceCitationListQuery = OperationQuery<"listEvidenceCitations">
 export type UpdateEvidenceSupportStatusRequest = OperationRequestBody<"updateEvidenceSupportStatus">
+export type CompleteExportRequest = OperationRequestBody<"completeExport">
+export type CreateExportRequest = OperationRequestBody<"createExport">
+export type ExportListQuery = OperationQuery<"listExports">
+export type ExportOrganizationQuery = OperationQuery<"getExport">
+export type FailExportRequest = OperationRequestBody<"failExport">
 export type CreateWorkspaceRequest = OperationRequestBody<"createWorkspace">
 
 type JourneyApiErrorDetails = Omit<JourneyHttpErrorDetails, "requestId"> & {
@@ -195,6 +200,13 @@ function createJourneyApiClientWithRequester<Result>(
         path: "/evidence/claims",
       })
     },
+    createExport(body: CreateExportRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: "/exports",
+      })
+    },
     createTextDocumentVersion(
       params: OperationPathParams<"createTextDocumentVersion">,
       body: CreateTextDocumentVersionRequest
@@ -234,6 +246,20 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/chats/${encodeURIComponent(params.chatId)}/streams/${encodeURIComponent(params.streamId)}/fail`,
+      })
+    },
+    completeExport(params: OperationPathParams<"completeExport">, body: CompleteExportRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/exports/${encodeURIComponent(params.exportId)}/complete`,
+      })
+    },
+    failExport(params: OperationPathParams<"failExport">, body: FailExportRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/exports/${encodeURIComponent(params.exportId)}/fail`,
       })
     },
     finalizeUploadedTextDocumentVersion(
@@ -284,6 +310,15 @@ function createJourneyApiClientWithRequester<Result>(
       return request(options, {
         method: "GET",
         path: `/evidence/claims/${encodeURIComponent(params.evidenceClaimId)}/bundle`,
+        query: {
+          organizationId: query.organizationId,
+        },
+      })
+    },
+    getExport(params: OperationPathParams<"getExport">, query: ExportOrganizationQuery) {
+      return request(options, {
+        method: "GET",
+        path: `/exports/${encodeURIComponent(params.exportId)}`,
         query: {
           organizationId: query.organizationId,
         },
@@ -360,6 +395,17 @@ function createJourneyApiClientWithRequester<Result>(
           sourceResourceId: query.sourceResourceId,
           sourceResourceType: query.sourceResourceType,
           supportStatus: query.supportStatus,
+          workspaceId: query.workspaceId,
+        },
+      })
+    },
+    listExports(query: ExportListQuery) {
+      return request(options, {
+        method: "GET",
+        path: "/exports",
+        query: {
+          limit: query.limit,
+          organizationId: query.organizationId,
           workspaceId: query.workspaceId,
         },
       })

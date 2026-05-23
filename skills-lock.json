@@ -28,13 +28,13 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/apple/SKILL.md",
-      "computedHash": "3b445bf78c2b39b35e354d0903cc6fb86ec2a96edb290146a5cd87a31ad46401"
+      "computedHash": "060a2c575f15d97df2d64eb2006ba40f9e5c40c9c041667bf2f6e228bbc1e370"
     },
     "aws": {
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/aws/SKILL.md",
-      "computedHash": "ed51f4e59b5177efbed767485fdb2f28020f473e28316fcb00ce9a438d8ce9bb"
+      "computedHash": "c3c9a12e4f2ca5c5c354f1825210e548a9abe4bd84ec6d912f9b63f478c6edf2"
     },
     "babysit-pr": {
       "source": "openai/codex",
@@ -177,7 +177,7 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/emulate/SKILL.md",
-      "computedHash": "1e0003f62c5693418f133f57b6e081eeec8525c58eaf6fc4a540f1ebc7595efe"
+      "computedHash": "23671c39bae5555e725ba6346511c0bf88bb654dff5a2df592f5f0918f829e80"
     },
     "find-skills": {
       "source": "vercel-labs/skills",
@@ -195,13 +195,13 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/github/SKILL.md",
-      "computedHash": "b86b3e6b0de639ff22bef58e46ef6a34488cf6ebbd2f35c0bbb3d6e45ec49ab7"
+      "computedHash": "9f35addc8b40f7e75804f07ec140044ab32cf00f9b4ef536d2d9c2e1a5b24a3c"
     },
     "google": {
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/google/SKILL.md",
-      "computedHash": "674c47d0f1cb889459e73d8b4348836c0f026ae457ec09903fdbe6e358a4bb32"
+      "computedHash": "07241d8e3340bc727f8441f066a965e8b5e91b50514c806079c9320193ae633e"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
@@ -243,7 +243,7 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/microsoft/SKILL.md",
-      "computedHash": "fb95e4576ca57636a9bdbca2a9171dd6949b966664d061926f9fbedf31406f94"
+      "computedHash": "de6afbc07c323e526d8f98c373da2aafbbb17f824b201e82e420946621305cd1"
     },
     "migrate-oxfmt": {
       "source": "oxc-project/oxc",
@@ -261,7 +261,7 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/next/SKILL.md",
-      "computedHash": "e464c312e18c3e5f86365fc715a891342981f6e3c8fd3b3dd033c7cba1172186"
+      "computedHash": "105094c96ab29d6e081554c77bf30fe4393a81d91ddca385f215e09899af8a48"
     },
     "next-best-practices": {
       "source": "vercel-labs/next-skills",
@@ -309,7 +309,7 @@
       "source": "vercel-labs/portless",
       "sourceType": "github",
       "skillPath": "skills/portless/SKILL.md",
-      "computedHash": "1499785783105a3f3f020bae6fedf7b8ba9e3ee8c32dcab1d7dfc2d663ea72c2"
+      "computedHash": "9f948fd3fca141172af0a10605b3fc1bd7ab3d0dbc1ab0f3d7e7e4f5d6e9c3a0"
     },
     "pull": {
       "source": "openai/symphony",
@@ -333,7 +333,7 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/resend/SKILL.md",
-      "computedHash": "fd3729fa4345dc594a116b41d8bf998040e95d112c96bdf8f4baba75592e3290"
+      "computedHash": "befe9541ba124f54974f2af5ef7bbbb35b1e2009d4870ab3cb5f7ba80a0ae8e6"
     },
     "review-logging-patterns": {
       "source": "https://www.evlog.dev",
@@ -350,19 +350,19 @@
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/slack/SKILL.md",
-      "computedHash": "b38a6f9a40526c3ff7adcf2d2f000adc57b379b1df95507e646e7b20e77c5534"
+      "computedHash": "b731bfcc2b50a7083b8258908bf320a42f07b16d5afa09b88b28b5581cbc085b"
     },
     "stripe": {
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/stripe/SKILL.md",
-      "computedHash": "51be6440d8a7c03f9b749c0bfaff2df9d5638ce95517a2c3d37e3262a320b7aa"
+      "computedHash": "406885aaa09f57d0a326d6af005e8cd432ea69d9fbbf07de5bda251cb92d8cd1"
     },
     "tailwind-design-system": {
       "source": "wshobson/agents",
       "sourceType": "github",
       "skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
-      "computedHash": "988d80e52c67c3692d43cc963b6a048a239895e88b272b061de55370d0f8efc3"
+      "computedHash": "cd61afd28f594e8b6712b61749209cbb4466e3eec4e4223793bbd97fc85c1b63"
     },
     "test-tui": {
       "source": "openai/codex",
@@ -380,13 +380,13 @@
       "source": "wshobson/agents",
       "sourceType": "github",
       "skillPath": "plugins/javascript-typescript/skills/typescript-advanced-types/SKILL.md",
-      "computedHash": "3a3be8c925f96ac4e1280db28a01677e7ca5197f3792de2bbf35ab3bb324b6dd"
+      "computedHash": "8cbf2bf600f392d7260e476e3202932a876e2281cda3b15a8b6a5a43f383252d"
     },
     "vercel": {
       "source": "vercel-labs/emulate",
       "sourceType": "github",
       "skillPath": "skills/vercel/SKILL.md",
-      "computedHash": "b272261d99e57b6aad42bdde63c86bed9f036ce40f22d820965f8ffd0b610239"
+      "computedHash": "ff03a8b371d56964f37475ecf2918d55534345747e2fc3cd874fb29d3a68e6e8"
     },
     "vercel-cli-with-tokens": {
       "source": "vercel-labs/agent-skills",

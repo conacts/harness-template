@@ -35,6 +35,7 @@
     "@repo/db": "workspace:*",
     "@repo/documents": "workspace:*",
     "@repo/evidence": "workspace:*",
+    "@repo/exports": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/payments": "workspace:*",
     "@repo/queues": "workspace:*",
