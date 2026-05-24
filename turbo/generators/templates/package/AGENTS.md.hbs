@@ -6,11 +6,73 @@ Package status: `{{ kind }}` ({{ packageKindLabel }}).
 
 {{ packageKindDescription }}
 
+## Read First
+
+- `README.md` in this package.
+- `docs/harness/generator-contract.md` before changing this generated shape.
+- `docs/harness/architecture.md` before changing package boundaries.
+
 ## First Slice
 
 Define the first real lifecycle before expanding this package. A package should
 graduate only when its public interface, expected failures, tests, and first
 consumer are clear.
+
+## Folder Contract
+
+{{#if isIncubator}}
+Generated now:
+
+- `src/index.ts`;
+- `src/index.unit.test.ts`.
+
+Intentionally absent until the first lifecycle is known:
+
+- `src/service/`;
+- `src/repository/`;
+- `src/testing/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`.
+{{/if}}
+{{#if isProviderShell}}
+Generated now:
+
+- `src/index.ts`;
+- `src/index.unit.test.ts`.
+
+Intentionally absent until real provider operations exist:
+
+- Effect service;
+- repository;
+- audit;
+- queues;
+- transactions;
+- package-local scenarios.
+{{/if}}
+{{#if isDurablePrimitive}}
+Generated now:
+
+- `src/service/` starter;
+- `src/repository/` starter;
+- `src/testing/builders/`;
+- `src/testing/factories/`;
+- `src/testing/types.ts`;
+- `src/testing/index.ts`.
+
+Intentionally absent until real behavior exists:
+
+- `src/testing/scenarios/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`;
+- DB schema, migrations, and Drizzle repository.
+{{/if}}
+
+Do not add empty capability folders. Add a folder only when the same change adds
+the behavior, tests, and docs that make the folder meaningful.
 
 ## Decision Checklist
 
@@ -36,7 +98,6 @@ consumer are clear.
 
 ## Do
 
-- Read `docs/harness/architecture.md` before changing package boundaries.
 - Read `docs/harness/tool-action-journey-closure.md` before adding
   product-owned tools, action tool surfaces, or agent/tool journey coverage.
 {{#if isDurablePrimitive}}
