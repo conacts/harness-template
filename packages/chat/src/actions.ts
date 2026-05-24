@@ -4,6 +4,20 @@ import { chatAuditActions } from "./audit/actions.js"
 
 export const chatActionManifest = [
   defineAction({
+    id: "chats.list",
+    kind: "query",
+    owner: "@repo/chat",
+    requiredPermissions: [{ permissions: ["read"], resource: "chat" }],
+    surfaces: [{ operationId: "listChats", type: "api" }],
+  }),
+  defineAction({
+    id: "chats.get",
+    kind: "query",
+    owner: "@repo/chat",
+    requiredPermissions: [{ permissions: ["read"], resource: "chat" }],
+    surfaces: [{ operationId: "getChat", type: "api" }],
+  }),
+  defineAction({
     auditExpectations: [{ action: chatAuditActions.chatCreated, outcomes: ["success"] }],
     id: "chats.create",
     kind: "mutation",
@@ -36,6 +50,13 @@ export const chatActionManifest = [
     surfaces: [{ operationId: "postChatMessage", type: "api" }],
   }),
   defineAction({
+    id: "chats.messages.list",
+    kind: "query",
+    owner: "@repo/chat",
+    requiredPermissions: [{ permissions: ["read"], resource: "chat_message" }],
+    surfaces: [{ operationId: "listChatMessages", type: "api" }],
+  }),
+  defineAction({
     auditExpectations: [
       { action: chatAuditActions.messageCitationRecorded, outcomes: ["success"] },
     ],
@@ -44,6 +65,15 @@ export const chatActionManifest = [
     owner: "@repo/chat",
     requiredPermissions: [{ permissions: ["create"], resource: "chat_message_citation" }],
     surfaces: [{ operationId: "recordChatCitation", type: "api" }],
+  }),
+  defineAction({
+    auditOptOutReason:
+      "Chat attachment metadata is not currently audited as a product-visible lifecycle event; message posting and citations carry the committed transcript audit trail.",
+    id: "chats.attachment.attach",
+    kind: "mutation",
+    owner: "@repo/chat",
+    requiredPermissions: [{ permissions: ["create"], resource: "chat_message_attachment" }],
+    surfaces: [{ operationId: "attachChatResource", type: "api" }],
   }),
   defineAction({
     auditExpectations: [{ action: chatAuditActions.streamStarted, outcomes: ["success"] }],

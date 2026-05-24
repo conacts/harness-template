@@ -6,14 +6,14 @@ short and should not duplicate full issue descriptions.
 
 ## Current Queue
 
-| Issue | Priority | Scope |
-| --- | --- | --- |
-| [HAR-4](https://linear.app/coldets/issue/HAR-4/expand-actions-checker-coverage-package-by-package) | Medium | Expand reverse action coverage package by package after the standard is stable. |
+No active hardening items are currently queued. Add new items in Linear first,
+then summarize only the active handoff here.
 
 ## Completed Verification
 
 | Issue | Result |
 | --- | --- |
+| [HAR-4](https://linear.app/coldets/issue/HAR-4/expand-actions-checker-coverage-package-by-package) | Expanded reverse-required OpenAPI coverage from Documents/Exports to the stable package owners: Agents, Chats, Documents, Evidence, Exports, Payments, and Workspaces. Added missing read/helper action declarations so `pnpm actions:check` now requires all trusted package API operations. |
 | [HAR-3](https://linear.app/coldets/issue/HAR-3/update-generators-for-toolactionjourney-closure-rails) | Updated package, product-domain, and tool generator templates so generated rails point to the closure guide and spell out the action manifest, tool descriptor, coverage catalog, and agent/tool journey follow-up required before a tool surface is complete. |
 | [HAR-2](https://linear.app/coldets/issue/HAR-2/write-the-toolactionjourney-closure-guide) | Added the closure guide tying action manifests, tool adapters, agent invocation, audit expectations, and journey proof into one standard before generator/checker hardening. |
 | [HAR-1](https://linear.app/coldets/issue/HAR-1/harden-storagedocuments-ingestion-beyond-upload-backed-text) | Added deterministic Markdown and CSV upload parsing through the existing storage-backed document path, kept routes stable, updated docs, and verified focused documents/API/journey checks. |

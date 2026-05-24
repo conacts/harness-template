@@ -136,6 +136,9 @@ the structured surface references that have stable repo catalogs today.
 Current root coverage catalogs:
 
 - API operation ids from `packages/api-client/src/openapi.json`;
+- required public API operation ids for the stable package owners:
+  `@repo/agents`, `@repo/chat`, `@repo/documents`, `@repo/evidence`,
+  `@repo/exports`, `@repo/payments`, and `@repo/workspaces`;
 - workspace CLI command ids;
 - journey ids for durable package journeys;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
@@ -166,6 +169,10 @@ When a catalog field is provided, matching structured references must exist in
 that catalog. Omitted catalog fields and legacy shorthand surfaces are reported
 as unchecked instead of failing. This lets us migrate package manifests in small
 steps before wiring full route, CLI, SDK, tool, workflow, and journey catalogs.
+
+Reverse-required API coverage is opt-in by OpenAPI tag. Add a package only
+after its action manifest is complete for that tag, then register the tag/owner
+pair in `scripts/actions/coverage-catalog.ts` and run `pnpm actions:check`.
 
 Package-owned declarations should live in `packages/<owner>/src/actions.ts`.
 The repo-level `actions.manifest.ts` file aggregates those package manifests for

@@ -192,8 +192,9 @@ pnpm actions:check
 ```
 
 The checker validates manifest shape and selected structured references. It does
-not yet prove that every declared API route, CLI command, SDK method, harness
-command, workflow, cron job, tool, or journey exists.
+not yet prove that every declared CLI command, SDK method, harness command,
+workflow, cron job, tool, or journey exists. API coverage is stricter for
+trusted package owners listed in the repository coverage catalog.
 
 `@repo/actions` has an opt-in coverage-catalog API for the next layer of
 enforcement. Programmatic callers can pass known API operation ids, CLI
@@ -214,7 +215,11 @@ Root `pnpm actions:check` now wires the catalogs that have stable source-of-trut
 data:
 
 - API operation ids from the generated OpenAPI snapshot;
-- required `Documents` API operation ids owned by `@repo/documents`;
+- required API operation ids for these OpenAPI tags and owners:
+  `Agents` -> `@repo/agents`, `Chats` -> `@repo/chat`,
+  `Documents` -> `@repo/documents`, `Evidence` -> `@repo/evidence`,
+  `Exports` -> `@repo/exports`, `Payments` -> `@repo/payments`, and
+  `Workspaces` -> `@repo/workspaces`;
 - workspace CLI commands;
 - journey ids for package-level durable flows;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
@@ -228,6 +233,19 @@ structured references show up as unchecked coverage rather than false precision.
 When concrete tools are provided, catalog normalization also exposes their
 stable tool ids and AI SDK tool names for compatibility with older checker
 callers.
+
+To add another package to reverse-required API coverage:
+
+1. Make the package action manifest complete for its public OpenAPI tag.
+2. Use structured API surfaces on every public action:
+   `{ operationId: "...", type: "api" }`.
+3. Confirm internal or experimental routes are not part of the trusted public
+   tag, or move them behind an internal tag before enforcement.
+4. Add the tag/owner pair to `repositoryRequiredApiCoverageTags` in
+   `scripts/actions/coverage-catalog.ts`.
+5. Run `pnpm actions:check`; the failure should name the missing owner and
+   operation id if coverage is incomplete.
+6. Update this doc when the owner becomes part of the stable checker contract.
 
 The desired sequence for each surface type is:
 

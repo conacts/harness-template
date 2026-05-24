@@ -20,6 +20,16 @@ const repositoryJourneyIds = [
   // Generator insertion point: action journey ids.
 ] as const
 
+const repositoryRequiredApiCoverageTags = [
+  { owner: "@repo/agents", tag: "Agents" },
+  { owner: "@repo/chat", tag: "Chats" },
+  { owner: "@repo/documents", tag: "Documents" },
+  { owner: "@repo/evidence", tag: "Evidence" },
+  { owner: "@repo/exports", tag: "Exports" },
+  { owner: "@repo/payments", tag: "Payments" },
+  { owner: "@repo/workspaces", tag: "Workspaces" },
+] as const
+
 export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
   const openApiDocument = readOpenApiDocument()
 
@@ -27,16 +37,10 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
     apiOperationIds: collectOpenApiOperationIds(openApiDocument),
     cliCommands: repositoryCliCommands,
     journeyIds: repositoryJourneyIds,
-    requiredApiOperationIdsByOwner: [
-      {
-        operationIds: collectOpenApiOperationIdsByTag(openApiDocument, "Documents"),
-        owner: "@repo/documents",
-      },
-      {
-        operationIds: collectOpenApiOperationIdsByTag(openApiDocument, "Exports"),
-        owner: "@repo/exports",
-      },
-    ],
+    requiredApiOperationIdsByOwner: repositoryRequiredApiCoverageTags.map(({ owner, tag }) => ({
+      operationIds: collectOpenApiOperationIdsByTag(openApiDocument, tag),
+      owner,
+    })),
     tools: exportToolDescriptors.map((tool) => ({
       id: tool.id,
       toolName: tool.toolName,

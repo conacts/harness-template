@@ -24,6 +24,20 @@ export const agentActionManifest = [
     ],
   }),
   defineAction({
+    id: "agents.runs.list",
+    kind: "query",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["read"], resource: "agent_run" }],
+    surfaces: [{ operationId: "listAgentRuns", type: "api" }],
+  }),
+  defineAction({
+    id: "agents.run.get",
+    kind: "query",
+    owner: "@repo/agents",
+    requiredPermissions: [{ permissions: ["read"], resource: "agent_run" }],
+    surfaces: [{ operationId: "getAgentRun", type: "api" }],
+  }),
+  defineAction({
     auditExpectations: [{ action: agentAuditActions.runStepRecorded, outcomes: ["success"] }],
     id: "agents.run.step.record",
     kind: "mutation",
@@ -54,6 +68,20 @@ export const agentActionManifest = [
       { operationId: "requestAgentApproval", type: "api" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.approval },
     ],
+  }),
+  defineAction({
+    auditExpectations: [
+      { action: agentAuditActions.toolInvoked, outcomes: ["success", "failure"] },
+      { action: agentAuditActions.approvalRequested, outcomes: ["success"] },
+    ],
+    id: "agents.tool.approval.request",
+    kind: "mutation",
+    owner: "@repo/agents",
+    requiredPermissions: [
+      { permissions: ["invoke"], resource: "agent_tool" },
+      { permissions: ["create"], resource: "agent_approval" },
+    ],
+    surfaces: [{ operationId: "requestAgentToolApproval", type: "api" }],
   }),
   defineAction({
     auditExpectations: [

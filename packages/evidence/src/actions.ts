@@ -4,6 +4,27 @@ import { evidenceAuditActions } from "./audit/actions.js"
 
 export const evidenceActionManifest = [
   defineAction({
+    id: "evidence.claims.list",
+    kind: "query",
+    owner: "@repo/evidence",
+    requiredPermissions: [{ permissions: ["read"], resource: "evidence_claim" }],
+    surfaces: [{ operationId: "listEvidenceClaims", type: "api" }],
+  }),
+  defineAction({
+    id: "evidence.claim.get",
+    kind: "query",
+    owner: "@repo/evidence",
+    requiredPermissions: [{ permissions: ["read"], resource: "evidence_claim" }],
+    surfaces: [{ operationId: "getEvidenceClaim", type: "api" }],
+  }),
+  defineAction({
+    id: "evidence.claim.bundle.get",
+    kind: "query",
+    owner: "@repo/evidence",
+    requiredPermissions: [{ permissions: ["read"], resource: "evidence_claim" }],
+    surfaces: [{ operationId: "getEvidenceClaimBundle", type: "api" }],
+  }),
+  defineAction({
     auditExpectations: [{ action: evidenceAuditActions.claimCreated, outcomes: ["success"] }],
     id: "evidence.claim.create",
     kind: "mutation",
@@ -18,6 +39,13 @@ export const evidenceActionManifest = [
     owner: "@repo/evidence",
     requiredPermissions: [{ permissions: ["create"], resource: "evidence_citation" }],
     surfaces: [{ operationId: "attachEvidenceCitation", type: "api" }],
+  }),
+  defineAction({
+    id: "evidence.citations.list",
+    kind: "query",
+    owner: "@repo/evidence",
+    requiredPermissions: [{ permissions: ["read"], resource: "evidence_citation" }],
+    surfaces: [{ operationId: "listEvidenceCitations", type: "api" }],
   }),
   defineAction({
     auditExpectations: [
