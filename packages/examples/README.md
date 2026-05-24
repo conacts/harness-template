@@ -10,7 +10,8 @@ example output. It is an importable example source, not a command surface.
 `incubating`
 
 The package owns the first in-memory artifact-workflow scenario. Database-backed
-materialization is intentionally deferred until a product needs it.
+composition is covered by a focused integration test, but package-owned
+materialization commands are intentionally deferred until a product needs them.
 
 ## Scope
 
@@ -27,32 +28,45 @@ This package should not own:
 - product services or product state transitions;
 - database schema, repositories, or migrations;
 - harness or CLI command implementations;
+- database seeding commands or seed execution;
 - journey/e2e assertions;
-- package-local testing helpers that belong in the package owning the records.
+- package-local testing helpers that belong in the package owning the records;
+- cleanup execution.
 
 Use this mental model:
 
 ```text
-builders -> factories -> package scenarios -> example scenarios -> consumers
+builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
-Package-local builders, factories, and scenarios live in the owning package.
-`@repo/examples` composes those public package surfaces into realistic local
-application state once real example scenarios exist.
+Package-local builders, factories, and scenarios live in the owning package:
+
+- **builders** are fluent, pure setup helpers for readable intent;
+- **factories** create valid records or service inputs in one call;
+- **scenarios** create reusable package-local relationship graphs or
+  lifecycles;
+- **examples** compose package scenarios into complete local/development
+  application graphs;
+- **future seed/materializers** may consume examples and decide where and how to
+  write durable state.
+
+`@repo/examples` sits at the example step. It composes public package testing
+surfaces and services into realistic local/development state descriptions. It
+does not execute the future seed/materializer step itself.
 
 ## Resolved Example Boundary
 
 `ResolvedExample` is the handoff shape between an example and whatever consumes
 it. It records the created resource graph plus metadata so callers do not have
 to infer what was created. Cleanup hints live in `ResolvedExample.metadata`
-because they are future materializer guidance, not a durable operation receipt
-or file lifecycle.
+because they are future seed/materializer guidance, not a durable operation
+receipt or file lifecycle.
 
 The resolved graph is versioned and normalized. Resource references include a
 stable `resourceKey`, owning package, and lifecycle of `created` or
 `referenced`. Cleanup hints point at the same resource keys. The helper sorts
 and dedupes graph IDs, resources, and cleanup hints so journeys, previews, and
-future materializers can consume the shape deterministically.
+future seed/materializers can consume the shape deterministically.
 
 Examples are complete by construction. If an example name is selectable, the
 scenario must build a coherent graph with every required dependency present.
@@ -63,10 +77,10 @@ Examples may gain flavors or configuration later, such as a small artifact
 workflow, a larger SEC-1-style workspace, or optional chat/agent trails. Those
 options should tune a complete example, not create incomplete variants.
 
-Examples do not write files, persist receipts, or own operator commands. They
-return importable, deterministic data. Future materializer commands should
-consume `@repo/examples` and decide how to persist or clean up local state at
-the command boundary.
+Examples do not write files, persist receipts, seed databases directly, expose
+CLI commands, or own cleanup execution. They return importable, deterministic
+data. Future seed or materializer commands should consume `@repo/examples` and
+decide how to persist or clean up local state at the command boundary.
 
 The first intended scenario is `artifact-workflow`:
 
@@ -109,7 +123,7 @@ implemented scenarios that `createExampleEffect` can execute.
 `createArtifactWorkflowExampleEffect` composes public package testing
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
 records. It returns the created graph plus a `ResolvedExample` that tests,
-journeys, or future local materializers can consume directly.
+journeys, or future local seed/materializers can consume directly.
 
 Do not add additional scenario folders as placeholders. Each scenario file must
 own a real reusable graph.
