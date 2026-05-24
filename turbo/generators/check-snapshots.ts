@@ -4,9 +4,24 @@ import { fileURLToPath } from "node:url"
 
 import { registerGenerators } from "./src/register.js"
 import type { GeneratorRegistry } from "./src/registry.js"
+import {
+  normalizeDashedName,
+  packageKindDescriptions,
+  packageKindLabels,
+  type PackageKind,
+  toCamelCase,
+  toConstantCase,
+  toPascalCase,
+  toTitleCase,
+} from "./src/kernel.js"
 
 type Snapshot = {
   readonly generators: readonly GeneratorSnapshot[]
+}
+
+type RegisteredGenerator = {
+  readonly name: string
+  readonly config: Record<string, unknown>
 }
 
 type GeneratorSnapshot = {
@@ -34,6 +49,24 @@ type ActionSnapshot =
       readonly pattern?: string
       readonly hasSkip?: boolean
     }
+
+type GeneratorContract = {
+  readonly answers: Record<string, string>
+  readonly forbiddenPaths: readonly string[]
+  readonly generatorName: string
+  readonly name: string
+  readonly requiredContent?: readonly RequiredContent[]
+  readonly requiredPaths: readonly string[]
+}
+
+type RequiredContent = {
+  readonly path: string
+  readonly snippets: readonly string[]
+}
+
+type RenderedOutput = {
+  readonly files: ReadonlyMap<string, string>
+}
 
 const generatorDirectory = path.dirname(fileURLToPath(import.meta.url))
 const snapshotPath = path.join(generatorDirectory, "snapshots", "generator-actions.json")
@@ -63,26 +96,38 @@ if (expectedSnapshot !== serializedSnapshot) {
   process.exit(1)
 }
 
+const outputContractCount = checkGeneratorOutputContracts()
+
 console.log(`Generator dry-run snapshot check passed for ${snapshot.generators.length} generators.`)
+console.log(`Generator output contract check passed for ${outputContractCount} scenarios.`)
 
 function createGeneratorSnapshot(): Snapshot {
-  const generators: GeneratorSnapshot[] = []
+  return {
+    generators: collectGenerators().map(({ name, config }) => ({
+      name,
+      description: readStringProperty(config, "description") ?? "",
+      prompts: normalizePrompts(readProperty(config, "prompts")),
+      actions: normalizeActions(readProperty(config, "actions")),
+    })),
+  }
+}
+
+function collectGenerators(): RegisteredGenerator[] {
+  const generators: RegisteredGenerator[] = []
   const registry: GeneratorRegistry = {
     setGenerator(name, config) {
       generators.push({
         name,
-        description: readStringProperty(config, "description") ?? "",
-        prompts: normalizePrompts(readProperty(config, "prompts")),
-        actions: normalizeActions(readProperty(config, "actions")),
+        config: config as Record<string, unknown>,
       })
+
+      return config as never
     },
   }
 
   registerGenerators(registry)
 
-  return {
-    generators,
-  }
+  return generators
 }
 
 function normalizePrompts(value: unknown): PromptSnapshot[] {
@@ -148,4 +193,330 @@ function readProperty(value: unknown, key: string): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function checkGeneratorOutputContracts(): number {
+  const contracts: readonly GeneratorContract[] = [
+    {
+      answers: { kind: "incubator", name: "contract-incubator" },
+      forbiddenPaths: [
+        "packages/contract-incubator/src/repository",
+        "packages/contract-incubator/src/service",
+        "packages/contract-incubator/src/testing",
+      ],
+      generatorName: "package",
+      name: "package incubator stays small",
+      requiredContent: [
+        {
+          path: "packages/contract-incubator/README.md",
+          snippets: [
+            "The incubator package shape is intentionally small",
+            "Scaling rule: keep the package this small",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "packages/contract-incubator/README.md",
+        "packages/contract-incubator/AGENTS.md",
+        "packages/contract-incubator/src/index.ts",
+        "packages/contract-incubator/src/index.unit.test.ts",
+      ],
+    },
+    {
+      answers: { kind: "provider-shell", name: "contract-provider" },
+      forbiddenPaths: [
+        "packages/contract-provider/src/audit",
+        "packages/contract-provider/src/queues",
+        "packages/contract-provider/src/repository",
+        "packages/contract-provider/src/service",
+        "packages/contract-provider/src/testing",
+        "packages/contract-provider/src/tools",
+      ],
+      generatorName: "package",
+      name: "package provider shell stays plain",
+      requiredContent: [
+        {
+          path: "packages/contract-provider/README.md",
+          snippets: [
+            "This package is a provider shell",
+            "Scaling rule: add an Effect-backed provider service",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "packages/contract-provider/README.md",
+        "packages/contract-provider/AGENTS.md",
+        "packages/contract-provider/src/index.ts",
+        "packages/contract-provider/src/index.unit.test.ts",
+      ],
+    },
+    {
+      answers: { kind: "durable-primitive", name: "contract-durable" },
+      forbiddenPaths: [
+        "packages/contract-durable/src/service/transactions",
+        "packages/contract-durable/src/testing/scenarios",
+        "packages/contract-durable/src/tools",
+      ],
+      generatorName: "package",
+      name: "package durable primitive emits testing rails",
+      requiredContent: [
+        {
+          path: "packages/contract-durable/README.md",
+          snippets: [
+            "builder -> factory -> scenario -> example -> future seed/materializer",
+            "Scaling rule: add each absent folder only in the same change",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "packages/contract-durable/src/repository/index.ts",
+        "packages/contract-durable/src/repository/memory.ts",
+        "packages/contract-durable/src/service/factory.ts",
+        "packages/contract-durable/src/testing/builders/contract-durable.ts",
+        "packages/contract-durable/src/testing/factories/contract-durable.ts",
+      ],
+    },
+    {
+      answers: { name: "contract-product" },
+      forbiddenPaths: [
+        "packages/contract-product/src/service/transactions",
+        "packages/contract-product/src/testing/scenarios",
+        "packages/contract-product/src/tools",
+        "packages/examples",
+      ],
+      generatorName: "product-domain",
+      name: "product domain emits rails without deferred folders",
+      requiredContent: [
+        {
+          path: "packages/contract-product/README.md",
+          snippets: [
+            "This creates product rails, not final durable implementation",
+            "builder -> factory -> scenario -> example -> future seed/materializer",
+            "The next scaling",
+            "move is to promote a real reusable lifecycle graph",
+          ],
+        },
+        {
+          path: "docs/products/contract-product/blueprint.md",
+          snippets: [
+            "This product domain starts as product rails, not final durable implementation",
+            "DB schema and migrations",
+            "seed/materializer behavior",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "docs/products/contract-product/blueprint.md",
+        "docs/products/contract-product/database.md",
+        "docs/products/contract-product/durability.md",
+        "docs/products/contract-product/flows.md",
+        "docs/products/contract-product/scenarios.md",
+        "packages/api/src/modules/contract-product/routes.ts",
+        "packages/api/src/modules/contract-product/schemas.ts",
+        "packages/contract-product/src/actions.ts",
+        "packages/contract-product/src/testing/builders/contract-product.ts",
+        "packages/contract-product/src/testing/factories/contract-product.ts",
+        "packages/journeys/src/journeys/contract-product.e2e.test.ts",
+        "packages/journeys/src/steps/contract-product.ts",
+      ],
+    },
+  ]
+
+  const failures: string[] = []
+
+  for (const contract of contracts) {
+    const output = renderGeneratorOutput(contract.generatorName, contract.answers)
+
+    for (const requiredPath of contract.requiredPaths) {
+      if (!outputHasPath(output, requiredPath)) {
+        failures.push(`${contract.name}: expected ${requiredPath} to be generated.`)
+      }
+    }
+
+    for (const forbiddenPath of contract.forbiddenPaths) {
+      if (outputHasPath(output, forbiddenPath)) {
+        failures.push(`${contract.name}: expected ${forbiddenPath} to be absent.`)
+      }
+    }
+
+    for (const requiredContent of contract.requiredContent ?? []) {
+      const content = output.files.get(requiredContent.path)
+
+      if (content === undefined) {
+        failures.push(`${contract.name}: expected ${requiredContent.path} content to be generated.`)
+        continue
+      }
+
+      for (const snippet of requiredContent.snippets) {
+        if (!content.includes(snippet)) {
+          failures.push(
+            `${contract.name}: expected ${requiredContent.path} to include ${JSON.stringify(snippet)}.`
+          )
+        }
+      }
+    }
+  }
+
+  if (failures.length > 0) {
+    console.error(
+      ["Generator output contract failed:", ...failures.map((failure) => `- ${failure}`)].join("\n")
+    )
+    process.exit(1)
+  }
+
+  return contracts.length
+}
+
+function renderGeneratorOutput(
+  generatorName: string,
+  inputAnswers: Record<string, string>
+): RenderedOutput {
+  const generator = collectGenerators().find(({ name }) => name === generatorName)
+
+  if (!generator) {
+    throw new Error(`Generator ${generatorName} is not registered.`)
+  }
+
+  const actions = readProperty(generator.config, "actions")
+
+  if (!Array.isArray(actions)) {
+    throw new Error(`Generator ${generatorName} must define an action array.`)
+  }
+
+  const answers = prepareAnswers(generatorName, inputAnswers)
+  const files = new Map<string, string>()
+
+  for (const action of actions) {
+    if (typeof action === "function") {
+      continue
+    }
+
+    if (readStringProperty(action, "type") !== "add") {
+      continue
+    }
+
+    const skip = readProperty(action, "skip")
+
+    if (typeof skip === "function" && skip(answers)) {
+      continue
+    }
+
+    const rawPath = readStringProperty(action, "path")
+
+    if (!rawPath) {
+      throw new Error(`Generator ${generatorName} has an add action without a path.`)
+    }
+
+    const outputPath = renderTemplateString(rawPath, answers)
+    const rawTemplate = readTemplate(action)
+
+    files.set(outputPath, renderTemplateString(rawTemplate, answers))
+  }
+
+  return {
+    files,
+  }
+}
+
+function prepareAnswers(
+  generatorName: string,
+  inputAnswers: Record<string, string>
+): Record<string, string | boolean> {
+  const name = normalizeDashedName(inputAnswers.name ?? "", [
+    "@repo/",
+    "packages/",
+    "docs/products/",
+    "products/",
+  ])
+
+  if (generatorName === "package") {
+    const kind = readPackageKind(inputAnswers.kind)
+
+    return {
+      camelName: toCamelCase(name),
+      isDurablePrimitive: kind === "durable-primitive",
+      isIncubator: kind === "incubator",
+      isProviderShell: kind === "provider-shell",
+      kind,
+      name,
+      packageKindDescription: packageKindDescriptions[kind],
+      packageKindLabel: packageKindLabels[kind],
+      pascalName: toPascalCase(name),
+      titleName: toTitleCase(name),
+    }
+  }
+
+  if (generatorName === "product-domain") {
+    return {
+      camelName: toCamelCase(name),
+      constantName: toConstantCase(name),
+      idPrefix: name.replaceAll("-", "_"),
+      name,
+      pascalName: toPascalCase(name),
+      titleName: toTitleCase(name),
+    }
+  }
+
+  return {
+    name,
+  }
+}
+
+function readPackageKind(value: string | undefined): PackageKind {
+  if (value === "durable-primitive" || value === "incubator" || value === "provider-shell") {
+    return value
+  }
+
+  throw new Error(
+    `Package kind must be one of: ${Object.keys(packageKindLabels)
+      .map((kind) => `"${kind}"`)
+      .join(", ")}.`
+  )
+}
+
+function readTemplate(action: unknown): string {
+  const inlineTemplate = readStringProperty(action, "template")
+
+  if (inlineTemplate !== undefined) {
+    return inlineTemplate
+  }
+
+  const templateFile = readStringProperty(action, "templateFile")
+
+  if (!templateFile) {
+    return ""
+  }
+
+  return readFileSync(path.join(generatorDirectory, templateFile), "utf8")
+}
+
+function renderTemplateString(template: string, answers: Record<string, string | boolean>): string {
+  let output = template
+  let previousOutput = ""
+
+  while (previousOutput !== output) {
+    previousOutput = output
+    output = output.replace(
+      /{{#if\s+([A-Za-z0-9_]+)}}([\s\S]*?){{\/if}}/g,
+      (_match: string, key: string, content: string) => (answers[key] ? content : "")
+    )
+  }
+
+  return output.replace(/{{\s*([A-Za-z0-9_]+)\s*}}/g, (_match, key: string) => {
+    const value = answers[key]
+
+    return typeof value === "string" ? value : String(value ?? "")
+  })
+}
+
+function outputHasPath(output: RenderedOutput, expectedPath: string): boolean {
+  const normalizedPath = expectedPath.replace(/\/$/, "")
+
+  if (output.files.has(normalizedPath)) {
+    return true
+  }
+
+  return Array.from(output.files.keys()).some((filePath) =>
+    filePath.startsWith(`${normalizedPath}/`)
+  )
 }

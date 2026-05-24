@@ -185,6 +185,17 @@ Generated tests should start with package-local helpers:
 - `src/testing/builders/` for fluent test setup in larger scenarios;
 - `src/testing/repository.ts` for the starter memory repository export.
 
+The testing ladder is:
+
+```txt
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+This generator creates the builder and factory levels only. The next scaling
+move is to promote a real reusable lifecycle graph into
+`src/testing/scenarios/`, then compose complete realistic data in
+`packages/examples` when the product behavior is stable enough.
+
 Do not add empty `src/testing/scenarios/` folders. Add package-local scenarios
 only after {{ titleName }} has a reusable multi-record lifecycle graph that
 multiple tests, journeys, or example scenarios should compose. A scenario
