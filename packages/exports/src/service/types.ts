@@ -1,4 +1,5 @@
 import type { AuditService } from "@repo/audit"
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
@@ -22,7 +23,14 @@ export type ExportSourceResourceInput = {
   readonly type: string
 }
 
+export type ExportAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type CreateExportInput = {
+  readonly authorization: ExportAccessAuthorizationInput
   readonly createdByUserId?: string | null
   readonly fileName?: string
   readonly format: ExportArtifactFormat

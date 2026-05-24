@@ -15,6 +15,7 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    export_artifact: ["create", "read"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -116,6 +117,62 @@ describe("createExportsApiService", () => {
       )
 
       assert.strictEqual(error._tag, "ExportsOrganizationForbiddenError")
+    })
+  )
+
+  it.effect("fails export creation before state changes when action permission is missing", () =>
+    Effect.gen(function* () {
+      const exportsRepository = createMemoryExportsRepository()
+      const auditRepository = createMemoryAuditEventRepository()
+      const audit = createAuditService({
+        getRepository: () => auditRepository,
+      })
+      const service = createExportsApiService({
+        exports: createExportsService({
+          audit,
+          createId: () => "export_denied",
+          getRepository: () => exportsRepository,
+          storage: createFakeExportStorageService(),
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.createExportEffect(
+          {
+            ...validActor,
+            permissions: {
+              organization: ["read", "write"],
+            },
+          },
+          {
+            format: "json",
+            input: {
+              ok: true,
+            },
+            organizationId: "org_123",
+            sourceResource: {
+              id: "eclaim_123",
+              type: "evidence_claim",
+            },
+            title: "Evidence Packet",
+          }
+        )
+      )
+      const records = yield* exportsRepository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_123",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      if (error._tag !== "AccessDeniedError") {
+        throw new Error("Expected access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.deepStrictEqual(records, [])
+      assert.deepStrictEqual(auditEvents, [])
     })
   )
 })

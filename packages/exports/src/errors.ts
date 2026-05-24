@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class ExportInputError extends Schema.TaggedErrorClass<ExportInputError>()(
   "ExportInputError",
   {
@@ -118,6 +120,7 @@ export class ExportStorageError extends Schema.TaggedErrorClass<ExportStorageErr
 }
 
 export type ExportsServiceError =
+  | AccessError
   | ExportAuditRecordError
   | ExportInvalidStateError
   | ExportInputError

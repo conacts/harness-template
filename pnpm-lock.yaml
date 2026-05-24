@@ -479,6 +479,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.4.0
         version: 1.4.0(hono@4.12.21)(zod@4.4.3)
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/agents':
         specifier: workspace:*
         version: link:../agents
@@ -912,6 +915,9 @@ importers:
 
   packages/exports:
     dependencies:
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/actions':
         specifier: workspace:*
         version: link:../actions

@@ -126,6 +126,32 @@ describe("createMarkdownExportToolDefinition", () => {
     })
   )
 
+  it.effect("denies direct tool execution before export state or audit writes", () =>
+    Effect.gen(function* () {
+      const { audit, service } = createTestExportsService()
+      const tool = createMarkdownExportToolDefinition(service)
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: {
+            ...toolContext,
+            actor: undefined,
+          },
+          input: markdownToolInput,
+        })
+      )
+      const exports = yield* service.listExportsEffect({
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      assert.deepStrictEqual(exports, [])
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
   it.effect("can be registered with the generic tools service primitive", () =>
     Effect.gen(function* () {
       const { service } = createTestExportsService()
