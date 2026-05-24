@@ -1,69 +1,63 @@
 import { Effect } from "effect"
 
-import { ExampleScenarioNotFoundError } from "./errors.js"
+import { ExampleNotFoundError } from "./errors.js"
 import type {
-  ArtifactWorkflowExampleScenario,
-  ArtifactWorkflowExampleScenarioError,
-  CreateArtifactWorkflowExampleScenarioOptions,
+  ArtifactWorkflowExample,
+  ArtifactWorkflowExampleError,
+  CreateArtifactWorkflowExampleOptions,
 } from "./scenarios/index.js"
-import { createArtifactWorkflowExampleScenarioEffect } from "./scenarios/index.js"
+import { createArtifactWorkflowExampleEffect } from "./scenarios/index.js"
 
 export const examplePackageStatus = "incubating"
 
-export const exampleScenarioNames = ["artifact-workflow"] as const
+export const exampleNames = ["artifact-workflow"] as const
 
-export type ExampleScenarioName = (typeof exampleScenarioNames)[number]
+export type ExampleName = (typeof exampleNames)[number]
 
-export const defaultExampleScenarioName = "artifact-workflow" satisfies ExampleScenarioName
+export const defaultExampleName = "artifact-workflow" satisfies ExampleName
 
-export type ExampleScenarioDefinition = {
+export type ExampleDefinition = {
   readonly description: string
-  readonly name: ExampleScenarioName
+  readonly name: ExampleName
   readonly title: string
 }
 
-export const exampleScenarioDefinitions = [
+export const exampleDefinitions = [
   {
     description:
       "Organization, workspace, parsed document, supported evidence claim, export artifact, and optional chat/agent trail.",
     name: "artifact-workflow",
     title: "Artifact Workflow",
   },
-] as const satisfies readonly ExampleScenarioDefinition[]
+] as const satisfies readonly ExampleDefinition[]
 
-export type ExampleScenario = ArtifactWorkflowExampleScenario
+export type Example = ArtifactWorkflowExample
 
-export type CreateExampleScenarioOptions = {
-  readonly artifactWorkflow?: CreateArtifactWorkflowExampleScenarioOptions
+export type CreateExampleOptions = {
+  readonly artifactWorkflow?: CreateArtifactWorkflowExampleOptions
   readonly name?: string
 }
 
-export function isExampleScenarioName(value: string): value is ExampleScenarioName {
-  return exampleScenarioNames.some((scenarioName) => scenarioName === value)
+export function isExampleName(value: string): value is ExampleName {
+  return exampleNames.some((exampleName) => exampleName === value)
 }
 
-export function getExampleScenarioDefinition(name: string): ExampleScenarioDefinition | null {
-  return (
-    exampleScenarioDefinitions.find((scenarioDefinition) => scenarioDefinition.name === name) ??
-    null
-  )
+export function getExampleDefinition(name: string): ExampleDefinition | null {
+  return exampleDefinitions.find((exampleDefinition) => exampleDefinition.name === name) ?? null
 }
 
-export function createExampleScenarioEffect(
-  input: CreateExampleScenarioOptions = {}
-): Effect.Effect<
-  ExampleScenario,
-  ArtifactWorkflowExampleScenarioError | ExampleScenarioNotFoundError
-> {
-  const scenarioName = input.name ?? defaultExampleScenarioName
+export function createExampleEffect(
+  input: CreateExampleOptions = {}
+): Effect.Effect<Example, ArtifactWorkflowExampleError | ExampleNotFoundError> {
+  const exampleName = input.name ?? defaultExampleName
 
-  if (scenarioName === "artifact-workflow") {
-    return createArtifactWorkflowExampleScenarioEffect(input.artifactWorkflow)
+  if (exampleName === "artifact-workflow") {
+    return createArtifactWorkflowExampleEffect(input.artifactWorkflow)
   }
 
   return Effect.fail(
-    new ExampleScenarioNotFoundError({
-      scenarioName,
+    new ExampleNotFoundError({
+      exampleName,
     })
   )
 }

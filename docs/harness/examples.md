@@ -25,7 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest. It is importable scenario data, not an operator command. |
+| `@repo/examples` | package shell with resolved-example types, typed errors, and artifact-workflow example | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data, not an operator command. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -117,7 +117,8 @@ Rules:
 - Example scenarios import public `@repo/<package>/testing` surfaces, public
   package services, or API clients. They should not deep import private package
   implementation files.
-- Example scenarios return a manifest of created IDs, labels, and cleanup hints.
+- Example scenarios return a `ResolvedExample` of created IDs, labels, and
+  cleanup hints.
 - Example scenarios should be deterministic enough for repeatable local demos and
   flexible enough to accept scenario parameters.
 
@@ -142,12 +143,12 @@ Rules:
 
 - Do not create a package-local command only to print or persist example data.
 - Keep `packages/examples` importable and deterministic.
-- Keep scenario selection honest. `exampleScenarioNames` and
-  `exampleScenarioDefinitions` must include only scenarios that have a real
+- Keep scenario selection honest. `exampleNames` and
+  `exampleDefinitions` must include only scenarios that have a real
   implementation and tests.
 - If a future seed/materialize command is needed, it should be explicit about
   target environment and fail loudly outside local/development contexts.
-- Materializers should consume an `ExampleScenarioManifest` rather than infer
+- Materializers should consume a `ResolvedExample` rather than infer
   created resources.
 
 ## Journeys Vs Examples
@@ -160,8 +161,8 @@ Journeys and examples are related, but they have different jobs.
 | Location | `packages/journeys` | Likely `packages/examples` |
 | Invocation | Vitest e2e tests | Imported package API |
 | Writes | Public API for product actions, direct DB only for setup/cleanup/verification | Prefer services/API for lifecycle writes; controlled direct DB setup where appropriate |
-| Output | Test assertions | Scenario graph and manifest |
-| Cleanup | Scoped test cleanup | Consumer-defined cleanup from manifest hints |
+| Output | Test assertions | Example graph and `ResolvedExample` |
+| Cleanup | Scoped test cleanup | Consumer-defined cleanup from resolved-example hints |
 
 Journeys can reuse scenario ideas, but they should not import package services to
 perform product actions. Examples can be more pragmatic because their job is to
@@ -195,9 +196,9 @@ packages/examples/
     examples.ts
     errors.ts
     index.ts
-    manifests/
+    resolved-examples/
       index.ts
-      manifest.ts
+      resolved-example.ts
       types.ts
     scenarios/
       artifact-workflow.ts
@@ -218,11 +219,11 @@ future materializer     -> optional local/development consumer, if needed
 `@repo/examples` exposes a small implemented catalog:
 
 ```ts
-exampleScenarioNames
-exampleScenarioDefinitions
-defaultExampleScenarioName
-getExampleScenarioDefinition(name)
-createExampleScenarioEffect({ name })
+exampleNames
+exampleDefinitions
+defaultExampleName
+getExampleDefinition(name)
+createExampleEffect({ name })
 ```
 
 That catalog is executable, not aspirational. Future examples should stay in
@@ -267,10 +268,10 @@ organization admin
 -> audit history
 ```
 
-The scenario should return a manifest:
+The example should return a resolved example:
 
 ```ts
-type ExampleScenarioManifest = {
+type ResolvedExample = {
   readonly id: string
   readonly name: "artifact-workflow"
   readonly createdAt: Date
@@ -317,9 +318,9 @@ The package-local helper rails and first examples package are now in place.
 
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the examples distinction.
-   - `packages/examples` now exists in the README shape map with manifest
-     contracts, an implemented scenario catalog, and an artifact-workflow
-     scenario.
+   - `packages/examples` now exists in the README shape map with
+     resolved-example contracts, an implemented example catalog, and an
+     artifact-workflow example.
    - Document that examples are local/development-only and must not silently
      target production resources.
 

@@ -30,8 +30,8 @@ debug in parallel without sharing mutable application state.
   stream lifecycle, and Chat SDK boundary.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
-- `packages/examples`: local/development demo scenario manifest contracts and
-  future scenario composition.
+- `packages/examples`: local/development example contracts, resolved-example
+  output, and future example composition.
 - `packages/deployment`: Vercel/local URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.

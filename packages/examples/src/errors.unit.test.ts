@@ -2,10 +2,10 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import {
+  ExampleExecutionError,
   ExampleInputError,
-  ExampleManifestError,
-  ExampleScenarioExecutionError,
-  ExampleScenarioNotFoundError,
+  ExampleNotFoundError,
+  ResolvedExampleError,
 } from "./index.js"
 
 describe("@repo/examples errors", () => {
@@ -15,27 +15,27 @@ describe("@repo/examples errors", () => {
         field: "organizationId",
         message: "Organization id is required.",
       })
-      const notFoundError = new ExampleScenarioNotFoundError({
-        scenarioName: "artifact-workflow",
+      const notFoundError = new ExampleNotFoundError({
+        exampleName: "artifact-workflow",
       })
-      const executionError = new ExampleScenarioExecutionError({
+      const executionError = new ExampleExecutionError({
         cause: new Error("storage unavailable"),
-        scenarioName: "artifact-workflow",
+        exampleName: "artifact-workflow",
       })
-      const manifestError = new ExampleManifestError({
-        manifestId: "demo_manifest_1",
+      const resolvedExampleError = new ResolvedExampleError({
+        resolvedExampleId: "resolved_example_1",
         reason: "missing cleanup hints",
       })
 
       assert.strictEqual(inputError._tag, "ExampleInputError")
       assert.strictEqual(inputError.field, "organizationId")
-      assert.strictEqual(notFoundError._tag, "ExampleScenarioNotFoundError")
+      assert.strictEqual(notFoundError._tag, "ExampleNotFoundError")
       assert.match(notFoundError.message, /artifact-workflow/)
-      assert.strictEqual(executionError._tag, "ExampleScenarioExecutionError")
-      assert.strictEqual(executionError.scenarioName, "artifact-workflow")
-      assert.strictEqual(manifestError._tag, "ExampleManifestError")
-      assert.strictEqual(manifestError.manifestId, "demo_manifest_1")
-      assert.strictEqual(manifestError.reason, "missing cleanup hints")
+      assert.strictEqual(executionError._tag, "ExampleExecutionError")
+      assert.strictEqual(executionError.exampleName, "artifact-workflow")
+      assert.strictEqual(resolvedExampleError._tag, "ResolvedExampleError")
+      assert.strictEqual(resolvedExampleError.resolvedExampleId, "resolved_example_1")
+      assert.strictEqual(resolvedExampleError.reason, "missing cleanup hints")
     })
   )
 })

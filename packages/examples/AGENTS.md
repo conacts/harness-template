@@ -1,6 +1,6 @@
 # Examples Package Rules
 
-`packages/examples` owns reusable local/development example scenario contracts for
+`packages/examples` owns reusable local/development example contracts for
 `@repo/examples`.
 
 Package status: `incubating`.
@@ -16,16 +16,16 @@ Package status: `incubating`.
 
 ## Do
 
-- Keep this package focused on example scenario composition and manifest output.
+- Keep this package focused on example composition and resolved-example output.
 - Keep examples importable. Do not add package-local operator commands or
-  manifest file writers without a new architecture decision.
+  resolved-example file writers without a new architecture decision.
 - Keep the scenario catalog honest. Do not add a name to
-  `exampleScenarioNames` or `exampleScenarioDefinitions` until the scenario has
+  `exampleNames` or `exampleDefinitions` until the scenario has
   a real implementation and tests.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep example scenarios deterministic and local/development oriented.
-- Return a manifest that identifies created resources and cleanup hints.
+- Return a `ResolvedExample` that identifies created resources and cleanup hints.
 
 ## Do Not
 
@@ -34,5 +34,5 @@ Package status: `incubating`.
 - Do not create empty `src/scenarios/`, `src/testing/`, `src/audit/`, or
   `src/queues/` folders.
 - Do not bypass audited lifecycle services for product-visible state unless the
-  README documents why the demo setup is intentionally direct.
+  README documents why the example setup is intentionally direct.
 - Do not silently target production resources.

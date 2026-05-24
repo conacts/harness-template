@@ -2,64 +2,64 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import {
-  createExampleScenarioEffect,
-  defaultExampleScenarioName,
+  createExampleEffect,
+  defaultExampleName,
   examplePackageStatus,
-  exampleScenarioDefinitions,
-  exampleScenarioNames,
-  getExampleScenarioDefinition,
-  isExampleScenarioName,
-  type ExampleScenarioName,
+  exampleDefinitions,
+  exampleNames,
+  getExampleDefinition,
+  isExampleName,
+  type ExampleName,
 } from "./index.js"
-import { ExampleScenarioNotFoundError } from "./errors.js"
+import { ExampleNotFoundError } from "./errors.js"
 
 describe("@repo/examples shell", () => {
-  it.effect("declares incubating package status and scenario vocabulary", () =>
+  it.effect("declares incubating package status and example vocabulary", () =>
     Effect.sync(() => {
       assert.strictEqual(examplePackageStatus, "incubating")
-      assert.deepStrictEqual(exampleScenarioNames, ["artifact-workflow"])
+      assert.deepStrictEqual(exampleNames, ["artifact-workflow"])
       assert.deepStrictEqual(
-        exampleScenarioDefinitions.map((scenarioDefinition) => scenarioDefinition.name),
-        [...exampleScenarioNames]
+        exampleDefinitions.map((exampleDefinition) => exampleDefinition.name),
+        [...exampleNames]
       )
-      assert.strictEqual(defaultExampleScenarioName, "artifact-workflow")
-      assert.isTrue(exampleScenarioNames.includes(defaultExampleScenarioName))
-      assert.isTrue(isExampleScenarioName("artifact-workflow"))
-      assert.isFalse(isExampleScenarioName("unknown"))
+      assert.strictEqual(defaultExampleName, "artifact-workflow")
+      assert.isTrue(exampleNames.includes(defaultExampleName))
+      assert.isTrue(isExampleName("artifact-workflow"))
+      assert.isFalse(isExampleName("unknown"))
     })
   )
 
-  it.effect("resolves only implemented scenario definitions", () =>
+  it.effect("resolves only implemented example definitions", () =>
     Effect.sync(() => {
-      assert.deepStrictEqual(getExampleScenarioDefinition("artifact-workflow"), {
+      assert.deepStrictEqual(getExampleDefinition("artifact-workflow"), {
         description:
           "Organization, workspace, parsed document, supported evidence claim, export artifact, and optional chat/agent trail.",
-        name: "artifact-workflow" satisfies ExampleScenarioName,
+        name: "artifact-workflow" satisfies ExampleName,
         title: "Artifact Workflow",
       })
-      assert.strictEqual(getExampleScenarioDefinition("billing-pilot"), null)
+      assert.strictEqual(getExampleDefinition("billing-pilot"), null)
     })
   )
 
-  it.effect("creates the selected default scenario", () =>
+  it.effect("creates the selected default example", () =>
     Effect.gen(function* () {
-      const scenario = yield* createExampleScenarioEffect()
+      const example = yield* createExampleEffect()
 
-      assert.strictEqual(scenario.manifest.name, defaultExampleScenarioName)
-      assert.strictEqual(scenario.manifest.organizationId, scenario.organization.id)
+      assert.strictEqual(example.resolvedExample.name, defaultExampleName)
+      assert.strictEqual(example.resolvedExample.organizationId, example.organization.id)
     })
   )
 
-  it.effect("fails typed when a consumer selects an unknown scenario", () =>
+  it.effect("fails typed when a consumer selects an unknown example", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
-        createExampleScenarioEffect({
+        createExampleEffect({
           name: "billing-pilot",
         })
       )
 
-      assert.instanceOf(error, ExampleScenarioNotFoundError)
-      assert.strictEqual(error.scenarioName, "billing-pilot")
+      assert.instanceOf(error, ExampleNotFoundError)
+      assert.strictEqual(error.exampleName, "billing-pilot")
     })
   )
 })

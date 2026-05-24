@@ -20,218 +20,218 @@ import type { WorkspaceRecord } from "@repo/workspaces"
 import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
-import { ExampleInputError, ExampleScenarioExecutionError } from "../errors.js"
-import { createExampleScenarioManifest } from "../manifests/index.js"
+import { ExampleInputError, ExampleExecutionError } from "../errors.js"
+import { createResolvedExample } from "../resolved-examples/index.js"
 import type {
-  ExampleScenarioCleanupHint,
-  ExampleScenarioManifest,
-  ExampleScenarioResourceReference,
-} from "../manifests/index.js"
+  ResolvedExampleCleanupHint,
+  ResolvedExample,
+  ResolvedExampleResourceReference,
+} from "../resolved-examples/index.js"
 
-export type CreateArtifactWorkflowExampleScenarioOptions = {
+export type CreateArtifactWorkflowExampleOptions = {
   readonly documentChunks?: readonly ParsedTextDocumentScenarioChunkInput[]
   readonly includeAgentTrail?: boolean
   readonly includeChatTrail?: boolean
-  readonly manifestId?: string
+  readonly resolvedExampleId?: string
   readonly organizationId?: string
   readonly ownerUserId?: string
   readonly workspaceId?: string
 }
 
-export type ArtifactWorkflowExampleScenario = {
+export type ArtifactWorkflowExample = {
   readonly adminMembership: MemberInsert
   readonly agentTrail: CompletedAgentRunScenario | null
   readonly chatTrail: PrivateChatTranscriptScenario | null
   readonly document: ParsedTextDocumentScenario
   readonly evidence: SupportedEvidenceClaimScenario
   readonly exportArtifact: CompletedMarkdownExportScenario
-  readonly manifest: ExampleScenarioManifest
+  readonly resolvedExample: ResolvedExample
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
 }
 
-export type ArtifactWorkflowExampleScenarioError = ExampleInputError | ExampleScenarioExecutionError
+export type ArtifactWorkflowExampleError = ExampleInputError | ExampleExecutionError
 
 const artifactWorkflowDate = new Date("2026-01-01T00:00:00.000Z")
 
-export function createArtifactWorkflowExampleScenarioEffect(
-  options: CreateArtifactWorkflowExampleScenarioOptions = {}
-): Effect.Effect<ArtifactWorkflowExampleScenario, ArtifactWorkflowExampleScenarioError> {
-  return createArtifactWorkflowExampleScenarioUnsafeEffect(options).pipe(
+export function createArtifactWorkflowExampleEffect(
+  options: CreateArtifactWorkflowExampleOptions = {}
+): Effect.Effect<ArtifactWorkflowExample, ArtifactWorkflowExampleError> {
+  return createArtifactWorkflowExampleUnsafeEffect(options).pipe(
     Effect.catch((error: unknown) => normalizeArtifactWorkflowErrorEffect(error))
   )
 }
 
-const createArtifactWorkflowExampleScenarioUnsafeEffect = Effect.fn(
-  "example.scenarios.createArtifactWorkflow"
-)(function* (options: CreateArtifactWorkflowExampleScenarioOptions = {}) {
-  const organizationId = options.organizationId ?? "org_demo_artifact_workflow"
-  const workspaceId = options.workspaceId ?? "workspace_demo_artifact_workflow"
-  const ownerUserId = options.ownerUserId ?? "user_demo_artifact_workflow"
-  const includeAgentTrail = options.includeAgentTrail ?? true
-  const includeChatTrail = options.includeChatTrail ?? true
-  const organization = buildOrganization({
-    id: organizationId,
-    name: "Acme Security Review",
-    slug: "acme-security-review",
-  })
-  const user = buildUser({
-    email: "admin@acme-security-review.example.test",
-    id: ownerUserId,
-    name: "Acme Admin",
-  })
-  const adminMembership = buildMember({
-    id: "member_demo_artifact_workflow_admin",
-    organizationId,
-    role: "admin",
-    userId: user.id,
-  })
-  const workspace = buildWorkspaceRecord({
-    id: workspaceId,
-    name: "Security Questionnaire",
-    organizationId,
-    slug: "security-questionnaire",
-  })
-  const document = yield* createParsedTextDocumentScenarioEffect({
-    chunks: options.documentChunks,
-    documentId: "doc_demo_artifact_workflow",
-    organizationId,
-    parseRunId: "docparse_demo_artifact_workflow",
-    storageObjectId: "obj_demo_artifact_workflow_source",
-    title: "Security Policy",
-    versionId: "docver_demo_artifact_workflow",
-  })
-  const documentChunk = yield* requireScenarioRecordEffect(
-    document.chunks[0],
-    "documentChunks",
-    "Artifact workflow example scenario requires at least one parsed document chunk."
-  )
-  const documentSourceSpan = yield* requireScenarioRecordEffect(
-    document.sourceSpans[0],
-    "documentSourceSpans",
-    "Artifact workflow example scenario requires at least one document source span."
-  )
-  const evidence = yield* createSupportedEvidenceClaimScenarioEffect({
-    claimId: "eclaim_demo_artifact_workflow",
-    claimText: "Customer data is encrypted at rest.",
-    organizationId,
-    source: buildEvidenceCitationSourceRecord({
-      documentChunkId: documentChunk.id,
-      documentId: document.document.id,
-      documentSourceSpanId: documentSourceSpan.id,
-      documentVersionId: document.version.id,
+const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArtifactWorkflow")(
+  function* (options: CreateArtifactWorkflowExampleOptions = {}) {
+    const organizationId = options.organizationId ?? "org_example_artifact_workflow"
+    const workspaceId = options.workspaceId ?? "workspace_example_artifact_workflow"
+    const ownerUserId = options.ownerUserId ?? "user_example_artifact_workflow"
+    const includeAgentTrail = options.includeAgentTrail ?? true
+    const includeChatTrail = options.includeChatTrail ?? true
+    const organization = buildOrganization({
+      id: organizationId,
+      name: "Acme Security Review",
+      slug: "acme-security-review",
+    })
+    const user = buildUser({
+      email: "admin@acme-security-review.example.test",
+      id: ownerUserId,
+      name: "Acme Admin",
+    })
+    const adminMembership = buildMember({
+      id: "member_example_artifact_workflow_admin",
       organizationId,
-    }),
-    workspaceId,
-  })
-  const exportArtifact = yield* createCompletedMarkdownExportScenarioEffect({
-    createdByUserId: user.id,
-    markdown: {
-      body: [
-        "## Evidence",
-        "",
-        evidence.claim.claimText,
-        "",
-        `Citation: ${evidence.citation.quoteText ?? "See source document."}`,
-      ].join("\n"),
-      title: "Evidence Packet",
-    },
-    organizationId,
-    sourceResourceId: evidence.claim.id,
-    sourceResourceType: "evidence.claim",
-    title: "Evidence Packet",
-    workspaceId,
-  })
-  const agentTrail = includeAgentTrail
-    ? yield* createCompletedAgentRunScenarioEffect({
-        actorUserId: user.id,
-        artifactLabel: exportArtifact.exportArtifact.title,
-        artifactResourceId: exportArtifact.exportArtifact.id,
-        artifactStorageObjectId: exportArtifact.storageObject.id,
-        organizationId,
-        toolId: "exports.create_markdown",
-        toolName: "exports_create_markdown",
-        workspaceId,
-      })
-    : null
-  const chatTrail = includeChatTrail
-    ? yield* createPrivateChatTranscriptScenarioEffect({
-        agentProfileId: agentTrail?.profile.id,
-        agentRunId: agentTrail?.completedRun.id,
-        organizationId,
-        ownerUserId: user.id,
-        workspaceId,
-      })
-    : null
-  const manifest = createExampleScenarioManifest({
-    agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
-    chatIds: chatTrail ? [chatTrail.chat.id] : [],
-    cleanupHints: createArtifactWorkflowCleanupHints({
-      adminMembership,
-      agentTrail,
-      chatTrail,
-      document,
-      evidence,
-      exportArtifact,
-      organizationId,
+      role: "admin",
       userId: user.id,
+    })
+    const workspace = buildWorkspaceRecord({
+      id: workspaceId,
+      name: "Security Questionnaire",
+      organizationId,
+      slug: "security-questionnaire",
+    })
+    const document = yield* createParsedTextDocumentScenarioEffect({
+      chunks: options.documentChunks,
+      documentId: "doc_example_artifact_workflow",
+      organizationId,
+      parseRunId: "docparse_example_artifact_workflow",
+      storageObjectId: "obj_example_artifact_workflow_source",
+      title: "Security Policy",
+      versionId: "docver_example_artifact_workflow",
+    })
+    const documentChunk = yield* requireExampleRecordEffect(
+      document.chunks[0],
+      "documentChunks",
+      "Artifact workflow example requires at least one parsed document chunk."
+    )
+    const documentSourceSpan = yield* requireExampleRecordEffect(
+      document.sourceSpans[0],
+      "documentSourceSpans",
+      "Artifact workflow example requires at least one document source span."
+    )
+    const evidence = yield* createSupportedEvidenceClaimScenarioEffect({
+      claimId: "eclaim_example_artifact_workflow",
+      claimText: "Customer data is encrypted at rest.",
+      organizationId,
+      source: buildEvidenceCitationSourceRecord({
+        documentChunkId: documentChunk.id,
+        documentId: document.document.id,
+        documentSourceSpanId: documentSourceSpan.id,
+        documentVersionId: document.version.id,
+        organizationId,
+      }),
       workspaceId,
-    }),
-    createdAt: artifactWorkflowDate,
-    documentIds: [document.document.id],
-    evidenceClaimIds: [evidence.claim.id],
-    exportArtifactIds: [exportArtifact.exportArtifact.id],
-    id: options.manifestId ?? "demo_manifest_artifact_workflow",
-    metadataJson: {
-      includesAgentTrail: Boolean(agentTrail),
-      includesChatTrail: Boolean(chatTrail),
-      parseRunId: document.parseRun.id,
-      scenarioVersion: 1,
-    },
-    name: "artifact-workflow",
-    organizationId,
-    resources: createArtifactWorkflowResources({
+    })
+    const exportArtifact = yield* createCompletedMarkdownExportScenarioEffect({
+      createdByUserId: user.id,
+      markdown: {
+        body: [
+          "## Evidence",
+          "",
+          evidence.claim.claimText,
+          "",
+          `Citation: ${evidence.citation.quoteText ?? "See source document."}`,
+        ].join("\n"),
+        title: "Evidence Packet",
+      },
+      organizationId,
+      sourceResourceId: evidence.claim.id,
+      sourceResourceType: "evidence.claim",
+      title: "Evidence Packet",
+      workspaceId,
+    })
+    const agentTrail = includeAgentTrail
+      ? yield* createCompletedAgentRunScenarioEffect({
+          actorUserId: user.id,
+          artifactLabel: exportArtifact.exportArtifact.title,
+          artifactResourceId: exportArtifact.exportArtifact.id,
+          artifactStorageObjectId: exportArtifact.storageObject.id,
+          organizationId,
+          toolId: "exports.create_markdown",
+          toolName: "exports_create_markdown",
+          workspaceId,
+        })
+      : null
+    const chatTrail = includeChatTrail
+      ? yield* createPrivateChatTranscriptScenarioEffect({
+          agentProfileId: agentTrail?.profile.id,
+          agentRunId: agentTrail?.completedRun.id,
+          organizationId,
+          ownerUserId: user.id,
+          workspaceId,
+        })
+      : null
+    const resolvedExample = createResolvedExample({
+      agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
+      chatIds: chatTrail ? [chatTrail.chat.id] : [],
+      cleanupHints: createArtifactWorkflowCleanupHints({
+        adminMembership,
+        agentTrail,
+        chatTrail,
+        document,
+        evidence,
+        exportArtifact,
+        organizationId,
+        userId: user.id,
+        workspaceId,
+      }),
+      createdAt: artifactWorkflowDate,
+      documentIds: [document.document.id],
+      evidenceClaimIds: [evidence.claim.id],
+      exportArtifactIds: [exportArtifact.exportArtifact.id],
+      id: options.resolvedExampleId ?? "resolved_example_artifact_workflow",
+      metadataJson: {
+        includesAgentTrail: Boolean(agentTrail),
+        includesChatTrail: Boolean(chatTrail),
+        parseRunId: document.parseRun.id,
+        exampleVersion: 1,
+      },
+      name: "artifact-workflow",
+      organizationId,
+      resources: createArtifactWorkflowResources({
+        adminMembership,
+        agentTrail,
+        chatTrail,
+        document,
+        evidence,
+        exportArtifact,
+        organization,
+        user,
+        workspace,
+      }),
+      storageObjectIds: [document.version.storageObjectId, exportArtifact.storageObject.id].filter(
+        (storageObjectId): storageObjectId is string => Boolean(storageObjectId)
+      ),
+      userIds: [user.id],
+      workspaceId,
+    })
+
+    return {
       adminMembership,
       agentTrail,
       chatTrail,
       document,
       evidence,
       exportArtifact,
+      resolvedExample,
       organization,
       user,
       workspace,
-    }),
-    storageObjectIds: [document.version.storageObjectId, exportArtifact.storageObject.id].filter(
-      (storageObjectId): storageObjectId is string => Boolean(storageObjectId)
-    ),
-    userIds: [user.id],
-    workspaceId,
-  })
-
-  return {
-    adminMembership,
-    agentTrail,
-    chatTrail,
-    document,
-    evidence,
-    exportArtifact,
-    manifest,
-    organization,
-    user,
-    workspace,
-  } satisfies ArtifactWorkflowExampleScenario
-})
+    } satisfies ArtifactWorkflowExample
+  }
+)
 
 function normalizeArtifactWorkflowErrorEffect(
   error: unknown
-): Effect.Effect<never, ArtifactWorkflowExampleScenarioError> {
+): Effect.Effect<never, ArtifactWorkflowExampleError> {
   return error instanceof ExampleInputError
     ? Effect.fail(error)
     : Effect.fail(
-        new ExampleScenarioExecutionError({
+        new ExampleExecutionError({
           cause: error,
-          scenarioName: "artifact-workflow",
+          exampleName: "artifact-workflow",
         })
       )
 }
@@ -246,7 +246,7 @@ function createArtifactWorkflowResources(input: {
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
-}): readonly ExampleScenarioResourceReference[] {
+}): readonly ResolvedExampleResourceReference[] {
   return [
     resource("organization", input.organization.id, input.organization.name),
     resource("user", input.user.id, input.user.email),
@@ -297,8 +297,8 @@ function createArtifactWorkflowCleanupHints(input: {
   readonly organizationId: string
   readonly userId: string
   readonly workspaceId: string
-}): readonly ExampleScenarioCleanupHint[] {
-  const cleanupHints: ExampleScenarioCleanupHint[] = [
+}): readonly ResolvedExampleCleanupHint[] {
+  const cleanupHints: ResolvedExampleCleanupHint[] = [
     cleanupHint(10, "delete", "storage_object", input.exportArtifact.storageObject.id),
     cleanupHint(20, "delete", "export_artifact", input.exportArtifact.exportArtifact.id),
     cleanupHint(30, "delete", "evidence_citation", input.evidence.citation.id),
@@ -325,7 +325,7 @@ function resource(
   resourceType: string,
   resourceId: string,
   label?: string | null
-): ExampleScenarioResourceReference {
+): ResolvedExampleResourceReference {
   return {
     label: label ?? null,
     resourceId,
@@ -335,10 +335,10 @@ function resource(
 
 function cleanupHint(
   order: number,
-  operation: ExampleScenarioCleanupHint["operation"],
+  operation: ResolvedExampleCleanupHint["operation"],
   resourceType: string,
   resourceId: string
-): ExampleScenarioCleanupHint {
+): ResolvedExampleCleanupHint {
   return {
     operation,
     order,
@@ -347,7 +347,7 @@ function cleanupHint(
   }
 }
 
-function requireScenarioRecordEffect<TRecord>(
+function requireExampleRecordEffect<TRecord>(
   record: TRecord | undefined,
   field: string,
   message: string

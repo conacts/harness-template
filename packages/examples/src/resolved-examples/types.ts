@@ -1,54 +1,54 @@
-import type { ExampleScenarioName } from "../examples.js"
+import type { ExampleName } from "../examples.js"
 
-export type ExampleScenarioCleanupOperation = "archive" | "delete" | "manual" | "reset"
+export type ResolvedExampleCleanupOperation = "archive" | "delete" | "manual" | "reset"
 
-export type ExampleScenarioResourceReference = {
+export type ResolvedExampleResourceReference = {
   readonly label?: string | null
   readonly resourceId: string
   readonly resourceType: string
 }
 
-export type ExampleScenarioCleanupHint = {
-  readonly operation: ExampleScenarioCleanupOperation
+export type ResolvedExampleCleanupHint = {
+  readonly operation: ResolvedExampleCleanupOperation
   readonly order: number
   readonly reason?: string | null
   readonly resourceId: string
   readonly resourceType: string
 }
 
-export type ExampleScenarioManifestMetadata = Readonly<Record<string, unknown>>
+export type ResolvedExampleMetadata = Readonly<Record<string, unknown>>
 
-export type ExampleScenarioManifest = {
+export type ResolvedExample = {
   readonly agentRunIds: readonly string[]
   readonly chatIds: readonly string[]
-  readonly cleanupHints: readonly ExampleScenarioCleanupHint[]
+  readonly cleanupHints: readonly ResolvedExampleCleanupHint[]
   readonly createdAt: Date
   readonly documentIds: readonly string[]
   readonly evidenceClaimIds: readonly string[]
   readonly exportArtifactIds: readonly string[]
   readonly id: string
-  readonly metadataJson: ExampleScenarioManifestMetadata
-  readonly name: ExampleScenarioName
+  readonly metadataJson: ResolvedExampleMetadata
+  readonly name: ExampleName
   readonly organizationId: string
-  readonly resources: readonly ExampleScenarioResourceReference[]
+  readonly resources: readonly ResolvedExampleResourceReference[]
   readonly storageObjectIds: readonly string[]
   readonly userIds: readonly string[]
   readonly workspaceId: string
 }
 
-export type CreateExampleScenarioManifestInput = {
+export type CreateResolvedExampleInput = {
   readonly agentRunIds?: readonly string[]
   readonly chatIds?: readonly string[]
-  readonly cleanupHints?: readonly ExampleScenarioCleanupHint[]
+  readonly cleanupHints?: readonly ResolvedExampleCleanupHint[]
   readonly createdAt: Date
   readonly documentIds?: readonly string[]
   readonly evidenceClaimIds?: readonly string[]
   readonly exportArtifactIds?: readonly string[]
   readonly id: string
-  readonly metadataJson?: ExampleScenarioManifestMetadata
-  readonly name: ExampleScenarioName
+  readonly metadataJson?: ResolvedExampleMetadata
+  readonly name: ExampleName
   readonly organizationId: string
-  readonly resources?: readonly ExampleScenarioResourceReference[]
+  readonly resources?: readonly ResolvedExampleResourceReference[]
   readonly storageObjectIds?: readonly string[]
   readonly userIds?: readonly string[]
   readonly workspaceId: string

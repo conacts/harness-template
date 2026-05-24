@@ -12,49 +12,49 @@ export class ExampleInputError extends Schema.TaggedErrorClass<ExampleInputError
   }
 }
 
-export class ExampleScenarioNotFoundError extends Schema.TaggedErrorClass<ExampleScenarioNotFoundError>()(
-  "ExampleScenarioNotFoundError",
+export class ExampleNotFoundError extends Schema.TaggedErrorClass<ExampleNotFoundError>()(
+  "ExampleNotFoundError",
   {
     message: Schema.String,
-    scenarioName: Schema.String,
+    exampleName: Schema.String,
   }
 ) {
-  constructor(args: { readonly scenarioName: string }) {
+  constructor(args: { readonly exampleName: string }) {
     super({
       ...args,
-      message: `Example scenario ${args.scenarioName} was not found.`,
+      message: `Example ${args.exampleName} was not found.`,
     })
   }
 }
 
-export class ExampleScenarioExecutionError extends Schema.TaggedErrorClass<ExampleScenarioExecutionError>()(
-  "ExampleScenarioExecutionError",
+export class ExampleExecutionError extends Schema.TaggedErrorClass<ExampleExecutionError>()(
+  "ExampleExecutionError",
   {
     cause: Schema.Unknown,
     message: Schema.String,
-    scenarioName: Schema.String,
+    exampleName: Schema.String,
   }
 ) {
-  constructor(args: { readonly cause: unknown; readonly scenarioName: string }) {
+  constructor(args: { readonly cause: unknown; readonly exampleName: string }) {
     super({
       ...args,
-      message: `Example scenario ${args.scenarioName} failed.`,
+      message: `Example ${args.exampleName} failed.`,
     })
   }
 }
 
-export class ExampleManifestError extends Schema.TaggedErrorClass<ExampleManifestError>()(
-  "ExampleManifestError",
+export class ResolvedExampleError extends Schema.TaggedErrorClass<ResolvedExampleError>()(
+  "ResolvedExampleError",
   {
-    manifestId: Schema.NullOr(Schema.String),
+    resolvedExampleId: Schema.NullOr(Schema.String),
     message: Schema.String,
     reason: Schema.String,
   }
 ) {
-  constructor(args: { readonly manifestId?: string | null; readonly reason: string }) {
+  constructor(args: { readonly resolvedExampleId?: string | null; readonly reason: string }) {
     super({
-      manifestId: args.manifestId ?? null,
-      message: `Example scenario manifest is invalid: ${args.reason}.`,
+      resolvedExampleId: args.resolvedExampleId ?? null,
+      message: `Resolved example is invalid: ${args.reason}.`,
       reason: args.reason,
     })
   }
@@ -62,6 +62,6 @@ export class ExampleManifestError extends Schema.TaggedErrorClass<ExampleManifes
 
 export type ExampleError =
   | ExampleInputError
-  | ExampleManifestError
-  | ExampleScenarioExecutionError
-  | ExampleScenarioNotFoundError
+  | ResolvedExampleError
+  | ExampleExecutionError
+  | ExampleNotFoundError
