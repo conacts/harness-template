@@ -52,6 +52,8 @@ Use T3 Env for typed environment variable contracts.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration
   before queue publishing, polling, or callback workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
+- `apps/ai/.flue/env.ts` validates AI app runtime policy values from Flue's
+  trusted env object before agent handlers use them.
 - `apps/web/env.ts` validates the web app runtime env and is imported by
   `apps/web/next.config.ts`.
 
@@ -82,10 +84,16 @@ Use T3 Env for typed environment variable contracts.
   them. Do not set `QUEUE_TOPIC_PREFIX` unless producer and consumer topic
   names are intentionally changed together. Queue authentication is handled by
   the Vercel Queues SDK through Vercel OIDC, not a repo-defined API token.
-- Vercel AI Gateway values belong to the deployable server app project that
-  makes model calls, currently `apps/api`. `AI_GATEWAY_DEFAULT_MODEL` and
-  `AI_GATEWAY_MODEL_PROFILES` are non-secret policy values. `AI_GATEWAY_API_KEY`
-  and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
+- Vercel AI Gateway values belong to the deployable server app projects that
+  make model calls, currently `apps/api` and `apps/ai`.
+  `AI_GATEWAY_DEFAULT_MODEL` and `AI_GATEWAY_MODEL_PROFILES` are non-secret
+  policy values. `AI_GATEWAY_API_KEY` and `VERCEL_OIDC_TOKEN` are credentials
+  and must stay in local/deployment env.
+- Agent runtime dispatch values belong to both `apps/api` and `apps/ai`.
+  `AGENT_RUNTIME_URL` points the API at the private AI runtime service.
+  `AGENT_RUNTIME_SERVICE_TOKEN` must be the same secret in both apps. `apps/ai`
+  also uses `DATABASE_URL` because it executes durable runs through
+  `packages/agents`.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in
@@ -103,13 +111,22 @@ loopback URLs:
 
 - `HARNESS_APP_URL` and `HARNESS_API_URL` are the canonical application service
   URLs.
+- `HARNESS_AI_URL` is the canonical AI app URL.
+- `AGENT_RUNTIME_URL` is the internal agent runtime dispatch URL. Local harness
+  setup derives it from `HARNESS_AI_URL`; deployments should set it to the
+  private `apps/ai` service URL.
+- `AGENT_RUNTIME_SERVICE_TOKEN` is the shared internal API-to-AI runtime bearer
+  token. Local harness setup derives a per-worktree value; deployments must set
+  the same secret in `apps/api` and `apps/ai`.
 - `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` are canonical local tooling URLs.
 - `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`,
-  `HARNESS_EMAIL_DIRECT_URL`, and `HARNESS_STUDIO_DIRECT_URL` point at direct
-  `127.0.0.1:<port>` fallback targets.
+  `HARNESS_AI_DIRECT_URL`, `HARNESS_EMAIL_DIRECT_URL`, and
+  `HARNESS_STUDIO_DIRECT_URL` point at direct `127.0.0.1:<port>` fallback
+  targets.
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`,
-  `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
-  portless route names without the `.localhost` suffix.
+  `HARNESS_AI_SERVICE_NAME`, `HARNESS_EMAIL_SERVICE_NAME`, and
+  `HARNESS_STUDIO_SERVICE_NAME` are the portless route names without the
+  `.localhost` suffix.
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or

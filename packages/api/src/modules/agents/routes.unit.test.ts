@@ -10,11 +10,15 @@ import { errorHandler } from "../../middleware/error-handler.js"
 import { createAgentRoutes } from "./routes.js"
 import type {
   AgentApprovalRequestResponse,
+  AgentArtifactListResponse,
   AgentArtifactResponse,
   AgentProfileResponse,
+  AgentRunEventListResponse,
   AgentRunListResponse,
   AgentRunResponse,
+  AgentRunStepListResponse,
   AgentRunStepResponse,
+  AgentToolInvocationListResponse,
   AgentToolInvocationResponse,
   RequestAgentToolApprovalResponse,
   StartAgentRunResponse,
@@ -100,6 +104,26 @@ describe("agent routes", () => {
         [apiKeyHeaderName]: "valid-key",
       },
     })
+    const eventsResponse = await app.request("/runs/agent_run_123/events", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+    const stepsResponse = await app.request("/runs/agent_run_123/steps", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+    const toolInvocationsResponse = await app.request("/runs/agent_run_123/tool-invocations", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+    const artifactsResponse = await app.request("/runs/agent_run_123/artifacts", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
     const completeResponse = await app.request("/runs/agent_run_123/complete", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
@@ -136,6 +160,26 @@ describe("agent routes", () => {
     await expect(getResponse.json()).resolves.toEqual(buildRunResponse())
     expect(getResponse.status).toBe(200)
     expect(service.getRunEffect).toHaveBeenCalledWith(validActor, {
+      agentRunId: "agent_run_123",
+    })
+    await expect(eventsResponse.json()).resolves.toEqual(buildRunEventListResponse())
+    expect(eventsResponse.status).toBe(200)
+    expect(service.listRunEventsEffect).toHaveBeenCalledWith(validActor, {
+      agentRunId: "agent_run_123",
+    })
+    await expect(stepsResponse.json()).resolves.toEqual(buildRunStepListResponse())
+    expect(stepsResponse.status).toBe(200)
+    expect(service.listRunStepsEffect).toHaveBeenCalledWith(validActor, {
+      agentRunId: "agent_run_123",
+    })
+    await expect(toolInvocationsResponse.json()).resolves.toEqual(buildToolInvocationListResponse())
+    expect(toolInvocationsResponse.status).toBe(200)
+    expect(service.listRunToolInvocationsEffect).toHaveBeenCalledWith(validActor, {
+      agentRunId: "agent_run_123",
+    })
+    await expect(artifactsResponse.json()).resolves.toEqual(buildArtifactListResponse())
+    expect(artifactsResponse.status).toBe(200)
+    expect(service.listRunArtifactsEffect).toHaveBeenCalledWith(validActor, {
       agentRunId: "agent_run_123",
     })
     await expect(completeResponse.json()).resolves.toEqual(buildRunResponse())
@@ -367,9 +411,29 @@ function createAgentsServiceStub(overrides: Partial<AgentsApiService> = {}): Age
     getRunEffect:
       overrides.getRunEffect ??
       vi.fn<AgentsApiService["getRunEffect"]>(() => Effect.succeed(buildRunResponse())),
+    listRunArtifactsEffect:
+      overrides.listRunArtifactsEffect ??
+      vi.fn<AgentsApiService["listRunArtifactsEffect"]>(() =>
+        Effect.succeed(buildArtifactListResponse())
+      ),
+    listRunEventsEffect:
+      overrides.listRunEventsEffect ??
+      vi.fn<AgentsApiService["listRunEventsEffect"]>(() =>
+        Effect.succeed(buildRunEventListResponse())
+      ),
     listRunsEffect:
       overrides.listRunsEffect ??
       vi.fn<AgentsApiService["listRunsEffect"]>(() => Effect.succeed(buildRunListResponse())),
+    listRunStepsEffect:
+      overrides.listRunStepsEffect ??
+      vi.fn<AgentsApiService["listRunStepsEffect"]>(() =>
+        Effect.succeed(buildRunStepListResponse())
+      ),
+    listRunToolInvocationsEffect:
+      overrides.listRunToolInvocationsEffect ??
+      vi.fn<AgentsApiService["listRunToolInvocationsEffect"]>(() =>
+        Effect.succeed(buildToolInvocationListResponse())
+      ),
     recordArtifactEffect:
       overrides.recordArtifactEffect ??
       vi.fn<AgentsApiService["recordArtifactEffect"]>(() =>
@@ -479,6 +543,50 @@ function buildStartRunResponse(): StartAgentRunResponse {
 function buildRunListResponse(): AgentRunListResponse {
   return {
     runs: [buildRunResponse()],
+    total: 1,
+  }
+}
+
+function buildRunEventListResponse(): AgentRunEventListResponse {
+  return {
+    events: [
+      {
+        agentRunId: "agent_run_123",
+        id: "agent_step_123:recorded",
+        kind: "step.recorded",
+        metadataJson: null,
+        occurredAt: "2026-05-21T00:00:00.000Z",
+        organizationId: "org_123",
+        resourceId: "agent_step_123",
+        resourceType: "agent_run_step",
+        sequence: 0,
+        status: "completed",
+        summary: null,
+        title: "Fetch evidence",
+        workspaceId: null,
+      },
+    ],
+    total: 1,
+  }
+}
+
+function buildRunStepListResponse(): AgentRunStepListResponse {
+  return {
+    steps: [buildStepResponse()],
+    total: 1,
+  }
+}
+
+function buildToolInvocationListResponse(): AgentToolInvocationListResponse {
+  return {
+    toolInvocations: [buildToolInvocationResponse()],
+    total: 1,
+  }
+}
+
+function buildArtifactListResponse(): AgentArtifactListResponse {
+  return {
+    artifacts: [buildArtifactResponse()],
     total: 1,
   }
 }

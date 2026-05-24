@@ -20,11 +20,13 @@ import {
   normalizeOptionalAgentJsonObject,
   parseOptionalDate,
 } from "./context.js"
+import type { AgentRunDispatcher } from "./runtime-dispatch.js"
 import {
   serializeApproval,
   serializeArtifact,
   serializeProfile,
   serializeRun,
+  serializeRunEvent,
   serializeStartRunResult,
   serializeStep,
   serializeToolInvocation,
@@ -50,6 +52,7 @@ export const createProfileEffect = Effect.fn("api.agents.service.createProfile")
 
 export const startRunEffect = Effect.fn("api.agents.service.startRun")(function* (
   agents: AgentsService,
+  runtimeDispatcher: AgentRunDispatcher | undefined,
   actor: ApiActorContext,
   input: StartAgentRunRequest
 ) {
@@ -74,7 +77,27 @@ export const startRunEffect = Effect.fn("api.agents.service.startRun")(function*
     workspaceId: input.workspaceId,
   })
 
-  return serializeStartRunResult(result)
+  const response = serializeStartRunResult(result)
+
+  if (runtimeDispatcher) {
+    const dispatchError = yield* runtimeDispatcher
+      .dispatchAgentRunEffect(response)
+      .pipe(Effect.flip, Effect.option)
+
+    if (dispatchError._tag === "Some") {
+      yield* agents
+        .failAgentRunEffect(context, {
+          agentRunId: response.run.id,
+          errorCode: "agent_runtime_dispatch_failed",
+          errorMessage: dispatchError.value.message,
+        })
+        .pipe(Effect.ignore)
+
+      return yield* Effect.fail(dispatchError.value)
+    }
+  }
+
+  return response
 })
 
 export const getRunEffect = Effect.fn("api.agents.service.getRun")(function* (
@@ -103,6 +126,80 @@ export const listRunsEffect = Effect.fn("api.agents.service.listRuns")(function*
   return {
     runs: runs.map(serializeRun),
     total: runs.length,
+  }
+})
+
+export const listRunEventsEffect = Effect.fn("api.agents.service.listRunEvents")(function* (
+  agents: AgentsService,
+  actor: ApiActorContext,
+  input: {
+    readonly agentRunId: string
+  }
+) {
+  const context = yield* createAgentContextEffect(actor)
+  const events = yield* agents.listAgentRunEventsEffect(context, {
+    agentRunId: input.agentRunId,
+  })
+
+  return {
+    events: events.map(serializeRunEvent),
+    total: events.length,
+  }
+})
+
+export const listRunStepsEffect = Effect.fn("api.agents.service.listRunSteps")(function* (
+  agents: AgentsService,
+  actor: ApiActorContext,
+  input: {
+    readonly agentRunId: string
+  }
+) {
+  const context = yield* createAgentContextEffect(actor)
+  const steps = yield* agents.listAgentRunStepsEffect(context, {
+    agentRunId: input.agentRunId,
+  })
+
+  return {
+    steps: steps.map(serializeStep),
+    total: steps.length,
+  }
+})
+
+export const listRunToolInvocationsEffect = Effect.fn("api.agents.service.listRunToolInvocations")(
+  function* (
+    agents: AgentsService,
+    actor: ApiActorContext,
+    input: {
+      readonly agentRunId: string
+    }
+  ) {
+    const context = yield* createAgentContextEffect(actor)
+    const toolInvocations = yield* agents.listAgentRunToolInvocationsEffect(context, {
+      agentRunId: input.agentRunId,
+    })
+
+    return {
+      toolInvocations: toolInvocations.map(serializeToolInvocation),
+      total: toolInvocations.length,
+    }
+  }
+)
+
+export const listRunArtifactsEffect = Effect.fn("api.agents.service.listRunArtifacts")(function* (
+  agents: AgentsService,
+  actor: ApiActorContext,
+  input: {
+    readonly agentRunId: string
+  }
+) {
+  const context = yield* createAgentContextEffect(actor)
+  const artifacts = yield* agents.listAgentRunArtifactsEffect(context, {
+    agentRunId: input.agentRunId,
+  })
+
+  return {
+    artifacts: artifacts.map(serializeArtifact),
+    total: artifacts.length,
   }
 })
 

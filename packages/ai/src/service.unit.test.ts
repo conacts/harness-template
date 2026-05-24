@@ -143,6 +143,84 @@ describe("createAiService", () => {
     })
   )
 
+  it.effect("records externally executed model calls through the generation ledger", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryAiGenerationRepository()
+      const service = createAiService({
+        createGenerationId: () => "ai_gen_external_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => aiTestDate,
+      })
+      const started = yield* service.startExternalGenerationEffect({
+        model: "openai/gpt-5.4",
+        modelProfile: "agent-fast",
+        organizationId: "org_1",
+        prompt: "Run an agent step.",
+        promptId: "agent.workflow-agent.step",
+        promptVersion: "v1",
+        provider: "vercel-ai-gateway",
+        redactedInputMetadata: {
+          agentRunId: "agent_run_1",
+          stepNumber: 0,
+        },
+      })
+      const completed = yield* service.completeExternalGenerationEffect({
+        generationId: started.generation.id,
+        organizationId: "org_1",
+        outputText: "Done.",
+        providerMetadata: {
+          responseId: "response_1",
+        },
+        redactedOutputMetadata: {
+          agentRunId: "agent_run_1",
+          stepNumber: 0,
+        },
+        startedAt: started.generation.startedAt ?? started.generation.createdAt,
+        usage: {
+          inputTokens: 4,
+          outputTokens: 2,
+          totalTokens: 6,
+        },
+      })
+      const generation = repository.listGenerations()[0]
+      const auditEvents = yield* audit.service.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+        resource: {
+          id: "ai_gen_external_1",
+          type: "ai_generation",
+        },
+      })
+
+      assert.strictEqual(started.generation.status, "pending")
+      assert.strictEqual(completed.generation.status, "completed")
+      assert.strictEqual(generation?.model, "openai/gpt-5.4")
+      assert.strictEqual(generation?.provider, "vercel-ai-gateway")
+      assert.strictEqual(generation?.inputTokens, 4)
+      assert.strictEqual(generation?.outputTokens, 2)
+      assert.strictEqual(generation?.totalTokens, 6)
+      assert.deepStrictEqual(generation?.redactedInputJson, {
+        agentRunId: "agent_run_1",
+        promptHash: createSha256Hash("Run an agent step."),
+        promptLength: "Run an agent step.".length,
+        stepNumber: 0,
+      })
+      assert.deepStrictEqual(generation?.redactedOutputJson, {
+        agentRunId: "agent_run_1",
+        outputHash: createSha256Hash("Done."),
+        outputKind: "text",
+        outputLength: "Done.".length,
+        stepNumber: 0,
+      })
+      assert.deepStrictEqual(auditEvents.map((event) => event.action).sort(), [
+        aiAuditActions.generationCompleted,
+        aiAuditActions.generationStarted,
+      ])
+    })
+  )
+
   it.effect(
     "records workspace-scoped generations when the workspace belongs to the organization",
     () =>

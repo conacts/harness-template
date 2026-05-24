@@ -1,19 +1,25 @@
 export { createAgentRoutes } from "./routes.js"
 export { runAgentsRouteEffect, toAgentsApiError } from "./route-errors.js"
 export { createAgentsApiService } from "./service.js"
-export { AgentsOrganizationRequiredError } from "./errors.js"
+export { AgentRuntimeDispatchError, AgentsOrganizationRequiredError } from "./errors.js"
+export { createAgentRunDispatchClient } from "./service/runtime-dispatch.js"
 export type { AgentsApiServiceError } from "./errors.js"
 export {
   agentApprovalParamsSchema,
   agentApprovalRequestResponseSchema,
+  agentArtifactListResponseSchema,
   agentArtifactResponseSchema,
   agentPermissionSnapshotResponseSchema,
   agentProfileResponseSchema,
+  agentRunEventListResponseSchema,
+  agentRunEventResponseSchema,
   agentRunListQuerySchema,
   agentRunListResponseSchema,
   agentRunParamsSchema,
   agentRunResponseSchema,
+  agentRunStepListResponseSchema,
   agentRunStepResponseSchema,
+  agentToolInvocationListResponseSchema,
   agentToolInvocationResponseSchema,
   cancelAgentRunRequestSchema,
   createAgentProfileRequestSchema,
@@ -30,13 +36,18 @@ export {
 } from "./schemas.js"
 export type {
   AgentApprovalRequestResponse,
+  AgentArtifactListResponse,
   AgentArtifactResponse,
   AgentPermissionSnapshotResponse,
   AgentProfileResponse,
+  AgentRunEventListResponse,
+  AgentRunEventResponse,
   AgentRunListQuery,
   AgentRunListResponse,
   AgentRunResponse,
+  AgentRunStepListResponse,
   AgentRunStepResponse,
+  AgentToolInvocationListResponse,
   AgentToolInvocationResponse,
   CancelAgentRunRequest,
   CreateAgentProfileRequest,
@@ -56,3 +67,8 @@ export type {
   AgentsApiServiceEffect,
   CreateAgentsApiServiceOptions,
 } from "./service.js"
+export type {
+  AgentRunDispatcher,
+  AgentRunDispatchInput,
+  CreateAgentRunDispatchClientOptions,
+} from "./service/runtime-dispatch.js"

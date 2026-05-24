@@ -3,6 +3,7 @@ import type {
   AgentArtifactRecord,
   AgentPermissionSnapshotRecord,
   AgentProfileRecord,
+  AgentRunEventRecord,
   AgentRunRecord,
   AgentRunStepRecord,
   AgentToolInvocationRecord,
@@ -14,6 +15,7 @@ import type {
   AgentArtifactResponse,
   AgentPermissionSnapshotResponse,
   AgentProfileResponse,
+  AgentRunEventResponse,
   AgentRunResponse,
   AgentRunStepResponse,
   AgentToolInvocationResponse,
@@ -75,6 +77,24 @@ export function serializeRun(run: AgentRunRecord): AgentRunResponse {
     updatedAt: run.updatedAt.toISOString(),
     workflowRunId: run.workflowRunId,
     workspaceId: run.workspaceId,
+  }
+}
+
+export function serializeRunEvent(event: AgentRunEventRecord): AgentRunEventResponse {
+  return {
+    agentRunId: event.agentRunId,
+    id: event.id,
+    kind: event.kind,
+    metadataJson: cloneOptionalJsonObject(event.metadataJson ?? null),
+    occurredAt: event.occurredAt.toISOString(),
+    organizationId: event.organizationId,
+    resourceId: event.resourceId,
+    resourceType: event.resourceType,
+    sequence: event.sequence,
+    status: event.status ?? null,
+    summary: event.summary ?? null,
+    title: event.title ?? null,
+    workspaceId: event.workspaceId,
   }
 }
 

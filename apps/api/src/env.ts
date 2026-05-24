@@ -43,6 +43,8 @@ const webUrl = resolveRelatedProjectUrl({
 export const env = createEnv({
   extends: [createFeatureFlagsEnv()],
   server: {
+    AGENT_RUNTIME_SERVICE_TOKEN: z.string().min(32),
+    AGENT_RUNTIME_URL: z.url(),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     CRON_SECRET: z.string().min(32).optional(),
@@ -61,6 +63,8 @@ export const env = createEnv({
     WORKFLOW_RUNTIME_ENABLED: z.enum(["1"]).optional(),
   },
   runtimeEnvStrict: {
+    AGENT_RUNTIME_SERVICE_TOKEN: process.env.AGENT_RUNTIME_SERVICE_TOKEN,
+    AGENT_RUNTIME_URL: process.env.AGENT_RUNTIME_URL ?? process.env.HARNESS_AI_URL,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? apiUrl,
     CRON_SECRET: process.env.CRON_SECRET,

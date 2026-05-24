@@ -5,12 +5,16 @@ import type { Effect } from "effect"
 import type { AgentsApiServiceError } from "../errors.js"
 import type {
   AgentApprovalRequestResponse,
+  AgentArtifactListResponse,
   AgentArtifactResponse,
   AgentProfileResponse,
+  AgentRunEventListResponse,
   AgentRunListQuery,
   AgentRunListResponse,
   AgentRunResponse,
+  AgentRunStepListResponse,
   AgentRunStepResponse,
+  AgentToolInvocationListResponse,
   AgentToolInvocationResponse,
   CancelAgentRunRequest,
   CreateAgentProfileRequest,
@@ -25,6 +29,7 @@ import type {
   StartAgentRunRequest,
   StartAgentRunResponse,
 } from "../schemas.js"
+import type { AgentRunDispatcher } from "./runtime-dispatch.js"
 
 export type AgentsApiServiceEffect<T> = Effect.Effect<T, AgentsApiServiceError>
 
@@ -63,6 +68,30 @@ export type AgentsApiService = {
     actor: ApiActorContext,
     input: AgentRunListQuery
   ) => AgentsApiServiceEffect<AgentRunListResponse>
+  readonly listRunArtifactsEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly agentRunId: string
+    }
+  ) => AgentsApiServiceEffect<AgentArtifactListResponse>
+  readonly listRunEventsEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly agentRunId: string
+    }
+  ) => AgentsApiServiceEffect<AgentRunEventListResponse>
+  readonly listRunStepsEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly agentRunId: string
+    }
+  ) => AgentsApiServiceEffect<AgentRunStepListResponse>
+  readonly listRunToolInvocationsEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly agentRunId: string
+    }
+  ) => AgentsApiServiceEffect<AgentToolInvocationListResponse>
   readonly recordArtifactEffect: (
     actor: ApiActorContext,
     input: {
@@ -113,4 +142,5 @@ export type AgentsApiService = {
 
 export type CreateAgentsApiServiceOptions = {
   readonly agents?: AgentsService
+  readonly runtimeDispatcher?: AgentRunDispatcher
 }

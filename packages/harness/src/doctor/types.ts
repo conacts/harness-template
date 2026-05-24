@@ -90,6 +90,11 @@ export type HarnessDoctorReport = {
     emailPort: number
     emailServiceName: string
     emailUrl: string
+    aiDirectUrl: string
+    aiHost: string
+    aiPort: number
+    aiServiceName: string
+    aiUrl: string
     studioDirectUrl: string
     studioHost: string
     studioPort: number
@@ -107,6 +112,7 @@ export type HarnessDoctorReport = {
     api: DirectServiceDoctorReport
     app: DirectServiceDoctorReport
     email: DirectServiceDoctorReport
+    ai: DirectServiceDoctorReport
     studio: DirectServiceDoctorReport
   }
   tools: Record<ToolName, ToolDoctorReport>
@@ -149,6 +155,7 @@ export type PortlessDoctorReport = {
     email: PortlessRouteDoctorReport
     error: string | null
     exists: boolean
+    ai: PortlessRouteDoctorReport
     studio: PortlessRouteDoctorReport
     validJson: boolean
   }
@@ -156,6 +163,7 @@ export type PortlessDoctorReport = {
     api: ServiceUrlDoctorReport
     app: ServiceUrlDoctorReport
     email: ServiceUrlDoctorReport
+    ai: ServiceUrlDoctorReport
     studio: ServiceUrlDoctorReport
   }
 }

@@ -14,6 +14,8 @@ import {
 import { readHarnessRuntimeEnv, readHarnessRuntimeEnvEffect } from "./runtime-env.js"
 
 const VALID_RUNTIME_ENV: EnvRecord = {
+  AGENT_RUNTIME_SERVICE_TOKEN: "0000000000000000000000000000000000000000",
+  AGENT_RUNTIME_URL: "https://ai.agent-one.localhost",
   BETTER_AUTH_SECRET: "00000000000000000000000000000000",
   BETTER_AUTH_URL: "https://api.agent-one.localhost",
   DATABASE_URL: "postgres://localhost/example",
@@ -34,6 +36,11 @@ const VALID_RUNTIME_ENV: EnvRecord = {
   HARNESS_EMAIL_PORT: "6100",
   HARNESS_EMAIL_SERVICE_NAME: "email.agent-one",
   HARNESS_EMAIL_URL: "https://email.agent-one.localhost",
+  HARNESS_AI_DIRECT_URL: "http://127.0.0.1:7100",
+  HARNESS_AI_HOST: "ai.agent-one.localhost",
+  HARNESS_AI_PORT: "7100",
+  HARNESS_AI_SERVICE_NAME: "ai.agent-one",
+  HARNESS_AI_URL: "https://ai.agent-one.localhost",
   HARNESS_STATE_DIR: "/tmp/harness",
   HARNESS_STUDIO_DIRECT_URL: "http://127.0.0.1:5100",
   HARNESS_STUDIO_HOST: "studio.agent-one.localhost",
@@ -87,8 +94,8 @@ describe("readHarnessRuntimeEnv", () => {
       const error = yield* Effect.flip(readHarnessRuntimeEnvEffect(contextFor(filePath)))
 
       assert.instanceOf(error, HarnessRuntimeEnvIncompleteError)
-      assert.deepStrictEqual(error.missingKeys.slice(0, 1), ["BETTER_AUTH_SECRET"])
-      assert.include(error.message, "Missing: BETTER_AUTH_SECRET")
+      assert.include(error.missingKeys, "BETTER_AUTH_SECRET")
+      assert.include(error.message, "BETTER_AUTH_SECRET")
     })
   )
 

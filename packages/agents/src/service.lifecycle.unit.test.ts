@@ -119,6 +119,18 @@ describe("agents service lifecycle", () => {
       const fetchedRun = yield* service.getAgentRunEffect(testContext, {
         agentRunId: started.run.id,
       })
+      const runEvents = yield* service.listAgentRunEventsEffect(testContext, {
+        agentRunId: started.run.id,
+      })
+      const runSteps = yield* service.listAgentRunStepsEffect(testContext, {
+        agentRunId: started.run.id,
+      })
+      const runToolInvocations = yield* service.listAgentRunToolInvocationsEffect(testContext, {
+        agentRunId: started.run.id,
+      })
+      const runArtifacts = yield* service.listAgentRunArtifactsEffect(testContext, {
+        agentRunId: started.run.id,
+      })
       const completedRuns = yield* service.listAgentRunsEffect(testContext, {
         status: "completed",
       })
@@ -142,6 +154,29 @@ describe("agents service lifecycle", () => {
       assert.strictEqual(artifact.resourceId, "receipt_1")
       assert.strictEqual(completedRun.status, "completed")
       assert.strictEqual(fetchedRun.status, "completed")
+      assert.deepStrictEqual(
+        runEvents.map((event) => event.kind),
+        [
+          "run.started",
+          "step.recorded",
+          "step.recorded",
+          "tool_invocation.recorded",
+          "artifact.recorded",
+          "run.completed",
+        ]
+      )
+      assert.deepStrictEqual(
+        runSteps.map((step) => step.id),
+        [modelStep.id, toolStep.id]
+      )
+      assert.deepStrictEqual(
+        runToolInvocations.map((toolInvocation) => toolInvocation.id),
+        [completedTool.id]
+      )
+      assert.deepStrictEqual(
+        runArtifacts.map((record) => record.id),
+        [artifact.id]
+      )
       assert.deepStrictEqual(
         completedRuns.map((run) => run.id),
         [started.run.id]

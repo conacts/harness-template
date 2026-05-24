@@ -27,6 +27,8 @@ export type HarnessSetupResult = {
     databaseUrl: string
     emailDirectUrl: string
     emailUrl: string
+    aiDirectUrl: string
+    aiUrl: string
     slug: string
     studioDirectUrl: string
     studioUrl: string
@@ -113,6 +115,13 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         emailPort: context.resources.emailPort,
         emailServiceName: context.resources.emailServiceName,
         emailUrl: context.resources.emailUrl,
+        aiDirectUrl: context.resources.aiDirectUrl,
+        aiHost: context.resources.aiHost,
+        aiPort: context.resources.aiPort,
+        aiServiceName: context.resources.aiServiceName,
+        aiUrl: context.resources.aiUrl,
+        agentRuntimeServiceToken: "redacted",
+        agentRuntimeUrl: context.resources.agentRuntimeUrl,
         studioDirectUrl: context.resources.studioDirectUrl,
         studioHost: context.resources.studioHost,
         studioPort: context.resources.studioPort,
@@ -148,6 +157,8 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       databaseUrl: redactUrl(context.resources.databaseUrl),
       emailDirectUrl: context.resources.emailDirectUrl,
       emailUrl: context.resources.emailUrl,
+      aiDirectUrl: context.resources.aiDirectUrl,
+      aiUrl: context.resources.aiUrl,
       slug: context.workspace.slug,
       studioDirectUrl: context.resources.studioDirectUrl,
       studioUrl: context.resources.studioUrl,

@@ -269,6 +269,87 @@ Generate text through the AI service boundary.
 - **Response 501**: requested AI operation mode is not implemented.
 - **Response 502**: provider or output-validation failure.
 
+## Agents
+
+Agent routes expose the durable delegated-work ledger from `packages/agents`.
+Runtime-specific ids, including Flue run ids, are not part of this product
+contract.
+
+### POST /agents/runs
+
+Start a durable agent run and dispatch it to the configured runtime.
+
+- **Auth**: `x-api-key` with `organization: ["write"]`.
+- **Body**:
+  `{ "objective": "Draft questionnaire answers.", "origin": "api", "modelProfile": "fast", "allowedToolIds": ["documents.parse"], "permissions": ["documents:read"] }`
+- **Response 201**: started run plus permission snapshot.
+- **Response 400**: invalid request body.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: referenced agent resource not found.
+- **Response 409**: requested agent state transition is invalid.
+- **Response 502**: runtime dispatch failed.
+
+### GET /agents/runs
+
+List durable agent runs.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Query**: optional `limit`, optional `status`, optional `workspaceId`.
+- **Response 200**: `{ "runs": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+
+### GET /agents/runs/{agentRunId}
+
+Return one durable agent run.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: agent run.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: run not found inside the API key organization.
+
+### GET /agents/runs/{agentRunId}/events
+
+List durable progress events projected from the run ledger.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: `{ "events": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: run not found inside the API key organization.
+
+### GET /agents/runs/{agentRunId}/steps
+
+List steps recorded for one agent run.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: `{ "steps": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: run not found inside the API key organization.
+
+### GET /agents/runs/{agentRunId}/tool-invocations
+
+List tool invocations recorded for one agent run.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: `{ "toolInvocations": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: run not found inside the API key organization.
+
+### GET /agents/runs/{agentRunId}/artifacts
+
+List artifacts recorded for one agent run.
+
+- **Auth**: `x-api-key` with `organization: ["read"]`.
+- **Response 200**: `{ "artifacts": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without the required permissions.
+- **Response 404**: run not found inside the API key organization.
+
 ## Evidence
 
 Evidence routes expose the shared claim and citation ledger from

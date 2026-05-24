@@ -39,6 +39,14 @@
       "types": "./src/env.ts",
       "default": "./src/env.ts"
     },
+    "./model-policy": {
+      "production": {
+        "types": "./dist/model-policy.d.ts",
+        "default": "./dist/model-policy.js"
+      },
+      "types": "./src/model-policy.ts",
+      "default": "./src/model-policy.ts"
+    },
     "./operations": {
       "production": {
         "types": "./dist/operations.d.ts",

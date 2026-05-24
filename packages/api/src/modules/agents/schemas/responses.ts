@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi"
 import {
   agentApprovalRequestStatuses,
   agentProfileStatuses,
+  agentRunEventKinds,
   agentRunOrigins,
   agentRunStatuses,
   agentRunStepKinds,
@@ -423,6 +424,88 @@ export const requestAgentToolApprovalResponseSchema = z
   })
   .openapi("RequestAgentToolApprovalResponse")
 
+export const agentRunEventResponseSchema = z
+  .object({
+    agentRunId: z.string().openapi({
+      example: "agent_run_123",
+    }),
+    id: z.string().openapi({
+      example: "agent_step_123:recorded",
+    }),
+    kind: z.enum(agentRunEventKinds).openapi({
+      example: "step.recorded",
+    }),
+    metadataJson: agentJsonObjectSchema.nullable().openapi({
+      example: {
+        runtime: "apps/ai",
+      },
+    }),
+    occurredAt: z.iso.datetime().openapi({
+      example: "2026-05-21T00:00:00.000Z",
+    }),
+    organizationId: z.string().openapi({
+      example: "org_123",
+    }),
+    resourceId: z.string().openapi({
+      example: "agent_step_123",
+    }),
+    resourceType: z.string().openapi({
+      example: "agent_run_step",
+    }),
+    sequence: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+    status: z.string().nullable().openapi({
+      example: "completed",
+    }),
+    summary: z.string().nullable().openapi({
+      example: "Fake execution completed.",
+    }),
+    title: z.string().nullable().openapi({
+      example: "fake execution completed",
+    }),
+    workspaceId: z.string().nullable().openapi({
+      example: "workspace_123",
+    }),
+  })
+  .openapi("AgentRunEvent")
+
+export const agentRunEventListResponseSchema = z
+  .object({
+    events: z.array(agentRunEventResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("AgentRunEventListResponse")
+
+export const agentRunStepListResponseSchema = z
+  .object({
+    steps: z.array(agentRunStepResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("AgentRunStepListResponse")
+
+export const agentToolInvocationListResponseSchema = z
+  .object({
+    toolInvocations: z.array(agentToolInvocationResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("AgentToolInvocationListResponse")
+
+export const agentArtifactListResponseSchema = z
+  .object({
+    artifacts: z.array(agentArtifactResponseSchema),
+    total: z.number().int().nonnegative().openapi({
+      example: 1,
+    }),
+  })
+  .openapi("AgentArtifactListResponse")
+
 export const agentRunListResponseSchema = z
   .object({
     runs: z.array(agentRunResponseSchema),
@@ -433,12 +516,17 @@ export const agentRunListResponseSchema = z
   .openapi("AgentRunListResponse")
 
 export type AgentApprovalRequestResponse = z.infer<typeof agentApprovalRequestResponseSchema>
+export type AgentArtifactListResponse = z.infer<typeof agentArtifactListResponseSchema>
 export type AgentArtifactResponse = z.infer<typeof agentArtifactResponseSchema>
 export type AgentPermissionSnapshotResponse = z.infer<typeof agentPermissionSnapshotResponseSchema>
 export type AgentProfileResponse = z.infer<typeof agentProfileResponseSchema>
+export type AgentRunEventListResponse = z.infer<typeof agentRunEventListResponseSchema>
+export type AgentRunEventResponse = z.infer<typeof agentRunEventResponseSchema>
 export type AgentRunListResponse = z.infer<typeof agentRunListResponseSchema>
 export type AgentRunResponse = z.infer<typeof agentRunResponseSchema>
+export type AgentRunStepListResponse = z.infer<typeof agentRunStepListResponseSchema>
 export type AgentRunStepResponse = z.infer<typeof agentRunStepResponseSchema>
+export type AgentToolInvocationListResponse = z.infer<typeof agentToolInvocationListResponseSchema>
 export type AgentToolInvocationResponse = z.infer<typeof agentToolInvocationResponseSchema>
 export type RequestAgentToolApprovalResponse = z.infer<
   typeof requestAgentToolApprovalResponseSchema

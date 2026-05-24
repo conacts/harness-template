@@ -52,8 +52,9 @@ and resource derivation continue to come from the path or explicit
 - `pnpm logs`: print recent structured evlog events from `.evlog/logs`.
 - `pnpm logs:errors`: print recent error-like structured evlog events from
   `.evlog/logs`.
-- `pnpm start`: build, then start the API and web app on deterministic direct
-  ports without d3k, portless, or Studio.
+- `pnpm start`: build, then start the API, AI app, and web app through
+  package-level `start:local` scripts on deterministic direct ports without
+  d3k, portless, or Studio.
 - `pnpm ci:pr`: run the practical default local and pull-request gate.
 - `pnpm verify`: run database setup plus the heavier local handoff path.
 - `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
@@ -73,19 +74,20 @@ agents can inspect or repair the runtime contract before starting services.
 `pnpm run doctor` is the first place to look when a worktree behaves strangely. It
 should fail loudly for missing or stale generated runtime files, invalid
 resolved env, unavailable required local tools, and unreachable Postgres or
-pending Drizzle migrations. Direct API, web, email, Studio ports, portless proxy
-state, current-worktree portless registrations, and canonical service URL
-reachability are reported as diagnostics so an agent can tell whether services
-are already listening without requiring dev servers to be running.
+pending Drizzle migrations. Direct API, AI app, web, email, Studio ports,
+portless proxy state, current-worktree portless registrations, and canonical
+service URL reachability are reported as diagnostics so an agent can tell
+whether services are already listening without requiring dev servers to be
+running.
 When Postgres is unreachable, the doctor report includes a machine-readable
 `postgres.recommendedFix` array that points operators toward Docker/local
 Postgres, alternate local ports, and root `.env.local` `HARNESS_POSTGRES_URL`
 overrides.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
-`pnpm dev:services` starts the API, web app, React Email preview, and Studio
-through portless without the d3k wrapper. Local dev commands enable the evlog
-filesystem drain and write structured events to the repository root
+`pnpm dev:services` starts the API, AI app, web app, React Email preview, and
+Studio through portless without the d3k wrapper. Local dev commands enable the
+evlog filesystem drain and write structured events to the repository root
 `.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same services on deterministic direct loopback
 ports for fallback diagnostics.
@@ -95,9 +97,11 @@ wrappers. The root is the only place that owns d3k so Turbo does not start
 multiple supervisors in parallel.
 
 `pnpm start` is intentionally separate from the dev contract. It starts built
-artifacts for the API and web app on direct loopback ports, so it should be used
-for production-style local checks instead of browser, auth, cookie, or
-portless-routing workflows.
+artifacts for the API, AI app, and web app on direct loopback ports through
+package-level `start:local` scripts, so it should be used for production-style
+local checks instead of browser, auth, cookie, or portless-routing workflows.
+Package-level `start` scripts remain deploy entrypoints and should not require
+`.harness` state.
 
 ## Package Boundary
 
@@ -128,6 +132,9 @@ The harness supports an existing Postgres host and derives:
 - email service name
 - email URL
 - email direct URL
+- AI app service name
+- AI app URL
+- AI app direct URL
 - Studio service name
 - Studio URL
 - Studio direct URL
@@ -137,6 +144,7 @@ The canonical service names are service-first subdomains:
 - `web.<workspace>.localhost`
 - `api.<workspace>.localhost`
 - `email.<workspace>.localhost`
+- `ai.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
 The canonical URLs are portless URLs and should not include application ports.
@@ -158,8 +166,8 @@ URLs to fallback proxy ports.
 
 Each package `dev:services` command registers its current worktree route with
 `portless --force`. A second `pnpm dev` in the same worktree should reclaim the
-same API, web, email, and Studio routes instead of failing on stale route
-ownership. Sibling worktrees still get different route names from their
+same API, AI app, web, email, and Studio routes instead of failing on stale
+route ownership. Sibling worktrees still get different route names from their
 workspace slug.
 
 ## Process Lifecycle

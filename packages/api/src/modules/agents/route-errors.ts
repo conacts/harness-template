@@ -12,6 +12,8 @@ export function runAgentsRouteEffect<T>(effect: AgentsApiServiceEffect<T>): Prom
 
 export function toAgentsApiError(error: AgentsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AgentRuntimeDispatchError":
+      return new ApiError(502, "AGENT_RUNTIME_DISPATCH_FAILED", error.message)
     case "AgentsAuditRecordError":
       return new ApiError(500, "AGENT_AUDIT_FAILED", error.message)
     case "AgentsInputError":

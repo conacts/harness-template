@@ -15,6 +15,11 @@ export default {
     basePort: 6000,
     portRange: 1000,
   },
+  ai: {
+    name: "ai",
+    basePort: 7000,
+    portRange: 1000,
+  },
   studio: {
     name: "studio",
     basePort: 5000,

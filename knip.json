@@ -34,6 +34,15 @@
     "apps/email": {
       "ignoreDependencies": ["@repo/email", "next"]
     },
+    "apps/ai": {
+      "entry": [
+        "flue.config.ts",
+        ".flue/app.ts",
+        ".flue/agents/**/*.ts",
+        ".flue/**/*.unit.test.ts"
+      ],
+      "project": [".flue/**/*.ts"]
+    },
     "apps/studio": {
       "ignoreDependencies": ["@repo/db"]
     },
@@ -158,6 +167,10 @@
     },
     "packages/exports": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/agent-runtime-tools": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     }
   }

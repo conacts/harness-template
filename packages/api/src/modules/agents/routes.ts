@@ -14,13 +14,17 @@ import { runAgentsRouteEffect } from "./route-errors.js"
 import {
   agentApprovalParamsSchema,
   agentApprovalRequestResponseSchema,
+  agentArtifactListResponseSchema,
   agentArtifactResponseSchema,
   agentProfileResponseSchema,
+  agentRunEventListResponseSchema,
   agentRunListQuerySchema,
   agentRunListResponseSchema,
   agentRunParamsSchema,
   agentRunResponseSchema,
+  agentRunStepListResponseSchema,
   agentRunStepResponseSchema,
+  agentToolInvocationListResponseSchema,
   agentToolInvocationResponseSchema,
   cancelAgentRunRequestSchema,
   createAgentProfileRequestSchema,
@@ -165,6 +169,94 @@ const getAgentRunRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Get an agent run by ID.",
+  tags: ["Agents"],
+})
+
+const listAgentRunEventsRoute = createRoute({
+  method: "get",
+  operationId: "listAgentRunEvents",
+  path: "/runs/{agentRunId}/events",
+  request: {
+    params: agentRunParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "Durable progress events for the requested agent run.",
+      agentRunEventListResponseSchema
+    ),
+    401: missingApiKeyResponse,
+    403: agentForbiddenResponse,
+    404: agentNotFoundResponse,
+    500: agentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "List durable progress events for an agent run.",
+  tags: ["Agents"],
+})
+
+const listAgentRunStepsRoute = createRoute({
+  method: "get",
+  operationId: "listAgentRunSteps",
+  path: "/runs/{agentRunId}/steps",
+  request: {
+    params: agentRunParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "Steps recorded for the requested agent run.",
+      agentRunStepListResponseSchema
+    ),
+    401: missingApiKeyResponse,
+    403: agentForbiddenResponse,
+    404: agentNotFoundResponse,
+    500: agentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "List steps for an agent run.",
+  tags: ["Agents"],
+})
+
+const listAgentRunToolInvocationsRoute = createRoute({
+  method: "get",
+  operationId: "listAgentRunToolInvocations",
+  path: "/runs/{agentRunId}/tool-invocations",
+  request: {
+    params: agentRunParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "Tool invocations recorded for the requested agent run.",
+      agentToolInvocationListResponseSchema
+    ),
+    401: missingApiKeyResponse,
+    403: agentForbiddenResponse,
+    404: agentNotFoundResponse,
+    500: agentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "List tool invocations for an agent run.",
+  tags: ["Agents"],
+})
+
+const listAgentRunArtifactsRoute = createRoute({
+  method: "get",
+  operationId: "listAgentRunArtifacts",
+  path: "/runs/{agentRunId}/artifacts",
+  request: {
+    params: agentRunParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "Artifacts recorded for the requested agent run.",
+      agentArtifactListResponseSchema
+    ),
+    401: missingApiKeyResponse,
+    403: agentForbiddenResponse,
+    404: agentNotFoundResponse,
+    500: agentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "List artifacts for an agent run.",
   tags: ["Agents"],
 })
 
@@ -490,6 +582,94 @@ export function createAgentRoutes(options: CreateAgentRoutesOptions) {
       return c.json(
         await runAgentsRouteEffect(
           service.getRunEffect(getApiActor(c), {
+            agentRunId,
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...listAgentRunEventsRoute,
+      middleware: requireApiKey({
+        permissions: readAgentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { agentRunId } = c.req.valid("param")
+
+      return c.json(
+        await runAgentsRouteEffect(
+          service.listRunEventsEffect(getApiActor(c), {
+            agentRunId,
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...listAgentRunStepsRoute,
+      middleware: requireApiKey({
+        permissions: readAgentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { agentRunId } = c.req.valid("param")
+
+      return c.json(
+        await runAgentsRouteEffect(
+          service.listRunStepsEffect(getApiActor(c), {
+            agentRunId,
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...listAgentRunToolInvocationsRoute,
+      middleware: requireApiKey({
+        permissions: readAgentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { agentRunId } = c.req.valid("param")
+
+      return c.json(
+        await runAgentsRouteEffect(
+          service.listRunToolInvocationsEffect(getApiActor(c), {
+            agentRunId,
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...listAgentRunArtifactsRoute,
+      middleware: requireApiKey({
+        permissions: readAgentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { agentRunId } = c.req.valid("param")
+
+      return c.json(
+        await runAgentsRouteEffect(
+          service.listRunArtifactsEffect(getApiActor(c), {
             agentRunId,
           })
         ),

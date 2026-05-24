@@ -1,23 +1,40 @@
 import type { AgentsApiService } from "@repo/api"
-import type { RegisteredTool, ToolsService } from "@repo/tools"
 
 export type CreateApiAgentsServiceOptions = {
+  readonly agentRuntime?: {
+    readonly serviceToken: string
+    readonly url: string
+  }
   readonly includeHarnessDevTools?: boolean
 }
 
 export async function createApiAgentsService(
   options: CreateApiAgentsServiceOptions = {}
 ): Promise<AgentsApiService> {
-  const [{ createAgentsService }, { createAgentsApiService }, tools] = await Promise.all([
+  const [
+    { createAgentsService },
+    { createAgentRunDispatchClient, createAgentsApiService },
+    { createAgentRuntimeToolsService },
+  ] = await Promise.all([
     import("@repo/agents"),
     import("@repo/api"),
-    createApiToolsService(options),
+    import("@repo/agent-runtime-tools"),
   ])
+  const tools = await createAgentRuntimeToolsService({
+    includeHarnessDevTools: options.includeHarnessDevTools ?? false,
+    packageName: "apps/api",
+  })
 
   return createAgentsApiService({
     agents: createAgentsService({
       tools,
     }),
+    runtimeDispatcher: options.agentRuntime
+      ? createAgentRunDispatchClient({
+          baseUrl: options.agentRuntime.url,
+          serviceToken: options.agentRuntime.serviceToken,
+        })
+      : undefined,
   })
 }
 
@@ -26,32 +43,4 @@ export function shouldIncludeHarnessDevTools(input: {
   readonly nodeEnv: "development" | "production" | "test"
 }): boolean {
   return !input.isDeploymentRuntime && input.nodeEnv !== "production"
-}
-
-async function createApiToolsService(
-  options: CreateApiAgentsServiceOptions
-): Promise<ToolsService> {
-  const [{ createToolsService }, exportTools, harnessDevTools] = await Promise.all([
-    import("@repo/tools"),
-    createExportTools(),
-    options.includeHarnessDevTools ? createHarnessDevTools() : Promise.resolve([]),
-  ])
-
-  return createToolsService({
-    packageName: "apps/api",
-    tools: [...exportTools, ...harnessDevTools],
-  })
-}
-
-async function createExportTools(): Promise<readonly RegisteredTool[]> {
-  const { createExportsService, createRegisteredMarkdownExportTool } = await import("@repo/exports")
-
-  return [createRegisteredMarkdownExportTool(createExportsService())]
-}
-
-async function createHarnessDevTools(): Promise<readonly RegisteredTool[]> {
-  // Keep registry construction behind the explicit local/test runtime gate.
-  const tools = await import("@repo/tools/testing")
-
-  return tools.createHarnessDevTools()
 }

@@ -8,6 +8,8 @@ export type {
   CreateAgentProfileInput,
   CreateAgentsServiceOptions,
   FailAgentRunInput,
+  AgentRunEventRecord,
+  ListAgentRunChildrenInput,
   ListAgentRunsInput,
   RecordAgentArtifactInput,
   RecordAgentStepInput,

@@ -5,7 +5,12 @@ import { Effect } from "effect"
 import { createAuditService, type AuditService } from "@repo/audit"
 import type { AiGenerationMetadata } from "@repo/db/schema"
 
-import type { AiAuditContext } from "./audit/index.js"
+import {
+  recordAiGenerationCompletedAuditEffect,
+  recordAiGenerationFailedAuditEffect,
+  recordAiGenerationStartedAuditEffect,
+  type AiAuditContext,
+} from "./audit/index.js"
 import {
   executeAiGenerationLifecycleEffect,
   type AiGenerationLifecycleCompletion,
@@ -14,13 +19,15 @@ import {
 import { aiModelProfileSchema, env, type AiEnv } from "./env.js"
 import {
   AiConfigurationError,
+  AiGenerationNotFoundError,
   AiInputError,
   AiOutputValidationError,
+  AiProviderError,
   AiRepositoryError,
   type AiServiceError,
 } from "./errors.js"
 import { createSha256Hash, createUnknownHash } from "./hash.js"
-import type { AiOperationMode } from "./operations.js"
+import type { AiOperationKind, AiOperationMode } from "./operations.js"
 import type {
   AiObjectSchema,
   AiProvider,
@@ -68,6 +75,32 @@ export type GenerateObjectInput<TOutput> = AiGenerationContext & {
   readonly schema: AiObjectSchema<TOutput>
 }
 
+export type StartExternalGenerationInput = AiGenerationContext & {
+  readonly model: string
+  readonly operationKind?: AiOperationKind
+  readonly prompt: string
+  readonly provider: string
+  readonly providerMetadata?: AiGenerationMetadata | null
+}
+
+export type CompleteExternalGenerationInput = AiAuditContext & {
+  readonly generationId: string
+  readonly organizationId: string
+  readonly outputText: string
+  readonly providerMetadata?: AiGenerationMetadata | null
+  readonly redactedOutputMetadata?: AiGenerationMetadata | null
+  readonly startedAt: Date
+  readonly usage?: AiTokenUsage
+}
+
+export type FailExternalGenerationInput = AiAuditContext & {
+  readonly error?: unknown
+  readonly generationId: string
+  readonly organizationId: string
+  readonly provider?: string | null
+  readonly providerMetadata?: AiGenerationMetadata | null
+}
+
 export type GenerateTextResult = {
   readonly generation: AiGenerationRecord
   readonly text: string
@@ -80,15 +113,36 @@ export type GenerateObjectResult<TOutput> = {
   readonly value: TOutput
 }
 
+export type StartExternalGenerationResult = {
+  readonly generation: AiGenerationRecord
+}
+
+export type CompleteExternalGenerationResult = {
+  readonly generation: AiGenerationRecord
+}
+
+export type FailExternalGenerationResult = {
+  readonly generation: AiGenerationRecord
+}
+
 export type AiServiceEffect<T, E = AiServiceError> = Effect.Effect<T, E>
 
 export type AiService = {
   readonly checkHealthEffect: () => Effect.Effect<AiHealth>
+  readonly completeExternalGenerationEffect: (
+    input: CompleteExternalGenerationInput
+  ) => AiServiceEffect<CompleteExternalGenerationResult>
+  readonly failExternalGenerationEffect: (
+    input: FailExternalGenerationInput
+  ) => AiServiceEffect<FailExternalGenerationResult>
   readonly generateObjectEffect: <TOutput>(
     input: GenerateObjectInput<TOutput>
   ) => AiServiceEffect<GenerateObjectResult<TOutput>>
   readonly generateTextEffect: (input: GenerateTextInput) => AiServiceEffect<GenerateTextResult>
   readonly getRuntimeConfigEffect: () => Effect.Effect<AiRuntimeConfig>
+  readonly startExternalGenerationEffect: (
+    input: StartExternalGenerationInput
+  ) => AiServiceEffect<StartExternalGenerationResult>
 }
 
 export type CreateAiServiceOptions = {
@@ -171,6 +225,151 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       packageName,
     } satisfies AiHealth)
   )
+  const startExternalGenerationEffect = Effect.fn("ai.service.startExternalGeneration")(function* (
+    input: StartExternalGenerationInput
+  ) {
+    const normalized = yield* normalizeGenerationInputEffect({
+      defaultModelProfile: runtimeConfig.defaultModelProfile,
+      input,
+    })
+    const model = yield* normalizeRequiredTextEffect("model", input.model)
+    const provider = yield* normalizeRequiredTextEffect("provider", input.provider)
+    const repository = yield* resolveRepositoryEffect()
+    yield* requireWorkspaceOwnedByOrganizationEffect(repository, normalized)
+    const generationId = yield* normalizeRequiredTextEffect("generationId", createGenerationId())
+    const startedAt = now()
+    const generation = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const record = yield* repository.createGenerationEffect({
+          correlationId: normalized.correlationId,
+          createdAt: startedAt,
+          createdByUserId: normalized.createdByUserId,
+          id: generationId,
+          idempotencyKey: normalized.idempotencyKey,
+          inputHash: normalized.inputHash,
+          mode: runtimeConfig.defaultMode,
+          model,
+          modelProfile: normalized.modelProfile,
+          operationKind: input.operationKind ?? "generate_text",
+          organizationId: normalized.organizationId,
+          promptId: normalized.promptId,
+          promptVersion: normalized.promptVersion,
+          provider,
+          providerMetadataJson: input.providerMetadata ?? null,
+          redactedInputJson: normalized.redactedInputJson,
+          requestId: normalized.requestId,
+          startedAt,
+          status: "pending",
+          updatedAt: startedAt,
+          workflowRunId: normalized.workflowRunId,
+          workspaceId: normalized.workspaceId,
+        })
+
+        yield* recordAiGenerationStartedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          generation: record,
+        })
+
+        return record
+      })
+    )
+
+    return {
+      generation,
+    } satisfies StartExternalGenerationResult
+  })
+  const completeExternalGenerationEffect = Effect.fn("ai.service.completeExternalGeneration")(
+    function* (input: CompleteExternalGenerationInput) {
+      const generationId = yield* normalizeRequiredTextEffect("generationId", input.generationId)
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      const completedAt = now()
+      const outputMetadata = createOutputMetadata(input.redactedOutputMetadata, input.outputText)
+      const generation = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const record = yield* repository.completeGenerationEffect({
+            generationId,
+            organizationId,
+            values: {
+              completedAt,
+              inputTokens: input.usage?.inputTokens ?? null,
+              latencyMs: Math.max(0, completedAt.getTime() - input.startedAt.getTime()),
+              outputHash: createSha256Hash(input.outputText),
+              outputTokens: input.usage?.outputTokens ?? null,
+              providerMetadataJson: input.providerMetadata ?? null,
+              redactedOutputJson: outputMetadata,
+              totalTokens: input.usage?.totalTokens ?? null,
+            },
+          })
+
+          if (!record) {
+            return yield* Effect.fail(new AiGenerationNotFoundError({ generationId }))
+          }
+
+          yield* recordAiGenerationCompletedAuditEffect(auditService, {
+            actor: input.actor,
+            context: input.context,
+            generation: record,
+          })
+
+          return record
+        })
+      )
+
+      return {
+        generation,
+      } satisfies CompleteExternalGenerationResult
+    }
+  )
+  const failExternalGenerationEffect = Effect.fn("ai.service.failExternalGeneration")(function* (
+    input: FailExternalGenerationInput
+  ) {
+    const generationId = yield* normalizeRequiredTextEffect("generationId", input.generationId)
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const provider = normalizeOptionalText(input.provider) ?? "external"
+    const providerError = new AiProviderError({
+      cause: input.error ?? new Error("External AI generation failed."),
+      operation: "externalGeneration",
+      provider,
+    })
+    const failedAt = now()
+    const generation = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const record = yield* repository.failGenerationEffect({
+          generationId,
+          organizationId,
+          values: {
+            errorCode: providerError._tag,
+            errorMessage: providerError.message,
+            failedAt,
+            providerMetadataJson: input.providerMetadata ?? null,
+          },
+        })
+
+        if (!record) {
+          return yield* Effect.fail(new AiGenerationNotFoundError({ generationId }))
+        }
+
+        yield* recordAiGenerationFailedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          generation: record,
+        })
+
+        return record
+      })
+    )
+
+    return {
+      generation,
+    } satisfies FailExternalGenerationResult
+  })
   const generateTextEffect = Effect.fn("ai.service.generateText")(function* (
     input: GenerateTextInput
   ) {
@@ -287,9 +486,12 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
 
   return {
     checkHealthEffect,
+    completeExternalGenerationEffect,
+    failExternalGenerationEffect,
     generateObjectEffect,
     generateTextEffect,
     getRuntimeConfigEffect,
+    startExternalGenerationEffect,
   }
 }
 
@@ -434,6 +636,16 @@ function createTextOutputMetadata(text: string): AiGenerationMetadata {
     outputHash: createSha256Hash(text),
     outputKind: "text",
     outputLength: text.length,
+  }
+}
+
+function createOutputMetadata(
+  metadata: AiGenerationMetadata | null | undefined,
+  text: string
+): AiGenerationMetadata {
+  return {
+    ...metadata,
+    ...createTextOutputMetadata(text),
   }
 }
 

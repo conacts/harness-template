@@ -3,14 +3,29 @@ import { Effect } from "effect"
 import { recordAgentArtifactRecordedAuditEffect } from "../audit/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
 import { assertChatMessageLinkEffect } from "./links.js"
-import { getNonTerminalRunRecordEffect } from "./records.js"
+import { getNonTerminalRunRecordEffect, getRunRecordEffect } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import type { AgentOrganizationContext } from "../agents.js"
 import type { AgentsService, RecordAgentArtifactInput } from "./types.js"
 
 export function createAgentArtifactOperations(
   dependencies: AgentsServiceDependencies
-): Pick<AgentsService, "recordAgentArtifactEffect"> {
+): Pick<AgentsService, "listAgentRunArtifactsEffect" | "recordAgentArtifactEffect"> {
+  const listAgentRunArtifactsEffect = Effect.fn("agents.service.listRunArtifacts")(function* (
+    context: AgentOrganizationContext,
+    input: { readonly agentRunId: string }
+  ) {
+    yield* assertContextEffect(context)
+
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const run = yield* getRunRecordEffect(repository, context, input.agentRunId)
+
+    return yield* repository.listAgentRunArtifactsEffect({
+      agentRunId: run.id,
+      organizationId: run.organizationId,
+    })
+  })
+
   const recordAgentArtifactEffect = Effect.fn("agents.service.recordArtifact")(function* (
     context: AgentOrganizationContext,
     input: RecordAgentArtifactInput
@@ -67,6 +82,7 @@ export function createAgentArtifactOperations(
   })
 
   return {
+    listAgentRunArtifactsEffect,
     recordAgentArtifactEffect,
   }
 }

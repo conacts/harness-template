@@ -8,6 +8,10 @@ import { env } from "./env.js"
 const workflows = await createApiWorkflowStarter()
 const isDeploymentRuntime = isVercelRuntime()
 const agentsService = await createApiAgentsService({
+  agentRuntime: {
+    serviceToken: env.AGENT_RUNTIME_SERVICE_TOKEN,
+    url: env.AGENT_RUNTIME_URL,
+  },
   includeHarnessDevTools: shouldIncludeHarnessDevTools({
     isDeploymentRuntime,
     nodeEnv: env.NODE_ENV,

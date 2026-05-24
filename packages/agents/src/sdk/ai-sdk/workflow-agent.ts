@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import {
   WorkflowAgent,
+  type WorkflowAgentOnErrorCallback,
   type WorkflowAgentOptions,
   type WorkflowAgentOnStepFinishCallback,
   type WorkflowAgentOnStepStartCallback,
@@ -33,8 +34,54 @@ export type StreamAgentWorkflowInput<TTools extends ToolSet> = {
   readonly options: WorkflowAgentStreamOptions<TTools, AgentWorkflowRuntimeContext>
 }
 
-export type CreateAgentWorkflowCallbacksInput = {
+export type AgentWorkflowModelGenerationStartInput<TTools extends ToolSet = ToolSet> = Parameters<
+  WorkflowAgentOnStepStartCallback<TTools, AgentWorkflowRuntimeContext>
+>[0]
+
+export type AgentWorkflowModelGenerationStartResult = {
+  readonly aiGenerationId: string
+}
+
+export type AgentWorkflowModelGenerationCompleteInput<TTools extends ToolSet = ToolSet> = {
+  readonly aiGenerationId: string
+  readonly event: Parameters<
+    WorkflowAgentOnStepFinishCallback<TTools, AgentWorkflowRuntimeContext>
+  >[0]
+}
+
+export type AgentWorkflowModelGenerationFailInput = {
+  readonly aiGenerationId: string
+  readonly error: unknown
+  readonly runtimeContext: AgentWorkflowRuntimeContext
+  readonly stepNumber: number
+}
+
+export type AgentWorkflowModelLedger<TTools extends ToolSet = ToolSet> = {
+  readonly completeModelGenerationEffect: (
+    input: AgentWorkflowModelGenerationCompleteInput<TTools>
+  ) => Effect.Effect<void, unknown>
+  readonly failModelGenerationEffect: (
+    input: AgentWorkflowModelGenerationFailInput
+  ) => Effect.Effect<void, unknown>
+  readonly startModelGenerationEffect: (
+    input: AgentWorkflowModelGenerationStartInput<TTools>
+  ) => Effect.Effect<AgentWorkflowModelGenerationStartResult, unknown>
+}
+
+export type AgentWorkflowCallbacks<TTools extends ToolSet = ToolSet> = {
+  readonly experimental_onStepStart: WorkflowAgentOnStepStartCallback<
+    TTools,
+    AgentWorkflowRuntimeContext
+  >
+  readonly onError: WorkflowAgentOnErrorCallback
+  readonly onStepFinish: WorkflowAgentOnStepFinishCallback<TTools, AgentWorkflowRuntimeContext>
+  readonly onToolExecutionEnd: WorkflowAgentOnToolExecutionEndCallback<TTools>
+  readonly onToolExecutionStart: WorkflowAgentOnToolExecutionStartCallback<TTools>
+}
+
+export type CreateAgentWorkflowCallbacksInput<TTools extends ToolSet = ToolSet> = {
   readonly agents: AgentsService
+  readonly modelLedger?: AgentWorkflowModelLedger<TTools>
 }
 
 export function createAgentWorkflowAgent<TTools extends ToolSet>(
@@ -57,8 +104,9 @@ export const streamAgentWorkflowEffect = Effect.fn("agents.sdk.aiSdk.streamWorkf
 )
 
 export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
-  input: CreateAgentWorkflowCallbacksInput
-) {
+  input: CreateAgentWorkflowCallbacksInput<TTools>
+): AgentWorkflowCallbacks<TTools> {
+  const modelGenerations = new Map<string, PendingModelGeneration>()
   const experimental_onStepStart: WorkflowAgentOnStepStartCallback<
     TTools,
     AgentWorkflowRuntimeContext
@@ -66,12 +114,18 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
     await Effect.runPromise(
       Effect.gen(function* () {
         const context = createCallbackContext(event.runtimeContext)
+        const started = yield* startModelGenerationEffect({
+          event,
+          modelGenerations,
+          modelLedger: input.modelLedger,
+        })
         const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
           agentRunId: event.runtimeContext.agentRunId,
         })
 
         return yield* input.agents.recordAgentStepEffect(context, {
           agentRunId: event.runtimeContext.agentRunId,
+          aiGenerationId: started?.aiGenerationId ?? null,
           kind: "model_call",
           sequence,
           startedAt: new Date(),
@@ -88,12 +142,25 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
     await Effect.runPromise(
       Effect.gen(function* () {
         const context = createCallbackContext(event.runtimeContext)
+        const generation = modelGenerations.get(
+          createModelGenerationKey(event.runtimeContext, event.stepNumber)
+        )
+
+        if (generation && input.modelLedger) {
+          yield* input.modelLedger.completeModelGenerationEffect({
+            aiGenerationId: generation.aiGenerationId,
+            event,
+          })
+          modelGenerations.delete(generation.key)
+        }
+
         const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
           agentRunId: event.runtimeContext.agentRunId,
         })
 
         return yield* input.agents.recordAgentStepEffect(context, {
           agentRunId: event.runtimeContext.agentRunId,
+          aiGenerationId: generation?.aiGenerationId ?? null,
           kind: "model_call",
           sequence,
           completedAt: new Date(),
@@ -108,6 +175,7 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
       recordToolExecutionStartEffect({
         agents: input.agents,
         event,
+        modelGenerations,
       })
     )
   }
@@ -116,16 +184,46 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
       recordToolExecutionEndEffect({
         agents: input.agents,
         event,
+        modelGenerations,
+      })
+    )
+  }
+  const onError: WorkflowAgentOnErrorCallback = async (event) => {
+    const modelLedger = input.modelLedger
+
+    if (!modelLedger || modelGenerations.size === 0) {
+      return
+    }
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        for (const generation of modelGenerations.values()) {
+          yield* modelLedger.failModelGenerationEffect({
+            aiGenerationId: generation.aiGenerationId,
+            error: event.error,
+            runtimeContext: generation.runtimeContext,
+            stepNumber: generation.stepNumber,
+          })
+          modelGenerations.delete(generation.key)
+        }
       })
     )
   }
 
   return {
     experimental_onStepStart,
+    onError,
     onToolExecutionEnd,
     onToolExecutionStart,
     onStepFinish,
   }
+}
+
+type PendingModelGeneration = {
+  readonly aiGenerationId: string
+  readonly key: string
+  readonly runtimeContext: AgentWorkflowRuntimeContext
+  readonly stepNumber: number
 }
 
 function createCallbackContext(runtimeContext: AgentWorkflowRuntimeContext) {
@@ -141,15 +239,20 @@ function createCallbackContext(runtimeContext: AgentWorkflowRuntimeContext) {
 function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
   readonly agents: AgentsService
   readonly event: Parameters<WorkflowAgentOnToolExecutionStartCallback<TTools>>[0]
+  readonly modelGenerations: ReadonlyMap<string, PendingModelGeneration>
 }) {
   return Effect.gen(function* () {
     const toolContext = yield* decodeToolContextEffect(input.event.toolContext)
     const context = createCallbackContext(toolContext)
+    const aiGenerationId =
+      input.modelGenerations.get(createModelGenerationKey(toolContext, input.event.stepNumber))
+        ?.aiGenerationId ?? null
     const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
       agentRunId: toolContext.agentRunId,
     })
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
+      aiGenerationId,
       input: input.event.toolCall.input,
       redactedInputJson: createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId),
       startedAt: new Date(),
@@ -161,6 +264,7 @@ function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
 
     yield* input.agents.recordAgentStepEffect(context, {
       agentRunId: toolContext.agentRunId,
+      aiGenerationId,
       kind: "tool_call",
       metadataJson: createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId),
       sequence,
@@ -183,10 +287,14 @@ function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
 function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
   readonly agents: AgentsService
   readonly event: Parameters<WorkflowAgentOnToolExecutionEndCallback<TTools>>[0]
+  readonly modelGenerations: ReadonlyMap<string, PendingModelGeneration>
 }) {
   return Effect.gen(function* () {
     const toolContext = yield* decodeToolContextEffect(input.event.toolContext)
     const context = createCallbackContext(toolContext)
+    const aiGenerationId =
+      input.modelGenerations.get(createModelGenerationKey(toolContext, input.event.stepNumber))
+        ?.aiGenerationId ?? null
     const metadata = createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId)
     const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
       agentRunId: toolContext.agentRunId,
@@ -194,6 +302,7 @@ function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
     const status = input.event.success ? "completed" : "failed"
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
+      aiGenerationId,
       completedAt: input.event.success ? new Date() : undefined,
       error: input.event.success ? undefined : input.event.error,
       failedAt: input.event.success ? undefined : new Date(),
@@ -209,6 +318,7 @@ function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
 
     yield* input.agents.recordAgentStepEffect(context, {
       agentRunId: toolContext.agentRunId,
+      aiGenerationId,
       errorMessage: input.event.success ? null : "Tool execution failed.",
       kind: "tool_result",
       metadataJson: {
@@ -252,4 +362,35 @@ function createToolCallbackMetadata(toolContext: AgentWorkflowToolContext, toolC
     toolId: toolContext.toolId,
     toolName: toolContext.toolName,
   }
+}
+
+function startModelGenerationEffect<TTools extends ToolSet>(input: {
+  readonly event: AgentWorkflowModelGenerationStartInput<TTools>
+  readonly modelGenerations: Map<string, PendingModelGeneration>
+  readonly modelLedger: AgentWorkflowModelLedger<TTools> | undefined
+}) {
+  return Effect.gen(function* () {
+    if (!input.modelLedger) {
+      return null
+    }
+
+    const started = yield* input.modelLedger.startModelGenerationEffect(input.event)
+    const key = createModelGenerationKey(input.event.runtimeContext, input.event.stepNumber)
+
+    input.modelGenerations.set(key, {
+      aiGenerationId: started.aiGenerationId,
+      key,
+      runtimeContext: input.event.runtimeContext,
+      stepNumber: input.event.stepNumber,
+    })
+
+    return started
+  })
+}
+
+function createModelGenerationKey(
+  runtimeContext: Pick<AgentWorkflowRuntimeContext, "agentRunId">,
+  stepNumber: number
+): string {
+  return `${runtimeContext.agentRunId}:${stepNumber}`
 }

@@ -10,11 +10,16 @@ AI package       = model/provider execution primitive
 Chat package     = durable AI chat primitive
 Agents package   = delegated work primitive
 Tools package    = AI SDK-aligned product tool contract primitive
+Runtime tools    = shared registry composition for runtime hosts
+AI app           = long-running runtime host
 ```
 
 AI generates text, structured output, and eventually streams. Chat records and
 contextualizes interaction. Agents perform bounded work with durable policy and
 steps. Tools describe the product capabilities agents are allowed to invoke.
+`packages/agent-runtime-tools` composes product-owned tools into the registry
+that runtime hosts share. `apps/ai` executes work; it does not own the durable
+work model.
 
 ## Interaction Model
 
@@ -22,6 +27,8 @@ steps. Tools describe the product capabilities agents are allowed to invoke.
 flowchart LR
   User["User message"] --> Chat["packages/chat<br/>committed transcript"]
   Chat --> Agents["packages/agents<br/>agent run ledger"]
+  RuntimeTools["packages/agent-runtime-tools<br/>runtime registry composition"] --> Tools
+  RuntimeTools --> Product
   Agents --> Tools["packages/tools<br/>registered tool contract"]
   Agents --> AI["packages/ai<br/>model execution ledger"]
   Tools --> Product["Product package<br/>domain mutation"]
@@ -47,6 +54,35 @@ user message
 The same primitives also support headless work. A workflow, cron trigger, API
 call, or queue consumer may start an agent run without a chat, then
 optionally attach artifacts or post a summary back to chat later.
+
+## Runtime Contract
+
+Runtime engines are replaceable. Durable records are not.
+
+`packages/agents` owns the durable run id. Any runtime host, including
+`apps/ai`, Flue, Codex, or a future queue worker, should receive an
+`agentRunId`, execute bounded work, and report lifecycle events back through
+`@repo/agents`. Runtime-native ids such as Flue run ids may be stored as
+metadata, but they must not become the public product contract.
+
+The canonical model/tool loop is the AI SDK adapter behind `@repo/agents/sdk`.
+Use it as the default path for agent execution, tool approval coordination, and
+AI SDK stream compatibility. Flue may wrap that path when sandboxing, process
+hosting, session setup, or shell isolation is useful, but Flue should not own
+agent policy, tool registration, durable status, or model-call persistence.
+
+The `apps/ai` executor loads existing durable runs, builds the
+`@repo/agents/sdk` WorkflowAgent runtime context, adapts the shared
+`@repo/agent-runtime-tools` definitions into AI SDK tools, and reports model
+steps, tool invocations, completion, and failure through `packages/agents`.
+It also calls `packages/ai` before every WorkflowAgent model step to create a
+pending `ai_generations` row. The returned generation id is copied onto the
+model step, related tool invocation records, and terminal model-step record,
+then the generation is completed or failed through the AI package. A runtime
+host may choose a different engine, but it must preserve that ledger invariant:
+no meaningful model call without a durable AI generation record.
+Flue remains a separate starter/process facade; it is not the durable product
+run contract.
 
 ## Shared Security Invariants
 
@@ -193,13 +229,14 @@ Agents should invoke registered tools. The template should not allow an agent
 run to call random package services without a durable tool id, policy, and
 audit trail.
 
-`packages/agents` owns the AI SDK v7 runtime boundary. Translate durable chat
-transcripts into v7 model messages here or in another runtime adapter, not by
-sharing Chat SDK v6 message types through the package graph.
+`packages/agents` owns the canonical AI SDK v7 runtime boundary. Translate
+durable chat transcripts into v7 model messages here or in another runtime
+adapter, not by sharing Chat SDK v6 message types through the package graph.
 
 AI SDK runtime imports belong under `packages/agents/src/sdk/`. The root package
 export and ledger/service files should not import `ai`, `@ai-sdk/*`,
-`@repo/chat`, or `@repo/ai`.
+`@repo/chat`, or `@repo/ai`. Runtime hosts should import `@repo/agents/sdk`
+instead of building parallel agent loops around the same ledger.
 
 ## packages/tools
 
@@ -256,6 +293,60 @@ Use `pnpm gen tool` to create this shape. The generator should be preferred
 over hand-written starter files because it encodes descriptor tests, direct
 Effect execution tests, AI SDK adapter tests, package exports, and the current
 no-audit/no-tool-set boundary.
+
+## packages/agent-runtime-tools
+
+`packages/agent-runtime-tools` owns shared runtime tool-set composition.
+
+It should own:
+
+- product tool registry composition used by `apps/api`, `apps/ai`, and future
+  workers;
+- named agent flow presets that map product flow ids to profile payloads,
+  allowed tool ids, permission defaults, and policy metadata;
+- dependency injection points for product tool services in tests or custom
+  runtimes;
+- local harness dev tool inclusion behind an explicit runtime flag.
+
+It should not own:
+
+- concrete product tool implementations;
+- agent run state;
+- model calls;
+- product-specific authorization logic;
+- app process wiring.
+
+Product tools remain in their owning packages, such as
+`packages/exports/src/tools/` or `packages/workspaces/src/tools/`. Runtime hosts
+should import `@repo/agent-runtime-tools` instead of reconstructing the same
+registry in `apps/*`.
+
+## apps/ai
+
+`apps/ai` owns long-running process hosting for agent execution.
+
+It should own:
+
+- process startup, health, and deployment scripts;
+- internal execution routes for existing `agentRunId` values;
+- service-token validation for internal dispatch from `apps/api`;
+- runtime-specific adapters such as Flue or sandbox workers;
+- runtime environment validation for process-only settings;
+- service-to-service dispatch handling from `apps/api`, workflows, or queues.
+
+It should not own:
+
+- durable agent profiles, runs, steps, approvals, or artifacts;
+- durable tool descriptors or product tool implementations;
+- low-level model/provider execution records;
+- public authenticated product APIs;
+- product state mutation outside registered tools.
+
+The default execution path should use `@repo/agents/sdk`. Flue-specific routes
+can remain available behind explicit facade paths for experimentation, but the
+app should not mount Flue's native API at the product root. The public product
+contract should be durable `agentRunId`-based APIs exposed through
+`packages/api`.
 
 ## Product Packages
 

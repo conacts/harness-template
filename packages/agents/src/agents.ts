@@ -46,6 +46,15 @@ export const agentRunStepStatuses = [
   "failed",
   "skipped",
 ] as const
+export const agentRunEventKinds = [
+  "run.started",
+  "run.completed",
+  "run.failed",
+  "run.canceled",
+  "step.recorded",
+  "tool_invocation.recorded",
+  "artifact.recorded",
+] as const
 export const agentToolInvocationStatuses = [
   "pending",
   "waiting_for_approval",
@@ -69,6 +78,7 @@ export type AgentRunOrigin = (typeof agentRunOrigins)[number]
 export type AgentActorType = (typeof agentActorTypes)[number]
 export type AgentRunStepKind = (typeof agentRunStepKinds)[number]
 export type AgentRunStepStatus = (typeof agentRunStepStatuses)[number]
+export type AgentRunEventKind = (typeof agentRunEventKinds)[number]
 export type AgentToolInvocationStatus = (typeof agentToolInvocationStatuses)[number]
 export type AgentApprovalRequestStatus = (typeof agentApprovalRequestStatuses)[number]
 

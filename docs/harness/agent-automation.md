@@ -17,7 +17,7 @@ Vercel Cron -> internal API route -> durable workflow -> bounded agent step -> a
   work.
 - Workflows own durable orchestration, retries, sleeps, hooks, and long-running
   state.
-- Flue-style agents run inside constrained workflow steps when the task needs
+- AI SDK-backed agents run inside constrained workflow steps when the task needs
   reasoning, tool use, or structured language output.
 - Durable application state lives in Postgres, Blob, queues, email, or other
   app-owned resources. Do not rely on an agent filesystem as the source of
@@ -32,7 +32,7 @@ The reference use case should be a daily organization intelligence digest.
 3. The route starts a durable workflow, not the full agent directly.
 4. The workflow loads organization, workspace, and recent activity context.
 5. The workflow hydrates bounded reference material from Blob or the database.
-6. A Flue agent runs with an allowlisted tool surface.
+6. An agent runtime runs with an allowlisted tool surface.
 7. The workflow persists the digest and optionally sends email or creates a
    Linear issue.
 
@@ -55,19 +55,34 @@ Agents are bounded workers, not privileged application runtimes.
 - Every run should record `runId`, `organizationId`, trigger source,
   idempotency key, model/tool limits, and output validation results.
 
-## Flue Fit
+## Runtime Fit
 
-Flue is a strong candidate for the agent harness layer because it is headless,
-programmable, TypeScript-first, and built around harnesses, sessions, tools,
-skills, roles, and sandbox adapters.
+The canonical agent loop is the AI SDK adapter under `packages/agents/src/sdk`.
+That adapter translates model and tool loop events into the durable
+`packages/agents` ledger.
 
-Treat Flue as experimental infrastructure. Keep it behind a small package
-boundary until its APIs and our usage pattern are proven.
+Shared product tool registration lives in `packages/agent-runtime-tools`.
+Runtime hosts should consume that package instead of rebuilding product tool
+registries in `apps/api`, `apps/ai`, or future workers.
 
-Flue can use lightweight virtual sandboxes for simple agents. Full coding agents
-or browser-heavy jobs should run in a real sandbox provider. Workflow should
-orchestrate those sandboxes instead of pretending its durable state is a mutable
-filesystem.
+`apps/ai` is the current long-running AI boundary. It should execute existing
+durable `agentRunId` values and report lifecycle progress back through
+`packages/agents`. Product APIs and workflows should call that boundary or a
+narrower package wrapper instead of embedding Flue, Codex, or AI SDK runtime
+code directly in route handlers. `apps/api` dispatches to this boundary with
+`AGENT_RUNTIME_URL` and the shared `AGENT_RUNTIME_SERVICE_TOKEN`; that
+service-to-service route should stay internal. The executor loads the durable
+run, builds the `@repo/agents/sdk` runtime context, exposes only the run's
+allowed shared tool definitions, records model/tool progress through
+`packages/agents`, and completes or fails the run in the durable ledger.
+
+Flue remains optional runtime infrastructure. Use it when its process host,
+session, role, skill, or sandbox behavior is useful, but keep Flue run ids as
+runtime metadata rather than durable product ids. Keep Flue behind explicit
+facade paths; do not mount its native run API as the product contract. Full
+coding agents or browser-heavy jobs should run in a real sandbox provider.
+Workflow should orchestrate those sandboxes instead of pretending its durable
+state is a mutable filesystem.
 
 ## Vercel Cron
 
@@ -144,7 +159,8 @@ and copies the package definitions into Build Output API during Vercel builds.
 2. Keep workflow definitions inside `packages/workflows`.
 3. Implement the daily organization digest workflow with deterministic,
    testable service functions first.
-4. Add the Flue agent step only after the non-agent workflow path is clear.
+4. Add the AI SDK-backed agent step only after the non-agent workflow path is
+   clear.
 5. Add provider tools one at a time, with tests and docs for each permission
    surface.
 
@@ -153,4 +169,5 @@ and copies the package definitions into Build Output API during Vercel builds.
 - [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs)
 - [Vercel Workflow](https://vercel.com/docs/workflow)
 - [Workflow SDK](https://workflow-sdk.dev/)
+- [AI SDK](https://ai-sdk.dev/docs)
 - [Flue](https://github.com/withastro/flue)

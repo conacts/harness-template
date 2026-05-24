@@ -112,6 +112,12 @@ function createAiServiceStub(): AiService {
   )
   const generateObjectEffect: AiService["generateObjectEffect"] = () =>
     Effect.die("Unexpected object generation call.")
+  const startExternalGenerationEffect: AiService["startExternalGenerationEffect"] = () =>
+    Effect.die("Unexpected external generation start call.")
+  const completeExternalGenerationEffect: AiService["completeExternalGenerationEffect"] = () =>
+    Effect.die("Unexpected external generation complete call.")
+  const failExternalGenerationEffect: AiService["failExternalGenerationEffect"] = () =>
+    Effect.die("Unexpected external generation fail call.")
 
   return {
     checkHealthEffect: () =>
@@ -121,6 +127,8 @@ function createAiServiceStub(): AiService {
         ok: true,
         packageName: "@repo/ai",
       }),
+    completeExternalGenerationEffect,
+    failExternalGenerationEffect,
     generateObjectEffect,
     generateTextEffect,
     getRuntimeConfigEffect: () =>
@@ -128,6 +136,7 @@ function createAiServiceStub(): AiService {
         defaultMode: "fake",
         defaultModelProfile: "default",
       }),
+    startExternalGenerationEffect,
   }
 }
 

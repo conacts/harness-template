@@ -18,6 +18,9 @@ packages/agents
 
 packages/tools
   -> AI SDK-aligned product tool contract primitive
+
+packages/agent-runtime-tools
+  -> shared runtime registry composition for product-owned tools
 ```
 
 `packages/ai` should stay low-level and broadly reusable. Product packages
@@ -36,6 +39,45 @@ and artifacts.
 ids, AI SDK tool names, schemas, permission metadata, `needsApproval`, `strict`,
 validation, and registry primitives. Concrete product tools stay co-located with
 the package that owns the product behavior.
+
+`packages/agent-runtime-tools` composes concrete product tools into the registry
+used by runtime hosts. `apps/api` and `apps/ai` consume it so durable run
+creation and long-running execution see the same allowlisted tool descriptors.
+
+## Runtime Boundary Contract
+
+The durable system boundary is not the same thing as the runtime engine:
+
+- `packages/agents` owns durable delegated work: profiles, runs, permission
+  snapshots, steps, tool invocations, approvals, artifacts, and run status.
+- `apps/ai` is a process host. It executes existing durable runs and may expose
+  internal runtime endpoints, but it must not become the source of truth for
+  runs, permissions, tools, model calls, or product state.
+- `packages/tools` owns the reusable tool descriptor contract. Product packages
+  own concrete tool behavior, but every agent-visible capability must pass
+  through a registered descriptor.
+- `packages/agent-runtime-tools` owns shared tool-set composition for runtime
+  hosts. It does not own product tool behavior.
+- `packages/ai` owns model/provider execution policy and AI generation records.
+  The integrated `apps/ai` executor uses the package model policy for
+  WorkflowAgent model selection, opens a pending `ai_generations` row before
+  each model step, links the generation id onto agent steps and tool
+  invocations, then completes or fails that generation through `packages/ai`.
+  No meaningful model call should happen without a durable AI generation record.
+- The canonical agent loop is the AI SDK adapter under
+  `packages/agents/src/sdk/`. Flue is optional runtime infrastructure for
+  process hosting, sandboxing, or session ergonomics; Flue routes should stay
+  behind explicit facades, and Flue run ids are runtime metadata, not durable
+  product ids.
+- The current `apps/ai` internal executor is the AI SDK runtime path. It loads
+  an existing `agentRunId`, builds runtime and tool context, runs the shared
+  WorkflowAgent adapter, records model/tool progress through `packages/agents`,
+  pauses on durable approval requests, resumes approved or denied tool calls,
+  honors durable cancellation, and completes or fails the durable run.
+- Product agent flows are named profile/run presets in
+  `packages/agent-runtime-tools`, not new route families. A flow defines the
+  profile payload, allowed tool ids, permission snapshot defaults, and policy
+  metadata used by the existing profile and run APIs.
 
 ## Non-Negotiable Defaults
 
@@ -77,10 +119,13 @@ transcripts into AI SDK v7 model messages at the boundary.
 
 ## Source References
 
-- Vercel AI SDK v7 should be treated as the agent and model execution protocol
-  reference. The current agent runtime adapter uses the canary
+- Vercel AI SDK v7 should be treated as the canonical agent and model execution
+  protocol reference. The current agent runtime adapter uses the canary
   `@ai-sdk/workflow` `WorkflowAgent` API behind
   `packages/agents/src/sdk/ai-sdk`.
+- Flue is an optional runtime host/sandbox layer. Keep Flue-specific APIs behind
+  `apps/ai` or a future runtime adapter, and do not let Flue replace the durable
+  `packages/agents` ledger.
 - Vercel Chat SDK 4.29 should be treated as a separate v6 peer-dependency
   island until a Chat SDK release targets AI SDK v7.
 - AI SDK `UIMessage.parts` should be treated as the durable message payload

@@ -29,6 +29,8 @@ const postgresUrlSchema = z
   })
 
 const HARNESS_RUNTIME_ENV_SCHEMA = {
+  AGENT_RUNTIME_SERVICE_TOKEN: z.string().min(32),
+  AGENT_RUNTIME_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
   DATABASE_URL: postgresUrlSchema,
@@ -49,6 +51,11 @@ const HARNESS_RUNTIME_ENV_SCHEMA = {
   HARNESS_EMAIL_PORT: portSchema,
   HARNESS_EMAIL_SERVICE_NAME: z.string().min(1),
   HARNESS_EMAIL_URL: z.url(),
+  HARNESS_AI_DIRECT_URL: z.url(),
+  HARNESS_AI_HOST: z.string().min(1),
+  HARNESS_AI_PORT: portSchema,
+  HARNESS_AI_SERVICE_NAME: z.string().min(1),
+  HARNESS_AI_URL: z.url(),
   HARNESS_STUDIO_DIRECT_URL: z.url(),
   HARNESS_STUDIO_HOST: z.string().min(1),
   HARNESS_STUDIO_PORT: portSchema,
@@ -74,6 +81,8 @@ export function createHarnessRuntimeEnvRecord(options: {
   const { resources } = options
 
   return {
+    AGENT_RUNTIME_SERVICE_TOKEN: resources.agentRuntimeServiceToken,
+    AGENT_RUNTIME_URL: resources.agentRuntimeUrl,
     BETTER_AUTH_SECRET: resources.betterAuthSecret,
     BETTER_AUTH_URL: resources.betterAuthUrl,
     DATABASE_URL: resources.databaseUrl,
@@ -94,6 +103,11 @@ export function createHarnessRuntimeEnvRecord(options: {
     HARNESS_EMAIL_PORT: String(resources.emailPort),
     HARNESS_EMAIL_SERVICE_NAME: resources.emailServiceName,
     HARNESS_EMAIL_URL: resources.emailUrl,
+    HARNESS_AI_DIRECT_URL: resources.aiDirectUrl,
+    HARNESS_AI_HOST: resources.aiHost,
+    HARNESS_AI_PORT: String(resources.aiPort),
+    HARNESS_AI_SERVICE_NAME: resources.aiServiceName,
+    HARNESS_AI_URL: resources.aiUrl,
     HARNESS_STUDIO_DIRECT_URL: resources.studioDirectUrl,
     HARNESS_STUDIO_HOST: resources.studioHost,
     HARNESS_STUDIO_PORT: String(resources.studioPort),

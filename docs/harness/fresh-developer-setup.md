@@ -9,7 +9,7 @@ After setup, a developer should be able to:
 
 - install and build the workspace,
 - derive isolated local resources for this worktree,
-- run the API, web app, React Email preview, and Drizzle Studio,
+- run the API, AI app, web app, React Email preview, and Drizzle Studio,
 - run tests and verification commands,
 - link the deployable apps to Vercel without committing local secrets.
 
@@ -200,15 +200,16 @@ Use direct mode only for fallback diagnostics:
 pnpm dev:direct
 ```
 
-Use production-style local start only when you want built API and web artifacts
-on deterministic direct ports:
+Use production-style local start only when you want built API, AI app, and web
+artifacts on deterministic direct ports:
 
 ```bash
 pnpm start
 ```
 
-`pnpm start` does not start d3k, portless, React Email preview, or Drizzle
-Studio.
+`pnpm start` uses package-level `start:local` scripts with harness-derived
+ports. Package-level `start` scripts are deploy entrypoints and should not
+require harness state.
 
 ## Verification
 

@@ -197,6 +197,27 @@ export function createMemoryAgentsRepository(
           .slice(0, input.limit)
           .map(cloneRecord)
       ),
+    listAgentRunArtifactsEffect: (input) =>
+      Effect.sync(() =>
+        [...artifacts.values()]
+          .filter((record) => matchesRunChildInput(record, input))
+          .sort(sortCreatedAscending)
+          .map(cloneRecord)
+      ),
+    listAgentRunStepsEffect: (input) =>
+      Effect.sync(() =>
+        [...steps.values()]
+          .filter((record) => matchesRunChildInput(record, input))
+          .sort(sortStepsAscending)
+          .map(cloneRecord)
+      ),
+    listAgentRunToolInvocationsEffect: (input) =>
+      Effect.sync(() =>
+        [...toolInvocations.values()]
+          .filter((record) => matchesRunChildInput(record, input))
+          .sort(sortCreatedAscending)
+          .map(cloneRecord)
+      ),
     listApprovalRequests: () => [...approvalRequests.values()].map(cloneRecord),
     listArtifacts: () => [...artifacts.values()].map(cloneRecord),
     listPermissionSnapshots: () => [...permissionSnapshots.values()].map(cloneRecord),
@@ -486,6 +507,13 @@ function matchesRunListInput(record: AgentRunRecord, input: ListAgentRunsRecordI
   return true
 }
 
+function matchesRunChildInput(
+  record: { readonly agentRunId: string; readonly organizationId: string },
+  input: { readonly agentRunId: string; readonly organizationId: string }
+): boolean {
+  return record.agentRunId === input.agentRunId && record.organizationId === input.organizationId
+}
+
 function sortRunsDescending(left: AgentRunRecord, right: AgentRunRecord): number {
   const createdAtDelta = right.createdAt.getTime() - left.createdAt.getTime()
 
@@ -494,6 +522,29 @@ function sortRunsDescending(left: AgentRunRecord, right: AgentRunRecord): number
   }
 
   return right.id.localeCompare(left.id)
+}
+
+function sortCreatedAscending<T extends { readonly createdAt: Date; readonly id: string }>(
+  left: T,
+  right: T
+): number {
+  const createdAtDelta = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDelta !== 0) {
+    return createdAtDelta
+  }
+
+  return left.id.localeCompare(right.id)
+}
+
+function sortStepsAscending(left: AgentRunStepRecord, right: AgentRunStepRecord): number {
+  const sequenceDelta = left.sequence - right.sequence
+
+  if (sequenceDelta !== 0) {
+    return sequenceDelta
+  }
+
+  return left.id.localeCompare(right.id)
 }
 
 function sortPermissionSnapshotsDescending(

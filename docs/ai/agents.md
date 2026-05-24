@@ -267,9 +267,22 @@ model calls, tool execution, chat message commits, storage operations, workflow
 starts, queues, and provider SDK calls should not run inside an agent lifecycle
 transaction.
 
+## Runtime Ownership
+
+The durable run ledger belongs to `packages/agents`; the runtime loop is an
+implementation detail. Runtime hosts must start from an existing `agentRunId`,
+execute bounded work, and report status, steps, tool invocations, approvals,
+artifacts, and terminal state back through this package.
+
+The canonical runtime loop is the AI SDK v7 adapter exposed from
+`@repo/agents/sdk`. Flue, Codex, queue workers, or sandbox providers may host or
+isolate execution, but they should not replace the `agent_run` ledger or create a
+separate product-facing run model. Runtime-native ids can be retained as
+metadata for diagnostics.
+
 ## AI SDK Relationship
 
-The AI SDK v7 `WorkflowAgent` is a useful execution engine for background and
+The AI SDK v7 `WorkflowAgent` is the default execution engine for background and
 workflow-backed agent loops. It should not be the domain model itself.
 
 The template should wrap agent execution so it can record:
@@ -281,6 +294,11 @@ The template should wrap agent execution so it can record:
 - AI generation ids;
 - chat message ids;
 - audit events.
+
+Model-step generation ids must come from `packages/ai`: the runtime creates the
+pending generation before the provider call, records that id on the agent step
+and related tool invocations, then completes or fails the generation after the
+AI SDK step resolves.
 
 For browser chat routes, use the AI SDK UI message stream protocol when an agent
 owns the response. Commit the assistant message to `packages/chat` only after the

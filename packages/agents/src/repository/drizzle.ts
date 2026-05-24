@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import {
@@ -264,6 +264,61 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows
   })
+  const listAgentRunStepsEffect = Effect.fn("agents.repository.listRunSteps")(function* (input: {
+    readonly agentRunId: string
+    readonly organizationId: string
+  }) {
+    const rows = yield* queryEffect("listAgentRunSteps", () =>
+      database
+        .select()
+        .from(agentRunStep)
+        .where(
+          and(
+            eq(agentRunStep.agentRunId, input.agentRunId),
+            eq(agentRunStep.organizationId, input.organizationId)
+          )
+        )
+        .orderBy(asc(agentRunStep.sequence), asc(agentRunStep.id))
+    )
+
+    return rows
+  })
+  const listAgentRunToolInvocationsEffect = Effect.fn("agents.repository.listRunToolInvocations")(
+    function* (input: { readonly agentRunId: string; readonly organizationId: string }) {
+      const rows = yield* queryEffect("listAgentRunToolInvocations", () =>
+        database
+          .select()
+          .from(agentToolInvocation)
+          .where(
+            and(
+              eq(agentToolInvocation.agentRunId, input.agentRunId),
+              eq(agentToolInvocation.organizationId, input.organizationId)
+            )
+          )
+          .orderBy(asc(agentToolInvocation.createdAt), asc(agentToolInvocation.id))
+      )
+
+      return rows
+    }
+  )
+  const listAgentRunArtifactsEffect = Effect.fn("agents.repository.listRunArtifacts")(
+    function* (input: { readonly agentRunId: string; readonly organizationId: string }) {
+      const rows = yield* queryEffect("listAgentRunArtifacts", () =>
+        database
+          .select()
+          .from(agentArtifact)
+          .where(
+            and(
+              eq(agentArtifact.agentRunId, input.agentRunId),
+              eq(agentArtifact.organizationId, input.organizationId)
+            )
+          )
+          .orderBy(asc(agentArtifact.createdAt), asc(agentArtifact.id))
+      )
+
+      return rows
+    }
+  )
   const updateAgentRunStatusEffect = Effect.fn("agents.repository.updateRunStatus")(function* (
     input: UpdateAgentRunStatusRecordInput
   ) {
@@ -486,6 +541,9 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     findChatByIdEffect,
     findChatMessageByIdEffect,
     findChatStreamByIdEffect,
+    listAgentRunArtifactsEffect,
+    listAgentRunStepsEffect,
+    listAgentRunToolInvocationsEffect,
     listAgentRunsEffect,
     updateAgentApprovalRequestStatusEffect,
     updateAgentRunStatusEffect,

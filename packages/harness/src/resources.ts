@@ -2,7 +2,7 @@ import path from "node:path"
 
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
-export const HARNESS_SERVICE_KEYS = ["api", "app", "email", "studio"] as const
+export const HARNESS_SERVICE_KEYS = ["api", "app", "email", "ai", "studio"] as const
 
 export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
 
@@ -26,6 +26,8 @@ export type HarnessServiceResources = {
 export type HarnessServiceResourceMap = Record<HarnessServiceKey, HarnessServiceResources>
 
 export type HarnessResources = {
+  agentRuntimeServiceToken: string
+  agentRuntimeUrl: string
   apiDirectUrl: string
   apiHost: string
   apiPort: number
@@ -46,6 +48,11 @@ export type HarnessResources = {
   emailPort: number
   emailServiceName: string
   emailUrl: string
+  aiDirectUrl: string
+  aiHost: string
+  aiPort: number
+  aiServiceName: string
+  aiUrl: string
   studioDirectUrl: string
   studioHost: string
   studioPort: number
@@ -106,6 +113,7 @@ export function buildHarnessResources(options: {
   api: HarnessServiceConfig
   app: HarnessServiceConfig
   email: HarnessServiceConfig
+  ai: HarnessServiceConfig
   studio: HarnessServiceConfig
   baseDatabaseUrl: string
   databasePrefix: string
@@ -123,6 +131,10 @@ export function buildHarnessResources(options: {
     }),
     email: buildHarnessServiceResources({
       config: options.email,
+      workspaceSlug: options.workspaceSlug,
+    }),
+    ai: buildHarnessServiceResources({
+      config: options.ai,
       workspaceSlug: options.workspaceSlug,
     }),
     studio: buildHarnessServiceResources({
@@ -151,6 +163,11 @@ export function buildHarnessResources(options: {
   const apiUrl = services.api.url
 
   return {
+    agentRuntimeServiceToken: stableHash(
+      `agent-runtime:${options.workspaceSlug}:${databaseName}`,
+      40
+    ),
+    agentRuntimeUrl: services.ai.url,
     apiDirectUrl: services.api.directUrl,
     apiHost: services.api.host,
     apiPort: services.api.port,
@@ -174,6 +191,11 @@ export function buildHarnessResources(options: {
     emailPort: services.email.port,
     emailServiceName: services.email.serviceName,
     emailUrl: services.email.url,
+    aiDirectUrl: services.ai.directUrl,
+    aiHost: services.ai.host,
+    aiPort: services.ai.port,
+    aiServiceName: services.ai.serviceName,
+    aiUrl: services.ai.url,
     studioDirectUrl: services.studio.directUrl,
     studioHost: services.studio.host,
     studioPort: services.studio.port,

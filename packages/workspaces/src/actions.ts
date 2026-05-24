@@ -1,5 +1,6 @@
 import { defineAction, type ActionDefinition } from "@repo/actions"
 
+import { workspaceToolSurfaceIds, workspaceToolSurfaceNames } from "./action-surfaces.js"
 import { workspaceAuditActions } from "./audit/actions.js"
 
 export const workspaceActionManifest = [
@@ -21,7 +22,16 @@ export const workspaceActionManifest = [
     surfaces: [
       { operationId: "getWorkspace", type: "api" },
       { command: "workspaces get", type: "cli" },
+      {
+        id: workspaceToolSurfaceIds.getWorkspace,
+        toolName: workspaceToolSurfaceNames.getWorkspace,
+        type: "tool",
+      },
     ],
+    tool: {
+      id: workspaceToolSurfaceIds.getWorkspace,
+      toolName: workspaceToolSurfaceNames.getWorkspace,
+    },
   }),
   defineAction({
     auditExpectations: [{ action: workspaceAuditActions.created, outcomes: ["success"] }],

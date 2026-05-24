@@ -235,6 +235,8 @@ const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: Harnes
       `App direct URL: ${result.workspace.appDirectUrl}`,
       `Email URL: ${result.workspace.emailUrl}`,
       `Email direct URL: ${result.workspace.emailDirectUrl}`,
+      `AI URL: ${result.workspace.aiUrl}`,
+      `AI direct URL: ${result.workspace.aiDirectUrl}`,
       `Studio URL: ${result.workspace.studioUrl}`,
       `Studio direct URL: ${result.workspace.studioDirectUrl}`,
       `Database: ${result.workspace.databaseName}`,

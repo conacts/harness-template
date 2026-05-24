@@ -1,6 +1,7 @@
 import { createAgentApprovalOperations } from "./approvals.js"
 import { createAgentArtifactOperations } from "./artifacts.js"
 import { createAgentsServiceDependencies, createCheckHealthEffect } from "./dependencies.js"
+import { createAgentRunEventOperations } from "./events.js"
 import { createAgentProfileOperations } from "./profiles.js"
 import { createAgentRunOperations } from "./runs.js"
 import { createAgentStepOperations } from "./steps.js"
@@ -14,6 +15,7 @@ export function createAgentsService(options: CreateAgentsServiceOptions = {}): A
   return {
     ...createAgentApprovalOperations(dependencies),
     ...createAgentArtifactOperations(dependencies),
+    ...createAgentRunEventOperations(dependencies),
     ...createAgentProfileOperations(dependencies),
     ...createAgentRunOperations(dependencies),
     ...createAgentStepOperations(dependencies),

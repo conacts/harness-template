@@ -4,6 +4,7 @@ import { agentWorkflowSurfaceIdCatalog } from "../../packages/agents/src/action-
 import { normalizeActionCoverageCatalog } from "../../packages/actions/src/catalog.js"
 import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.js"
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
+import { workspaceToolDescriptors } from "../../packages/workspaces/src/tools/index.js"
 
 const repositoryCliCommands = [
   "workspaces create",
@@ -41,7 +42,7 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
       operationIds: collectOpenApiOperationIdsByTag(openApiDocument, tag),
       owner,
     })),
-    tools: exportToolDescriptors.map((tool) => ({
+    tools: [...exportToolDescriptors, ...workspaceToolDescriptors].map((tool) => ({
       id: tool.id,
       toolName: tool.toolName,
     })),

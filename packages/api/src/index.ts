@@ -7,7 +7,11 @@ export {
 } from "./middleware/request-logging.js"
 export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "./schemas.js"
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
-export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
+export {
+  createAgentRunDispatchClient,
+  createAgentsApiService,
+  createAgentRoutes,
+} from "./modules/agents/index.js"
 export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
@@ -36,6 +40,9 @@ export type {
 export type {
   AgentsApiService,
   AgentsApiServiceEffect,
+  AgentRunDispatcher,
+  AgentRunDispatchInput,
+  CreateAgentRunDispatchClientOptions,
   CreateAgentProfileRequest,
   StartAgentRunRequest,
 } from "./modules/agents/index.js"

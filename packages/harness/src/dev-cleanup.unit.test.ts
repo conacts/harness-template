@@ -11,12 +11,13 @@ describe("findPortlessDevProcesses", () => {
         " 11 node /repo/node_modules/portless/dist/cli.js api.agent -- pnpm dev",
         " 12 node /repo/node_modules/portless/dist/cli.js web.agent -- pnpm dev",
         " 13 node /repo/node_modules/portless/dist/cli.js email.agent -- pnpm dev",
-        " 14 node /repo/node_modules/portless/dist/cli.js proxy start --foreground",
-        " 15 node /other/node_modules/portless/dist/cli.js api.agent -- pnpm dev",
-        " 16 node /repo/node_modules/next/dist/bin/next dev",
+        " 14 node /repo/node_modules/portless/dist/cli.js ai.agent -- pnpm dev",
+        " 15 node /repo/node_modules/portless/dist/cli.js proxy start --foreground",
+        " 16 node /other/node_modules/portless/dist/cli.js api.agent -- pnpm dev",
+        " 17 node /repo/node_modules/next/dist/bin/next dev",
       ].join("\n"),
       repoRoot: "/repo",
-      serviceNames: ["api.agent", "web.agent", "email.agent", "studio.agent"],
+      serviceNames: ["api.agent", "web.agent", "email.agent", "ai.agent", "studio.agent"],
     })
 
     expect(matches).toEqual([
@@ -31,6 +32,10 @@ describe("findPortlessDevProcesses", () => {
       {
         command: "node /repo/node_modules/portless/dist/cli.js email.agent -- pnpm dev",
         pid: 13,
+      },
+      {
+        command: "node /repo/node_modules/portless/dist/cli.js ai.agent -- pnpm dev",
+        pid: 14,
       },
     ])
   })

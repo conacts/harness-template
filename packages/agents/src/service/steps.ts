@@ -7,6 +7,7 @@ import {
   assertApprovalBelongsToRunEffect,
   assertToolInvocationBelongsToRunEffect,
   getNonTerminalRunRecordEffect,
+  getRunRecordEffect,
 } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import { normalizeStepTimestampsEffect } from "./status.js"
@@ -15,7 +16,10 @@ import type { AgentsService, RecordAgentStepInput } from "./types.js"
 
 export function createAgentStepOperations(
   dependencies: AgentsServiceDependencies
-): Pick<AgentsService, "getNextAgentRunStepSequenceEffect" | "recordAgentStepEffect"> {
+): Pick<
+  AgentsService,
+  "getNextAgentRunStepSequenceEffect" | "listAgentRunStepsEffect" | "recordAgentStepEffect"
+> {
   const getNextAgentRunStepSequenceEffect = Effect.fn("agents.service.getNextRunStepSequence")(
     function* (context: AgentOrganizationContext, input: { readonly agentRunId: string }) {
       yield* assertContextEffect(context)
@@ -35,6 +39,21 @@ export function createAgentStepOperations(
       return (maxSequence ?? -1) + 1
     }
   )
+
+  const listAgentRunStepsEffect = Effect.fn("agents.service.listRunSteps")(function* (
+    context: AgentOrganizationContext,
+    input: { readonly agentRunId: string }
+  ) {
+    yield* assertContextEffect(context)
+
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const run = yield* getRunRecordEffect(repository, context, input.agentRunId)
+
+    return yield* repository.listAgentRunStepsEffect({
+      agentRunId: run.id,
+      organizationId: run.organizationId,
+    })
+  })
 
   const recordAgentStepEffect = Effect.fn("agents.service.recordStep")(function* (
     context: AgentOrganizationContext,
@@ -112,6 +131,7 @@ export function createAgentStepOperations(
 
   return {
     getNextAgentRunStepSequenceEffect,
+    listAgentRunStepsEffect,
     recordAgentStepEffect,
   }
 }

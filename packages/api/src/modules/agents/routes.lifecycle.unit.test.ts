@@ -13,10 +13,15 @@ import { errorHandler } from "../../middleware/error-handler.js"
 import { createAgentRoutes } from "./routes.js"
 import {
   agentApprovalRequestResponseSchema,
+  agentArtifactListResponseSchema,
+  agentArtifactResponseSchema,
   agentProfileResponseSchema,
+  agentRunEventListResponseSchema,
   agentRunListResponseSchema,
   agentRunResponseSchema,
+  agentRunStepListResponseSchema,
   agentRunStepResponseSchema,
+  agentToolInvocationListResponseSchema,
   agentToolInvocationResponseSchema,
   startAgentRunResponseSchema,
 } from "./schemas.js"
@@ -130,8 +135,36 @@ describe("agent API lifecycle", () => {
         201
       )
     )
+    const artifact = agentArtifactResponseSchema.parse(
+      await postJson(
+        app,
+        `/runs/${started.run.id}/artifacts`,
+        {
+          artifactType: "weather_report",
+          label: "Weather report",
+          metadataJson: {
+            toolInvocationId: completedTool.id,
+          },
+          resourceId: "weather_report_1",
+          resourceType: "weather_report",
+        },
+        201
+      )
+    )
     const completedRun = agentRunResponseSchema.parse(
       await postEmpty(app, `/runs/${started.run.id}/complete`)
+    )
+    const progressEvents = agentRunEventListResponseSchema.parse(
+      await getJson(app, `/runs/${started.run.id}/events`)
+    )
+    const listedSteps = agentRunStepListResponseSchema.parse(
+      await getJson(app, `/runs/${started.run.id}/steps`)
+    )
+    const listedToolInvocations = agentToolInvocationListResponseSchema.parse(
+      await getJson(app, `/runs/${started.run.id}/tool-invocations`)
+    )
+    const listedArtifacts = agentArtifactListResponseSchema.parse(
+      await getJson(app, `/runs/${started.run.id}/artifacts`)
     )
     const failedRun = await startRun(app, {
       agentProfileId: profile.id,
@@ -185,7 +218,18 @@ describe("agent API lifecycle", () => {
     expect(completedTool.id).toBe(invokedTool.id)
     expect(completedTool.status).toBe("completed")
     expect(completedTool.outputHash).toMatch(/^sha256:/)
+    expect(artifact.resourceId).toBe("weather_report_1")
     expect(completedRun.status).toBe("completed")
+    expect(progressEvents.events.map((event) => event.kind)).toEqual([
+      "run.started",
+      "step.recorded",
+      "tool_invocation.recorded",
+      "artifact.recorded",
+      "run.completed",
+    ])
+    expect(listedSteps.steps.map((step) => step.id)).toEqual([recordedStep.id])
+    expect(listedToolInvocations.toolInvocations.map((tool) => tool.id)).toEqual([completedTool.id])
+    expect(listedArtifacts.artifacts.map((record) => record.id)).toEqual([artifact.id])
     expect(failed.status).toBe("failed")
     expect(failed.errorCode).toBe("provider_error")
     expect(canceled.status).toBe("canceled")
@@ -199,6 +243,7 @@ describe("agent API lifecycle", () => {
     expect(auditActions).toContain("agent.tool.invoked")
     expect(auditActions).toContain("agent.approval.requested")
     expect(auditActions).toContain("agent.approval.resolved")
+    expect(auditActions).toContain("agent.artifact.recorded")
     expect(auditActions).toContain("agent.run.completed")
     expect(auditActions).toContain("agent.run.failed")
     expect(auditActions).toContain("agent.run.canceled")

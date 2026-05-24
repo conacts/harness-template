@@ -20,6 +20,7 @@ export type {
   CreateAgentRunRecordInput,
   CreateAgentRunStepRecordInput,
   CreateAgentToolInvocationRecordInput,
+  ListAgentRunChildRecordsInput,
   ListAgentRunsRecordInput,
   UpdateAgentApprovalRequestStatusRecordInput,
   UpdateAgentRunStatusRecordInput,

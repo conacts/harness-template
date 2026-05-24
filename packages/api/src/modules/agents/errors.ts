@@ -15,4 +15,31 @@ export class AgentsOrganizationRequiredError extends Schema.TaggedErrorClass<Age
   }
 }
 
-export type AgentsApiServiceError = AgentsOrganizationRequiredError | AgentsServiceError
+export class AgentRuntimeDispatchError extends Schema.TaggedErrorClass<AgentRuntimeDispatchError>()(
+  "AgentRuntimeDispatchError",
+  {
+    agentRunId: Schema.String,
+    cause: Schema.Unknown,
+    message: Schema.String,
+    status: Schema.NullOr(Schema.Number),
+  }
+) {
+  constructor(args: {
+    readonly agentRunId: string
+    readonly cause?: unknown
+    readonly message?: string
+    readonly status?: number | null
+  }) {
+    super({
+      agentRunId: args.agentRunId,
+      cause: args.cause,
+      message: args.message ?? `Failed to dispatch agent run ${args.agentRunId}.`,
+      status: args.status ?? null,
+    })
+  }
+}
+
+export type AgentsApiServiceError =
+  | AgentRuntimeDispatchError
+  | AgentsOrganizationRequiredError
+  | AgentsServiceError

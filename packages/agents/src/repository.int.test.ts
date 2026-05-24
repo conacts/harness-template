@@ -317,6 +317,30 @@ describe("Drizzle agents repository", () => {
         status: "completed",
       })
     )
+    const visibleSteps = await Effect.runPromise(
+      repository.listAgentRunStepsEffect({
+        agentRunId: run.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const visibleToolInvocations = await Effect.runPromise(
+      repository.listAgentRunToolInvocationsEffect({
+        agentRunId: run.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const visibleArtifacts = await Effect.runPromise(
+      repository.listAgentRunArtifactsEffect({
+        agentRunId: run.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const hiddenSteps = await Effect.runPromise(
+      repository.listAgentRunStepsEffect({
+        agentRunId: run.id,
+        organizationId: otherOrganization.id,
+      })
+    )
     const fetchedPermissionSnapshot = await Effect.runPromise(
       repository.findAgentPermissionSnapshotByRunIdEffect({
         agentRunId: run.id,
@@ -372,6 +396,10 @@ describe("Drizzle agents repository", () => {
     expect(wrongOrganizationRun).toBeNull()
     expect(visibleRuns.map((record) => record.id)).toEqual([run.id])
     expect(completedRuns.map((record) => record.id)).toEqual([run.id])
+    expect(visibleSteps.map((record) => record.id)).toEqual([step.id])
+    expect(visibleToolInvocations.map((record) => record.id)).toEqual([toolInvocation.id])
+    expect(visibleArtifacts.map((record) => record.id)).toEqual([artifact.id])
+    expect(hiddenSteps).toEqual([])
     expect(fetchedPermissionSnapshot?.id).toBe(permissionSnapshot.id)
     expect(fetchedTool?.id).toBe(toolInvocation.id)
     expect(fetchedToolByCallId?.id).toBe(toolInvocation.id)

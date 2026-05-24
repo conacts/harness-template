@@ -59,6 +59,14 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        "HARNESS_AI_URL=https://ai.agent-one.localhost"
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        "AGENT_RUNTIME_URL=https://ai.agent-one.localhost"
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
         "HARNESS_STUDIO_URL=https://studio.agent-one.localhost"
       )
       assert.include(

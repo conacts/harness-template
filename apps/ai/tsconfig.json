@@ -1,0 +1,15 @@
+{
+  "extends": "@repo/typescript-config/base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": [
+    "flue.config.ts",
+    "vitest.config.ts",
+    "vitest.int.config.ts",
+    "vitest.unit.config.ts",
+    ".flue/**/*.ts"
+  ],
+  "exclude": ["dist", "node_modules"]
+}

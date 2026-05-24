@@ -129,6 +129,7 @@
           "AGENT_ORGANIZATION_REQUIRED",
           "AGENT_REPOSITORY_FAILED",
           "AGENT_RESOURCE_NOT_FOUND",
+          "AGENT_RUNTIME_DISPATCH_FAILED",
           "AGENT_SCOPE_MISMATCH",
           "AGENT_TOOL_APPROVAL_REQUIRED",
           "AGENT_TOOL_PERMISSION_DENIED",
@@ -2396,39 +2397,132 @@
         },
         "required": ["runs", "total"]
       },
-      "FailAgentRunRequest": {
+      "AgentRunEventListResponse": {
         "type": "object",
         "properties": {
-          "errorCode": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": "provider_error"
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunEvent"
+            }
           },
-          "errorMessage": {
-            "type": "string",
-            "minLength": 1,
-            "example": "Provider failed."
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
           }
         },
-        "required": ["errorMessage"]
+        "required": ["events", "total"]
       },
-      "CancelAgentRunRequest": {
+      "AgentRunEvent": {
         "type": "object",
         "properties": {
-          "errorCode": {
+          "agentRunId": {
             "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": "user_canceled"
+            "example": "agent_run_123"
           },
-          "errorMessage": {
+          "id": {
+            "type": "string",
+            "example": "agent_step_123:recorded"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "run.started",
+              "run.completed",
+              "run.failed",
+              "run.canceled",
+              "step.recorded",
+              "tool_invocation.recorded",
+              "artifact.recorded"
+            ],
+            "example": "step.recorded"
+          },
+          "metadataJson": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "runtime": "apps/ai"
+            }
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "resourceId": {
+            "type": "string",
+            "example": "agent_step_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "example": "agent_run_step"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "status": {
             "type": "string",
             "nullable": true,
-            "minLength": 1,
-            "example": "User canceled run."
+            "example": "completed"
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "example": "Fake execution completed."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "fake execution completed"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
           }
-        }
+        },
+        "required": [
+          "agentRunId",
+          "id",
+          "kind",
+          "metadataJson",
+          "occurredAt",
+          "organizationId",
+          "resourceId",
+          "resourceType",
+          "sequence",
+          "status",
+          "summary",
+          "title",
+          "workspaceId"
+        ]
+      },
+      "AgentRunStepListResponse": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunStep"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["steps", "total"]
       },
       "AgentRunStep": {
         "type": "object",
@@ -2563,103 +2657,22 @@
           "workspaceId"
         ]
       },
-      "RecordAgentStepRequest": {
+      "AgentToolInvocationListResponse": {
         "type": "object",
         "properties": {
-          "aiGenerationId": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": "aigen_123"
-          },
-          "approvalRequestId": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": null
-          },
-          "completedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time",
-            "example": null
-          },
-          "errorCode": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": null
-          },
-          "errorMessage": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": null
-          },
-          "failedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time",
-            "example": null
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "model_call",
-              "tool_call",
-              "tool_result",
-              "approval",
-              "artifact",
-              "message",
-              "system"
-            ],
-            "example": "tool_call"
-          },
-          "metadataJson": {
-            "type": "object",
-            "nullable": true,
-            "additionalProperties": {
-              "nullable": true
-            },
-            "example": {
-              "provider": "fake"
+          "toolInvocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentToolInvocation"
             }
           },
-          "sequence": {
+          "total": {
             "type": "integer",
             "minimum": 0,
             "example": 1
-          },
-          "startedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time",
-            "example": "2026-05-21T00:00:00.000Z"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "running", "completed", "failed", "skipped"],
-            "example": "completed"
-          },
-          "summary": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": "Fetched document chunks."
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "example": "Fetch evidence"
-          },
-          "toolInvocationId": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "example": "agent_tool_123"
           }
         },
-        "required": ["kind", "sequence", "status", "title"]
+        "required": ["toolInvocations", "total"]
       },
       "AgentToolInvocation": {
         "type": "object",
@@ -2821,6 +2834,239 @@
           "workspaceId"
         ]
       },
+      "AgentArtifactListResponse": {
+        "type": "object",
+        "properties": {
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentArtifact"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["artifacts", "total"]
+      },
+      "AgentArtifact": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": "string",
+            "example": "agent_run_123"
+          },
+          "artifactType": {
+            "type": "string",
+            "example": "document_summary"
+          },
+          "chatMessageId": {
+            "type": "string",
+            "nullable": true,
+            "example": "chatmsg_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "documentId": {
+            "type": "string",
+            "nullable": true,
+            "example": "doc_123"
+          },
+          "id": {
+            "type": "string",
+            "example": "agent_artifact_123"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "Draft answers"
+          },
+          "metadataJson": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "source": "agent"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "resourceId": {
+            "type": "string",
+            "example": "doc_123"
+          },
+          "resourceType": {
+            "type": "string",
+            "example": "document"
+          },
+          "storageObjectId": {
+            "type": "string",
+            "nullable": true,
+            "example": "stobj_123"
+          },
+          "workspaceId": {
+            "type": "string",
+            "nullable": true,
+            "example": "workspace_123"
+          }
+        },
+        "required": [
+          "agentRunId",
+          "artifactType",
+          "chatMessageId",
+          "createdAt",
+          "documentId",
+          "id",
+          "label",
+          "metadataJson",
+          "organizationId",
+          "resourceId",
+          "resourceType",
+          "storageObjectId",
+          "workspaceId"
+        ]
+      },
+      "FailAgentRunRequest": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "provider_error"
+          },
+          "errorMessage": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Provider failed."
+          }
+        },
+        "required": ["errorMessage"]
+      },
+      "CancelAgentRunRequest": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "user_canceled"
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "User canceled run."
+          }
+        }
+      },
+      "RecordAgentStepRequest": {
+        "type": "object",
+        "properties": {
+          "aiGenerationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "aigen_123"
+          },
+          "approvalRequestId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": null
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": null
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": null
+          },
+          "failedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "model_call",
+              "tool_call",
+              "tool_result",
+              "approval",
+              "artifact",
+              "message",
+              "system"
+            ],
+            "example": "tool_call"
+          },
+          "metadataJson": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "provider": "fake"
+            }
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-21T00:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "completed", "failed", "skipped"],
+            "example": "completed"
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "Fetched document chunks."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Fetch evidence"
+          },
+          "toolInvocationId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "agent_tool_123"
+          }
+        },
+        "required": ["kind", "sequence", "status", "title"]
+      },
       "RecordAgentToolInvocationRequest": {
         "type": "object",
         "properties": {
@@ -2949,90 +3195,6 @@
           }
         },
         "required": ["toolId"]
-      },
-      "AgentArtifact": {
-        "type": "object",
-        "properties": {
-          "agentRunId": {
-            "type": "string",
-            "example": "agent_run_123"
-          },
-          "artifactType": {
-            "type": "string",
-            "example": "document_summary"
-          },
-          "chatMessageId": {
-            "type": "string",
-            "nullable": true,
-            "example": "chatmsg_123"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-05-21T00:00:00.000Z"
-          },
-          "documentId": {
-            "type": "string",
-            "nullable": true,
-            "example": "doc_123"
-          },
-          "id": {
-            "type": "string",
-            "example": "agent_artifact_123"
-          },
-          "label": {
-            "type": "string",
-            "nullable": true,
-            "example": "Draft answers"
-          },
-          "metadataJson": {
-            "type": "object",
-            "nullable": true,
-            "additionalProperties": {
-              "nullable": true
-            },
-            "example": {
-              "source": "agent"
-            }
-          },
-          "organizationId": {
-            "type": "string",
-            "example": "org_123"
-          },
-          "resourceId": {
-            "type": "string",
-            "example": "doc_123"
-          },
-          "resourceType": {
-            "type": "string",
-            "example": "document"
-          },
-          "storageObjectId": {
-            "type": "string",
-            "nullable": true,
-            "example": "stobj_123"
-          },
-          "workspaceId": {
-            "type": "string",
-            "nullable": true,
-            "example": "workspace_123"
-          }
-        },
-        "required": [
-          "agentRunId",
-          "artifactType",
-          "chatMessageId",
-          "createdAt",
-          "documentId",
-          "id",
-          "label",
-          "metadataJson",
-          "organizationId",
-          "resourceId",
-          "resourceType",
-          "storageObjectId",
-          "workspaceId"
-        ]
       },
       "RecordAgentArtifactRequest": {
         "type": "object",
@@ -7412,6 +7574,622 @@
         }
       }
     },
+    "/agents/runs/{agentRunId}/events": {
+      "get": {
+        "operationId": "listAgentRunEvents",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List durable progress events for an agent run.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable progress events for the requested agent run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunEventListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/runs/{agentRunId}/steps": {
+      "get": {
+        "operationId": "listAgentRunSteps",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List steps for an agent run.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Steps recorded for the requested agent run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunStepListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordAgentStep",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Record an agent run step.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAgentStepRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The recorded agent run step.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunStep"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested agent transition conflicts with current agent state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/runs/{agentRunId}/tool-invocations": {
+      "get": {
+        "operationId": "listAgentRunToolInvocations",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List tool invocations for an agent run.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tool invocations recorded for the requested agent run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentToolInvocationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordAgentToolInvocation",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Record an agent tool invocation.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAgentToolInvocationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The recorded agent tool invocation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentToolInvocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested agent transition conflicts with current agent state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/runs/{agentRunId}/artifacts": {
+      "get": {
+        "operationId": "listAgentRunArtifacts",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List artifacts for an agent run.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifacts recorded for the requested agent run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentArtifactListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordAgentArtifact",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Record an artifact produced by an agent run.",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "agent_run_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "agentRunId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAgentArtifactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The recorded agent artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentArtifact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access organization-scoped agents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested agent resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested agent transition conflicts with current agent state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The agent operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/runs/{agentRunId}/complete": {
       "post": {
         "operationId": "completeAgentRun",
@@ -7643,324 +8421,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AgentRun"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is invalid.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request is missing a valid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The API key cannot access organization-scoped agents.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The requested agent resource does not exist for the current organization.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The requested agent transition conflicts with current agent state.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The agent operation failed unexpectedly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/agents/runs/{agentRunId}/steps": {
-      "post": {
-        "operationId": "recordAgentStep",
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "summary": "Record an agent run step.",
-        "tags": ["Agents"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "example": "agent_run_123"
-            },
-            "required": true,
-            "in": "path",
-            "name": "agentRunId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordAgentStepRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The recorded agent run step.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentRunStep"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is invalid.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request is missing a valid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The API key cannot access organization-scoped agents.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The requested agent resource does not exist for the current organization.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The requested agent transition conflicts with current agent state.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The agent operation failed unexpectedly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/agents/runs/{agentRunId}/tool-invocations": {
-      "post": {
-        "operationId": "recordAgentToolInvocation",
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "summary": "Record an agent tool invocation.",
-        "tags": ["Agents"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "example": "agent_run_123"
-            },
-            "required": true,
-            "in": "path",
-            "name": "agentRunId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordAgentToolInvocationRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The recorded agent tool invocation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentToolInvocation"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is invalid.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request is missing a valid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The API key cannot access organization-scoped agents.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The requested agent resource does not exist for the current organization.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The requested agent transition conflicts with current agent state.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The agent operation failed unexpectedly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/agents/runs/{agentRunId}/artifacts": {
-      "post": {
-        "operationId": "recordAgentArtifact",
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "summary": "Record an artifact produced by an agent run.",
-        "tags": ["Agents"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "example": "agent_run_123"
-            },
-            "required": true,
-            "in": "path",
-            "name": "agentRunId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordAgentArtifactRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The recorded agent artifact.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentArtifact"
                 }
               }
             }

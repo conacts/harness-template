@@ -143,6 +143,14 @@ it to `completed` or `failed`. Fake mode may use in-memory repositories in
 tests, but the production service path should not perform unrecorded model
 calls.
 
+Runtime hosts that execute model calls outside `generateTextEffect` or
+`generateObjectEffect` must still use `packages/ai` as the ledger boundary. The
+external lifecycle methods create a pending generation before the host calls the
+model, then mark it completed or failed after the host receives the AI SDK
+result or error. `apps/ai` uses that contract for WorkflowAgent steps and stores
+the returned generation id on related `packages/agents` steps and tool
+invocations.
+
 The default DB-backed service path uses a package-local transaction runner for
 generation lifecycle writes:
 
@@ -198,9 +206,12 @@ keys, cookies, or secrets.
 `createAiService` currently exposes:
 
 - `checkHealthEffect`;
+- `completeExternalGenerationEffect`;
+- `failExternalGenerationEffect`;
 - `getRuntimeConfigEffect`;
 - `generateTextEffect`;
-- `generateObjectEffect`.
+- `generateObjectEffect`;
+- `startExternalGenerationEffect`.
 
 `generateTextEffect` and `generateObjectEffect` record an `ai_generations`
 ledger row before calling the provider. They store prompt/output hashes,

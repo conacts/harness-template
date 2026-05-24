@@ -6,6 +6,7 @@ import type {
   AgentApprovalRequestStatus,
   AgentJsonObject,
   AgentOrganizationContext,
+  AgentRunEventKind,
   AgentRunOrigin,
   AgentRunStepKind,
   AgentRunStepStatus,
@@ -66,6 +67,26 @@ export type ListAgentRunsInput = {
   readonly limit?: number
   readonly status?: AgentRunRecord["status"]
   readonly workspaceId?: string | null
+}
+
+export type ListAgentRunChildrenInput = {
+  readonly agentRunId: string
+}
+
+export type AgentRunEventRecord = {
+  readonly agentRunId: string
+  readonly id: string
+  readonly kind: AgentRunEventKind
+  readonly metadataJson?: AgentJsonObject | null
+  readonly occurredAt: Date
+  readonly organizationId: string
+  readonly resourceId: string
+  readonly resourceType: string
+  readonly sequence: number
+  readonly status?: string | null
+  readonly summary?: string | null
+  readonly title?: string | null
+  readonly workspaceId: string | null
 }
 
 export type RecordAgentStepInput = {
@@ -202,6 +223,22 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input?: ListAgentRunsInput
   ) => AgentsServiceEffect<readonly AgentRunRecord[]>
+  readonly listAgentRunArtifactsEffect: (
+    context: AgentOrganizationContext,
+    input: ListAgentRunChildrenInput
+  ) => AgentsServiceEffect<readonly AgentArtifactRecord[]>
+  readonly listAgentRunEventsEffect: (
+    context: AgentOrganizationContext,
+    input: ListAgentRunChildrenInput
+  ) => AgentsServiceEffect<readonly AgentRunEventRecord[]>
+  readonly listAgentRunStepsEffect: (
+    context: AgentOrganizationContext,
+    input: ListAgentRunChildrenInput
+  ) => AgentsServiceEffect<readonly AgentRunStepRecord[]>
+  readonly listAgentRunToolInvocationsEffect: (
+    context: AgentOrganizationContext,
+    input: ListAgentRunChildrenInput
+  ) => AgentsServiceEffect<readonly AgentToolInvocationRecord[]>
   readonly getNextAgentRunStepSequenceEffect: (
     context: AgentOrganizationContext,
     input: { readonly agentRunId: string }

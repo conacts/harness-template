@@ -96,6 +96,7 @@ const HARNESS_SERVICE_COMMAND_MARKERS = [
   ".output/server/index.mjs",
   "drizzle-kit studio",
   "email dev",
+  "flue dev",
   "next dev",
   "nitro dev",
 ]

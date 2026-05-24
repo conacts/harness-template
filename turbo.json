@@ -1,6 +1,10 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": [
+    "AGENT_RUNTIME_SERVICE_TOKEN",
+    "AGENT_RUNTIME_URL",
+    "AI_GATEWAY_DEFAULT_MODEL",
+    "AI_GATEWAY_MODEL_PROFILES",
     "AI_MODE",
     "AI_MODEL_PROFILE",
     "BETTER_AUTH_SECRET",
@@ -8,9 +12,15 @@
     "BLOB_READ_WRITE_TOKEN",
     "CRON_SECRET",
     "DATABASE_URL",
+    "FLUE_DEFAULT_MODEL",
     "HARNESS_API_PORT",
     "HARNESS_API_SERVICE_NAME",
     "HARNESS_API_URL",
+    "HARNESS_AI_DIRECT_URL",
+    "HARNESS_AI_HOST",
+    "HARNESS_AI_PORT",
+    "HARNESS_AI_SERVICE_NAME",
+    "HARNESS_AI_URL",
     "NEXT_PUBLIC_GA_MEASUREMENT_ID",
     "NEXT_PUBLIC_API_URL",
     "NEXT_PUBLIC_POSTHOG_HOST",
@@ -39,8 +49,13 @@
     "LOGGER_LEVEL",
     "LOGGER_SERVICE_NAME",
     "NODE_EXTRA_CA_CERTS",
+    "AI_GATEWAY_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
     "POSTHOG_LOGS_API_KEY",
-    "POSTHOG_LOGS_HOST"
+    "POSTHOG_LOGS_HOST",
+    "VERCEL_OIDC_TOKEN"
   ],
   "ui": "tui",
   "tasks": {
@@ -102,6 +117,10 @@
       "persistent": true
     },
     "start": {
+      "cache": false,
+      "persistent": true
+    },
+    "start:local": {
       "cache": false,
       "persistent": true
     }

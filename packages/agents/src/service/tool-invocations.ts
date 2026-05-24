@@ -13,7 +13,7 @@ import { recordAgentToolInvokedAuditEffect } from "../audit/index.js"
 import { AgentsInputError, AgentsNotFoundError, AgentsStateError } from "../errors.js"
 import type { AgentsRepository, AgentToolInvocationRecord } from "../repository/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
-import { getNonTerminalRunRecordEffect } from "./records.js"
+import { getNonTerminalRunRecordEffect, getRunRecordEffect } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import {
   isTerminalToolInvocationStatus,
@@ -38,7 +38,26 @@ import type {
 
 export function createAgentToolInvocationOperations(
   dependencies: AgentsServiceDependencies
-): Pick<AgentsService, "preflightAgentToolInvocationEffect" | "recordAgentToolInvocationEffect"> {
+): Pick<
+  AgentsService,
+  | "listAgentRunToolInvocationsEffect"
+  | "preflightAgentToolInvocationEffect"
+  | "recordAgentToolInvocationEffect"
+> {
+  const listAgentRunToolInvocationsEffect = Effect.fn("agents.service.listRunToolInvocations")(
+    function* (context: AgentOrganizationContext, input: { readonly agentRunId: string }) {
+      yield* assertContextEffect(context)
+
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const run = yield* getRunRecordEffect(repository, context, input.agentRunId)
+
+      return yield* repository.listAgentRunToolInvocationsEffect({
+        agentRunId: run.id,
+        organizationId: run.organizationId,
+      })
+    }
+  )
+
   const preflightAgentToolInvocationEffect = Effect.fn("agents.service.preflightToolInvocation")(
     function* (context: AgentOrganizationContext, input: PreflightAgentToolInvocationInput) {
       yield* assertContextEffect(context)
@@ -76,6 +95,7 @@ export function createAgentToolInvocationOperations(
   )
 
   return {
+    listAgentRunToolInvocationsEffect,
     preflightAgentToolInvocationEffect,
     recordAgentToolInvocationEffect,
   }

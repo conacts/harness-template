@@ -1,0 +1,43 @@
+{
+  "name": "ai",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
+    "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter ai dev:server'",
+    "dev:server": "sh -c 'exec flue dev --target node --port \"${PORT:-${HARNESS_AI_PORT:-3583}}\"'",
+    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_AI_SERVICE_NAME\" --force --app-port \"$HARNESS_AI_PORT\" -- pnpm --filter ai dev:server'",
+    "build": "pnpm typecheck && flue build --target node",
+    "start": "sh -c 'exec env PORT=\"${PORT:-3583}\" node dist/server.mjs'",
+    "start:local": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"${PORT:-${HARNESS_AI_PORT:-3583}}\" pnpm --filter ai start'",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flue/runtime": "0.7.0",
+    "@repo/agent-runtime-tools": "workspace:*",
+    "@repo/agents": "workspace:*",
+    "@repo/ai": "workspace:*",
+    "@t3-oss/env-core": "^0.13.11",
+    "effect": "4.0.0-beta.69",
+    "hono": "^4.12.21",
+    "valibot": "^1.1.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@flue/cli": "0.7.0",
+    "@repo/audit": "workspace:*",
+    "@repo/workspaces": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^25.9.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

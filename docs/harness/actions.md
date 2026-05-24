@@ -255,7 +255,7 @@ data:
 - journey ids for package-level durable flows;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
 - concrete tool descriptors for stable product-owned tools such as
-  `exports.create_markdown`.
+  `exports.create_markdown` and `workspaces.get`.
 
 Cron, SDK, and harness catalogs should be added only when those surfaces have
 equally stable manifests. Tool catalogs should be derived from concrete

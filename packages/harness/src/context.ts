@@ -129,6 +129,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
             baseDatabaseUrl,
             databasePrefix: config.postgres.databasePrefix,
             email: config.email,
+            ai: config.ai,
             stateDir,
             studio: config.studio,
             workspaceSlug,

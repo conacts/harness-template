@@ -107,6 +107,11 @@ export type ListAgentRunsRecordInput = {
   readonly workspaceId?: string | null
 }
 
+export type ListAgentRunChildRecordsInput = {
+  readonly agentRunId: string
+  readonly organizationId: string
+}
+
 export type UpdateAgentRunStatusRecordInput = {
   readonly agentRunId: string
   readonly organizationId: string
@@ -293,6 +298,15 @@ export type AgentsRepository = {
   readonly listAgentRunsEffect: (
     input: ListAgentRunsRecordInput
   ) => Effect.Effect<AgentRunRecord[], AgentsRepositoryError>
+  readonly listAgentRunArtifactsEffect: (
+    input: ListAgentRunChildRecordsInput
+  ) => Effect.Effect<AgentArtifactRecord[], AgentsRepositoryError>
+  readonly listAgentRunStepsEffect: (
+    input: ListAgentRunChildRecordsInput
+  ) => Effect.Effect<AgentRunStepRecord[], AgentsRepositoryError>
+  readonly listAgentRunToolInvocationsEffect: (
+    input: ListAgentRunChildRecordsInput
+  ) => Effect.Effect<AgentToolInvocationRecord[], AgentsRepositoryError>
   readonly updateAgentApprovalRequestStatusEffect: (
     input: UpdateAgentApprovalRequestStatusRecordInput
   ) => Effect.Effect<AgentApprovalRequestRecord | null, AgentsRepositoryError>
