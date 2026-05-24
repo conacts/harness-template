@@ -8,7 +8,11 @@ import {
   type DocumentSourceSpanRecord,
   type DocumentVersionRecord,
 } from "@repo/documents"
-import { createEvidenceService, type EvidenceClaimRecord } from "@repo/evidence"
+import {
+  createEvidenceService,
+  type EvidenceCitationRecord,
+  type EvidenceClaimRecord,
+} from "@repo/evidence"
 import type { StorageObjectRecord, StorageService } from "@repo/storage"
 
 import { reserveAndUploadTextEffect } from "./storage.js"
@@ -24,6 +28,7 @@ export type MaterializedArtifactWorkflowDocumentEvidence = {
   readonly documentRecord: DocumentRecord
   readonly documentSourceSpan: DocumentSourceSpanRecord
   readonly documentVersion: DocumentVersionRecord
+  readonly evidenceCitation: EvidenceCitationRecord
   readonly parseRun: DocumentParseRunRecord
   readonly sourceStorageObject: StorageObjectRecord
   readonly supportedClaim: EvidenceClaimRecord
@@ -103,7 +108,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     },
     workspaceId: input.workspaceId,
   })
-  yield* evidenceService.attachCitationEffect({
+  const evidenceCitation = yield* evidenceService.attachCitationEffect({
     actor: input.actor,
     context: input.auditContext,
     documentChunkId: documentChunk.id,
@@ -135,6 +140,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     documentRecord,
     documentSourceSpan,
     documentVersion,
+    evidenceCitation,
     parseRun: parseResult.parseRun,
     sourceStorageObject,
     supportedClaim,

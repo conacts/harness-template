@@ -79,6 +79,10 @@ export function assertMaterializedArtifactWorkflow(input: {
       .map((hint) => hint.resourceKey)
       .includes(createExampleResourceKey("organization", input.materialized.organization.id))
   )
+  assertCleanupHintsCoverDurableResources({
+    cleanupHints: input.materialized.resolvedExample.metadata.cleanupHints,
+    resources: input.materialized.resolvedExample.graph.resources,
+  })
   assertIncludesAll(input.auditActions, [
     workspaceAuditActions.created,
     documentAuditActions.created,
@@ -102,6 +106,33 @@ export function assertMaterializedArtifactWorkflow(input: {
     chatAuditActionValues.streamStarted,
     chatAuditActionValues.streamCompleted,
   ])
+}
+
+function assertCleanupHintsCoverDurableResources(input: {
+  readonly cleanupHints: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+  readonly resources: readonly {
+    readonly lifecycle: "created" | "referenced"
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+}): void {
+  const cleanupKeys = new Set(
+    input.cleanupHints.map((hint) => `${hint.resourceType}:${hint.resourceId}`)
+  )
+
+  for (const resource of input.resources) {
+    if (resource.lifecycle === "referenced") {
+      continue
+    }
+
+    assert.ok(
+      cleanupKeys.has(`${resource.resourceType}:${resource.resourceId}`),
+      `expected cleanup hint for ${resource.resourceType}:${resource.resourceId}`
+    )
+  }
 }
 
 function assertIncludesAll(

@@ -177,9 +177,9 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
         document,
         evidence,
         exportArtifact,
-        organizationId,
-        userId: user.id,
-        workspaceId,
+        organization,
+        user,
+        workspace,
       }),
       createdAt: artifactWorkflowExampleDate,
       graph: createArtifactWorkflowGraph({
