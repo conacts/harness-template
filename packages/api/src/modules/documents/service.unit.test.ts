@@ -149,8 +149,9 @@ describe("createDocumentsApiService", () => {
         documentId: document.id,
         values: {
           contentText: "Alpha beta\n\nGamma delta",
+          contentType: "text/markdown",
           organizationId: document.organizationId,
-          originalFilename: "policy.txt",
+          originalFilename: "policy.md",
         },
       })
       const parsed = yield* service.parseUploadedTextVersionEffect(validActor, {
@@ -173,7 +174,7 @@ describe("createDocumentsApiService", () => {
 
       assert.strictEqual(created.storageObject.id, "obj_1")
       assert.strictEqual(created.storageObject.status, "available")
-      assert.strictEqual(created.storageObject.contentType, "text/plain")
+      assert.strictEqual(created.storageObject.contentType, "text/markdown")
       assert.strictEqual(created.version.sourceType, "upload")
       assert.strictEqual(created.version.storageObjectId, created.storageObject.id)
       assert.strictEqual(created.version.byteSize, 23)
@@ -225,8 +226,9 @@ describe("createDocumentsApiService", () => {
         documentId: document.id,
         values: {
           byteSize: 10,
+          contentType: "text/csv",
           organizationId: document.organizationId,
-          originalFilename: "policy.txt",
+          originalFilename: "policy.csv",
         },
       })
       yield* storage.uploadReservedStorageObjectEffect({
@@ -243,6 +245,7 @@ describe("createDocumentsApiService", () => {
       })
 
       assert.strictEqual(finalized.storageObject.status, "available")
+      assert.strictEqual(finalized.storageObject.contentType, "text/csv")
       assert.strictEqual(finalized.version.id, "docver_1")
       assert.strictEqual(finalized.version.sourceType, "upload")
       assert.strictEqual(finalized.version.storageObjectId, reserved.storageObject.id)

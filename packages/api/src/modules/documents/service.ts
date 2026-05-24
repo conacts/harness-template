@@ -5,6 +5,9 @@ import type { ApiActorContext } from "@repo/auth"
 import {
   createDocumentsService,
   createPlainTextDocumentParser,
+  isSupportedUploadedTextContentType,
+  normalizeContentType,
+  plainTextContentType,
   type DocumentChunkRecord,
   type DocumentParserFailure,
   type DocumentParseRunRecord,
@@ -116,8 +119,6 @@ export type CreateDocumentsApiServiceOptions = {
   readonly storage?: StorageService
 }
 
-const textContentType = "text/plain"
-
 export function createDocumentsApiService(
   options: CreateDocumentsApiServiceOptions = {}
 ): DocumentsApiService {
@@ -172,7 +173,7 @@ const createTextVersionEffect = Effect.fn("api.documents.service.createTextVersi
     actor: createAuditActor(actor),
     byteSize: getTextByteSize(input.values.contentText),
     checksumSha256: createTextChecksum(input.values.contentText),
-    contentType: textContentType,
+    contentType: plainTextContentType,
     documentId: input.documentId,
     organizationId: input.values.organizationId,
     originalFilename: input.values.originalFilename,
@@ -196,12 +197,13 @@ const reserveTextUploadEffect = Effect.fn("api.documents.service.reserveTextUplo
     documentId: input.documentId,
     organizationId: input.values.organizationId,
   })
+  const contentType = yield* normalizeUploadedTextContentTypeEffect(input.values.contentType)
 
   const storageObject = yield* storage
     .reserveStorageObjectEffect({
       byteSize: input.values.byteSize,
       checksumSha256: input.values.checksumSha256,
-      contentType: textContentType,
+      contentType,
       originalFilename: input.values.originalFilename,
       owner: createOrganizationStorageOwner(input.values.organizationId),
       purpose: "document",
@@ -238,12 +240,13 @@ const createUploadedTextVersionEffect = Effect.fn(
     organizationId: input.values.organizationId,
   })
 
+  const contentType = yield* normalizeUploadedTextContentTypeEffect(input.values.contentType)
   const checksumSha256 = createTextChecksum(input.values.contentText)
   const reserved = yield* storage
     .reserveStorageObjectEffect({
       byteSize: getTextByteSize(input.values.contentText),
       checksumSha256,
-      contentType: textContentType,
+      contentType,
       originalFilename: input.values.originalFilename,
       owner: createOrganizationStorageOwner(input.values.organizationId),
       purpose: "document",
@@ -317,7 +320,7 @@ const finalizeUploadedTextVersionEffect = Effect.fn(
         })
       )
     )
-  yield* assertTextStorageObjectEffect(storageObject)
+  yield* assertUploadedTextStorageObjectEffect(storageObject)
 
   const version = yield* documents.createUploadDocumentVersionEffect({
     actor: createAuditActor(actor),
@@ -462,19 +465,37 @@ const assertOrganizationAccessEffect = Effect.fn("api.documents.service.assertOr
   }
 )
 
-const assertTextStorageObjectEffect = Effect.fn("api.documents.service.assertTextStorageObject")(
-  function* (storageObject: StorageObjectRecord) {
-    if (!isTextContentType(storageObject.contentType)) {
-      return yield* Effect.fail(
-        new DocumentsInputError({
-          field: "storageObjectId",
-          message:
-            "Finalizing uploaded text document versions requires a text/plain storage object.",
-        })
-      )
-    }
+const assertUploadedTextStorageObjectEffect = Effect.fn(
+  "api.documents.service.assertUploadedTextStorageObject"
+)(function* (storageObject: StorageObjectRecord) {
+  if (!isSupportedUploadedTextContentType(storageObject.contentType)) {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "storageObjectId",
+        message:
+          "Finalizing uploaded text document versions requires a text/plain, Markdown, or CSV storage object.",
+      })
+    )
   }
-)
+})
+
+const normalizeUploadedTextContentTypeEffect = Effect.fn(
+  "api.documents.service.normalizeUploadedTextContentType"
+)(function* (contentType: string | undefined) {
+  const normalized = normalizeContentType(contentType ?? plainTextContentType)
+
+  if (!isSupportedUploadedTextContentType(normalized)) {
+    return yield* Effect.fail(
+      new DocumentsInputError({
+        field: "contentType",
+        message:
+          "Uploaded text document versions support text/plain, Markdown, and CSV content types only.",
+      })
+    )
+  }
+
+  return normalized
+})
 
 function createAuditActor(actor: ApiActorContext): AuditActor {
   return {
@@ -489,12 +510,6 @@ function getTextByteSize(contentText: string): number {
 
 function createTextChecksum(contentText: string): string {
   return createHash("sha256").update(contentText).digest("hex")
-}
-
-function isTextContentType(contentType: string): boolean {
-  const mediaType = contentType.trim().toLowerCase().split(";")[0]?.trim()
-
-  return mediaType === textContentType
 }
 
 function createOrganizationStorageOwner(organizationId: string): StorageObjectOwner {

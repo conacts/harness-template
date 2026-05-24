@@ -9,6 +9,8 @@ import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
 
 import { DocumentsParseResultError } from "./errors.js"
 import { createAiExtractionDocumentParser } from "./parsers/ai-extraction.js"
+import { createCsvDocumentParser } from "./parsers/csv.js"
+import { createMarkdownDocumentParser } from "./parsers/markdown.js"
 import { createPlainTextDocumentParser } from "./parsers/plain-text.js"
 import { validateDocumentParseResultEffect } from "./parser.js"
 import { createDeterministicFakeDocumentParser, documentsTestDate } from "./testing/index.js"
@@ -65,6 +67,83 @@ describe("document parsers", () => {
         result.chunks.map((chunk) => chunk.sourceSpans?.[0]?.startOffset),
         [0, 11, 23]
       )
+    })
+  )
+
+  it.effect("parses Markdown into normalized block chunks", () =>
+    Effect.gen(function* () {
+      const parser = createMarkdownDocumentParser()
+      const sourceText =
+        "# Access Reviews\n\n- Owners review access **quarterly**.\n\nSee [policy](https://example.com)."
+      const result = yield* parser.parseEffect({
+        contentText: sourceText,
+      })
+
+      assert.strictEqual(parser.parserType, "markdown")
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.contentText),
+        ["Access Reviews", "Owners review access quarterly.", "See policy."]
+      )
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.sourceSpans?.[0]),
+        [
+          {
+            endOffset: 16,
+            pageNumber: null,
+            spanKind: "text_offset",
+            startOffset: 0,
+          },
+          {
+            endOffset: 55,
+            pageNumber: null,
+            spanKind: "text_offset",
+            startOffset: 18,
+          },
+          {
+            endOffset: 91,
+            pageNumber: null,
+            spanKind: "text_offset",
+            startOffset: 57,
+          },
+        ]
+      )
+    })
+  )
+
+  it.effect("parses CSV rows into header-labelled chunks", () =>
+    Effect.gen(function* () {
+      const parser = createCsvDocumentParser()
+      const result = yield* parser.parseEffect({
+        contentText:
+          'Control,Owner,Status\n"Access reviews",Security,Quarterly\n"Incidents",Operations,"Tracked, closed"',
+      })
+
+      assert.strictEqual(parser.parserType, "csv")
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.contentText),
+        [
+          "Control: Access reviews; Owner: Security; Status: Quarterly",
+          "Control: Incidents; Owner: Operations; Status: Tracked, closed",
+        ]
+      )
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.sourceSpans?.[0]?.startOffset),
+        [21, 57]
+      )
+    })
+  )
+
+  it.effect("returns typed parser failures for unsupported CSV quoting", () =>
+    Effect.gen(function* () {
+      const parser = createCsvDocumentParser()
+      const error = yield* Effect.flip(
+        parser.parseEffect({
+          contentText: 'Control,Owner\n"Access reviews,Security',
+        })
+      )
+
+      assert.instanceOf(error, DocumentsParseResultError)
+      assert.strictEqual(error.field, "contentText")
     })
   )
 

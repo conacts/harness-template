@@ -81,18 +81,17 @@ organization as the document, requires the object to be `available`, and copies
 content type, byte size, checksum, filename, and storage object id into an
 immutable document version.
 
-The initial uploaded parse path is text-only. Use
+The uploaded parse path is text-family only. Use
 `parseUploadedTextDocumentVersionEffect` to parse an upload-backed version whose
-content type resolves to `text/plain`. The method starts a parse run, reads text
-through the owner-scoped storage service, runs the plain text parser, persists
-chunks and source spans, and marks the run failed if storage read or parser
-execution fails after the run starts.
+content type resolves to `text/plain`, Markdown, or CSV. The method selects the
+parser from the version content type, starts a parse run, reads text through the
+owner-scoped storage service, persists chunks and source spans, and marks the
+run failed if storage read or parser execution fails after the run starts.
 
 Provider read/download helpers should stay provider-owned in
 `packages/storage`, remain scoped by storage object ownership, and return typed
-storage failures instead of leaking provider SDK errors. Do not add PDF, OCR,
-image, CSV, or Markdown upload parsing until a specific parser boundary needs
-it.
+storage failures instead of leaking provider SDK errors. Do not add PDF, OCR, or
+image upload parsing until a specific parser boundary needs it.
 
 Chunks are product state, not raw file storage. It is acceptable for
 `document_chunk.content_text` to store normalized text that downstream AI,
@@ -100,9 +99,9 @@ evidence, and eval packages need to query and cite.
 
 ## Parser Boundary
 
-Parser behavior lives behind a small package-owned interface. The first parser
-is deterministic plain text. CSV, Markdown, OCR, PDF, and AI-backed parsers
-should plug into the same boundary later.
+Parser behavior lives behind a small package-owned interface. The first
+deterministic parsers are plain text, Markdown, and CSV. OCR, PDF, image, and
+AI-backed parsers should plug into the same boundary later.
 
 Parser implementations return structured parse results: chunks, source spans,
 and typed failures. They should not write to the DB directly; the documents
@@ -117,6 +116,22 @@ The plain text parser intentionally uses boring rules:
 - emit `text_offset` source spans with offsets into the normalized parser
   input;
 - validate parse results before they reach durable records.
+
+The Markdown parser intentionally stays conservative:
+
+- normalize CRLF and CR line endings to LF;
+- split blocks on blank lines;
+- remove common block syntax such as headings, block quotes, and list markers;
+- normalize simple inline Markdown links, images, code spans, and emphasis;
+- emit text-offset source spans pointing at the original normalized block.
+
+The CSV parser is also deliberately small:
+
+- parse one physical line per record;
+- use the first non-empty row as headers when more than one row exists;
+- emit one normalized header-labelled chunk per data row;
+- support quoted commas and escaped quotes;
+- fail loudly for unsupported unterminated quoted fields.
 
 The AI extraction parser is the first AI-backed parser seam. It is intentionally
 generic and fake-first:
@@ -164,8 +179,8 @@ Use `createDocumentsService` for document lifecycle behavior:
   completed.
 - `failParseRunEffect`: mark the run failed and record the failure audit event.
 - `listDocumentChunksEffect`: list normalized chunks by version or parse run.
-- `parseUploadedTextDocumentVersionEffect`: parse a storage-backed `text/plain`
-  upload version through the plain text parser.
+- `parseUploadedTextDocumentVersionEffect`: parse a storage-backed `text/plain`,
+  Markdown, or CSV upload version through the matching deterministic parser.
 
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
@@ -264,24 +279,25 @@ workflows:
 - `POST /documents` creates a document shell.
 - `POST /documents/{documentId}/versions/text` creates pasted-text version
   metadata.
-- `POST /documents/{documentId}/versions/uploads/text/reserve` reserves
-  storage metadata for an upload-backed text version.
+- `POST /documents/{documentId}/versions/uploads/text/reserve` reserves storage
+  metadata for an upload-backed text, Markdown, or CSV version.
 - `POST /documents/{documentId}/versions/uploads/text` reserves storage,
-  uploads server-side text bytes, and creates an upload-backed version.
+  uploads server-side text bytes, and creates an upload-backed text-family
+  version.
 - `POST /documents/{documentId}/versions/uploads/text/finalize` creates an
   upload-backed version from an already available storage object.
 - `POST /documents/versions/{documentVersionId}/parse/text` parses the version
   into chunks and source spans.
 - `POST /documents/versions/{documentVersionId}/parse/uploaded-text` reads
-  `text/plain` content through `packages/storage` and parses it into chunks and
-  source spans.
+  `text/plain`, Markdown, or CSV content through `packages/storage` and parses
+  it into chunks and source spans.
 - `GET /documents/versions/{documentVersionId}/chunks` lists parsed chunks.
 
-This path is intentionally text-only. It proves the lifecycle without browser
-upload UX, connectors, OCR, or AI parsing. Because document versions do not
+This path is intentionally text-family-only. It proves the lifecycle without
+browser upload UX, connectors, OCR, or binary parsing. Because document versions do not
 store raw content, the pasted-text parse route requires the source text again
 and verifies it against the version checksum before writing chunks. Uploaded
-text versions read content from the owner-scoped storage service instead.
+text-family versions read content from the owner-scoped storage service instead.
 
 The route sequence is:
 
@@ -312,6 +328,7 @@ POST /documents/versions/{documentVersionId}/parse/text
 POST /documents/versions/{documentVersionId}/parse/uploaded-text
   -> document.parse.started
   -> read storage text
+  -> select plain text, Markdown, or CSV parser from version content type
   -> document.parse.completed
   -> or document.parse.failed when storage/parser execution rejects
 
@@ -383,16 +400,17 @@ The current slice establishes schema, repository boundaries, memory repository
 tests, Drizzle repository tests, and a lifecycle service for document,
 version, parse-run, chunk, and source-span operations.
 
-The parser boundary now includes a plain text parser, deterministic fake parser,
-AI extraction parser seam, chunking rules, source-span shape, and parse result
-validation. The lifecycle service also consumes `packages/audit` as a kernel
-primitive, emits document lifecycle audit events, and runs parse-run start,
-completion, and failure writes through the package-local transaction runner on
-the DB-backed path.
+The parser boundary now includes plain text, Markdown, CSV, deterministic fake,
+and AI extraction parser seams, chunking rules, source-span shape, and parse
+result validation. The lifecycle service also consumes `packages/audit` as a
+kernel primitive, emits document lifecycle audit events, and runs parse-run
+start, completion, and failure writes through the package-local transaction
+runner on the DB-backed path.
 
 The API visibility slice exposes document creation, pasted text versions,
-upload-backed text versions, pasted/uploaded text parsing, and chunk listing
-through organization-scoped API key routes. `packages/journeys` now proves the
-upload-backed text path through the running API and verifies chunks plus audit
-events. The next larger slice should add browser upload UX or connector-backed
-source registration only after the storage and document contracts stay stable.
+upload-backed text-family versions, pasted/uploaded text parsing, and chunk
+listing through organization-scoped API key routes. `packages/journeys` now
+proves upload-backed plain text and Markdown paths through the running API and
+verifies chunks plus audit events. The next larger slice should add browser
+upload UX, connector-backed source registration, or binary parser support only
+after the storage and document contracts stay stable.

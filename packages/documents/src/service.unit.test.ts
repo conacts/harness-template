@@ -377,6 +377,88 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("parses upload-backed Markdown and CSV versions from storage content", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService(
+        [
+          createStorageObjectRecord({
+            contentType: "text/markdown",
+            id: "obj_markdown_1",
+            objectKey: "orgs/org_1/documents/obj_markdown_1/policy.md",
+            organizationId: "org_1",
+            originalFilename: "policy.md",
+            ownerId: "org_1",
+            ownerType: "organization",
+            status: "available",
+          }),
+          createStorageObjectRecord({
+            contentType: "text/csv",
+            id: "obj_csv_1",
+            objectKey: "orgs/org_1/documents/obj_csv_1/controls.csv",
+            organizationId: "org_1",
+            originalFilename: "controls.csv",
+            ownerId: "org_1",
+            ownerType: "organization",
+            status: "available",
+          }),
+        ],
+        {
+          contentByStorageObjectId: new Map([
+            ["obj_markdown_1", "# Access Reviews\n\n- Owners review access **quarterly**."],
+            ["obj_csv_1", "Control,Owner,Status\nAccess reviews,Security,Quarterly"],
+          ]),
+        }
+      )
+      const service = createDocumentsService({
+        createChunkId: createIdSequence(["docchunk_1", "docchunk_2", "docchunk_3"]),
+        createDocumentId: () => "doc_1",
+        createParseRunId: createIdSequence(["docparse_markdown", "docparse_csv"]),
+        createSourceSpanId: createIdSequence(["docspan_1", "docspan_2", "docspan_3"]),
+        createVersionId: createIdSequence(["docver_markdown", "docver_csv"]),
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "upload",
+        title: "Security Policy",
+      })
+      const markdownVersion = yield* service.createUploadDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        storageObjectId: "obj_markdown_1",
+      })
+      const csvVersion = yield* service.createUploadDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        storageObjectId: "obj_csv_1",
+      })
+      const markdownResult = yield* service.parseUploadedTextDocumentVersionEffect({
+        documentVersionId: markdownVersion.id,
+        organizationId: document.organizationId,
+      })
+      const csvResult = yield* service.parseUploadedTextDocumentVersionEffect({
+        documentVersionId: csvVersion.id,
+        organizationId: document.organizationId,
+      })
+
+      assert.strictEqual(markdownResult.parseRun.parserType, "markdown")
+      assert.deepStrictEqual(
+        markdownResult.chunks.map((chunk) => chunk.contentText),
+        ["Access Reviews", "Owners review access quarterly."]
+      )
+      assert.strictEqual(csvResult.parseRun.parserType, "csv")
+      assert.deepStrictEqual(
+        csvResult.chunks.map((chunk) => chunk.contentText),
+        ["Control: Access reviews; Owner: Security; Status: Quarterly"]
+      )
+    })
+  )
+
   it.effect("rejects uploaded parsing for non-text storage-backed versions", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()

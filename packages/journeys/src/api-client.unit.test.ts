@@ -139,24 +139,24 @@ describe("journey Effect API client", () => {
           storageObject: {
             byteSize: 10,
             checksumSha256: null,
-            contentType: "text/plain",
+            contentType: "text/markdown",
             createdAt: "2026-05-21T00:00:00.000Z",
             id: "obj_123",
             objectKey: "orgs/org_123/documents/obj_123/policy.txt",
             organizationId: "org_123",
-            originalFilename: "policy.txt",
+            originalFilename: "policy.md",
             status: "available",
             updatedAt: "2026-05-21T00:00:00.000Z",
           },
           version: {
             byteSize: 10,
             checksumSha256: null,
-            contentType: "text/plain",
+            contentType: "text/markdown",
             createdAt: "2026-05-21T00:00:00.000Z",
             documentId: "doc_123",
             id: "docver_123",
             organizationId: "org_123",
-            originalFilename: "policy.txt",
+            originalFilename: "policy.md",
             sourceType: "upload",
             status: "available",
             storageObjectId: "obj_123",
@@ -175,8 +175,9 @@ describe("journey Effect API client", () => {
       },
       {
         contentText: "Alpha beta",
+        contentType: "text/markdown",
         organizationId: "org_123",
-        originalFilename: "policy.txt",
+        originalFilename: "policy.md",
       }
     )
 
@@ -194,8 +195,9 @@ describe("journey Effect API client", () => {
       expect.objectContaining({
         body: JSON.stringify({
           contentText: "Alpha beta",
+          contentType: "text/markdown",
           organizationId: "org_123",
-          originalFilename: "policy.txt",
+          originalFilename: "policy.md",
         }),
         method: "POST",
       })

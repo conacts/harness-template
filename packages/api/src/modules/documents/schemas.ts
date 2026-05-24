@@ -5,6 +5,7 @@ import {
   documentSourceTypes,
   documentStatuses,
   documentVersionStatuses,
+  uploadedTextContentTypes,
 } from "@repo/documents"
 import { STORAGE_OBJECT_STATUSES } from "@repo/storage"
 
@@ -14,6 +15,11 @@ const nonBlankStringSchema = z
   .refine((value) => value.trim().length > 0, {
     message: "Expected a non-empty string.",
   })
+
+const uploadedTextContentTypeSchema = z.enum(uploadedTextContentTypes).openapi({
+  description: "Text-family content type supported by uploaded document parsing.",
+  example: "text/plain",
+})
 
 export const documentResponseSchema = z
   .object({
@@ -273,6 +279,7 @@ export const reserveTextDocumentUploadRequestSchema = z
     checksumSha256: nonBlankStringSchema.nullable().optional().openapi({
       example: "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1",
     }),
+    contentType: uploadedTextContentTypeSchema.optional(),
     organizationId: nonBlankStringSchema.openapi({
       example: "org_123",
     }),
@@ -287,6 +294,7 @@ export const createUploadedTextDocumentVersionRequestSchema = z
     contentText: nonBlankStringSchema.openapi({
       example: "This is uploaded text content.",
     }),
+    contentType: uploadedTextContentTypeSchema.optional(),
     organizationId: nonBlankStringSchema.openapi({
       example: "org_123",
     }),

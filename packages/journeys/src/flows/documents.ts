@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import type { CreateUploadedTextDocumentVersionRequest } from "../api-client.js"
 import { JourneyAssertionError, type JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
@@ -15,6 +16,7 @@ import {
 import { runJourneyStepEffect } from "./effect.js"
 
 export type CreateUploadedTextDocumentFlowInput = {
+  readonly contentType?: CreateUploadedTextDocumentVersionRequest["contentType"]
   readonly contentText?: string
   readonly originalFilename?: string
   readonly scenario: OrganizationAdminWorkspaceJourney
@@ -38,6 +40,8 @@ export const createUploadedTextDocumentFlow: CreateUploadedTextDocumentFlow = Ef
   "journeys.flows.createUploadedTextDocument"
 )(function* (input: CreateUploadedTextDocumentFlowInput) {
   const { scenario } = input
+  const contentType: NonNullable<CreateUploadedTextDocumentVersionRequest["contentType"]> =
+    input.contentType ?? "text/plain"
   const contentText = input.contentText ?? uploadedTextFixture
   const document = yield* runJourneyStepEffect("create uploaded text document", () =>
     createDocumentStep(scenario.api, {
@@ -50,8 +54,9 @@ export const createUploadedTextDocumentFlow: CreateUploadedTextDocumentFlow = Ef
       documentId: document.id,
       values: {
         contentText,
+        contentType,
         organizationId: scenario.organizationId,
-        originalFilename: input.originalFilename ?? "uploaded-text-journey.txt",
+        originalFilename: input.originalFilename ?? getDefaultUploadedTextFilename(contentType),
       },
     })
   )
@@ -103,4 +108,16 @@ function assertUploadedVersionReferencesStorageEffect(
       label: "uploaded document version",
     })
   )
+}
+
+function getDefaultUploadedTextFilename(contentType: string): string {
+  if (contentType === "text/markdown") {
+    return "uploaded-text-journey.md"
+  }
+
+  if (contentType === "text/csv") {
+    return "uploaded-text-journey.csv"
+  }
+
+  return "uploaded-text-journey.txt"
 }

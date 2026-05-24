@@ -55,4 +55,28 @@ describe("documents API journey", () => {
       ])
     )
   })
+
+  test("uploads Markdown through storage and parses normalized chunks", async ({ scenario }) => {
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* createUploadedTextDocumentFlow({
+          contentText:
+            "# Access Reviews\n\n- Owners review access **quarterly**.\n\nSee [policy](https://example.com).",
+          contentType: "text/markdown",
+          originalFilename: "access-reviews.md",
+          scenario,
+        })
+      })
+    )
+
+    expect(result.upload.storageObject.contentType).toBe("text/markdown")
+    expect(result.upload.version.sourceType).toBe("upload")
+    expect(result.parsed.parseRun.status).toBe("completed")
+    expect(result.parsed.chunks.map((chunk) => chunk.contentText)).toEqual([
+      "Access Reviews",
+      "Owners review access quarterly.",
+      "See policy.",
+    ])
+    expect(result.chunks.total).toBe(3)
+  })
 })

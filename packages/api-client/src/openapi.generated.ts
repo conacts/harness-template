@@ -173,7 +173,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Reserve storage metadata for an uploaded text document version. */
+    /** Reserve storage metadata for an uploaded text, Markdown, or CSV document version. */
     post: operations["reserveTextDocumentUpload"]
     delete?: never
     options?: never
@@ -190,7 +190,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Create a text document version backed by storage content. */
+    /** Create a text, Markdown, or CSV document version backed by storage content. */
     post: operations["createUploadedTextDocumentVersion"]
     delete?: never
     options?: never
@@ -207,7 +207,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Finalize an available uploaded text storage object as a document version. */
+    /** Finalize an available uploaded text, Markdown, or CSV storage object as a document version. */
     post: operations["finalizeUploadedTextDocumentVersion"]
     delete?: never
     options?: never
@@ -241,7 +241,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Parse an upload-backed text document version. */
+    /** Parse an upload-backed text, Markdown, or CSV document version. */
     post: operations["parseUploadedTextDocumentVersion"]
     delete?: never
     options?: never
@@ -1256,6 +1256,19 @@ export interface components {
       byteSize: number
       /** @example ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1 */
       checksumSha256?: string | null
+      /**
+       * @description Text-family content type supported by uploaded document parsing.
+       * @example text/plain
+       * @enum {string}
+       */
+      contentType?:
+        | "text/plain"
+        | "text/markdown"
+        | "text/x-markdown"
+        | "text/md"
+        | "application/markdown"
+        | "text/csv"
+        | "application/csv"
       /** @example org_123 */
       organizationId: string
       /** @example policy.txt */
@@ -1268,6 +1281,19 @@ export interface components {
     CreateUploadedTextDocumentVersionRequest: {
       /** @example This is uploaded text content. */
       contentText: string
+      /**
+       * @description Text-family content type supported by uploaded document parsing.
+       * @example text/plain
+       * @enum {string}
+       */
+      contentType?:
+        | "text/plain"
+        | "text/markdown"
+        | "text/x-markdown"
+        | "text/md"
+        | "application/markdown"
+        | "text/csv"
+        | "application/csv"
       /** @example org_123 */
       organizationId: string
       /** @example policy.txt */
@@ -3741,7 +3767,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The reserved text upload storage object. */
+      /** @description The reserved text-family upload storage object. */
       201: {
         headers: {
           [name: string]: unknown
@@ -3812,7 +3838,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The created upload-backed text document version. */
+      /** @description The created upload-backed text-family document version. */
       201: {
         headers: {
           [name: string]: unknown
@@ -3883,7 +3909,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The finalized upload-backed text document version. */
+      /** @description The finalized upload-backed text-family document version. */
       201: {
         headers: {
           [name: string]: unknown
@@ -4034,7 +4060,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The completed uploaded-text parse run and chunks. */
+      /** @description The completed uploaded text-family parse run and chunks. */
       200: {
         headers: {
           [name: string]: unknown

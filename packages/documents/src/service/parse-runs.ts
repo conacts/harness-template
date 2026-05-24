@@ -11,7 +11,10 @@ import {
   DocumentsParseRunStateError,
   type DocumentsServiceError,
 } from "../errors.js"
-import { createPlainTextDocumentParser, plainTextParserType } from "../parsers/plain-text.js"
+import {
+  createUploadedTextDocumentParserEffect,
+  isSupportedUploadedTextContentType,
+} from "../parsers/uploaded-text.js"
 import type {
   CreateDocumentChunkRecordInput,
   CreateDocumentSourceSpanRecordInput,
@@ -255,11 +258,11 @@ export function createParseRunOperations(
       documentVersionId,
       organizationId,
     })
-    const storageObjectId = yield* getUploadedTextStorageObjectIdEffect(version)
-    const parser = createPlainTextDocumentParser({
+    const parser = yield* createUploadedTextDocumentParserEffect({
+      contentType: version.contentType,
       maxChunkCharacters: input.maxChunkCharacters,
-      parserType: plainTextParserType,
     })
+    const storageObjectId = yield* getUploadedTextStorageObjectIdEffect(version)
     const parseRun = yield* startParseRunEffect({
       actor: input.actor,
       context: input.context,
@@ -328,11 +331,12 @@ const getUploadedTextStorageObjectIdEffect = Effect.fn(
     )
   }
 
-  if (!isPlainTextContentType(version.contentType)) {
+  if (!isSupportedUploadedTextContentType(version.contentType)) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "contentType",
-        message: "Uploaded text parsing currently supports text/plain document versions only.",
+        message:
+          "Uploaded text parsing supports text/plain, Markdown, and CSV document versions only.",
       })
     )
   }
@@ -386,9 +390,3 @@ const requireGuardedParseRunUpdateEffect = Effect.fn(
     })
   )
 })
-
-function isPlainTextContentType(contentType: string): boolean {
-  const mediaType = contentType.trim().toLowerCase().split(";")[0]?.trim()
-
-  return mediaType === "text/plain"
-}

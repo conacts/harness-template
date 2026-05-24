@@ -148,8 +148,9 @@ describe("document routes", () => {
     const reserveResponse = await app.request("/doc_123/versions/uploads/text/reserve", {
       body: JSON.stringify({
         byteSize: 10,
+        contentType: "text/markdown",
         organizationId: "org_123",
-        originalFilename: "policy.txt",
+        originalFilename: "policy.md",
       }),
       headers: {
         [apiKeyHeaderName]: "valid-key",
@@ -160,8 +161,9 @@ describe("document routes", () => {
     const createResponse = await app.request("/doc_123/versions/uploads/text", {
       body: JSON.stringify({
         contentText: "Alpha beta",
+        contentType: "text/markdown",
         organizationId: "org_123",
-        originalFilename: "policy.txt",
+        originalFilename: "policy.md",
       }),
       headers: {
         [apiKeyHeaderName]: "valid-key",
@@ -198,8 +200,9 @@ describe("document routes", () => {
       documentId: "doc_123",
       values: {
         byteSize: 10,
+        contentType: "text/markdown",
         organizationId: "org_123",
-        originalFilename: "policy.txt",
+        originalFilename: "policy.md",
       },
     })
 
@@ -209,8 +212,9 @@ describe("document routes", () => {
       documentId: "doc_123",
       values: {
         contentText: "Alpha beta",
+        contentType: "text/markdown",
         organizationId: "org_123",
-        originalFilename: "policy.txt",
+        originalFilename: "policy.md",
       },
     })
 

@@ -79,7 +79,7 @@ sequenceDiagram
   participant Service as "documents API service"
   participant Storage as "packages/storage"
   participant Docs as "packages/documents"
-  participant Parser as "plain text parser"
+  participant Parser as "selected text parser"
   participant DB as "Postgres"
   participant Audit as "packages/audit"
 
@@ -89,7 +89,7 @@ sequenceDiagram
   Service->>Service: "assert organization access"
   Service->>Docs: "getDocumentEffect"
   Docs->>DB: "select document"
-  Service->>Storage: "reserveStorageObjectEffect(text/plain)"
+  Service->>Storage: "reserveStorageObjectEffect(text/plain | Markdown | CSV)"
   Storage->>DB: "insert pending storage_object"
   Service->>Storage: "uploadReservedStorageObjectEffect(contentText)"
   Storage->>Storage: "write bytes through provider"
@@ -107,6 +107,7 @@ sequenceDiagram
   Docs->>Audit: "record document.parse.started"
   Docs->>Storage: "readStorageObjectTextEffect"
   Storage-->>Docs: "text content"
+  Docs->>Docs: "select parser from version content type"
   Docs->>Parser: "parseEffect(contentText)"
   Docs->>DB: "insert chunks/source spans and complete run"
   Docs->>Audit: "record document.parse.completed"
@@ -119,7 +120,7 @@ sequenceDiagram
 sequenceDiagram
   participant Service as "documents API service"
   participant Docs as "packages/documents"
-  participant Parser as "plain text parser"
+  participant Parser as "selected parser"
   participant DB as "Postgres"
   participant Audit as "packages/audit"
 

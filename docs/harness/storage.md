@@ -41,9 +41,9 @@ The documents API has two source paths:
 
 - pasted text, which stores version metadata and a checksum only, then requires
   the parse request to resubmit matching text;
-- upload-backed text, which reserves a storage object, writes bytes through
-  storage, creates an immutable document version that references the storage
-  object, and parses by reading text back through storage.
+- upload-backed text-family content, which reserves a storage object, writes
+  bytes through storage, creates an immutable document version that references
+  the storage object, and parses by reading text back through storage.
 
 Connector imports, generated files, and large parser artifacts should follow
 the upload-backed model once those flows exist.
@@ -108,8 +108,8 @@ with full audit history.
   documented reason to handle byte deletion elsewhere.
 - `readStorageObjectTextEffect` loads an `available` row by owner scope, reads
   UTF-8 text from the provider by reserved object key, and returns typed storage
-  failures. This helper exists for the initial uploaded `text/plain` document
-  parser path; it is not a generic PDF/OCR/download abstraction.
+  failures. This helper exists for uploaded `text/plain`, Markdown, and CSV
+  document parser paths; it is not a generic PDF/OCR/download abstraction.
 
 Storage lifecycle transitions are intentionally narrow. `pending` can become
 `available`, `failed`, or `deleted`; `available`, `failed`, and `quarantined`
@@ -187,6 +187,6 @@ document upload coverage; document routes should be covered by
 
 The current upload-native proof path is
 `packages/journeys/src/journeys/documents.e2e.test.ts`: create an organization
-and workspace, create a document, write a text artifact through the storage
-path, create an upload-backed version, parse it, verify chunks, and verify
-document audit events.
+and workspace, create a document, write text-family artifacts through the
+storage path, create upload-backed versions, parse them, verify chunks, and
+verify document audit events.

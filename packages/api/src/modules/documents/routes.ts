@@ -141,7 +141,7 @@ const reserveTextUploadRoute = createRoute({
   },
   responses: {
     201: jsonResponse(
-      "The reserved text upload storage object.",
+      "The reserved text-family upload storage object.",
       reserveTextDocumentUploadResponseSchema
     ),
     400: invalidBodyResponse,
@@ -151,7 +151,7 @@ const reserveTextUploadRoute = createRoute({
     500: documentUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Reserve storage metadata for an uploaded text document version.",
+  summary: "Reserve storage metadata for an uploaded text, Markdown, or CSV document version.",
   tags: ["Documents"],
 })
 
@@ -172,7 +172,7 @@ const createUploadedTextVersionRoute = createRoute({
   },
   responses: {
     201: jsonResponse(
-      "The created upload-backed text document version.",
+      "The created upload-backed text-family document version.",
       uploadedTextDocumentVersionResponseSchema
     ),
     400: invalidBodyResponse,
@@ -182,7 +182,7 @@ const createUploadedTextVersionRoute = createRoute({
     500: documentUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Create a text document version backed by storage content.",
+  summary: "Create a text, Markdown, or CSV document version backed by storage content.",
   tags: ["Documents"],
 })
 
@@ -203,7 +203,7 @@ const finalizeUploadedTextVersionRoute = createRoute({
   },
   responses: {
     201: jsonResponse(
-      "The finalized upload-backed text document version.",
+      "The finalized upload-backed text-family document version.",
       uploadedTextDocumentVersionResponseSchema
     ),
     400: invalidBodyResponse,
@@ -213,7 +213,8 @@ const finalizeUploadedTextVersionRoute = createRoute({
     500: documentUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Finalize an available uploaded text storage object as a document version.",
+  summary:
+    "Finalize an available uploaded text, Markdown, or CSV storage object as a document version.",
   tags: ["Documents"],
 })
 
@@ -266,7 +267,7 @@ const parseUploadedTextVersionRoute = createRoute({
   },
   responses: {
     200: jsonResponse(
-      "The completed uploaded-text parse run and chunks.",
+      "The completed uploaded text-family parse run and chunks.",
       parseTextDocumentVersionResponseSchema
     ),
     400: invalidBodyResponse,
@@ -277,7 +278,7 @@ const parseUploadedTextVersionRoute = createRoute({
     500: documentUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Parse an upload-backed text document version.",
+  summary: "Parse an upload-backed text, Markdown, or CSV document version.",
   tags: ["Documents"],
 })
 

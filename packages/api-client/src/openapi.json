@@ -708,6 +708,20 @@
             "minLength": 1,
             "example": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7d140a8f78f1e9ad1901b1a1"
           },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "text/plain",
+              "text/markdown",
+              "text/x-markdown",
+              "text/md",
+              "application/markdown",
+              "text/csv",
+              "application/csv"
+            ],
+            "description": "Text-family content type supported by uploaded document parsing.",
+            "example": "text/plain"
+          },
           "organizationId": {
             "type": "string",
             "minLength": 1,
@@ -741,6 +755,20 @@
             "type": "string",
             "minLength": 1,
             "example": "This is uploaded text content."
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "text/plain",
+              "text/markdown",
+              "text/x-markdown",
+              "text/md",
+              "application/markdown",
+              "text/csv",
+              "application/csv"
+            ],
+            "description": "Text-family content type supported by uploaded document parsing.",
+            "example": "text/plain"
           },
           "organizationId": {
             "type": "string",
@@ -5280,7 +5308,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Reserve storage metadata for an uploaded text document version.",
+        "summary": "Reserve storage metadata for an uploaded text, Markdown, or CSV document version.",
         "tags": ["Documents"],
         "parameters": [
           {
@@ -5306,7 +5334,7 @@
         },
         "responses": {
           "201": {
-            "description": "The reserved text upload storage object.",
+            "description": "The reserved text-family upload storage object.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5376,7 +5404,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Create a text document version backed by storage content.",
+        "summary": "Create a text, Markdown, or CSV document version backed by storage content.",
         "tags": ["Documents"],
         "parameters": [
           {
@@ -5402,7 +5430,7 @@
         },
         "responses": {
           "201": {
-            "description": "The created upload-backed text document version.",
+            "description": "The created upload-backed text-family document version.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5472,7 +5500,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Finalize an available uploaded text storage object as a document version.",
+        "summary": "Finalize an available uploaded text, Markdown, or CSV storage object as a document version.",
         "tags": ["Documents"],
         "parameters": [
           {
@@ -5498,7 +5526,7 @@
         },
         "responses": {
           "201": {
-            "description": "The finalized upload-backed text document version.",
+            "description": "The finalized upload-backed text-family document version.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5674,7 +5702,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Parse an upload-backed text document version.",
+        "summary": "Parse an upload-backed text, Markdown, or CSV document version.",
         "tags": ["Documents"],
         "parameters": [
           {
@@ -5700,7 +5728,7 @@
         },
         "responses": {
           "200": {
-            "description": "The completed uploaded-text parse run and chunks.",
+            "description": "The completed uploaded text-family parse run and chunks.",
             "content": {
               "application/json": {
                 "schema": {

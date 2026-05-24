@@ -74,11 +74,11 @@ chunks, and source spans.
 
 Current reference: `packages/documents` now owns the durable document service,
 repository boundary, parser boundary, memory test helpers, audit integration,
-plain text parser, and generic AI extraction parser seam.
+deterministic text-family parsers, and generic AI extraction parser seam.
 `packages/api/src/modules/documents` exposes the first agent-visible HTTP paths
 for creating pasted-text documents, creating text versions, creating
-upload-backed text versions through storage, parsing pasted or uploaded text,
-and listing chunks.
+upload-backed text, Markdown, and CSV versions through storage, parsing pasted
+or uploaded text-family content, and listing chunks.
 
 Implemented baseline:
 
@@ -86,23 +86,24 @@ Implemented baseline:
 - Effect-backed documents service and Drizzle repository;
 - deterministic memory repository and fake parser for tests;
 - parser interface and parse-result validation;
-- deterministic plain text parser;
+- deterministic plain text, Markdown, and CSV parsers;
 - fake-first AI extraction parser that records `ai_generations` through
   `packages/ai`;
 - audit events for document creation, version creation, parse start, parse
   completion, and parse failure;
-- organization-scoped API visibility for pasted-text and upload-backed text
-  lifecycles;
+- organization-scoped API visibility for pasted-text and upload-backed
+  text-family lifecycles;
 - action declarations for upload-native document capabilities;
-- a cross-package journey proving organization/workspace setup, document
-  creation, storage-backed text upload, upload-backed version creation,
-  uploaded-text parsing, chunk verification, and document audit events.
+- cross-package journeys proving organization/workspace setup, document
+  creation, storage-backed plain text and Markdown upload, upload-backed version
+  creation, uploaded-text parsing, chunk verification, and document audit
+  events.
 
 Still future work:
 
 - browser upload UX on top of the reserve/finalize API path;
 - connector-backed source registration;
-- CSV, Markdown, PDF, and real OCR parsers;
+- PDF, image, and real OCR parsers;
 - parser artifact storage for large intermediate outputs;
 - CLI or SDK exposure for upload-backed document flows if product workflows need
   them.
