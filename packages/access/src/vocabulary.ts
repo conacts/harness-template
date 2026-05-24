@@ -6,6 +6,10 @@ export const accessActorTypes = ["user", "api_key", "agent", "workflow", "system
 
 export type AccessActorType = (typeof accessActorTypes)[number]
 
+export const accessTrustedActorTypes = ["workflow", "system"] as const
+
+export type AccessTrustedActorType = (typeof accessTrustedActorTypes)[number]
+
 export const accessDenialReasonCodes = [
   "action_metadata_missing",
   "action_not_found",
@@ -160,6 +164,10 @@ export type CreateAccessDeniedDecisionInput = {
 
 export function isAccessActorType(value: string): value is AccessActorType {
   return accessActorTypes.includes(value as AccessActorType)
+}
+
+export function isAccessTrustedActorType(value: string): value is AccessTrustedActorType {
+  return accessTrustedActorTypes.includes(value as AccessTrustedActorType)
 }
 
 export function isAccessDenialReasonCode(value: string): value is AccessDenialReasonCode {

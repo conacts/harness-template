@@ -74,6 +74,21 @@ HAR-13 integrates `@repo/actions` through an injected registry adapter:
 - the adapter reads capability metadata only and never executes actions;
 - do not import the root `actions.manifest.ts` file into this package.
 
+HAR-14 adds explicit actor policy paths:
+
+- users authorize through organization membership permission facts;
+- API keys authorize through organization/config/environment binding, optional
+  workspace scope, and declared key permissions;
+- agents authorize through run permission snapshots, allowed action ids, and
+  delegated permissions;
+- workflow and system actors authorize only when action metadata explicitly
+  marks their actor type as trusted;
+- trusted actor metadata is intentionally limited to `workflow` and `system`,
+  so users, API keys, and agents cannot bypass permission checks through a
+  trusted actor flag;
+- access actors stay separate from `AuditActor` because audit identity is too
+  lossy for authorization decisions.
+
 ## Vocabulary Rules
 
 Keep the vocabulary small and explicit. Do not introduce a broad policy DSL

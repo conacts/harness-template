@@ -4,6 +4,7 @@ import { AccessDeniedError } from "./errors.js"
 import type { AccessActionMetadataRecord, AccessPermissionGrant, AccessReaders } from "./readers.js"
 import { accessReadersEffect } from "./readers.js"
 import {
+  type AgentAccessActor,
   type AccessDecision,
   type AccessDeniedDecision,
   type AccessDenialReasonCode,
@@ -11,10 +12,16 @@ import {
   type AccessPermissionRequirementInput,
   type AccessRequest,
   type AccessRequestInput,
+  type AccessTrustedActorType,
+  type ApiKeyAccessActor,
   createAccessAllowedDecision,
   createAccessDeniedDecision,
   createAccessPermissionKey,
+  isAccessTrustedActorType,
   normalizeAccessRequestEffect,
+  type SystemAccessActor,
+  type UserAccessActor,
+  type WorkflowAccessActor,
 } from "./vocabulary.js"
 
 export type AuthorizeAccessInput = AccessRequestInput
@@ -117,114 +124,164 @@ const authorizeActorPermissionsEffect = Effect.fn("access.service.authorizeActor
     requirements: readonly AccessPermissionRequirement[]
   ) {
     switch (request.actor.type) {
-      case "agent": {
-        const snapshot = yield* readers.agentPermissionSnapshots.findAgentPermissionSnapshotEffect({
-          agentRunId: request.actor.agentRunId,
-          organizationId: request.organizationId,
-        })
-
-        if (!snapshot) {
-          return deny(
-            request,
-            "agent_permission_denied",
-            "Agent run permission snapshot is missing."
-          )
-        }
-
-        if (
-          snapshot.workspaceId !== null &&
-          request.workspaceId !== null &&
-          snapshot.workspaceId !== request.workspaceId
-        ) {
-          return deny(
-            request,
-            "workspace_out_of_scope",
-            "Actor is outside the requested workspace."
-          )
-        }
-
-        if (action && !snapshot.allowedActionIds.includes(action.id)) {
-          return deny(
-            request,
-            "agent_action_denied",
-            "Agent run is not allowed to invoke this action."
-          )
-        }
-
-        return authorizePermissionGrants({
-          deniedReasonCode: "agent_permission_denied",
-          deniedSummaryPrefix: "Agent run is missing required delegated permission",
-          grants: snapshot.permissions,
+      case "agent":
+        return yield* authorizeAgentActorPolicyEffect(
+          readers,
+          request.actor,
           request,
-          requirements,
-        })
-      }
-      case "api_key": {
-        const scope = yield* readers.apiKeyScopes.getApiKeyScopeEffect({
-          apiKeyId: request.actor.apiKeyId,
-          organizationId: request.organizationId,
-        })
-
-        if (!scope || scope.organizationId !== request.organizationId) {
-          return deny(
-            request,
-            "api_key_scope_denied",
-            "API key is not scoped to the requested organization."
-          )
-        }
-
-        if (request.actor.configId && scope.configId && request.actor.configId !== scope.configId) {
-          return deny(request, "api_key_scope_denied", "API key scope does not match the actor.")
-        }
-
-        if (
-          request.actor.environment &&
-          scope.environment &&
-          request.actor.environment !== scope.environment
-        ) {
-          return deny(
-            request,
-            "api_key_scope_denied",
-            "API key environment does not match the actor."
-          )
-        }
-
-        return authorizePermissionGrants({
-          deniedReasonCode: "api_key_scope_denied",
-          deniedSummaryPrefix: "API key is missing required permission",
-          grants: scope.permissions,
-          request,
-          requirements,
-        })
-      }
-      case "user": {
-        const membership = yield* readers.memberships.findMembershipEffect({
-          organizationId: request.organizationId,
-          userId: request.actor.userId,
-        })
-
-        if (!membership) {
-          return deny(request, "membership_missing", "Actor is not a member of this organization.")
-        }
-
-        return authorizePermissionGrants({
-          deniedReasonCode: "permission_missing",
-          deniedSummaryPrefix: "Actor is missing required permission",
-          grants: membership.permissions,
-          request,
-          requirements,
-        })
-      }
-      case "system":
-      case "workflow":
-        return deny(
-          request,
-          "trusted_actor_required",
-          "Action requires an explicitly trusted actor."
+          action,
+          requirements
         )
+      case "api_key":
+        return yield* authorizeApiKeyActorPolicyEffect(
+          readers,
+          request.actor,
+          request,
+          requirements
+        )
+      case "system":
+        return authorizeTrustedActorPolicy(request.actor, request)
+      case "user":
+        return yield* authorizeUserActorPolicyEffect(readers, request.actor, request, requirements)
+      case "workflow":
+        return authorizeTrustedActorPolicy(request.actor, request)
     }
   }
 )
+
+const authorizeUserActorPolicyEffect = Effect.fn("access.service.authorizeUserActorPolicy")(
+  function* (
+    readers: AccessReaders,
+    actor: UserAccessActor,
+    request: AccessRequest,
+    requirements: readonly AccessPermissionRequirement[]
+  ) {
+    const membership = yield* readers.memberships.findMembershipEffect({
+      organizationId: request.organizationId,
+      userId: actor.userId,
+    })
+
+    if (!membership) {
+      return deny(request, "membership_missing", "Actor is not a member of this organization.")
+    }
+
+    return authorizePermissionGrants({
+      deniedReasonCode: "permission_missing",
+      deniedSummaryPrefix: "Actor is missing required permission",
+      grants: membership.permissions,
+      request,
+      requirements,
+    })
+  }
+)
+
+const authorizeApiKeyActorPolicyEffect = Effect.fn("access.service.authorizeApiKeyActorPolicy")(
+  function* (
+    readers: AccessReaders,
+    actor: ApiKeyAccessActor,
+    request: AccessRequest,
+    requirements: readonly AccessPermissionRequirement[]
+  ) {
+    const scope = yield* readers.apiKeyScopes.getApiKeyScopeEffect({
+      apiKeyId: actor.apiKeyId,
+      organizationId: request.organizationId,
+    })
+
+    if (!scope || scope.organizationId !== request.organizationId) {
+      return deny(
+        request,
+        "api_key_scope_denied",
+        "API key is not scoped to the requested organization."
+      )
+    }
+
+    if (actor.configId && scope.configId && actor.configId !== scope.configId) {
+      return deny(request, "api_key_scope_denied", "API key scope does not match the actor.")
+    }
+
+    if (actor.environment && scope.environment && actor.environment !== scope.environment) {
+      return deny(request, "api_key_scope_denied", "API key environment does not match the actor.")
+    }
+
+    const workspaceDenial =
+      denyScopedWorkspaceMismatch({
+        request,
+        safeSummary: "API key scope is outside the requested workspace.",
+        workspaceId: scope.workspaceId,
+      }) ??
+      denyScopedWorkspaceMismatch({
+        request,
+        safeSummary: "API key actor is outside the scoped workspace.",
+        workspaceId: actor.workspaceId,
+      })
+
+    if (workspaceDenial) {
+      return workspaceDenial
+    }
+
+    return authorizePermissionGrants({
+      deniedReasonCode: "api_key_scope_denied",
+      deniedSummaryPrefix: "API key is missing required permission",
+      grants: scope.permissions,
+      request,
+      requirements,
+    })
+  }
+)
+
+const authorizeAgentActorPolicyEffect = Effect.fn("access.service.authorizeAgentActorPolicy")(
+  function* (
+    readers: AccessReaders,
+    actor: AgentAccessActor,
+    request: AccessRequest,
+    action: AccessActionMetadataRecord | null,
+    requirements: readonly AccessPermissionRequirement[]
+  ) {
+    const snapshot = yield* readers.agentPermissionSnapshots.findAgentPermissionSnapshotEffect({
+      agentRunId: actor.agentRunId,
+      organizationId: request.organizationId,
+    })
+
+    if (!snapshot) {
+      return deny(request, "agent_permission_denied", "Agent run permission snapshot is missing.")
+    }
+
+    const workspaceDenial =
+      denyScopedWorkspaceMismatch({
+        request,
+        safeSummary: "Agent run is outside the requested workspace.",
+        workspaceId: snapshot.workspaceId,
+      }) ??
+      denyScopedWorkspaceMismatch({
+        request,
+        safeSummary: "Agent actor is outside the scoped workspace.",
+        workspaceId: actor.workspaceId,
+      })
+
+    if (workspaceDenial) {
+      return workspaceDenial
+    }
+
+    if (action && !snapshot.allowedActionIds.includes(action.id)) {
+      return deny(request, "agent_action_denied", "Agent run is not allowed to invoke this action.")
+    }
+
+    return authorizePermissionGrants({
+      deniedReasonCode: "agent_permission_denied",
+      deniedSummaryPrefix: "Agent run is missing required delegated permission",
+      grants: snapshot.permissions,
+      request,
+      requirements,
+    })
+  }
+)
+
+function authorizeTrustedActorPolicy(
+  _actor: SystemAccessActor | WorkflowAccessActor,
+  request: AccessRequest
+): AccessDecision {
+  return deny(request, "trusted_actor_required", "Action requires an explicitly trusted actor.")
+}
 
 const resolveActionMetadataEffect = Effect.fn("access.service.resolveActionMetadata")(function* (
   readers: AccessReaders,
@@ -259,7 +316,8 @@ function resolveTrustedActorDecision(
     return null
   }
 
-  const trusted = action.trustedActorTypes.includes(request.actor.type)
+  const trusted =
+    isTrustedActorType(request.actor.type) && action.trustedActorTypes.includes(request.actor.type)
 
   if (action.visibility === "internal" && !trusted) {
     return deny(request, "action_visibility_denied", "Action is not visible to this actor.")
@@ -273,6 +331,12 @@ function resolveTrustedActorDecision(
     request,
     safeSummary: "Access allowed for trusted actor.",
   })
+}
+
+function isTrustedActorType(
+  actorType: AccessRequest["actor"]["type"]
+): actorType is AccessTrustedActorType {
+  return isAccessTrustedActorType(actorType)
 }
 
 function resolvePermissionRequirements(
@@ -329,6 +393,22 @@ function authorizePermissionGrants(input: {
   return createAccessAllowedDecision({
     request: input.request,
   })
+}
+
+function denyScopedWorkspaceMismatch(input: {
+  readonly request: AccessRequest
+  readonly safeSummary: string
+  readonly workspaceId: string | null
+}): AccessDeniedDecision | null {
+  if (
+    input.workspaceId !== null &&
+    input.request.workspaceId !== null &&
+    input.workspaceId !== input.request.workspaceId
+  ) {
+    return deny(input.request, "workspace_out_of_scope", input.safeSummary)
+  }
+
+  return null
 }
 
 const denyInvalidWorkspaceScopeEffect = Effect.fn("access.service.denyInvalidWorkspaceScope")(

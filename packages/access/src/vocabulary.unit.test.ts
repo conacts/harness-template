@@ -4,9 +4,11 @@ import { Effect } from "effect"
 import { AccessDeniedError, AccessInputError } from "./errors.js"
 import {
   accessDenialReasonCodes,
+  accessTrustedActorTypes,
   createAccessAllowedDecision,
   createAccessDeniedDecision,
   createAccessPermissionKey,
+  isAccessTrustedActorType,
   normalizeAccessActorEffect,
   normalizeAccessRequestEffect,
 } from "./vocabulary.js"
@@ -218,4 +220,13 @@ describe("access vocabulary", () => {
       assert.strictEqual(error.message, "API key is missing export_artifact:create.")
     })
   )
+
+  it("keeps trusted actor vocabulary narrower than access actor vocabulary", () => {
+    assert.deepStrictEqual(accessTrustedActorTypes, ["workflow", "system"])
+    assert.strictEqual(isAccessTrustedActorType("workflow"), true)
+    assert.strictEqual(isAccessTrustedActorType("system"), true)
+    assert.strictEqual(isAccessTrustedActorType("user"), false)
+    assert.strictEqual(isAccessTrustedActorType("api_key"), false)
+    assert.strictEqual(isAccessTrustedActorType("agent"), false)
+  })
 })

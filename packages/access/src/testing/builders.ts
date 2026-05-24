@@ -49,6 +49,7 @@ export function buildAccessApiKeyScopeRecord(
     environment: overrides.environment ?? "test",
     organizationId: overrides.organizationId ?? "org_123",
     permissions: overrides.permissions ?? [buildAccessPermissionGrant()],
+    workspaceId: overrides.workspaceId ?? null,
   }
 }
 

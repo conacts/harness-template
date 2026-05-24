@@ -32,6 +32,8 @@ Package status: `incubator`.
 ## Do Not
 
 - Do not parse API key headers, session cookies, or raw credentials here.
+- Do not reuse `AuditActor` as the access actor shape; audit actors intentionally
+  omit authorization scope and permission facts.
 - Do not import Hono routes, app runtimes, CLI commands, or product
   repositories directly into the policy evaluator.
 - Do not create audit, queue, database, or provider folders until this package

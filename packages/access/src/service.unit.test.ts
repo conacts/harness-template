@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 
@@ -357,6 +359,322 @@ describe("access authorization service", () => {
       })
   )
 
+  it.effect("allows and denies API key actors through scoped permission facts", () =>
+    Effect.gen(function* () {
+      const action = buildAccessActionMetadataRecord({
+        id: "exports.create",
+        kind: "mutation",
+        requiredPermissions: [
+          buildAccessPermissionGrant({
+            permissions: ["create"],
+            resource: "export_artifact",
+          }),
+        ],
+      })
+      const allowedMemory = createMemoryAccessReaders({
+        actions: [action],
+        apiKeyScopes: [
+          buildAccessApiKeyScopeRecord({
+            permissions: [
+              buildAccessPermissionGrant({
+                permissions: ["create"],
+                resource: "export_artifact",
+              }),
+            ],
+            workspaceId: "workspace_123",
+          }),
+        ],
+        workspaces: [buildAccessWorkspaceRecord()],
+      })
+      const missingPermissionMemory = createMemoryAccessReaders({
+        actions: [action],
+        apiKeyScopes: [
+          buildAccessApiKeyScopeRecord({
+            permissions: [
+              buildAccessPermissionGrant({
+                permissions: ["read"],
+                resource: "export_artifact",
+              }),
+            ],
+          }),
+        ],
+      })
+      const workspaceScopedMemory = createMemoryAccessReaders({
+        actions: [action],
+        apiKeyScopes: [
+          buildAccessApiKeyScopeRecord({
+            permissions: [
+              buildAccessPermissionGrant({
+                permissions: ["create"],
+                resource: "export_artifact",
+              }),
+            ],
+            workspaceId: "workspace_123",
+          }),
+        ],
+        workspaces: [
+          buildAccessWorkspaceRecord({
+            id: "workspace_other",
+          }),
+        ],
+      })
+
+      const allowed = yield* authorizeEffect({
+        actionId: "exports.create",
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          environment: "test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+      }).pipe(Effect.provide(allowedMemory.layer))
+      const missingPermission = yield* authorizeEffect({
+        actionId: "exports.create",
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        organizationId: "org_123",
+      }).pipe(Effect.provide(missingPermissionMemory.layer))
+      const workspaceDenied = yield* authorizeEffect({
+        actionId: "exports.create",
+        actor: {
+          apiKeyId: "key_123",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        organizationId: "org_123",
+        workspaceId: "workspace_other",
+      }).pipe(Effect.provide(workspaceScopedMemory.layer))
+
+      assert.strictEqual(allowed.allowed, true)
+      assert.strictEqual(allowed.actorType, "api_key")
+      assert.strictEqual(allowed.workspaceId, "workspace_123")
+      assert.strictEqual(missingPermission.allowed, false)
+      assert.strictEqual(missingPermission.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(
+        missingPermission.safeSummary,
+        "API key is missing required permission export_artifact:create."
+      )
+      assert.strictEqual(workspaceDenied.allowed, false)
+      assert.strictEqual(workspaceDenied.reasonCode, "workspace_out_of_scope")
+      assert.strictEqual(
+        workspaceDenied.safeSummary,
+        "API key scope is outside the requested workspace."
+      )
+    })
+  )
+
+  it.effect("allows and denies agent actors through snapshots and delegated permissions", () =>
+    Effect.gen(function* () {
+      const readAction = buildAccessActionMetadataRecord({
+        id: "workspaces.get",
+        requiredPermissions: [
+          buildAccessPermissionGrant({
+            permissions: ["read"],
+            resource: "workspace",
+          }),
+        ],
+      })
+      const updateAction = buildAccessActionMetadataRecord({
+        id: "workspaces.update",
+        kind: "mutation",
+        requiredPermissions: [
+          buildAccessPermissionGrant({
+            permissions: ["update"],
+            resource: "workspace",
+          }),
+        ],
+      })
+      const memory = createMemoryAccessReaders({
+        actions: [readAction, updateAction],
+        agentPermissionSnapshots: [
+          buildAccessAgentPermissionSnapshotRecord({
+            allowedActionIds: ["workspaces.get", "workspaces.update"],
+            permissions: [
+              buildAccessPermissionGrant({
+                permissions: ["read"],
+                resource: "workspace",
+              }),
+            ],
+          }),
+        ],
+        workspaces: [buildAccessWorkspaceRecord()],
+      })
+
+      const allowed = yield* authorizeEffect({
+        actionId: "workspaces.get",
+        actor: {
+          agentRunId: "agent_run_123",
+          organizationId: "org_123",
+          type: "agent",
+        },
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+      }).pipe(Effect.provide(memory.layer))
+      const denied = yield* authorizeEffect({
+        actionId: "workspaces.update",
+        actor: {
+          agentRunId: "agent_run_123",
+          organizationId: "org_123",
+          type: "agent",
+        },
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+      }).pipe(Effect.provide(memory.layer))
+
+      assert.strictEqual(allowed.allowed, true)
+      assert.strictEqual(allowed.actorType, "agent")
+      assert.strictEqual(denied.allowed, false)
+      assert.strictEqual(denied.reasonCode, "agent_permission_denied")
+      assert.strictEqual(
+        denied.safeSummary,
+        "Agent run is missing required delegated permission workspace:update."
+      )
+    })
+  )
+
+  it.effect("allows only explicitly trusted workflow and system actors", () =>
+    Effect.gen(function* () {
+      const workflowMemory = createMemoryAccessReaders({
+        actions: [
+          buildAccessActionMetadataRecord({
+            id: "workflows.resume",
+            kind: "workflow",
+            trustedActorTypes: ["workflow"],
+            visibility: "internal",
+          }),
+          buildAccessActionMetadataRecord({
+            id: "workflows.pause",
+            kind: "workflow",
+            requiredPermissions: [
+              buildAccessPermissionGrant({
+                permissions: ["pause"],
+                resource: "workflow",
+              }),
+            ],
+          }),
+        ],
+      })
+      const systemMemory = createMemoryAccessReaders({
+        actions: [
+          buildAccessActionMetadataRecord({
+            id: "system.maintenance.run",
+            kind: "system",
+            trustedActorTypes: ["system"],
+            visibility: "internal",
+          }),
+          buildAccessActionMetadataRecord({
+            id: "system.maintenance.cancel",
+            kind: "system",
+            requiredPermissions: [
+              buildAccessPermissionGrant({
+                permissions: ["cancel"],
+                resource: "system_job",
+              }),
+            ],
+          }),
+        ],
+      })
+
+      const workflowAllowed = yield* authorizeEffect({
+        actionId: "workflows.resume",
+        actor: {
+          organizationId: "org_123",
+          type: "workflow",
+          workflowId: "workflow_123",
+          workflowRunId: "workflow_run_123",
+        },
+        organizationId: "org_123",
+      }).pipe(Effect.provide(workflowMemory.layer))
+      const workflowDenied = yield* authorizeEffect({
+        actionId: "workflows.pause",
+        actor: {
+          organizationId: "org_123",
+          type: "workflow",
+          workflowId: "workflow_123",
+        },
+        organizationId: "org_123",
+      }).pipe(Effect.provide(workflowMemory.layer))
+      const systemAllowed = yield* authorizeEffect({
+        actionId: "system.maintenance.run",
+        actor: {
+          organizationId: "org_123",
+          systemId: "scheduler",
+          type: "system",
+        },
+        organizationId: "org_123",
+      }).pipe(Effect.provide(systemMemory.layer))
+      const systemDenied = yield* authorizeEffect({
+        actionId: "system.maintenance.cancel",
+        actor: {
+          organizationId: "org_123",
+          systemId: "scheduler",
+          type: "system",
+        },
+        organizationId: "org_123",
+      }).pipe(Effect.provide(systemMemory.layer))
+
+      assert.deepStrictEqual(
+        {
+          reasonCode: workflowAllowed.reasonCode,
+          safeSummary: workflowAllowed.safeSummary,
+        },
+        {
+          reasonCode: "allowed",
+          safeSummary: "Access allowed for trusted actor.",
+        }
+      )
+      assert.strictEqual(workflowDenied.allowed, false)
+      assert.strictEqual(workflowDenied.reasonCode, "trusted_actor_required")
+      assert.strictEqual(workflowDenied.safeSummary, "Action requires an explicitly trusted actor.")
+      assert.deepStrictEqual(
+        {
+          reasonCode: systemAllowed.reasonCode,
+          safeSummary: systemAllowed.safeSummary,
+        },
+        {
+          reasonCode: "allowed",
+          safeSummary: "Access allowed for trusted actor.",
+        }
+      )
+      assert.strictEqual(systemDenied.allowed, false)
+      assert.strictEqual(systemDenied.reasonCode, "trusted_actor_required")
+      assert.strictEqual(systemDenied.safeSummary, "Action requires an explicitly trusted actor.")
+    })
+  )
+
+  it.effect("denies actor workspace mismatches before permission policy checks", () =>
+    Effect.gen(function* () {
+      const memory = createMemoryAccessReaders({
+        actions: [buildAccessActionMetadataRecord()],
+        memberships: [buildAccessMembershipRecord()],
+      })
+
+      const decision = yield* authorizeEffect({
+        actionId: "workspaces.get",
+        actor: {
+          organizationId: "org_123",
+          type: "user",
+          userId: "user_123",
+          workspaceId: "workspace_123",
+        },
+        organizationId: "org_123",
+        workspaceId: "workspace_other",
+      }).pipe(Effect.provide(memory.layer))
+
+      assert.strictEqual(decision.allowed, false)
+      assert.strictEqual(decision.reasonCode, "workspace_out_of_scope")
+      assert.strictEqual(decision.safeSummary, "Actor is outside the requested workspace.")
+      assert.deepStrictEqual(memory.calls.findMembership, [])
+    })
+  )
+
   it.effect("denies resource and trusted actor scope failures with safe summaries", () =>
     Effect.gen(function* () {
       const resourceTenantMismatch = createMemoryAccessReaders({
@@ -414,4 +732,15 @@ describe("access authorization service", () => {
       )
     })
   )
+
+  it("keeps access actors independent from lossy audit actor vocabulary", () => {
+    const guardedFiles = ["vocabulary.ts", "service.ts", "readers.ts"]
+
+    for (const file of guardedFiles) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8")
+
+      assert.notMatch(source, /@repo\/audit/)
+      assert.notMatch(source, /AuditActor/)
+    }
+  })
 })

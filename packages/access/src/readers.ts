@@ -1,7 +1,11 @@
 import { Context, Effect, Layer } from "effect"
 
 import type { AccessReaderError } from "./errors.js"
-import type { AccessActorType, AccessPermissionRequirement, AccessResource } from "./vocabulary.js"
+import type {
+  AccessPermissionRequirement,
+  AccessResource,
+  AccessTrustedActorType,
+} from "./vocabulary.js"
 
 export const accessActionKinds = ["query", "mutation", "workflow", "system"] as const
 
@@ -34,6 +38,7 @@ export type AccessApiKeyScopeRecord = {
   readonly environment: string | null
   readonly organizationId: string | null
   readonly permissions: readonly AccessPermissionGrant[]
+  readonly workspaceId: string | null
 }
 
 export type AccessAgentPermissionSnapshotRecord = {
@@ -61,7 +66,7 @@ export type AccessActionMetadataRecord = {
   readonly owner: string
   readonly requiredPermissions: readonly AccessPermissionRequirement[]
   readonly tool: AccessActionToolMetadata | null
-  readonly trustedActorTypes: readonly AccessActorType[]
+  readonly trustedActorTypes: readonly AccessTrustedActorType[]
   readonly visibility: AccessActionVisibility
 }
 
