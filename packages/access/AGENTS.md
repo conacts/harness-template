@@ -17,6 +17,8 @@ Package status: `incubator`.
   `packages/auth`.
 - Keep capability declarations in `packages/actions`; this package evaluates
   access policy and must not execute product actions.
+- Read `@repo/actions` through injected action registries. Do not import the
+  root `actions.manifest.ts` file into this package.
 - Use Effect for policy evaluation, dependency access, and typed failures.
 - Use `Schema.TaggedErrorClass` for expected access failures.
 - Keep reader ports read-only. Access readers may inspect authorization facts,

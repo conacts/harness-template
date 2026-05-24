@@ -67,6 +67,13 @@ Authorization failures should return stable denial reason codes and safe
 summaries. Reader failures and malformed inputs remain typed failures instead
 of becoming deny decisions.
 
+HAR-13 integrates `@repo/actions` through an injected registry adapter:
+
+- use `createActionRegistryAccessReader({ registry })` to convert an
+  `ActionRegistry` into the access action metadata reader;
+- the adapter reads capability metadata only and never executes actions;
+- do not import the root `actions.manifest.ts` file into this package.
+
 ## Vocabulary Rules
 
 Keep the vocabulary small and explicit. Do not introduce a broad policy DSL

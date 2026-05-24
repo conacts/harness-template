@@ -282,6 +282,9 @@ importers:
 
   packages/access:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       effect:
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69
