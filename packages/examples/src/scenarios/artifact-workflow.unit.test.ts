@@ -38,11 +38,27 @@ describe("artifact workflow example", () => {
         example.agentTrail.completedRun.id,
       ])
       assert.deepStrictEqual(example.resolvedExample.graph.chatIds, [example.chatTrail.chat.id])
+      assert.strictEqual(
+        example.resolvedExample.graph.primaryResourceKey,
+        `workspace:${example.workspace.id}`
+      )
+      assert.ok(
+        isSortedAscending(example.resolvedExample.graph.resourceKeys),
+        "expected sorted resource keys"
+      )
       assert.ok(
         example.resolvedExample.graph.resources.some(
           (resource) =>
             resource.resourceType === "export_artifact" &&
-            resource.resourceId === example.exportArtifact.exportArtifact.id
+            resource.resourceId === example.exportArtifact.exportArtifact.id &&
+            resource.ownerPackage === "@repo/exports"
+        )
+      )
+      assert.ok(
+        example.resolvedExample.graph.resources.some(
+          (resource) =>
+            resource.resourceType === "evidence_citation_source" &&
+            resource.lifecycle === "referenced"
         )
       )
       assert.ok(
@@ -54,7 +70,6 @@ describe("artifact workflow example", () => {
       assertCleanupHintsCoverDurableResources({
         cleanupHints: example.resolvedExample.metadata.cleanupHints,
         resources: example.resolvedExample.graph.resources,
-        resourceTypesWithoutCleanup: ["evidence_citation_source"],
       })
     })
   )
@@ -102,23 +117,35 @@ describe("artifact workflow example", () => {
   )
 })
 
+function isSortedAscending(values: readonly string[]): boolean {
+  return values.every((value, index) => {
+    if (index === 0) {
+      return true
+    }
+
+    const previousValue = values[index - 1]
+
+    return previousValue === undefined || previousValue.localeCompare(value) <= 0
+  })
+}
+
 function assertCleanupHintsCoverDurableResources(input: {
   readonly cleanupHints: readonly {
     readonly resourceId: string
     readonly resourceType: string
   }[]
   readonly resources: readonly {
+    readonly lifecycle: "created" | "referenced"
     readonly resourceId: string
     readonly resourceType: string
   }[]
-  readonly resourceTypesWithoutCleanup: readonly string[]
 }): void {
   const cleanupKeys = new Set(
     input.cleanupHints.map((hint) => `${hint.resourceType}:${hint.resourceId}`)
   )
 
   for (const resource of input.resources) {
-    if (input.resourceTypesWithoutCleanup.includes(resource.resourceType)) {
+    if (resource.lifecycle === "referenced") {
       continue
     }
 

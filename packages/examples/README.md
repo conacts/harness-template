@@ -48,6 +48,12 @@ to infer what was created. Cleanup hints live in `ResolvedExample.metadata`
 because they are future materializer guidance, not a durable operation receipt
 or file lifecycle.
 
+The resolved graph is versioned and normalized. Resource references include a
+stable `resourceKey`, owning package, and lifecycle of `created` or
+`referenced`. Cleanup hints point at the same resource keys. The helper sorts
+and dedupes graph IDs, resources, and cleanup hints so journeys, previews, and
+future materializers can consume the shape deterministically.
+
 Examples are complete by construction. If an example name is selectable, the
 scenario must build a coherent graph with every required dependency present.
 Do not add partially complete examples and ask consumers to fill in missing
@@ -91,6 +97,7 @@ The package currently exports:
 - `ExampleGraph`;
 - `ExampleResourceReference`;
 - `ExampleCleanupHint`;
+- `createExampleResourceKey`;
 - `getExampleDefinition`;
 - `createResolvedExample`;
 - `createArtifactWorkflowExampleEffect`;

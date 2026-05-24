@@ -21,11 +21,12 @@ import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
 import { ExampleInputError, ExampleExecutionError } from "../errors.js"
-import { createResolvedExample } from "../resolved-examples/index.js"
+import { createExampleResourceKey, createResolvedExample } from "../resolved-examples/index.js"
 import type {
-  ExampleCleanupHint,
-  ExampleGraph,
-  ExampleResourceReference,
+  ExampleCleanupHintInput,
+  ExampleGraphInput,
+  ExampleResourceLifecycle,
+  ExampleResourceReferenceInput,
   ResolvedExample,
 } from "../resolved-examples/index.js"
 
@@ -174,13 +175,14 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
           workspaceId,
         })
       : null
-    const graph: ExampleGraph = {
+    const graph: ExampleGraphInput = {
       agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
       chatIds: chatTrail ? [chatTrail.chat.id] : [],
       documentIds: [document.document.id],
       evidenceClaimIds: [evidence.claim.id],
       exportArtifactIds: [exportArtifact.exportArtifact.id],
       organizationId,
+      primaryResourceKey: createExampleResourceKey("workspace", workspace.id),
       resources: createArtifactWorkflowResources({
         adminMembership,
         agentTrail,
@@ -260,17 +262,19 @@ function createArtifactWorkflowResources(input: {
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
-}): readonly ExampleResourceReference[] {
+}): readonly ExampleResourceReferenceInput[] {
   return [
-    resource("organization", input.organization.id, input.organization.name),
-    resource("user", input.user.id, input.user.email),
-    resource("member", input.adminMembership.id),
-    resource("workspace", input.workspace.id, input.workspace.name),
-    ...input.document.resources,
-    ...input.evidence.resources,
-    ...input.exportArtifact.resources,
-    ...(input.chatTrail ? input.chatTrail.resources : []),
-    ...(input.agentTrail ? input.agentTrail.resources : []),
+    resource("@repo/auth", "organization", input.organization.id, input.organization.name),
+    resource("@repo/auth", "user", input.user.id, input.user.email),
+    resource("@repo/auth", "member", input.adminMembership.id),
+    resource("@repo/workspaces", "workspace", input.workspace.id, input.workspace.name),
+    ...packageResources("@repo/documents", input.document.resources),
+    ...packageResources("@repo/evidence", input.evidence.resources, (resource) =>
+      resource.resourceType === "evidence_citation_source" ? "referenced" : "created"
+    ),
+    ...packageResources("@repo/exports", input.exportArtifact.resources),
+    ...(input.chatTrail ? packageResources("@repo/chat", input.chatTrail.resources) : []),
+    ...(input.agentTrail ? packageResources("@repo/agents", input.agentTrail.resources) : []),
   ]
 }
 
@@ -284,7 +288,7 @@ function createArtifactWorkflowCleanupHints(input: {
   readonly organizationId: string
   readonly userId: string
   readonly workspaceId: string
-}): readonly ExampleCleanupHint[] {
+}): readonly ExampleCleanupHintInput[] {
   return [
     ...(input.agentTrail ? offsetCleanupHints(input.agentTrail.cleanupHints, 0) : []),
     ...(input.chatTrail ? offsetCleanupHints(input.chatTrail.cleanupHints, 100) : []),
@@ -299,12 +303,15 @@ function createArtifactWorkflowCleanupHints(input: {
 }
 
 function resource(
+  ownerPackage: string,
   resourceType: string,
   resourceId: string,
   label?: string | null
-): ExampleResourceReference {
+): ExampleResourceReferenceInput {
   return {
     label: label ?? null,
+    lifecycle: "created",
+    ownerPackage,
     resourceId,
     resourceType,
   }
@@ -312,10 +319,10 @@ function resource(
 
 function cleanupHint(
   order: number,
-  operation: ExampleCleanupHint["operation"],
+  operation: ExampleCleanupHintInput["operation"],
   resourceType: string,
   resourceId: string
-): ExampleCleanupHint {
+): ExampleCleanupHintInput {
   return {
     operation,
     order,
@@ -325,12 +332,34 @@ function cleanupHint(
 }
 
 function offsetCleanupHints(
-  cleanupHints: readonly ExampleCleanupHint[],
+  cleanupHints: readonly ExampleCleanupHintInput[],
   offset: number
-): readonly ExampleCleanupHint[] {
+): readonly ExampleCleanupHintInput[] {
   return cleanupHints.map((hint) => ({
     ...hint,
     order: hint.order + offset,
+  }))
+}
+
+function packageResources(
+  ownerPackage: string,
+  resources: readonly {
+    readonly label?: string | null
+    readonly resourceId: string
+    readonly resourceType: string
+  }[],
+  resolveLifecycle: (resource: {
+    readonly label?: string | null
+    readonly resourceId: string
+    readonly resourceType: string
+  }) => ExampleResourceLifecycle = () => "created"
+): readonly ExampleResourceReferenceInput[] {
+  return resources.map((packageResource) => ({
+    label: packageResource.label ?? null,
+    lifecycle: resolveLifecycle(packageResource),
+    ownerPackage,
+    resourceId: packageResource.resourceId,
+    resourceType: packageResource.resourceType,
   }))
 }
 

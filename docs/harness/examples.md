@@ -279,16 +279,20 @@ operation receipt; it is an in-memory description of the created graph.
 
 ```ts
 type ExampleResourceReference = {
-  readonly label?: string | null
+  readonly label: string | null
+  readonly lifecycle: "created" | "referenced"
+  readonly ownerPackage: string | null
   readonly resourceId: string
+  readonly resourceKey: string
   readonly resourceType: string
 }
 
 type ExampleCleanupHint = {
   readonly operation: "archive" | "delete" | "manual" | "reset"
   readonly order: number
-  readonly reason?: string | null
+  readonly reason: string | null
   readonly resourceId: string
+  readonly resourceKey: string
   readonly resourceType: string
 }
 
@@ -299,6 +303,8 @@ type ExampleGraph = {
   readonly evidenceClaimIds: readonly string[]
   readonly exportArtifactIds: readonly string[]
   readonly organizationId: string
+  readonly primaryResourceKey: string | null
+  readonly resourceKeys: readonly string[]
   readonly resources: readonly ExampleResourceReference[]
   readonly storageObjectIds: readonly string[]
   readonly userIds: readonly string[]
@@ -306,9 +312,11 @@ type ExampleGraph = {
 }
 
 type ResolvedExample = {
+  readonly contractVersion: 1
   readonly createdAt: Date
   readonly graph: ExampleGraph
   readonly id: string
+  readonly kind: "resolved_example"
   readonly metadata: {
     readonly cleanupHints: readonly ExampleCleanupHint[]
     readonly values: Readonly<Record<string, unknown>>
@@ -316,6 +324,13 @@ type ResolvedExample = {
   readonly name: "artifact-workflow"
 }
 ```
+
+`resourceKey` is always `${resourceType}:${resourceId}`. `createResolvedExample`
+normalizes resources and cleanup hints by this key, dedupes duplicate resource
+references, sorts ID arrays, and falls back to the first resource key when a
+provided primary key is not present. This keeps the graph deterministic for
+previews, journeys, and future local materializers while preserving the package
+as plain composition code.
 
 Keep the first scenario small. The value is deterministic composition, not a
 massive fake customer universe.
