@@ -121,10 +121,13 @@ Rules:
 - Example scenarios should be deterministic enough for repeatable local demos and
   flexible enough to accept scenario parameters.
 
-Example scenarios:
+Implemented example scenarios:
 
 - `artifact-workflow`: organization, workspace, documents, evidence claims,
   Markdown/JSON export, audit history, and optional chat/agent trail.
+
+Candidate future scenarios, not selectable until implemented:
+
 - `ai-assistant-workspace`: chat transcript, agent run, tool invocation, export
   artifact.
 - `billing-pilot`: billing customer, checkout session, subscription snapshot.
@@ -139,6 +142,9 @@ Rules:
 
 - Do not create a package-local command only to print or persist example data.
 - Keep `packages/examples` importable and deterministic.
+- Keep scenario selection honest. `exampleScenarioNames` and
+  `exampleScenarioDefinitions` must include only scenarios that have a real
+  implementation and tests.
 - If a future seed/materialize command is needed, it should be explicit about
   target environment and fail loudly outside local/development contexts.
 - Materializers should consume an `ExampleScenarioManifest` rather than infer
@@ -208,6 +214,19 @@ no `@repo/examples/seed` export and no package-local command.
 packages/journeys      -> API-first proof paths that may reuse scenario ideas
 future materializer     -> optional local/development consumer, if needed
 ```
+
+`@repo/examples` exposes a small implemented catalog:
+
+```ts
+exampleScenarioNames
+exampleScenarioDefinitions
+defaultExampleScenarioName
+getExampleScenarioDefinition(name)
+createExampleScenarioEffect({ name })
+```
+
+That catalog is executable, not aspirational. Future examples should stay in
+docs as candidates until they have a scenario implementation and tests.
 
 ## Composition Model
 
@@ -299,7 +318,8 @@ The package-local helper rails and first examples package are now in place.
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the examples distinction.
    - `packages/examples` now exists in the README shape map with manifest
-     contracts and an artifact-workflow scenario.
+     contracts, an implemented scenario catalog, and an artifact-workflow
+     scenario.
    - Document that examples are local/development-only and must not silently
      target production resources.
 

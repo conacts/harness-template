@@ -17,6 +17,7 @@ materialization is intentionally deferred until a product needs it.
 This package should own:
 
 - example scenario names and manifest vocabulary;
+- an implemented scenario catalog with a default scenario selection;
 - manifest helper functions that keep scenario output deterministic;
 - package-specific typed errors;
 - future local/development example composition.
@@ -63,14 +64,21 @@ organization admin
 
 The package currently exports:
 
+- `createExampleScenarioEffect`;
 - `examplePackageStatus`;
 - `exampleScenarioNames`;
+- `exampleScenarioDefinitions`;
 - `defaultExampleScenarioName`;
 - `ExampleScenarioName`;
+- `ExampleScenarioDefinition`;
 - `ExampleScenarioManifest`;
+- `getExampleScenarioDefinition`;
 - `createExampleScenarioManifest`;
 - `createArtifactWorkflowExampleScenarioEffect`;
 - typed example errors.
+
+`exampleScenarioNames` is intentionally not a wish list. It must include only
+implemented scenarios that `createExampleScenarioEffect` can execute.
 
 `createArtifactWorkflowExampleScenarioEffect` composes public package testing
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth

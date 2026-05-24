@@ -19,6 +19,9 @@ Package status: `incubating`.
 - Keep this package focused on example scenario composition and manifest output.
 - Keep examples importable. Do not add package-local operator commands or
   manifest file writers without a new architecture decision.
+- Keep the scenario catalog honest. Do not add a name to
+  `exampleScenarioNames` or `exampleScenarioDefinitions` until the scenario has
+  a real implementation and tests.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep example scenarios deterministic and local/development oriented.
