@@ -34,6 +34,10 @@ Use Linear for:
 - product workflow slices;
 - automation-generated review findings.
 
+Use `docs/harness/hardening-queue.md` for short-lived queue summaries when a
+review pass validates many findings and opens multiple Linear issues at once.
+Linear remains the source of truth for active status and ownership.
+
 Use GitHub issues only for public/open-source bug reports, external
 contributors, or workflows that must stay close to repository-hosted
 discussion. If an item is tracked in Linear, link it from the PR rather than
