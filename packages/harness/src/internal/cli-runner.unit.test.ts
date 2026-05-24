@@ -47,6 +47,22 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("does not expose example scenarios as harness commands", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["demo-data"],
+          cwd: process.cwd(),
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
+
+      assert.instanceOf(error, HarnessUsageError)
+      assert.include(formatHarnessCliError(error), 'Unknown subcommand "demo-data"')
+    })
+  )
+
   it.effect("returns typed command errors from harness command boundaries", () =>
     Effect.gen(function* () {
       const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))

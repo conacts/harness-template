@@ -8,7 +8,7 @@ import type {
   UpdateWorkspaceRecordInput,
 } from "../repository.js"
 
-import { buildWorkspaceRecord } from "./records.js"
+import { buildWorkspaceRecord } from "./factories/index.js"
 
 export type InMemoryWorkspaceRepositoryCalls = {
   createWorkspace: CreateWorkspaceRecordInput[]

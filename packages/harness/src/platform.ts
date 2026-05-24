@@ -21,6 +21,7 @@ export type ExecFileTextOptions = {
   readonly args?: readonly string[]
   readonly command: string
   readonly cwd?: string
+  readonly env?: NodeJS.ProcessEnv
   readonly stdio?: StdioOptions
 }
 
@@ -203,6 +204,7 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         execFileSync(options.command, args, {
           cwd: options.cwd,
           encoding: "utf8",
+          env: options.env,
           stdio: options.stdio ?? ["ignore", "pipe", "pipe"],
         }),
       catch: (cause) =>

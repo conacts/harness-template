@@ -14,6 +14,12 @@ The generated package starts with local helpers:
 - `packages/{{ name }}/src/testing/repository.ts` for the starter memory
   repository export.
 
+The generator does not create `packages/{{ name }}/src/testing/scenarios/` by
+default. Add package-local scenarios only when there is a real reusable
+multi-record lifecycle graph. Scenarios should compose this package's public
+service/repository testing surface and return the records plus any memory
+repository, audit test repository, or fake provider needed for assertions.
+
 Keep these helpers package-local. When a DB schema lands, add DB-level helpers
 in `packages/db/src/testing` instead of importing package internals into the DB
 package.
@@ -110,6 +116,9 @@ The integration test should prove:
 ## Journey Upgrade
 
 - Keep API journeys API-first.
+- Keep package-local scenarios separate from journeys. Scenarios create reusable
+  package graphs; journeys prove product behavior through public API/runtime
+  paths.
 - Use direct DB queries only for side effects that have no API visibility yet.
 - Verify the audit event emitted by the package service.
 - Verify at least one durable row written by the package repository.

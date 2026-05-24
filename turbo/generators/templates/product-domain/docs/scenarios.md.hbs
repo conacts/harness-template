@@ -84,3 +84,23 @@ should name:
 - expected package state changes;
 - expected audit events;
 - expected output or export.
+
+## Package-Local Scenario Helpers
+
+Create `packages/{{ name }}/src/testing/scenarios/` only after {{ titleName }}
+has a real reusable lifecycle graph. Do not add empty scenario folders for
+future intent.
+
+Package-local scenarios should:
+
+- compose `src/testing/factories/`, `src/testing/builders/`, the memory
+  repository, public package services, and public testing helpers such as
+  `@repo/audit/testing`;
+- return created records plus the repository/service/fakes needed for
+  assertions;
+- keep audited lifecycle writes going through the owning service when the
+  scenario is modeling real behavior;
+- stay package-local rather than orchestrating unrelated packages.
+
+Use cross-package journeys for API-first product proof and future examples
+scenarios for realistic seeded app state.

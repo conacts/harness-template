@@ -1,4 +1,5 @@
-export { buildWorkspaceActorContext, buildWorkspaceUserActorContext } from "./actors.js"
-export { buildWorkspaceRecord, workspaceRecordTimestamp } from "./records.js"
+export * from "./builders/index.js"
+export * from "./factories/index.js"
 export { createInMemoryWorkspaceRepository } from "./repository.js"
+export * from "./types.js"
 export type { InMemoryWorkspaceRepositoryCalls } from "./repository.js"

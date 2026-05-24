@@ -1,15 +1,13 @@
-import type { ExportArtifactTestRecord } from "../types.js"
+import { exportsTestDate, type ExportArtifactTestRecord } from "../types.js"
 
 export function buildExportsRecord(
   overrides: Partial<ExportArtifactTestRecord> = {}
 ): ExportArtifactTestRecord {
-  const createdAt = new Date("2026-01-01T00:00:00.000Z")
-
   return {
     byteSize: null,
     checksumSha256: null,
     completedAt: null,
-    createdAt,
+    createdAt: exportsTestDate,
     createdByUserId: "user_exports_test",
     errorCode: null,
     errorMessage: null,
@@ -25,7 +23,7 @@ export function buildExportsRecord(
     status: "pending",
     storageObjectId: null,
     title: "Exports Test",
-    updatedAt: createdAt,
+    updatedAt: exportsTestDate,
     workspaceId: "workspace_exports_test",
     ...overrides,
   }

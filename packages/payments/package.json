@@ -46,6 +46,14 @@
       },
       "types": "./src/providers/stripe/index.ts",
       "default": "./src/providers/stripe/index.ts"
+    },
+    "./testing": {
+      "production": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      },
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "devDependencies": {

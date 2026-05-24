@@ -164,6 +164,25 @@ Generated tests should start with package-local helpers:
 - `src/testing/builders/` for fluent test setup in larger scenarios;
 - `src/testing/repository.ts` for the starter memory repository export.
 
+Do not add empty `src/testing/scenarios/` folders. Add package-local scenarios
+only after {{ titleName }} has a reusable multi-record lifecycle graph that
+multiple tests, journeys, or example scenarios should compose. A scenario
+should return the created records plus any memory repository, service, fake
+provider, or audit test repository needed for assertions.
+
+Good scenario candidates:
+
+- a completed {{ titleName }} lifecycle with required audit;
+- a failed or approval-blocked lifecycle state;
+- a reusable graph that future journeys or example scenarios need.
+
+Poor scenario candidates:
+
+- one plain record that a factory can create;
+- a helper that bypasses the service for audited lifecycle writes;
+- cross-package orchestration that belongs in `packages/journeys` or future
+  example scenarios.
+
 Generated services should keep deny-path tests beside the service. Start with
 organization-scope denial, then add `@repo/access` denial tests before any real
 sensitive mutation writes state, records audit, uploads storage, calls a

@@ -24,6 +24,7 @@ import type {
   UpdateAgentRunStatusRecordInput,
   UpdateAgentToolInvocationStatusRecordInput,
 } from "../repository.js"
+import { agentsTestDate } from "./types.js"
 
 export type CreateMemoryAgentsRepositoryOptions = {
   readonly approvalRequests?: readonly AgentApprovalRequestRecord[]
@@ -48,8 +49,6 @@ export type MemoryAgentsRepository = AgentsRepository & {
   readonly listSteps: () => readonly AgentRunStepRecord[]
   readonly listToolInvocations: () => readonly AgentToolInvocationRecord[]
 }
-
-const agentsTestDate = new Date("2026-01-01T00:00:00.000Z")
 
 export function createMemoryAgentsRepository(
   options: CreateMemoryAgentsRepositoryOptions = {}

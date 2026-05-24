@@ -1,6 +1,8 @@
 import type { ExportArtifactFormat, ExportArtifactStatus } from "../exports.js"
 import type { ExportArtifactMetadata } from "../repository/index.js"
 
+export const exportsTestDate = new Date("2026-01-01T00:00:00.000Z")
+
 export type ExportArtifactTestRecord = {
   readonly byteSize: number | null
   readonly checksumSha256: string | null
