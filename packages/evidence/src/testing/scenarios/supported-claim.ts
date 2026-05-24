@@ -12,6 +12,7 @@ import {
   buildEvidenceClaimRecord,
 } from "../factories/index.js"
 import { createMemoryEvidenceRepository } from "../repository.js"
+import { evidenceTestDate } from "../types.js"
 
 export type CreateSupportedEvidenceClaimScenarioOptions = {
   readonly citationId?: string
@@ -87,7 +88,7 @@ export const createSupportedEvidenceClaimScenarioEffect = Effect.fn(
       values: {
         confidenceScore: 0.98,
         supportStatus: "supported",
-        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: evidenceTestDate,
       },
     })) ?? claim
 

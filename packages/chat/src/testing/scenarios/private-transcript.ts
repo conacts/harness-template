@@ -12,6 +12,7 @@ import type {
 import { createChatService } from "../../service/index.js"
 import type { ChatOrganizationContext, ChatService } from "../../service/index.js"
 import { createMemoryChatRepository, type MemoryChatRepository } from "../repository.js"
+import { chatTestDate } from "../types.js"
 
 export type CreatePrivateChatTranscriptScenarioOptions = {
   readonly agentProfileId?: string
@@ -49,7 +50,7 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_chat_scenario"),
     getRepository: () => auditRepository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => chatTestDate,
   })
   const repository = createMemoryChatRepository()
   const service = createChatService({
@@ -59,7 +60,7 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
     createParticipantId: createSequentialIdFactory("chatpart_chat_scenario"),
     createStreamId: () => "chatstream_chat_scenario",
     getRepository: () => repository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => chatTestDate,
   })
   const context = {
     actor: {

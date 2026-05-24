@@ -16,6 +16,7 @@ import {
   buildCreateDocumentVersionRecordInput,
 } from "../factories/index.js"
 import { createMemoryDocumentsRepository } from "../repository.js"
+import { documentsTestDate } from "../types.js"
 
 export type ParsedTextDocumentScenarioChunkInput = {
   readonly contentHash?: string | null
@@ -90,13 +91,13 @@ export const createParsedTextDocumentScenarioEffect = Effect.fn(
   const parseRun = yield* repository.createDocumentParseRunEffect(
     buildCreateDocumentParseRunRecordInput({
       chunkCount: scenarioChunks.length,
-      completedAt: new Date("2026-01-01T00:00:00.000Z"),
+      completedAt: documentsTestDate,
       documentId: document.id,
       documentVersionId: version.id,
       id: parseRunId,
       organizationId,
       parserType: "plain_text",
-      startedAt: new Date("2026-01-01T00:00:00.000Z"),
+      startedAt: documentsTestDate,
       status: "completed",
     })
   )

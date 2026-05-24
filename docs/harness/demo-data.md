@@ -22,7 +22,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/exports` | `./testing` with builders, factories, fake storage, and completed-export scenario | Good artifact helper surface with storage and audit composition. |
 | `@repo/chat` | `./testing` with Chat SDK config helpers, durable chat ledger builders/factories, memory repository, and private-transcript scenario | Chat can now compose transcripts without reaching into DB testing helpers for every durable record shape. |
 | `@repo/agents` | `./testing` with builders, factories, memory repository, and completed-run scenario | Agent profiles, runs, permission snapshots, steps, tool invocations, approvals, artifacts, and chat link records now have package-local helpers. |
-| `@repo/workspaces` | `./testing` with builders, factories, actors, records, and memory repository | Legacy actor/record exports remain, but the package now follows the builder/factory convention. |
+| `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
@@ -274,16 +274,17 @@ type DemoScenarioManifest = {
 Keep the first scenario small. The value is deterministic composition, not a
 massive fake customer universe.
 
-## Work Required Before `packages/demo-data`
+## Current Status Before `packages/demo-data`
 
-Do these before creating the demo-data package.
+The package-local helper rails are now in place. Do these remaining checks before
+creating the demo-data package.
 
 1. Keep package-local testing surfaces standardized.
    - `@repo/storage` and `@repo/payments` now expose `./testing`.
    - `@repo/agents` now has builders/factories for durable agent ledger
      records.
    - `@repo/workspaces/testing` now follows the builder/factory convention while
-     preserving its legacy actor and record exports.
+     keeping actor-context helpers available.
    - Durable chat record helpers now live in `@repo/chat/testing`; DB insert
      helpers remain in `@repo/db/testing` for DB-specific setup.
 
@@ -294,16 +295,14 @@ Do these before creating the demo-data package.
    - `agents`: completed run with tool invocation, approval, step, and artifact.
    - `chat`: simple private transcript with user and assistant messages.
 
-3. Update generator rails.
-   - Product-domain generator should document the builder/factory/scenario
-     ladder.
-   - Durable package templates should include scenario guidance once the first
-     real package scenarios exist.
-   - Avoid empty `scenarios/` folders unless the generator creates a real
-     starter scenario.
+3. Generator rails now document the testing ladder.
+   - Product-domain generator docs describe the builder/factory/scenario ladder.
+   - Durable package templates include scenario guidance.
+   - Templates warn against empty `scenarios/` folders unless a real starter
+     scenario exists.
 
-4. Add rules to docs.
-   - Expand `docs/harness/testing.md` with the demo-data distinction.
+4. Keep the docs current as the model expands.
+   - `docs/harness/testing.md` now documents the demo-data distinction.
    - Add `packages/demo-data` to `README.md` and the docs shape check only when
      the package exists.
    - Document that demo data is local/development-only and must not silently

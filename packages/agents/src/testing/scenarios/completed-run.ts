@@ -22,6 +22,7 @@ import type {
 import { createAgentsService } from "../../service/index.js"
 import type { AgentsService } from "../../service/index.js"
 import { createMemoryAgentsRepository, type MemoryAgentsRepository } from "../repository.js"
+import { agentsTestDate } from "../types.js"
 
 export type CreateCompletedAgentRunScenarioOptions = {
   readonly actorUserId?: string
@@ -60,7 +61,7 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_agents_scenario"),
     getRepository: () => auditRepository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => agentsTestDate,
   })
   const repository = createMemoryAgentsRepository()
   const toolsService = createToolsService({
@@ -98,7 +99,7 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
     createStepId: () => "agent_step_agents_scenario",
     createToolInvocationId: () => "agent_tool_agents_scenario",
     getRepository: () => repository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => agentsTestDate,
     tools: toolsService,
   })
   const context = {

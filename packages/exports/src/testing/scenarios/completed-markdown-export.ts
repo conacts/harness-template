@@ -11,6 +11,7 @@ import {
 } from "../../repository/index.js"
 import { createExportsService, type ExportsService } from "../../service/index.js"
 import { createFakeExportStorageService } from "../storage.js"
+import { exportsTestDate } from "../types.js"
 
 export type CreateCompletedMarkdownExportScenarioOptions = {
   readonly createdByUserId?: string | null
@@ -43,17 +44,17 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_exports_scenario"),
     getRepository: () => auditRepository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => exportsTestDate,
   })
   const repository = createMemoryExportsRepository({
-    workspaceOrganizationIds: new Map([[workspaceId, organizationId]]),
+    workspaceOrganizationIds: createScenarioWorkspaceMap(workspaceId, organizationId),
   })
   const storageService = createFakeExportStorageService()
   const service = createExportsService({
     audit: auditService,
     createId: () => "export_artifact_exports_scenario",
     getRepository: () => repository,
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    now: () => exportsTestDate,
     storage: storageService,
   })
   const exportArtifact = yield* service.renderAndStoreExportEffect({
@@ -110,6 +111,13 @@ function createSequentialIdFactory(prefix: string): () => string {
   let sequence = 0
 
   return () => `${prefix}_${++sequence}`
+}
+
+function createScenarioWorkspaceMap(
+  workspaceId: string | null,
+  organizationId: string
+): ReadonlyMap<string, string> {
+  return workspaceId ? new Map([[workspaceId, organizationId]]) : new Map()
 }
 
 function requireScenarioRecordEffect<TRecord>(

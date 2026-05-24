@@ -6,6 +6,8 @@ import {
   type StorageService,
 } from "@repo/storage"
 
+import { exportsTestDate } from "./types.js"
+
 export type CreateFakeExportStorageServiceOptions = {
   readonly failUpload?: boolean
 }
@@ -14,7 +16,7 @@ export function createFakeExportStorageService(
   options: CreateFakeExportStorageServiceOptions = {}
 ): StorageService {
   const records = new Map<string, StorageObjectRecord>()
-  const now = new Date("2026-01-01T00:00:00.000Z")
+  const now = exportsTestDate
 
   return {
     deleteStorageObjectEffect: (input) =>
@@ -135,7 +137,7 @@ export function createFakeExportStorageService(
 function createStorageObjectRecord(
   overrides: Partial<StorageObjectRecord> = {}
 ): StorageObjectRecord {
-  const now = new Date("2026-01-01T00:00:00.000Z")
+  const now = exportsTestDate
 
   return {
     availableAt: null,
