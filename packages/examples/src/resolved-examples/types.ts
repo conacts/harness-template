@@ -47,6 +47,6 @@ export type CreateResolvedExampleInput = {
   readonly createdAt: Date
   readonly graph: ExampleGraph
   readonly id: string
-  readonly metadata?: Readonly<Record<string, unknown>>
+  readonly metadataValues?: Readonly<Record<string, unknown>>
   readonly name: ExampleName
 }

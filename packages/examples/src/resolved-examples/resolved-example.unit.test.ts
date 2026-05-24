@@ -67,7 +67,7 @@ describe("resolved examples", () => {
           workspaceId: "workspace_example",
         },
         id: "resolved_example_2",
-        metadata: {
+        metadataValues: {
           profile: "security-questionnaire",
         },
         name: "artifact-workflow",

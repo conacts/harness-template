@@ -7,7 +7,7 @@ export function createResolvedExample(input: CreateResolvedExampleInput): Resolv
     id: input.id,
     metadata: {
       cleanupHints: input.cleanupHints ?? [],
-      values: input.metadata ?? {},
+      values: input.metadataValues ?? {},
     },
     name: input.name,
   }

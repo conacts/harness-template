@@ -203,7 +203,7 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
       createdAt: artifactWorkflowDate,
       graph,
       id: options.resolvedExampleId ?? "resolved_example_artifact_workflow",
-      metadata: {
+      metadataValues: {
         includesAgentTrail: Boolean(agentTrail),
         includesChatTrail: Boolean(chatTrail),
         parseRunId: document.parseRun.id,
