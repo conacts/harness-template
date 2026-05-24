@@ -26,7 +26,7 @@ decision.
 
 ## Implemented Slices
 
-HAR-10 creates the package shell and core vocabulary only:
+HAR-10 created the package shell and core vocabulary:
 
 - actors;
 - resources;
@@ -36,8 +36,8 @@ HAR-10 creates the package shell and core vocabulary only:
 - stable denial reason codes;
 - typed `AccessDeniedError`.
 
-Reader ports, action manifest integration, actor-specific policies, service
-enforcement, and journey coverage are follow-up slices.
+Action manifest integration, service enforcement inside product packages, and
+journey coverage are follow-up slices.
 
 HAR-11 adds read-only reader ports for authorization facts that access needs
 but does not own:
@@ -54,6 +54,18 @@ services. Use `@repo/access/testing` for in-memory readers and builders in unit
 tests. These readers deliberately expose only `find`, `get`, and other read
 operations. Database readers should be added only after the policy evaluator
 shape is proven.
+
+HAR-12 adds the first access decision helpers:
+
+- `authorizeEffect(...)` returns an explicit allow or deny decision;
+- `requireAuthorizedEffect(...)` returns the allowed decision or fails with
+  `AccessDeniedError`;
+- `requirePermissionEffect(...)` checks direct permissions when no action
+  manifest is involved.
+
+Authorization failures should return stable denial reason codes and safe
+summaries. Reader failures and malformed inputs remain typed failures instead
+of becoming deny decisions.
 
 ## Vocabulary Rules
 

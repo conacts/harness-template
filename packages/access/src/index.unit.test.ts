@@ -12,5 +12,8 @@ describe("@repo/access exports", () => {
     assert.strictEqual(access.AccessReaderError.name, "AccessReaderError")
     assert.ok(access.accessActionKinds.includes("mutation"))
     assert.strictEqual(access.createAccessReadersLayer, access.createAccessReadersLayer)
+    assert.strictEqual(access.authorizeEffect, access.authorizeEffect)
+    assert.strictEqual(access.requireAuthorizedEffect, access.requireAuthorizedEffect)
+    assert.strictEqual(access.requirePermissionEffect, access.requirePermissionEffect)
   })
 })
