@@ -17,6 +17,8 @@ Package status: `incubating`.
 ## Do
 
 - Keep this package focused on demo scenario composition and manifest output.
+- Keep `src/seed-cli.ts` as a thin package-owned adapter for `packages/harness`
+  delegation only. The harness remains the user-facing command surface.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep demo scenarios deterministic and local/development oriented.
@@ -24,7 +26,7 @@ Package status: `incubating`.
 
 ## Do Not
 
-- Do not add harness or CLI commands in this package.
+- Do not add broad harness or CLI commands in this package.
 - Do not deep import another package's private `src/*` implementation files.
 - Do not create empty `src/scenarios/`, `src/testing/`, `src/audit/`, or
   `src/queues/` folders.

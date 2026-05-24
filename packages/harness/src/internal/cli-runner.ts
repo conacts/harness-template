@@ -151,6 +151,57 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     Command.withSubcommands([mcpPostgres])
   )
 
+  const demoDataRun = Command.make(
+    "run",
+    {
+      scenario: Argument.string("scenario").pipe(
+        Argument.withDescription("Demo scenario to create")
+      ),
+      runKey: Argument.string("run-key").pipe(
+        Argument.withDescription("Stable local run key used as the manifest id")
+      ),
+    },
+    (config) =>
+      toHandler(
+        runDemoDataSeedCliEffect(options, {
+          runKey: config.runKey,
+          scenarioName: config.scenario,
+        })
+      )
+  ).pipe(
+    Command.withDescription("Run a local/development demo-data scenario by run key"),
+    Command.withExamples([
+      {
+        command: "pnpm harness demo-data run artifact-workflow local-demo",
+        description: "Create or return the local-demo artifact-workflow manifest",
+      },
+    ])
+  )
+
+  const demoDataCleanup = Command.make(
+    "cleanup",
+    {
+      runKey: Argument.string("run-key").pipe(
+        Argument.withDescription("Stable local run key or manifest id to clean up")
+      ),
+    },
+    (config) => toHandler(cleanupDemoDataSeedCliEffect(options, config.runKey))
+  ).pipe(
+    Command.withDescription("Clean up a local/development demo-data run manifest"),
+    Command.withExamples([
+      {
+        command: "pnpm harness demo-data cleanup local-demo",
+        description: "Remove the local-demo manifest and print cleanup hints",
+      },
+    ])
+  )
+
+  const demoData = Command.make("demo-data").pipe(
+    Command.withAlias("seed"),
+    Command.withDescription("Run local/development demo-data seed scenarios"),
+    Command.withSubcommands([demoDataRun, demoDataCleanup])
+  )
+
   const exec = Command.make(
     "exec",
     {
@@ -172,7 +223,7 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
 
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
-    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, exec]),
+    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, demoData, exec]),
     Command.withExamples([
       {
         command: "pnpm harness setup",
@@ -374,6 +425,61 @@ const runMcpPostgresEffect = Effect.fn("harness.cli.mcp.postgres")(function* (
 
   return ok(processResult.exitCode)
 })
+
+const runDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.run")(function* (
+  options: HarnessCliOptions,
+  input: {
+    readonly runKey: string
+    readonly scenarioName: string
+  }
+) {
+  const context = yield* resolveContextEffect({
+    options,
+  })
+
+  const output = yield* runDemoDataSeedPackageCommandEffect({
+    args: ["run", input.scenarioName, input.runKey, "--state-dir", context.paths.stateDir],
+    cwd: context.repoRoot,
+  })
+
+  yield* writeStdout(options, output)
+
+  return ok()
+})
+
+const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(function* (
+  options: HarnessCliOptions,
+  runKey: string
+) {
+  const context = yield* resolveContextEffect({
+    options,
+  })
+
+  const output = yield* runDemoDataSeedPackageCommandEffect({
+    args: ["cleanup", runKey, "--state-dir", context.paths.stateDir],
+    cwd: context.repoRoot,
+  })
+
+  yield* writeStdout(options, output)
+
+  return ok()
+})
+
+const runDemoDataSeedPackageCommandEffect = Effect.fn("harness.cli.demoData.package")(
+  function* (input: { readonly args: readonly string[]; readonly cwd: string }) {
+    return yield* provideHarnessPlatform(
+      Effect.gen(function* () {
+        const process = yield* HarnessProcess
+
+        return yield* process.execFileText({
+          args: ["--silent", "--filter", "@repo/demo-data", "seed", "--", ...input.args],
+          command: "pnpm",
+          cwd: input.cwd,
+        })
+      })
+    )
+  }
+)
 
 const runExecEffect = Effect.fn("harness.cli.exec.raw")(function* (options: HarnessCliOptions) {
   const args = options.argv.slice(1)

@@ -60,8 +60,46 @@ export class DemoDataManifestError extends Schema.TaggedErrorClass<DemoDataManif
   }
 }
 
+export class DemoDataSeedEnvironmentError extends Schema.TaggedErrorClass<DemoDataSeedEnvironmentError>()(
+  "DemoDataSeedEnvironmentError",
+  {
+    message: Schema.String,
+    reason: Schema.String,
+  }
+) {
+  constructor(args: { readonly reason: string }) {
+    super({
+      ...args,
+      message: `Demo data seed is not allowed: ${args.reason}.`,
+    })
+  }
+}
+
+export class DemoDataSeedFileError extends Schema.TaggedErrorClass<DemoDataSeedFileError>()(
+  "DemoDataSeedFileError",
+  {
+    cause: Schema.Unknown,
+    filePath: Schema.String,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly filePath: string
+    readonly operation: string
+  }) {
+    super({
+      ...args,
+      message: `${args.operation} failed for demo data seed file ${args.filePath}.`,
+    })
+  }
+}
+
 export type DemoDataError =
   | DemoDataInputError
   | DemoDataManifestError
+  | DemoDataSeedEnvironmentError
+  | DemoDataSeedFileError
   | DemoDataScenarioExecutionError
   | DemoDataScenarioNotFoundError

@@ -80,6 +80,52 @@ describe("runHarnessCli", () => {
       assert.include(formatHarnessCliError(error), "Local Codex env file is missing.")
     })
   )
+
+  it.effect("runs and cleans up a local demo-data seed manifest by run key", () =>
+    Effect.gen(function* () {
+      const cwd = process.cwd()
+      const runKey = yield* Effect.sync(() => `artifact-demo-${Date.now()}`)
+      const runStdout = createBufferedWriter()
+      const runResult = yield* runHarnessCliEffect({
+        argv: ["demo-data", "run", "artifact-workflow", runKey],
+        cwd,
+        env: {},
+        stdout: runStdout,
+      })
+      const repoRoot = path.resolve(cwd, "../..")
+      const manifestPath = path.join(repoRoot, ".harness", "local", "demo-data", `${runKey}.json`)
+
+      assert.strictEqual(runResult.exitCode, 0)
+      assert.include(runStdout.value(), '"status": "created"')
+      assert.include(runStdout.value(), `"runKey": "${runKey}"`)
+      assert.isTrue(fs.existsSync(manifestPath))
+      assert.include(fs.readFileSync(manifestPath, "utf8"), `"id": "${runKey}"`)
+
+      const secondRunStdout = createBufferedWriter()
+      const secondRunResult = yield* runHarnessCliEffect({
+        argv: ["seed", "run", "artifact-workflow", runKey],
+        cwd,
+        env: {},
+        stdout: secondRunStdout,
+      })
+
+      assert.strictEqual(secondRunResult.exitCode, 0)
+      assert.include(secondRunStdout.value(), '"status": "existing"')
+
+      const cleanupStdout = createBufferedWriter()
+      const cleanupResult = yield* runHarnessCliEffect({
+        argv: ["demo-data", "cleanup", runKey],
+        cwd,
+        env: {},
+        stdout: cleanupStdout,
+      })
+
+      assert.strictEqual(cleanupResult.exitCode, 0)
+      assert.include(cleanupStdout.value(), '"status": "cleaned"')
+      assert.include(cleanupStdout.value(), '"cleanupHints"')
+      assert.isFalse(fs.existsSync(manifestPath))
+    })
+  )
 })
 
 describe("mergeHarnessExecEnv", () => {

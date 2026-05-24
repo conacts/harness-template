@@ -25,7 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
-| `@repo/demo-data` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness/CLI seed commands are deferred. |
+| `@repo/demo-data` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness can persist and clean up local run manifests by run key. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -208,12 +208,23 @@ packages/harness/src/commands/demo-data.ts
 apps/cli/src/commands/demo-data.ts
 ```
 
-The first command should likely be harness-local:
+The first command is harness-local:
 
 ```sh
-pnpm harness demo-data create artifact-workflow
+pnpm harness demo-data run artifact-workflow local-demo
 pnpm harness demo-data cleanup <manifest-id>
 ```
+
+`demo-data` also has the `seed` alias for operator readability:
+
+```sh
+pnpm harness seed run artifact-workflow local-demo
+```
+
+The current command persists an ignored run manifest under the worktree harness
+state directory. It is intentionally local/development-only and refuses
+production or Vercel deployment environments. It does not yet materialize
+durable database rows.
 
 ## Composition Model
 
@@ -321,7 +332,7 @@ creating the demo-data package.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
 3. Keep the first `packages/demo-data` scenario small and deterministic:
    `artifact-workflow`.
-4. Add a harness-local seed command with local/development safeguards.
+4. Add DB-backed scenario materialization behind the harness-local seed command.
 5. Add a journey that verifies the seeded scenario is coherent through public
    API reads where practical.
 

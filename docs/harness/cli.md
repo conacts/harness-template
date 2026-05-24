@@ -137,6 +137,20 @@ pnpm harness exec -- pnpm --filter web dev:next
 unreachable Postgres it prints the attempted redacted URL plus recommended
 fixes instead of a bare driver error.
 
+`pnpm harness demo-data run <scenario> <run-key>` creates or returns an ignored
+local/development seed manifest for a demo-data scenario. `demo-data` also has
+the `seed` alias:
+
+```bash
+pnpm harness demo-data run artifact-workflow local-demo
+pnpm harness seed run artifact-workflow local-demo
+pnpm harness demo-data cleanup local-demo
+```
+
+The current seed command persists only the scenario manifest under the
+worktree's harness state directory. It refuses production or Vercel deployment
+environments and does not yet write durable database rows.
+
 ## Adding Commands
 
 When adding a command:

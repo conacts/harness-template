@@ -3,15 +3,16 @@
 Reusable demo-data scenario contracts for the harness template.
 
 This package owns local/development demo-data scenario composition and typed
-manifest output. It does not seed a database yet and does not expose a harness
-or CLI command in the current slice.
+manifest output. Harness operator commands can run scenarios and persist seed
+manifests, but this package does not seed durable database rows yet.
 
 ## Package Status
 
 `incubating`
 
-The package owns the first in-memory artifact-workflow scenario. Operator
-commands and database seeding are intentionally deferred.
+The package owns the first in-memory artifact-workflow scenario. The harness
+can persist a run manifest for local/development operators; database-backed
+seeding is intentionally deferred.
 
 ## Scope
 
@@ -76,7 +77,18 @@ The package currently exports:
 `createArtifactWorkflowDemoScenarioEffect` composes public package testing
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
 records. It returns the created graph plus a manifest that operator tooling can
-later print or persist.
+print or persist.
+
+The first operator path lives in `@repo/harness`:
+
+```sh
+pnpm harness demo-data run artifact-workflow local-demo
+pnpm harness demo-data cleanup local-demo
+```
+
+The command is local/development-only. It writes a manifest file under the
+current worktree's ignored harness state directory and removes that manifest
+during cleanup. It does not yet materialize durable database rows.
 
 Do not add additional scenario folders as placeholders. Each scenario file must
 own a real reusable graph.
