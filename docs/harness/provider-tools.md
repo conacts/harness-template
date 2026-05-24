@@ -7,7 +7,7 @@ stable abstraction.
 | Provider      | Tooling                                           | Harness stance                                                                                                      |
 | ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | GitHub        | `gh` CLI and GitHub MCP                           | Required for repository, issue, PR, and CI work.                                                                    |
-| Linear        | Official hosted MCP and GraphQL API               | Prefer MCP/API. There is no first-party general-purpose Linear CLI in the current docs.                             |
+| Linear        | Official hosted MCP and GraphQL API               | Prefer MCP/API. Use team `HAR` for this repo once created; see `docs/harness/linear.md`.                           |
 | Vercel        | `vercel` CLI                                      | Useful for env inspection, deployments, logs, project linking, and Vercel Blob commands.                            |
 | Vercel Queues | `@vercel/queue` SDK and `vercel` CLI env tools    | Queue runtime is SDK/platform driven; use Vercel env tooling for optional local provider credentials.               |
 | PostHog       | `@posthog/cli`, `@posthog/wizard`, and hosted MCP | CLI is useful for SQL queries and source-map uploads; MCP is better for agent analytics and feature-flag workflows. |

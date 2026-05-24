@@ -62,10 +62,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     step IO, or workflow dependency services.
 33. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-34. `docs/harness/deployment.md` before changing Vercel deployment, project
+34. `docs/harness/linear.md` before creating, triaging, or automating Linear
+    issues for this repository.
+35. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-35. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-36. `docs/harness/effect.md` before introducing or migrating Effect-based
+36. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+37. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -73,6 +75,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Prefer small, legible changes that strengthen the harness contract.
 - Keep agent-facing knowledge in repo-local Markdown, tests, scripts, and typed
   code. Do not rely on chat history as the source of truth.
+- Use Linear team `HAR` as the default backlog once that team exists. Read
+  `docs/harness/linear.md` before creating, triaging, or automating issues.
 - Directory-local `AGENTS.md` files add package-specific rules. Read the
   nearest one before editing files under that directory.
 - Every local resource used by a worktree must be derivable, inspectable, and

@@ -96,6 +96,10 @@ GitHub and Linear MCP servers belong in this standard once the organization
 chooses the exact server/auth path. Add them to `.codex/config.toml` disabled by
 default, prompt-gated, and without tokens in config.
 
+When Linear is connected, use team key `HAR` for this repository unless the
+issue explicitly belongs to another team. Read `docs/harness/linear.md` before
+creating or triaging issues.
+
 ## Production Safety
 
 Never pull production Vercel env into local worktrees and never connect MCP
