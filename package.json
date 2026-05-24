@@ -74,7 +74,7 @@
     "@repo/typescript-config": "workspace:*",
     "@turbo/gen": "^2.9.14",
     "dev3000": "^0.0.175",
-    "knip": "^6.14.1",
+    "knip": "^6.14.2",
     "lefthook": "^2.1.8",
     "lint-staged": "^17.0.5",
     "oxfmt": "^0.51.0",
