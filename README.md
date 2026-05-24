@@ -13,6 +13,7 @@ debug in parallel without sharing mutable application state.
 - `apps/email`: React Email preview surface.
 - `apps/studio`: Drizzle Studio dev surface.
 - `apps/web`: Next.js application shell.
+- `packages/access`: shared authorization decision vocabulary and policy layer.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
 - `packages/actions`: declarative product capability manifests and future
   coverage checks for API, CLI, SDK, harness, tool, audit, and journey surfaces.
