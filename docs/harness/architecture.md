@@ -240,6 +240,13 @@ Large file shape, module depth, and whether a service/repository should split
 remain architecture-review concerns instead of hard linter rules until existing
 packages fully converge.
 
+`pnpm lint` includes a non-failing line-count advisory for non-test files above
+800 lines. Treat the warning as a prompt to consider a subdirectory with
+smaller cohesive modules, not as a hard rule. Generated artifacts, migrations,
+snapshots, local build output, archived thread docs, and tests are excluded from
+the default advisory; run `pnpm file-lines:check:tests` when test size is the
+specific question.
+
 ## Architecture Review Habit
 
 Use the `improve-codebase-architecture` skill at merge seams, not after every

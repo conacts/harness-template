@@ -19,8 +19,8 @@ pnpm --filter <workspace> test:e2e
 
 Use `pnpm ci:pr` as the practical default local and pull-request confidence
 path. It checks the workspace, documentation, generator snapshots, architecture
-contract, action manifest, OpenAPI drift, and unit tests without starting local
-database services or building every app.
+contract, non-failing file-size advisory, action manifest, OpenAPI drift, and
+unit tests without starting local database services or building every app.
 
 Pair `pnpm ci:pr` with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
@@ -54,6 +54,11 @@ pnpm --filter <workspace> test:watch
   `pnpm test:e2e` explicitly for tests that need live services, credentials, or
   browser state.
 - Keep fast unit tests close to the code they cover.
+- Test files are excluded from the default 800-line file-size advisory because
+  long lifecycle and integration tests can be clearer as a single scenario file.
+  This is a pass, not a preference: run `pnpm file-lines:check:tests` when a
+  test file becomes hard to scan and consider splitting by lifecycle, scenario,
+  or fixture category.
 - Before hand-assembling test records, check for a package-local factory,
   builder, or scenario helper.
 - Put reusable test factories, builders, and scenario helpers in explicit

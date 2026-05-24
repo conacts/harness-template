@@ -173,7 +173,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   only the API and web app on deterministic direct ports without d3k, portless,
   or Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
-  `.oxlintrc.json` configuration.
+  `.oxlintrc.json` configuration. `pnpm lint` also runs the non-failing file
+  line-count advisory for non-test files above 800 lines; use
+  `pnpm file-lines:check:tests` when you explicitly want to include tests in
+  that advisory.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.
