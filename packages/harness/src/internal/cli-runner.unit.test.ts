@@ -47,6 +47,22 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("does not expose example scenarios as harness commands", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["demo-data"],
+          cwd: process.cwd(),
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
+
+      assert.instanceOf(error, HarnessUsageError)
+      assert.include(formatHarnessCliError(error), 'Unknown subcommand "demo-data"')
+    })
+  )
+
   it.effect("returns typed command errors from harness command boundaries", () =>
     Effect.gen(function* () {
       const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))
@@ -78,52 +94,6 @@ describe("runHarnessCli", () => {
 
       assert.instanceOf(error, CodexLocalEnvMissingError)
       assert.include(formatHarnessCliError(error), "Local Codex env file is missing.")
-    })
-  )
-
-  it.effect("runs and cleans up a local example seed manifest by run key", () =>
-    Effect.gen(function* () {
-      const cwd = process.cwd()
-      const runKey = yield* Effect.sync(() => `artifact-demo-${Date.now()}`)
-      const runStdout = createBufferedWriter()
-      const runResult = yield* runHarnessCliEffect({
-        argv: ["demo-data", "run", "artifact-workflow", runKey],
-        cwd,
-        env: process.env,
-        stdout: runStdout,
-      })
-      const repoRoot = path.resolve(cwd, "../..")
-      const manifestPath = path.join(repoRoot, ".harness", "local", "examples", `${runKey}.json`)
-
-      assert.strictEqual(runResult.exitCode, 0)
-      assert.include(runStdout.value(), '"status": "created"')
-      assert.include(runStdout.value(), `"runKey": "${runKey}"`)
-      assert.isTrue(fs.existsSync(manifestPath))
-      assert.include(fs.readFileSync(manifestPath, "utf8"), `"id": "${runKey}"`)
-
-      const secondRunStdout = createBufferedWriter()
-      const secondRunResult = yield* runHarnessCliEffect({
-        argv: ["seed", "run", "artifact-workflow", runKey],
-        cwd,
-        env: process.env,
-        stdout: secondRunStdout,
-      })
-
-      assert.strictEqual(secondRunResult.exitCode, 0)
-      assert.include(secondRunStdout.value(), '"status": "existing"')
-
-      const cleanupStdout = createBufferedWriter()
-      const cleanupResult = yield* runHarnessCliEffect({
-        argv: ["demo-data", "cleanup", runKey],
-        cwd,
-        env: process.env,
-        stdout: cleanupStdout,
-      })
-
-      assert.strictEqual(cleanupResult.exitCode, 0)
-      assert.include(cleanupStdout.value(), '"status": "cleaned"')
-      assert.include(cleanupStdout.value(), '"cleanupHints"')
-      assert.isFalse(fs.existsSync(manifestPath))
     })
   )
 })

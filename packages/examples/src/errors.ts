@@ -60,46 +60,8 @@ export class ExampleManifestError extends Schema.TaggedErrorClass<ExampleManifes
   }
 }
 
-export class ExampleSeedEnvironmentError extends Schema.TaggedErrorClass<ExampleSeedEnvironmentError>()(
-  "ExampleSeedEnvironmentError",
-  {
-    message: Schema.String,
-    reason: Schema.String,
-  }
-) {
-  constructor(args: { readonly reason: string }) {
-    super({
-      ...args,
-      message: `Example seed is not allowed: ${args.reason}.`,
-    })
-  }
-}
-
-export class ExampleSeedFileError extends Schema.TaggedErrorClass<ExampleSeedFileError>()(
-  "ExampleSeedFileError",
-  {
-    cause: Schema.Unknown,
-    filePath: Schema.String,
-    message: Schema.String,
-    operation: Schema.String,
-  }
-) {
-  constructor(args: {
-    readonly cause: unknown
-    readonly filePath: string
-    readonly operation: string
-  }) {
-    super({
-      ...args,
-      message: `${args.operation} failed for example seed file ${args.filePath}.`,
-    })
-  }
-}
-
 export type ExampleError =
   | ExampleInputError
   | ExampleManifestError
-  | ExampleSeedEnvironmentError
-  | ExampleSeedFileError
   | ExampleScenarioExecutionError
   | ExampleScenarioNotFoundError

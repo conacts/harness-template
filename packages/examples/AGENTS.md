@@ -17,9 +17,8 @@ Package status: `incubating`.
 ## Do
 
 - Keep this package focused on example scenario composition and manifest output.
-- Keep `@repo/examples/seed` and `src/seed-cli.ts` as the package-owned local
-  seed adapter for `packages/harness` delegation only. The harness remains the
-  user-facing command surface.
+- Keep examples importable. Do not add package-local operator commands or
+  manifest file writers without a new architecture decision.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep example scenarios deterministic and local/development oriented.

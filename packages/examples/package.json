@@ -8,7 +8,6 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "seed": "tsx src/seed-cli.ts",
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
@@ -23,14 +22,6 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    },
-    "./seed": {
-      "production": {
-        "types": "./dist/seed.d.ts",
-        "default": "./dist/seed.js"
-      },
-      "types": "./src/seed.ts",
-      "default": "./src/seed.ts"
     }
   },
   "dependencies": {
@@ -41,15 +32,13 @@
     "@repo/evidence": "workspace:*",
     "@repo/exports": "workspace:*",
     "@repo/workspaces": "workspace:*",
-    "effect": "4.0.0-beta.69",
-    "zod": "^4.4.3"
+    "effect": "4.0.0-beta.69"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.0-beta.69",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",
-    "tsx": "^4.22.3",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
   }

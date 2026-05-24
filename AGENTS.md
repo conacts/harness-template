@@ -45,8 +45,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 20. `docs/harness/api-keys.md` before changing API key, auth context, or Better
    Auth plugin behavior.
 21. `docs/harness/testing.md` before adding or changing tests.
-22. `docs/harness/examples.md` before adding example scenarios, seed data,
-    scenario manifests, or example operator behavior.
+22. `docs/harness/examples.md` before adding example scenarios, scenario
+    manifests, or example materialization behavior.
 23. `docs/harness/environment.md` before adding environment variables.
 24. `docs/harness/email.md` before changing email templates or delivery code.
 25. `docs/harness/payments.md` and `docs/harness/stripe-local.md` before

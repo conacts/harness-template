@@ -1,13 +1,13 @@
 # Examples And Scenario Architecture
 
 This document captures the current repository shape and the recommended path for
-examples, seed data, and reusable scenario setup.
+examples and reusable scenario setup.
 
 The goal is not to create another broad primitive immediately. The goal is to
 standardize the data-helper ladder that already exists in the repo:
 
 ```text
-builders -> factories -> package scenarios -> example scenarios -> seed commands
+builders -> factories -> package scenarios -> example scenarios -> consumers
 ```
 
 ## Current Read
@@ -25,7 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness can persist and clean up local run manifests by run key. |
+| `@repo/examples` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest. It is importable scenario data, not an operator command. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -129,20 +129,20 @@ Example scenarios:
   artifact.
 - `billing-pilot`: billing customer, checkout session, subscription snapshot.
 
-### Seed Commands
+### Materialization
 
-Seed commands execute example scenarios against a local or development database.
+Materialization turns an example scenario into durable local or development
+state. This is a consumer concern; it should not live in `packages/examples`
+until the materialization behavior itself becomes a reusable primitive.
 
 Rules:
 
-- Do not create a `packages/seed` package first unless seed behavior becomes a
-  reusable primitive with meaningful logic.
-- Prefer `packages/examples` for the scenario implementation and a harness or
-  CLI command for operator access.
-- Seed commands must be explicit about target environment. They should fail
-  loudly outside local/development contexts.
-- Seed commands should be idempotent by run key or create a manifest that allows
-  cleanup and re-run.
+- Do not create a package-local command only to print or persist example data.
+- Keep `packages/examples` importable and deterministic.
+- If a future seed/materialize command is needed, it should be explicit about
+  target environment and fail loudly outside local/development contexts.
+- Materializers should consume an `ExampleScenarioManifest` rather than infer
+  created resources.
 
 ## Journeys Vs Examples
 
@@ -152,10 +152,10 @@ Journeys and examples are related, but they have different jobs.
 | --- | --- | --- |
 | Primary goal | Prove product behavior through the running API | Create useful, realistic local/development state |
 | Location | `packages/journeys` | Likely `packages/examples` |
-| Invocation | Vitest e2e tests | Harness/CLI/operator command |
+| Invocation | Vitest e2e tests | Imported package API |
 | Writes | Public API for product actions, direct DB only for setup/cleanup/verification | Prefer services/API for lifecycle writes; controlled direct DB setup where appropriate |
-| Output | Test assertions | Scenario manifest and seeded records |
-| Cleanup | Scoped test cleanup | Explicit cleanup/reset by manifest or run key |
+| Output | Test assertions | Scenario graph and manifest |
+| Cleanup | Scoped test cleanup | Consumer-defined cleanup from manifest hints |
 
 Journeys can reuse scenario ideas, but they should not import package services to
 perform product actions. Examples can be more pragmatic because their job is to
@@ -187,7 +187,6 @@ packages/examples/
   package.json
   src/
     examples.ts
-    env.ts
     errors.ts
     index.ts
     manifests/
@@ -197,39 +196,18 @@ packages/examples/
     scenarios/
       artifact-workflow.ts
       index.ts
-    seed.ts
-    seed-cli.ts
   vitest.config.ts
   vitest.unit.config.ts
 ```
 
-The root `@repo/examples` export stays focused on scenario contracts. The
-local seed runner is available through `@repo/examples/seed`; `seed-cli.ts` is
-only a package-owned adapter used by the harness delegate.
+The root `@repo/examples` export stays focused on scenario contracts. There is
+no `@repo/examples/seed` export and no package-local command.
 
 ```text
 @repo/examples        -> scenario contracts
-@repo/examples/seed   -> local/development seed manifest runner
-packages/harness       -> user-facing operator command
+packages/journeys      -> API-first proof paths that may reuse scenario ideas
+future materializer     -> optional local/development consumer, if needed
 ```
-
-The first command is harness-local:
-
-```sh
-pnpm harness demo-data run artifact-workflow local-demo
-pnpm harness demo-data cleanup <manifest-id>
-```
-
-`demo-data` also has the `seed` alias for operator readability:
-
-```sh
-pnpm harness seed run artifact-workflow local-demo
-```
-
-The current command persists an ignored run manifest under the worktree harness
-state directory. It is intentionally local/development-only and refuses
-production or Vercel deployment environments. It does not yet materialize
-durable database rows.
 
 ## Composition Model
 
@@ -239,16 +217,16 @@ flowchart TD
   factories["Package factories"]
   packageScenarios["Package testing scenarios"]
   exampleScenarios["packages/examples scenarios"]
-  seedCommand["Harness or CLI seed command"]
-  liveState["Local/development app state"]
+  consumer["Test, journey, or future materializer"]
+  liveState["Optional local/development app state"]
   journeys["packages/journeys e2e proof"]
 
   factories --> builders
   builders --> packageScenarios
   factories --> packageScenarios
   packageScenarios --> exampleScenarios
-  exampleScenarios --> seedCommand
-  seedCommand --> liveState
+  exampleScenarios --> consumer
+  consumer --> liveState
 
   packageScenarios -. reusable ideas .-> journeys
   journeys -. validates public flow .-> liveState
@@ -321,14 +299,15 @@ The package-local helper rails and first examples package are now in place.
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the examples distinction.
    - `packages/examples` now exists in the README shape map with manifest
-     contracts, an artifact-workflow scenario, and local seed manifest runner.
+     contracts and an artifact-workflow scenario.
    - Document that examples are local/development-only and must not silently
      target production resources.
 
-5. Keep the operator path harness-first.
-   - Use `pnpm harness demo-data ...` for local/development state.
-   - Use CLI only when product-facing seed or demo operations need to be part of
-     the app contract.
+5. Keep examples command-free.
+   - Import `@repo/examples` directly from tests, journeys, or future
+     materializers.
+   - Add an operator command only when it materializes real durable state and the
+     command contract is worth preserving.
 
 ## Recommended Implementation Order
 
@@ -336,8 +315,8 @@ The package-local helper rails and first examples package are now in place.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
 3. Keep the first `packages/examples` scenario small and deterministic:
    `artifact-workflow`.
-4. Add DB-backed scenario materialization behind the harness-local seed command.
-5. Add a journey that verifies the seeded scenario is coherent through public
+4. Add DB-backed scenario materialization only when a product needs it.
+5. Add a journey that verifies the materialized scenario is coherent through public
    API reads where practical.
 
 ## Strong Opinion
@@ -345,7 +324,7 @@ The package-local helper rails and first examples package are now in place.
 Do not start by creating `packages/seed`. Seed is an operator behavior, not the
 domain model. The reusable model is example scenario composition. Once
 `packages/examples` can create and describe realistic state, a harness command,
-CLI command, or test fixture can decide how to run it.
+CLI command, or test fixture can decide how to materialize it.
 
 Also do not make examples a replacement for journeys. Journeys prove product
 behavior. Examples create useful state. They should share vocabulary and some
