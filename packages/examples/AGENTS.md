@@ -25,7 +25,8 @@ Package status: `incubating`.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep example scenarios deterministic and local/development oriented.
-- Return a `ResolvedExample` that identifies created resources and cleanup hints.
+- Return a `ResolvedExample` that identifies created resources through
+  `graph` and keeps cleanup hints under `metadata.cleanupHints`.
 
 ## Do Not
 

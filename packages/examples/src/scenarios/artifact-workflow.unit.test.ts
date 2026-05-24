@@ -25,24 +25,28 @@ describe("artifact workflow example", () => {
         example.exportArtifact.exportArtifact.id
       )
       assert.strictEqual(example.chatTrail.stream.agentRunId, example.agentTrail.completedRun.id)
-      assert.deepStrictEqual(example.resolvedExample.documentIds, [example.document.document.id])
-      assert.deepStrictEqual(example.resolvedExample.evidenceClaimIds, [example.evidence.claim.id])
-      assert.deepStrictEqual(example.resolvedExample.exportArtifactIds, [
+      assert.deepStrictEqual(example.resolvedExample.graph.documentIds, [
+        example.document.document.id,
+      ])
+      assert.deepStrictEqual(example.resolvedExample.graph.evidenceClaimIds, [
+        example.evidence.claim.id,
+      ])
+      assert.deepStrictEqual(example.resolvedExample.graph.exportArtifactIds, [
         example.exportArtifact.exportArtifact.id,
       ])
-      assert.deepStrictEqual(example.resolvedExample.agentRunIds, [
+      assert.deepStrictEqual(example.resolvedExample.graph.agentRunIds, [
         example.agentTrail.completedRun.id,
       ])
-      assert.deepStrictEqual(example.resolvedExample.chatIds, [example.chatTrail.chat.id])
+      assert.deepStrictEqual(example.resolvedExample.graph.chatIds, [example.chatTrail.chat.id])
       assert.ok(
-        example.resolvedExample.resources.some(
+        example.resolvedExample.graph.resources.some(
           (resource) =>
             resource.resourceType === "export_artifact" &&
             resource.resourceId === example.exportArtifact.exportArtifact.id
         )
       )
       assert.ok(
-        example.resolvedExample.cleanupHints.some(
+        example.resolvedExample.metadata.cleanupHints.some(
           (hint) =>
             hint.resourceType === "organization" && hint.resourceId === example.organization.id
         )
@@ -59,10 +63,10 @@ describe("artifact workflow example", () => {
 
       assert.strictEqual(example.agentTrail, null)
       assert.strictEqual(example.chatTrail, null)
-      assert.deepStrictEqual(example.resolvedExample.agentRunIds, [])
-      assert.deepStrictEqual(example.resolvedExample.chatIds, [])
-      assert.strictEqual(example.resolvedExample.metadataJson.includesAgentTrail, false)
-      assert.strictEqual(example.resolvedExample.metadataJson.includesChatTrail, false)
+      assert.deepStrictEqual(example.resolvedExample.graph.agentRunIds, [])
+      assert.deepStrictEqual(example.resolvedExample.graph.chatIds, [])
+      assert.strictEqual(example.resolvedExample.metadata.values.includesAgentTrail, false)
+      assert.strictEqual(example.resolvedExample.metadata.values.includesChatTrail, false)
     })
   )
 

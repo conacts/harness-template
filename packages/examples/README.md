@@ -42,9 +42,11 @@ application state once real example scenarios exist.
 
 ## Resolved Example Boundary
 
-`ResolvedExample` is the durable handoff shape between an example
-and whatever consumes it. It records created resource ids, cleanup
-hints, and optional metadata so callers do not have to infer the graph shape.
+`ResolvedExample` is the handoff shape between an example and whatever consumes
+it. It records the created resource graph plus metadata so callers do not have
+to infer what was created. Cleanup hints live in `ResolvedExample.metadata`
+because they are future materializer guidance, not a persisted run receipt or
+file lifecycle.
 
 The first intended scenario is `artifact-workflow`:
 
@@ -72,6 +74,9 @@ The package currently exports:
 - `ExampleName`;
 - `ExampleDefinition`;
 - `ResolvedExample`;
+- `ExampleGraph`;
+- `ExampleResourceReference`;
+- `ExampleCleanupHint`;
 - `getExampleDefinition`;
 - `createResolvedExample`;
 - `createArtifactWorkflowExampleEffect`;

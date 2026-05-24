@@ -23,9 +23,10 @@ import { Effect } from "effect"
 import { ExampleInputError, ExampleExecutionError } from "../errors.js"
 import { createResolvedExample } from "../resolved-examples/index.js"
 import type {
-  ResolvedExampleCleanupHint,
+  ExampleCleanupHint,
+  ExampleGraph,
+  ExampleResourceReference,
   ResolvedExample,
-  ResolvedExampleResourceReference,
 } from "../resolved-examples/index.js"
 
 export type CreateArtifactWorkflowExampleOptions = {
@@ -163,32 +164,12 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
           workspaceId,
         })
       : null
-    const resolvedExample = createResolvedExample({
+    const graph: ExampleGraph = {
       agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
       chatIds: chatTrail ? [chatTrail.chat.id] : [],
-      cleanupHints: createArtifactWorkflowCleanupHints({
-        adminMembership,
-        agentTrail,
-        chatTrail,
-        document,
-        evidence,
-        exportArtifact,
-        organizationId,
-        userId: user.id,
-        workspaceId,
-      }),
-      createdAt: artifactWorkflowDate,
       documentIds: [document.document.id],
       evidenceClaimIds: [evidence.claim.id],
       exportArtifactIds: [exportArtifact.exportArtifact.id],
-      id: options.resolvedExampleId ?? "resolved_example_artifact_workflow",
-      metadataJson: {
-        includesAgentTrail: Boolean(agentTrail),
-        includesChatTrail: Boolean(chatTrail),
-        parseRunId: document.parseRun.id,
-        exampleVersion: 1,
-      },
-      name: "artifact-workflow",
       organizationId,
       resources: createArtifactWorkflowResources({
         adminMembership,
@@ -206,6 +187,29 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
       ),
       userIds: [user.id],
       workspaceId,
+    }
+    const resolvedExample = createResolvedExample({
+      cleanupHints: createArtifactWorkflowCleanupHints({
+        adminMembership,
+        agentTrail,
+        chatTrail,
+        document,
+        evidence,
+        exportArtifact,
+        organizationId,
+        userId: user.id,
+        workspaceId,
+      }),
+      createdAt: artifactWorkflowDate,
+      graph,
+      id: options.resolvedExampleId ?? "resolved_example_artifact_workflow",
+      metadata: {
+        includesAgentTrail: Boolean(agentTrail),
+        includesChatTrail: Boolean(chatTrail),
+        parseRunId: document.parseRun.id,
+        exampleVersion: 1,
+      },
+      name: "artifact-workflow",
     })
 
     return {
@@ -246,7 +250,7 @@ function createArtifactWorkflowResources(input: {
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
-}): readonly ResolvedExampleResourceReference[] {
+}): readonly ExampleResourceReference[] {
   return [
     resource("organization", input.organization.id, input.organization.name),
     resource("user", input.user.id, input.user.email),
@@ -297,8 +301,8 @@ function createArtifactWorkflowCleanupHints(input: {
   readonly organizationId: string
   readonly userId: string
   readonly workspaceId: string
-}): readonly ResolvedExampleCleanupHint[] {
-  const cleanupHints: ResolvedExampleCleanupHint[] = [
+}): readonly ExampleCleanupHint[] {
+  const cleanupHints: ExampleCleanupHint[] = [
     cleanupHint(10, "delete", "storage_object", input.exportArtifact.storageObject.id),
     cleanupHint(20, "delete", "export_artifact", input.exportArtifact.exportArtifact.id),
     cleanupHint(30, "delete", "evidence_citation", input.evidence.citation.id),
@@ -325,7 +329,7 @@ function resource(
   resourceType: string,
   resourceId: string,
   label?: string | null
-): ResolvedExampleResourceReference {
+): ExampleResourceReference {
   return {
     label: label ?? null,
     resourceId,
@@ -335,10 +339,10 @@ function resource(
 
 function cleanupHint(
   order: number,
-  operation: ResolvedExampleCleanupHint["operation"],
+  operation: ExampleCleanupHint["operation"],
   resourceType: string,
   resourceId: string
-): ResolvedExampleCleanupHint {
+): ExampleCleanupHint {
   return {
     operation,
     order,

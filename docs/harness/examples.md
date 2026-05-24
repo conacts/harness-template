@@ -117,8 +117,11 @@ Rules:
 - Example scenarios import public `@repo/<package>/testing` surfaces, public
   package services, or API clients. They should not deep import private package
   implementation files.
-- Example scenarios return a `ResolvedExample` of created IDs, labels, and
-  cleanup hints.
+- Example scenarios return a `ResolvedExample` with a created-resource
+  `ExampleGraph` and metadata.
+- Cleanup hints belong in `ResolvedExample.metadata.cleanupHints`. They are
+  guidance for future seed/materializer consumers, not a persisted run receipt
+  or file lifecycle.
 - Example scenarios should be deterministic enough for repeatable local demos and
   flexible enough to accept scenario parameters.
 
@@ -161,7 +164,7 @@ Journeys and examples are related, but they have different jobs.
 | Location | `packages/journeys` | Likely `packages/examples` |
 | Invocation | Vitest e2e tests | Imported package API |
 | Writes | Public API for product actions, direct DB only for setup/cleanup/verification | Prefer services/API for lifecycle writes; controlled direct DB setup where appropriate |
-| Output | Test assertions | Example graph and `ResolvedExample` |
+| Output | Test assertions | `ResolvedExample` with `ExampleGraph` metadata |
 | Cleanup | Scoped test cleanup | Consumer-defined cleanup from resolved-example hints |
 
 Journeys can reuse scenario ideas, but they should not import package services to
@@ -268,22 +271,46 @@ organization admin
 -> audit history
 ```
 
-The example should return a resolved example:
+The example should return a resolved example. The output is not a manifest or
+persisted run receipt; it is an in-memory description of the created graph.
 
 ```ts
-type ResolvedExample = {
-  readonly id: string
-  readonly name: "artifact-workflow"
-  readonly createdAt: Date
-  readonly organizationId: string
-  readonly workspaceId: string
-  readonly userIds: readonly string[]
+type ExampleResourceReference = {
+  readonly label?: string | null
+  readonly resourceId: string
+  readonly resourceType: string
+}
+
+type ExampleCleanupHint = {
+  readonly operation: "archive" | "delete" | "manual" | "reset"
+  readonly order: number
+  readonly reason?: string | null
+  readonly resourceId: string
+  readonly resourceType: string
+}
+
+type ExampleGraph = {
+  readonly agentRunIds: readonly string[]
+  readonly chatIds: readonly string[]
   readonly documentIds: readonly string[]
   readonly evidenceClaimIds: readonly string[]
   readonly exportArtifactIds: readonly string[]
+  readonly organizationId: string
+  readonly resources: readonly ExampleResourceReference[]
   readonly storageObjectIds: readonly string[]
-  readonly chatIds: readonly string[]
-  readonly agentRunIds: readonly string[]
+  readonly userIds: readonly string[]
+  readonly workspaceId: string
+}
+
+type ResolvedExample = {
+  readonly createdAt: Date
+  readonly graph: ExampleGraph
+  readonly id: string
+  readonly metadata: {
+    readonly cleanupHints: readonly ExampleCleanupHint[]
+    readonly values: Readonly<Record<string, unknown>>
+  }
+  readonly name: "artifact-workflow"
 }
 ```
 

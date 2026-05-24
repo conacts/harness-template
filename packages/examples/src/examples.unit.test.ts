@@ -46,7 +46,7 @@ describe("@repo/examples shell", () => {
       const example = yield* createExampleEffect()
 
       assert.strictEqual(example.resolvedExample.name, defaultExampleName)
-      assert.strictEqual(example.resolvedExample.organizationId, example.organization.id)
+      assert.strictEqual(example.resolvedExample.graph.organizationId, example.organization.id)
     })
   )
 
