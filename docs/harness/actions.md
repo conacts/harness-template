@@ -190,11 +190,12 @@ data:
 - API operation ids from the generated OpenAPI snapshot;
 - required `Documents` API operation ids owned by `@repo/documents`;
 - workspace CLI commands;
-- journey ids for package-level durable flows.
+- journey ids for package-level durable flows;
+- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`.
 
-Workflow, cron, SDK, harness, and tool catalogs should be added only when those
-surfaces have equally stable manifests. Until then, their structured references
-show up as unchecked coverage rather than false precision.
+Cron, SDK, harness, and tool catalogs should be added only when those surfaces
+have equally stable manifests. Until then, their structured references show up
+as unchecked coverage rather than false precision.
 
 The desired sequence for each surface type is:
 

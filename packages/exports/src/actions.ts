@@ -1,5 +1,6 @@
 import { defineAction, type ActionDefinition } from "@repo/actions"
 
+import { exportToolSurfaceIds, exportToolSurfaceNames } from "./action-surfaces.js"
 import { exportAuditActions } from "./audit/actions.js"
 
 export const exportActionManifest = [
@@ -13,7 +14,18 @@ export const exportActionManifest = [
     kind: "mutation",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
-    surfaces: [{ operationId: "createExport", type: "api" }],
+    surfaces: [
+      { operationId: "createExport", type: "api" },
+      {
+        id: exportToolSurfaceIds.createMarkdownExport,
+        toolName: exportToolSurfaceNames.createMarkdownExport,
+        type: "tool",
+      },
+    ],
+    tool: {
+      id: exportToolSurfaceIds.createMarkdownExport,
+      toolName: exportToolSurfaceNames.createMarkdownExport,
+    },
   }),
   defineAction({
     auditExpectations: [{ action: exportAuditActions.completed, outcomes: ["success"] }],

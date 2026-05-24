@@ -137,10 +137,11 @@ Current root coverage catalogs:
 
 - API operation ids from `packages/api-client/src/openapi.json`;
 - workspace CLI command ids;
-- journey ids for durable package journeys.
+- journey ids for durable package journeys;
+- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`.
 
-Workflow, cron, SDK, harness, and tool catalogs are still opt-in until those
-surfaces have stable source-of-truth manifests.
+Cron, SDK, harness, and tool catalogs are still opt-in until those surfaces have
+stable source-of-truth manifests.
 
 Programmatic callers can pass a partial coverage catalog to
 `checkActionManifestEffect`:

@@ -1,0 +1,153 @@
+import type { AuditActor, AuditContext } from "@repo/audit"
+import {
+  createRegisteredTool,
+  defineTool,
+  type RegisteredTool,
+  type ToolDefinition,
+  type ToolExecutionContext,
+} from "@repo/tools"
+import { Effect } from "effect"
+import { z } from "zod/v4"
+
+import { exportToolSurfaceIds, exportToolSurfaceNames } from "../action-surfaces.js"
+import { ExportInputError, type ExportsServiceError } from "../errors.js"
+import type { ExportArtifactRecord } from "../repository/index.js"
+import { createMarkdownExportRenderer } from "../renderers/index.js"
+import type { ExportsService } from "../service/index.js"
+
+export const createMarkdownExportToolInputSchema = z.object({
+  body: z.string().trim().min(1),
+  fileName: z.string().trim().min(1).optional(),
+  sourceResource: z.object({
+    id: z.string().trim().min(1),
+    type: z.string().trim().min(1),
+  }),
+  title: z.string().trim().min(1),
+})
+
+export type CreateMarkdownExportToolInput = z.infer<typeof createMarkdownExportToolInputSchema>
+
+export const createMarkdownExportToolOutputSchema = z.object({
+  byteSize: z.number().int().nonnegative(),
+  checksumSha256: z.string().min(1),
+  exportArtifactId: z.string().min(1),
+  fileName: z.string().min(1),
+  format: z.literal("markdown"),
+  mimeType: z.literal("text/markdown"),
+  organizationId: z.string().min(1),
+  sourceResource: z.object({
+    id: z.string().min(1),
+    type: z.string().min(1),
+  }),
+  status: z.literal("completed"),
+  storageObjectId: z.string().min(1),
+  title: z.string().min(1),
+  workspaceId: z.string().nullable(),
+})
+
+export type CreateMarkdownExportToolOutput = z.infer<typeof createMarkdownExportToolOutputSchema>
+
+export type CreateMarkdownExportToolDefinition = ToolDefinition<
+  CreateMarkdownExportToolInput,
+  CreateMarkdownExportToolOutput,
+  ExportsServiceError
+>
+
+export function createMarkdownExportToolDefinition(
+  service: ExportsService
+): CreateMarkdownExportToolDefinition {
+  return defineTool({
+    description: "Create a Markdown export artifact from prepared product content.",
+    executeEffect: ({ context, input }) =>
+      service
+        .renderAndStoreExportEffect({
+          actor: createToolAuditActor(context.actor),
+          context: createToolAuditContext(context),
+          createdByUserId: context.actor?.type === "user" ? (context.actor.id ?? null) : null,
+          fileName: input.fileName,
+          metadataJson: {
+            toolId: exportToolSurfaceIds.createMarkdownExport,
+            toolName: exportToolSurfaceNames.createMarkdownExport,
+          },
+          organizationId: context.organizationId,
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: input.body,
+            title: input.title,
+          },
+          sourceResource: input.sourceResource,
+          title: input.title,
+          workspaceId: context.workspaceId ?? null,
+        })
+        .pipe(Effect.flatMap(createMarkdownExportToolOutputEffect)),
+    id: exportToolSurfaceIds.createMarkdownExport,
+    inputSchema: createMarkdownExportToolInputSchema,
+    needsApproval: false,
+    outputSchema: createMarkdownExportToolOutputSchema,
+    requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
+    strict: true,
+    toolName: exportToolSurfaceNames.createMarkdownExport,
+  })
+}
+
+export function createRegisteredMarkdownExportTool(service: ExportsService): RegisteredTool {
+  return createRegisteredTool(createMarkdownExportToolDefinition(service))
+}
+
+const createMarkdownExportToolOutputEffect = Effect.fn("exports.tools.createMarkdownExport.output")(
+  function* (record: ExportArtifactRecord) {
+    if (
+      record.status !== "completed" ||
+      record.format !== "markdown" ||
+      record.mimeType !== "text/markdown" ||
+      !record.storageObjectId ||
+      !record.checksumSha256 ||
+      record.byteSize === null
+    ) {
+      return yield* Effect.fail(
+        new ExportInputError({
+          field: "exportArtifact",
+          message: "Markdown export tool must return a completed markdown export artifact.",
+        })
+      )
+    }
+
+    return {
+      byteSize: record.byteSize,
+      checksumSha256: record.checksumSha256,
+      exportArtifactId: record.id,
+      fileName: record.fileName,
+      format: record.format,
+      mimeType: "text/markdown",
+      organizationId: record.organizationId,
+      sourceResource: {
+        id: record.sourceResourceId,
+        type: record.sourceResourceType,
+      },
+      status: record.status,
+      storageObjectId: record.storageObjectId,
+      title: record.title,
+      workspaceId: record.workspaceId,
+    } satisfies CreateMarkdownExportToolOutput
+  }
+)
+
+function createToolAuditActor(actor: ToolExecutionContext["actor"]): AuditActor | undefined {
+  if (!actor) {
+    return undefined
+  }
+
+  return {
+    id: actor.id ?? null,
+    type: actor.type === "agent" ? "ai" : actor.type,
+  }
+}
+
+function createToolAuditContext(context: ToolExecutionContext): AuditContext {
+  return {
+    correlationId: context.correlationId ?? null,
+    idempotencyKey: context.idempotencyKey ?? null,
+    requestId: context.requestId ?? null,
+    workflowRunId: context.workflowRunId ?? null,
+  }
+}

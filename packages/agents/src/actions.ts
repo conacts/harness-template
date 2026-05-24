@@ -1,5 +1,6 @@
 import { defineAction, type ActionDefinition } from "@repo/actions"
 
+import { agentWorkflowSurfaceIds } from "./action-surfaces.js"
 import { agentAuditActions } from "./audit/actions.js"
 
 export const agentActionManifest = [
@@ -19,7 +20,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_run" }],
     surfaces: [
       { operationId: "startAgentRun", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.run" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.run },
     ],
   }),
   defineAction({
@@ -40,7 +41,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["invoke"], resource: "agent_tool" }],
     surfaces: [
       { operationId: "recordAgentToolInvocation", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.tool_invocation" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.toolInvocation },
     ],
   }),
   defineAction({
@@ -51,7 +52,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_approval" }],
     surfaces: [
       { operationId: "requestAgentApproval", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.approval" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.approval },
     ],
   }),
   defineAction({
@@ -72,7 +73,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_artifact" }],
     surfaces: [
       { operationId: "recordAgentArtifact", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.artifact" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.artifact },
     ],
   }),
   defineAction({
@@ -83,7 +84,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
     surfaces: [
       { operationId: "completeAgentRun", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.complete" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.complete },
     ],
   }),
   defineAction({
@@ -94,7 +95,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
     surfaces: [
       { operationId: "failAgentRun", type: "api" },
-      { type: "workflow", workflowId: "agents.workflow_agent.fail" },
+      { type: "workflow", workflowId: agentWorkflowSurfaceIds.fail },
     ],
   }),
   defineAction({

@@ -1,0 +1,234 @@
+import { assert, describe, it } from "@effect/vitest"
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { describeTool, executeToolEffect, type ToolExecutionContext } from "@repo/tools"
+import { toAiSdkTool } from "@repo/tools/ai-sdk"
+import { Effect } from "effect"
+
+import { exportAuditActions } from "../audit/index.js"
+import { createMemoryExportsRepository } from "../repository/index.js"
+import { createExportsService } from "../service/index.js"
+import { createFakeExportStorageService } from "../testing/index.js"
+import {
+  createMarkdownExportToolDefinition,
+  createRegisteredMarkdownExportTool,
+} from "./create-markdown-export.js"
+
+const toolContext = {
+  actor: {
+    id: "agent_1",
+    type: "agent",
+  },
+  agentRunId: "agent_run_1",
+  chatId: "chat_1",
+  correlationId: "corr_export_tool",
+  idempotencyKey: "idem_export_tool",
+  messageId: "message_1",
+  organizationId: "org_1",
+  requestId: "req_export_tool",
+  workspaceId: null,
+  workflowRunId: "workflow_run_1",
+} satisfies ToolExecutionContext
+
+const markdownToolInput = {
+  body: "## Claim\n\nSupported.",
+  sourceResource: {
+    id: "claim_1",
+    type: "evidence.claim",
+  },
+  title: "Evidence Packet",
+}
+
+describe("createMarkdownExportToolDefinition", () => {
+  it.effect("exposes the stable exports markdown tool descriptor", () =>
+    Effect.sync(() => {
+      const { service } = createTestExportsService()
+      const tool = createMarkdownExportToolDefinition(service)
+
+      assert.deepStrictEqual(describeTool(tool), {
+        description: "Create a Markdown export artifact from prepared product content.",
+        id: "exports.create_markdown",
+        needsApproval: false,
+        requiredPermissions: [
+          {
+            permissions: ["create"],
+            resource: "export_artifact",
+          },
+        ],
+        strict: true,
+        toolName: "exports_create_markdown",
+      })
+    })
+  )
+
+  it.effect("creates a completed markdown export through direct Effect execution", () =>
+    Effect.gen(function* () {
+      const { audit, service } = createTestExportsService()
+      const tool = createMarkdownExportToolDefinition(service)
+      const output = yield* executeToolEffect(tool, {
+        context: toolContext,
+        input: markdownToolInput,
+      })
+      const exportArtifact = yield* service.getExportEffect({
+        exportArtifactId: output.exportArtifactId,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(output, {
+        byteSize: 40,
+        checksumSha256: "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a",
+        exportArtifactId: "export_artifact_1",
+        fileName: "evidence-packet.md",
+        format: "markdown",
+        mimeType: "text/markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        status: "completed",
+        storageObjectId: "obj_export_1",
+        title: "Evidence Packet",
+        workspaceId: null,
+      })
+      assert.deepStrictEqual(exportArtifact.metadataJson, {
+        toolId: "exports.create_markdown",
+        toolName: "exports_create_markdown",
+      })
+      assert.deepStrictEqual(
+        auditEvents.map((event) => ({
+          action: event.action,
+          actorId: event.actorId,
+          actorType: event.actorType,
+          correlationId: event.correlationId,
+          workflowRunId: event.workflowRunId,
+        })),
+        [
+          {
+            action: exportAuditActions.created,
+            actorId: "agent_1",
+            actorType: "ai",
+            correlationId: "corr_export_tool",
+            workflowRunId: "workflow_run_1",
+          },
+          {
+            action: exportAuditActions.completed,
+            actorId: "agent_1",
+            actorType: "ai",
+            correlationId: "corr_export_tool",
+            workflowRunId: "workflow_run_1",
+          },
+        ]
+      )
+    })
+  )
+
+  it.effect("can be registered with the generic tools service primitive", () =>
+    Effect.gen(function* () {
+      const { service } = createTestExportsService()
+      const tool = createRegisteredMarkdownExportTool(service)
+      const output = yield* tool.executeEffect({
+        context: toolContext,
+        input: markdownToolInput,
+      })
+
+      assert.deepStrictEqual(tool.descriptor, {
+        description: "Create a Markdown export artifact from prepared product content.",
+        id: "exports.create_markdown",
+        needsApproval: false,
+        requiredPermissions: [
+          {
+            permissions: ["create"],
+            resource: "export_artifact",
+          },
+        ],
+        strict: true,
+        toolName: "exports_create_markdown",
+      })
+      assert.deepStrictEqual(output, {
+        byteSize: 40,
+        checksumSha256: "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a",
+        exportArtifactId: "export_artifact_1",
+        fileName: "evidence-packet.md",
+        format: "markdown",
+        mimeType: "text/markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        status: "completed",
+        storageObjectId: "obj_export_1",
+        title: "Evidence Packet",
+        workspaceId: null,
+      })
+    })
+  )
+
+  it.effect("adapts to an executable AI SDK tool", () =>
+    Effect.gen(function* () {
+      const { service } = createTestExportsService()
+      const tool = createMarkdownExportToolDefinition(service)
+      const aiTool = toAiSdkTool(tool, {
+        getExecutionContext: () => toolContext,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+      assert.strictEqual(aiTool.strict, true)
+      assert.strictEqual(aiTool.needsApproval, false)
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(markdownToolInput, {
+            context: toolContext,
+            messages: [],
+            toolCallId: "tool_call_export_1",
+          })
+        )
+      )
+
+      assert.ok(!isAsyncIterable(output))
+      assert.strictEqual(output.exportArtifactId, "export_artifact_1")
+      assert.strictEqual(output.storageObjectId, "obj_export_1")
+    })
+  )
+})
+
+function createTestExportsService() {
+  const auditRepository = createMemoryAuditEventRepository()
+  const repository = createMemoryExportsRepository()
+  const audit = createAuditService({
+    createId: createIdSequence(["audit_1", "audit_2", "audit_3"]),
+    getRepository: () => auditRepository,
+  })
+  const service = createExportsService({
+    audit,
+    createId: () => "export_artifact_1",
+    getRepository: () => repository,
+    now: () => new Date("2026-01-01T00:00:00.000Z"),
+    storage: createFakeExportStorageService(),
+  })
+
+  return {
+    audit,
+    service,
+  }
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  let index = 0
+
+  return () => values[index++] ?? "id_overflow"
+}
+
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null &&
+    Symbol.asyncIterator in value
+  )
+}
