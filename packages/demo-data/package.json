@@ -23,6 +23,14 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./seed": {
+      "production": {
+        "types": "./dist/seed.d.ts",
+        "default": "./dist/seed.js"
+      },
+      "types": "./src/seed.ts",
+      "default": "./src/seed.ts"
     }
   },
   "dependencies": {

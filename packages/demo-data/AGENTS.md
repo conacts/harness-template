@@ -17,8 +17,9 @@ Package status: `incubating`.
 ## Do
 
 - Keep this package focused on demo scenario composition and manifest output.
-- Keep `src/seed-cli.ts` as a thin package-owned adapter for `packages/harness`
-  delegation only. The harness remains the user-facing command surface.
+- Keep `@repo/demo-data/seed` and `src/seed-cli.ts` as the package-owned local
+  seed adapter for `packages/harness` delegation only. The harness remains the
+  user-facing command surface.
 - Import only public package surfaces, such as `@repo/documents/testing`.
 - Use package-local typed errors for expected failures.
 - Keep demo scenarios deterministic and local/development oriented.

@@ -89,7 +89,7 @@ describe("runHarnessCli", () => {
       const runResult = yield* runHarnessCliEffect({
         argv: ["demo-data", "run", "artifact-workflow", runKey],
         cwd,
-        env: {},
+        env: process.env,
         stdout: runStdout,
       })
       const repoRoot = path.resolve(cwd, "../..")
@@ -105,7 +105,7 @@ describe("runHarnessCli", () => {
       const secondRunResult = yield* runHarnessCliEffect({
         argv: ["seed", "run", "artifact-workflow", runKey],
         cwd,
-        env: {},
+        env: process.env,
         stdout: secondRunStdout,
       })
 
@@ -116,7 +116,7 @@ describe("runHarnessCli", () => {
       const cleanupResult = yield* runHarnessCliEffect({
         argv: ["demo-data", "cleanup", runKey],
         cwd,
-        env: {},
+        env: process.env,
         stdout: cleanupStdout,
       })
 

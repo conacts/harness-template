@@ -74,6 +74,9 @@ The package currently exports:
 - `createArtifactWorkflowDemoScenarioEffect`;
 - typed demo-data errors.
 
+The local seed runner is exported from `@repo/demo-data/seed` instead of the
+root package. Keep the root export focused on scenario contracts.
+
 `createArtifactWorkflowDemoScenarioEffect` composes public package testing
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
 records. It returns the created graph plus a manifest that operator tooling can

@@ -440,6 +440,7 @@ const runDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.run")(function*
   const output = yield* runDemoDataSeedPackageCommandEffect({
     args: ["run", input.scenarioName, input.runKey, "--state-dir", context.paths.stateDir],
     cwd: context.repoRoot,
+    env: options.env,
   })
 
   yield* writeStdout(options, output)
@@ -458,6 +459,7 @@ const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(f
   const output = yield* runDemoDataSeedPackageCommandEffect({
     args: ["cleanup", runKey, "--state-dir", context.paths.stateDir],
     cwd: context.repoRoot,
+    env: options.env,
   })
 
   yield* writeStdout(options, output)
@@ -466,7 +468,11 @@ const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(f
 })
 
 const runDemoDataSeedPackageCommandEffect = Effect.fn("harness.cli.demoData.package")(
-  function* (input: { readonly args: readonly string[]; readonly cwd: string }) {
+  function* (input: {
+    readonly args: readonly string[]
+    readonly cwd: string
+    readonly env: NodeJS.ProcessEnv
+  }) {
     return yield* provideHarnessPlatform(
       Effect.gen(function* () {
         const process = yield* HarnessProcess
@@ -475,6 +481,7 @@ const runDemoDataSeedPackageCommandEffect = Effect.fn("harness.cli.demoData.pack
           args: ["--silent", "--filter", "@repo/demo-data", "seed", "--", ...input.args],
           command: "pnpm",
           cwd: input.cwd,
+          env: input.env,
         })
       })
     )

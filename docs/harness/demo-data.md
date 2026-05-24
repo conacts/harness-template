@@ -186,26 +186,31 @@ packages/demo-data/
   README.md
   package.json
   src/
-    index.ts
+    demo-data.ts
+    env.ts
     errors.ts
+    index.ts
     manifests/
-      artifact-workflow.ts
       index.ts
-    manifest.ts
+      manifest.ts
+      types.ts
     scenarios/
       artifact-workflow.ts
       index.ts
-    service.ts
-    types.ts
+    seed.ts
+    seed-cli.ts
   vitest.config.ts
   vitest.unit.config.ts
 ```
 
-Operator access can come later:
+The root `@repo/demo-data` export stays focused on scenario contracts. The
+local seed runner is available through `@repo/demo-data/seed`; `seed-cli.ts` is
+only a package-owned adapter used by the harness delegate.
 
 ```text
-packages/harness/src/commands/demo-data.ts
-apps/cli/src/commands/demo-data.ts
+@repo/demo-data        -> scenario contracts
+@repo/demo-data/seed   -> local/development seed manifest runner
+packages/harness       -> user-facing operator command
 ```
 
 The first command is harness-local:
@@ -287,10 +292,9 @@ type DemoScenarioManifest = {
 Keep the first scenario small. The value is deterministic composition, not a
 massive fake customer universe.
 
-## Current Status Before `packages/demo-data`
+## Current Status
 
-The package-local helper rails are now in place. Do these remaining checks before
-creating the demo-data package.
+The package-local helper rails and first demo-data package are now in place.
 
 1. Keep package-local testing surfaces standardized.
    - `@repo/storage` and `@repo/payments` now expose `./testing`.
@@ -316,13 +320,13 @@ creating the demo-data package.
 
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the demo-data distinction.
-   - `packages/demo-data` now exists in the README shape map as a shell with
-     manifest contracts.
+   - `packages/demo-data` now exists in the README shape map with manifest
+     contracts, an artifact-workflow scenario, and local seed manifest runner.
    - Document that demo data is local/development-only and must not silently
      target production resources.
 
-5. Decide the operator path.
-   - Use a harness command first if the goal is local/development state.
+5. Keep the operator path harness-first.
+   - Use `pnpm harness demo-data ...` for local/development state.
    - Use CLI only when product-facing seed or demo operations need to be part of
      the app contract.
 
