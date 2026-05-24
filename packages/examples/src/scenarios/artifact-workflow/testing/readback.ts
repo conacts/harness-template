@@ -16,8 +16,9 @@ import { createToolsService } from "@repo/tools"
 import { createWorkspacesService } from "@repo/workspaces"
 import type { WorkspaceRecord } from "@repo/workspaces"
 
-import { createMemoryStorageBlobService, type DbClientModule } from "./materialize.js"
 import type { MaterializedArtifactWorkflow } from "./materialize.js"
+import { createMemoryStorageBlobService } from "./storage.js"
+import type { DbClientModule } from "./types.js"
 
 export type MaterializedArtifactWorkflowReadback = {
   readonly agentRun: AgentRunRecord
