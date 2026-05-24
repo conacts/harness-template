@@ -25,6 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
+| `@repo/demo-data` | package shell with manifest types and typed errors | Scenario composition is intentionally deferred until the first real artifact-workflow demo scenario. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -190,6 +191,7 @@ packages/demo-data/
     manifests/
       artifact-workflow.ts
       index.ts
+    manifest.ts
     scenarios/
       artifact-workflow.ts
       index.ts
@@ -303,8 +305,8 @@ creating the demo-data package.
 
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the demo-data distinction.
-   - Add `packages/demo-data` to `README.md` and the docs shape check only when
-     the package exists.
+   - `packages/demo-data` now exists in the README shape map as a shell with
+     manifest contracts.
    - Document that demo data is local/development-only and must not silently
      target production resources.
 
@@ -317,8 +319,7 @@ creating the demo-data package.
 
 1. Harden the testing helper standard in docs and generators.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
-3. Add `packages/demo-data` with the `artifact-workflow` scenario and manifest
-   types.
+3. Add the first `packages/demo-data` scenario: `artifact-workflow`.
 4. Add a harness-local seed command with local/development safeguards.
 5. Add a journey that verifies the seeded scenario is coherent through public
    API reads where practical.

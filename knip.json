@@ -95,6 +95,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/demo-data": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/documents": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"]
