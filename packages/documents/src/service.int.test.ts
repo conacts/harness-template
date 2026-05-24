@@ -565,16 +565,25 @@ describe("documents service transaction integration", () => {
       [completedAuditEvents.length, failedAuditEvents.length].sort((left, right) => left - right)
     ).toEqual([0, 1])
 
-    if (persistedParseRun?.status === "completed") {
-      expect(chunks).toHaveLength(1)
-      expect(completedAuditEvents).toHaveLength(1)
-      expect(failedAuditEvents).toHaveLength(0)
-    } else {
-      expect(persistedParseRun?.status).toBe("failed")
-      expect(chunks).toHaveLength(0)
-      expect(completedAuditEvents).toHaveLength(0)
-      expect(failedAuditEvents).toHaveLength(1)
-    }
+    const expectedTerminalState =
+      persistedParseRun?.status === "completed"
+        ? {
+            chunkCount: 1,
+            completedAuditCount: 1,
+            failedAuditCount: 0,
+            status: "completed",
+          }
+        : {
+            chunkCount: 0,
+            completedAuditCount: 0,
+            failedAuditCount: 1,
+            status: "failed",
+          }
+
+    expect(persistedParseRun?.status).toBe(expectedTerminalState.status)
+    expect(chunks).toHaveLength(expectedTerminalState.chunkCount)
+    expect(completedAuditEvents).toHaveLength(expectedTerminalState.completedAuditCount)
+    expect(failedAuditEvents).toHaveLength(expectedTerminalState.failedAuditCount)
   })
 })
 

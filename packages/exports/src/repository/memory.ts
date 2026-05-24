@@ -3,7 +3,6 @@ import { Effect } from "effect"
 import { ExportRepositoryError } from "../errors.js"
 import type {
   CompleteExportArtifactRecordInput,
-  CreateExportArtifactRecordInput,
   ExportArtifactRecord,
   FailExportArtifactRecordInput,
   GetExportArtifactRecordInput,

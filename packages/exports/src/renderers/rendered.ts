@@ -10,14 +10,13 @@ import {
 import type { RenderedExport } from "./types.js"
 
 export const createRenderedExportEffect = Effect.fn("exports.renderers.createRenderedExport")(
-  function* (input: { readonly body: string; readonly format: ExportArtifactFormat }) {
-    return {
+  (input: { readonly body: string; readonly format: ExportArtifactFormat }) =>
+    Effect.succeed({
       body: input.body,
       byteSize: Buffer.byteLength(input.body, "utf8"),
       checksumSha256: createHash("sha256").update(input.body, "utf8").digest("hex"),
       fileExtension: getExportArtifactFileExtension(input.format),
       format: input.format,
       mimeType: getExportArtifactMimeType(input.format),
-    } satisfies RenderedExport
-  }
+    } satisfies RenderedExport)
 )
