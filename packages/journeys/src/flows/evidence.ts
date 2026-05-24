@@ -1,8 +1,7 @@
 import { Effect } from "effect"
 
-import { decodeRecordEffect, readStringFieldEffect } from "../assertions.js"
 import type { AttachEvidenceCitationRequest } from "../api-client.js"
-import { JourneyAssertionError, JourneyHttpError, type JourneyError } from "../errors.js"
+import { JourneyAssertionError, type JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
   attachEvidenceCitationStep,
@@ -27,6 +26,11 @@ import {
   type EvidenceClaimListJourneyStep,
   type ParsedTextDocumentJourneyStep,
 } from "../steps/index.js"
+import {
+  expectJourneyApiFailureEffect,
+  expectRejectedJourneyStepEffect,
+  type ExpectedJourneyApiFailure,
+} from "./api-failure.js"
 import { runJourneyStepEffect } from "./effect.js"
 
 export type CreateEvidenceSupportFlowInput = {
@@ -56,11 +60,6 @@ export type CreateEvidenceSupportFlow = (
 
 const evidenceFixtureText =
   "Customer data is encrypted at rest. Encryption keys are rotated regularly."
-
-type ExpectedJourneyApiFailure = {
-  readonly code: string
-  readonly status: number
-}
 
 export const createEvidenceSupportFlow: CreateEvidenceSupportFlow = Effect.fn(
   "journeys.flows.createEvidenceSupport"
@@ -240,81 +239,4 @@ function requireFirstJourneyRecordEffect<T>(
   }
 
   return Effect.succeed(record)
-}
-
-function expectRejectedJourneyStepEffect<A>(
-  operation: string,
-  step: () => Promise<A>
-): Effect.Effect<JourneyError, JourneyError> {
-  return runJourneyStepEffect(operation, step).pipe(
-    Effect.matchEffect({
-      onFailure: (error) => Effect.succeed(error),
-      onSuccess: (actual) =>
-        Effect.fail(
-          new JourneyAssertionError({
-            actual,
-            expectation: "failed journey step",
-            label: operation,
-          })
-        ),
-    })
-  )
-}
-
-function expectJourneyApiFailureEffect(
-  error: JourneyError,
-  input: {
-    readonly code: string
-    readonly label: string
-    readonly status: number
-  }
-): Effect.Effect<ExpectedJourneyApiFailure, JourneyError> {
-  return Effect.gen(function* () {
-    if (!(error instanceof JourneyHttpError)) {
-      return yield* Effect.fail(
-        new JourneyAssertionError({
-          actual: error,
-          expectation: `HTTP ${input.status} response`,
-          label: input.label,
-        })
-      )
-    }
-
-    if (error.status !== input.status) {
-      return yield* Effect.fail(
-        new JourneyAssertionError({
-          actual: error.status,
-          expectation: `HTTP ${input.status}`,
-          label: input.label,
-        })
-      )
-    }
-
-    const body = yield* Effect.try({
-      try: () => JSON.parse(error.body),
-      catch: (cause) =>
-        new JourneyAssertionError({
-          actual: cause,
-          expectation: "JSON error body",
-          label: input.label,
-        }),
-    })
-    const record = yield* decodeRecordEffect(body, input.label)
-    const code = yield* readStringFieldEffect(record, "code", input.label)
-
-    if (code !== input.code) {
-      return yield* Effect.fail(
-        new JourneyAssertionError({
-          actual: code,
-          expectation: input.code,
-          label: input.label,
-        })
-      )
-    }
-
-    return {
-      code,
-      status: error.status,
-    }
-  })
 }

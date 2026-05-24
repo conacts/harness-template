@@ -1,6 +1,11 @@
 import { Effect } from "effect"
 
-import { createMarkdownExportFlow, expectAuditActionsFlow } from "../flows/index.js"
+import {
+  createMarkdownExportFlow,
+  expectAuditActionsFlow,
+  expectMarkdownExportAccessDeniedFlow,
+} from "../flows/index.js"
+import { withOrganizationAdminWorkspaceJourneyEffect } from "../scenario.js"
 import { describe, expect, test } from "../test.js"
 
 describe("exports API journey", () => {
@@ -65,5 +70,28 @@ describe("exports API journey", () => {
         "workspace.created",
       ])
     )
+  })
+
+  test("denies export creation after API middleware without export mutations", async () => {
+    const result = await Effect.runPromise(
+      withOrganizationAdminWorkspaceJourneyEffect(
+        {
+          permissions: {
+            organization: ["write"],
+          },
+        },
+        (scenario) => expectMarkdownExportAccessDeniedFlow({ scenario })
+      )
+    )
+
+    expect(result.denial).toEqual({
+      code: "EXPORT_ACCESS_DENIED",
+      status: 403,
+    })
+    expect(result.mutationState).toEqual({
+      auditActions: [],
+      exportArtifactIds: [],
+      exportStorageObjectIds: [],
+    })
   })
 })
