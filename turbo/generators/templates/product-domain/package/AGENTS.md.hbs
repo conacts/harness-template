@@ -10,6 +10,11 @@ Package status: `app-owned domain`.
 - Which behavior belongs in this package versus `packages/api/src/modules/{{ name }}`?
 - Does this domain need audit, queues, storage, workflows, documents, AI, tools,
   evidence, or exports?
+- Which `src/actions.ts` permission requirements protect sensitive reads or
+  mutations?
+- Where does the package service call `@repo/access` before repository, audit,
+  storage, provider, queue, or workflow side effects?
+- What deny-path unit test proves denial leaves downstream state unchanged?
 - Which product actions should be callable by agents as tools?
 - If adding a tool, did you run `pnpm gen tool`, keep the tool under
   `src/tools/`, link it from `src/actions.ts` with a structured tool surface,
@@ -30,6 +35,13 @@ Package status: `app-owned domain`.
 
 - Keep durable {{ titleName }} behavior in this package.
 - Keep product capability declarations in `src/actions.ts`.
+- Keep real product access checks in service methods before sensitive reads,
+  mutations, and side effects.
+- Treat API key middleware as a coarse transport gate, not the final
+  authorization rule for tools, agents, workflows, CLI, SDK, cron, or direct
+  service callers.
+- Derive `@repo/access` actors from authenticated caller context. Do not derive
+  access actors from audit events.
 - Read `docs/harness/tool-action-journey-closure.md` before adding
   product-owned tools, action tool surfaces, coverage catalog entries, or
   agent/tool journeys.
@@ -42,6 +54,9 @@ Package status: `app-owned domain`.
   surface and `tool` metadata.
 - Keep package-local tests and fixtures in `src/testing/`, using generated
   `records.ts`, `factories/`, `builders/`, and `repository.ts` helpers.
+- Add service deny-path tests before a sensitive operation can write product
+  rows, record audit, upload storage, call providers, publish queues, or start
+  workflows.
 - Replace the starter repository with a DB-backed repository only when the
   durability checklist in `docs/products/{{ name }}/durability.md` is complete.
 
@@ -49,6 +64,10 @@ Package status: `app-owned domain`.
 
 - Do not put {{ titleName }} business rules in API routes.
 - Do not expose new product behavior without updating `src/actions.ts`.
+- Do not rely only on API middleware for product authorization.
+- Do not reuse `AuditActor` as a service access actor.
+- Do not add generated policy code before the domain has a concrete sensitive
+  operation and access facts to evaluate.
 - Do not add tools that call API routes, app runtime code, or another package's
   private repository.
 - Do not declare a tool surface without a concrete tool descriptor, action

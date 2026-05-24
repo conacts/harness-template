@@ -66,6 +66,10 @@ const create{{ pascalName }}Effect = Effect.fn("{{ name }}.service.create")(func
   actor: {{ pascalName }}ActorContext,
   input: Create{{ pascalName }}Input
 ) {
+  // Starter guard only. Before this create path owns real sensitive behavior,
+  // replace or extend it with an @repo/access decision keyed to
+  // "{{ name }}.record.create" and run it before repository, audit, storage,
+  // provider, queue, or workflow side effects.
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
 
   const repositoryProvider = yield* {{ pascalName }}RepositoryProvider
@@ -97,6 +101,9 @@ const list{{ pascalName }}Effect = Effect.fn("{{ name }}.service.list")(function
 ) {
   const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
 
+  // Starter guard only. Add an @repo/access read decision before exposing
+  // sensitive records through API, tool, agent, workflow, CLI, SDK, or cron
+  // surfaces.
   yield* assertOrganizationAccessEffect(actor, organizationId)
 
   const repositoryProvider = yield* {{ pascalName }}RepositoryProvider

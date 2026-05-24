@@ -13,11 +13,26 @@ calls. Avoid putting domain logic in `apps/*`.
 Routes are transport adapters. Hono routes should parse input, attach auth
 context, call package services, and serialize responses. Keep request/response
 shape decisions in the route layer and reusable API wire helpers in
-`packages/api`.
+`packages/api`. Route middleware may enforce coarse transport permissions, such
+as requiring an API key with `organization:write`, but it should not be the only
+authorization gate for product capabilities.
 
 Services are use-case boundaries. Services coordinate authorization, repository
 calls, transactions, and domain rules. Expected failures should be typed and
 returned through the package's chosen internal model.
+
+Product access checks belong in services before sensitive reads, mutations, and
+side effects. Use `packages/auth` to normalize the caller, `packages/actions` to
+name the product capability and required permissions, and `packages/access` to
+evaluate the actor against organization, workspace, resource, and action
+metadata. API routes, tools, agents, workflows, CLI commands, SDK methods, cron
+jobs, and tests should all reach the same service-layer decision instead of
+duplicating policy at their entrypoints.
+
+Do not use audit vocabulary as authorization input. `AuditActor` is for
+lifecycle history and intentionally omits authorization facts such as API key
+scope, membership grants, delegated agent permissions, and trusted workflow or
+system actor metadata.
 
 Audit is lifecycle history, not transport glue. Product-visible services should
 inject `AuditService` from `packages/audit` through their dependency layer when
@@ -167,6 +182,13 @@ complete. It also registers generated unit and integration test patterns as
 Knip entrypoints so the starter package can pass root hygiene checks as it grows
 into durable behavior. Run `pnpm install` after adding a workspace so pnpm
 refreshes workspace links and the lockfile importer.
+
+Generated product domains include access rails, not a finished policy
+implementation. The starter action manifest declares permission metadata, the
+API adapter uses coarse API key middleware, and the package README/AGENTS/docs
+ask where the real service-layer `@repo/access` check belongs. Add access
+readers, actor mapping, and deny-path tests only when the domain has a concrete
+sensitive read or mutation to protect.
 
 Domain-specific code can replace the starter service, but keep the same package
 shape unless there is a documented reason to diverge. Generated packages

@@ -38,6 +38,8 @@ const apiKeySecurity = [
     ApiKeyAuth: [],
   },
 ]
+// Coarse transport gates only. The package service must perform action-specific
+// @repo/access checks before sensitive reads, mutations, and side effects.
 const read{{ pascalName }}Permissions = {
   organization: ["read"],
 }

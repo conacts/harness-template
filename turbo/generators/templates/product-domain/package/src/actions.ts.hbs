@@ -2,6 +2,17 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 
 import { {{ camelName }}AuditActions } from "./audit/actions.js"
 
+// Access checklist:
+// - `requiredPermissions` is declarative metadata, not enforcement by itself.
+// - API middleware may use coarse organization permissions, but package services
+//   must call @repo/access before sensitive reads, mutations, or side effects.
+// - Keep the resource strings here aligned with the resource vocabulary passed
+//   to @repo/access readers when this domain adds real policy evaluation.
+// - Do not reuse AuditActor as an access actor; derive access actors from the
+//   authenticated caller, API key, agent snapshot, workflow actor, or system
+//   actor context.
+// - Add deny-path service tests before treating a sensitive capability as done.
+//
 // Tool surface checklist:
 // 0. Read docs/harness/tool-action-journey-closure.md before adding a tool surface.
 // 1. Generate product-owned tools with:

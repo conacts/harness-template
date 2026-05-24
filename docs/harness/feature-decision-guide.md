@@ -89,6 +89,26 @@ Audit should be fail-loud when it is part of the product contract. Do not make
 required audit writes best-effort unless a repo doc explains why the behavior
 is intentionally lossy.
 
+### Does It Need Access?
+
+If the feature reads sensitive product state, mutates durable state, starts a
+workflow, publishes a queue event, calls a provider on behalf of a tenant, or
+exposes a tool/agent/CLI/SDK surface, decide the service-layer access check
+before wiring the surface.
+
+Use `packages/auth` to verify and normalize the caller, `packages/actions` to
+declare the product capability and required permissions, and `packages/access`
+to evaluate the actor against organization, workspace, action, and resource
+facts. API middleware can reject obviously under-permissioned credentials, but
+it does not protect tools, workflows, agents, CLI, SDK methods, cron jobs, or
+direct service callers.
+
+Add deny-path tests for sensitive operations. The important assertion is that a
+denied caller fails before product rows, audit events, storage objects, provider
+calls, queue publishes, or workflow starts are created. Add a cross-package
+journey when the transport gate can pass but action-specific service access
+should deny.
+
 ### Does It Need Queues?
 
 Use queues for internal asynchronous work inside the API deployment boundary,
@@ -205,10 +225,13 @@ Answer these questions in plain language:
 2. Which package or module owns that lifecycle today?
 3. Does this create durable state?
 4. Does it need an audit event?
-5. Does it need an API route, CLI command, queue consumer, cron trigger, or
+5. Which action id and permission requirement protect it?
+6. Where does the service-layer access check run, and what deny-path test proves
+   it fails before side effects?
+7. Does it need an API route, CLI command, queue consumer, cron trigger, or
    workflow starter?
-6. Which generator should create or update the starting shape?
-7. What test proves the feature works at the right boundary?
-8. What document should change with the code?
+8. Which generator should create or update the starting shape?
+9. What test proves the feature works at the right boundary?
+10. What document should change with the code?
 
 If the answers are unclear, write the boundary down before implementing.
