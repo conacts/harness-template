@@ -25,7 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
-| `@repo/demo-data` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness can persist and clean up local run manifests by run key. |
+| `@repo/examples` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness can persist and clean up local run manifests by run key. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -113,7 +113,7 @@ Rules:
 
 - Demo scenarios should live in a dedicated package only after package-local
   scenarios are consistent enough to compose.
-- The likely home is `packages/demo-data`.
+- The likely home is `packages/examples`.
 - Demo scenarios import public `@repo/<package>/testing` surfaces, public
   package services, or API clients. They should not deep import private package
   implementation files.
@@ -137,7 +137,7 @@ Rules:
 
 - Do not create a `packages/seed` package first unless seed behavior becomes a
   reusable primitive with meaningful logic.
-- Prefer `packages/demo-data` for the scenario implementation and a harness or
+- Prefer `packages/examples` for the scenario implementation and a harness or
   CLI command for operator access.
 - Seed commands must be explicit about target environment. They should fail
   loudly outside local/development contexts.
@@ -151,7 +151,7 @@ Journeys and demo data are related, but they have different jobs.
 | Concern | Journeys | Demo data |
 | --- | --- | --- |
 | Primary goal | Prove product behavior through the running API | Create useful, realistic local/development state |
-| Location | `packages/journeys` | Likely `packages/demo-data` |
+| Location | `packages/journeys` | Likely `packages/examples` |
 | Invocation | Vitest e2e tests | Harness/CLI/operator command |
 | Writes | Public API for product actions, direct DB only for setup/cleanup/verification | Prefer services/API for lifecycle writes; controlled direct DB setup where appropriate |
 | Output | Test assertions | Scenario manifest and seeded records |
@@ -181,7 +181,7 @@ packages/<owner>/src/testing/
   repository.ts
   types.ts
 
-packages/demo-data/
+packages/examples/
   AGENTS.md
   README.md
   package.json
@@ -203,13 +203,13 @@ packages/demo-data/
   vitest.unit.config.ts
 ```
 
-The root `@repo/demo-data` export stays focused on scenario contracts. The
-local seed runner is available through `@repo/demo-data/seed`; `seed-cli.ts` is
+The root `@repo/examples` export stays focused on scenario contracts. The
+local seed runner is available through `@repo/examples/seed`; `seed-cli.ts` is
 only a package-owned adapter used by the harness delegate.
 
 ```text
-@repo/demo-data        -> scenario contracts
-@repo/demo-data/seed   -> local/development seed manifest runner
+@repo/examples        -> scenario contracts
+@repo/examples/seed   -> local/development seed manifest runner
 packages/harness       -> user-facing operator command
 ```
 
@@ -238,7 +238,7 @@ flowchart TD
   builders["Package builders"]
   factories["Package factories"]
   packageScenarios["Package testing scenarios"]
-  demoScenarios["packages/demo-data scenarios"]
+  demoScenarios["packages/examples scenarios"]
   seedCommand["Harness or CLI seed command"]
   liveState["Local/development app state"]
   journeys["packages/journeys e2e proof"]
@@ -320,7 +320,7 @@ The package-local helper rails and first demo-data package are now in place.
 
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the demo-data distinction.
-   - `packages/demo-data` now exists in the README shape map with manifest
+   - `packages/examples` now exists in the README shape map with manifest
      contracts, an artifact-workflow scenario, and local seed manifest runner.
    - Document that demo data is local/development-only and must not silently
      target production resources.
@@ -334,7 +334,7 @@ The package-local helper rails and first demo-data package are now in place.
 
 1. Harden the testing helper standard in docs and generators.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
-3. Keep the first `packages/demo-data` scenario small and deterministic:
+3. Keep the first `packages/examples` scenario small and deterministic:
    `artifact-workflow`.
 4. Add DB-backed scenario materialization behind the harness-local seed command.
 5. Add a journey that verifies the seeded scenario is coherent through public
@@ -344,7 +344,7 @@ The package-local helper rails and first demo-data package are now in place.
 
 Do not start by creating `packages/seed`. Seed is an operator behavior, not the
 domain model. The reusable model is demo scenario composition. Once
-`packages/demo-data` can create and describe realistic state, a harness command,
+`packages/examples` can create and describe realistic state, a harness command,
 CLI command, or test fixture can decide how to run it.
 
 Also do not make demo data a replacement for journeys. Journeys prove product

@@ -1,4 +1,4 @@
-# @repo/demo-data
+# @repo/examples
 
 Reusable demo-data scenario contracts for the harness template.
 
@@ -38,7 +38,7 @@ builders -> factories -> package scenarios -> demo scenarios -> seed commands
 ```
 
 Package-local builders, factories, and scenarios live in the owning package.
-`@repo/demo-data` composes those public package surfaces into realistic local
+`@repo/examples` composes those public package surfaces into realistic local
 application state once real demo scenarios exist.
 
 ## Manifest Boundary
@@ -74,7 +74,7 @@ The package currently exports:
 - `createArtifactWorkflowDemoScenarioEffect`;
 - typed demo-data errors.
 
-The local seed runner is exported from `@repo/demo-data/seed` instead of the
+The local seed runner is exported from `@repo/examples/seed` instead of the
 root package. Keep the root export focused on scenario contracts.
 
 `createArtifactWorkflowDemoScenarioEffect` composes public package testing
@@ -99,6 +99,6 @@ own a real reusable graph.
 ## Verification
 
 ```sh
-pnpm --filter @repo/demo-data test:unit
-pnpm --filter @repo/demo-data typecheck
+pnpm --filter @repo/examples test:unit
+pnpm --filter @repo/examples typecheck
 ```

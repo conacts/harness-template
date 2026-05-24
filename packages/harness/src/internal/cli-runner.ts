@@ -478,7 +478,7 @@ const runDemoDataSeedPackageCommandEffect = Effect.fn("harness.cli.demoData.pack
         const process = yield* HarnessProcess
 
         return yield* process.execFileText({
-          args: ["--silent", "--filter", "@repo/demo-data", "seed", "--", ...input.args],
+          args: ["--silent", "--filter", "@repo/examples", "seed", "--", ...input.args],
           command: "pnpm",
           cwd: input.cwd,
           env: input.env,

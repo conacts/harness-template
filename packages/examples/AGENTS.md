@@ -1,7 +1,7 @@
 # Demo Data Package Rules
 
-`packages/demo-data` owns reusable local/development demo scenario contracts for
-`@repo/demo-data`.
+`packages/examples` owns reusable local/development demo scenario contracts for
+`@repo/examples`.
 
 Package status: `incubating`.
 
@@ -17,7 +17,7 @@ Package status: `incubating`.
 ## Do
 
 - Keep this package focused on demo scenario composition and manifest output.
-- Keep `@repo/demo-data/seed` and `src/seed-cli.ts` as the package-owned local
+- Keep `@repo/examples/seed` and `src/seed-cli.ts` as the package-owned local
   seed adapter for `packages/harness` delegation only. The harness remains the
   user-facing command surface.
 - Import only public package surfaces, such as `@repo/documents/testing`.

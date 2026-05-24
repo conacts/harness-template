@@ -157,8 +157,8 @@ function parseStateDirFlag(argv: readonly string[]): string | null {
 function createSeedUsage(): string {
   return [
     "Usage:",
-    "  pnpm --filter @repo/demo-data seed -- run <scenario> <run-key> --state-dir <path>",
-    "  pnpm --filter @repo/demo-data seed -- cleanup <run-key> --state-dir <path>",
+    "  pnpm --filter @repo/examples seed -- run <scenario> <run-key> --state-dir <path>",
+    "  pnpm --filter @repo/examples seed -- cleanup <run-key> --state-dir <path>",
     "",
   ].join("\n")
 }

@@ -8,7 +8,7 @@ import {
   DemoDataScenarioNotFoundError,
 } from "./index.js"
 
-describe("@repo/demo-data errors", () => {
+describe("@repo/examples errors", () => {
   it.effect("exposes Effect-compatible typed errors", () =>
     Effect.sync(() => {
       const inputError = new DemoDataInputError({

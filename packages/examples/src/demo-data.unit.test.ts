@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { demoDataPackageStatus, demoScenarioNames, isDemoScenarioName } from "./index.js"
 
-describe("@repo/demo-data shell", () => {
+describe("@repo/examples shell", () => {
   it.effect("declares incubating package status and scenario vocabulary", () =>
     Effect.sync(() => {
       assert.strictEqual(demoDataPackageStatus, "incubating")
