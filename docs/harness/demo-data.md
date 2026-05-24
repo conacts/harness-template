@@ -1,0 +1,336 @@
+# Demo Data And Scenario Architecture
+
+This document captures the current repository shape and the recommended path for
+demo data, seed data, and reusable scenario setup.
+
+The goal is not to create another broad primitive immediately. The goal is to
+standardize the data-helper ladder that already exists in the repo:
+
+```text
+builders -> factories -> package scenarios -> demo scenarios -> seed commands
+```
+
+## Current Read
+
+The repository already has the start of this model, but it is uneven.
+
+| Package | Current helper shape | Notes |
+| --- | --- | --- |
+| `@repo/db` | `./testing` with builders, factories, cleanup | Strong DB-level foundation for users, organizations, members, workspaces, storage objects, chats, and AI generations. |
+| `@repo/documents` | `./testing` with builders, factories, parsers, memory repository | Good package-local model, but no package-local scenarios yet. |
+| `@repo/evidence` | `./testing` with builders, factories, memory repository | Good record helpers, but scenarios still live only in journeys. |
+| `@repo/exports` | `./testing` with builders, factories, fake storage | Good artifact helpers, but no package-local completed-export scenario. |
+| `@repo/chat` | `./testing` with Chat SDK config builders/factories and memory repository | Durable chat record helpers mostly live in `@repo/db/testing`, so chat needs a clearer local testing surface if demo data will compose transcripts. |
+| `@repo/agents` | `./testing` with memory repository | Missing builders/factories for profiles, runs, steps, tool invocations, approvals, and artifacts. |
+| `@repo/workspaces` | `./testing` with actors, records, memory repository | Useful helpers, but not organized as builders/factories. |
+| `@repo/storage` | No public `./testing` export | Storage is central to demo data and should expose deterministic object builders/fakes. |
+| `@repo/payments` | No public `./testing` export | Billing demos need customer/session/subscription helpers if payments appear in demo workspaces. |
+| `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
+
+The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
+creates an organization admin, API key, workspace, cleanup hooks, and storage
+tracking. That is very close to the base context demo data will need, but
+journeys should continue to exercise the public API rather than becoming a
+general seed system.
+
+## Vocabulary
+
+Use the smallest abstraction that describes the data being created.
+
+### Builders
+
+Builders are pure fluent helpers for readable setup.
+
+Rules:
+
+- Builders live in `packages/<owner>/src/testing/builders/`.
+- `.build()` returns data only.
+- A builder may expose an explicitly named side-effect method only when that is
+  already the package convention, such as `@repo/db/testing` builders with
+  `.insert(db)`.
+- Builders should model the package's own records and inputs, not another
+  package's lifecycle.
+
+Example:
+
+```ts
+documentBuilder()
+  .forOrganization(organizationId)
+  .title("Security policy")
+  .build()
+```
+
+### Factories
+
+Factories create valid data in one call with optional overrides.
+
+Rules:
+
+- Factories live in `packages/<owner>/src/testing/factories/`.
+- Factories should be pure by default.
+- Factories should provide the canonical valid minimum for the owning package's
+  records, inputs, or service calls.
+- Builders should usually delegate to factories for their defaults.
+
+Example:
+
+```ts
+buildDocumentRecordInput({ organizationId, title: "Security policy" })
+```
+
+### Package Scenarios
+
+Package scenarios create a reusable relationship graph or lifecycle inside one
+package boundary.
+
+Rules:
+
+- Scenarios live in `packages/<owner>/src/testing/scenarios/` once the package
+  has repeated multi-record setup.
+- A package scenario may depend on public testing exports from lower foundation
+  packages, such as `@repo/db/testing` or `@repo/audit/testing`.
+- A package scenario should not deep import another package's private `src/*`
+  implementation files.
+- A package scenario should not own cross-product orchestration. It should
+  produce the smallest useful domain graph for its owner.
+
+Examples:
+
+- `documents`: create a document, available version, parse run, chunks, and
+  source spans.
+- `evidence`: create a claim with citations and a support status, given source
+  document references.
+- `exports`: create a completed Markdown export using fake storage.
+- `agents`: create a profile, run, step, tool invocation, approval, and artifact.
+- `chat`: create a transcript with user and assistant messages.
+
+### Demo Scenarios
+
+Demo scenarios compose package scenarios into a realistic application state.
+
+Rules:
+
+- Demo scenarios should live in a dedicated package only after package-local
+  scenarios are consistent enough to compose.
+- The likely home is `packages/demo-data`.
+- Demo scenarios import public `@repo/<package>/testing` surfaces, public
+  package services, or API clients. They should not deep import private package
+  implementation files.
+- Demo scenarios return a manifest of created IDs, labels, and cleanup hints.
+- Demo scenarios should be deterministic enough for repeatable local demos and
+  flexible enough to accept scenario parameters.
+
+Example scenarios:
+
+- `artifact-workflow`: organization, workspace, documents, evidence claims,
+  Markdown/JSON export, audit history, and optional chat/agent trail.
+- `ai-assistant-workspace`: chat transcript, agent run, tool invocation, export
+  artifact.
+- `billing-pilot`: billing customer, checkout session, subscription snapshot.
+
+### Seed Commands
+
+Seed commands execute demo scenarios against a local or development database.
+
+Rules:
+
+- Do not create a `packages/seed` package first unless seed behavior becomes a
+  reusable primitive with meaningful logic.
+- Prefer `packages/demo-data` for the scenario implementation and a harness or
+  CLI command for operator access.
+- Seed commands must be explicit about target environment. They should fail
+  loudly outside local/development contexts.
+- Seed commands should be idempotent by run key or create a manifest that allows
+  cleanup and re-run.
+
+## Journeys Vs Demo Data
+
+Journeys and demo data are related, but they have different jobs.
+
+| Concern | Journeys | Demo data |
+| --- | --- | --- |
+| Primary goal | Prove product behavior through the running API | Create useful, realistic local/development state |
+| Location | `packages/journeys` | Likely `packages/demo-data` |
+| Invocation | Vitest e2e tests | Harness/CLI/operator command |
+| Writes | Public API for product actions, direct DB only for setup/cleanup/verification | Prefer services/API for lifecycle writes; controlled direct DB setup where appropriate |
+| Output | Test assertions | Scenario manifest and seeded records |
+| Cleanup | Scoped test cleanup | Explicit cleanup/reset by manifest or run key |
+
+Journeys can reuse scenario ideas, but they should not import package services to
+perform product actions. Demo data can be more pragmatic because its job is to
+materialize state, but it should still avoid bypassing important audited
+lifecycle services.
+
+## Target Structure
+
+The target shape should look like this:
+
+```text
+packages/<owner>/src/testing/
+  builders/
+    index.ts
+    <entity>.ts
+  factories/
+    index.ts
+    <entity>.ts
+  scenarios/
+    index.ts
+    <lifecycle>.ts
+  index.ts
+  repository.ts
+  types.ts
+
+packages/demo-data/
+  AGENTS.md
+  README.md
+  package.json
+  src/
+    index.ts
+    errors.ts
+    manifests/
+      artifact-workflow.ts
+      index.ts
+    scenarios/
+      artifact-workflow.ts
+      index.ts
+    service.ts
+    types.ts
+  vitest.config.ts
+  vitest.unit.config.ts
+```
+
+Operator access can come later:
+
+```text
+packages/harness/src/commands/demo-data.ts
+apps/cli/src/commands/demo-data.ts
+```
+
+The first command should likely be harness-local:
+
+```sh
+pnpm harness demo-data create artifact-workflow
+pnpm harness demo-data cleanup <manifest-id>
+```
+
+## Composition Model
+
+```mermaid
+flowchart TD
+  builders["Package builders"]
+  factories["Package factories"]
+  packageScenarios["Package testing scenarios"]
+  demoScenarios["packages/demo-data scenarios"]
+  seedCommand["Harness or CLI seed command"]
+  liveState["Local/development app state"]
+  journeys["packages/journeys e2e proof"]
+
+  factories --> builders
+  builders --> packageScenarios
+  factories --> packageScenarios
+  packageScenarios --> demoScenarios
+  demoScenarios --> seedCommand
+  seedCommand --> liveState
+
+  packageScenarios -. reusable ideas .-> journeys
+  journeys -. validates public flow .-> liveState
+```
+
+## First Useful Demo Scenario
+
+The first scenario should mirror the artifact workflow kernel:
+
+```text
+organization admin
+-> workspace
+-> uploaded document
+-> parsed chunks/source spans
+-> evidence claim + citation + support status
+-> Markdown export stored in storage
+-> optional chat transcript
+-> optional agent run/tool invocation
+-> audit history
+```
+
+The scenario should return a manifest:
+
+```ts
+type DemoScenarioManifest = {
+  readonly id: string
+  readonly name: "artifact-workflow"
+  readonly createdAt: Date
+  readonly organizationId: string
+  readonly workspaceId: string
+  readonly userIds: readonly string[]
+  readonly documentIds: readonly string[]
+  readonly evidenceClaimIds: readonly string[]
+  readonly exportArtifactIds: readonly string[]
+  readonly storageObjectIds: readonly string[]
+  readonly chatIds: readonly string[]
+  readonly agentRunIds: readonly string[]
+}
+```
+
+Keep the first scenario small. The value is deterministic composition, not a
+massive fake customer universe.
+
+## Work Required Before `packages/demo-data`
+
+Do these before creating the demo-data package.
+
+1. Standardize package-local testing surfaces.
+   - Add `./testing` exports for `@repo/storage` and `@repo/payments`.
+   - Add builders/factories for `@repo/agents`.
+   - Reconcile `@repo/workspaces/testing` with the builder/factory convention.
+   - Decide whether durable chat record helpers belong in `@repo/chat/testing`
+     or remain DB-level only in `@repo/db/testing`.
+
+2. Add package-local scenarios where the lifecycle is already stable.
+   - `documents`: parsed uploaded text document.
+   - `evidence`: supported claim from provided source references.
+   - `exports`: completed Markdown export with fake storage.
+   - `agents`: completed run with tool invocation and artifact.
+   - `chat`: simple private transcript with user and assistant messages.
+
+3. Update generator rails.
+   - Product-domain generator should document the builder/factory/scenario
+     ladder.
+   - Durable package templates should include scenario guidance once the first
+     real package scenarios exist.
+   - Avoid empty `scenarios/` folders unless the generator creates a real
+     starter scenario.
+
+4. Add rules to docs.
+   - Expand `docs/harness/testing.md` with the demo-data distinction.
+   - Add `packages/demo-data` to `README.md` and the docs shape check only when
+     the package exists.
+   - Document that demo data is local/development-only and must not silently
+     target production resources.
+
+5. Decide the operator path.
+   - Use a harness command first if the goal is local/development state.
+   - Use CLI only when product-facing seed or demo operations need to be part of
+     the app contract.
+
+## Recommended Implementation Order
+
+1. Harden the testing helper standard in docs and generators.
+2. Add missing testing exports/builders/factories to `storage`, `payments`,
+   `agents`, `workspaces`, and durable chat if needed.
+3. Add package-local scenarios to documents, evidence, exports, agents, and chat.
+4. Add `packages/demo-data` with the `artifact-workflow` scenario and manifest
+   types.
+5. Add a harness-local seed command with local/development safeguards.
+6. Add a journey that verifies the seeded scenario is coherent through public
+   API reads where practical.
+
+## Strong Opinion
+
+Do not start by creating `packages/seed`. Seed is an operator behavior, not the
+domain model. The reusable model is demo scenario composition. Once
+`packages/demo-data` can create and describe realistic state, a harness command,
+CLI command, or test fixture can decide how to run it.
+
+Also do not make demo data a replacement for journeys. Journeys prove product
+behavior. Demo data creates useful state. They should share vocabulary and some
+helper concepts, but they should remain separate tools.
