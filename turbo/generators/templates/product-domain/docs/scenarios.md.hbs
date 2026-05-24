@@ -11,6 +11,11 @@ Keep this list aligned with `packages/{{ name }}/src/actions.ts`. Product
 journeys should prove at least the mutation path before this domain is treated
 as more than generated rails.
 
+Each public action should also name the permission requirement the service will
+enforce when the capability becomes sensitive. `requiredPermissions` is action
+metadata; add the service-layer `@repo/access` check and deny-path tests before
+counting the capability as protected.
+
 When an action is exposed as an agent-callable tool, add:
 
 - the generated tool id and AI SDK tool name;
@@ -34,6 +39,23 @@ create organization admin + workspace fixture
 
 This journey is intentionally small. Expand it only when the domain owns real
 user-visible lifecycle behavior.
+
+## Future Deny-Path Journey
+
+Add a deny-path journey when API middleware can pass but action-specific service
+access should deny. A typical shape is:
+
+```txt
+create API key with coarse organization permission
+  -> omit the action-specific permission from the access facts
+  -> call the product API or tool surface
+  -> service-layer access denies with a stable safe error
+  -> verify product state, audit events, storage objects, provider calls, queue
+     publishes, and workflow starts did not occur
+```
+
+Keep this proof outside isolated package tests when the behavior crosses API,
+tool, agent, workflow, storage, or audit boundaries.
 
 ## Future Agent/Tool Journey
 

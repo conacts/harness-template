@@ -150,6 +150,9 @@ importers:
       effect:
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@effect/vitest':
         specifier: 4.0.0-beta.69
@@ -277,6 +280,34 @@ importers:
         specifier: ^4.1.6
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
 
+  packages/access:
+    dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
+      effect:
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^25.9.0
+        version: 25.9.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.6
+        version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
+
   packages/actions:
     dependencies:
       effect:
@@ -328,6 +359,9 @@ importers:
       effect:
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@effect/vitest':
         specifier: 4.0.0-beta.69
@@ -445,6 +479,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.4.0
         version: 1.4.0(hono@4.12.21)(zod@4.4.3)
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/agents':
         specifier: workspace:*
         version: link:../agents
@@ -728,55 +765,6 @@ importers:
         specifier: ^4.1.6
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
 
-  packages/examples:
-    dependencies:
-      '@repo/agents':
-        specifier: workspace:*
-        version: link:../agents
-      '@repo/chat':
-        specifier: workspace:*
-        version: link:../chat
-      '@repo/db':
-        specifier: workspace:*
-        version: link:../db
-      '@repo/documents':
-        specifier: workspace:*
-        version: link:../documents
-      '@repo/evidence':
-        specifier: workspace:*
-        version: link:../evidence
-      '@repo/exports':
-        specifier: workspace:*
-        version: link:../exports
-      '@repo/workspaces':
-        specifier: workspace:*
-        version: link:../workspaces
-      effect:
-        specifier: 4.0.0-beta.69
-        version: 4.0.0-beta.69
-      zod:
-        specifier: ^4.4.3
-        version: 4.4.3
-    devDependencies:
-      '@effect/vitest':
-        specifier: 4.0.0-beta.69
-        version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-      '@repo/vitest-config':
-        specifier: workspace:*
-        version: link:../vitest-config
-      '@types/node':
-        specifier: ^25.9.0
-        version: 25.9.0
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.6
-        version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
-
   packages/deployment:
     dependencies:
       '@vercel/related-projects':
@@ -925,8 +913,57 @@ importers:
         specifier: ^4.1.6
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
 
+  packages/examples:
+    dependencies:
+      '@repo/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@repo/chat':
+        specifier: workspace:*
+        version: link:../chat
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@repo/evidence':
+        specifier: workspace:*
+        version: link:../evidence
+      '@repo/exports':
+        specifier: workspace:*
+        version: link:../exports
+      '@repo/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
+      effect:
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^25.9.0
+        version: 25.9.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.6
+        version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
+
   packages/exports:
     dependencies:
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/actions':
         specifier: workspace:*
         version: link:../actions

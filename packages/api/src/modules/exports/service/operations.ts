@@ -7,7 +7,11 @@ import {
 import { Effect } from "effect"
 
 import type { CreateExportRequest, ExportListQuery } from "../schemas.js"
-import { assertOrganizationAccessEffect, createAuditActor } from "./context.js"
+import {
+  assertOrganizationAccessEffect,
+  createAccessAuthorization,
+  createAuditActor,
+} from "./context.js"
 import { serializeExportArtifact } from "./serializers.js"
 import type {
   CompleteExportOperationInput,
@@ -25,6 +29,7 @@ export const createExportEffect = Effect.fn("api.exports.service.createExport")(
   if (input.format === "json") {
     const exportArtifact = yield* exportsService.renderAndStoreExportEffect({
       actor: createAuditActor(actor),
+      authorization: createAccessAuthorization(actor),
       createdByUserId: input.createdByUserId,
       fileName: input.fileName,
       metadataJson: input.metadataJson,
@@ -41,6 +46,7 @@ export const createExportEffect = Effect.fn("api.exports.service.createExport")(
 
   const exportArtifact = yield* exportsService.renderAndStoreExportEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     createdByUserId: input.createdByUserId,
     fileName: input.fileName,
     metadataJson: input.metadataJson,

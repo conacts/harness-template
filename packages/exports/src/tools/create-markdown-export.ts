@@ -14,7 +14,7 @@ import { exportToolSurfaceIds, exportToolSurfaceNames } from "../action-surfaces
 import { ExportInputError, type ExportsServiceError } from "../errors.js"
 import type { ExportArtifactRecord } from "../repository/index.js"
 import { createMarkdownExportRenderer } from "../renderers/index.js"
-import type { ExportsService } from "../service/index.js"
+import type { ExportAccessAuthorizationInput, ExportsService } from "../service/index.js"
 
 export const createMarkdownExportToolInputSchema = z.object({
   body: z.string().trim().min(1),
@@ -86,6 +86,7 @@ export function createMarkdownExportToolDefinition(
       service
         .renderAndStoreExportEffect({
           actor: createToolAuditActor(context.actor),
+          authorization: createToolAccessAuthorization(context),
           context: createToolAuditContext(context),
           createdByUserId: context.actor?.type === "user" ? (context.actor.id ?? null) : null,
           fileName: input.fileName,
@@ -157,6 +158,73 @@ function createToolAuditActor(actor: ToolExecutionContext["actor"]): AuditActor 
   return {
     id: actor.id ?? null,
     type: actor.type === "agent" ? "ai" : actor.type,
+  }
+}
+
+function createToolAccessAuthorization(
+  context: ToolExecutionContext
+): ExportAccessAuthorizationInput {
+  const actor = context.actor
+
+  if (!actor) {
+    return {
+      actor: {
+        systemId: "exports.tool",
+        type: "system",
+      },
+      permissionGrants: [],
+    }
+  }
+
+  return {
+    actor: createToolAccessActor(actor, context),
+    allowedActionIds: ["exports.create"],
+    permissionGrants: createMarkdownExportToolContract.requiredPermissions,
+  }
+}
+
+function createToolAccessActor(
+  actor: NonNullable<ToolExecutionContext["actor"]>,
+  context: ToolExecutionContext
+): ExportAccessAuthorizationInput["actor"] {
+  switch (actor.type) {
+    case "agent":
+      return {
+        agentProfileId: actor.id ?? null,
+        agentRunId: context.agentRunId ?? actor.id ?? "",
+        organizationId: context.organizationId,
+        type: "agent",
+        workspaceId: context.workspaceId ?? null,
+      }
+    case "api_key":
+      return {
+        apiKeyId: actor.id ?? "",
+        organizationId: context.organizationId,
+        type: "api_key",
+        workspaceId: context.workspaceId ?? null,
+      }
+    case "system":
+      return {
+        organizationId: context.organizationId,
+        systemId: actor.id ?? "exports.tool",
+        type: "system",
+        workspaceId: context.workspaceId ?? null,
+      }
+    case "user":
+      return {
+        organizationId: context.organizationId,
+        type: "user",
+        userId: actor.id ?? "",
+        workspaceId: context.workspaceId ?? null,
+      }
+    case "workflow":
+      return {
+        organizationId: context.organizationId,
+        type: "workflow",
+        workflowId: actor.id ?? "",
+        workflowRunId: context.workflowRunId ?? null,
+        workspaceId: context.workspaceId ?? null,
+      }
   }
 }
 

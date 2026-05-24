@@ -58,7 +58,6 @@ describe("artifact workflow example", () => {
     Effect.gen(function* () {
       const example = yield* createArtifactWorkflowExampleEffect({
         includeAgentTrail: false,
-        includeChatTrail: false,
       })
 
       assert.strictEqual(example.agentTrail, null)
@@ -67,6 +66,20 @@ describe("artifact workflow example", () => {
       assert.deepStrictEqual(example.resolvedExample.graph.chatIds, [])
       assert.strictEqual(example.resolvedExample.metadata.values.includesAgentTrail, false)
       assert.strictEqual(example.resolvedExample.metadata.values.includesChatTrail, false)
+    })
+  )
+
+  it.effect("fails with a typed input error when chat trail is requested without agent trail", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createArtifactWorkflowExampleEffect({
+          includeAgentTrail: false,
+          includeChatTrail: true,
+        })
+      )
+
+      assert.instanceOf(error, ExampleInputError)
+      assert.strictEqual(error.field, "includeChatTrail")
     })
   )
 

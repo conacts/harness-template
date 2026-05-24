@@ -69,9 +69,15 @@ The package now exposes the core lifecycle:
 - `listExportsEffect` lists export artifacts by organization and optional
   workspace scope.
 
-The default service uses the Drizzle repository and lifecycle transaction
-runner. Create, complete, and fail transitions commit the export row and required
-audit event together.
+`createExportEffect` requires an explicit access authorization context and runs
+the `exports.create` action policy before the lifecycle transaction begins. The
+access actor is separate from the audit actor; callers must pass authorization
+facts derived from their authenticated API key, user, agent run, workflow, or
+system context rather than reusing lossy audit identity.
+
+The default service uses the Drizzle repository and lifecycle transaction runner.
+Create, complete, and fail transitions commit the export row and required audit
+event together.
 
 ## Transaction Matrix
 
@@ -146,7 +152,8 @@ audited transactionally.
 `packages/api/src/modules/exports` exposes the minimal API surface:
 
 - `POST /exports` renders JSON or Markdown input, stores the bytes through the
-  storage-backed service helper, and returns the completed export artifact.
+  storage-backed service helper, enforces `export_artifact:create` through the
+  exports service access gate, and returns the completed export artifact.
 - `GET /exports` lists export artifacts by organization and optional workspace.
 - `GET /exports/:exportId` reads one export artifact.
 - `POST /exports/:exportId/complete` and `POST /exports/:exportId/fail` are

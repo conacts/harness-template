@@ -109,6 +109,12 @@ Use `createExportsService` for package behavior:
 - `getExportEffect`: read one export by organization.
 - `listExportsEffect`: list exports by organization and optional workspace.
 
+`createExportEffect` must authorize the `exports.create` action before opening
+the lifecycle transaction. Pass an explicit access authorization context with an
+access actor and permission facts derived from the authenticated caller. Do not
+reuse `AuditActor` for this; audit actors intentionally omit authorization
+scope and permission facts.
+
 Repository calls are implementation details. API adapters, product packages,
 workflows, and journeys should call the service unless they are testing
 repository behavior directly.
@@ -186,8 +192,8 @@ Repositories stay boring and must not decide transaction policy.
 - `POST /exports/{exportId}/fail`
 
 `POST /exports` is the primary v1 path. It accepts generic JSON or Markdown
-input, delegates to `renderAndStoreExportEffect`, and returns the completed
-artifact row.
+input, derives the access actor from the API key context, delegates to
+`renderAndStoreExportEffect`, and returns the completed artifact row.
 
 The complete and fail routes are internal harness/testing rails for explicit
 lifecycle transitions. Do not expand them into broad export administration

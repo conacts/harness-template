@@ -12,6 +12,7 @@ boundaries:
 package service
   -> API adapter
   -> action manifest
+  -> access decision checklist
   -> audit vocabulary
   -> tool placeholders
   -> journey/e2e path
@@ -30,11 +31,16 @@ opinionated starter slice that teaches the repo standard:
 
 - durable behavior belongs in an owning `packages/<domain>` workspace;
 - product capabilities belong in package-local action manifests;
+- action manifests declare permission metadata, but package services still own
+  real access enforcement before sensitive work;
 - HTTP behavior belongs in a thin `packages/api/src/modules/<domain>` adapter;
 - cross-package proof belongs in `packages/journeys`;
 - product docs belong in `docs/products/<domain>`;
 - audit, tools, queues, and workflows are explicit capability folders, not
   hidden side effects;
+- API key middleware is a coarse transport gate. It does not replace
+  `@repo/access` checks for tools, workflows, agents, CLI, SDK, cron, or direct
+  service callers;
 - tools are product-owned adapters: generate them with `pnpm gen tool`, keep
   them under `packages/<domain>/src/tools/`, and link them from
   `src/actions.ts` with structured tool surfaces;
@@ -46,8 +52,8 @@ opinionated starter slice that teaches the repo standard:
   product state transition, whether all-or-nothing audit is required, and where
   the transaction runner belongs before code is written.
 
-The generator should not invent business rules, table designs, permissions, or
-provider behavior.
+The generator should not invent business rules, table designs, final access
+policies, or provider behavior.
 
 ## Command Surface
 
@@ -145,6 +151,41 @@ they must not create local `fetch`, URL-building, API-key header, or JSON-error
 helpers. The side-effect check may use direct database access only when no API
 visibility exists yet, matching the journeys package contract.
 
+## Generated Access Rails
+
+Generated domains must make access decisions explicit without pretending the
+generator can design the policy.
+
+The generated action manifest should declare permission metadata for the
+starter create/list capabilities. Those `requiredPermissions` entries are the
+source-declared contract that `@repo/access` can read later; they do not enforce
+authorization on their own.
+
+The generated API adapter may keep a coarse API key middleware check such as
+`organization:read` or `organization:write`. That protects the HTTP boundary,
+but it is intentionally weaker than product authorization. Before a generated
+domain owns a real sensitive read or mutation, the package service must decide
+whether to add a `@repo/access` check keyed to the action id and resource being
+protected.
+
+Service-layer access checks should run before durable reads, product mutations,
+required audit writes, storage uploads, provider calls, workflow starts, or
+queue publishes. The deny path should return a typed, safe failure and prove no
+downstream side effects occurred.
+
+Generated templates should point developers at the decision without adding a
+fake policy implementation:
+
+- name the action id that owns the capability;
+- keep `requiredPermissions` aligned with the resource vocabulary the service
+  will pass to access;
+- derive access actors from real caller context, not from `AuditActor`;
+- inject read-only access readers when the package needs real policy facts;
+- add unit tests for allow and deny paths before the sensitive operation mutates
+  state; and
+- add a journey deny path when API middleware can pass but service-layer access
+  should deny.
+
 ## Generated Closure Rails
 
 Generated package, product-domain, and tool files should point developers back
@@ -173,10 +214,11 @@ flowchart TD
   A["Journey fixture creates organization admin and workspace"] --> B["Journey calls product API"]
   B --> C["API route parses request and attaches auth context"]
   C --> D["Product package service runs use case"]
-  D --> E["Repository records product state or starter in-memory state"]
-  D --> F["Audit helper records product lifecycle event"]
-  E --> G["API route returns response"]
-  F --> H["Journey verifies audit side effect"]
+  D --> E["Service performs required access check before sensitive work"]
+  E --> F["Repository records product state or starter in-memory state"]
+  E --> G["Audit helper records product lifecycle event"]
+  F --> H["API route returns response"]
+  G --> I["Journey verifies audit side effect"]
 ```
 
 The generated service can be a starter lifecycle such as `create<Domain>Record`
@@ -237,18 +279,40 @@ rails into a real transaction-aware package.
 The generator should create capability folders only when they contain real
 starter behavior.
 
+### Access
+
+Do not generate a package-specific `@repo/access` policy implementation before
+the domain has a concrete sensitive operation. The generated starter should
+teach the decision points:
+
+- API middleware gates the HTTP route with coarse organization permissions;
+- `src/actions.ts` declares the product action and required permission
+  metadata;
+- the package service owns the real access check when the capability becomes
+  sensitive or appears on non-API surfaces;
+- deny-path unit tests must prove service-layer access fails before repository,
+  audit, storage, provider, queue, or workflow side effects; and
+- cross-package journeys should include at least one deny path when a caller can
+  pass the transport gate but lacks the action-specific permission.
+
+When adding real access behavior, derive an `AccessActorInput` from the caller's
+authorization context. Users, API keys, agents, workflows, and system actors
+need different policy facts. Do not convert from `AuditActor`, and do not make
+the API route the only place that knows the permission rule.
+
 ### Actions
 
 Product domains should get a package-local `src/actions.ts` file by default.
 The starter manifest should declare the generated create/list capabilities, use
 structured API surface references, and link the create mutation to the starter
-journey id. The generator should also wire that package manifest into the root
-`actions.manifest.ts` file and add the starter journey id to the repo action
-coverage catalog.
+journey id. Permission requirements should use the same resource vocabulary the
+future service-layer access check will evaluate. The generator should also wire
+that package manifest into the root `actions.manifest.ts` file and add the
+starter journey id to the repo action coverage catalog.
 
 This is source-code visibility only. The action manifest should not execute
-business logic, import routes, call repositories, or replace the package
-service.
+business logic, import routes, call repositories, authorize requests, or replace
+the package service.
 
 When a generated domain later exposes a capability as an AI/agent tool, the
 owning action must add a structured tool surface and `tool` metadata:
@@ -523,6 +587,8 @@ A generated product domain is successful when it:
 - has a mounted API adapter;
 - has a journey stub that proves the running API path;
 - emits one fail-loud audit event from the package service;
+- declares action permissions and documents where service-layer access checks
+  must be added before sensitive reads or mutations;
 - documents the database and durability work that remains;
 - keeps generated code boring enough for an agent to replace safely;
 - follows the same package/API split as the workspaces standard.

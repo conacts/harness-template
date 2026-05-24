@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
 import { ExportNotFoundError } from "@repo/exports"
 import { Effect } from "effect"
@@ -18,6 +19,7 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    export_artifact: ["create", "read"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -279,6 +281,51 @@ describe("export routes", () => {
       error: "Export artifact export_missing was not found.",
     })
     expect(response.status).toBe(404)
+  })
+
+  it("maps access denials to JSON responses", async () => {
+    const service = createExportsServiceStub({
+      createExportEffect: vi.fn<ExportsApiService["createExportEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "exports.create",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            safeSummary: "API key is missing required permission export_artifact:create.",
+          })
+        )
+      ),
+    })
+    const app = createTestExportsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        format: "json",
+        input: {
+          ok: true,
+        },
+        organizationId: "org_123",
+        sourceResource: {
+          id: "eclaim_123",
+          type: "evidence_claim",
+        },
+        title: "Evidence Packet",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "EXPORT_ACCESS_DENIED",
+      error: "API key is missing required permission export_artifact:create.",
+    })
+    expect(response.status).toBe(403)
   })
 
   it("rejects missing API keys before calling the service", async () => {

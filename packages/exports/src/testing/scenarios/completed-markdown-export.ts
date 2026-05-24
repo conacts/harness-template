@@ -10,6 +10,7 @@ import {
   type ExportsRepository,
 } from "../../repository/index.js"
 import { createExportsService, type ExportsService } from "../../service/index.js"
+import type { ExportAccessAuthorizationInput } from "../../service/types.js"
 import { createFakeExportStorageService } from "../storage.js"
 import { exportsTestDate } from "../types.js"
 
@@ -38,7 +39,8 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
   "exports.testing.scenarios.createCompletedMarkdownExport"
 )(function* (options: CreateCompletedMarkdownExportScenarioOptions = {}) {
   const organizationId = options.organizationId ?? "org_exports_scenario"
-  const workspaceId = options.workspaceId ?? "workspace_exports_scenario"
+  const workspaceId =
+    options.workspaceId === undefined ? "workspace_exports_scenario" : options.workspaceId
   const createdByUserId = options.createdByUserId ?? "user_exports_scenario"
   const auditRepository = createMemoryAuditEventRepository()
   const auditService = createAuditService({
@@ -62,6 +64,10 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
       id: createdByUserId,
       type: "user",
     },
+    authorization: createScenarioExportAuthorization({
+      organizationId,
+      workspaceId,
+    }),
     context: {
       correlationId: "corr_exports_scenario",
       requestId: "req_exports_scenario",
@@ -111,6 +117,28 @@ function createSequentialIdFactory(prefix: string): () => string {
   let sequence = 0
 
   return () => `${prefix}_${++sequence}`
+}
+
+function createScenarioExportAuthorization(input: {
+  readonly organizationId: string
+  readonly workspaceId: string | null
+}): ExportAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: "key_exports_scenario",
+      configId: "org_test",
+      environment: "test",
+      organizationId: input.organizationId,
+      type: "api_key",
+      workspaceId: input.workspaceId,
+    },
+    permissionGrants: [
+      {
+        permissions: ["create"],
+        resource: "export_artifact",
+      },
+    ],
+  }
 }
 
 function createScenarioWorkspaceMap(

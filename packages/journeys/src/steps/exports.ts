@@ -44,6 +44,12 @@ export type ExportListJourneyStep = {
   readonly total: number
 }
 
+export type ExportMutationStateJourneyStep = {
+  readonly auditActions: string[]
+  readonly exportArtifactIds: string[]
+  readonly exportStorageObjectIds: string[]
+}
+
 export async function createExportStep(
   api: JourneyApiClient,
   input: CreateExportRequest
@@ -111,6 +117,32 @@ export async function failExportStep(
   )
 
   return Effect.runPromise(parseExportArtifactEffect(exportArtifact, "failExport response"))
+}
+
+export async function getExportMutationStateStep(input: {
+  readonly organizationId: string
+}): Promise<ExportMutationStateJourneyStep> {
+  const { pool } = await import("@repo/db/client")
+  const [exportArtifacts, storageObjects, auditEvents] = await Promise.all([
+    pool.query<{ id: string }>(
+      'select "id" from "export_artifact" where "organization_id" = $1 order by "created_at" asc, "id" asc',
+      [input.organizationId]
+    ),
+    pool.query<{ id: string }>(
+      'select "id" from "storage_object" where "organization_id" = $1 and "purpose" = $2 order by "created_at" asc, "id" asc',
+      [input.organizationId, "export"]
+    ),
+    pool.query<{ action: string }>(
+      'select "action" from "audit_event" where "organization_id" = $1 and "action" like $2 order by "created_at" asc, "id" asc',
+      [input.organizationId, "export.%"]
+    ),
+  ])
+
+  return {
+    auditActions: auditEvents.rows.map((row) => row.action),
+    exportArtifactIds: exportArtifacts.rows.map((row) => row.id),
+    exportStorageObjectIds: storageObjects.rows.map((row) => row.id),
+  }
 }
 
 function parseExportListEffect(

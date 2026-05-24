@@ -9,6 +9,7 @@ Package status: `app-owned domain`.
 `packages/{{ name }}` owns {{ titleName }} domain behavior:
 
 - source-declared product actions;
+- action-specific access decisions for sensitive reads and mutations;
 - typed service methods;
 - repository boundary;
 - package-local audit events;
@@ -32,6 +33,12 @@ coverage catalog metadata, and agent/tool journey all line up.
 - route error mapping;
 - response serialization;
 - OpenAPI contracts.
+
+API key auth is a coarse HTTP gate. It can reject missing or obviously
+under-permissioned credentials, but it should not be the only authorization
+layer for {{ titleName }} product capabilities. Service-layer access in
+`packages/{{ name }}` is what protects tool, agent, workflow, CLI, SDK, cron,
+and direct service callers.
 
 `packages/journeys` owns cross-package e2e proof through the running API.
 Agent/tool journeys should prove the same capability through the tool path when
@@ -70,9 +77,29 @@ Do not make tools a shortcut around package services. Tools should adapt the
 owning service to the AI SDK/tool runtime and leave policy, audit, and durable
 state in the package/service layer.
 
+## Access Path
+
+The generated starter declares permissions in `src/actions.ts` and performs a
+minimal organization-scope guard in the service. Before this domain owns a real
+sensitive read or mutation, replace or extend that guard with `@repo/access`.
+
+Use this path:
+
+```txt
+auth context
+  -> access actor + read-only access facts
+  -> action id + required permissions
+  -> service-layer @repo/access decision
+  -> repository/audit/storage/provider/queue/workflow side effects
+```
+
+Denied access should return a typed safe failure and happen before durable or
+external side effects. Do not derive access actors from audit events; audit
+actors intentionally omit authorization scope and permission facts.
+
 ## Out Of Scope
 
 The generator does not define final business logic, database schema,
-authorization policy beyond organization-scoped API keys, UI, provider calls,
+authorization policy beyond starter organization scoping, UI, provider calls,
 queues, or workflows. Complete `durability.md` before replacing the starter
 memory repository with durable storage.

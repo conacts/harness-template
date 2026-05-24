@@ -10,10 +10,12 @@ import {
   cleanupTestDatabaseResources,
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { AccessDeniedError } from "@repo/access"
 
 import { exportAuditActions } from "./audit/index.js"
 import { ExportAuditRecordError, ExportInputError } from "./errors.js"
 import { createExportsService } from "./service.js"
+import type { ExportAccessAuthorizationInput } from "./service/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -59,6 +61,7 @@ describe("Exports service transactions", () => {
 
     const created = await Effect.runPromise(
       service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         format: "markdown",
         organizationId: setup.organizationId,
         sourceResource: {
@@ -93,6 +96,7 @@ describe("Exports service transactions", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
           context: {
             requestId: "",
           },
@@ -143,6 +147,7 @@ describe("Exports service transactions", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
           format: "markdown",
           organizationId: setup.organizationId,
           sourceResource: {
@@ -164,12 +169,13 @@ describe("Exports service transactions", () => {
       resourceId: exportArtifactId,
     })
 
-    expect(error).toBeInstanceOf(ExportInputError)
-    if (!(error instanceof ExportInputError)) {
-      throw new Error("Expected workspace ownership failure to be an input error.")
+    expect(error).toBeInstanceOf(AccessDeniedError)
+    if (!(error instanceof AccessDeniedError)) {
+      throw new Error("Expected workspace ownership failure to be an access denial.")
     }
 
-    expect(error.field).toBe("workspaceId")
+    expect(error.reasonCode).toBe("workspace_out_of_scope")
+    expect(error.safeSummary).toBe("Workspace is outside the requested organization.")
     expect(rows).toHaveLength(0)
     expect(auditRows).toHaveLength(0)
   })
@@ -191,6 +197,7 @@ describe("Exports service transactions", () => {
 
     await Effect.runPromise(
       service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         format: "markdown",
         organizationId: setup.organizationId,
         sourceResource: {
@@ -240,6 +247,7 @@ describe("Exports service transactions", () => {
 
     await Effect.runPromise(
       service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         format: "markdown",
         organizationId: setup.organizationId,
         sourceResource: {
@@ -302,6 +310,7 @@ describe("Exports service transactions", () => {
 
     await Effect.runPromise(
       service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         format: "markdown",
         organizationId: setup.organizationId,
         sourceResource: {
@@ -363,6 +372,7 @@ describe("Exports service transactions", () => {
 
     await Effect.runPromise(
       service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         format: "markdown",
         organizationId: setup.organizationId,
         sourceResource: {
@@ -429,6 +439,24 @@ async function createExportTestScope(
   return {
     organizationId: organizationRecord.id,
     workspaceId: workspaceRecord.id,
+  }
+}
+
+function createExportAuthorization(organizationId: string): ExportAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `key_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      {
+        permissions: ["create"],
+        resource: "export_artifact",
+      },
+    ],
   }
 }
 

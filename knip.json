@@ -46,6 +46,10 @@
       "entry": ["src/**/index.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     },
+    "packages/access": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/analytics": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.{ts,tsx}"]

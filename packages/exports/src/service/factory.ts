@@ -27,6 +27,7 @@ import type {
   ListExportsInput,
   RenderAndStoreExportInput,
 } from "./types.js"
+import { requireCreateExportAccessEffect } from "./access.js"
 import {
   createDefaultFileName,
   getExportArtifactRecordEffect,
@@ -64,6 +65,14 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         ? createDefaultFileName(title, format)
         : yield* normalizeRequiredTextEffect("fileName", input.fileName)
     const workspaceId = yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
+    const repository = yield* dependencies.resolveRepositoryEffect()
+
+    yield* requireCreateExportAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      workspaceId,
+    })
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
@@ -222,6 +231,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
   )(function* <TInput>(input: RenderAndStoreExportInput<TInput>) {
     const exportArtifact = yield* createExportEffect({
       actor: input.actor,
+      authorization: input.authorization,
       context: input.context,
       createdByUserId: input.createdByUserId,
       fileName: input.fileName,

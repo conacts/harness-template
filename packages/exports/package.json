@@ -33,6 +33,7 @@
     }
   },
   "dependencies": {
+    "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",

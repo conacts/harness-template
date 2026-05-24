@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { AccessDeniedError } from "@repo/access"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 
@@ -12,8 +13,9 @@ import {
   ExportRenderError,
   ExportStorageError,
 } from "./errors.js"
-import { createMarkdownExportRenderer } from "./renderers/index.js"
+import { createMarkdownExportRenderer, type ExportRenderer } from "./renderers/index.js"
 import { createExportsService } from "./service.js"
+import type { ExportAccessAuthorizationInput } from "./service/index.js"
 import { createMemoryExportsRepository, type ExportsRepository } from "./repository.js"
 import { createFakeExportStorageService } from "./testing/index.js"
 
@@ -41,6 +43,7 @@ describe("createExportsService", () => {
         now: () => new Date("2026-01-01T00:00:00.000Z"),
       })
       const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
         createdByUserId: "user_1",
         format: "markdown",
         organizationId: "org_1",
@@ -87,6 +90,7 @@ describe("createExportsService", () => {
         now: () => new Date("2026-01-01T00:00:00.000Z"),
       })
       const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
         format: "json",
         organizationId: "org_1",
         sourceResource: {
@@ -127,6 +131,7 @@ describe("createExportsService", () => {
         now: () => new Date("2026-01-01T00:00:00.000Z"),
       })
       const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
         format: "markdown",
         organizationId: "org_1",
         sourceResource: {
@@ -163,6 +168,7 @@ describe("createExportsService", () => {
         getRepository: () => repository,
       })
       const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
         format: "markdown",
         organizationId: "org_1",
         sourceResource: {
@@ -204,6 +210,7 @@ describe("createExportsService", () => {
         storage: createFakeExportStorageService(),
       })
       const completed = yield* service.renderAndStoreExportEffect({
+        authorization: createExportAuthorization(),
         createdByUserId: "user_1",
         organizationId: "org_1",
         renderer: createMarkdownExportRenderer(),
@@ -247,6 +254,7 @@ describe("createExportsService", () => {
       })
       const error = yield* Effect.flip(
         service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
           organizationId: "org_1",
           renderer: createMarkdownExportRenderer(),
           rendererInput: {
@@ -289,6 +297,7 @@ describe("createExportsService", () => {
       })
       const error = yield* Effect.flip(
         service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
           organizationId: "org_1",
           renderer: createMarkdownExportRenderer(),
           rendererInput: {
@@ -314,6 +323,131 @@ describe("createExportsService", () => {
     })
   )
 
+  it.effect("denies export creation before product state or audit writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_denied",
+        getRepository: () => repository,
+      })
+
+      const error = yield* Effect.flip(
+        service.createExportEffect({
+          authorization: createExportAuthorization({
+            permissionGrants: [
+              {
+                permissions: ["read"],
+                resource: "export_artifact",
+              },
+            ],
+          }),
+          format: "markdown",
+          organizationId: "org_1",
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const records = yield* repository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(AccessDeniedError)
+      if (!(error instanceof AccessDeniedError)) {
+        throw new Error("Expected export creation to fail with an access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(
+        error.safeSummary,
+        "API key is missing required permission export_artifact:create."
+      )
+      assert.deepStrictEqual(records, [])
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
+  it.effect("denies render-and-store before rendering, storage, or audit writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const storage = createFakeExportStorageService()
+      let renderCalled = false
+      const renderer = {
+        format: "markdown",
+        renderEffect: () =>
+          Effect.sync(() => {
+            renderCalled = true
+
+            return {
+              body: "## Claim\n\nSupported.\n",
+              byteSize: 24,
+              checksumSha256: "sha256:should-not-render",
+              fileExtension: "md",
+              format: "markdown",
+              mimeType: "text/markdown",
+            }
+          }),
+      } satisfies ExportRenderer<{ readonly body: string }>
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_denied",
+        getRepository: () => repository,
+        storage,
+      })
+
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization({
+            permissionGrants: [
+              {
+                permissions: ["read"],
+                resource: "export_artifact",
+              },
+            ],
+          }),
+          organizationId: "org_1",
+          renderer,
+          rendererInput: {
+            body: "## Claim\n\nSupported.\n",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const records = yield* repository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+      const storageObjects = yield* storage.listStorageObjectsEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+      })
+
+      expect(error).toBeInstanceOf(AccessDeniedError)
+      assert.strictEqual(renderCalled, false)
+      assert.deepStrictEqual(records, [])
+      assert.deepStrictEqual(auditEvents, [])
+      assert.deepStrictEqual(storageObjects, [])
+    })
+  )
+
   it.effect("cleans up uploaded storage when finalization fails", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()
@@ -331,6 +465,7 @@ describe("createExportsService", () => {
       })
       const error = yield* Effect.flip(
         service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
           organizationId: "org_1",
           renderer: createMarkdownExportRenderer(),
           rendererInput: {
@@ -377,6 +512,7 @@ describe("createExportsService", () => {
       })
 
       yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
         format: "json",
         organizationId: "org_1",
         sourceResource: {
@@ -405,6 +541,27 @@ function createTestAuditService() {
     createId: createIdSequence(["audit_1", "audit_2", "audit_3", "audit_4"]),
     getRepository: () => repository,
   })
+}
+
+function createExportAuthorization(
+  overrides: Partial<ExportAccessAuthorizationInput> = {}
+): ExportAccessAuthorizationInput {
+  return {
+    actor: overrides.actor ?? {
+      apiKeyId: "key_1",
+      configId: "org_test",
+      environment: "test",
+      organizationId: "org_1",
+      type: "api_key",
+    },
+    allowedActionIds: overrides.allowedActionIds,
+    permissionGrants: overrides.permissionGrants ?? [
+      {
+        permissions: ["create"],
+        resource: "export_artifact",
+      },
+    ],
+  }
 }
 
 function createIdSequence(values: readonly string[]): () => string {

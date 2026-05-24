@@ -19,4 +19,14 @@ describe("exports testing scenarios", () => {
       ])
     })
   )
+
+  it.effect("preserves explicit null workspace overrides", () =>
+    Effect.gen(function* () {
+      const scenario = yield* createCompletedMarkdownExportScenarioEffect({
+        workspaceId: null,
+      })
+
+      assert.strictEqual(scenario.exportArtifact.workspaceId, null)
+    })
+  )
 })

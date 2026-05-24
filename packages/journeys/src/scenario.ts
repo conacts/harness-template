@@ -154,6 +154,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
       name: "Journey API key",
       organizationId: organization.id,
       permissions: options.permissions ?? {
+        export_artifact: ["create", "read"],
         organization: ["read", "write"],
       },
       userId: user.id,

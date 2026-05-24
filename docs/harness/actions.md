@@ -32,6 +32,37 @@ Read `docs/harness/tool-action-journey-closure.md` for the end-to-end process
 that closes an action through API/service behavior, optional tool exposure,
 agent invocation, durable state, audit events, and journey proof.
 
+## Auth, Actions, And Access
+
+Keep these boundaries separate:
+
+- `packages/auth` verifies identity and credentials. It owns sessions, API
+  keys, Better Auth integration, and normalized API actor context.
+- `packages/actions` declares product capability metadata. It names the action,
+  owner, visibility, surfaces, required permissions, audit expectations, and
+  journey expectations.
+- `packages/access` evaluates whether a normalized access actor can perform an
+  action on a resource in an organization or workspace. It returns allow/deny
+  decisions and typed access failures.
+
+Action manifests do not authorize requests by themselves. The
+`requiredPermissions` field is metadata that `@repo/access` and checker tooling
+can read; it is not a substitute for a service-layer access check.
+
+API middleware remains useful as a transport gate. For example, a route can
+require an API key with coarse `organization:write` permission before it parses
+or routes a request. That gate is not enough for product authorization because
+the same capability may be reached through tools, workflows, agents, CLI, SDK,
+cron, tests, or direct package service calls. Sensitive product services must
+call `@repo/access` before durable reads, mutation writes, audit writes, storage
+uploads, provider calls, workflow starts, or queue publishes.
+
+Use the action's stable id and declared permissions as the service access
+contract. The access actor must come from the caller's real authorization
+context: session user, API key, agent run snapshot, workflow actor, or system
+actor. Do not reuse `AuditActor` as an access actor; audit identity is
+deliberately too small for authorization.
+
 ## Actions
 
 An action is a product capability.
@@ -51,7 +82,7 @@ Actions should declare:
 - kind: `query`, `mutation`, `workflow`, or `system`;
 - public or internal visibility;
 - invocation surfaces such as API, CLI, SDK, harness, tool, workflow, or cron;
-- required permissions for mutations;
+- required permissions for sensitive reads and mutations;
 - expected audit events for mutations, or an explicit opt-out reason;
 - journey requirements proving the capability works;
 - tool id/name when the action is exposed to AI or agents as a tool.

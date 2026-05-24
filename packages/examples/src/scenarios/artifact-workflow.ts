@@ -70,7 +70,17 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
     const workspaceId = options.workspaceId ?? "workspace_example_artifact_workflow"
     const ownerUserId = options.ownerUserId ?? "user_example_artifact_workflow"
     const includeAgentTrail = options.includeAgentTrail ?? true
-    const includeChatTrail = options.includeChatTrail ?? true
+    const includeChatTrail = options.includeChatTrail ?? includeAgentTrail
+
+    if (includeChatTrail && !includeAgentTrail) {
+      return yield* Effect.fail(
+        new ExampleInputError({
+          field: "includeChatTrail",
+          message: "Artifact workflow chat trail requires the agent trail.",
+        })
+      )
+    }
+
     const organization = buildOrganization({
       id: organizationId,
       name: "Acme Security Review",

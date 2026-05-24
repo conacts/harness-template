@@ -15,6 +15,12 @@ this package.
 - Which behavior belongs in this package versus the API adapter?
 - Does this domain need audit, queues, storage, workflows, documents, AI, tools,
   evidence, or exports?
+- Which actions in `src/actions.ts` protect sensitive reads or mutations?
+- Are the declared `requiredPermissions` aligned with the resource vocabulary
+  the service will pass to `@repo/access`?
+- Where does the service-layer access check run before repository, audit,
+  storage, provider, queue, or workflow side effects?
+- What deny-path unit test proves a caller can be rejected before side effects?
 - Which product capabilities should be callable by agents as tools?
 - If a capability has a tool, is the tool co-located in `src/tools/`, linked
   from `src/actions.ts`, covered by `pnpm actions:check`, and proven by a
@@ -39,6 +45,7 @@ This package should own:
 - {{ titleName }} service methods;
 - typed {{ titleName }} errors;
 - product capability declarations in `src/actions.ts`;
+- service-layer access checks for sensitive {{ titleName }} capabilities;
 - repository interfaces and provider layers;
 - package-local audit actions;
 - package-local testing builders, factories, memory repository, and fixtures;
@@ -71,6 +78,43 @@ create {{ name }} record
 
 Replace this starter lifecycle with the domain's real first lifecycle before
 expanding the public interface.
+
+## Access Checklist
+
+The generated starter has a minimal organization check and API key middleware
+so the first route is not anonymous. That is only a scaffold. Before {{ titleName }}
+owns a real sensitive read or mutation, add an explicit service-layer access
+decision.
+
+Use the three-package boundary consistently:
+
+- `packages/auth` verifies credentials and gives routes normalized caller
+  context.
+- `packages/actions` declares `{{ name }}.*` action ids, surfaces, and
+  `requiredPermissions`.
+- `packages/access` evaluates whether the caller can perform the action against
+  the requested organization, workspace, and resource.
+
+Service checks must run before product rows, required audit events, storage
+objects, provider calls, queue publishes, or workflow starts. API middleware can
+remain as a coarse transport gate, but tools, agents, workflows, CLI, SDK, cron,
+and direct service callers must all share the package service decision.
+
+Do not derive access actors from audit events. Audit actors are intentionally
+lossy and should only be used for lifecycle history. Derive `@repo/access`
+actors from the authenticated user, API key context, agent run snapshot,
+workflow actor, or system actor.
+
+When real access is added:
+
+1. Keep `src/actions.ts` permission metadata aligned with the service check.
+2. Inject read-only access readers or adapters through the service dependency
+   layer.
+3. Add allow and deny unit tests around the service method.
+4. Prove denied calls leave repository, audit, storage, provider, queue, and
+   workflow side effects unchanged.
+5. Add a journey deny path when API middleware can pass but action-level access
+   should deny.
 
 ## Tool Surface Checklist
 
@@ -138,6 +182,11 @@ Poor scenario candidates:
 - a helper that bypasses the service for audited lifecycle writes;
 - cross-package orchestration that belongs in `packages/journeys` or future
   example scenarios.
+
+Generated services should keep deny-path tests beside the service. Start with
+organization-scope denial, then add `@repo/access` denial tests before any real
+sensitive mutation writes state, records audit, uploads storage, calls a
+provider, publishes a queue event, or starts a workflow.
 
 When {{ titleName }} becomes durable, add DB-level testing builders/factories in
 `packages/db/src/testing`, cleanup support in `packages/db/src/testing/cleanup.ts`,

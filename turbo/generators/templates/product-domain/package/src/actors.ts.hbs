@@ -1,5 +1,9 @@
 import type { AuditActorType } from "@repo/audit"
 
+// Starter caller context used for organization scoping and audit history.
+// Do not treat this as an @repo/access actor. Real access checks need
+// AccessActorInput derived from authenticated user, API key, agent, workflow,
+// or system context.
 export type {{ pascalName }}ActorContext = {
   readonly actorId?: string | null
   readonly actorType: AuditActorType

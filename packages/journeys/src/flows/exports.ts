@@ -4,13 +4,20 @@ import { JourneyAssertionError, type JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
   createExportStep,
+  getExportMutationStateStep,
   getExportStep,
   getStorageObjectStep,
   listExportsStep,
   type ExportArtifactJourneyStep,
   type ExportListJourneyStep,
+  type ExportMutationStateJourneyStep,
   type StorageObjectJourneyStep,
 } from "../steps/index.js"
+import {
+  expectJourneyApiFailureEffect,
+  expectRejectedJourneyStepEffect,
+  type ExpectedJourneyApiFailure,
+} from "./api-failure.js"
 import { createEvidenceSupportFlow, type CreateEvidenceSupportFlowResult } from "./evidence.js"
 import { runJourneyStepEffect } from "./effect.js"
 
@@ -29,6 +36,15 @@ export type CreateMarkdownExportFlowResult = {
 export type CreateMarkdownExportFlow = (
   input: CreateMarkdownExportFlowInput
 ) => Effect.Effect<CreateMarkdownExportFlowResult, JourneyError>
+
+export type ExpectMarkdownExportAccessDeniedFlowResult = {
+  readonly denial: ExpectedJourneyApiFailure
+  readonly mutationState: ExportMutationStateJourneyStep
+}
+
+export type ExpectMarkdownExportAccessDeniedFlow = (
+  input: CreateMarkdownExportFlowInput
+) => Effect.Effect<ExpectMarkdownExportAccessDeniedFlowResult, JourneyError>
 
 export const createMarkdownExportFlow: CreateMarkdownExportFlow = Effect.fn(
   "journeys.flows.createMarkdownExport"
@@ -88,6 +104,55 @@ export const createMarkdownExportFlow: CreateMarkdownExportFlow = Effect.fn(
     exports,
     loadedExport,
     storageObject,
+  }
+})
+
+export const expectMarkdownExportAccessDeniedFlow: ExpectMarkdownExportAccessDeniedFlow = Effect.fn(
+  "journeys.flows.expectMarkdownExportAccessDenied"
+)(function* (input: CreateMarkdownExportFlowInput) {
+  const { scenario } = input
+  const denied = yield* expectJourneyApiFailureEffect(
+    yield* expectRejectedJourneyStepEffect(
+      "reject markdown export without export create permission",
+      () =>
+        createExportStep(scenario.api, {
+          format: "markdown",
+          input: {
+            body: "## Denied Export\n\nThis request should not render or store bytes.",
+            title: "Denied Export",
+          },
+          organizationId: scenario.organizationId,
+          sourceResource: {
+            id: "denied_export_source",
+            type: "evidence_claim",
+          },
+          title: "Denied Export",
+          workspaceId: scenario.workspaceId,
+        }),
+      {
+        onUnexpectedSuccess: (exportArtifact) => {
+          if (exportArtifact.storageObjectId) {
+            scenario.trackStorageObjectId(exportArtifact.storageObjectId)
+          }
+        },
+      }
+    ),
+    {
+      code: "EXPORT_ACCESS_DENIED",
+      error: "API key is missing required permission export_artifact:create.",
+      label: "export access denial response",
+      status: 403,
+    }
+  )
+  const mutationState = yield* runJourneyStepEffect("read denied export mutation state", () =>
+    getExportMutationStateStep({
+      organizationId: scenario.organizationId,
+    })
+  )
+
+  return {
+    denial: denied,
+    mutationState,
   }
 })
 
