@@ -6,10 +6,8 @@ import type {
   ArtifactWorkflowExampleError,
   CreateArtifactWorkflowExampleOptions,
 } from "./scenarios/index.js"
-import {
-  artifactWorkflowExampleDefinition,
-  createArtifactWorkflowExampleEffect,
-} from "./scenarios/index.js"
+import { artifactWorkflowExampleDefinition } from "./scenarios/artifact-workflow/definition.js"
+import { createArtifactWorkflowExampleEffect } from "./scenarios/index.js"
 
 export const examplePackageStatus = "incubating"
 
