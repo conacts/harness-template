@@ -11,21 +11,11 @@ import { createArtifactWorkflowExampleEffect } from "./scenarios/index.js"
 
 export const examplePackageStatus = "incubating"
 
-export const exampleNames = ["artifact-workflow"] as const
-
-export type ExampleName = (typeof exampleNames)[number]
-
-export const defaultExampleName = "artifact-workflow" satisfies ExampleName
-
-export type ExampleDefinition = {
+export type ExampleDefinition<Name extends string = string> = {
   readonly description: string
-  readonly name: ExampleName
+  readonly name: Name
   readonly title: string
 }
-
-export const exampleDefinitions = [
-  artifactWorkflowExampleDefinition,
-] as const satisfies readonly ExampleDefinition[]
 
 export type Example = ArtifactWorkflowExample
 
@@ -33,6 +23,32 @@ export type CreateExampleOptions = {
   readonly artifactWorkflow?: CreateArtifactWorkflowExampleOptions
   readonly name?: string
 }
+
+type ExampleCatalogEntry = {
+  readonly createEffect: (
+    input: CreateExampleOptions
+  ) => Effect.Effect<Example, ArtifactWorkflowExampleError>
+  readonly definition: ExampleDefinition
+}
+
+const exampleCatalog = defineExampleCatalog([
+  {
+    createEffect: (input) => createArtifactWorkflowExampleEffect(input.artifactWorkflow),
+    definition: artifactWorkflowExampleDefinition,
+  },
+])
+
+export type ExampleName = (typeof exampleCatalog)[number]["definition"]["name"]
+
+export const exampleNames: readonly ExampleName[] = exampleCatalog.map(
+  (entry) => entry.definition.name
+)
+
+export const defaultExampleName = exampleCatalog[0].definition.name
+
+export const exampleDefinitions: readonly ExampleDefinition[] = exampleCatalog.map(
+  (entry) => entry.definition
+)
 
 export function isExampleName(value: string): value is ExampleName {
   return exampleNames.some((exampleName) => exampleName === value)
@@ -46,9 +62,10 @@ export function createExampleEffect(
   input: CreateExampleOptions = {}
 ): Effect.Effect<Example, ArtifactWorkflowExampleError | ExampleNotFoundError> {
   const exampleName = input.name ?? defaultExampleName
+  const entry = exampleCatalog.find((catalogEntry) => catalogEntry.definition.name === exampleName)
 
-  if (exampleName === "artifact-workflow") {
-    return createArtifactWorkflowExampleEffect(input.artifactWorkflow)
+  if (entry) {
+    return entry.createEffect(input)
   }
 
   return Effect.fail(
@@ -56,4 +73,10 @@ export function createExampleEffect(
       exampleName,
     })
   )
+}
+
+function defineExampleCatalog<const Entries extends readonly ExampleCatalogEntry[]>(
+  entries: Entries
+): Entries {
+  return entries
 }
