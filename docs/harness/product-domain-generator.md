@@ -352,6 +352,9 @@ Instead, generate `docs/products/<domain>/database.md` for data-model notes and
 - Add rollback tests for required audit failures on transactional transitions.
 - Add boundary tests proving external/provider work stays outside transactions.
 - Update journeys to verify the durable side effect.
+- Add package-local `src/testing/scenarios/` only after the domain has a real
+  reusable multi-record lifecycle graph. Do not generate or commit empty
+  scenario folders.
 ```
 
 If a later generator version creates DB files, it must also generate cleanup,
@@ -467,8 +470,8 @@ domain expects.
 
 `durability.md` should hold the mechanical upgrade checklist for schema,
 cleanup, DB testing builders/factories, DB-backed repository work, repository
-integration tests, transaction matrix decisions, and journey side-effect
-verification.
+integration tests, package-local scenario decisions, transaction matrix
+decisions, and journey side-effect verification.
 
 `flows.md` should contain Mermaid diagrams only when they clarify real package,
 API, audit, queue, workflow, provider, or state-transition boundaries.

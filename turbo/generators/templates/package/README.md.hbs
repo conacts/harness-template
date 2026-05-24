@@ -120,6 +120,26 @@ with real use-case methods when the package owns real behavior.
 
 Keep expected failures in `src/errors.ts`, and prefer package-specific error
 wrappers when downstream providers, audit, queues, or repositories fail.
+
+## Testing Rails
+
+The generated durable package starts with a small `./testing` surface:
+
+- `src/testing/factories/` creates valid records or service inputs in one call;
+- `src/testing/builders/` adds fluent setup for tests where values communicate
+  intent;
+- `src/testing/types.ts` holds package-local test record types;
+- `src/testing/index.ts` exports the public testing surface.
+
+Do not add empty capability folders. Add `src/testing/scenarios/` only after the
+package has a real reusable lifecycle graph, such as a completed run, parsed
+document, supported claim, or stored export. A scenario should create a coherent
+package-local relationship graph and return the created records plus the memory
+repository or services needed for assertions.
+
+Package-local scenarios may compose public testing helpers from lower-level
+packages, such as `@repo/audit/testing`, but should not deep import another
+package's private `src/*` files or replace cross-package journeys.
 {{/if}}
 
 ## Graduation Checklist

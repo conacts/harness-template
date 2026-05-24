@@ -125,6 +125,57 @@ Keep builders aligned with the package domain. For example, DB user builders
 should model database user columns; Better Auth credential setup should live in
 an auth testing helper instead of adding password behavior to a DB user builder.
 
+### Durable Package Testing Rails
+
+Durable packages should expose a public `./testing` entrypoint once they own
+real service or repository behavior. Keep the ladder explicit:
+
+```text
+src/testing/
+  builders/
+    index.ts
+    <entity>.ts
+  factories/
+    index.ts
+    <entity>.ts
+  scenarios/
+    index.ts
+    <lifecycle>.ts
+  index.ts
+  repository.ts
+  types.ts
+```
+
+Do not create every folder by default. Create only the folders that contain real
+helpers:
+
+- Add `factories/` when tests need terse valid records or service inputs.
+- Add `builders/` when fluent setup makes test intent clearer than overrides.
+- Add `scenarios/` only when the helper creates a reusable multi-record graph
+  or lifecycle that multiple tests, journeys, or future demo-data scenarios can
+  compose.
+- Keep `repository.ts` only when the package has a memory repository or another
+  package-local repository test double.
+
+A package-local scenario should stay inside the owning package boundary. It may
+compose the package service, memory repository, audit testing helpers, and
+provider fakes that are already public testing surfaces. It should not deep
+import another package's private implementation files, bypass the service for
+audited lifecycle writes, or become a cross-product journey.
+
+Use these current examples as the standard:
+
+- `@repo/documents/testing`: parsed text document graph.
+- `@repo/evidence/testing`: supported claim with citation/source.
+- `@repo/exports/testing`: completed Markdown export with storage and audit.
+- `@repo/agents/testing`: completed run with tool invocation, approval, step,
+  and artifact.
+- `@repo/chat/testing`: private transcript with stream and assistant response.
+
+When a generated durable package does not yet have a meaningful scenario,
+document the intended first scenario in the README or product docs instead of
+adding an empty `src/testing/scenarios/` directory.
+
 ## Where Test Helpers Belong
 
 - `packages/db/src/testing`: typed database factories and DB-specific test

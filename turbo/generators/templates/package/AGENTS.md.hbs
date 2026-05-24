@@ -48,6 +48,8 @@ consumer are clear.
   belong in apps or `packages/api`.
 {{#if isDurablePrimitive}}
 - Keep reusable test builders and factories under `src/testing/`.
+- Add `src/testing/scenarios/` only when there is a real reusable package-local
+  lifecycle graph. Do not create empty scenario folders.
 {{/if}}
 - Add `src/audit/` only when this package emits audit events. Keep audit
   actions and recorders there.
@@ -70,4 +72,8 @@ consumer are clear.
   workflows, email, storage, Stripe, or AI.
 {{#if isProviderShell}}
 - Do not add an Effect service until this package owns real provider operations.
+{{/if}}
+{{#if isDurablePrimitive}}
+- Do not deep import another package's private `src/*` implementation files from
+  testing scenarios. Compose public `@repo/<package>/testing` surfaces instead.
 {{/if}}

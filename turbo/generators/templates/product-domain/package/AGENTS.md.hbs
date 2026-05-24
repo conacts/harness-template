@@ -42,6 +42,8 @@ Package status: `app-owned domain`.
   surface and `tool` metadata.
 - Keep package-local tests and fixtures in `src/testing/`, using generated
   `records.ts`, `factories/`, `builders/`, and `repository.ts` helpers.
+- Add `src/testing/scenarios/` only when there is a real reusable
+  package-local lifecycle graph. Do not create empty scenario folders.
 - Replace the starter repository with a DB-backed repository only when the
   durability checklist in `docs/products/{{ name }}/durability.md` is complete.
 
@@ -59,6 +61,8 @@ Package status: `app-owned domain`.
 - Do not add a DB-backed repository without DB schema, cleanup helpers,
   `packages/db/src/testing` builders/factories, and repository integration
   tests.
+- Do not deep import another package's private `src/*` implementation files from
+  package-local scenarios. Compose public testing surfaces instead.
 - Do not put transaction runner code in repository modules.
 - Do not hold a database transaction open while calling providers, queues,
   workflows, email, storage, Stripe, or AI.
