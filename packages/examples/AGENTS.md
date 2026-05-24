@@ -29,13 +29,13 @@ Package status: `incubating`.
   `graph` and keeps cleanup hints under `metadata.cleanupHints`.
 - Keep selectable examples complete by construction. Scenario options may add
   flavors or tune scale, but they must still return a coherent complete graph.
-- Let future seed/materializer commands consume examples. Do not put seed command
+- Let future materializer commands consume examples. Do not put operator command
   behavior in this package.
 
 ## Do Not
 
 - Do not add broad harness or CLI commands in this package.
-- Do not write files, manifests, or run receipts from this package.
+- Do not write files, durable receipts, or materialized state from this package.
 - Do not deep import another package's private `src/*` implementation files.
 - Do not create empty `src/scenarios/`, `src/testing/`, `src/audit/`, or
   `src/queues/` folders.

@@ -26,13 +26,13 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
 | `@repo/examples` | package shell with resolved-example types, typed errors, and artifact-workflow example | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data, not an operator command. |
-| `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
+| `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the example materialization layer. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
 creates an organization admin, API key, workspace, cleanup hooks, and storage
 tracking. That is very close to the base context examples will need, but
 journeys should continue to exercise the public API rather than becoming a
-general seed system.
+general state materialization system.
 
 ## Vocabulary
 
@@ -120,10 +120,10 @@ Rules:
 - Example scenarios return a `ResolvedExample` with a created-resource
   `ExampleGraph` and metadata.
 - Cleanup hints belong in `ResolvedExample.metadata.cleanupHints`. They are
-  guidance for future seed/materializer consumers, not a persisted run receipt
-  or file lifecycle.
-- Example scenarios should be deterministic enough for repeatable local demos and
-  flexible enough to accept scenario parameters.
+  guidance for future materializers, not a durable operation receipt or file
+  lifecycle.
+- Example scenarios should be deterministic enough for repeatable local examples
+  and flexible enough to accept scenario parameters.
 
 Implemented example scenarios:
 
@@ -149,8 +149,8 @@ Rules:
 - Keep scenario selection honest. `exampleNames` and
   `exampleDefinitions` must include only scenarios that have a real
   implementation and tests.
-- If a future seed/materialize command is needed, it should be explicit about
-  target environment and fail loudly outside local/development contexts.
+- If a future materializer command is needed, it should be explicit about target
+  environment and fail loudly outside local/development contexts.
 - Materializers should consume a `ResolvedExample` rather than infer
   created resources.
 
@@ -211,7 +211,7 @@ packages/examples/
 ```
 
 The root `@repo/examples` export stays focused on scenario contracts. There is
-no `@repo/examples/seed` export and no package-local command.
+no package-local materializer export or package-local command.
 
 ```text
 @repo/examples        -> scenario contracts
@@ -271,8 +271,8 @@ organization admin
 -> audit history
 ```
 
-The example should return a resolved example. The output is not a manifest or
-persisted run receipt; it is an in-memory description of the created graph.
+The example should return a resolved example. The output is not a durable
+operation receipt; it is an in-memory description of the created graph.
 
 ```ts
 type ExampleResourceReference = {
@@ -369,10 +369,10 @@ The package-local helper rails and first examples package are now in place.
 
 ## Strong Opinion
 
-Do not start by creating `packages/seed`. Seed is an operator behavior, not the
-domain model. The reusable model is example scenario composition. Once
-`packages/examples` can create and describe realistic state, a harness command,
-CLI command, or test fixture can decide how to materialize it.
+Do not start by adding materialization commands. Materialization is operator
+behavior, not the domain model. The reusable model is example scenario
+composition. Once `packages/examples` can create and describe realistic state, a
+harness command, CLI command, or test fixture can decide how to materialize it.
 
 Also do not make examples a replacement for journeys. Journeys prove product
 behavior. Examples create useful state. They should share vocabulary and some

@@ -45,8 +45,8 @@ application state once real example scenarios exist.
 `ResolvedExample` is the handoff shape between an example and whatever consumes
 it. It records the created resource graph plus metadata so callers do not have
 to infer what was created. Cleanup hints live in `ResolvedExample.metadata`
-because they are future materializer guidance, not a persisted run receipt or
-file lifecycle.
+because they are future materializer guidance, not a durable operation receipt
+or file lifecycle.
 
 Examples are complete by construction. If an example name is selectable, the
 scenario must build a coherent graph with every required dependency present.
@@ -57,10 +57,10 @@ Examples may gain flavors or configuration later, such as a small artifact
 workflow, a larger SEC-1-style workspace, or optional chat/agent trails. Those
 options should tune a complete example, not create incomplete variants.
 
-Examples do not write files, persist manifests, or own operator commands. They
-return importable, deterministic data. Future seed or materializer commands
-should consume `@repo/examples` and decide how to persist or clean up local
-state at the command boundary.
+Examples do not write files, persist receipts, or own operator commands. They
+return importable, deterministic data. Future materializer commands should
+consume `@repo/examples` and decide how to persist or clean up local state at
+the command boundary.
 
 The first intended scenario is `artifact-workflow`:
 
