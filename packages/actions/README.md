@@ -145,6 +145,8 @@ Current root coverage catalogs:
 Cron, SDK, and harness catalogs are still opt-in until those surfaces have
 stable source-of-truth manifests. Tool catalogs should be derived from concrete
 tool descriptors, so tool action surfaces are checked as exact id/name pairs.
+Normalization also exposes descriptor-derived `toolIds` and `toolNames` for
+callers that still consume the legacy separate catalogs.
 
 Programmatic callers can pass a partial coverage catalog to
 `checkActionManifestEffect`:

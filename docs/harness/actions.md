@@ -199,6 +199,9 @@ Cron, SDK, and harness catalogs should be added only when those surfaces have
 equally stable manifests. Tool catalogs should be derived from concrete
 product-owned tool descriptors, not parallel string lists. Until then, their
 structured references show up as unchecked coverage rather than false precision.
+When concrete tools are provided, catalog normalization also exposes their
+stable tool ids and AI SDK tool names for compatibility with older checker
+callers.
 
 The desired sequence for each surface type is:
 

@@ -23,9 +23,7 @@ export function normalizeActionCoverageCatalog(
     ...normalizeOptionalCatalogValues("journeyIds", catalog.journeyIds),
     ...normalizeRequiredApiOperationCoverage(catalog.requiredApiOperationIdsByOwner),
     ...normalizeOptionalCatalogValues("sdkMethods", catalog.sdkMethods),
-    ...normalizeToolCatalog(catalog.tools),
-    ...normalizeOptionalCatalogValues("toolIds", catalog.toolIds),
-    ...normalizeOptionalCatalogValues("toolNames", catalog.toolNames),
+    ...normalizeToolCoverage(catalog),
     ...normalizeOptionalCatalogValues("workflowIds", catalog.workflowIds),
   }
 }
@@ -43,21 +41,25 @@ function normalizeOptionalCatalogValues<TKey extends OptionalStringCatalogKey>(
   }
 }
 
-function normalizeToolCatalog(
-  values: ActionCoverageCatalog["tools"]
-): Pick<ActionCoverageCatalog, "tools"> | object {
-  if (values === undefined) {
-    return {}
-  }
-
+function normalizeToolCoverage(
+  catalog: Pick<ActionCoverageCatalog, "toolIds" | "toolNames" | "tools">
+): Pick<ActionCoverageCatalog, "toolIds" | "toolNames" | "tools"> | object {
   const toolsByReference = new Map<string, ActionToolLink>()
+  const toolIds = new Set(catalog.toolIds ?? [])
+  const toolNames = new Set(catalog.toolNames ?? [])
 
-  for (const value of values) {
+  for (const value of catalog.tools ?? []) {
     toolsByReference.set(createToolReference(value), value)
+    toolIds.add(value.id)
+    toolNames.add(value.toolName)
   }
 
   return {
-    tools: [...toolsByReference.values()].sort(compareToolLinks),
+    ...(catalog.tools === undefined
+      ? {}
+      : { tools: [...toolsByReference.values()].sort(compareToolLinks) }),
+    ...createOptionalCatalogArray("toolIds", toolIds),
+    ...createOptionalCatalogArray("toolNames", toolNames),
   }
 }
 
@@ -73,6 +75,19 @@ function compareToolLinks(left: ActionToolLink, right: ActionToolLink): number {
 
 function createToolReference(tool: ActionToolLink): string {
   return `${tool.id}:${tool.toolName}`
+}
+
+function createOptionalCatalogArray<TKey extends OptionalStringCatalogKey>(
+  key: TKey,
+  values: Set<string>
+): Pick<ActionCoverageCatalog, TKey> | object {
+  if (values.size === 0) {
+    return {}
+  }
+
+  return {
+    [key]: [...values].sort(),
+  }
 }
 
 function normalizeRequiredApiOperationCoverage(
