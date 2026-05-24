@@ -133,6 +133,19 @@ Generated packages should create only the helper levels that are valid for the
 package status. Do not add empty scenario, example, or seed/materializer rails
 just because a future product might need them.
 
+Two future generator placeholders are reserved for the next scaling moves:
+
+- `pnpm gen scenario` would create package-local lifecycle graph rails under
+  `packages/<owner>/src/testing/scenarios/` after builders, factories, and a
+  reusable lifecycle already exist.
+- `pnpm gen example` would create complete example graph rails under
+  `packages/examples/src/scenarios/<example>/` after the involved packages have
+  public testing scenarios or stable public services to compose.
+
+Neither future generator should seed databases, write files, execute cleanup, or
+create CLI/harness commands. Seed/materializer behavior remains future adapter
+work that consumes a resolved example.
+
 Builders must keep side effects explicit. `.build()` should return data only.
 Use `.insert(db)` or another clearly named method when a helper writes to an
 external resource.

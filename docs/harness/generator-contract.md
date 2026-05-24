@@ -413,10 +413,27 @@ journey proving agent/tool execution when the tool surface is public.
 These are not implementation commitments yet. They are reserved contracts so the
 shape is clear before we add more generator breadth.
 
+They are deliberately docs-only today. Do not add `turbo/generators`
+registrations, templates, or command aliases for them until the hand-written
+package scenarios and `packages/examples` scenario directories have repeated
+enough to justify automation.
+
 ### Future `pnpm gen scenario`
 
-Would create package-local scenario rails only after a package has real
-builders, factories, and a reusable lifecycle graph.
+Intent: create package-local lifecycle graph rails.
+
+Use it only after a package has real builders, factories, and a named reusable
+lifecycle graph. The generated scenario should live under the owning package's
+public `./testing` surface so other package tests, examples, and journeys can
+compose it without deep imports.
+
+The generated scenario should own:
+
+- a package-local scenario function with typed input and output;
+- a scenario unit test that proves the graph is coherent;
+- `resources` and `cleanupHints` metadata when the scenario creates durable
+  records; and
+- public `src/testing/scenarios/index.ts` and `src/testing/index.ts` exports.
 
 Likely shape:
 
@@ -427,13 +444,37 @@ packages/<owner>/src/testing/scenarios/
   <scenario>.unit.test.ts
 ```
 
-The scenario generator should not create cross-package examples, journeys, API
-routes, DB schema, or seed commands.
+It must not create:
+
+- cross-package examples;
+- `packages/examples` entries;
+- journeys;
+- API routes;
+- DB schema or migrations;
+- repository implementations;
+- transaction runners; or
+- seed/materializer commands.
+
+Verification for the eventual generator should include the owning package unit
+tests, `pnpm generators:check`, and a snapshot proving no empty capability
+folders were emitted.
 
 ### Future `pnpm gen example`
 
-Would create complete example graph rails inside `packages/examples` only after
-the involved packages expose public testing scenarios.
+Intent: create complete example graph rails inside `packages/examples`.
+
+Use it only after the involved packages expose public testing scenarios or
+stable public services that can produce a complete local/development graph. The
+generated example should be selectable only when it is complete by construction.
+
+The generated example should own:
+
+- catalog metadata in `definition.ts`;
+- the public `create...ExampleEffect` constructor in `example.ts`;
+- deterministic `ResolvedExample` graph construction in `graph.ts`;
+- scenario-local DB composition proof helpers under `testing/`; and
+- public scenario exports without changing the root package into a command
+  surface.
 
 Likely shape:
 
@@ -450,13 +491,33 @@ packages/examples/src/scenarios/<example>/
     readback.ts
 ```
 
-The example generator should not write files, seed databases, execute cleanup,
-or create CLI commands.
+It must not create:
+
+- files, receipts, or previews;
+- CLI, harness, or seed commands;
+- cleanup executors;
+- DB schema or migrations;
+- product API routes;
+- package-local factories that belong in the owning package; or
+- incomplete optional graph branches that consumers must fill in later.
+
+Scenario-local `testing/materialize.ts` may write local test data through real
+package services for the integration proof. That test helper must stay out of
+runtime exports and must not become a reusable seed/materializer API.
+
+Verification for the eventual generator should include `@repo/examples` unit
+and integration tests, `pnpm generators:check`, and a snapshot proving the
+scenario directory has `definition.ts`, `example.ts`, `graph.ts`, and
+scenario-local testing helpers without adding command behavior.
 
 ### Future Seed/Materializer
 
 A future seed/materializer is a consumer of `@repo/examples`, not a replacement
 for it.
+
+This is future adapter work, not part of `pnpm gen scenario` or
+`pnpm gen example`. It should be designed only when local/development state
+needs a real operator workflow.
 
 It may own:
 

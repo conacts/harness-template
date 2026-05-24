@@ -153,6 +153,13 @@ example constructor, `graph.ts` owns deterministic resolved graph construction,
 and `testing/` proves the same shape can be materialized through real package
 services.
 
+`pnpm gen example` is reserved as a future docs-only generator placeholder for
+this shape. It should generate complete example graph rails inside
+`packages/examples` only after package-local scenarios are stable. It should not
+seed databases, write files, expose CLI/harness commands, or execute cleanup.
+The package-local precursor is future `pnpm gen scenario`, which would create
+`packages/<owner>/src/testing/scenarios/` rails for reusable lifecycle graphs.
+
 Do not add additional scenario folders as placeholders. Each scenario file must
 own a real reusable graph.
 

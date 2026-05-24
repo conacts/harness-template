@@ -264,6 +264,14 @@ multiple packages. Keep `definition.ts` for catalog metadata, `example.ts` for
 the public `create...ExampleEffect`, `graph.ts` for deterministic resolved
 graph construction, and `testing/` for DB-backed composition proof helpers.
 
+`pnpm gen example` is reserved as a future docs-only generator placeholder for
+this scenario directory shape. It should create complete example graph rails
+inside `packages/examples`, not seed data, write files, expose a command, or
+execute cleanup. `pnpm gen scenario` is the package-local precursor: it would
+create lifecycle graph rails under `packages/<owner>/src/testing/scenarios/`
+once a package has a real reusable scenario. Seed/materializer behavior remains
+future adapter work that consumes a resolved example.
+
 ```text
 @repo/<owner>/testing   -> builders, factories, package scenarios
 @repo/examples          -> complete example graphs

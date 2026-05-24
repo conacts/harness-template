@@ -60,6 +60,11 @@ opinionated starter slice that teaches the repo standard:
   Product domains start with builders and factories; scenarios, examples, and
   seed/materializer behavior are separate scaling moves, not empty generated
   placeholders.
+- future generator placeholders are docs-only: `pnpm gen scenario` would add
+  package-local lifecycle graph rails later, and `pnpm gen example` would add a
+  complete graph under `packages/examples` later. Neither should be treated as
+  part of the product-domain generator until the package owns real scenario or
+  example behavior.
 
 The generator should not invent business rules, table designs, final access
 policies, or provider behavior.
@@ -213,6 +218,26 @@ Do not generate empty `src/tools/` folders from the product-domain generator.
 Use `pnpm gen tool` only after the capability is named, then link the generated
 tool from the owning action manifest and add the journey proof before tightening
 checker enforcement around that tool surface.
+
+## Scenario And Example Handoff
+
+The product-domain generator creates product rails, not final durable scenario
+or example implementations. It should keep these scaling moves explicit:
+
+- `pnpm gen scenario` is a future docs-only placeholder for package-local
+  lifecycle graph rails under `packages/<domain>/src/testing/scenarios/`.
+- `pnpm gen example` is a future docs-only placeholder for complete
+  local/development graph rails under `packages/examples/src/scenarios/<name>/`.
+- Neither future generator seeds databases, writes files, executes cleanup, or
+  creates operator commands.
+- Seed/materializer behavior remains future adapter work that consumes
+  `@repo/examples` after an example graph is complete.
+
+Until those generators exist, document the intended first scenario in the
+generated package README or product docs. Add `src/testing/scenarios/` manually
+only when a reusable package-local lifecycle graph exists, and add a
+`packages/examples` entry manually only after those public testing scenarios are
+stable enough to compose.
 
 ## Default Generated Flow
 

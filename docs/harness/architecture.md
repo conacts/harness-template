@@ -199,6 +199,12 @@ Durable packages may start with builders and factories. Package-local scenarios,
 examples, and future seed/materializer behavior are separate scaling moves and
 should not be generated as empty placeholders.
 
+`pnpm gen scenario` and `pnpm gen example` are reserved as future docs-only
+generator contracts. The first would create package-local lifecycle graph rails;
+the second would create complete example graph rails inside `packages/examples`.
+Neither should seed databases or create operator commands. Seed/materializer
+behavior remains future adapter work that consumes resolved examples.
+
 Generated product domains include access rails, not a finished policy
 implementation. The starter action manifest declares permission metadata, the
 API adapter uses coarse API key middleware, and the package README/AGENTS/docs
