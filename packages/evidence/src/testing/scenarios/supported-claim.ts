@@ -25,6 +25,16 @@ export type CreateSupportedEvidenceClaimScenarioOptions = {
   readonly workspaceId?: string | null
 }
 
+export class EvidenceScenarioInputError extends Error {
+  readonly field: string
+
+  constructor(input: { readonly field: string; readonly message: string }) {
+    super(input.message)
+    this.name = "EvidenceScenarioInputError"
+    this.field = input.field
+  }
+}
+
 export type SupportedEvidenceClaimScenario = {
   readonly citation: EvidenceCitationRecord
   readonly cleanupHints: readonly EvidenceScenarioCleanupHint[]
@@ -53,6 +63,12 @@ export const createSupportedEvidenceClaimScenarioEffect = Effect.fn(
       documentVersionId: "docver_evidence_scenario",
       organizationId,
     })
+
+  yield* validateEvidenceScenarioSourceEffect({
+    organizationId,
+    source,
+  })
+
   const repository =
     options.repository ??
     createMemoryEvidenceRepository({
@@ -116,6 +132,22 @@ export const createSupportedEvidenceClaimScenarioEffect = Effect.fn(
     workspaceId,
   } satisfies SupportedEvidenceClaimScenario
 })
+
+function validateEvidenceScenarioSourceEffect(input: {
+  readonly organizationId: string
+  readonly source: EvidenceCitationSourceRecord
+}): Effect.Effect<void, EvidenceScenarioInputError> {
+  if (input.source.organizationId !== input.organizationId) {
+    return Effect.fail(
+      new EvidenceScenarioInputError({
+        field: "source.organizationId",
+        message: "Evidence scenario source must belong to the scenario organization.",
+      })
+    )
+  }
+
+  return Effect.void
+}
 
 function createSupportedEvidenceClaimResources(input: {
   readonly citation: EvidenceCitationRecord

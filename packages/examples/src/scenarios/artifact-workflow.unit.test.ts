@@ -51,6 +51,11 @@ describe("artifact workflow example", () => {
             hint.resourceType === "organization" && hint.resourceId === example.organization.id
         )
       )
+      assertCleanupHintsCoverDurableResources({
+        cleanupHints: example.resolvedExample.metadata.cleanupHints,
+        resources: example.resolvedExample.graph.resources,
+        resourceTypesWithoutCleanup: ["evidence_citation_source"],
+      })
     })
   )
 
@@ -96,3 +101,30 @@ describe("artifact workflow example", () => {
     })
   )
 })
+
+function assertCleanupHintsCoverDurableResources(input: {
+  readonly cleanupHints: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+  readonly resources: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+  readonly resourceTypesWithoutCleanup: readonly string[]
+}): void {
+  const cleanupKeys = new Set(
+    input.cleanupHints.map((hint) => `${hint.resourceType}:${hint.resourceId}`)
+  )
+
+  for (const resource of input.resources) {
+    if (input.resourceTypesWithoutCleanup.includes(resource.resourceType)) {
+      continue
+    }
+
+    assert.ok(
+      cleanupKeys.has(`${resource.resourceType}:${resource.resourceId}`),
+      `expected cleanup hint for ${resource.resourceType}:${resource.resourceId}`
+    )
+  }
+}

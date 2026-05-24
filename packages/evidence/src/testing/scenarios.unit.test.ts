@@ -1,7 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { createSupportedEvidenceClaimScenarioEffect } from "./scenarios/index.js"
+import { buildEvidenceCitationSourceRecord } from "./factories/index.js"
+import {
+  createSupportedEvidenceClaimScenarioEffect,
+  EvidenceScenarioInputError,
+} from "./scenarios/index.js"
 
 describe("evidence testing scenarios", () => {
   it.effect("creates a supported claim with a citation source", () =>
@@ -40,6 +44,26 @@ describe("evidence testing scenarios", () => {
       assert.strictEqual(scenario.workspaceId, null)
       assert.strictEqual(scenario.claim.workspaceId, null)
       assert.strictEqual(scenario.citation.workspaceId, null)
+    })
+  )
+
+  it.effect("fails when the citation source belongs to another organization", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createSupportedEvidenceClaimScenarioEffect({
+          organizationId: "org_evidence_scenario",
+          source: buildEvidenceCitationSourceRecord({
+            documentChunkId: "docchunk_other_org",
+            documentId: "doc_other_org",
+            documentSourceSpanId: "docspan_other_org",
+            documentVersionId: "docver_other_org",
+            organizationId: "org_other",
+          }),
+        })
+      )
+
+      assert.instanceOf(error, EvidenceScenarioInputError)
+      assert.strictEqual(error.field, "source.organizationId")
     })
   )
 })
