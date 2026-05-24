@@ -12,7 +12,12 @@ short and should not duplicate full issue descriptions.
 | [HAR-2](https://linear.app/coldets/issue/HAR-2/write-the-toolactionjourney-closure-guide) | Medium | Write the tool/action/journey closure guide before encoding stricter generator or checker behavior. |
 | [HAR-3](https://linear.app/coldets/issue/HAR-3/update-generators-for-toolactionjourney-closure-rails) | Medium | Update generator rails after the closure guide lands. |
 | [HAR-4](https://linear.app/coldets/issue/HAR-4/expand-actions-checker-coverage-package-by-package) | Medium | Expand reverse action coverage package by package after the standard is stable. |
-| [HAR-5](https://linear.app/coldets/issue/HAR-5/verify-high-priority-paymentsauthstorage-hardening-remains-closed) | High | Run focused verification for payments, auth, and storage hardening fixes before building more flows on them. |
+
+## Completed Verification
+
+| Issue | Result |
+| --- | --- |
+| [HAR-5](https://linear.app/coldets/issue/HAR-5/verify-high-priority-paymentsauthstorage-hardening-remains-closed) | Verified payments/auth/storage hardening with focused unit, typecheck, and DB-backed integration tests. No code changes were required. |
 
 ## Review Baseline
 
