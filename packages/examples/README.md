@@ -39,6 +39,10 @@ Use this mental model:
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
+The repo-wide generator contract in `docs/harness/generator-contract.md`
+defines how generated packages and product domains point toward this ladder
+without creating empty scenario, example, or seed/materializer placeholders.
+
 Package-local builders, factories, and scenarios live in the owning package:
 
 - **builders** are fluent, pure setup helpers for readable intent;

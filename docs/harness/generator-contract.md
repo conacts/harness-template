@@ -1,0 +1,528 @@
+# Generator Contract
+
+Generators are part of the harness architecture. They do not just create files.
+They declare the intended role of a package or module, create only the rails
+valid for that role, and explain the next scaling move before an agent writes
+domain-specific code.
+
+The contract is:
+
+```text
+generator = compiling structure + package status + decision checklist + scaling rule
+```
+
+Generated output should make these facts obvious:
+
+- what the generated module owns;
+- what public interface the generated module exposes;
+- which implementation folders are valid now;
+- which folders are intentionally absent;
+- what command or manual upgrade adds the next layer when behavior exists; and
+- what verification command proves the generated shape still matches the
+  current standard.
+
+If a generated file looks complete while still needing product decisions, the
+generator is misleading. Prefer explicit rails and TODO decisions over fake
+completeness.
+
+## Core Ladder
+
+Use the same data-helper ladder everywhere:
+
+```text
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+Each step has one job.
+
+| Step | Home | Owns | Does Not Own |
+| --- | --- | --- | --- |
+| Builder | `packages/<owner>/src/testing/builders/` | Fluent, readable setup for package-local data. | Cross-package graphs, durable writes hidden behind `.build()`. |
+| Factory | `packages/<owner>/src/testing/factories/` | Terse valid records, service inputs, and package-local defaults. | Scenario orchestration or external resources. |
+| Scenario | `packages/<owner>/src/testing/scenarios/` | Reusable package-local lifecycle graphs once they exist. | Cross-product orchestration, API journeys, seed execution. |
+| Example | `packages/examples` | Complete local/development application graphs composed from public package testing surfaces. | CLI commands, file writing, database seeding, cleanup execution. |
+| Future seed/materializer | Future dedicated consumer | Environment guardrails, idempotency, persistence, and cleanup execution from a resolved example. | Demo facts or package-local testing helpers. |
+
+Do not skip levels because a future product might need them. Create the next
+level only when the current one is real and tested.
+
+## Generator Responsibilities
+
+Every generator must produce these four things.
+
+### 1. Compiling Structure
+
+Generated output should typecheck and run its starter tests immediately after
+dependencies are installed. A generator may emit TODO rails, but it must not
+emit intentionally broken TypeScript or empty import paths.
+
+### 2. Status
+
+Generated packages and modules must state their role in a local README or
+`AGENTS.md`. Use one of these statuses when possible:
+
+- `incubator`;
+- `provider-shell`;
+- `durable-primitive`;
+- `app-owned domain`;
+- `transport adapter`;
+- `tool adapter`;
+- `workflow module`;
+- `example scenario`.
+
+Status prevents placeholder modules from looking accidentally complete.
+
+### 3. Decision Checklist
+
+Generated docs should ask the questions the generator cannot answer:
+
+- What durable state does this module own?
+- Is this provider plumbing, a durable primitive, an app-owned domain, a
+  transport adapter, or a tool adapter?
+- Does it need audit, access, storage, queues, workflows, documents, AI,
+  evidence, exports, or payments?
+- Which action id owns the product capability?
+- What is the first end-to-end proof path?
+- What is the one product state transition, and does it need all-or-nothing
+  audit?
+- Does this package need builders, factories, scenarios, examples, or future
+  seed/materializer support?
+- Which docs must change with the code?
+
+### 4. Scaling Rule
+
+Generated docs must say how to add the next layer. Examples:
+
+```text
+No src/testing/scenarios/ yet.
+Add it only after this package owns a reusable multi-record lifecycle graph.
+
+No src/tools/ yet.
+Use pnpm gen tool only after the product action is named.
+
+No service/transactions/ yet.
+Add it only when one product state transition needs all-or-nothing audit.
+
+No packages/examples entry yet.
+Add an example only after package-local scenarios are stable enough to compose.
+```
+
+The scaling rule is the most important part of the contract. It is what keeps
+the generated shape small without leaving the next move ambiguous.
+
+## Current Generators
+
+### `pnpm gen package`
+
+Use this for reusable packages that need an explicit package boundary.
+
+#### `kind=incubator`
+
+Owns:
+
+- a reserved package boundary;
+- package status;
+- a minimal public export;
+- a starter unit test.
+
+Generates:
+
+```text
+packages/<name>/
+  AGENTS.md
+  README.md
+  package.json
+  src/index.ts
+  src/index.unit.test.ts
+  tsconfig.json
+  tsconfig.build.json
+  vitest.config.ts
+  vitest.unit.config.ts
+  vitest.int.config.ts
+```
+
+Intentionally absent:
+
+- `src/service/`;
+- `src/repository/`;
+- `src/testing/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`.
+
+Scaling rule: graduate to `durable-primitive` shape only after the first real
+lifecycle is named.
+
+#### `kind=provider-shell`
+
+Owns:
+
+- provider constants;
+- environment contracts;
+- SDK client factories;
+- templates or static provider metadata.
+
+Generates the same minimal package shell as an incubator, with provider-specific
+README guidance.
+
+Intentionally absent:
+
+- Effect service;
+- repository;
+- audit;
+- queues;
+- transactions;
+- fake provider behavior that does not correspond to real operations.
+
+Scaling rule: add an Effect-backed provider service only when the package owns a
+real remote operation with typed failures, such as send, upload, delete,
+checkout, verify, or publish.
+
+#### `kind=durable-primitive`
+
+Owns:
+
+- reusable package behavior;
+- typed errors;
+- service interface;
+- repository interface and memory adapter;
+- package-local testing builders and factories.
+
+Generates:
+
+```text
+packages/<name>/src/
+  errors.ts
+  index.ts
+  repository/
+    index.ts
+    memory.ts
+    types.ts
+  service/
+    factory.ts
+    index.ts
+    types.ts
+  testing/
+    builders/
+      index.ts
+      <name>.ts
+    factories/
+      index.ts
+      <name>.ts
+    index.ts
+    types.ts
+```
+
+Intentionally absent:
+
+- `src/testing/scenarios/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`;
+- DB schema, migrations, and Drizzle repository.
+
+Scaling rule:
+
+- add `src/testing/scenarios/` only after a reusable package-local lifecycle
+  graph exists;
+- add `src/audit/` only with real product-visible audit events;
+- add `src/queues/` only with real queue payloads or handlers;
+- add `src/tools/` through `pnpm gen tool` after an action is named;
+- add `src/service/transactions/` only for a single authoritative product state
+  transition requiring all-or-nothing audit.
+
+Verification:
+
+```sh
+pnpm generators:check
+pnpm workspace:check
+pnpm architecture:check
+pnpm --filter @repo/<name> test:unit
+pnpm --filter @repo/<name> typecheck
+```
+
+### `pnpm gen product-domain`
+
+Use this for an app-owned product slice that needs an owning package, API
+adapter, action manifest, audit vocabulary, journey proof, and product docs from
+the first slice.
+
+Owns:
+
+- product-domain rails;
+- package service starter;
+- API adapter starter;
+- action manifest starter;
+- access checklist;
+- audit starter;
+- journey starter;
+- product docs.
+
+Generates:
+
+```text
+packages/<domain>/
+  AGENTS.md
+  README.md
+  package.json
+  src/
+    actions.ts
+    actors.ts
+    audit/
+      actions.ts
+      index.ts
+      recorders.ts
+    dependencies.ts
+    errors.ts
+    index.ts
+    repository.ts
+    service.ts
+    <domain>.ts
+    testing/
+      builders/
+      factories/
+      index.ts
+      records.ts
+      repository.ts
+
+packages/api/src/modules/<domain>/
+packages/journeys/src/steps/<domain>.ts
+packages/journeys/src/journeys/<domain>.e2e.test.ts
+docs/products/<domain>/
+```
+
+Intentionally absent:
+
+- DB schema and migrations;
+- `src/tools/`;
+- `src/testing/scenarios/`;
+- `src/service/transactions/`;
+- `packages/examples` entries;
+- seed/materializer behavior;
+- real provider adapters;
+- workflow modules unless generated separately.
+
+Scaling rule:
+
+- replace the starter lifecycle with the domain's real first lifecycle before
+  broadening the public interface;
+- use `pnpm gen tool` after an action needs an AI/agent-callable adapter;
+- add package-local scenarios only after the domain has a reusable lifecycle
+  graph;
+- add example composition only after package-local scenarios are stable enough
+  to compose;
+- add DB schema, cleanup, builders, Drizzle repository, and integration tests in
+  a deliberate durability slice;
+- add transactions only after filling the transaction matrix and identifying one
+  product state transition that needs all-or-nothing audit.
+
+Verification:
+
+```sh
+pnpm generators:check
+pnpm workspace:check
+pnpm architecture:check
+pnpm actions:check
+pnpm --filter @repo/<domain> test:unit
+pnpm --filter @repo/<domain> typecheck
+pnpm --filter @repo/api test:unit
+pnpm --filter @repo/journeys typecheck
+```
+
+### `pnpm gen api-module`
+
+Use this for app-owned API modules or transport adapters around existing package
+behavior.
+
+Owns:
+
+- Hono/OpenAPI route adapter;
+- request and response schemas;
+- route-error mapping;
+- local API module tests;
+- app route wiring.
+
+Does not own:
+
+- reusable package state;
+- Drizzle schema;
+- provider SDK calls;
+- product authorization rules that must also apply to tools, workflows, agents,
+  CLI, SDK, or direct service callers.
+
+Scaling rule: if the module starts coordinating reusable durable behavior,
+extract or compose an owning package instead of growing persistence inside the
+API module.
+
+### `pnpm gen workflow-module`
+
+Use this for durable or scheduled workflow modules under `packages/workflows`.
+
+Owns:
+
+- workflow module schema;
+- workflow step starter;
+- workflow tests;
+- starter wiring.
+
+Does not own:
+
+- product persistence duplicated from domain packages;
+- module-local dependency services before a step owns real IO;
+- API route behavior.
+
+Scaling rule: workflow steps should call package services for product behavior.
+Add module-local adapters only when workflow-specific IO exists.
+
+### `pnpm gen tool`
+
+Use this for product-owned AI SDK tools inside an existing package.
+
+Owns:
+
+- one co-located tool descriptor;
+- direct Effect execution test;
+- AI SDK adapter test;
+- package export wiring for the tool.
+
+Generates:
+
+```text
+packages/<owner>/src/tools/<tool>.ts
+packages/<owner>/src/tools/<tool>.unit.test.ts
+packages/<owner>/src/tools/index.ts
+```
+
+Does not own:
+
+- audit behavior;
+- queue behavior;
+- tool-set composition;
+- agent registration;
+- action coverage catalog entries;
+- journey proof.
+
+Scaling rule: after generating the tool, link it from the owning action
+manifest, add stable tool metadata to the action coverage catalog, and add a
+journey proving agent/tool execution when the tool surface is public.
+
+## Future Generators
+
+These are not implementation commitments yet. They are reserved contracts so the
+shape is clear before we add more generator breadth.
+
+### Future `pnpm gen scenario`
+
+Would create package-local scenario rails only after a package has real
+builders, factories, and a reusable lifecycle graph.
+
+Likely shape:
+
+```text
+packages/<owner>/src/testing/scenarios/
+  index.ts
+  <scenario>.ts
+  <scenario>.unit.test.ts
+```
+
+The scenario generator should not create cross-package examples, journeys, API
+routes, DB schema, or seed commands.
+
+### Future `pnpm gen example`
+
+Would create complete example graph rails inside `packages/examples` only after
+the involved packages expose public testing scenarios.
+
+Likely shape:
+
+```text
+packages/examples/src/scenarios/<example>/
+  index.ts
+  definition.ts
+  example.ts
+  graph.ts
+  testing/
+    db-composition.int.test.ts
+```
+
+The example generator should not write files, seed databases, execute cleanup,
+or create CLI commands.
+
+### Future Seed/Materializer
+
+A future seed/materializer is a consumer of `@repo/examples`, not a replacement
+for it.
+
+It may own:
+
+- local/development environment guardrails;
+- target selection;
+- idempotency keys;
+- persistence through package services or API surfaces;
+- cleanup execution from resolved-example hints;
+- optional seed run records.
+
+It must not own:
+
+- demo facts;
+- package-local factories;
+- package-local scenarios;
+- example selection that can produce incomplete graphs.
+
+## Capability Folder Rules
+
+Capability folders are opt-in. Generators should not create empty folders.
+
+| Folder | Create When | Do Not Create For |
+| --- | --- | --- |
+| `src/audit/` | The package emits real product-visible audit events. | Placeholder future audit. |
+| `src/queues/` | The package publishes or handles real queue events. | A possible async plan. |
+| `src/tools/` | A named action needs an AI/agent-callable adapter. | Generic future agent support. |
+| `src/testing/scenarios/` | A reusable package-local lifecycle graph exists. | One plain record or a factory shortcut. |
+| `src/service/transactions/` | One authoritative product transition needs all-or-nothing audit. | General repository grouping or provider work. |
+| `src/providers/` | The package owns provider-specific IO adapters. | Plain constants or unused SDK setup. |
+
+When a generator adds one of these folders, it should also add tests or docs
+that prove the folder owns real behavior.
+
+## Snapshot And Dry-Run Expectations
+
+Generator changes should be tested as shape changes. `pnpm generators:check`
+should prove:
+
+- incubator packages stay minimal;
+- provider shells stay plain;
+- durable primitives get builders and factories but no empty scenarios;
+- product domains get package, API, journey, action, audit, and docs rails;
+- product domains do not get DB schema, tools, scenarios, transactions,
+  examples, or seed/materializer code by default;
+- generated READMEs state status, decision checklist, intentionally absent
+  folders, and scaling rules;
+- generated output remains Knip-visible where tests or package entrypoints are
+  created.
+
+Use `pnpm generators:check:update` only when the generated shape intentionally
+changes.
+
+## When Reference Code Moves Ahead
+
+Generators should teach the current standard. If hand-written reference code
+moves ahead of generator output, update the generator before using it for more
+work.
+
+Signals that the generator is stale:
+
+- generated files require the same manual cleanup every time;
+- generated docs point at old package names or deprecated command gates;
+- generated scenarios, actions, or journeys do not match the current package
+  shape;
+- generated packages create empty folders;
+- generated package tests are missing Knip entrypoints;
+- generated output bypasses the current access, action, audit, transaction, or
+  journey standards.
+
+The standard is not that generators finish a product. The standard is that a new
+agent can tell what the module owns, what is intentionally absent, and what the
+next correct move is without reading chat history.

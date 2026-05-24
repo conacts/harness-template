@@ -143,6 +143,11 @@ invariants. Prefer returning typed errors everywhere else.
 
 ## Generator Contract
 
+`docs/harness/generator-contract.md` is the canonical generator contract. This
+section summarizes the architecture-level rule: generators declare role,
+status, valid starter folders, intentionally absent folders, and the next
+scaling move. They should not merely copy files.
+
 Use `pnpm gen product-domain` for a new product slice that needs an owning
 package, API adapter, audit vocabulary, product docs, and journey/e2e proof.
 Use `pnpm gen product-domain --args name=<domain-name>` for non-interactive
@@ -182,6 +187,17 @@ complete. It also registers generated unit and integration test patterns as
 Knip entrypoints so the starter package can pass root hygiene checks as it grows
 into durable behavior. Run `pnpm install` after adding a workspace so pnpm
 refreshes workspace links and the lockfile importer.
+
+Generated output should follow the same scaling ladder used by testing and
+examples:
+
+```text
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+Durable packages may start with builders and factories. Package-local scenarios,
+examples, and future seed/materializer behavior are separate scaling moves and
+should not be generated as empty placeholders.
 
 Generated product domains include access rails, not a finished policy
 implementation. The starter action manifest declares permission metadata, the

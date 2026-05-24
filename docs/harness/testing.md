@@ -128,6 +128,11 @@ The full ladder is:
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
+`docs/harness/generator-contract.md` defines how generators express this ladder.
+Generated packages should create only the helper levels that are valid for the
+package status. Do not add empty scenario, example, or seed/materializer rails
+just because a future product might need them.
+
 Builders must keep side effects explicit. `.build()` should return data only.
 Use `.insert(db)` or another clearly named method when a helper writes to an
 external resource.

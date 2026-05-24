@@ -10,6 +10,11 @@ standardize the data-helper ladder that already exists in the repo:
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
+`docs/harness/generator-contract.md` defines how generators express this ladder.
+Examples are a scaling move after package-local scenarios are stable enough to
+compose; they are not generated as placeholders by package or product-domain
+generators.
+
 ## Current Read
 
 The repository already has the start of this model, but it is uneven.

@@ -5,6 +5,10 @@ slice. It sits above the existing package, API module, workflow module, and
 tool generators. Its job is to create the rails for a product domain without
 pretending to understand the product's business logic.
 
+Read `docs/harness/generator-contract.md` first for the repository-wide
+generator contract. This document specializes that contract for product-domain
+slices.
+
 Use it when a domain is expected to own product behavior across multiple
 boundaries:
 
@@ -14,7 +18,7 @@ package service
   -> action manifest
   -> access decision checklist
   -> audit vocabulary
-  -> tool placeholders
+  -> tool decision rails
   -> journey/e2e path
   -> product docs
   -> database/migration checklist
@@ -51,6 +55,11 @@ opinionated starter slice that teaches the repo standard:
 - transaction work is explicit: generated docs should ask for the single
   product state transition, whether all-or-nothing audit is required, and where
   the transaction runner belongs before code is written.
+- the data-helper ladder is explicit:
+  `builder -> factory -> scenario -> example -> future seed/materializer`.
+  Product domains start with builders and factories; scenarios, examples, and
+  seed/materializer behavior are separate scaling moves, not empty generated
+  placeholders.
 
 The generator should not invent business rules, table designs, final access
 policies, or provider behavior.
