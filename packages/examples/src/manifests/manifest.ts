@@ -1,8 +1,8 @@
-import type { CreateDemoScenarioManifestInput, DemoScenarioManifest } from "./types.js"
+import type { CreateExampleScenarioManifestInput, ExampleScenarioManifest } from "./types.js"
 
-export function createDemoScenarioManifest(
-  input: CreateDemoScenarioManifestInput
-): DemoScenarioManifest {
+export function createExampleScenarioManifest(
+  input: CreateExampleScenarioManifestInput
+): ExampleScenarioManifest {
   return {
     agentRunIds: input.agentRunIds ?? [],
     chatIds: input.chatIds ?? [],

@@ -1,3 +1,3 @@
-export function readDemoDataRuntimeEnv(): NodeJS.ProcessEnv {
+export function readExampleRuntimeEnv(): NodeJS.ProcessEnv {
   return process.env
 }

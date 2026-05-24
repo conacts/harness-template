@@ -1,13 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { DemoDataInputError } from "../errors.js"
-import { createArtifactWorkflowDemoScenarioEffect } from "./index.js"
+import { ExampleInputError } from "../errors.js"
+import { createArtifactWorkflowExampleScenarioEffect } from "./index.js"
 
-describe("artifact workflow demo scenario", () => {
+describe("artifact workflow example scenario", () => {
   it.effect("creates the full artifact-workflow graph and manifest", () =>
     Effect.gen(function* () {
-      const scenario = yield* createArtifactWorkflowDemoScenarioEffect()
+      const scenario = yield* createArtifactWorkflowExampleScenarioEffect()
 
       assert.strictEqual(scenario.organization.id, "org_demo_artifact_workflow")
       assert.strictEqual(scenario.workspace.organizationId, scenario.organization.id)
@@ -53,7 +53,7 @@ describe("artifact workflow demo scenario", () => {
 
   it.effect("can omit optional chat and agent trails", () =>
     Effect.gen(function* () {
-      const scenario = yield* createArtifactWorkflowDemoScenarioEffect({
+      const scenario = yield* createArtifactWorkflowExampleScenarioEffect({
         includeAgentTrail: false,
         includeChatTrail: false,
       })
@@ -70,12 +70,12 @@ describe("artifact workflow demo scenario", () => {
   it.effect("fails with a typed input error when no parsed chunks are available", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
-        createArtifactWorkflowDemoScenarioEffect({
+        createArtifactWorkflowExampleScenarioEffect({
           documentChunks: [],
         })
       )
 
-      assert.instanceOf(error, DemoDataInputError)
+      assert.instanceOf(error, ExampleInputError)
       assert.strictEqual(error.field, "documentChunks")
     })
   )

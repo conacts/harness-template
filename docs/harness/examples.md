@@ -1,13 +1,13 @@
-# Demo Data And Scenario Architecture
+# Examples And Scenario Architecture
 
 This document captures the current repository shape and the recommended path for
-demo data, seed data, and reusable scenario setup.
+examples, seed data, and reusable scenario setup.
 
 The goal is not to create another broad primitive immediately. The goal is to
 standardize the data-helper ladder that already exists in the repo:
 
 ```text
-builders -> factories -> package scenarios -> demo scenarios -> seed commands
+builders -> factories -> package scenarios -> example scenarios -> seed commands
 ```
 
 ## Current Read
@@ -24,13 +24,13 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/agents` | `./testing` with builders, factories, memory repository, and completed-run scenario | Agent profiles, runs, permission snapshots, steps, tool invocations, approvals, artifacts, and chat link records now have package-local helpers. |
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
-| `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
+| `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
 | `@repo/examples` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness can persist and clean up local run manifests by run key. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
 creates an organization admin, API key, workspace, cleanup hooks, and storage
-tracking. That is very close to the base context demo data will need, but
+tracking. That is very close to the base context examples will need, but
 journeys should continue to exercise the public API rather than becoming a
 general seed system.
 
@@ -105,20 +105,20 @@ Examples:
 - `agents`: create a profile, run, step, tool invocation, approval, and artifact.
 - `chat`: create a transcript with user and assistant messages.
 
-### Demo Scenarios
+### Example Scenarios
 
-Demo scenarios compose package scenarios into a realistic application state.
+Example scenarios compose package scenarios into a realistic application state.
 
 Rules:
 
-- Demo scenarios should live in a dedicated package only after package-local
+- Example scenarios should live in a dedicated package only after package-local
   scenarios are consistent enough to compose.
 - The likely home is `packages/examples`.
-- Demo scenarios import public `@repo/<package>/testing` surfaces, public
+- Example scenarios import public `@repo/<package>/testing` surfaces, public
   package services, or API clients. They should not deep import private package
   implementation files.
-- Demo scenarios return a manifest of created IDs, labels, and cleanup hints.
-- Demo scenarios should be deterministic enough for repeatable local demos and
+- Example scenarios return a manifest of created IDs, labels, and cleanup hints.
+- Example scenarios should be deterministic enough for repeatable local demos and
   flexible enough to accept scenario parameters.
 
 Example scenarios:
@@ -131,7 +131,7 @@ Example scenarios:
 
 ### Seed Commands
 
-Seed commands execute demo scenarios against a local or development database.
+Seed commands execute example scenarios against a local or development database.
 
 Rules:
 
@@ -144,11 +144,11 @@ Rules:
 - Seed commands should be idempotent by run key or create a manifest that allows
   cleanup and re-run.
 
-## Journeys Vs Demo Data
+## Journeys Vs Examples
 
-Journeys and demo data are related, but they have different jobs.
+Journeys and examples are related, but they have different jobs.
 
-| Concern | Journeys | Demo data |
+| Concern | Journeys | Examples |
 | --- | --- | --- |
 | Primary goal | Prove product behavior through the running API | Create useful, realistic local/development state |
 | Location | `packages/journeys` | Likely `packages/examples` |
@@ -158,8 +158,8 @@ Journeys and demo data are related, but they have different jobs.
 | Cleanup | Scoped test cleanup | Explicit cleanup/reset by manifest or run key |
 
 Journeys can reuse scenario ideas, but they should not import package services to
-perform product actions. Demo data can be more pragmatic because its job is to
-materialize state, but it should still avoid bypassing important audited
+perform product actions. Examples can be more pragmatic because their job is to
+materialize state, but they should still avoid bypassing important audited
 lifecycle services.
 
 ## Target Structure
@@ -186,7 +186,7 @@ packages/examples/
   README.md
   package.json
   src/
-    demo-data.ts
+    examples.ts
     env.ts
     errors.ts
     index.ts
@@ -238,7 +238,7 @@ flowchart TD
   builders["Package builders"]
   factories["Package factories"]
   packageScenarios["Package testing scenarios"]
-  demoScenarios["packages/examples scenarios"]
+  exampleScenarios["packages/examples scenarios"]
   seedCommand["Harness or CLI seed command"]
   liveState["Local/development app state"]
   journeys["packages/journeys e2e proof"]
@@ -246,15 +246,15 @@ flowchart TD
   factories --> builders
   builders --> packageScenarios
   factories --> packageScenarios
-  packageScenarios --> demoScenarios
-  demoScenarios --> seedCommand
+  packageScenarios --> exampleScenarios
+  exampleScenarios --> seedCommand
   seedCommand --> liveState
 
   packageScenarios -. reusable ideas .-> journeys
   journeys -. validates public flow .-> liveState
 ```
 
-## First Useful Demo Scenario
+## First Useful Example Scenario
 
 The first scenario should mirror the artifact workflow kernel:
 
@@ -273,7 +273,7 @@ organization admin
 The scenario should return a manifest:
 
 ```ts
-type DemoScenarioManifest = {
+type ExampleScenarioManifest = {
   readonly id: string
   readonly name: "artifact-workflow"
   readonly createdAt: Date
@@ -294,7 +294,7 @@ massive fake customer universe.
 
 ## Current Status
 
-The package-local helper rails and first demo-data package are now in place.
+The package-local helper rails and first examples package are now in place.
 
 1. Keep package-local testing surfaces standardized.
    - `@repo/storage` and `@repo/payments` now expose `./testing`.
@@ -319,10 +319,10 @@ The package-local helper rails and first demo-data package are now in place.
      scenario exists.
 
 4. Keep the docs current as the model expands.
-   - `docs/harness/testing.md` now documents the demo-data distinction.
+   - `docs/harness/testing.md` now documents the examples distinction.
    - `packages/examples` now exists in the README shape map with manifest
      contracts, an artifact-workflow scenario, and local seed manifest runner.
-   - Document that demo data is local/development-only and must not silently
+   - Document that examples are local/development-only and must not silently
      target production resources.
 
 5. Keep the operator path harness-first.
@@ -343,10 +343,10 @@ The package-local helper rails and first demo-data package are now in place.
 ## Strong Opinion
 
 Do not start by creating `packages/seed`. Seed is an operator behavior, not the
-domain model. The reusable model is demo scenario composition. Once
+domain model. The reusable model is example scenario composition. Once
 `packages/examples` can create and describe realistic state, a harness command,
 CLI command, or test fixture can decide how to run it.
 
-Also do not make demo data a replacement for journeys. Journeys prove product
-behavior. Demo data creates useful state. They should share vocabulary and some
+Also do not make examples a replacement for journeys. Journeys prove product
+behavior. Examples create useful state. They should share vocabulary and some
 helper concepts, but they should remain separate tools.

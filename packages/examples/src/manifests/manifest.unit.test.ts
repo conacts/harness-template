@@ -1,13 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { createDemoScenarioManifest } from "./index.js"
+import { createExampleScenarioManifest } from "./index.js"
 
-describe("demo scenario manifests", () => {
+describe("example scenario manifests", () => {
   it.effect("creates a deterministic manifest with empty collection defaults", () =>
     Effect.sync(() => {
       const createdAt = new Date("2026-01-01T00:00:00.000Z")
-      const manifest = createDemoScenarioManifest({
+      const manifest = createExampleScenarioManifest({
         createdAt,
         id: "demo_manifest_1",
         name: "artifact-workflow",
@@ -28,7 +28,7 @@ describe("demo scenario manifests", () => {
 
   it.effect("preserves created resource ids, cleanup hints, and metadata", () =>
     Effect.sync(() => {
-      const manifest = createDemoScenarioManifest({
+      const manifest = createExampleScenarioManifest({
         cleanupHints: [
           {
             operation: "delete",

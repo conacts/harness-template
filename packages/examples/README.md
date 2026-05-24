@@ -1,8 +1,8 @@
 # @repo/examples
 
-Reusable demo-data scenario contracts for the harness template.
+Reusable example scenario contracts for the harness template.
 
-This package owns local/development demo-data scenario composition and typed
+This package owns local/development example scenario composition and typed
 manifest output. Harness operator commands can run scenarios and persist seed
 manifests, but this package does not seed durable database rows yet.
 
@@ -18,10 +18,10 @@ seeding is intentionally deferred.
 
 This package should own:
 
-- demo scenario names and manifest vocabulary;
+- example scenario names and manifest vocabulary;
 - manifest helper functions that keep scenario output deterministic;
 - package-specific typed errors;
-- future local/development scenario composition.
+- future local/development example composition.
 
 This package should not own:
 
@@ -34,16 +34,16 @@ This package should not own:
 Use this mental model:
 
 ```text
-builders -> factories -> package scenarios -> demo scenarios -> seed commands
+builders -> factories -> package scenarios -> example scenarios -> seed commands
 ```
 
 Package-local builders, factories, and scenarios live in the owning package.
 `@repo/examples` composes those public package surfaces into realistic local
-application state once real demo scenarios exist.
+application state once real example scenarios exist.
 
 ## Manifest Boundary
 
-`DemoScenarioManifest` is the durable handoff shape between a demo scenario and
+`ExampleScenarioManifest` is the durable handoff shape between an example scenario and
 operator tooling. It records created resource ids, cleanup hints, and optional
 metadata. Future harness or CLI commands should print or persist this manifest
 instead of requiring users to infer what was created.
@@ -66,18 +66,18 @@ organization admin
 
 The package currently exports:
 
-- `demoDataPackageStatus`;
-- `demoScenarioNames`;
-- `DemoScenarioName`;
-- `DemoScenarioManifest`;
-- `createDemoScenarioManifest`;
-- `createArtifactWorkflowDemoScenarioEffect`;
-- typed demo-data errors.
+- `examplePackageStatus`;
+- `exampleScenarioNames`;
+- `ExampleScenarioName`;
+- `ExampleScenarioManifest`;
+- `createExampleScenarioManifest`;
+- `createArtifactWorkflowExampleScenarioEffect`;
+- typed example errors.
 
 The local seed runner is exported from `@repo/examples/seed` instead of the
 root package. Keep the root export focused on scenario contracts.
 
-`createArtifactWorkflowDemoScenarioEffect` composes public package testing
+`createArtifactWorkflowExampleScenarioEffect` composes public package testing
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
 records. It returns the created graph plus a manifest that operator tooling can
 print or persist.

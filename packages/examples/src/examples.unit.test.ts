@@ -1,19 +1,19 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { demoDataPackageStatus, demoScenarioNames, isDemoScenarioName } from "./index.js"
+import { examplePackageStatus, exampleScenarioNames, isExampleScenarioName } from "./index.js"
 
 describe("@repo/examples shell", () => {
   it.effect("declares incubating package status and scenario vocabulary", () =>
     Effect.sync(() => {
-      assert.strictEqual(demoDataPackageStatus, "incubating")
-      assert.deepStrictEqual(demoScenarioNames, [
+      assert.strictEqual(examplePackageStatus, "incubating")
+      assert.deepStrictEqual(exampleScenarioNames, [
         "artifact-workflow",
         "ai-assistant-workspace",
         "billing-pilot",
       ])
-      assert.isTrue(isDemoScenarioName("artifact-workflow"))
-      assert.isFalse(isDemoScenarioName("unknown"))
+      assert.isTrue(isExampleScenarioName("artifact-workflow"))
+      assert.isFalse(isExampleScenarioName("unknown"))
     })
   )
 })

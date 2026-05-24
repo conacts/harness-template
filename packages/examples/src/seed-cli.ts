@@ -1,8 +1,8 @@
 import { Effect } from "effect"
 import { fileURLToPath } from "node:url"
 
-import { readDemoDataRuntimeEnv } from "./env.js"
-import { cleanupDemoDataSeedEffect, runDemoDataSeedEffect } from "./seed.js"
+import { readExampleRuntimeEnv } from "./env.js"
+import { cleanupExampleSeedEffect, runExampleSeedEffect } from "./seed.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -19,7 +19,7 @@ type SeedCliResult = {
   readonly exitCode: number
 }
 
-export const runDemoDataSeedCliEffect = Effect.fn("demoData.seed.cli")(function* (
+export const runExampleSeedCliEffect = Effect.fn("examples.seed.cli")(function* (
   options: SeedCliOptions
 ) {
   const argv = normalizeSeedCliArgv(options.argv)
@@ -57,7 +57,7 @@ function runSeedCommandEffect(options: SeedCliOptions): Effect.Effect<SeedCliRes
       } satisfies SeedCliResult
     }
 
-    const result = yield* runDemoDataSeedEffect({
+    const result = yield* runExampleSeedEffect({
       env: options.env,
       runKey: parsed.runKey,
       scenarioName: parsed.scenarioName,
@@ -87,7 +87,7 @@ function cleanupSeedCommandEffect(options: SeedCliOptions): Effect.Effect<SeedCl
       } satisfies SeedCliResult
     }
 
-    const result = yield* cleanupDemoDataSeedEffect({
+    const result = yield* cleanupExampleSeedEffect({
       env: options.env,
       runKey: parsed.runKey,
       stateDir: parsed.stateDir,
@@ -182,9 +182,9 @@ function formatSeedError(error: unknown): string {
 async function main(): Promise<void> {
   process.exitCode = await Effect.runPromise(
     Effect.map(
-      runDemoDataSeedCliEffect({
+      runExampleSeedCliEffect({
         argv: process.argv.slice(2),
-        env: readDemoDataRuntimeEnv(),
+        env: readExampleRuntimeEnv(),
         stderr: process.stderr,
         stdout: process.stdout,
       }),

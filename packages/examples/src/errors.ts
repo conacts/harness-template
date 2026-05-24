@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 
-export class DemoDataInputError extends Schema.TaggedErrorClass<DemoDataInputError>()(
-  "DemoDataInputError",
+export class ExampleInputError extends Schema.TaggedErrorClass<ExampleInputError>()(
+  "ExampleInputError",
   {
     field: Schema.String,
     message: Schema.String,
@@ -12,8 +12,8 @@ export class DemoDataInputError extends Schema.TaggedErrorClass<DemoDataInputErr
   }
 }
 
-export class DemoDataScenarioNotFoundError extends Schema.TaggedErrorClass<DemoDataScenarioNotFoundError>()(
-  "DemoDataScenarioNotFoundError",
+export class ExampleScenarioNotFoundError extends Schema.TaggedErrorClass<ExampleScenarioNotFoundError>()(
+  "ExampleScenarioNotFoundError",
   {
     message: Schema.String,
     scenarioName: Schema.String,
@@ -22,13 +22,13 @@ export class DemoDataScenarioNotFoundError extends Schema.TaggedErrorClass<DemoD
   constructor(args: { readonly scenarioName: string }) {
     super({
       ...args,
-      message: `Demo scenario ${args.scenarioName} was not found.`,
+      message: `Example scenario ${args.scenarioName} was not found.`,
     })
   }
 }
 
-export class DemoDataScenarioExecutionError extends Schema.TaggedErrorClass<DemoDataScenarioExecutionError>()(
-  "DemoDataScenarioExecutionError",
+export class ExampleScenarioExecutionError extends Schema.TaggedErrorClass<ExampleScenarioExecutionError>()(
+  "ExampleScenarioExecutionError",
   {
     cause: Schema.Unknown,
     message: Schema.String,
@@ -38,13 +38,13 @@ export class DemoDataScenarioExecutionError extends Schema.TaggedErrorClass<Demo
   constructor(args: { readonly cause: unknown; readonly scenarioName: string }) {
     super({
       ...args,
-      message: `Demo scenario ${args.scenarioName} failed.`,
+      message: `Example scenario ${args.scenarioName} failed.`,
     })
   }
 }
 
-export class DemoDataManifestError extends Schema.TaggedErrorClass<DemoDataManifestError>()(
-  "DemoDataManifestError",
+export class ExampleManifestError extends Schema.TaggedErrorClass<ExampleManifestError>()(
+  "ExampleManifestError",
   {
     manifestId: Schema.NullOr(Schema.String),
     message: Schema.String,
@@ -54,14 +54,14 @@ export class DemoDataManifestError extends Schema.TaggedErrorClass<DemoDataManif
   constructor(args: { readonly manifestId?: string | null; readonly reason: string }) {
     super({
       manifestId: args.manifestId ?? null,
-      message: `Demo scenario manifest is invalid: ${args.reason}.`,
+      message: `Example scenario manifest is invalid: ${args.reason}.`,
       reason: args.reason,
     })
   }
 }
 
-export class DemoDataSeedEnvironmentError extends Schema.TaggedErrorClass<DemoDataSeedEnvironmentError>()(
-  "DemoDataSeedEnvironmentError",
+export class ExampleSeedEnvironmentError extends Schema.TaggedErrorClass<ExampleSeedEnvironmentError>()(
+  "ExampleSeedEnvironmentError",
   {
     message: Schema.String,
     reason: Schema.String,
@@ -70,13 +70,13 @@ export class DemoDataSeedEnvironmentError extends Schema.TaggedErrorClass<DemoDa
   constructor(args: { readonly reason: string }) {
     super({
       ...args,
-      message: `Demo data seed is not allowed: ${args.reason}.`,
+      message: `Example seed is not allowed: ${args.reason}.`,
     })
   }
 }
 
-export class DemoDataSeedFileError extends Schema.TaggedErrorClass<DemoDataSeedFileError>()(
-  "DemoDataSeedFileError",
+export class ExampleSeedFileError extends Schema.TaggedErrorClass<ExampleSeedFileError>()(
+  "ExampleSeedFileError",
   {
     cause: Schema.Unknown,
     filePath: Schema.String,
@@ -91,15 +91,15 @@ export class DemoDataSeedFileError extends Schema.TaggedErrorClass<DemoDataSeedF
   }) {
     super({
       ...args,
-      message: `${args.operation} failed for demo data seed file ${args.filePath}.`,
+      message: `${args.operation} failed for example seed file ${args.filePath}.`,
     })
   }
 }
 
-export type DemoDataError =
-  | DemoDataInputError
-  | DemoDataManifestError
-  | DemoDataSeedEnvironmentError
-  | DemoDataSeedFileError
-  | DemoDataScenarioExecutionError
-  | DemoDataScenarioNotFoundError
+export type ExampleError =
+  | ExampleInputError
+  | ExampleManifestError
+  | ExampleSeedEnvironmentError
+  | ExampleSeedFileError
+  | ExampleScenarioExecutionError
+  | ExampleScenarioNotFoundError

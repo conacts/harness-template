@@ -152,7 +152,7 @@ helpers:
 - Add `factories/` when tests need terse valid records or service inputs.
 - Add `builders/` when fluent setup makes test intent clearer than overrides.
 - Add `scenarios/` only when the helper creates a reusable multi-record graph
-  or lifecycle that multiple tests, journeys, or future demo-data scenarios can
+  or lifecycle that multiple tests, journeys, or future example scenarios can
   compose.
 - Keep `repository.ts` only when the package has a memory repository or another
   package-local repository test double.

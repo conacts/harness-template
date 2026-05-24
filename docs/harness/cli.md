@@ -138,7 +138,7 @@ unreachable Postgres it prints the attempted redacted URL plus recommended
 fixes instead of a bare driver error.
 
 `pnpm harness demo-data run <scenario> <run-key>` creates or returns an ignored
-local/development seed manifest for a demo-data scenario. `demo-data` also has
+local/development seed manifest for an example scenario. `demo-data` also has
 the `seed` alias:
 
 ```bash

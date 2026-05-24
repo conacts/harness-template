@@ -20,15 +20,15 @@ import type { WorkspaceRecord } from "@repo/workspaces"
 import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
-import { DemoDataInputError, DemoDataScenarioExecutionError } from "../errors.js"
-import { createDemoScenarioManifest } from "../manifests/index.js"
+import { ExampleInputError, ExampleScenarioExecutionError } from "../errors.js"
+import { createExampleScenarioManifest } from "../manifests/index.js"
 import type {
-  DemoScenarioCleanupHint,
-  DemoScenarioManifest,
-  DemoScenarioResourceReference,
+  ExampleScenarioCleanupHint,
+  ExampleScenarioManifest,
+  ExampleScenarioResourceReference,
 } from "../manifests/index.js"
 
-export type CreateArtifactWorkflowDemoScenarioOptions = {
+export type CreateArtifactWorkflowExampleScenarioOptions = {
   readonly documentChunks?: readonly ParsedTextDocumentScenarioChunkInput[]
   readonly includeAgentTrail?: boolean
   readonly includeChatTrail?: boolean
@@ -38,34 +38,34 @@ export type CreateArtifactWorkflowDemoScenarioOptions = {
   readonly workspaceId?: string
 }
 
-export type ArtifactWorkflowDemoScenario = {
+export type ArtifactWorkflowExampleScenario = {
   readonly adminMembership: MemberInsert
   readonly agentTrail: CompletedAgentRunScenario | null
   readonly chatTrail: PrivateChatTranscriptScenario | null
   readonly document: ParsedTextDocumentScenario
   readonly evidence: SupportedEvidenceClaimScenario
   readonly exportArtifact: CompletedMarkdownExportScenario
-  readonly manifest: DemoScenarioManifest
+  readonly manifest: ExampleScenarioManifest
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
 }
 
-export type ArtifactWorkflowDemoScenarioError = DemoDataInputError | DemoDataScenarioExecutionError
+export type ArtifactWorkflowExampleScenarioError = ExampleInputError | ExampleScenarioExecutionError
 
 const artifactWorkflowDate = new Date("2026-01-01T00:00:00.000Z")
 
-export function createArtifactWorkflowDemoScenarioEffect(
-  options: CreateArtifactWorkflowDemoScenarioOptions = {}
-): Effect.Effect<ArtifactWorkflowDemoScenario, ArtifactWorkflowDemoScenarioError> {
-  return createArtifactWorkflowDemoScenarioUnsafeEffect(options).pipe(
+export function createArtifactWorkflowExampleScenarioEffect(
+  options: CreateArtifactWorkflowExampleScenarioOptions = {}
+): Effect.Effect<ArtifactWorkflowExampleScenario, ArtifactWorkflowExampleScenarioError> {
+  return createArtifactWorkflowExampleScenarioUnsafeEffect(options).pipe(
     Effect.catch((error: unknown) => normalizeArtifactWorkflowErrorEffect(error))
   )
 }
 
-const createArtifactWorkflowDemoScenarioUnsafeEffect = Effect.fn(
-  "demoData.scenarios.createArtifactWorkflow"
-)(function* (options: CreateArtifactWorkflowDemoScenarioOptions = {}) {
+const createArtifactWorkflowExampleScenarioUnsafeEffect = Effect.fn(
+  "example.scenarios.createArtifactWorkflow"
+)(function* (options: CreateArtifactWorkflowExampleScenarioOptions = {}) {
   const organizationId = options.organizationId ?? "org_demo_artifact_workflow"
   const workspaceId = options.workspaceId ?? "workspace_demo_artifact_workflow"
   const ownerUserId = options.ownerUserId ?? "user_demo_artifact_workflow"
@@ -105,12 +105,12 @@ const createArtifactWorkflowDemoScenarioUnsafeEffect = Effect.fn(
   const documentChunk = yield* requireScenarioRecordEffect(
     document.chunks[0],
     "documentChunks",
-    "Artifact workflow demo scenario requires at least one parsed document chunk."
+    "Artifact workflow example scenario requires at least one parsed document chunk."
   )
   const documentSourceSpan = yield* requireScenarioRecordEffect(
     document.sourceSpans[0],
     "documentSourceSpans",
-    "Artifact workflow demo scenario requires at least one document source span."
+    "Artifact workflow example scenario requires at least one document source span."
   )
   const evidence = yield* createSupportedEvidenceClaimScenarioEffect({
     claimId: "eclaim_demo_artifact_workflow",
@@ -164,7 +164,7 @@ const createArtifactWorkflowDemoScenarioUnsafeEffect = Effect.fn(
         workspaceId,
       })
     : null
-  const manifest = createDemoScenarioManifest({
+  const manifest = createExampleScenarioManifest({
     agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
     chatIds: chatTrail ? [chatTrail.chat.id] : [],
     cleanupHints: createArtifactWorkflowCleanupHints({
@@ -220,16 +220,16 @@ const createArtifactWorkflowDemoScenarioUnsafeEffect = Effect.fn(
     organization,
     user,
     workspace,
-  } satisfies ArtifactWorkflowDemoScenario
+  } satisfies ArtifactWorkflowExampleScenario
 })
 
 function normalizeArtifactWorkflowErrorEffect(
   error: unknown
-): Effect.Effect<never, ArtifactWorkflowDemoScenarioError> {
-  return error instanceof DemoDataInputError
+): Effect.Effect<never, ArtifactWorkflowExampleScenarioError> {
+  return error instanceof ExampleInputError
     ? Effect.fail(error)
     : Effect.fail(
-        new DemoDataScenarioExecutionError({
+        new ExampleScenarioExecutionError({
           cause: error,
           scenarioName: "artifact-workflow",
         })
@@ -246,7 +246,7 @@ function createArtifactWorkflowResources(input: {
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord
-}): readonly DemoScenarioResourceReference[] {
+}): readonly ExampleScenarioResourceReference[] {
   return [
     resource("organization", input.organization.id, input.organization.name),
     resource("user", input.user.id, input.user.email),
@@ -297,8 +297,8 @@ function createArtifactWorkflowCleanupHints(input: {
   readonly organizationId: string
   readonly userId: string
   readonly workspaceId: string
-}): readonly DemoScenarioCleanupHint[] {
-  const cleanupHints: DemoScenarioCleanupHint[] = [
+}): readonly ExampleScenarioCleanupHint[] {
+  const cleanupHints: ExampleScenarioCleanupHint[] = [
     cleanupHint(10, "delete", "storage_object", input.exportArtifact.storageObject.id),
     cleanupHint(20, "delete", "export_artifact", input.exportArtifact.exportArtifact.id),
     cleanupHint(30, "delete", "evidence_citation", input.evidence.citation.id),
@@ -325,7 +325,7 @@ function resource(
   resourceType: string,
   resourceId: string,
   label?: string | null
-): DemoScenarioResourceReference {
+): ExampleScenarioResourceReference {
   return {
     label: label ?? null,
     resourceId,
@@ -335,10 +335,10 @@ function resource(
 
 function cleanupHint(
   order: number,
-  operation: DemoScenarioCleanupHint["operation"],
+  operation: ExampleScenarioCleanupHint["operation"],
   resourceType: string,
   resourceId: string
-): DemoScenarioCleanupHint {
+): ExampleScenarioCleanupHint {
   return {
     operation,
     order,
@@ -351,11 +351,11 @@ function requireScenarioRecordEffect<TRecord>(
   record: TRecord | undefined,
   field: string,
   message: string
-): Effect.Effect<TRecord, DemoDataInputError> {
+): Effect.Effect<TRecord, ExampleInputError> {
   return record
     ? Effect.succeed(record)
     : Effect.fail(
-        new DemoDataInputError({
+        new ExampleInputError({
           field,
           message,
         })

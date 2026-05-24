@@ -81,7 +81,7 @@ describe("runHarnessCli", () => {
     })
   )
 
-  it.effect("runs and cleans up a local demo-data seed manifest by run key", () =>
+  it.effect("runs and cleans up a local example seed manifest by run key", () =>
     Effect.gen(function* () {
       const cwd = process.cwd()
       const runKey = yield* Effect.sync(() => `artifact-demo-${Date.now()}`)
@@ -93,7 +93,7 @@ describe("runHarnessCli", () => {
         stdout: runStdout,
       })
       const repoRoot = path.resolve(cwd, "../..")
-      const manifestPath = path.join(repoRoot, ".harness", "local", "demo-data", `${runKey}.json`)
+      const manifestPath = path.join(repoRoot, ".harness", "local", "examples", `${runKey}.json`)
 
       assert.strictEqual(runResult.exitCode, 0)
       assert.include(runStdout.value(), '"status": "created"')

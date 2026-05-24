@@ -5,15 +5,15 @@ import path from "node:path"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { DemoDataInputError, DemoDataSeedEnvironmentError } from "./errors.js"
-import { cleanupDemoDataSeedEffect, runDemoDataSeedEffect } from "./seed.js"
-import { runDemoDataSeedCliEffect } from "./seed-cli.js"
+import { ExampleInputError, ExampleSeedEnvironmentError } from "./errors.js"
+import { cleanupExampleSeedEffect, runExampleSeedEffect } from "./seed.js"
+import { runExampleSeedCliEffect } from "./seed-cli.js"
 
-describe("demo data seed runner", () => {
+describe("example seed runner", () => {
   it.effect("runs and cleans up a scenario manifest by run key", () =>
     Effect.gen(function* () {
       const stateDir = yield* createTempDirectoryEffect()
-      const run = yield* runDemoDataSeedEffect({
+      const run = yield* runExampleSeedEffect({
         env: {},
         runKey: "artifact-demo",
         scenarioName: "artifact-workflow",
@@ -26,7 +26,7 @@ describe("demo data seed runner", () => {
       assert.strictEqual(run.manifest.name, "artifact-workflow")
       assert.isTrue(fs.existsSync(run.manifestPath))
 
-      const existing = yield* runDemoDataSeedEffect({
+      const existing = yield* runExampleSeedEffect({
         env: {},
         runKey: "artifact-demo",
         scenarioName: "artifact-workflow",
@@ -36,7 +36,7 @@ describe("demo data seed runner", () => {
       assert.strictEqual(existing.status, "existing")
       assert.deepStrictEqual(existing.manifest.documentIds, run.manifest.documentIds)
 
-      const cleanup = yield* cleanupDemoDataSeedEffect({
+      const cleanup = yield* cleanupExampleSeedEffect({
         env: {},
         runKey: "artifact-demo",
         stateDir,
@@ -51,7 +51,7 @@ describe("demo data seed runner", () => {
   it.effect("treats missing cleanup manifests as an idempotent no-op", () =>
     Effect.gen(function* () {
       const stateDir = yield* createTempDirectoryEffect()
-      const cleanup = yield* cleanupDemoDataSeedEffect({
+      const cleanup = yield* cleanupExampleSeedEffect({
         env: {},
         runKey: "missing-demo",
         stateDir,
@@ -66,7 +66,7 @@ describe("demo data seed runner", () => {
     Effect.gen(function* () {
       const stateDir = yield* createTempDirectoryEffect()
 
-      yield* runDemoDataSeedEffect({
+      yield* runExampleSeedEffect({
         env: {},
         runKey: "artifact-demo",
         scenarioName: "artifact-workflow",
@@ -74,7 +74,7 @@ describe("demo data seed runner", () => {
       })
 
       const error = yield* Effect.flip(
-        runDemoDataSeedEffect({
+        runExampleSeedEffect({
           env: {},
           runKey: "artifact-demo",
           scenarioName: "billing-pilot",
@@ -82,7 +82,7 @@ describe("demo data seed runner", () => {
         })
       )
 
-      assert.instanceOf(error, DemoDataInputError)
+      assert.instanceOf(error, ExampleInputError)
       assert.include(error.message, "already belongs to scenario artifact-workflow")
     })
   )
@@ -91,7 +91,7 @@ describe("demo data seed runner", () => {
     Effect.gen(function* () {
       const stateDir = yield* createTempDirectoryEffect()
       const error = yield* Effect.flip(
-        runDemoDataSeedEffect({
+        runExampleSeedEffect({
           env: {
             VERCEL: "1",
           },
@@ -101,18 +101,18 @@ describe("demo data seed runner", () => {
         })
       )
 
-      assert.instanceOf(error, DemoDataSeedEnvironmentError)
+      assert.instanceOf(error, ExampleSeedEnvironmentError)
     })
   )
 })
 
-describe("demo data seed cli", () => {
+describe("example seed cli", () => {
   it.effect("prints JSON command output", () =>
     Effect.gen(function* () {
       const stateDir = yield* createTempDirectoryEffect()
       const stdout = createBufferedWriter()
       const stderr = createBufferedWriter()
-      const result = yield* runDemoDataSeedCliEffect({
+      const result = yield* runExampleSeedCliEffect({
         argv: ["run", "artifact-workflow", "artifact-demo", "--state-dir", stateDir],
         env: {},
         stderr,
@@ -128,7 +128,7 @@ describe("demo data seed cli", () => {
 })
 
 function createTempDirectoryEffect(): Effect.Effect<string> {
-  return Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "demo-data-seed-")))
+  return Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "example-seed-")))
 }
 
 function createBufferedWriter() {

@@ -151,11 +151,11 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     Command.withSubcommands([mcpPostgres])
   )
 
-  const demoDataRun = Command.make(
+  const exampleRun = Command.make(
     "run",
     {
       scenario: Argument.string("scenario").pipe(
-        Argument.withDescription("Demo scenario to create")
+        Argument.withDescription("Example scenario to create")
       ),
       runKey: Argument.string("run-key").pipe(
         Argument.withDescription("Stable local run key used as the manifest id")
@@ -163,13 +163,13 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     },
     (config) =>
       toHandler(
-        runDemoDataSeedCliEffect(options, {
+        runExampleSeedCliEffect(options, {
           runKey: config.runKey,
           scenarioName: config.scenario,
         })
       )
   ).pipe(
-    Command.withDescription("Run a local/development demo-data scenario by run key"),
+    Command.withDescription("Run a local/development example scenario by run key"),
     Command.withExamples([
       {
         command: "pnpm harness demo-data run artifact-workflow local-demo",
@@ -178,16 +178,16 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     ])
   )
 
-  const demoDataCleanup = Command.make(
+  const exampleCleanup = Command.make(
     "cleanup",
     {
       runKey: Argument.string("run-key").pipe(
         Argument.withDescription("Stable local run key or manifest id to clean up")
       ),
     },
-    (config) => toHandler(cleanupDemoDataSeedCliEffect(options, config.runKey))
+    (config) => toHandler(cleanupExampleSeedCliEffect(options, config.runKey))
   ).pipe(
-    Command.withDescription("Clean up a local/development demo-data run manifest"),
+    Command.withDescription("Clean up a local/development example run manifest"),
     Command.withExamples([
       {
         command: "pnpm harness demo-data cleanup local-demo",
@@ -196,10 +196,10 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     ])
   )
 
-  const demoData = Command.make("demo-data").pipe(
+  const example = Command.make("demo-data").pipe(
     Command.withAlias("seed"),
-    Command.withDescription("Run local/development demo-data seed scenarios"),
-    Command.withSubcommands([demoDataRun, demoDataCleanup])
+    Command.withDescription("Run local/development example seed scenarios"),
+    Command.withSubcommands([exampleRun, exampleCleanup])
   )
 
   const exec = Command.make(
@@ -223,7 +223,7 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
 
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
-    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, demoData, exec]),
+    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, example, exec]),
     Command.withExamples([
       {
         command: "pnpm harness setup",
@@ -426,7 +426,7 @@ const runMcpPostgresEffect = Effect.fn("harness.cli.mcp.postgres")(function* (
   return ok(processResult.exitCode)
 })
 
-const runDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.run")(function* (
+const runExampleSeedCliEffect = Effect.fn("harness.cli.examples.run")(function* (
   options: HarnessCliOptions,
   input: {
     readonly runKey: string
@@ -437,7 +437,7 @@ const runDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.run")(function*
     options,
   })
 
-  const output = yield* runDemoDataSeedPackageCommandEffect({
+  const output = yield* runExampleSeedPackageCommandEffect({
     args: ["run", input.scenarioName, input.runKey, "--state-dir", context.paths.stateDir],
     cwd: context.repoRoot,
     env: options.env,
@@ -448,7 +448,7 @@ const runDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.run")(function*
   return ok()
 })
 
-const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(function* (
+const cleanupExampleSeedCliEffect = Effect.fn("harness.cli.examples.cleanup")(function* (
   options: HarnessCliOptions,
   runKey: string
 ) {
@@ -456,7 +456,7 @@ const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(f
     options,
   })
 
-  const output = yield* runDemoDataSeedPackageCommandEffect({
+  const output = yield* runExampleSeedPackageCommandEffect({
     args: ["cleanup", runKey, "--state-dir", context.paths.stateDir],
     cwd: context.repoRoot,
     env: options.env,
@@ -467,7 +467,7 @@ const cleanupDemoDataSeedCliEffect = Effect.fn("harness.cli.demoData.cleanup")(f
   return ok()
 })
 
-const runDemoDataSeedPackageCommandEffect = Effect.fn("harness.cli.demoData.package")(
+const runExampleSeedPackageCommandEffect = Effect.fn("harness.cli.examples.package")(
   function* (input: {
     readonly args: readonly string[]
     readonly cwd: string

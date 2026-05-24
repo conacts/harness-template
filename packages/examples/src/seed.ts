@@ -5,64 +5,68 @@ import { Effect } from "effect"
 import { z } from "zod"
 
 import {
-  DemoDataInputError,
-  DemoDataManifestError,
-  DemoDataScenarioNotFoundError,
-  DemoDataSeedEnvironmentError,
-  DemoDataSeedFileError,
+  ExampleInputError,
+  ExampleManifestError,
+  ExampleScenarioNotFoundError,
+  ExampleSeedEnvironmentError,
+  ExampleSeedFileError,
 } from "./errors.js"
 import {
-  createArtifactWorkflowDemoScenarioEffect,
-  type ArtifactWorkflowDemoScenario,
-  type ArtifactWorkflowDemoScenarioError,
+  createArtifactWorkflowExampleScenarioEffect,
+  type ArtifactWorkflowExampleScenario,
+  type ArtifactWorkflowExampleScenarioError,
 } from "./scenarios/index.js"
-import type { DemoScenarioManifest } from "./manifests/index.js"
-import { demoScenarioNames, isDemoScenarioName, type DemoScenarioName } from "./demo-data.js"
+import type { ExampleScenarioManifest } from "./manifests/index.js"
+import {
+  exampleScenarioNames,
+  isExampleScenarioName,
+  type ExampleScenarioName,
+} from "./examples.js"
 
-export type RunDemoDataSeedOptions = {
+export type RunExampleSeedOptions = {
   readonly env: NodeJS.ProcessEnv
   readonly runKey: string
   readonly scenarioName: string
   readonly stateDir: string
 }
 
-export type CleanupDemoDataSeedOptions = {
+export type CleanupExampleSeedOptions = {
   readonly env: NodeJS.ProcessEnv
   readonly runKey: string
   readonly stateDir: string
 }
 
-export type DemoDataSeedRunResult = {
-  readonly manifest: SerializableDemoScenarioManifest
+export type ExampleSeedRunResult = {
+  readonly manifest: SerializableExampleScenarioManifest
   readonly manifestPath: string
   readonly runKey: string
-  readonly scenarioName: DemoScenarioName
+  readonly scenarioName: ExampleScenarioName
   readonly status: "created" | "existing"
 }
 
-export type DemoDataSeedCleanupResult = {
-  readonly cleanupHints: readonly SerializableDemoScenarioCleanupHint[]
+export type ExampleSeedCleanupResult = {
+  readonly cleanupHints: readonly SerializableExampleScenarioCleanupHint[]
   readonly manifestPath: string
   readonly runKey: string
   readonly status: "cleaned" | "missing"
 }
 
-export type DemoDataSeedError =
-  | ArtifactWorkflowDemoScenarioError
-  | DemoDataInputError
-  | DemoDataManifestError
-  | DemoDataScenarioNotFoundError
-  | DemoDataSeedEnvironmentError
-  | DemoDataSeedFileError
+export type ExampleSeedError =
+  | ArtifactWorkflowExampleScenarioError
+  | ExampleInputError
+  | ExampleManifestError
+  | ExampleScenarioNotFoundError
+  | ExampleSeedEnvironmentError
+  | ExampleSeedFileError
 
-type DemoDataSeedRunFile = z.infer<typeof demoDataSeedRunFileSchema>
-type SerializableDemoScenarioManifest = z.infer<typeof demoScenarioManifestSchema>
-type SerializableDemoScenarioCleanupHint = z.infer<typeof demoScenarioCleanupHintSchema>
+type ExampleSeedRunFile = z.infer<typeof exampleSeedRunFileSchema>
+type SerializableExampleScenarioManifest = z.infer<typeof exampleScenarioManifestSchema>
+type SerializableExampleScenarioCleanupHint = z.infer<typeof exampleScenarioCleanupHintSchema>
 
-const demoDataRunKeyPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/
-const demoDataSeedDirectoryName = "demo-data"
+const exampleRunKeyPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/
+const exampleSeedDirectoryName = "examples"
 
-const demoScenarioCleanupHintSchema = z.object({
+const exampleScenarioCleanupHintSchema = z.object({
   operation: z.enum(["archive", "delete", "manual", "reset"]),
   order: z.number().int().nonnegative(),
   reason: z.string().nullable().optional(),
@@ -70,60 +74,60 @@ const demoScenarioCleanupHintSchema = z.object({
   resourceType: z.string().min(1),
 })
 
-const demoScenarioResourceReferenceSchema = z.object({
+const exampleScenarioResourceReferenceSchema = z.object({
   label: z.string().nullable().optional(),
   resourceId: z.string().min(1),
   resourceType: z.string().min(1),
 })
 
-const demoScenarioManifestSchema = z.object({
+const exampleScenarioManifestSchema = z.object({
   agentRunIds: z.array(z.string()),
   chatIds: z.array(z.string()),
-  cleanupHints: z.array(demoScenarioCleanupHintSchema),
+  cleanupHints: z.array(exampleScenarioCleanupHintSchema),
   createdAt: z.iso.datetime(),
   documentIds: z.array(z.string()),
   evidenceClaimIds: z.array(z.string()),
   exportArtifactIds: z.array(z.string()),
   id: z.string().min(1),
   metadataJson: z.record(z.string(), z.unknown()),
-  name: z.enum(demoScenarioNames),
+  name: z.enum(exampleScenarioNames),
   organizationId: z.string().min(1),
-  resources: z.array(demoScenarioResourceReferenceSchema),
+  resources: z.array(exampleScenarioResourceReferenceSchema),
   storageObjectIds: z.array(z.string()),
   userIds: z.array(z.string()),
   workspaceId: z.string().min(1),
 })
 
-const demoDataSeedRunFileSchema = z.object({
+const exampleSeedRunFileSchema = z.object({
   createdAt: z.iso.datetime(),
-  manifest: demoScenarioManifestSchema,
+  manifest: exampleScenarioManifestSchema,
   runKey: z.string().min(1),
-  scenarioName: z.enum(demoScenarioNames),
+  scenarioName: z.enum(exampleScenarioNames),
 })
 
-export function runDemoDataSeedEffect(
-  options: RunDemoDataSeedOptions
-): Effect.Effect<DemoDataSeedRunResult, DemoDataSeedError> {
-  return runDemoDataSeedUnsafeEffect(options)
+export function runExampleSeedEffect(
+  options: RunExampleSeedOptions
+): Effect.Effect<ExampleSeedRunResult, ExampleSeedError> {
+  return runExampleSeedUnsafeEffect(options)
 }
 
-export function cleanupDemoDataSeedEffect(
-  options: CleanupDemoDataSeedOptions
-): Effect.Effect<DemoDataSeedCleanupResult, DemoDataSeedError> {
-  return cleanupDemoDataSeedUnsafeEffect(options)
+export function cleanupExampleSeedEffect(
+  options: CleanupExampleSeedOptions
+): Effect.Effect<ExampleSeedCleanupResult, ExampleSeedError> {
+  return cleanupExampleSeedUnsafeEffect(options)
 }
 
-const runDemoDataSeedUnsafeEffect = Effect.fn("demoData.seed.run")(function* (
-  options: RunDemoDataSeedOptions
+const runExampleSeedUnsafeEffect = Effect.fn("examples.seed.run")(function* (
+  options: RunExampleSeedOptions
 ) {
-  yield* assertDemoDataSeedAllowedEffect(options.env)
-  const runKey = yield* normalizeDemoDataRunKeyEffect(options.runKey)
-  const scenarioName = yield* normalizeDemoScenarioNameEffect(options.scenarioName)
-  const manifestPath = getDemoDataSeedManifestPath(options.stateDir, runKey)
+  yield* assertExampleSeedAllowedEffect(options.env)
+  const runKey = yield* normalizeExampleRunKeyEffect(options.runKey)
+  const scenarioName = yield* normalizeExampleScenarioNameEffect(options.scenarioName)
+  const manifestPath = getExampleSeedManifestPath(options.stateDir, runKey)
   const existingManifest = yield* fileExistsEffect(manifestPath)
 
   if (existingManifest) {
-    const runFile = yield* readDemoDataSeedRunFileEffect(manifestPath)
+    const runFile = yield* readExampleSeedRunFileEffect(manifestPath)
     yield* assertExistingSeedScenarioMatchesEffect({
       requestedScenarioName: scenarioName,
       runFile,
@@ -136,21 +140,21 @@ const runDemoDataSeedUnsafeEffect = Effect.fn("demoData.seed.run")(function* (
       runKey,
       scenarioName: runFile.scenarioName,
       status: "existing",
-    } satisfies DemoDataSeedRunResult
+    } satisfies ExampleSeedRunResult
   }
 
-  const scenario = yield* runDemoScenarioEffect(scenarioName, runKey)
-  const runFile = createDemoDataSeedRunFile({
+  const scenario = yield* runExampleScenarioEffect(scenarioName, runKey)
+  const runFile = createExampleSeedRunFile({
     manifest: scenario.manifest,
     runKey,
     scenarioName,
   })
 
-  yield* makeDirectoryEffect(path.dirname(manifestPath), "Creating demo data seed directory")
+  yield* makeDirectoryEffect(path.dirname(manifestPath), "Creating example seed directory")
   yield* writeTextEffect(
     manifestPath,
     `${JSON.stringify(runFile, null, 2)}\n`,
-    "Writing demo data seed manifest"
+    "Writing example seed manifest"
   )
 
   return {
@@ -159,15 +163,15 @@ const runDemoDataSeedUnsafeEffect = Effect.fn("demoData.seed.run")(function* (
     runKey,
     scenarioName,
     status: "created",
-  } satisfies DemoDataSeedRunResult
+  } satisfies ExampleSeedRunResult
 })
 
-const cleanupDemoDataSeedUnsafeEffect = Effect.fn("demoData.seed.cleanup")(function* (
-  options: CleanupDemoDataSeedOptions
+const cleanupExampleSeedUnsafeEffect = Effect.fn("examples.seed.cleanup")(function* (
+  options: CleanupExampleSeedOptions
 ) {
-  yield* assertDemoDataSeedAllowedEffect(options.env)
-  const runKey = yield* normalizeDemoDataRunKeyEffect(options.runKey)
-  const manifestPath = getDemoDataSeedManifestPath(options.stateDir, runKey)
+  yield* assertExampleSeedAllowedEffect(options.env)
+  const runKey = yield* normalizeExampleRunKeyEffect(options.runKey)
+  const manifestPath = getExampleSeedManifestPath(options.stateDir, runKey)
   const manifestExists = yield* fileExistsEffect(manifestPath)
 
   if (!manifestExists) {
@@ -176,27 +180,27 @@ const cleanupDemoDataSeedUnsafeEffect = Effect.fn("demoData.seed.cleanup")(funct
       manifestPath,
       runKey,
       status: "missing",
-    } satisfies DemoDataSeedCleanupResult
+    } satisfies ExampleSeedCleanupResult
   }
 
-  const runFile = yield* readDemoDataSeedRunFileEffect(manifestPath)
+  const runFile = yield* readExampleSeedRunFileEffect(manifestPath)
 
-  yield* removeFileEffect(manifestPath, "Removing demo data seed manifest")
+  yield* removeFileEffect(manifestPath, "Removing example seed manifest")
 
   return {
     cleanupHints: runFile.manifest.cleanupHints,
     manifestPath,
     runKey,
     status: "cleaned",
-  } satisfies DemoDataSeedCleanupResult
+  } satisfies ExampleSeedCleanupResult
 })
 
-function assertDemoDataSeedAllowedEffect(
+function assertExampleSeedAllowedEffect(
   env: NodeJS.ProcessEnv
-): Effect.Effect<void, DemoDataSeedEnvironmentError> {
+): Effect.Effect<void, ExampleSeedEnvironmentError> {
   if (env.NODE_ENV === "production" || env.VERCEL_ENV === "production" || isVercelRuntime(env)) {
     return Effect.fail(
-      new DemoDataSeedEnvironmentError({
+      new ExampleSeedEnvironmentError({
         reason:
           "refusing to run when NODE_ENV=production or Vercel deployment variables are present",
       })
@@ -206,15 +210,15 @@ function assertDemoDataSeedAllowedEffect(
   return Effect.void
 }
 
-function normalizeDemoDataRunKeyEffect(runKey: string): Effect.Effect<string, DemoDataInputError> {
+function normalizeExampleRunKeyEffect(runKey: string): Effect.Effect<string, ExampleInputError> {
   const trimmed = runKey.trim()
 
-  if (demoDataRunKeyPattern.test(trimmed)) {
+  if (exampleRunKeyPattern.test(trimmed)) {
     return Effect.succeed(trimmed)
   }
 
   return Effect.fail(
-    new DemoDataInputError({
+    new ExampleInputError({
       field: "runKey",
       message:
         "Run key must use 1-80 characters from letters, numbers, dot, underscore, or hyphen and must start with a letter or number.",
@@ -222,71 +226,71 @@ function normalizeDemoDataRunKeyEffect(runKey: string): Effect.Effect<string, De
   )
 }
 
-function normalizeDemoScenarioNameEffect(
+function normalizeExampleScenarioNameEffect(
   scenarioName: string
-): Effect.Effect<DemoScenarioName, DemoDataScenarioNotFoundError> {
-  if (isDemoScenarioName(scenarioName)) {
+): Effect.Effect<ExampleScenarioName, ExampleScenarioNotFoundError> {
+  if (isExampleScenarioName(scenarioName)) {
     return Effect.succeed(scenarioName)
   }
 
-  return Effect.fail(new DemoDataScenarioNotFoundError({ scenarioName }))
+  return Effect.fail(new ExampleScenarioNotFoundError({ scenarioName }))
 }
 
 function assertExistingSeedScenarioMatchesEffect(input: {
-  readonly requestedScenarioName: DemoScenarioName
-  readonly runFile: DemoDataSeedRunFile
+  readonly requestedScenarioName: ExampleScenarioName
+  readonly runFile: ExampleSeedRunFile
   readonly runKey: string
-}): Effect.Effect<void, DemoDataInputError> {
+}): Effect.Effect<void, ExampleInputError> {
   if (input.runFile.scenarioName === input.requestedScenarioName) {
     return Effect.void
   }
 
   return Effect.fail(
-    new DemoDataInputError({
+    new ExampleInputError({
       field: "scenarioName",
       message: `Run key ${input.runKey} already belongs to scenario ${input.runFile.scenarioName}.`,
     })
   )
 }
 
-function runDemoScenarioEffect(
-  scenarioName: DemoScenarioName,
+function runExampleScenarioEffect(
+  scenarioName: ExampleScenarioName,
   runKey: string
 ): Effect.Effect<
-  ArtifactWorkflowDemoScenario,
-  ArtifactWorkflowDemoScenarioError | DemoDataScenarioNotFoundError
+  ArtifactWorkflowExampleScenario,
+  ArtifactWorkflowExampleScenarioError | ExampleScenarioNotFoundError
 > {
   switch (scenarioName) {
     case "artifact-workflow":
-      return createArtifactWorkflowDemoScenarioEffect({
+      return createArtifactWorkflowExampleScenarioEffect({
         manifestId: runKey,
       })
     case "ai-assistant-workspace":
     case "billing-pilot":
-      return Effect.fail(new DemoDataScenarioNotFoundError({ scenarioName }))
+      return Effect.fail(new ExampleScenarioNotFoundError({ scenarioName }))
   }
 }
 
-function getDemoDataSeedManifestPath(stateDir: string, runKey: string): string {
-  return path.join(stateDir, "local", demoDataSeedDirectoryName, `${runKey}.json`)
+function getExampleSeedManifestPath(stateDir: string, runKey: string): string {
+  return path.join(stateDir, "local", exampleSeedDirectoryName, `${runKey}.json`)
 }
 
-function createDemoDataSeedRunFile(input: {
-  readonly manifest: DemoScenarioManifest
+function createExampleSeedRunFile(input: {
+  readonly manifest: ExampleScenarioManifest
   readonly runKey: string
-  readonly scenarioName: DemoScenarioName
-}): DemoDataSeedRunFile {
+  readonly scenarioName: ExampleScenarioName
+}): ExampleSeedRunFile {
   return {
     createdAt: new Date().toISOString(),
-    manifest: serializeDemoScenarioManifest(input.manifest),
+    manifest: serializeExampleScenarioManifest(input.manifest),
     runKey: input.runKey,
     scenarioName: input.scenarioName,
   }
 }
 
-function serializeDemoScenarioManifest(
-  manifest: DemoScenarioManifest
-): SerializableDemoScenarioManifest {
+function serializeExampleScenarioManifest(
+  manifest: ExampleScenarioManifest
+): SerializableExampleScenarioManifest {
   return {
     ...manifest,
     agentRunIds: [...manifest.agentRunIds],
@@ -302,27 +306,27 @@ function serializeDemoScenarioManifest(
   }
 }
 
-function readDemoDataSeedRunFileEffect(
+function readExampleSeedRunFileEffect(
   manifestPath: string
-): Effect.Effect<DemoDataSeedRunFile, DemoDataManifestError | DemoDataSeedFileError> {
+): Effect.Effect<ExampleSeedRunFile, ExampleManifestError | ExampleSeedFileError> {
   return Effect.gen(function* () {
-    const contents = yield* readTextEffect(manifestPath, "Reading demo data seed manifest")
+    const contents = yield* readTextEffect(manifestPath, "Reading example seed manifest")
     const parsed = yield* Effect.try({
       try: () => JSON.parse(contents),
       catch: (cause) =>
-        new DemoDataManifestError({
+        new ExampleManifestError({
           manifestId: null,
           reason: `invalid JSON in ${manifestPath}: ${formatCause(cause)}`,
         }),
     })
-    const decoded = demoDataSeedRunFileSchema.safeParse(parsed)
+    const decoded = exampleSeedRunFileSchema.safeParse(parsed)
 
     if (decoded.success) {
       return decoded.data
     }
 
     return yield* Effect.fail(
-      new DemoDataManifestError({
+      new ExampleManifestError({
         manifestId: null,
         reason: `invalid seed run manifest shape in ${manifestPath}: ${z.prettifyError(
           decoded.error
@@ -339,13 +343,13 @@ function fileExistsEffect(filePath: string): Effect.Effect<boolean> {
 function makeDirectoryEffect(
   directoryPath: string,
   operation: string
-): Effect.Effect<void, DemoDataSeedFileError> {
+): Effect.Effect<void, ExampleSeedFileError> {
   return Effect.try({
     try: () => {
       fs.mkdirSync(directoryPath, { recursive: true })
     },
     catch: (cause) =>
-      new DemoDataSeedFileError({
+      new ExampleSeedFileError({
         cause,
         filePath: directoryPath,
         operation,
@@ -356,11 +360,11 @@ function makeDirectoryEffect(
 function readTextEffect(
   filePath: string,
   operation: string
-): Effect.Effect<string, DemoDataSeedFileError> {
+): Effect.Effect<string, ExampleSeedFileError> {
   return Effect.try({
     try: () => fs.readFileSync(filePath, "utf8"),
     catch: (cause) =>
-      new DemoDataSeedFileError({
+      new ExampleSeedFileError({
         cause,
         filePath,
         operation,
@@ -371,13 +375,13 @@ function readTextEffect(
 function removeFileEffect(
   filePath: string,
   operation: string
-): Effect.Effect<void, DemoDataSeedFileError> {
+): Effect.Effect<void, ExampleSeedFileError> {
   return Effect.try({
     try: () => {
       fs.rmSync(filePath, { force: true })
     },
     catch: (cause) =>
-      new DemoDataSeedFileError({
+      new ExampleSeedFileError({
         cause,
         filePath,
         operation,
@@ -389,13 +393,13 @@ function writeTextEffect(
   filePath: string,
   contents: string,
   operation: string
-): Effect.Effect<void, DemoDataSeedFileError> {
+): Effect.Effect<void, ExampleSeedFileError> {
   return Effect.try({
     try: () => {
       fs.writeFileSync(filePath, contents)
     },
     catch: (cause) =>
-      new DemoDataSeedFileError({
+      new ExampleSeedFileError({
         cause,
         filePath,
         operation,
