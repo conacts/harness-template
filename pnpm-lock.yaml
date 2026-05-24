@@ -736,6 +736,27 @@ importers:
 
   packages/demo-data:
     dependencies:
+      '@repo/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@repo/chat':
+        specifier: workspace:*
+        version: link:../chat
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@repo/evidence':
+        specifier: workspace:*
+        version: link:../evidence
+      '@repo/exports':
+        specifier: workspace:*
+        version: link:../exports
+      '@repo/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
       effect:
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69

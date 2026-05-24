@@ -2,16 +2,16 @@
 
 Reusable demo-data scenario contracts for the harness template.
 
-This package owns the typed manifest surface for local/development demo data. It
-does not seed a database yet and does not expose a harness or CLI command in the
-current slice.
+This package owns local/development demo-data scenario composition and typed
+manifest output. It does not seed a database yet and does not expose a harness
+or CLI command in the current slice.
 
 ## Package Status
 
 `incubating`
 
-The package is intentionally a shell until the first artifact-workflow demo
-scenario is implemented.
+The package owns the first in-memory artifact-workflow scenario. Operator
+commands and database seeding are intentionally deferred.
 
 ## Scope
 
@@ -70,10 +70,16 @@ The package currently exports:
 - `DemoScenarioName`;
 - `DemoScenarioManifest`;
 - `createDemoScenarioManifest`;
+- `createArtifactWorkflowDemoScenarioEffect`;
 - typed demo-data errors.
 
-No `src/scenarios/` directory exists yet. Add it only when there is a real
-scenario implementation, not as an empty placeholder.
+`createArtifactWorkflowDemoScenarioEffect` composes public package testing
+surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
+records. It returns the created graph plus a manifest that operator tooling can
+later print or persist.
+
+Do not add additional scenario folders as placeholders. Each scenario file must
+own a real reusable graph.
 
 ## Verification
 

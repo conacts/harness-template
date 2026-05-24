@@ -25,6 +25,13 @@
     }
   },
   "dependencies": {
+    "@repo/agents": "workspace:*",
+    "@repo/chat": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/documents": "workspace:*",
+    "@repo/evidence": "workspace:*",
+    "@repo/exports": "workspace:*",
+    "@repo/workspaces": "workspace:*",
     "effect": "4.0.0-beta.69"
   },
   "devDependencies": {

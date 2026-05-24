@@ -25,7 +25,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
-| `@repo/demo-data` | package shell with manifest types and typed errors | Scenario composition is intentionally deferred until the first real artifact-workflow demo scenario. |
+| `@repo/demo-data` | package shell with manifest types, typed errors, and artifact-workflow scenario | The first scenario composes public package testing surfaces and returns a manifest; harness/CLI seed commands are deferred. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -319,7 +319,8 @@ creating the demo-data package.
 
 1. Harden the testing helper standard in docs and generators.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
-3. Add the first `packages/demo-data` scenario: `artifact-workflow`.
+3. Keep the first `packages/demo-data` scenario small and deterministic:
+   `artifact-workflow`.
 4. Add a harness-local seed command with local/development safeguards.
 5. Add a journey that verifies the seeded scenario is coherent through public
    API reads where practical.

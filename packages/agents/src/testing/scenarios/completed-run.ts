@@ -25,6 +25,9 @@ import { createMemoryAgentsRepository, type MemoryAgentsRepository } from "../re
 import { agentsTestDate } from "../types.js"
 
 export type CreateCompletedAgentRunScenarioOptions = {
+  readonly artifactLabel?: string
+  readonly artifactResourceId?: string
+  readonly artifactStorageObjectId?: string | null
   readonly actorUserId?: string
   readonly organizationId?: string
   readonly toolId?: string
@@ -57,6 +60,9 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
   const actorUserId = options.actorUserId ?? "user_agents_scenario"
   const toolId = options.toolId ?? "test.generate_export"
   const toolName = options.toolName ?? "test_generate_export"
+  const artifactLabel = options.artifactLabel ?? "Evidence Packet"
+  const artifactResourceId = options.artifactResourceId ?? "export_artifact_agents_scenario"
+  const artifactStorageObjectId = options.artifactStorageObjectId ?? "obj_agents_scenario"
   const auditRepository = createMemoryAuditEventRepository()
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_agents_scenario"),
@@ -167,10 +173,10 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
   const artifact = yield* service.recordAgentArtifactEffect(context, {
     agentRunId: started.run.id,
     artifactType: "export",
-    label: "Evidence Packet",
-    resourceId: "export_artifact_agents_scenario",
+    label: artifactLabel,
+    resourceId: artifactResourceId,
     resourceType: "export_artifact",
-    storageObjectId: "obj_agents_scenario",
+    storageObjectId: artifactStorageObjectId,
   })
   const completedRun = yield* service.completeAgentRunEffect(context, {
     agentRunId: started.run.id,
