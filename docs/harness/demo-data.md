@@ -20,11 +20,11 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/documents` | `./testing` with builders, factories, parsers, memory repository | Good package-local model, but no package-local scenarios yet. |
 | `@repo/evidence` | `./testing` with builders, factories, memory repository | Good record helpers, but scenarios still live only in journeys. |
 | `@repo/exports` | `./testing` with builders, factories, fake storage | Good artifact helpers, but no package-local completed-export scenario. |
-| `@repo/chat` | `./testing` with Chat SDK config builders/factories and memory repository | Durable chat record helpers mostly live in `@repo/db/testing`, so chat needs a clearer local testing surface if demo data will compose transcripts. |
-| `@repo/agents` | `./testing` with memory repository | Missing builders/factories for profiles, runs, steps, tool invocations, approvals, and artifacts. |
-| `@repo/workspaces` | `./testing` with actors, records, memory repository | Useful helpers, but not organized as builders/factories. |
-| `@repo/storage` | No public `./testing` export | Storage is central to demo data and should expose deterministic object builders/fakes. |
-| `@repo/payments` | No public `./testing` export | Billing demos need customer/session/subscription helpers if payments appear in demo workspaces. |
+| `@repo/chat` | `./testing` with Chat SDK config helpers, durable chat ledger builders/factories, and memory repository | Chat can now compose transcripts without reaching into DB testing helpers for every durable record shape. |
+| `@repo/agents` | `./testing` with builders, factories, and memory repository | Agent profiles, runs, permission snapshots, steps, tool invocations, approvals, artifacts, and chat link records now have package-local helpers. |
+| `@repo/workspaces` | `./testing` with builders, factories, actors, records, and memory repository | Legacy actor/record exports remain, but the package now follows the builder/factory convention. |
+| `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
+| `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -278,12 +278,14 @@ massive fake customer universe.
 
 Do these before creating the demo-data package.
 
-1. Standardize package-local testing surfaces.
-   - Add `./testing` exports for `@repo/storage` and `@repo/payments`.
-   - Add builders/factories for `@repo/agents`.
-   - Reconcile `@repo/workspaces/testing` with the builder/factory convention.
-   - Decide whether durable chat record helpers belong in `@repo/chat/testing`
-     or remain DB-level only in `@repo/db/testing`.
+1. Keep package-local testing surfaces standardized.
+   - `@repo/storage` and `@repo/payments` now expose `./testing`.
+   - `@repo/agents` now has builders/factories for durable agent ledger
+     records.
+   - `@repo/workspaces/testing` now follows the builder/factory convention while
+     preserving its legacy actor and record exports.
+   - Durable chat record helpers now live in `@repo/chat/testing`; DB insert
+     helpers remain in `@repo/db/testing` for DB-specific setup.
 
 2. Add package-local scenarios where the lifecycle is already stable.
    - `documents`: parsed uploaded text document.
@@ -315,13 +317,11 @@ Do these before creating the demo-data package.
 ## Recommended Implementation Order
 
 1. Harden the testing helper standard in docs and generators.
-2. Add missing testing exports/builders/factories to `storage`, `payments`,
-   `agents`, `workspaces`, and durable chat if needed.
-3. Add package-local scenarios to documents, evidence, exports, agents, and chat.
-4. Add `packages/demo-data` with the `artifact-workflow` scenario and manifest
+2. Add package-local scenarios to documents, evidence, exports, agents, and chat.
+3. Add `packages/demo-data` with the `artifact-workflow` scenario and manifest
    types.
-5. Add a harness-local seed command with local/development safeguards.
-6. Add a journey that verifies the seeded scenario is coherent through public
+4. Add a harness-local seed command with local/development safeguards.
+5. Add a journey that verifies the seeded scenario is coherent through public
    API reads where practical.
 
 ## Strong Opinion

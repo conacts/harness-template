@@ -38,6 +38,14 @@
       },
       "types": "./src/env.ts",
       "default": "./src/env.ts"
+    },
+    "./testing": {
+      "production": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      },
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "dependencies": {
