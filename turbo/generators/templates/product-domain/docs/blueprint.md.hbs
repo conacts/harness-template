@@ -15,6 +15,12 @@ Package status: `app-owned domain`.
 - package-local tests, builders, factories, and fixtures;
 - product-owned tools if needed later.
 
+Product-owned tools are optional invocation adapters for actions. If {{ titleName }}
+needs an agent-callable capability, generate the tool under
+`packages/{{ name }}/src/tools/`, call the package service from the tool, and
+link the owning action in `packages/{{ name }}/src/actions.ts` with a structured
+`tool` surface.
+
 `packages/api/src/modules/{{ name }}` owns the HTTP adapter:
 
 - request parsing;
@@ -24,6 +30,8 @@ Package status: `app-owned domain`.
 - OpenAPI contracts.
 
 `packages/journeys` owns cross-package e2e proof through the running API.
+Agent/tool journeys should prove the same capability through the tool path when
+the action manifest declares a tool surface.
 
 ## First Lifecycle
 
@@ -40,6 +48,23 @@ create {{ name }} record
 Replace this lifecycle with real product behavior once the product shape is
 clear. Keep the same package/API/journey boundaries unless a repo doc explains
 the exception.
+
+## Tool Path
+
+Only add this path when a {{ titleName }} capability should be callable by an
+agent or assistant:
+
+```txt
+product action
+  -> package-local tool in src/tools/
+  -> action manifest tool surface
+  -> tool coverage catalog entry
+  -> agent/tool journey verifies durable state and audit
+```
+
+Do not make tools a shortcut around package services. Tools should adapt the
+owning service to the AI SDK/tool runtime and leave policy, audit, and durable
+state in the package/service layer.
 
 ## Out Of Scope
 

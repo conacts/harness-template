@@ -58,6 +58,9 @@ product-specific behavior unless this package is explicitly the reusable owner.
 - Is this provider plumbing, a durable primitive, a product domain, or a
   transport adapter?
 - Does this package need audit, queues, storage, workflows, documents, or AI?
+- If this package owns product behavior that agents can invoke, should it add
+  product-owned tools under `src/tools/` and link them from an owning action
+  manifest?
 - What is the one product state transition this package makes authoritative?
 - Does that transition need all-or-nothing audit?
 - If yes, add `service/transactions/` beside the service logic that owns that
@@ -121,6 +124,9 @@ wrappers when downstream providers, audit, queues, or repositories fail.
 - Durable packages have repository integration tests once DB persistence lands.
 - API, CLI, workflow, or journey visibility exists when another package needs
   to exercise this behavior.
+- Agent-callable product behavior has a co-located `src/tools/` adapter,
+  structured `tool` surface in the owning action manifest, action coverage
+  catalog metadata when stable, and an agent/tool journey.
 - Audit and queue folders exist only when they contain real behavior.
 - `pnpm workspace:check`, `pnpm architecture:check`, package tests, and package
   typecheck pass.

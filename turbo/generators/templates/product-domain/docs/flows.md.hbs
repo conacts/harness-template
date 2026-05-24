@@ -16,3 +16,18 @@ flowchart TD
 Replace or extend this diagram when {{ titleName }} coordinates real database
 state, provider calls, queues, workflows, tools, or multiple package
 boundaries.
+
+## Optional Agent Tool Flow
+
+```mermaid
+flowchart TD
+  A["Agent run starts with allowed {{ name }} tool id"] --> B["Agent adapter preflights tool policy"]
+  B --> C["Package-local tool validates input"]
+  C --> D["Tool calls packages/{{ name }} service"]
+  D --> E["Service records product state and required audit"]
+  E --> F["Agent ledger records tool result"]
+  F --> G["Journey verifies product state, audit, and agent artifacts"]
+```
+
+Only keep this flow when {{ titleName }} has a real tool-backed capability.
+Delete it or replace it if this domain has no agent-callable surface.

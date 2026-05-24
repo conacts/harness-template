@@ -116,6 +116,22 @@ surface:
 surfaces: [{ id: "documents.version.parse", toolName: "parseDocumentVersion", type: "tool" }]
 ```
 
+Generated product domains include tool-surface checklist comments in
+`src/actions.ts`, but they do not create tools by default. Add tools only when
+the capability should be callable by an agent or assistant:
+
+```sh
+pnpm gen tool --args packageName=documents,toolId=documents.version.parse
+```
+
+After generating a tool:
+
+- keep it under `packages/<owner>/src/tools/`;
+- make it call the owning package service, not API routes or app runtime code;
+- add the structured `tool` surface and `tool` metadata to the owning action;
+- add the concrete descriptor to the action coverage catalog once stable;
+- add an agent/tool journey proving durable state, audit, and ledger behavior.
+
 ## Journeys
 
 A journey is executable proof.

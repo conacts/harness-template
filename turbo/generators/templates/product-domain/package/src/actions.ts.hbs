@@ -2,6 +2,18 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 
 import { {{ camelName }}AuditActions } from "./audit/actions.js"
 
+// Tool surface checklist:
+// 1. Generate product-owned tools with:
+//    pnpm gen tool --args packageName={{ name }},toolId={{ name }}.<capability>
+// 2. Keep tool files in packages/{{ name }}/src/tools/ and call this package's service.
+// 3. Add a structured tool surface plus `tool` metadata to the owning action:
+//    surfaces: [
+//      { operationId: "create{{ pascalName }}Record", type: "api" },
+//      { id: "{{ name }}.record.create", toolName: "{{ idPrefix }}_record_create", type: "tool" },
+//    ],
+//    tool: { id: "{{ name }}.record.create", toolName: "{{ idPrefix }}_record_create" },
+// 4. Add the concrete tool descriptor to the action coverage catalog once stable.
+// 5. Add an agent/tool journey before treating the tool surface as complete.
 export const {{ camelName }}ActionManifest = [
   defineAction({
     auditExpectations: [{ action: {{ camelName }}AuditActions.created, outcomes: ["success"] }],

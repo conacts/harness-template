@@ -35,6 +35,9 @@ opinionated starter slice that teaches the repo standard:
 - product docs belong in `docs/products/<domain>`;
 - audit, tools, queues, and workflows are explicit capability folders, not
   hidden side effects;
+- tools are product-owned adapters: generate them with `pnpm gen tool`, keep
+  them under `packages/<domain>/src/tools/`, and link them from
+  `src/actions.ts` with structured tool surfaces;
 - database work is deliberate and reviewed instead of guessed by a generator.
 - transaction work is explicit: generated docs should ask for the single
   product state transition, whether all-or-nothing audit is required, and where
@@ -225,6 +228,20 @@ This is source-code visibility only. The action manifest should not execute
 business logic, import routes, call repositories, or replace the package
 service.
 
+When a generated domain later exposes a capability as an AI/agent tool, the
+owning action must add a structured tool surface and `tool` metadata:
+
+```ts
+surfaces: [
+  { operationId: "createSec1Record", type: "api" },
+  { id: "sec1.record.create", toolName: "sec1_record_create", type: "tool" },
+],
+tool: { id: "sec1.record.create", toolName: "sec1_record_create" },
+```
+
+The tool surface is not complete until the concrete tool descriptor is included
+in the action coverage catalog and a journey proves the agent/tool path.
+
 ### Audit
 
 Product domains should get package-local audit scaffolding by default:
@@ -257,6 +274,22 @@ packages/<domain>/src/tools/example.unit.test.ts
 The tool should import the `@repo/tools` primitive and remain co-located with
 the product package. It should not be registered globally or wired into agents
 automatically.
+
+Current generator behavior is intentionally rails-first: `pnpm gen
+product-domain` documents the tool path, while `pnpm gen tool` creates the
+actual product-owned tool file when the capability is known. After running the
+tool generator:
+
+- keep the tool under `packages/<domain>/src/tools/`;
+- call the owning package service from the tool;
+- do not import API routes, app runtime, or private repositories from other
+  packages;
+- update `packages/<domain>/src/actions.ts` with the structured `tool` surface
+  and `tool` metadata;
+- add concrete tool descriptor metadata to the action coverage catalog once
+  stable;
+- add an agent/tool journey proving the tool invocation creates the expected
+  durable state and audit events.
 
 ### Queues
 

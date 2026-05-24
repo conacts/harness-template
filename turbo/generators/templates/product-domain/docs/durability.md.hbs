@@ -23,6 +23,12 @@ package.
 - Keep framework and route imports out of `packages/{{ name }}`.
 - Keep DB client imports out of service code; only repository adapters should
   know Drizzle once durability lands.
+- Keep product tools in `packages/{{ name }}/src/tools/` only when this package
+  owns the underlying action.
+- Keep tools calling package services, not API routes, app runtime code, or
+  private repositories from other packages.
+- Keep action tool surfaces in `packages/{{ name }}/src/actions.ts` aligned with
+  concrete tool descriptors and action coverage catalog metadata.
 - Keep raw environment reads out of this package unless they live in a
   package-owned `env.ts`.
 - Keep audit and queue folders only while they contain real package behavior.
@@ -107,6 +113,9 @@ The integration test should prove:
 - Use direct DB queries only for side effects that have no API visibility yet.
 - Verify the audit event emitted by the package service.
 - Verify at least one durable row written by the package repository.
+- If the action manifest declares a tool surface, add an agent/tool journey that
+  preflights the tool invocation, executes the package-local tool, records the
+  agent/tool result, and verifies product state plus audit.
 
 ## Required Checks
 

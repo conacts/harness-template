@@ -15,6 +15,10 @@ this package.
 - Which behavior belongs in this package versus the API adapter?
 - Does this domain need audit, queues, storage, workflows, documents, AI, tools,
   evidence, or exports?
+- Which product capabilities should be callable by agents as tools?
+- If a capability has a tool, is the tool co-located in `src/tools/`, linked
+  from `src/actions.ts`, covered by `pnpm actions:check`, and proven by a
+  journey?
 - What is the one product state transition this domain makes authoritative?
 - Does that transition need all-or-nothing audit?
 - If yes, add `service/transactions/` beside the service logic that owns that
@@ -64,6 +68,40 @@ create {{ name }} record
 
 Replace this starter lifecycle with the domain's real first lifecycle before
 expanding the public interface.
+
+## Tool Surface Checklist
+
+Use tools only for product capabilities that agents or AI assistants should be
+allowed to invoke. A tool is not the capability itself; it is one invocation
+surface for an action declared in `src/actions.ts`.
+
+When {{ titleName }} needs a tool:
+
+1. Generate the tool in this package:
+
+   ```sh
+   pnpm gen tool --args packageName={{ name }},toolId={{ name }}.<capability>
+   ```
+
+2. Keep the generated tool under `packages/{{ name }}/src/tools/`.
+3. Make the tool call this package's service, not API routes or app runtime
+   code.
+4. Add a structured tool surface and `tool` metadata to the owning action in
+   `src/actions.ts`.
+5. Add the stable tool descriptor to the action coverage catalog once the tool
+   contract is stable.
+6. Add an agent/tool journey proving the tool can invoke the capability and
+   verify durable state plus audit.
+
+Example action surface:
+
+```ts
+surfaces: [
+  { operationId: "create{{ pascalName }}Record", type: "api" },
+  { id: "{{ name }}.record.create", toolName: "{{ idPrefix }}_record_create", type: "tool" },
+],
+tool: { id: "{{ name }}.record.create", toolName: "{{ idPrefix }}_record_create" },
+```
 
 ## Testing Rails
 

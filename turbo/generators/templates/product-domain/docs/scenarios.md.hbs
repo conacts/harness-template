@@ -11,6 +11,13 @@ Keep this list aligned with `packages/{{ name }}/src/actions.ts`. Product
 journeys should prove at least the mutation path before this domain is treated
 as more than generated rails.
 
+When an action is exposed as an agent-callable tool, add:
+
+- the generated tool id and AI SDK tool name;
+- the structured `tool` surface in `packages/{{ name }}/src/actions.ts`;
+- the coverage catalog entry once the tool descriptor is stable;
+- the journey id that proves the tool path.
+
 ## Starter E2E
 
 The generated starter journey proves the minimal product-domain path:
@@ -24,6 +31,22 @@ create organization admin + workspace fixture
 
 This journey is intentionally small. Expand it only when the domain owns real
 user-visible lifecycle behavior.
+
+## Future Agent/Tool Journey
+
+Add a tool journey only when a product capability needs agent execution:
+
+```txt
+create organization admin + workspace fixture
+  -> start agent run with allowed tool id
+  -> record/preflight tool invocation
+  -> execute package-local tool
+  -> record tool result + agent artifact if produced
+  -> verify product state, audit events, and action coverage
+```
+
+The tool journey should not replace API or package tests. It proves the
+agent/tool invocation surface for a capability already owned by this package.
 
 ## Future Scenario Notes
 
