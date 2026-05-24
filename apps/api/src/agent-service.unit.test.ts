@@ -4,6 +4,8 @@ describe("API agent service", () => {
   afterEach(() => {
     vi.doUnmock("@repo/agents")
     vi.doUnmock("@repo/api")
+    vi.doUnmock("@repo/exports")
+    vi.doUnmock("@repo/tools")
     vi.doUnmock("@repo/tools/testing")
     vi.resetModules()
   })
@@ -44,9 +46,10 @@ describe("API agent service", () => {
     ).toBe(false)
   })
 
-  it("keeps the harness dev tool registry lazy when disabled", async () => {
+  it("keeps the harness dev tool registry lazy while registering product tools", async () => {
     vi.resetModules()
     const modules = mockAgentServiceModules()
+    const tools = mockProductToolModules()
 
     vi.doMock("@repo/tools/testing", () => {
       throw new Error("Harness dev tools should not load when disabled.")
@@ -55,24 +58,33 @@ describe("API agent service", () => {
     const agentService = await import("./agent-service.js")
 
     await expect(agentService.createApiAgentsService()).resolves.toBeDefined()
-    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools: undefined })
+    expect(tools.createToolsService).toHaveBeenCalledWith({
+      packageName: "apps/api",
+      tools: [tools.exportTool],
+    })
+    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools: tools.toolsService })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
   })
 
   it("creates an agents API service with the harness dev tool registry enabled", async () => {
     const modules = mockAgentServiceModules()
-    const tools = { kind: "harness-dev-tools" }
-    const createHarnessDevToolsService = vi.fn<() => typeof tools>(() => tools)
+    const tools = mockProductToolModules()
+    const harnessTool = { kind: "harness-dev-tool" }
+    const createHarnessDevTools = vi.fn<() => readonly unknown[]>(() => [harnessTool])
 
     vi.doMock("@repo/tools/testing", () => ({
-      createHarnessDevToolsService,
+      createHarnessDevTools,
     }))
 
     const { createApiAgentsService } = await import("./agent-service.js")
 
     await expect(createApiAgentsService({ includeHarnessDevTools: true })).resolves.toBeDefined()
-    expect(createHarnessDevToolsService).toHaveBeenCalledTimes(1)
-    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools })
+    expect(createHarnessDevTools).toHaveBeenCalledTimes(1)
+    expect(tools.createToolsService).toHaveBeenCalledWith({
+      packageName: "apps/api",
+      tools: [tools.exportTool, harnessTool],
+    })
+    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools: tools.toolsService })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
   })
 })
@@ -115,5 +127,32 @@ function mockAgentServiceModules() {
   return {
     createAgentsApiService,
     createAgentsService,
+  }
+}
+
+function mockProductToolModules() {
+  const exportService = { kind: "exports-service" }
+  const exportTool = { kind: "exports-tool" }
+  const toolsService = { kind: "tools-service" }
+  const createExportsService = vi.fn<() => typeof exportService>(() => exportService)
+  const createRegisteredMarkdownExportTool = vi.fn<
+    (service: typeof exportService) => typeof exportTool
+  >(() => exportTool)
+  const createToolsService = vi.fn<(input: unknown) => typeof toolsService>(() => toolsService)
+
+  vi.doMock("@repo/exports", () => ({
+    createExportsService,
+    createRegisteredMarkdownExportTool,
+  }))
+  vi.doMock("@repo/tools", () => ({
+    createToolsService,
+  }))
+
+  return {
+    createExportsService,
+    createRegisteredMarkdownExportTool,
+    createToolsService,
+    exportTool,
+    toolsService,
   }
 }

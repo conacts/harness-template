@@ -62,6 +62,9 @@ importers:
       '@repo/deployment':
         specifier: workspace:*
         version: link:../../packages/deployment
+      '@repo/exports':
+        specifier: workspace:*
+        version: link:../../packages/exports
       '@repo/feature-flags':
         specifier: workspace:*
         version: link:../../packages/feature-flags
@@ -1028,12 +1031,18 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/exports':
+        specifier: workspace:*
+        version: link:../exports
       '@repo/harness':
         specifier: workspace:*
         version: link:../harness
       '@repo/storage':
         specifier: workspace:*
         version: link:../storage
+      '@repo/tools':
+        specifier: workspace:*
+        version: link:../tools
       '@t3-oss/env-core':
         specifier: ^0.13.11
         version: 0.13.11(typescript@5.9.3)(zod@4.4.3)

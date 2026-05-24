@@ -33,6 +33,7 @@ export type StartAgentRunRequest = OperationRequestBody<"startAgentRun">
 export type ListAgentRunsQuery = OperationQuery<"listAgentRuns">
 export type RecordAgentStepRequest = OperationRequestBody<"recordAgentStep">
 export type RecordAgentToolInvocationRequest = OperationRequestBody<"recordAgentToolInvocation">
+export type RecordAgentArtifactRequest = OperationRequestBody<"recordAgentArtifact">
 export type RequestAgentApprovalRequest = OperationRequestBody<"requestAgentApproval">
 export type ResolveAgentApprovalRequest = OperationRequestBody<"resolveAgentApproval">
 export type FailAgentRunRequest = OperationRequestBody<"failAgentRun">
@@ -441,6 +442,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/steps`,
+      })
+    },
+    recordAgentArtifact(
+      params: OperationPathParams<"recordAgentArtifact">,
+      body: RecordAgentArtifactRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/agents/runs/${encodeURIComponent(params.agentRunId)}/artifacts`,
       })
     },
     recordAgentToolInvocation(

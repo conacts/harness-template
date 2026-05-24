@@ -10,7 +10,10 @@ export const exportActionManifest = [
       { action: exportAuditActions.completed, outcomes: ["success"] },
     ],
     id: "exports.create",
-    journeyRequirements: [{ journeyId: "exports.markdown", mode: "api-live" }],
+    journeyRequirements: [
+      { journeyId: "exports.markdown", mode: "api-live" },
+      { journeyId: "exports.agent-tool", mode: "api-live" },
+    ],
     kind: "mutation",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],

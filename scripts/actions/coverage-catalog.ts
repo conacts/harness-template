@@ -14,6 +14,7 @@ const repositoryCliCommands = [
 ] as const
 
 const repositoryJourneyIds = [
+  "exports.agent-tool",
   "documents.uploaded-text",
   "exports.markdown",
   // Generator insertion point: action journey ids.

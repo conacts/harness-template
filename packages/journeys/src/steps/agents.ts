@@ -4,6 +4,7 @@ import type {
   FailAgentRunRequest,
   JourneyApiClient,
   ListAgentRunsQuery,
+  RecordAgentArtifactRequest,
   RecordAgentStepRequest,
   RecordAgentToolInvocationRequest,
   RequestAgentApprovalRequest,
@@ -50,6 +51,7 @@ export type AgentRunStepJourneyStep = {
   readonly id: string
   readonly kind: string
   readonly status: string
+  readonly toolInvocationId: string | null
 }
 
 export type AgentToolInvocationJourneyStep = {
@@ -57,6 +59,15 @@ export type AgentToolInvocationJourneyStep = {
   readonly id: string
   readonly status: string
   readonly toolId: string
+}
+
+export type AgentArtifactJourneyStep = {
+  readonly agentRunId: string
+  readonly artifactType: string
+  readonly id: string
+  readonly resourceId: string
+  readonly resourceType: string
+  readonly storageObjectId: string | null
 }
 
 export type AgentApprovalJourneyStep = {
@@ -120,6 +131,15 @@ export async function recordAgentToolInvocationStep(
   )
 
   return Effect.runPromise(parseAgentToolInvocationEffect(invocation))
+}
+
+export async function recordAgentArtifactStep(
+  api: JourneyApiClient,
+  input: { readonly agentRunId: string; readonly values: RecordAgentArtifactRequest }
+): Promise<AgentArtifactJourneyStep> {
+  const artifact = await api.recordAgentArtifact({ agentRunId: input.agentRunId }, input.values)
+
+  return Effect.runPromise(parseAgentArtifactEffect(artifact))
 }
 
 export async function requestAgentApprovalStep(
@@ -237,6 +257,11 @@ function parseAgentRunStepEffect(
       id: yield* readStringFieldEffect(step, "id", "agentRunStep"),
       kind: yield* readStringFieldEffect(step, "kind", "agentRunStep"),
       status: yield* readStringFieldEffect(step, "status", "agentRunStep"),
+      toolInvocationId: yield* readNullableStringFieldEffect(
+        step,
+        "toolInvocationId",
+        "agentRunStep"
+      ),
     }
   })
 }
@@ -252,6 +277,27 @@ function parseAgentToolInvocationEffect(
       id: yield* readStringFieldEffect(invocation, "id", "agentToolInvocation"),
       status: yield* readStringFieldEffect(invocation, "status", "agentToolInvocation"),
       toolId: yield* readStringFieldEffect(invocation, "toolId", "agentToolInvocation"),
+    }
+  })
+}
+
+function parseAgentArtifactEffect(
+  value: unknown
+): Effect.Effect<AgentArtifactJourneyStep, JourneyDecodeError> {
+  return Effect.gen(function* () {
+    const artifact = yield* decodeRecordEffect(value, "recordAgentArtifact response")
+
+    return {
+      agentRunId: yield* readStringFieldEffect(artifact, "agentRunId", "agentArtifact"),
+      artifactType: yield* readStringFieldEffect(artifact, "artifactType", "agentArtifact"),
+      id: yield* readStringFieldEffect(artifact, "id", "agentArtifact"),
+      resourceId: yield* readStringFieldEffect(artifact, "resourceId", "agentArtifact"),
+      resourceType: yield* readStringFieldEffect(artifact, "resourceType", "agentArtifact"),
+      storageObjectId: yield* readNullableStringFieldEffect(
+        artifact,
+        "storageObjectId",
+        "agentArtifact"
+      ),
     }
   })
 }

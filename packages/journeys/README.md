@@ -67,3 +67,11 @@ cleanup, or audit verification until those side effects have API visibility.
 path. It uses the standard fixture, creates a document, uploads text through the
 documents API storage path, creates an upload-backed document version, parses
 that version, lists chunks, and verifies document audit events.
+
+## Agent Export Tool Journey
+
+`src/journeys/agent-export.e2e.test.ts` proves the first action/tool/journey
+closure path. It starts an agent run through the API, preflights the
+`exports.create_markdown` tool through the agent ledger, executes the concrete
+export tool, verifies the stored Markdown export and storage object, records the
+agent tool result and artifact through the API, then verifies audit events.
