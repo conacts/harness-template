@@ -24,7 +24,7 @@ Access checks belong in product services, not only API route adapters. API,
 tools, agents, workflows, CLI, SDK, and direct service callers need the same
 decision.
 
-## First Slice
+## Implemented Slices
 
 HAR-10 creates the package shell and core vocabulary only:
 
@@ -38,6 +38,22 @@ HAR-10 creates the package shell and core vocabulary only:
 
 Reader ports, action manifest integration, actor-specific policies, service
 enforcement, and journey coverage are follow-up slices.
+
+HAR-11 adds read-only reader ports for authorization facts that access needs
+but does not own:
+
+- memberships;
+- workspaces;
+- API key scopes;
+- agent permission snapshots;
+- resource ownership;
+- action metadata.
+
+Use `createAccessReadersLayer(...)` to inject concrete readers into Effect
+services. Use `@repo/access/testing` for in-memory readers and builders in unit
+tests. These readers deliberately expose only `find`, `get`, and other read
+operations. Database readers should be added only after the policy evaluator
+shape is proven.
 
 ## Vocabulary Rules
 

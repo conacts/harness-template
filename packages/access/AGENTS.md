@@ -21,6 +21,8 @@ Package status: `incubator`.
 - Use `Schema.TaggedErrorClass` for expected access failures.
 - Keep reader ports read-only. Access readers may inspect authorization facts,
   but they must not mutate product state.
+- Keep reusable unit-test facts and memory adapters under `src/testing/` and
+  export them through `@repo/access/testing`.
 - Enforce access in product services before sensitive reads or mutations so API,
   tools, agents, workflows, CLI, SDK, and direct service callers share the same
   decision.

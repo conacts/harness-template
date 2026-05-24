@@ -10,6 +10,22 @@ export class AccessInputError extends Schema.TaggedErrorClass<AccessInputError>(
   }
 ) {}
 
+export class AccessReaderError extends Schema.TaggedErrorClass<AccessReaderError>()(
+  "AccessReaderError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Access reader operation failed: ${args.operation}.`,
+    })
+  }
+}
+
 export type AccessDeniedErrorInput = {
   readonly actionId?: string | null
   readonly actorType: AccessActorType
@@ -52,4 +68,4 @@ export class AccessDeniedError extends Schema.TaggedErrorClass<AccessDeniedError
   }
 }
 
-export type AccessError = AccessDeniedError | AccessInputError
+export type AccessError = AccessDeniedError | AccessInputError | AccessReaderError
