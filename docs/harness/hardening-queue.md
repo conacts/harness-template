@@ -8,7 +8,6 @@ short and should not duplicate full issue descriptions.
 
 | Issue | Priority | Scope |
 | --- | --- | --- |
-| [HAR-2](https://linear.app/coldets/issue/HAR-2/write-the-toolactionjourney-closure-guide) | Medium | Write the tool/action/journey closure guide before encoding stricter generator or checker behavior. |
 | [HAR-3](https://linear.app/coldets/issue/HAR-3/update-generators-for-toolactionjourney-closure-rails) | Medium | Update generator rails after the closure guide lands. |
 | [HAR-4](https://linear.app/coldets/issue/HAR-4/expand-actions-checker-coverage-package-by-package) | Medium | Expand reverse action coverage package by package after the standard is stable. |
 
@@ -16,6 +15,7 @@ short and should not duplicate full issue descriptions.
 
 | Issue | Result |
 | --- | --- |
+| [HAR-2](https://linear.app/coldets/issue/HAR-2/write-the-toolactionjourney-closure-guide) | Added the closure guide tying action manifests, tool adapters, agent invocation, audit expectations, and journey proof into one standard before generator/checker hardening. |
 | [HAR-1](https://linear.app/coldets/issue/HAR-1/harden-storagedocuments-ingestion-beyond-upload-backed-text) | Added deterministic Markdown and CSV upload parsing through the existing storage-backed document path, kept routes stable, updated docs, and verified focused documents/API/journey checks. |
 | [HAR-5](https://linear.app/coldets/issue/HAR-5/verify-high-priority-paymentsauthstorage-hardening-remains-closed) | Verified payments/auth/storage hardening with focused unit, typecheck, and DB-backed integration tests. No code changes were required. |
 

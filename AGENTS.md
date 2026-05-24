@@ -17,6 +17,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    transaction-aware lifecycle writes.
 8. `docs/harness/actions.md` before adding product capability manifests,
    tool-linked action metadata, or journey coverage expectations.
+   `docs/harness/tool-action-journey-closure.md` explains the closure loop
+   linking action manifests, tool adapters, agent invocation, audit, and
+   journey proof.
 9. `docs/harness/documents.md` before changing document, version, parse-run,
    chunk, source-span, or parser behavior.
 10. `docs/harness/ai.md` before changing AI operation, provider, model profile,

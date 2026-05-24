@@ -28,6 +28,10 @@ Actions should be stable, boring, and product-facing. They describe capability
 identity, ownership, visibility, invocation surfaces, permission expectations,
 audit expectations, journey expectations, and optional tool linkage.
 
+Read `docs/harness/tool-action-journey-closure.md` for the end-to-end process
+that closes an action through API/service behavior, optional tool exposure,
+agent invocation, durable state, audit events, and journey proof.
+
 ## Actions
 
 An action is a product capability.
@@ -172,6 +176,12 @@ This gives the repository three separate checks:
 - the manifest says the capability exists;
 - the tool makes selected capabilities callable by agents;
 - the journey proves the capability works in context.
+
+For tool-linked capabilities, the closure standard is stricter than "the tool
+exists." The action must declare the concrete tool id/name, the owning package
+must expose a descriptor under `src/tools/`, the agent path must record tool
+invocation in the ledger, and a journey must prove product state plus audit
+state after execution.
 
 ## Current Checker
 

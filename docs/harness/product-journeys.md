@@ -184,6 +184,9 @@ The future `packages/actions` checker should be able to fail when:
 - an agent-callable action has no journey proving the delegated execution path.
 
 Actions are the capability map. Journeys are the executable proof.
+`docs/harness/tool-action-journey-closure.md` defines the full closure loop for
+capabilities that also have tool, agent, audit, storage, or workflow surfaces.
+Use that guide before making journey coverage required in `pnpm actions:check`.
 
 ## Relationship To Chat And Agents
 

@@ -38,6 +38,9 @@ opinionated starter slice that teaches the repo standard:
 - tools are product-owned adapters: generate them with `pnpm gen tool`, keep
   them under `packages/<domain>/src/tools/`, and link them from
   `src/actions.ts` with structured tool surfaces;
+- tool/action/journey closure is deliberate; read
+  `docs/harness/tool-action-journey-closure.md` before adding tool-linked
+  action surfaces or making journey coverage required;
 - database work is deliberate and reviewed instead of guessed by a generator.
 - transaction work is explicit: generated docs should ask for the single
   product state transition, whether all-or-nothing audit is required, and where
@@ -241,6 +244,9 @@ tool: { id: "sec1.record.create", toolName: "sec1_record_create" },
 
 The tool surface is not complete until the concrete tool descriptor is included
 in the action coverage catalog and a journey proves the agent/tool path.
+Use `docs/harness/tool-action-journey-closure.md` as the checklist for that
+follow-up; the product-domain generator creates rails, not proof that an
+agent-callable tool actually works.
 
 ### Audit
 
