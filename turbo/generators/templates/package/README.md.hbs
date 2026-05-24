@@ -61,6 +61,10 @@ product-specific behavior unless this package is explicitly the reusable owner.
 - If this package owns product behavior that agents can invoke, should it add
   product-owned tools under `src/tools/` and link them from an owning action
   manifest?
+- Before adding a tool surface, have you read
+  `docs/harness/tool-action-journey-closure.md` and identified the action,
+  tool descriptor, coverage catalog entry, and agent/tool journey that will
+  close the loop?
 - What is the one product state transition this package makes authoritative?
 - Does that transition need all-or-nothing audit?
 - If yes, add `service/transactions/` beside the service logic that owns that
@@ -126,7 +130,8 @@ wrappers when downstream providers, audit, queues, or repositories fail.
   to exercise this behavior.
 - Agent-callable product behavior has a co-located `src/tools/` adapter,
   structured `tool` surface in the owning action manifest, action coverage
-  catalog metadata when stable, and an agent/tool journey.
+  catalog metadata when stable, and an agent/tool journey. Until all four exist,
+  the action is not closed for agent/tool use.
 - Audit and queue folders exist only when they contain real behavior.
 - `pnpm workspace:check`, `pnpm architecture:check`, package tests, and package
   typecheck pass.

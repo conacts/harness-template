@@ -3,6 +3,7 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 import { {{ camelName }}AuditActions } from "./audit/actions.js"
 
 // Tool surface checklist:
+// 0. Read docs/harness/tool-action-journey-closure.md before adding a tool surface.
 // 1. Generate product-owned tools with:
 //    pnpm gen tool --args packageName={{ name }},toolId={{ name }}.<capability>
 // 2. Keep tool files in packages/{{ name }}/src/tools/ and call this package's service.
@@ -14,6 +15,8 @@ import { {{ camelName }}AuditActions } from "./audit/actions.js"
 //    tool: { id: "{{ name }}.record.create", toolName: "{{ idPrefix }}_record_create" },
 // 4. Add the concrete tool descriptor to the action coverage catalog once stable.
 // 5. Add an agent/tool journey before treating the tool surface as complete.
+// Until the descriptor, catalog, and journey exist, keep the API path as the
+// authoritative public surface.
 export const {{ camelName }}ActionManifest = [
   defineAction({
     auditExpectations: [{ action: {{ camelName }}AuditActions.created, outcomes: ["success"] }],

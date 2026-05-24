@@ -21,6 +21,10 @@ needs an agent-callable capability, generate the tool under
 link the owning action in `packages/{{ name }}/src/actions.ts` with a structured
 `tool` surface.
 
+Use `docs/harness/tool-action-journey-closure.md` for the closure checklist.
+The tool path is complete only when the action manifest, concrete descriptor,
+coverage catalog metadata, and agent/tool journey all line up.
+
 `packages/api/src/modules/{{ name }}` owns the HTTP adapter:
 
 - request parsing;

@@ -30,6 +30,9 @@ Package status: `app-owned domain`.
 
 - Keep durable {{ titleName }} behavior in this package.
 - Keep product capability declarations in `src/actions.ts`.
+- Read `docs/harness/tool-action-journey-closure.md` before adding
+  product-owned tools, action tool surfaces, coverage catalog entries, or
+  agent/tool journeys.
 - Keep HTTP transport in `packages/api/src/modules/{{ name }}`.
 - Keep cross-package e2e journeys in `packages/journeys`.
 - Keep package-specific audit action names and recorders in `src/audit/`.
@@ -48,8 +51,8 @@ Package status: `app-owned domain`.
 - Do not expose new product behavior without updating `src/actions.ts`.
 - Do not add tools that call API routes, app runtime code, or another package's
   private repository.
-- Do not declare a tool surface without a concrete tool descriptor and journey
-  plan.
+- Do not declare a tool surface without a concrete tool descriptor, action
+  coverage catalog plan, and journey plan.
 - Do not add provider SDK calls directly to routes.
 - Do not make required audit writes best-effort.
 - Do not treat the starter in-memory repository as durable product storage.

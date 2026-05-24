@@ -37,6 +37,8 @@ consumer are clear.
 ## Do
 
 - Read `docs/harness/architecture.md` before changing package boundaries.
+- Read `docs/harness/tool-action-journey-closure.md` before adding
+  product-owned tools, action tool surfaces, or agent/tool journey coverage.
 {{#if isDurablePrimitive}}
 - Use Effect for non-trivial service behavior, dependency access, IO, and typed
   failures.
@@ -52,7 +54,8 @@ consumer are clear.
 - Add `src/queues/` only when this package publishes or handles queue events.
   Keep queue publishers and handlers there.
 - Use `pnpm gen tool` for product-owned AI SDK tools, then add action tool
-  surface metadata and an agent/tool journey before treating the tool as public.
+  surface metadata, action coverage catalog metadata when stable, and an
+  agent/tool journey before treating the tool surface as complete.
 
 ## Do Not
 

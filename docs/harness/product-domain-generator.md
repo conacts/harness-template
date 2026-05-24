@@ -145,6 +145,25 @@ they must not create local `fetch`, URL-building, API-key header, or JSON-error
 helpers. The side-effect check may use direct database access only when no API
 visibility exists yet, matching the journeys package contract.
 
+## Generated Closure Rails
+
+Generated package, product-domain, and tool files should point developers back
+to `docs/harness/tool-action-journey-closure.md` instead of pretending a tool
+surface is complete at generation time. The generated guidance should make four
+follow-up facts obvious:
+
+- which action owns the product capability;
+- which package-local tool descriptor adapts that capability for AI SDK/agent
+  execution;
+- which action coverage catalog entry makes the tool surface checkable; and
+- which agent/tool journey proves durable product state, audit, and agent
+  ledger behavior.
+
+Do not generate empty `src/tools/` folders from the product-domain generator.
+Use `pnpm gen tool` only after the capability is named, then link the generated
+tool from the owning action manifest and add the journey proof before tightening
+checker enforcement around that tool surface.
+
 ## Default Generated Flow
 
 The first generated flow should be intentionally small:
@@ -462,6 +481,7 @@ After adding or changing this generator, run:
 pnpm gen product-domain --args name=sample-domain
 pnpm gen package --args name=sample-durable,kind=durable-primitive
 pnpm gen package --args name=sample-provider,kind=provider-shell
+pnpm gen tool --args packageName=sample-domain,toolId=sample-domain.record.create
 pnpm install
 pnpm format
 pnpm generators:check:update
@@ -486,6 +506,8 @@ pnpm verify
 
 Then remove the generated `sample-domain` files before committing the generator
 change unless the sample is intentionally being added as a real product domain.
+Also remove any generated sample tool files before committing unless they are
+part of the intentional snapshot fixture.
 
 ## Success Criteria
 

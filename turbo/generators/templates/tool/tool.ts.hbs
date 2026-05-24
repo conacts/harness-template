@@ -2,10 +2,13 @@ import { defineTool } from "@repo/tools"
 import { Effect } from "effect"
 import { z } from "zod/v4"
 
-// After generating this file, link the tool from the owning product action:
-// surfaces: [{ id: {{{ toolIdLiteral }}}, toolName: {{{ toolNameLiteral }}}, type: "tool" }]
-// tool: { id: {{{ toolIdLiteral }}}, toolName: {{{ toolNameLiteral }}} }
-// Then add coverage catalog metadata and an agent/tool journey before exposing it broadly.
+// Tool closure checklist:
+// 1. Read docs/harness/tool-action-journey-closure.md.
+// 2. Link this tool from the owning product action:
+//    surfaces: [{ id: {{{ toolIdLiteral }}}, toolName: {{{ toolNameLiteral }}}, type: "tool" }]
+//    tool: { id: {{{ toolIdLiteral }}}, toolName: {{{ toolNameLiteral }}} }
+// 3. Add coverage catalog metadata once the descriptor is stable.
+// 4. Add an agent/tool journey before exposing the tool broadly.
 export const {{ toolCamelName }}Tool = defineTool({
   id: {{{ toolIdLiteral }}},
   description: {{{ toolDescriptionLiteral }}},

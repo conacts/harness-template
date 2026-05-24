@@ -19,6 +19,9 @@ this package.
 - If a capability has a tool, is the tool co-located in `src/tools/`, linked
   from `src/actions.ts`, covered by `pnpm actions:check`, and proven by a
   journey?
+- Before declaring a tool surface, have you followed
+  `docs/harness/tool-action-journey-closure.md` from action manifest to tool
+  descriptor to journey proof?
 - What is the one product state transition this domain makes authoritative?
 - Does that transition need all-or-nothing audit?
 - If yes, add `service/transactions/` beside the service logic that owns that
@@ -74,6 +77,11 @@ expanding the public interface.
 Use tools only for product capabilities that agents or AI assistants should be
 allowed to invoke. A tool is not the capability itself; it is one invocation
 surface for an action declared in `src/actions.ts`.
+
+Read `docs/harness/tool-action-journey-closure.md` before adding the surface.
+The generator creates the rails, but the tool path is not complete until the
+action manifest, concrete descriptor, coverage catalog entry, and agent/tool
+journey all agree.
 
 When {{ titleName }} needs a tool:
 
