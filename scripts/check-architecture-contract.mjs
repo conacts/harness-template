@@ -16,19 +16,6 @@ const ignoredDirectories = new Set([
   "dist",
   "node_modules",
 ])
-const envReadAllowlist = [
-  /^apps\/api\/nitro\.config\.ts$/,
-  /^apps\/api\/scripts\/build-vercel-queue-consumers\.mjs$/,
-  /^apps\/api\/src\/e2e\/testing\/.+\.ts$/,
-  /^apps\/api\/src\/server\.ts$/,
-  /^packages\/auth\/src\/.+\.test\.ts$/,
-  /^packages\/db\/src\/client\.ts$/,
-  /^packages\/deployment\/src\/vercel\.ts$/,
-  /^packages\/feature-flags\/src\/keys\.ts$/,
-  /^packages\/harness\/src\/.+\.ts$/,
-  /^packages\/journeys\/src\/run-e2e\.ts$/,
-  /^scripts\/.+\.mjs$/,
-]
 
 function walkFiles(directory) {
   if (!existsSync(directory)) {
@@ -85,27 +72,11 @@ function isPackageSourcePath(relativePath) {
   return /^packages\/[^/]+\/src\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
 }
 
-function isDbTransactionPath(relativePath) {
-  return /^packages\/db\/src\/transaction\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
-}
-
 function isPackageAuditImplementationPath(relativePath) {
   return (
     relativePath.startsWith("packages/audit/src/") ||
     /^packages\/[^/]+\/src\/audit\//.test(relativePath)
   )
-}
-
-function isRepositoryPath(relativePath) {
-  return /^packages\/[^/]+\/src\/repository(?:\/|\.ts$)/.test(relativePath)
-}
-
-function hasTransactionRunnerImport(sourceText) {
-  if (!/from\s+["']@repo\/db\/transaction["']/.test(sourceText)) {
-    return false
-  }
-
-  return /\brunDatabaseTransaction(?:Effect|WithEffect)\b/.test(sourceText)
 }
 
 function hasRequiredAuditWrite(sourceText) {
@@ -165,31 +136,6 @@ function checkTransactionBoundaries() {
         `${relativePath} places transaction runner code under repository/transactions. Keep transaction runners in service/transactions/ next to the owning lifecycle service.`
       )
     }
-
-    const sourceText = readText(absolutePath)
-
-    if (!hasTransactionRunnerImport(sourceText)) {
-      continue
-    }
-
-    if (isTestSource(relativePath)) {
-      continue
-    }
-
-    if (isRepositoryPath(relativePath)) {
-      failures.push(
-        `${relativePath} imports database transaction runners from a repository module. Repositories should accept executors but must not open transactions.`
-      )
-      continue
-    }
-
-    if (isDbTransactionPath(relativePath) || isPackageServiceTransactionPath(relativePath)) {
-      continue
-    }
-
-    failures.push(
-      `${relativePath} imports database transaction runners outside packages/*/src/service/transactions or tests. Transactional functions belong beside the service lifecycle that owns the state transition.`
-    )
   }
 
   return failures
@@ -262,42 +208,11 @@ function checkNoPackageImportsApps() {
   return failures
 }
 
-function checkRawEnvironmentReads() {
-  const failures = []
-
-  for (const absolutePath of walkFiles(root)) {
-    const relativePath = relative(absolutePath)
-
-    if (!isTypeScriptSource(relativePath)) {
-      continue
-    }
-
-    if (relativePath.endsWith("/env.ts") || relativePath.endsWith("/env.mts")) {
-      continue
-    }
-
-    if (!readText(absolutePath).includes("process.env")) {
-      continue
-    }
-
-    if (envReadAllowlist.some((pattern) => pattern.test(relativePath))) {
-      continue
-    }
-
-    failures.push(
-      `${relativePath} reads process.env outside an env contract. Move the read to env.ts or add a documented architecture-check exception.`
-    )
-  }
-
-  return failures
-}
-
 const failures = [
   ...checkCapabilityFolders(),
   ...checkTransactionBoundaries(),
   ...checkRequiredAuditWritesUseTransactions(),
   ...checkNoPackageImportsApps(),
-  ...checkRawEnvironmentReads(),
 ]
 
 if (failures.length > 0) {

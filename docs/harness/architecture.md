@@ -76,6 +76,8 @@ and ledger writes follow the owning transition and do not decide ownership.
 Use `docs/harness/transactional-lifecycle-process.md` before applying this
 structure to another package.
 
+`pnpm lint` blocks raw imports of the shared database transaction runner outside
+`packages/db/src/transaction`, package `service/transactions/`, and tests.
 `pnpm architecture:check` flags package audit writes that do not use
 `runLifecycleTransactionEffect`. Use
 `architecture-allow required-audit-outside-transaction` only for a deliberately
@@ -227,14 +229,23 @@ before the old style spreads into new packages.
 ## Architecture Contract Checks
 
 Run `pnpm architecture:check` after changing package boundaries, generator
-templates, env access patterns, or capability folders. The check enforces
-mechanical architecture rules that should not rely on taste during review:
+templates, transaction layout, audit writes, or capability folders. The check
+enforces mechanical architecture rules that should not rely on taste during
+review:
 
 - package `src/audit/` and `src/queues/` folders must contain real behavior
   files, not only placeholder indexes;
 - packages must not import app runtime code from `apps/*`;
+- transaction runner files must not live under `repository/transactions`;
+- required audit writes must use a lifecycle transaction runner or document a
+  deliberate fail-loud/non-atomic exception.
+
+`pnpm lint` owns AST-level guardrails that Oxlint can express directly:
+
 - raw `process.env` reads must live in owner `env.ts` files or documented
-  infrastructure exceptions.
+  infrastructure exceptions;
+- shared database transaction runner imports are limited to package transaction
+  runners, `packages/db/src/transaction`, and tests.
 
 Large file shape, module depth, and whether a service/repository should split
 remain architecture-review concerns instead of hard linter rules until existing

@@ -180,8 +180,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.
-- Use `pnpm architecture:check` after changing package boundaries, generator
-  templates, env access, or capability folders. Use the
+- Use `pnpm lint` after changing env access patterns; Oxlint owns the raw
+  `process.env` guardrail. Use `pnpm architecture:check` after changing package
+  boundaries, generator templates, transaction layout, audit writes, or
+  capability folders. Use the
   `improve-codebase-architecture` skill at merge seams for subjective module
   depth and locality review.
 - Use Oxfmt through `pnpm format` and `pnpm format:check`; keep formatter

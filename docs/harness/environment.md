@@ -18,6 +18,8 @@ Use T3 Env for typed environment variable contracts.
   is useful.
 - Keep raw `process.env` reads inside `env.ts` files, except for harness code
   that is explicitly parsing generated env files.
+- `pnpm lint` enforces this with Oxlint's `node/no-process-env` rule plus
+  documented infrastructure overrides.
 - Prefer explicit validation and clear thrown errors over optional fallbacks.
 
 ## Current Contracts

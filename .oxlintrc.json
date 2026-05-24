@@ -33,11 +33,55 @@
       "rootDir": "apps/web/"
     }
   },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@repo/db/transaction",
+            "importNames": ["runDatabaseTransactionEffect", "runDatabaseTransactionWithEffect"],
+            "message": "Transaction runners belong in packages/db/src/transaction, packages/*/src/service/transactions, or tests."
+          }
+        ]
+      }
+    ],
+    "node/no-process-env": "error"
+  },
   "overrides": [
     {
       "files": ["**/*.{test,spec}.{ts,tsx}"],
       "env": {
         "vitest": true
+      }
+    },
+    {
+      "files": [
+        "**/env.{ts,mts}",
+        "apps/api/nitro.config.ts",
+        "apps/api/scripts/build-vercel-queue-consumers.mjs",
+        "apps/api/src/e2e/testing/**/*.ts",
+        "apps/api/src/server.ts",
+        "packages/auth/src/**/*.test.ts",
+        "packages/db/src/client.ts",
+        "packages/deployment/src/vercel.ts",
+        "packages/feature-flags/src/keys.ts",
+        "packages/harness/src/**/*.ts",
+        "packages/journeys/src/run-e2e.ts",
+        "scripts/**/*.mjs"
+      ],
+      "rules": {
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.{test,spec}.{ts,tsx}",
+        "packages/db/src/transaction/**/*.{ts,tsx}",
+        "packages/*/src/service/transactions/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     }
   ]
