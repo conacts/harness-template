@@ -17,11 +17,11 @@ The repository already has the start of this model, but it is uneven.
 | Package | Current helper shape | Notes |
 | --- | --- | --- |
 | `@repo/db` | `./testing` with builders, factories, cleanup | Strong DB-level foundation for users, organizations, members, workspaces, storage objects, chats, and AI generations. |
-| `@repo/documents` | `./testing` with builders, factories, parsers, memory repository | Good package-local model, but no package-local scenarios yet. |
-| `@repo/evidence` | `./testing` with builders, factories, memory repository | Good record helpers, but scenarios still live only in journeys. |
-| `@repo/exports` | `./testing` with builders, factories, fake storage | Good artifact helpers, but no package-local completed-export scenario. |
-| `@repo/chat` | `./testing` with Chat SDK config helpers, durable chat ledger builders/factories, and memory repository | Chat can now compose transcripts without reaching into DB testing helpers for every durable record shape. |
-| `@repo/agents` | `./testing` with builders, factories, and memory repository | Agent profiles, runs, permission snapshots, steps, tool invocations, approvals, artifacts, and chat link records now have package-local helpers. |
+| `@repo/documents` | `./testing` with builders, factories, parsers, memory repository, and parsed-document scenario | Good package-local model for document lifecycle setup. |
+| `@repo/evidence` | `./testing` with builders, factories, memory repository, and supported-claim scenario | Good package-local model for claim/citation setup. |
+| `@repo/exports` | `./testing` with builders, factories, fake storage, and completed-export scenario | Good artifact helper surface with storage and audit composition. |
+| `@repo/chat` | `./testing` with Chat SDK config helpers, durable chat ledger builders/factories, memory repository, and private-transcript scenario | Chat can now compose transcripts without reaching into DB testing helpers for every durable record shape. |
+| `@repo/agents` | `./testing` with builders, factories, memory repository, and completed-run scenario | Agent profiles, runs, permission snapshots, steps, tool invocations, approvals, artifacts, and chat link records now have package-local helpers. |
 | `@repo/workspaces` | `./testing` with builders, factories, actors, records, and memory repository | Legacy actor/record exports remain, but the package now follows the builder/factory convention. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing demo scenarios. |
@@ -287,11 +287,11 @@ Do these before creating the demo-data package.
    - Durable chat record helpers now live in `@repo/chat/testing`; DB insert
      helpers remain in `@repo/db/testing` for DB-specific setup.
 
-2. Add package-local scenarios where the lifecycle is already stable.
+2. Package-local scenarios now exist where the lifecycle is already stable.
    - `documents`: parsed uploaded text document.
    - `evidence`: supported claim from provided source references.
    - `exports`: completed Markdown export with fake storage.
-   - `agents`: completed run with tool invocation and artifact.
+   - `agents`: completed run with tool invocation, approval, step, and artifact.
    - `chat`: simple private transcript with user and assistant messages.
 
 3. Update generator rails.
@@ -317,7 +317,7 @@ Do these before creating the demo-data package.
 ## Recommended Implementation Order
 
 1. Harden the testing helper standard in docs and generators.
-2. Add package-local scenarios to documents, evidence, exports, agents, and chat.
+2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
 3. Add `packages/demo-data` with the `artifact-workflow` scenario and manifest
    types.
 4. Add a harness-local seed command with local/development safeguards.
