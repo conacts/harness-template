@@ -22,6 +22,7 @@ import type {
 import { createAgentsService } from "../../service/index.js"
 import type { AgentsService } from "../../service/index.js"
 import { createMemoryAgentsRepository, type MemoryAgentsRepository } from "../repository.js"
+import type { AgentScenarioCleanupHint, AgentScenarioResourceReference } from "../types.js"
 import { agentsTestDate } from "../types.js"
 
 export type CreateCompletedAgentRunScenarioOptions = {
@@ -38,31 +39,40 @@ export type CreateCompletedAgentRunScenarioOptions = {
 export type CompletedAgentRunScenario = {
   readonly approval: AgentApprovalRequestRecord
   readonly artifact: AgentArtifactRecord
+  readonly actorUserId: string
   readonly auditEvents: readonly AuditEventRecord[]
   readonly auditService: AuditService
+  readonly cleanupHints: readonly AgentScenarioCleanupHint[]
   readonly completedRun: AgentRunRecord
   readonly context: AgentOrganizationContext
+  readonly organizationId: string
   readonly permissionSnapshot: AgentPermissionSnapshotRecord
   readonly profile: AgentProfileRecord
   readonly repository: MemoryAgentsRepository
+  readonly resources: readonly AgentScenarioResourceReference[]
   readonly run: AgentRunRecord
   readonly service: AgentsService
   readonly step: AgentRunStepRecord
   readonly toolInvocation: AgentToolInvocationRecord
   readonly toolsService: ToolsService
+  readonly workspaceId: string | null
 }
 
 export const createCompletedAgentRunScenarioEffect = Effect.fn(
   "agents.testing.scenarios.createCompletedRun"
 )(function* (options: CreateCompletedAgentRunScenarioOptions = {}) {
   const organizationId = options.organizationId ?? "org_agents_scenario"
-  const workspaceId = options.workspaceId ?? "workspace_agents_scenario"
+  const workspaceId =
+    options.workspaceId === undefined ? "workspace_agents_scenario" : options.workspaceId
   const actorUserId = options.actorUserId ?? "user_agents_scenario"
   const toolId = options.toolId ?? "test.generate_export"
   const toolName = options.toolName ?? "test_generate_export"
   const artifactLabel = options.artifactLabel ?? "Evidence Packet"
   const artifactResourceId = options.artifactResourceId ?? "export_artifact_agents_scenario"
-  const artifactStorageObjectId = options.artifactStorageObjectId ?? "obj_agents_scenario"
+  const artifactStorageObjectId =
+    options.artifactStorageObjectId === undefined
+      ? "obj_agents_scenario"
+      : options.artifactStorageObjectId
   const auditRepository = createMemoryAuditEventRepository()
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_agents_scenario"),
@@ -189,20 +199,107 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
   return {
     approval,
     artifact,
+    actorUserId,
     auditEvents,
     auditService,
+    cleanupHints: createCompletedAgentRunCleanupHints({
+      approval,
+      artifact,
+      permissionSnapshot: started.permissionSnapshot,
+      profile,
+      run: completedRun,
+      step,
+      toolInvocation,
+    }),
     completedRun,
     context,
+    organizationId,
     permissionSnapshot: started.permissionSnapshot,
     profile,
     repository,
+    resources: createCompletedAgentRunResources({
+      approval,
+      artifact,
+      permissionSnapshot: started.permissionSnapshot,
+      profile,
+      run: completedRun,
+      step,
+      toolInvocation,
+    }),
     run: started.run,
     service,
     step,
     toolInvocation,
     toolsService,
+    workspaceId,
   } satisfies CompletedAgentRunScenario
 })
+
+function createCompletedAgentRunResources(input: {
+  readonly approval: AgentApprovalRequestRecord
+  readonly artifact: AgentArtifactRecord
+  readonly permissionSnapshot: AgentPermissionSnapshotRecord
+  readonly profile: AgentProfileRecord
+  readonly run: AgentRunRecord
+  readonly step: AgentRunStepRecord
+  readonly toolInvocation: AgentToolInvocationRecord
+}): readonly AgentScenarioResourceReference[] {
+  return [
+    scenarioResource("agent_profile", input.profile.id, input.profile.name),
+    scenarioResource("agent_run", input.run.id),
+    scenarioResource("agent_permission_snapshot", input.permissionSnapshot.id),
+    scenarioResource("agent_approval_request", input.approval.id),
+    scenarioResource("agent_tool_invocation", input.toolInvocation.id),
+    scenarioResource("agent_run_step", input.step.id),
+    scenarioResource("agent_artifact", input.artifact.id, input.artifact.label),
+  ]
+}
+
+function createCompletedAgentRunCleanupHints(input: {
+  readonly approval: AgentApprovalRequestRecord
+  readonly artifact: AgentArtifactRecord
+  readonly permissionSnapshot: AgentPermissionSnapshotRecord
+  readonly profile: AgentProfileRecord
+  readonly run: AgentRunRecord
+  readonly step: AgentRunStepRecord
+  readonly toolInvocation: AgentToolInvocationRecord
+}): readonly AgentScenarioCleanupHint[] {
+  return [
+    scenarioCleanupHint(10, "delete", "agent_artifact", input.artifact.id),
+    scenarioCleanupHint(20, "delete", "agent_run_step", input.step.id),
+    scenarioCleanupHint(30, "delete", "agent_tool_invocation", input.toolInvocation.id),
+    scenarioCleanupHint(40, "delete", "agent_approval_request", input.approval.id),
+    scenarioCleanupHint(50, "delete", "agent_permission_snapshot", input.permissionSnapshot.id),
+    scenarioCleanupHint(60, "delete", "agent_run", input.run.id),
+    scenarioCleanupHint(70, "delete", "agent_profile", input.profile.id),
+  ]
+}
+
+function scenarioResource(
+  resourceType: string,
+  resourceId: string,
+  label?: string | null
+): AgentScenarioResourceReference {
+  return {
+    label: label ?? null,
+    resourceId,
+    resourceType,
+  }
+}
+
+function scenarioCleanupHint(
+  order: number,
+  operation: AgentScenarioCleanupHint["operation"],
+  resourceType: string,
+  resourceId: string
+): AgentScenarioCleanupHint {
+  return {
+    operation,
+    order,
+    resourceId,
+    resourceType,
+  }
+}
 
 function createSequentialIdFactory(prefix: string): () => string {
   let sequence = 0

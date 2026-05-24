@@ -16,6 +16,7 @@ import {
   buildCreateDocumentVersionRecordInput,
 } from "../factories/index.js"
 import { createMemoryDocumentsRepository } from "../repository.js"
+import type { DocumentScenarioCleanupHint, DocumentScenarioResourceReference } from "../types.js"
 import { documentsTestDate } from "../types.js"
 
 export type ParsedTextDocumentScenarioChunkInput = {
@@ -39,9 +40,12 @@ export type CreateParsedTextDocumentScenarioOptions = {
 
 export type ParsedTextDocumentScenario = {
   readonly chunks: readonly DocumentChunkRecord[]
+  readonly cleanupHints: readonly DocumentScenarioCleanupHint[]
   readonly document: DocumentRecord
+  readonly organizationId: string
   readonly parseRun: DocumentParseRunRecord
   readonly repository: DocumentsRepository
+  readonly resources: readonly DocumentScenarioResourceReference[]
   readonly sourceSpans: readonly DocumentSourceSpanRecord[]
   readonly version: DocumentVersionRecord
 }
@@ -137,10 +141,89 @@ export const createParsedTextDocumentScenarioEffect = Effect.fn(
 
   return {
     chunks,
+    cleanupHints: createParsedTextDocumentCleanupHints({
+      chunks,
+      document,
+      parseRun,
+      sourceSpans,
+      version,
+    }),
     document,
+    organizationId,
     parseRun,
     repository,
+    resources: createParsedTextDocumentResources({
+      chunks,
+      document,
+      parseRun,
+      sourceSpans,
+      version,
+    }),
     sourceSpans,
     version,
   } satisfies ParsedTextDocumentScenario
 })
+
+function createParsedTextDocumentResources(input: {
+  readonly chunks: readonly DocumentChunkRecord[]
+  readonly document: DocumentRecord
+  readonly parseRun: DocumentParseRunRecord
+  readonly sourceSpans: readonly DocumentSourceSpanRecord[]
+  readonly version: DocumentVersionRecord
+}): readonly DocumentScenarioResourceReference[] {
+  return [
+    scenarioResource("document", input.document.id, input.document.title),
+    scenarioResource("document_version", input.version.id),
+    scenarioResource("document_parse_run", input.parseRun.id),
+    ...input.chunks.map((chunk) => scenarioResource("document_chunk", chunk.id)),
+    ...input.sourceSpans.map((sourceSpan) =>
+      scenarioResource("document_source_span", sourceSpan.id)
+    ),
+  ]
+}
+
+function createParsedTextDocumentCleanupHints(input: {
+  readonly chunks: readonly DocumentChunkRecord[]
+  readonly document: DocumentRecord
+  readonly parseRun: DocumentParseRunRecord
+  readonly sourceSpans: readonly DocumentSourceSpanRecord[]
+  readonly version: DocumentVersionRecord
+}): readonly DocumentScenarioCleanupHint[] {
+  return [
+    ...input.sourceSpans.map((sourceSpan, index) =>
+      scenarioCleanupHint(10 + index, "delete", "document_source_span", sourceSpan.id)
+    ),
+    ...input.chunks.map((chunk, index) =>
+      scenarioCleanupHint(100 + index, "delete", "document_chunk", chunk.id)
+    ),
+    scenarioCleanupHint(200, "delete", "document_parse_run", input.parseRun.id),
+    scenarioCleanupHint(300, "delete", "document_version", input.version.id),
+    scenarioCleanupHint(400, "delete", "document", input.document.id),
+  ]
+}
+
+function scenarioResource(
+  resourceType: string,
+  resourceId: string,
+  label?: string | null
+): DocumentScenarioResourceReference {
+  return {
+    label: label ?? null,
+    resourceId,
+    resourceType,
+  }
+}
+
+function scenarioCleanupHint(
+  order: number,
+  operation: DocumentScenarioCleanupHint["operation"],
+  resourceType: string,
+  resourceId: string
+): DocumentScenarioCleanupHint {
+  return {
+    operation,
+    order,
+    resourceId,
+    resourceType,
+  }
+}

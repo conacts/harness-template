@@ -17,9 +17,29 @@ describe("evidence testing scenarios", () => {
       assert.strictEqual(scenario.citation.evidenceClaimId, scenario.claim.id)
       assert.strictEqual(scenario.citation.relation, "supports")
       assert.deepStrictEqual(
+        scenario.resources.map((resource) => resource.resourceType),
+        ["evidence_claim", "evidence_citation", "evidence_citation_source"]
+      )
+      assert.deepStrictEqual(
+        scenario.cleanupHints.map((hint) => hint.resourceType),
+        ["evidence_citation", "evidence_claim"]
+      )
+      assert.deepStrictEqual(
         citations.map((citation) => citation.id),
         [scenario.citation.id]
       )
+    })
+  )
+
+  it.effect("preserves explicit null workspace overrides", () =>
+    Effect.gen(function* () {
+      const scenario = yield* createSupportedEvidenceClaimScenarioEffect({
+        workspaceId: null,
+      })
+
+      assert.strictEqual(scenario.workspaceId, null)
+      assert.strictEqual(scenario.claim.workspaceId, null)
+      assert.strictEqual(scenario.citation.workspaceId, null)
     })
   )
 })

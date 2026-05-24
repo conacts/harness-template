@@ -266,38 +266,11 @@ function createArtifactWorkflowResources(input: {
     resource("user", input.user.id, input.user.email),
     resource("member", input.adminMembership.id),
     resource("workspace", input.workspace.id, input.workspace.name),
-    resource("document", input.document.document.id, input.document.document.title),
-    resource("document_version", input.document.version.id),
-    resource("document_parse_run", input.document.parseRun.id),
-    ...input.document.chunks.map((chunk) => resource("document_chunk", chunk.id)),
-    ...input.document.sourceSpans.map((sourceSpan) =>
-      resource("document_source_span", sourceSpan.id)
-    ),
-    resource("evidence_claim", input.evidence.claim.id),
-    resource("evidence_citation", input.evidence.citation.id),
-    resource(
-      "export_artifact",
-      input.exportArtifact.exportArtifact.id,
-      input.exportArtifact.exportArtifact.title
-    ),
-    resource("storage_object", input.exportArtifact.storageObject.id),
-    ...(input.chatTrail
-      ? [
-          resource("chat", input.chatTrail.chat.id, input.chatTrail.chat.title),
-          resource("chat_message", input.chatTrail.userMessage.id),
-          resource("chat_message", input.chatTrail.assistantMessage.id),
-          resource("chat_stream", input.chatTrail.completedStream.id),
-        ]
-      : []),
-    ...(input.agentTrail
-      ? [
-          resource("agent_profile", input.agentTrail.profile.id, input.agentTrail.profile.name),
-          resource("agent_run", input.agentTrail.completedRun.id),
-          resource("agent_tool_invocation", input.agentTrail.toolInvocation.id),
-          resource("agent_approval_request", input.agentTrail.approval.id),
-          resource("agent_artifact", input.agentTrail.artifact.id),
-        ]
-      : []),
+    ...input.document.resources,
+    ...input.evidence.resources,
+    ...input.exportArtifact.resources,
+    ...(input.chatTrail ? input.chatTrail.resources : []),
+    ...(input.agentTrail ? input.agentTrail.resources : []),
   ]
 }
 
@@ -312,27 +285,17 @@ function createArtifactWorkflowCleanupHints(input: {
   readonly userId: string
   readonly workspaceId: string
 }): readonly ExampleCleanupHint[] {
-  const cleanupHints: ExampleCleanupHint[] = [
-    cleanupHint(10, "delete", "storage_object", input.exportArtifact.storageObject.id),
-    cleanupHint(20, "delete", "export_artifact", input.exportArtifact.exportArtifact.id),
-    cleanupHint(30, "delete", "evidence_citation", input.evidence.citation.id),
-    cleanupHint(40, "delete", "evidence_claim", input.evidence.claim.id),
-    cleanupHint(50, "delete", "document", input.document.document.id),
-    cleanupHint(60, "delete", "workspace", input.workspaceId),
-    cleanupHint(70, "delete", "member", input.adminMembership.id),
-    cleanupHint(80, "delete", "user", input.userId),
-    cleanupHint(90, "delete", "organization", input.organizationId),
+  return [
+    ...(input.agentTrail ? offsetCleanupHints(input.agentTrail.cleanupHints, 0) : []),
+    ...(input.chatTrail ? offsetCleanupHints(input.chatTrail.cleanupHints, 100) : []),
+    ...offsetCleanupHints(input.exportArtifact.cleanupHints, 200),
+    ...offsetCleanupHints(input.evidence.cleanupHints, 300),
+    ...offsetCleanupHints(input.document.cleanupHints, 400),
+    cleanupHint(1_000, "delete", "workspace", input.workspaceId),
+    cleanupHint(1_010, "delete", "member", input.adminMembership.id),
+    cleanupHint(1_020, "delete", "user", input.userId),
+    cleanupHint(1_030, "delete", "organization", input.organizationId),
   ]
-
-  if (input.chatTrail) {
-    cleanupHints.unshift(cleanupHint(5, "delete", "chat", input.chatTrail.chat.id))
-  }
-
-  if (input.agentTrail) {
-    cleanupHints.unshift(cleanupHint(4, "delete", "agent_run", input.agentTrail.completedRun.id))
-  }
-
-  return cleanupHints
 }
 
 function resource(
@@ -359,6 +322,16 @@ function cleanupHint(
     resourceId,
     resourceType,
   }
+}
+
+function offsetCleanupHints(
+  cleanupHints: readonly ExampleCleanupHint[],
+  offset: number
+): readonly ExampleCleanupHint[] {
+  return cleanupHints.map((hint) => ({
+    ...hint,
+    order: hint.order + offset,
+  }))
 }
 
 function requireExampleRecordEffect<TRecord>(

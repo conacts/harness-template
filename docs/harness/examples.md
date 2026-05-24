@@ -94,6 +94,9 @@ Rules:
   implementation files.
 - A package scenario should not own cross-product orchestration. It should
   produce the smallest useful domain graph for its owner.
+- Scenario outputs should include `resources` and `cleanupHints` when they
+  create durable records. These are metadata for composition; the package
+  scenario does not execute cleanup itself.
 
 Examples:
 

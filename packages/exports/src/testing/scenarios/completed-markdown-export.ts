@@ -1,4 +1,10 @@
-import { createAuditService, type AuditEventRecord, type AuditService } from "@repo/audit"
+import {
+  createAuditService,
+  type AuditActor,
+  type AuditContext,
+  type AuditEventRecord,
+  type AuditService,
+} from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { StorageObjectRecord, StorageService } from "@repo/storage"
 import { Effect } from "effect"
@@ -12,9 +18,11 @@ import {
 import { createExportsService, type ExportsService } from "../../service/index.js"
 import type { ExportAccessAuthorizationInput } from "../../service/types.js"
 import { createFakeExportStorageService } from "../storage.js"
+import type { ExportScenarioCleanupHint, ExportScenarioResourceReference } from "../types.js"
 import { exportsTestDate } from "../types.js"
 
 export type CreateCompletedMarkdownExportScenarioOptions = {
+  readonly actorUserId?: string
   readonly createdByUserId?: string | null
   readonly fileName?: string
   readonly markdown?: MarkdownExportInput
@@ -26,13 +34,20 @@ export type CreateCompletedMarkdownExportScenarioOptions = {
 }
 
 export type CompletedMarkdownExportScenario = {
+  readonly actor: AuditActor
   readonly auditEvents: readonly AuditEventRecord[]
   readonly auditService: AuditService
+  readonly cleanupHints: readonly ExportScenarioCleanupHint[]
+  readonly context: AuditContext
+  readonly createdByUserId: string | null
   readonly exportArtifact: ExportArtifactRecord
+  readonly organizationId: string
   readonly repository: ExportsRepository
+  readonly resources: readonly ExportScenarioResourceReference[]
   readonly service: ExportsService
   readonly storageObject: StorageObjectRecord
   readonly storageService: StorageService
+  readonly workspaceId: string | null
 }
 
 export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
@@ -41,7 +56,17 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
   const organizationId = options.organizationId ?? "org_exports_scenario"
   const workspaceId =
     options.workspaceId === undefined ? "workspace_exports_scenario" : options.workspaceId
-  const createdByUserId = options.createdByUserId ?? "user_exports_scenario"
+  const actorUserId = options.actorUserId ?? "user_exports_scenario"
+  const actor = {
+    id: actorUserId,
+    type: "user",
+  } satisfies AuditActor
+  const context = {
+    correlationId: "corr_exports_scenario",
+    requestId: "req_exports_scenario",
+  } satisfies AuditContext
+  const createdByUserId =
+    options.createdByUserId === undefined ? actorUserId : options.createdByUserId
   const auditRepository = createMemoryAuditEventRepository()
   const auditService = createAuditService({
     createId: createSequentialIdFactory("audit_exports_scenario"),
@@ -60,18 +85,12 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
     storage: storageService,
   })
   const exportArtifact = yield* service.renderAndStoreExportEffect({
-    actor: {
-      id: createdByUserId,
-      type: "user",
-    },
+    actor,
     authorization: createScenarioExportAuthorization({
       organizationId,
       workspaceId,
     }),
-    context: {
-      correlationId: "corr_exports_scenario",
-      requestId: "req_exports_scenario",
-    },
+    context,
     createdByUserId,
     fileName: options.fileName ?? "evidence-packet.md",
     organizationId,
@@ -103,13 +122,26 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
   })
 
   return {
+    actor,
     auditEvents,
     auditService,
+    cleanupHints: createCompletedMarkdownExportCleanupHints({
+      exportArtifact,
+      storageObject,
+    }),
+    context,
+    createdByUserId,
     exportArtifact,
+    organizationId,
     repository,
+    resources: createCompletedMarkdownExportResources({
+      exportArtifact,
+      storageObject,
+    }),
     service,
     storageObject,
     storageService,
+    workspaceId,
   } satisfies CompletedMarkdownExportScenario
 })
 
@@ -138,6 +170,52 @@ function createScenarioExportAuthorization(input: {
         resource: "export_artifact",
       },
     ],
+  }
+}
+
+function createCompletedMarkdownExportResources(input: {
+  readonly exportArtifact: ExportArtifactRecord
+  readonly storageObject: StorageObjectRecord
+}): readonly ExportScenarioResourceReference[] {
+  return [
+    scenarioResource("export_artifact", input.exportArtifact.id, input.exportArtifact.title),
+    scenarioResource("storage_object", input.storageObject.id),
+  ]
+}
+
+function createCompletedMarkdownExportCleanupHints(input: {
+  readonly exportArtifact: ExportArtifactRecord
+  readonly storageObject: StorageObjectRecord
+}): readonly ExportScenarioCleanupHint[] {
+  return [
+    scenarioCleanupHint(10, "delete", "storage_object", input.storageObject.id),
+    scenarioCleanupHint(20, "delete", "export_artifact", input.exportArtifact.id),
+  ]
+}
+
+function scenarioResource(
+  resourceType: string,
+  resourceId: string,
+  label?: string | null
+): ExportScenarioResourceReference {
+  return {
+    label: label ?? null,
+    resourceId,
+    resourceType,
+  }
+}
+
+function scenarioCleanupHint(
+  order: number,
+  operation: ExportScenarioCleanupHint["operation"],
+  resourceType: string,
+  resourceId: string
+): ExportScenarioCleanupHint {
+  return {
+    operation,
+    order,
+    resourceId,
+    resourceType,
   }
 }
 

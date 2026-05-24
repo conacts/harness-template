@@ -13,6 +13,14 @@ describe("exports testing scenarios", () => {
       assert.strictEqual(scenario.exportArtifact.storageObjectId, scenario.storageObject.id)
       assert.strictEqual(scenario.storageObject.status, "available")
       assert.strictEqual(scenario.storageObject.purpose, "export")
+      assert.deepStrictEqual(
+        scenario.resources.map((resource) => resource.resourceType),
+        ["export_artifact", "storage_object"]
+      )
+      assert.deepStrictEqual(
+        scenario.cleanupHints.map((hint) => hint.resourceType),
+        ["storage_object", "export_artifact"]
+      )
       assert.deepStrictEqual(scenario.auditEvents.map((event) => event.action).sort(), [
         "export.completed",
         "export.created",
@@ -27,6 +35,19 @@ describe("exports testing scenarios", () => {
       })
 
       assert.strictEqual(scenario.exportArtifact.workspaceId, null)
+    })
+  )
+
+  it.effect("preserves explicit null created-by overrides", () =>
+    Effect.gen(function* () {
+      const scenario = yield* createCompletedMarkdownExportScenarioEffect({
+        actorUserId: "user_exports_actor",
+        createdByUserId: null,
+      })
+
+      assert.strictEqual(scenario.createdByUserId, null)
+      assert.strictEqual(scenario.exportArtifact.createdByUserId, null)
+      assert.strictEqual(scenario.actor.id, "user_exports_actor")
     })
   )
 })
