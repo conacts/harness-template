@@ -2,7 +2,11 @@ import { Effect } from "effect"
 
 import type { ActionDefinition } from "./action.js"
 import { ActionCoverageError, ActionRequiredCoverageError } from "./errors.js"
-import type { ActionStructuredSurfaceReference, ActionSurfaceReference } from "./vocabulary.js"
+import type {
+  ActionStructuredSurfaceReference,
+  ActionSurfaceReference,
+  ActionToolLink,
+} from "./vocabulary.js"
 
 export type ActionRequiredApiOperationCoverage = {
   readonly operationIds: readonly string[]
@@ -17,6 +21,7 @@ export type ActionCoverageCatalog = {
   readonly journeyIds?: readonly string[]
   readonly requiredApiOperationIdsByOwner?: readonly ActionRequiredApiOperationCoverage[]
   readonly sdkMethods?: readonly string[]
+  readonly tools?: readonly ActionToolLink[]
   readonly toolIds?: readonly string[]
   readonly toolNames?: readonly string[]
   readonly workflowIds?: readonly string[]
@@ -39,6 +44,8 @@ export type CheckActionCoverageInput = {
 }
 
 type CoverageCheckStatus = "checked" | "unchecked"
+const checkedCoverageStatus: CoverageCheckStatus = "checked"
+const uncheckedCoverageStatus: CoverageCheckStatus = "unchecked"
 
 export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(function* (
   input: CheckActionCoverageInput
@@ -47,7 +54,7 @@ export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(fun
 
   for (const action of input.actions) {
     for (const surface of action.surfaces) {
-      const status = yield* checkSurfaceReferenceCoverageEffect({
+      const status: CoverageCheckStatus = yield* checkSurfaceReferenceCoverageEffect({
         actionId: action.id,
         catalog: input.catalog,
         surface,
@@ -57,7 +64,7 @@ export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(fun
     }
 
     for (const requirement of action.journeyRequirements) {
-      const status = yield* checkOptionalReferenceEffect({
+      const status: CoverageCheckStatus = yield* checkOptionalReferenceEffect({
         actionId: action.id,
         allowedReferences: input.catalog.journeyIds,
         reference: requirement.journeyId,
@@ -84,7 +91,7 @@ const checkSurfaceReferenceCoverageEffect = Effect.fn("actions.coverage.checkSur
     readonly surface: ActionSurfaceReference
   }) {
     if (typeof input.surface === "string") {
-      return "unchecked" satisfies CoverageCheckStatus
+      return uncheckedCoverageStatus
     }
 
     return yield* checkStructuredSurfaceReferenceCoverageEffect({
@@ -170,6 +177,15 @@ const checkToolSurfaceCoverageEffect = Effect.fn("actions.coverage.checkToolSurf
     readonly id: string
     readonly toolName: string
   }) {
+    if (input.catalog.tools !== undefined) {
+      return yield* checkConcreteToolCatalogEffect({
+        actionId: input.actionId,
+        id: input.id,
+        toolName: input.toolName,
+        tools: input.catalog.tools,
+      })
+    }
+
     const idStatus = yield* checkOptionalReferenceEffect({
       actionId: input.actionId,
       allowedReferences: input.catalog.toolIds,
@@ -184,10 +200,36 @@ const checkToolSurfaceCoverageEffect = Effect.fn("actions.coverage.checkToolSurf
     })
 
     if (idStatus === "checked" || nameStatus === "checked") {
-      return "checked" satisfies CoverageCheckStatus
+      return checkedCoverageStatus
     }
 
-    return "unchecked" satisfies CoverageCheckStatus
+    return uncheckedCoverageStatus
+  }
+)
+
+const checkConcreteToolCatalogEffect = Effect.fn("actions.coverage.checkConcreteToolCatalog")(
+  function* (input: {
+    readonly actionId: string
+    readonly id: string
+    readonly toolName: string
+    readonly tools: readonly ActionToolLink[]
+  }) {
+    const found = input.tools.some(
+      (tool) => tool.id === input.id && tool.toolName === input.toolName
+    )
+
+    if (found) {
+      return checkedCoverageStatus
+    }
+
+    return yield* Effect.fail(
+      new ActionCoverageError({
+        actionId: input.actionId,
+        reason: "tool reference is not present in the coverage catalog",
+        reference: createToolReference(input),
+        referenceType: "tool",
+      })
+    )
   }
 )
 
@@ -199,11 +241,11 @@ const checkOptionalReferenceEffect = Effect.fn("actions.coverage.checkOptionalRe
     readonly referenceType: string
   }) {
     if (input.allowedReferences === undefined) {
-      return "unchecked" satisfies CoverageCheckStatus
+      return uncheckedCoverageStatus
     }
 
     if (input.allowedReferences.includes(input.reference)) {
-      return "checked" satisfies CoverageCheckStatus
+      return checkedCoverageStatus
     }
 
     return yield* Effect.fail(
@@ -216,6 +258,10 @@ const checkOptionalReferenceEffect = Effect.fn("actions.coverage.checkOptionalRe
     )
   }
 )
+
+function createToolReference(input: { readonly id: string; readonly toolName: string }): string {
+  return `${input.id}:${input.toolName}`
+}
 
 const checkRequiredApiOperationCoverageEffect = Effect.fn(
   "actions.coverage.checkRequiredApiOperationCoverage"

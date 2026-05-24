@@ -171,11 +171,11 @@ command, workflow, cron job, tool, or journey exists.
 
 `@repo/actions` has an opt-in coverage-catalog API for the next layer of
 enforcement. Programmatic callers can pass known API operation ids, CLI
-commands, SDK methods, harness commands, tool ids/names, workflow ids, cron job
-ids, and journey ids to `checkActionManifestEffect`. Structured references are
-checked when the corresponding catalog field exists. Legacy shorthand surfaces
-and omitted catalog fields are counted as unchecked so migration can happen
-package by package.
+commands, SDK methods, harness commands, concrete tool id/name pairs, workflow
+ids, cron job ids, and journey ids to `checkActionManifestEffect`. Structured
+references are checked when the corresponding catalog field exists. Legacy
+shorthand surfaces and omitted catalog fields are counted as unchecked so
+migration can happen package by package.
 
 Catalogs can also mark selected API operations as required for a package owner.
 That reverse check protects package-by-package adoption: if a public document
@@ -191,11 +191,14 @@ data:
 - required `Documents` API operation ids owned by `@repo/documents`;
 - workspace CLI commands;
 - journey ids for package-level durable flows;
-- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`.
+- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
+- concrete tool descriptors for stable product-owned tools such as
+  `exports.create_markdown`.
 
-Cron, SDK, harness, and tool catalogs should be added only when those surfaces
-have equally stable manifests. Until then, their structured references show up
-as unchecked coverage rather than false precision.
+Cron, SDK, and harness catalogs should be added only when those surfaces have
+equally stable manifests. Tool catalogs should be derived from concrete
+product-owned tool descriptors, not parallel string lists. Until then, their
+structured references show up as unchecked coverage rather than false precision.
 
 The desired sequence for each surface type is:
 

@@ -138,10 +138,13 @@ Current root coverage catalogs:
 - API operation ids from `packages/api-client/src/openapi.json`;
 - workspace CLI command ids;
 - journey ids for durable package journeys;
-- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`.
+- agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
+- concrete tool descriptors for stable product-owned tools such as
+  `exports.create_markdown`.
 
-Cron, SDK, harness, and tool catalogs are still opt-in until those surfaces have
-stable source-of-truth manifests.
+Cron, SDK, and harness catalogs are still opt-in until those surfaces have
+stable source-of-truth manifests. Tool catalogs should be derived from concrete
+tool descriptors, so tool action surfaces are checked as exact id/name pairs.
 
 Programmatic callers can pass a partial coverage catalog to
 `checkActionManifestEffect`:
@@ -152,6 +155,7 @@ yield* checkActionManifestEffect({
   coverageCatalog: {
     apiOperationIds: ["parseTextDocumentVersion"],
     journeyIds: ["documents.parse-text"],
+    tools: [{ id: "exports.create_markdown", toolName: "exports_create_markdown" }],
   },
 })
 ```

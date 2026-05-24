@@ -2,6 +2,7 @@ import type { AuditActor, AuditContext } from "@repo/audit"
 import {
   createRegisteredTool,
   defineTool,
+  describeTool,
   type RegisteredTool,
   type ToolDefinition,
   type ToolExecutionContext,
@@ -53,11 +54,34 @@ export type CreateMarkdownExportToolDefinition = ToolDefinition<
   ExportsServiceError
 >
 
+const createMarkdownExportToolContract = {
+  description: "Create a Markdown export artifact from prepared product content.",
+  id: exportToolSurfaceIds.createMarkdownExport,
+  inputSchema: createMarkdownExportToolInputSchema,
+  needsApproval: false,
+  outputSchema: createMarkdownExportToolOutputSchema,
+  requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
+  strict: true,
+  toolName: exportToolSurfaceNames.createMarkdownExport,
+} satisfies Pick<
+  CreateMarkdownExportToolDefinition,
+  | "description"
+  | "id"
+  | "inputSchema"
+  | "needsApproval"
+  | "outputSchema"
+  | "requiredPermissions"
+  | "strict"
+  | "toolName"
+>
+
+export const createMarkdownExportToolDescriptor = describeTool(createMarkdownExportToolContract)
+
 export function createMarkdownExportToolDefinition(
   service: ExportsService
 ): CreateMarkdownExportToolDefinition {
   return defineTool({
-    description: "Create a Markdown export artifact from prepared product content.",
+    ...createMarkdownExportToolContract,
     executeEffect: ({ context, input }) =>
       service
         .renderAndStoreExportEffect({
@@ -80,13 +104,6 @@ export function createMarkdownExportToolDefinition(
           workspaceId: context.workspaceId ?? null,
         })
         .pipe(Effect.flatMap(createMarkdownExportToolOutputEffect)),
-    id: exportToolSurfaceIds.createMarkdownExport,
-    inputSchema: createMarkdownExportToolInputSchema,
-    needsApproval: false,
-    outputSchema: createMarkdownExportToolOutputSchema,
-    requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
-    strict: true,
-    toolName: exportToolSurfaceNames.createMarkdownExport,
   })
 }
 

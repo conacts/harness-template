@@ -22,7 +22,7 @@ describe("action surface coverage", () => {
           { command: "documents create", type: "harness" },
           { type: "workflow", workflowId: "documents.create" },
           { jobId: "documents-nightly-cleanup", type: "cron" },
-          { id: "documents.create", toolName: "createDocument", type: "tool" },
+          { id: "documents.create", toolName: "documents_create", type: "tool" },
         ],
       })
 
@@ -35,8 +35,7 @@ describe("action surface coverage", () => {
           harnessCommands: ["documents create"],
           journeyIds: ["documents.uploaded-text"],
           sdkMethods: ["documents.create"],
-          toolIds: ["documents.create"],
-          toolNames: ["createDocument"],
+          tools: [{ id: "documents.create", toolName: "documents_create" }],
           workflowIds: ["documents.create"],
         },
       })
@@ -81,6 +80,35 @@ describe("action surface coverage", () => {
         uncheckedJourneyRequirementCount: 1,
         uncheckedSurfaceReferenceCount: 2,
       })
+    })
+  )
+
+  it.effect("requires tool surfaces to match a concrete tool id/name pair", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["create"], resource: "document" }],
+        surfaces: [{ id: "documents.create", toolName: "documents_create", type: "tool" }],
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            toolIds: ["documents.create"],
+            toolNames: ["documents_create"],
+            tools: [{ id: "documents.create", toolName: "documents_create_legacy" }],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionCoverageError)
+      assert.strictEqual(error.actionId, "documents.create")
+      assert.strictEqual(error.reference, "documents.create:documents_create")
+      assert.strictEqual(error.referenceType, "tool")
     })
   )
 

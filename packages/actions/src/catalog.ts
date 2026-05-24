@@ -1,4 +1,5 @@
 import type { ActionCoverageCatalog } from "./coverage.js"
+import type { ActionToolLink } from "./vocabulary.js"
 
 type OptionalStringCatalogKey =
   | "apiOperationIds"
@@ -22,6 +23,7 @@ export function normalizeActionCoverageCatalog(
     ...normalizeOptionalCatalogValues("journeyIds", catalog.journeyIds),
     ...normalizeRequiredApiOperationCoverage(catalog.requiredApiOperationIdsByOwner),
     ...normalizeOptionalCatalogValues("sdkMethods", catalog.sdkMethods),
+    ...normalizeToolCatalog(catalog.tools),
     ...normalizeOptionalCatalogValues("toolIds", catalog.toolIds),
     ...normalizeOptionalCatalogValues("toolNames", catalog.toolNames),
     ...normalizeOptionalCatalogValues("workflowIds", catalog.workflowIds),
@@ -39,6 +41,38 @@ function normalizeOptionalCatalogValues<TKey extends OptionalStringCatalogKey>(
   return {
     [key]: [...new Set(values)].sort(),
   }
+}
+
+function normalizeToolCatalog(
+  values: ActionCoverageCatalog["tools"]
+): Pick<ActionCoverageCatalog, "tools"> | object {
+  if (values === undefined) {
+    return {}
+  }
+
+  const toolsByReference = new Map<string, ActionToolLink>()
+
+  for (const value of values) {
+    toolsByReference.set(createToolReference(value), value)
+  }
+
+  return {
+    tools: [...toolsByReference.values()].sort(compareToolLinks),
+  }
+}
+
+function compareToolLinks(left: ActionToolLink, right: ActionToolLink): number {
+  const idComparison = left.id.localeCompare(right.id)
+
+  if (idComparison !== 0) {
+    return idComparison
+  }
+
+  return left.toolName.localeCompare(right.toolName)
+}
+
+function createToolReference(tool: ActionToolLink): string {
+  return `${tool.id}:${tool.toolName}`
 }
 
 function normalizeRequiredApiOperationCoverage(

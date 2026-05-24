@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs"
 import { agentWorkflowSurfaceIdCatalog } from "../../packages/agents/src/action-surfaces.js"
 import { normalizeActionCoverageCatalog } from "../../packages/actions/src/catalog.js"
 import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.js"
-import {
-  exportToolSurfaceIdCatalog,
-  exportToolSurfaceNameCatalog,
-} from "../../packages/exports/src/action-surfaces.js"
+import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
 
 const repositoryCliCommands = [
   "workspaces create",
@@ -39,8 +36,10 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
         owner: "@repo/exports",
       },
     ],
-    toolIds: exportToolSurfaceIdCatalog,
-    toolNames: exportToolSurfaceNameCatalog,
+    tools: exportToolDescriptors.map((tool) => ({
+      id: tool.id,
+      toolName: tool.toolName,
+    })),
     workflowIds: agentWorkflowSurfaceIdCatalog,
   })
 }

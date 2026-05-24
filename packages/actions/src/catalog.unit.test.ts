@@ -20,6 +20,11 @@ describe("action coverage catalog helpers", () => {
               owner: "@repo/documents",
             },
           ],
+          tools: [
+            { id: "exports.create_markdown", toolName: "exports_create_markdown" },
+            { id: "documents.parse_text", toolName: "documents_parse_text" },
+            { id: "exports.create_markdown", toolName: "exports_create_markdown" },
+          ],
         }),
         {
           apiOperationIds: ["createWorkspace", "updateWorkspace"],
@@ -29,6 +34,10 @@ describe("action coverage catalog helpers", () => {
               operationIds: ["createDocument", "parseUploadedTextDocumentVersion"],
               owner: "@repo/documents",
             },
+          ],
+          tools: [
+            { id: "documents.parse_text", toolName: "documents_parse_text" },
+            { id: "exports.create_markdown", toolName: "exports_create_markdown" },
           ],
         }
       )
