@@ -9,6 +9,25 @@ vocabulary, and testing helpers for {{ titleName }} behavior. The API module in
 `packages/api/src/modules/{{ name }}` should stay a thin HTTP adapter around
 this package.
 
+## Generated Rails Contract
+
+This creates product rails, not final durable implementation. It gives the
+domain a compiling package, API adapter, action manifest, audit vocabulary,
+journey proof, and product docs so the real product slice has an obvious home.
+
+Explicitly deferred until real behavior exists:
+
+- DB schema and migrations;
+- `src/tools/`;
+- `src/testing/scenarios/`;
+- `src/service/transactions/`;
+- `packages/examples` entries;
+- seed/materializer behavior.
+
+Add each deferred layer only when the domain has concrete behavior that needs
+it. Do not make the generated slice look more complete by adding empty
+capability folders.
+
 ## Decision Checklist
 
 - What durable state does {{ titleName }} own?
@@ -49,14 +68,16 @@ This package should own:
 - repository interfaces and provider layers;
 - package-local audit actions;
 - package-local testing builders, factories, memory repository, and fixtures;
-- product-owned tools when {{ titleName }} needs AI SDK tool access.
+- later product-owned tools when {{ titleName }} needs AI SDK tool access.
 
 This package should not own:
 
 - Hono routes;
 - CLI commands;
 - app process startup;
-- generated database migrations until the schema is intentionally designed.
+- DB schema or migrations until the durable model is intentionally designed;
+- seed/materializer execution;
+- `packages/examples` scenarios.
 
 ## Starter State
 

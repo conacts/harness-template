@@ -4,6 +4,26 @@
 
 Package status: `app-owned domain`.
 
+## Generated Rails Contract
+
+This package starts as product rails, not final durable implementation. The
+generator creates the first typed package/API/journey/docs loop so the product
+slice has a clear place to mature.
+
+The following work is intentionally deferred until the domain has concrete
+behavior that needs it:
+
+- DB schema and migrations;
+- `src/tools/`;
+- `src/testing/scenarios/`;
+- `src/service/transactions/`;
+- `packages/examples` entries;
+- seed/materializer behavior.
+
+Do not add empty capability folders or placeholder runtime code to make the
+generated package look complete. Add each layer with the first behavior that
+uses it.
+
 ## Decision Checklist
 
 - What durable state does {{ titleName }} own?
@@ -56,6 +76,10 @@ Package status: `app-owned domain`.
   `records.ts`, `factories/`, `builders/`, and `repository.ts` helpers.
 - Add `src/testing/scenarios/` only when there is a real reusable
   package-local lifecycle graph. Do not create empty scenario folders.
+- Add `src/tools/` only through `pnpm gen tool` when a real action needs an
+  AI/agent-callable surface.
+- Add `src/service/transactions/` only when a named product state transition
+  needs all-or-nothing local DB writes plus audit.
 - Add service deny-path tests before a sensitive operation can write product
   rows, record audit, upload storage, call providers, publish queues, or start
   workflows.
@@ -80,6 +104,9 @@ Package status: `app-owned domain`.
 - Do not add a DB-backed repository without DB schema, cleanup helpers,
   `packages/db/src/testing` builders/factories, and repository integration
   tests.
+- Do not add `packages/examples` entries until the domain has reusable,
+  complete-by-construction example data worth composing.
+- Do not add seed or materializer behavior in this package.
 - Do not deep import another package's private `src/*` implementation files from
   package-local scenarios. Compose public testing surfaces instead.
 - Do not put transaction runner code in repository modules.

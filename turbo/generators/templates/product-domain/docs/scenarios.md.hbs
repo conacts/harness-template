@@ -1,5 +1,9 @@
 # {{ titleName }} Scenarios
 
+This generated file documents product proof paths for the rails created by the
+generator. It does not mean the domain already owns package-local scenarios,
+`packages/examples` entries, or seed/materializer behavior.
+
 ## Action Coverage
 
 The generated starter actions are:
@@ -104,3 +108,8 @@ Package-local scenarios should:
 
 Use cross-package journeys for API-first product proof and future examples
 scenarios for realistic seeded app state.
+
+Do not add `packages/examples` entries until the domain has complete,
+reusable, realistic example data. Do not add seed/materializer behavior here;
+future seed tooling should consume examples rather than make this product
+package own seeding.
