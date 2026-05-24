@@ -6,7 +6,10 @@ import type {
   ArtifactWorkflowExampleError,
   CreateArtifactWorkflowExampleOptions,
 } from "./scenarios/index.js"
-import { createArtifactWorkflowExampleEffect } from "./scenarios/index.js"
+import {
+  artifactWorkflowExampleDefinition,
+  createArtifactWorkflowExampleEffect,
+} from "./scenarios/index.js"
 
 export const examplePackageStatus = "incubating"
 
@@ -23,12 +26,7 @@ export type ExampleDefinition = {
 }
 
 export const exampleDefinitions = [
-  {
-    description:
-      "Organization, workspace, parsed document, supported evidence claim, export artifact, and optional chat/agent trail.",
-    name: "artifact-workflow",
-    title: "Artifact Workflow",
-  },
+  artifactWorkflowExampleDefinition,
 ] as const satisfies readonly ExampleDefinition[]
 
 export type Example = ArtifactWorkflowExample

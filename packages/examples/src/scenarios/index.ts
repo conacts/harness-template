@@ -1,1 +1,1 @@
-export * from "./artifact-workflow.js"
+export * from "./artifact-workflow/index.js"

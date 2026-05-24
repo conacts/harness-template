@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { ExampleInputError } from "../errors.js"
+import { ExampleInputError } from "../../errors.js"
 import { createArtifactWorkflowExampleEffect } from "./index.js"
 
 describe("artifact workflow example", () => {

@@ -86,6 +86,10 @@ CLI commands, or own cleanup execution. They return importable, deterministic
 data. Future seed or materializer commands should consume `@repo/examples` and
 decide how to persist or clean up local state at the command boundary.
 
+Scenario-local `testing/` helpers may materialize an example through real
+package services for integration tests. Those helpers are proof fixtures, not
+runtime exports, seed commands, or cleanup executors.
+
 The first intended scenario is `artifact-workflow`:
 
 ```txt
@@ -128,6 +132,26 @@ implemented scenarios that `createExampleEffect` can execute.
 surfaces for documents, evidence, exports, chat, agents, workspaces, and DB auth
 records. It returns the created graph plus a `ResolvedExample` that tests,
 journeys, or future local seed/materializers can consume directly.
+
+The scenario is organized as:
+
+```text
+src/scenarios/artifact-workflow/
+  index.ts
+  definition.ts
+  example.ts
+  graph.ts
+  testing/
+    assertions.ts
+    db-composition.int.test.ts
+    materialize.ts
+    readback.ts
+```
+
+`definition.ts` owns catalog metadata, `example.ts` owns the public in-memory
+example constructor, `graph.ts` owns deterministic resolved graph construction,
+and `testing/` proves the same shape can be materialized through real package
+services.
 
 Do not add additional scenario folders as placeholders. Each scenario file must
 own a real reusable graph.

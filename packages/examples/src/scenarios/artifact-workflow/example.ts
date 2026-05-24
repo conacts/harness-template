@@ -20,15 +20,11 @@ import type { WorkspaceRecord } from "@repo/workspaces"
 import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
-import { ExampleInputError, ExampleExecutionError } from "../errors.js"
-import { createExampleResourceKey, createResolvedExample } from "../resolved-examples/index.js"
-import type {
-  ExampleCleanupHintInput,
-  ExampleGraphInput,
-  ExampleResourceLifecycle,
-  ExampleResourceReferenceInput,
-  ResolvedExample,
-} from "../resolved-examples/index.js"
+import { ExampleInputError, ExampleExecutionError } from "../../errors.js"
+import { createResolvedExample } from "../../resolved-examples/index.js"
+import type { ResolvedExample } from "../../resolved-examples/index.js"
+import { artifactWorkflowExampleDate, artifactWorkflowExampleName } from "./definition.js"
+import { createArtifactWorkflowCleanupHints, createArtifactWorkflowGraph } from "./graph.js"
 
 export type CreateArtifactWorkflowExampleOptions = {
   readonly documentChunks?: readonly ParsedTextDocumentScenarioChunkInput[]
@@ -54,8 +50,6 @@ export type ArtifactWorkflowExample = {
 }
 
 export type ArtifactWorkflowExampleError = ExampleInputError | ExampleExecutionError
-
-const artifactWorkflowDate = new Date("2026-01-01T00:00:00.000Z")
 
 export function createArtifactWorkflowExampleEffect(
   options: CreateArtifactWorkflowExampleOptions = {}
@@ -175,31 +169,6 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
           workspaceId,
         })
       : null
-    const graph: ExampleGraphInput = {
-      agentRunIds: agentTrail ? [agentTrail.completedRun.id] : [],
-      chatIds: chatTrail ? [chatTrail.chat.id] : [],
-      documentIds: [document.document.id],
-      evidenceClaimIds: [evidence.claim.id],
-      exportArtifactIds: [exportArtifact.exportArtifact.id],
-      organizationId,
-      primaryResourceKey: createExampleResourceKey("workspace", workspace.id),
-      resources: createArtifactWorkflowResources({
-        adminMembership,
-        agentTrail,
-        chatTrail,
-        document,
-        evidence,
-        exportArtifact,
-        organization,
-        user,
-        workspace,
-      }),
-      storageObjectIds: [document.version.storageObjectId, exportArtifact.storageObject.id].filter(
-        (storageObjectId): storageObjectId is string => Boolean(storageObjectId)
-      ),
-      userIds: [user.id],
-      workspaceId,
-    }
     const resolvedExample = createResolvedExample({
       cleanupHints: createArtifactWorkflowCleanupHints({
         adminMembership,
@@ -212,8 +181,18 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
         userId: user.id,
         workspaceId,
       }),
-      createdAt: artifactWorkflowDate,
-      graph,
+      createdAt: artifactWorkflowExampleDate,
+      graph: createArtifactWorkflowGraph({
+        adminMembership,
+        agentTrail,
+        chatTrail,
+        document,
+        evidence,
+        exportArtifact,
+        organization,
+        user,
+        workspace,
+      }),
       id: options.resolvedExampleId ?? "resolved_example_artifact_workflow",
       metadataValues: {
         includesAgentTrail: Boolean(agentTrail),
@@ -221,7 +200,7 @@ const createArtifactWorkflowExampleUnsafeEffect = Effect.fn("examples.createArti
         parseRunId: document.parseRun.id,
         exampleVersion: 1,
       },
-      name: "artifact-workflow",
+      name: artifactWorkflowExampleName,
     })
 
     return {
@@ -247,120 +226,9 @@ function normalizeArtifactWorkflowErrorEffect(
     : Effect.fail(
         new ExampleExecutionError({
           cause: error,
-          exampleName: "artifact-workflow",
+          exampleName: artifactWorkflowExampleName,
         })
       )
-}
-
-function createArtifactWorkflowResources(input: {
-  readonly adminMembership: MemberInsert
-  readonly agentTrail: CompletedAgentRunScenario | null
-  readonly chatTrail: PrivateChatTranscriptScenario | null
-  readonly document: ParsedTextDocumentScenario
-  readonly evidence: SupportedEvidenceClaimScenario
-  readonly exportArtifact: CompletedMarkdownExportScenario
-  readonly organization: OrganizationInsert
-  readonly user: UserInsert
-  readonly workspace: WorkspaceRecord
-}): readonly ExampleResourceReferenceInput[] {
-  return [
-    resource("@repo/auth", "organization", input.organization.id, input.organization.name),
-    resource("@repo/auth", "user", input.user.id, input.user.email),
-    resource("@repo/auth", "member", input.adminMembership.id),
-    resource("@repo/workspaces", "workspace", input.workspace.id, input.workspace.name),
-    ...packageResources("@repo/documents", input.document.resources),
-    ...packageResources("@repo/evidence", input.evidence.resources, (resource) =>
-      resource.resourceType === "evidence_citation_source" ? "referenced" : "created"
-    ),
-    ...packageResources("@repo/exports", input.exportArtifact.resources),
-    ...(input.chatTrail ? packageResources("@repo/chat", input.chatTrail.resources) : []),
-    ...(input.agentTrail ? packageResources("@repo/agents", input.agentTrail.resources) : []),
-  ]
-}
-
-function createArtifactWorkflowCleanupHints(input: {
-  readonly adminMembership: MemberInsert
-  readonly agentTrail: CompletedAgentRunScenario | null
-  readonly chatTrail: PrivateChatTranscriptScenario | null
-  readonly document: ParsedTextDocumentScenario
-  readonly evidence: SupportedEvidenceClaimScenario
-  readonly exportArtifact: CompletedMarkdownExportScenario
-  readonly organizationId: string
-  readonly userId: string
-  readonly workspaceId: string
-}): readonly ExampleCleanupHintInput[] {
-  return [
-    ...(input.agentTrail ? offsetCleanupHints(input.agentTrail.cleanupHints, 0) : []),
-    ...(input.chatTrail ? offsetCleanupHints(input.chatTrail.cleanupHints, 100) : []),
-    ...offsetCleanupHints(input.exportArtifact.cleanupHints, 200),
-    ...offsetCleanupHints(input.evidence.cleanupHints, 300),
-    ...offsetCleanupHints(input.document.cleanupHints, 400),
-    cleanupHint(1_000, "delete", "workspace", input.workspaceId),
-    cleanupHint(1_010, "delete", "member", input.adminMembership.id),
-    cleanupHint(1_020, "delete", "user", input.userId),
-    cleanupHint(1_030, "delete", "organization", input.organizationId),
-  ]
-}
-
-function resource(
-  ownerPackage: string,
-  resourceType: string,
-  resourceId: string,
-  label?: string | null
-): ExampleResourceReferenceInput {
-  return {
-    label: label ?? null,
-    lifecycle: "created",
-    ownerPackage,
-    resourceId,
-    resourceType,
-  }
-}
-
-function cleanupHint(
-  order: number,
-  operation: ExampleCleanupHintInput["operation"],
-  resourceType: string,
-  resourceId: string
-): ExampleCleanupHintInput {
-  return {
-    operation,
-    order,
-    resourceId,
-    resourceType,
-  }
-}
-
-function offsetCleanupHints(
-  cleanupHints: readonly ExampleCleanupHintInput[],
-  offset: number
-): readonly ExampleCleanupHintInput[] {
-  return cleanupHints.map((hint) => ({
-    ...hint,
-    order: hint.order + offset,
-  }))
-}
-
-function packageResources(
-  ownerPackage: string,
-  resources: readonly {
-    readonly label?: string | null
-    readonly resourceId: string
-    readonly resourceType: string
-  }[],
-  resolveLifecycle: (resource: {
-    readonly label?: string | null
-    readonly resourceId: string
-    readonly resourceType: string
-  }) => ExampleResourceLifecycle = () => "created"
-): readonly ExampleResourceReferenceInput[] {
-  return resources.map((packageResource) => ({
-    label: packageResource.label ?? null,
-    lifecycle: resolveLifecycle(packageResource),
-    ownerPackage,
-    resourceId: packageResource.resourceId,
-    resourceType: packageResource.resourceType,
-  }))
 }
 
 function requireExampleRecordEffect<TRecord>(

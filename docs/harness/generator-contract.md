@@ -444,7 +444,10 @@ packages/examples/src/scenarios/<example>/
   example.ts
   graph.ts
   testing/
+    assertions.ts
     db-composition.int.test.ts
+    materialize.ts
+    readback.ts
 ```
 
 The example generator should not write files, seed databases, execute cleanup,

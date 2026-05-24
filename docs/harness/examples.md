@@ -148,6 +148,9 @@ Rules:
   it must include every dependency needed for a coherent graph.
 - Example scenarios do not write files, expose CLI commands, seed databases
   directly, or execute cleanup.
+- Scenario-local `testing/` helpers may materialize an example through real
+  package services for integration tests. Keep those helpers out of package
+  runtime exports; they are proof fixtures, not seed/materializer commands.
 
 Implemented example scenarios:
 
@@ -173,6 +176,8 @@ Rules:
 - Keep `packages/examples` out of direct database seed execution. It may expose
   a complete graph and cleanup hints; a seed/materializer consumer chooses the
   target database, environment guard, idempotency key, and cleanup behavior.
+- Keep DB-backed materialization code in scenario-local `testing/` folders when
+  it exists only to prove composition through real package services.
 - Do not write files from `packages/examples`. If previews or receipts are
   useful later, generate them in the consumer that owns the command or UI.
 - Do not execute cleanup from `packages/examples`. Cleanup hints are metadata
@@ -235,7 +240,16 @@ packages/examples/
       resolved-example.ts
       types.ts
     scenarios/
-      artifact-workflow.ts
+      artifact-workflow/
+        index.ts
+        definition.ts
+        example.ts
+        graph.ts
+        testing/
+          assertions.ts
+          db-composition.int.test.ts
+          materialize.ts
+          readback.ts
       index.ts
   vitest.config.ts
   vitest.unit.config.ts
@@ -244,6 +258,11 @@ packages/examples/
 The root `@repo/examples` export stays focused on scenario contracts. There is
 no package-local seed command, materializer export, file writer, or cleanup
 executor.
+
+Each selectable example should have a scenario directory once it coordinates
+multiple packages. Keep `definition.ts` for catalog metadata, `example.ts` for
+the public `create...ExampleEffect`, `graph.ts` for deterministic resolved
+graph construction, and `testing/` for DB-backed composition proof helpers.
 
 ```text
 @repo/<owner>/testing   -> builders, factories, package scenarios
