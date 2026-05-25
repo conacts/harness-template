@@ -140,6 +140,8 @@ The harness supports an existing Postgres host and derives:
 - Studio service name
 - Studio URL
 - Studio direct URL
+- Studio Drizzle URL
+- Studio bridge direct URL
 
 The canonical service names are service-first subdomains:
 
@@ -156,6 +158,12 @@ For example, `HARNESS_APP_URL` resolves to
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
+
+Drizzle Studio is different from the app services: `HARNESS_STUDIO_URL` points
+at the portless launcher URL, which redirects to `HARNESS_STUDIO_DRIZZLE_URL`.
+The hosted Drizzle UI then talks to the isolated local bridge at
+`HARNESS_STUDIO_BRIDGE_DIRECT_URL`. The bridge root route returning `404 Not
+Found` is expected and should not be treated as a missing portless registration.
 
 Provider-backed local services should follow
 [`provider-services.md`](./provider-services.md) so local process ownership,

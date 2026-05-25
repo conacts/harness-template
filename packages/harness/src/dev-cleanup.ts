@@ -109,6 +109,7 @@ function isRepoOwnedHarnessServiceCommand(command: string, repoRoot: string): bo
 
 const HARNESS_SERVICE_COMMAND_MARKERS = [
   ".output/server/index.mjs",
+  "apps/studio/dev-server.mjs",
   "drizzle-kit studio",
   "email dev",
   "next dev",

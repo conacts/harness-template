@@ -110,6 +110,11 @@ describe("buildHarnessResources", () => {
     expect(resources.studioServiceName).toBe("studio.codex-harness")
     expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost")
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
+    expect(resources.studioBridgeDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:55\d{3}$/)
+    expect(resources.studioDrizzleUrl).toBe(
+      `https://local.drizzle.studio?port=${resources.studioBridgePort}`
+    )
+    expect(resources.studioBridgePort).not.toBe(resources.studioPort)
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")

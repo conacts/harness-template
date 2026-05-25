@@ -46,6 +46,9 @@ export type HarnessResources = {
   emailPort: number
   emailServiceName: string
   emailUrl: string
+  studioBridgeDirectUrl: string
+  studioBridgePort: number
+  studioDrizzleUrl: string
   studioDirectUrl: string
   studioHost: string
   studioPort: number
@@ -149,16 +152,17 @@ export function buildHarnessResources(options: {
     "host",
     HARNESS_SERVICE_KEYS.map((key) => services[key].host)
   )
-  assertUniqueServiceValues(
-    "port",
-    HARNESS_SERVICE_KEYS.map((key) => String(services[key].port))
-  )
+  assertUniqueServiceValues("port", [
+    ...HARNESS_SERVICE_KEYS.map((key) => String(services[key].port)),
+    String(buildStudioBridgePort(services.studio.serviceName)),
+  ])
 
   const databaseName = buildPostgresDatabaseName({
     prefix: options.databasePrefix,
     workspaceSlug: options.workspaceSlug,
   })
   const apiUrl = services.api.url
+  const studioBridgePort = buildStudioBridgePort(services.studio.serviceName)
 
   return {
     apiDirectUrl: services.api.directUrl,
@@ -184,6 +188,9 @@ export function buildHarnessResources(options: {
     emailPort: services.email.port,
     emailServiceName: services.email.serviceName,
     emailUrl: services.email.url,
+    studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
+    studioBridgePort,
+    studioDrizzleUrl: buildDrizzleStudioUrl(studioBridgePort),
     studioDirectUrl: services.studio.directUrl,
     studioHost: services.studio.host,
     studioPort: services.studio.port,
@@ -236,8 +243,20 @@ function buildDirectUrl(port: number): string {
   return `http://127.0.0.1:${port}`
 }
 
+function buildDrizzleStudioUrl(port: number): string {
+  return `https://local.drizzle.studio?port=${port}`
+}
+
 function buildPortlessServiceName(options: { serviceName: string; workspaceSlug: string }): string {
   return `${toDnsLabel(options.serviceName)}.${toDnsLabel(options.workspaceSlug)}`
+}
+
+function buildStudioBridgePort(serviceName: string): number {
+  return buildStablePort({
+    basePort: 55000,
+    portRange: 1000,
+    seed: `${serviceName}:drizzle-bridge`,
+  })
 }
 
 function toDnsLabel(value: string): string {

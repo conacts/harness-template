@@ -70,6 +70,18 @@ describe("writeHarnessRuntimeFiles", () => {
         "HARNESS_STUDIO_URL=https://studio.agent-one.localhost"
       )
       assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        "HARNESS_STUDIO_DRIZZLE_URL="
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        "https://local.drizzle.studio?port="
+      )
+      assert.include(
+        fs.readFileSync(result.paths.workspaceJson, "utf8"),
+        '"studioBridgeDirectUrl": "http://127.0.0.1:'
+      )
+      assert.include(
         fs.readFileSync(result.paths.workspaceJson, "utf8"),
         '"betterAuthSecret": "redacted"'
       )
