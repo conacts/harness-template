@@ -39,6 +39,14 @@ const readExportPermissions = {
 const writeExportPermissions = {
   organization: ["write"],
 }
+const createExportPermissions = {
+  ...writeExportPermissions,
+  export_artifact: ["create"],
+}
+const updateExportPermissions = {
+  ...writeExportPermissions,
+  export_artifact: ["update"],
+}
 
 const missingApiKeyResponse = jsonResponse(
   "The request is missing a valid API key.",
@@ -200,7 +208,7 @@ export function createExportRoutes(options: CreateExportRoutesOptions) {
     {
       ...createExportRoute,
       middleware: requireApiKey({
-        permissions: writeExportPermissions,
+        permissions: createExportPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -259,7 +267,7 @@ export function createExportRoutes(options: CreateExportRoutesOptions) {
     {
       ...completeExportRoute,
       middleware: requireApiKey({
-        permissions: writeExportPermissions,
+        permissions: updateExportPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -282,7 +290,7 @@ export function createExportRoutes(options: CreateExportRoutesOptions) {
     {
       ...failExportRoute,
       middleware: requireApiKey({
-        permissions: writeExportPermissions,
+        permissions: updateExportPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
