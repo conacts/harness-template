@@ -60,6 +60,7 @@ type GeneratorContract = {
 }
 
 type RequiredContent = {
+  readonly forbiddenSnippets?: readonly string[]
   readonly path: string
   readonly snippets: readonly string[]
 }
@@ -208,9 +209,15 @@ function checkGeneratorOutputContracts(): number {
       name: "package incubator stays small",
       requiredContent: [
         {
+          forbiddenSnippets: [
+            "package-specific typed errors;",
+            "Effect-backed service behavior;",
+            "repository interfaces and adapters;",
+          ],
           path: "packages/contract-incubator/README.md",
           snippets: [
             "The incubator package shape is intentionally small",
+            "package-specific constants, env contracts, templates, or documented public",
             "Scaling rule: keep the package this small",
           ],
         },
@@ -236,9 +243,15 @@ function checkGeneratorOutputContracts(): number {
       name: "package provider shell stays plain",
       requiredContent: [
         {
+          forbiddenSnippets: [
+            "package-specific typed errors;",
+            "Effect-backed service behavior;",
+            "repository interfaces and adapters;",
+          ],
           path: "packages/contract-provider/README.md",
           snippets: [
             "This package is a provider shell",
+            "package-specific constants, env contracts, templates, or documented public",
             "Scaling rule: add an Effect-backed provider service",
           ],
         },
@@ -261,9 +274,15 @@ function checkGeneratorOutputContracts(): number {
       name: "package durable primitive emits testing rails",
       requiredContent: [
         {
+          forbiddenSnippets: [
+            "package-specific constants, env contracts, templates, or documented public",
+          ],
           path: "packages/contract-durable/README.md",
           snippets: [
             "builder -> factory -> scenario -> example -> future seed/materializer",
+            "package-specific typed errors;",
+            "Effect-backed service behavior;",
+            "repository interfaces and adapters;",
             "Scaling rule: add each absent folder only in the same change",
           ],
         },
@@ -351,6 +370,16 @@ function checkGeneratorOutputContracts(): number {
         if (!content.includes(snippet)) {
           failures.push(
             `${contract.name}: expected ${requiredContent.path} to include ${JSON.stringify(snippet)}.`
+          )
+        }
+      }
+
+      for (const forbiddenSnippet of requiredContent.forbiddenSnippets ?? []) {
+        if (content.includes(forbiddenSnippet)) {
+          failures.push(
+            `${contract.name}: expected ${requiredContent.path} not to include ${JSON.stringify(
+              forbiddenSnippet
+            )}.`
           )
         }
       }
@@ -497,8 +526,9 @@ function renderTemplateString(template: string, answers: Record<string, string |
   while (previousOutput !== output) {
     previousOutput = output
     output = output.replace(
-      /{{#if\s+([A-Za-z0-9_]+)}}([\s\S]*?){{\/if}}/g,
-      (_match: string, key: string, content: string) => (answers[key] ? content : "")
+      /{{#if\s+([A-Za-z0-9_]+)}}([\s\S]*?)(?:{{else}}([\s\S]*?))?{{\/if}}/g,
+      (_match: string, key: string, truthyContent: string, falsyContent?: string) =>
+        answers[key] ? truthyContent : (falsyContent ?? "")
     )
   }
 
