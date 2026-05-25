@@ -84,6 +84,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   code. Do not rely on chat history as the source of truth.
 - Use Linear team `HAR` as the default backlog once that team exists. Read
   `docs/harness/linear.md` before creating, triaging, or automating issues.
+- Recurring repository maintenance automations should use GitHub issue #9,
+  `Maintenance Review Ledger`, as the main tracking issue for run summaries,
+  no-finding reports, and follow-up status. Open or update separate GitHub
+  issues only for concrete actionable findings, then summarize the run on
+  Ledger issue #9.
 - Directory-local `AGENTS.md` files add package-specific rules. Read the
   nearest one before editing files under that directory.
 - Every local resource used by a worktree must be derivable, inspectable, and
