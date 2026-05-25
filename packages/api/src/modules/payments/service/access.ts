@@ -54,12 +54,7 @@ function createPaymentsAccessReaders(input: RequirePaymentsAccessInput): AccessR
         Effect.sync(() => findPaymentsActionMetadata(query.actionId)),
     },
     agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          void query
-
-          return null
-        }),
+      findAgentPermissionSnapshotEffect: () => Effect.succeed(null),
     },
     apiKeyScopes: {
       getApiKeyScopeEffect: (query) =>
@@ -82,12 +77,7 @@ function createPaymentsAccessReaders(input: RequirePaymentsAccessInput): AccessR
         }),
     },
     memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          void query
-
-          return null
-        }),
+      findMembershipEffect: () => Effect.succeed(null),
     },
     resources: {
       findResourceEffect: (query) =>
@@ -99,12 +89,7 @@ function createPaymentsAccessReaders(input: RequirePaymentsAccessInput): AccessR
         })),
     },
     workspaces: {
-      findWorkspaceEffect: (query) =>
-        Effect.sync(() => {
-          void query
-
-          return null
-        }),
+      findWorkspaceEffect: () => Effect.succeed(null),
     },
   }
 }
