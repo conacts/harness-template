@@ -15,6 +15,7 @@ import {
 import type { EvidenceRepository } from "./repository.js"
 import { createEvidenceService, type EvidenceAccessAuthorizationInput } from "./service.js"
 import {
+  buildEvidenceClaimRecord,
   createEvidenceCitationSourceRecord,
   createMemoryEvidenceRepository,
   evidenceTestDate,
@@ -824,6 +825,49 @@ describe("createEvidenceService", () => {
         assert.strictEqual(error._tag, "AccessDeniedError")
       }
       assert.strictEqual(claimReads, 0)
+    })
+  )
+
+  it.effect("constrains claim lists to the authorized workspace scope", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        claims: [
+          buildEvidenceClaimRecord({
+            id: "eclaim_workspace_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildEvidenceClaimRecord({
+            id: "eclaim_workspace_2",
+            organizationId: "org_1",
+            workspaceId: "workspace_2",
+          }),
+        ],
+        workspaceLinks: [
+          { id: "workspace_1", organizationId: "org_1" },
+          { id: "workspace_2", organizationId: "org_1" },
+        ],
+      })
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        getRepository: () => repository,
+      })
+      const authorization = createEvidenceAuthorization("org_1")
+      const claims = yield* service.listClaimsEffect({
+        authorization: {
+          ...authorization,
+          actor: {
+            ...authorization.actor,
+            workspaceId: "workspace_1",
+          },
+        },
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        claims.map((claim) => claim.id),
+        ["eclaim_workspace_1"]
+      )
     })
   )
 

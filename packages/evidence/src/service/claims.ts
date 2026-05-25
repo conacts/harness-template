@@ -187,17 +187,17 @@ export function createEvidenceClaimOperations(
       value: input.limit,
     })
 
-    yield* requireListClaimsAccessEffect({
+    const accessDecision = yield* requireListClaimsAccessEffect({
       authorization: input.authorization,
       organizationId,
       repository,
-      resource: {
+      resource: evidenceClaimScopeAccessResource({
         organizationId,
-        type: "evidence_claim",
-        workspaceId: workspaceId ?? null,
-      },
+        workspaceId,
+      }),
       workspaceId: workspaceId ?? null,
     })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? workspaceId
 
     return yield* repository.listEvidenceClaimsEffect({
       limit,
@@ -205,7 +205,7 @@ export function createEvidenceClaimOperations(
       sourceResourceId: sourceResource?.id,
       sourceResourceType: sourceResource?.type,
       supportStatus,
-      workspaceId: workspaceId ?? undefined,
+      workspaceId: effectiveWorkspaceId ?? undefined,
     })
   })
 
