@@ -14,42 +14,76 @@ import {
 import { Effect } from "effect"
 
 import { exportActionManifest } from "../actions.js"
-import type { ExportsRepository } from "../repository/index.js"
+import type { ExportArtifactRecord, ExportsRepository } from "../repository/index.js"
 import type { ExportAccessAuthorizationInput } from "./types.js"
 
-export type RequireCreateExportAccessInput = {
+type ExportLifecycleActionId = "exports.complete" | "exports.create" | "exports.fail"
+
+type RequireExportAccessInput = {
+  readonly actionId: ExportLifecycleActionId
   readonly authorization: ExportAccessAuthorizationInput
+  readonly exportArtifact?: ExportArtifactRecord | null
   readonly organizationId: string
   readonly repository: ExportsRepository
   readonly workspaceId: string | null
 }
 
+type RequireExportActionAccessInput = Omit<RequireExportAccessInput, "actionId">
+
+const requireExportAccessEffect = Effect.fn("exports.service.requireAccess")(function* (
+  input: RequireExportAccessInput
+) {
+  const registry = yield* defineActionRegistry({
+    actions: exportActionManifest,
+  }).pipe(Effect.orDie)
+  const readers = createExportAccessReaders({
+    actionMetadata: createActionRegistryAccessReader({ registry }),
+    ...input,
+  })
+
+  return yield* requireAuthorizedEffect({
+    actionId: input.actionId,
+    actor: input.authorization.actor,
+    organizationId: input.organizationId,
+    resource: {
+      id: input.exportArtifact?.id ?? null,
+      organizationId: input.organizationId,
+      type: "export_artifact",
+      workspaceId: input.workspaceId,
+    },
+    workspaceId: input.workspaceId,
+  }).pipe(Effect.provide(createAccessReadersLayer(readers)))
+})
+
 export const requireCreateExportAccessEffect = Effect.fn("exports.service.requireCreateAccess")(
-  function* (input: RequireCreateExportAccessInput) {
-    const registry = yield* defineActionRegistry({
-      actions: exportActionManifest,
-    }).pipe(Effect.orDie)
-    const readers = createCreateExportAccessReaders({
-      actionMetadata: createActionRegistryAccessReader({ registry }),
+  function* (input: RequireExportActionAccessInput) {
+    return yield* requireExportAccessEffect({
+      actionId: "exports.create",
       ...input,
     })
-
-    return yield* requireAuthorizedEffect({
-      actionId: "exports.create",
-      actor: input.authorization.actor,
-      organizationId: input.organizationId,
-      resource: {
-        organizationId: input.organizationId,
-        type: "export_artifact",
-        workspaceId: input.workspaceId,
-      },
-      workspaceId: input.workspaceId,
-    }).pipe(Effect.provide(createAccessReadersLayer(readers)))
   }
 )
 
-function createCreateExportAccessReaders(
-  input: RequireCreateExportAccessInput & {
+export const requireCompleteExportAccessEffect = Effect.fn("exports.service.requireCompleteAccess")(
+  function* (input: RequireExportActionAccessInput) {
+    return yield* requireExportAccessEffect({
+      actionId: "exports.complete",
+      ...input,
+    })
+  }
+)
+
+export const requireFailExportAccessEffect = Effect.fn("exports.service.requireFailAccess")(
+  function* (input: RequireExportActionAccessInput) {
+    return yield* requireExportAccessEffect({
+      actionId: "exports.fail",
+      ...input,
+    })
+  }
+)
+
+function createExportAccessReaders(
+  input: RequireExportAccessInput & {
     readonly actionMetadata: AccessActionMetadataReader
   }
 ): AccessReaders {
@@ -121,7 +155,26 @@ function createCreateExportAccessReaders(
         }),
     },
     resources: {
-      findResourceEffect: () => Effect.succeed(null),
+      findResourceEffect: (query) =>
+        Effect.sync(() => {
+          const exportArtifact = input.exportArtifact
+
+          if (
+            !exportArtifact ||
+            query.resourceType !== "export_artifact" ||
+            query.resourceId !== exportArtifact.id ||
+            query.organizationId !== exportArtifact.organizationId
+          ) {
+            return null
+          }
+
+          return {
+            id: exportArtifact.id,
+            organizationId: exportArtifact.organizationId,
+            type: "export_artifact",
+            workspaceId: exportArtifact.workspaceId ?? null,
+          }
+        }),
     },
     workspaces: {
       findWorkspaceEffect: (query) =>

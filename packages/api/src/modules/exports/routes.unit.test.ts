@@ -19,7 +19,7 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
-    export_artifact: ["create", "read"],
+    export_artifact: ["create", "read", "update"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -219,6 +219,58 @@ describe("export routes", () => {
         organizationId: "org_123",
       },
     })
+  })
+
+  it("rejects lifecycle writes without export update permissions", async () => {
+    const service = createExportsServiceStub()
+    const app = createTestExportsApp({
+      service,
+      verifyApiKey: async () => ({
+        ...validActor,
+        permissions: {
+          export_artifact: ["create"],
+          organization: ["read", "write"],
+        },
+      }),
+    })
+    const completeResponse = await app.request("/export_123/complete", {
+      body: JSON.stringify({
+        byteSize: 40,
+        checksumSha256: "9eeef7d737a82d2e57f1ec2c7f2206986b82f38dfb8285091eb365b0d5f94b6a",
+        organizationId: "org_123",
+        storageObjectId: "obj_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "create-only-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const failResponse = await app.request("/export_123/fail", {
+      body: JSON.stringify({
+        errorCode: "EXPORT_RENDER_FAILED",
+        errorMessage: "Export rendering failed.",
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "create-only-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(completeResponse.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(completeResponse.status).toBe(403)
+    await expect(failResponse.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(failResponse.status).toBe(403)
+    expect(service.completeExportEffect).not.toHaveBeenCalled()
+    expect(service.failExportEffect).not.toHaveBeenCalled()
   })
 
   it("rejects writes without write permissions", async () => {

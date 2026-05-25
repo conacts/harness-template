@@ -27,7 +27,11 @@ import type {
   ListExportsInput,
   RenderAndStoreExportInput,
 } from "./types.js"
-import { requireCreateExportAccessEffect } from "./access.js"
+import {
+  requireCompleteExportAccessEffect,
+  requireCreateExportAccessEffect,
+  requireFailExportAccessEffect,
+} from "./access.js"
 import {
   createDefaultFileName,
   getExportArtifactRecordEffect,
@@ -114,10 +118,6 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
   const completeExportEffect = Effect.fn("exports.service.completeExport")(function* (
     input: CompleteExportInput
   ) {
-    const completedAt = yield* normalizeDateEffect(
-      "completedAt",
-      input.completedAt ?? dependencies.now()
-    )
     const exportArtifactId = yield* normalizeRequiredTextEffect(
       "exportArtifactId",
       input.exportArtifactId
@@ -126,56 +126,116 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       "organizationId",
       input.organizationId
     )
-    const storageObjectId = yield* normalizeRequiredTextEffect(
-      "storageObjectId",
-      input.storageObjectId
-    )
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const existing = yield* getExportArtifactRecordEffect(repository, {
+      exportArtifactId,
+      organizationId,
+    })
 
-    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-      Effect.gen(function* () {
-        const existing = yield* getExportArtifactRecordEffect(repository, {
-          exportArtifactId,
-          organizationId,
-        })
+    yield* requireCompleteExportAccessEffect({
+      authorization: input.authorization,
+      exportArtifact: existing,
+      organizationId,
+      repository,
+      workspaceId: existing.workspaceId ?? null,
+    })
 
-        yield* requireExportArtifactStatusEffect(existing, {
-          expected: "pending",
-          transition: "complete",
-        })
+    return yield* completeExportLifecycleEffect(input)
+  })
 
-        const exportArtifact = yield* repository.completeExportArtifactEffect({
-          byteSize: yield* normalizeByteSizeEffect(input.byteSize),
-          checksumSha256: yield* normalizeRequiredTextEffect(
-            "checksumSha256",
-            input.checksumSha256
-          ),
-          completedAt,
-          exportArtifactId,
-          organizationId,
-          storageObjectId,
-          updatedAt: completedAt,
-        })
+  const completeExportLifecycleEffect = Effect.fn("exports.service.completeExportLifecycle")(
+    function* (input: Omit<CompleteExportInput, "authorization">) {
+      const completedAt = yield* normalizeDateEffect(
+        "completedAt",
+        input.completedAt ?? dependencies.now()
+      )
+      const exportArtifactId = yield* normalizeRequiredTextEffect(
+        "exportArtifactId",
+        input.exportArtifactId
+      )
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      const storageObjectId = yield* normalizeRequiredTextEffect(
+        "storageObjectId",
+        input.storageObjectId
+      )
 
-        if (!exportArtifact) {
-          return yield* classifyMissingCompleteTransitionEffect(repository, {
+      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+        Effect.gen(function* () {
+          const existing = yield* getExportArtifactRecordEffect(repository, {
             exportArtifactId,
             organizationId,
           })
-        }
 
-        yield* recordExportCompletedAuditEffect(auditService, {
-          actor: input.actor,
-          context: input.context,
-          exportArtifact,
+          yield* requireExportArtifactStatusEffect(existing, {
+            expected: "pending",
+            transition: "complete",
+          })
+
+          const exportArtifact = yield* repository.completeExportArtifactEffect({
+            byteSize: yield* normalizeByteSizeEffect(input.byteSize),
+            checksumSha256: yield* normalizeRequiredTextEffect(
+              "checksumSha256",
+              input.checksumSha256
+            ),
+            completedAt,
+            exportArtifactId,
+            organizationId,
+            storageObjectId,
+            updatedAt: completedAt,
+          })
+
+          if (!exportArtifact) {
+            return yield* classifyMissingCompleteTransitionEffect(repository, {
+              exportArtifactId,
+              organizationId,
+            })
+          }
+
+          yield* recordExportCompletedAuditEffect(auditService, {
+            actor: input.actor,
+            context: input.context,
+            exportArtifact,
+          })
+
+          return exportArtifact
         })
-
-        return exportArtifact
-      })
-    )
-  })
+      )
+    }
+  )
 
   const failExportEffect = Effect.fn("exports.service.failExport")(function* (
     input: FailExportInput
+  ) {
+    const exportArtifactId = yield* normalizeRequiredTextEffect(
+      "exportArtifactId",
+      input.exportArtifactId
+    )
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const existing = yield* getExportArtifactRecordEffect(repository, {
+      exportArtifactId,
+      organizationId,
+    })
+
+    yield* requireFailExportAccessEffect({
+      authorization: input.authorization,
+      exportArtifact: existing,
+      organizationId,
+      repository,
+      workspaceId: existing.workspaceId ?? null,
+    })
+
+    return yield* failExportLifecycleEffect(input)
+  })
+
+  const failExportLifecycleEffect = Effect.fn("exports.service.failExportLifecycle")(function* (
+    input: Omit<FailExportInput, "authorization">
   ) {
     const failedAt = yield* normalizeDateEffect("failedAt", input.failedAt ?? dependencies.now())
     const exportArtifactId = yield* normalizeRequiredTextEffect(
@@ -274,7 +334,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       })
     )
 
-    return yield* completeExportEffect({
+    return yield* completeExportLifecycleEffect({
       actor: input.actor,
       byteSize: rendered.byteSize,
       checksumSha256: rendered.checksumSha256,
@@ -393,7 +453,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
   }): Effect.Effect<never, ExportsServiceError> {
     const summary = createExportFailureSummary(input.error)
 
-    return failExportEffect({
+    return failExportLifecycleEffect({
       actor: input.input.actor,
       context: input.input.context,
       errorCode: summary.errorCode,

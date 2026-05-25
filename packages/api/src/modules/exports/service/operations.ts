@@ -104,6 +104,7 @@ export const completeExportEffect = Effect.fn("api.exports.service.completeExpor
 
   const exportArtifact = yield* exportsService.completeExportEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     byteSize: input.values.byteSize,
     checksumSha256: input.values.checksumSha256,
     completedAt: input.values.completedAt ? new Date(input.values.completedAt) : undefined,
@@ -124,6 +125,7 @@ export const failExportEffect = Effect.fn("api.exports.service.failExport")(func
 
   const exportArtifact = yield* exportsService.failExportEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     errorCode: input.values.errorCode,
     errorMessage: input.values.errorMessage,
     exportArtifactId: input.exportArtifactId,

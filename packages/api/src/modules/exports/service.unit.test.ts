@@ -175,7 +175,139 @@ describe("createExportsApiService", () => {
       assert.deepStrictEqual(auditEvents, [])
     })
   )
+
+  it.effect("fails export completion before state changes when update permission is missing", () =>
+    Effect.gen(function* () {
+      const exportsRepository = createMemoryExportsRepository()
+      const auditRepository = createMemoryAuditEventRepository()
+      const audit = createAuditService({
+        createId: createIdSequence(["audit_1", "audit_2"]),
+        getRepository: () => auditRepository,
+      })
+      const exportsService = createExportsService({
+        audit,
+        createId: () => "export_pending",
+        getRepository: () => exportsRepository,
+      })
+      const service = createExportsApiService({
+        exports: exportsService,
+      })
+
+      yield* createPendingExportEffect(exportsService)
+
+      const error = yield* Effect.flip(
+        service.completeExportEffect(validActor, {
+          exportArtifactId: "export_pending",
+          values: {
+            byteSize: 256,
+            checksumSha256: "sha256:export",
+            organizationId: "org_123",
+            storageObjectId: "obj_export_1",
+          },
+        })
+      )
+      const records = yield* exportsRepository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: "export.completed",
+        organizationId: "org_123",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      if (error._tag !== "AccessDeniedError") {
+        throw new Error("Expected access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(records[0]?.status, "pending")
+      assert.strictEqual(records[0]?.storageObjectId, null)
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
+  it.effect("fails export failure before state changes when update permission is missing", () =>
+    Effect.gen(function* () {
+      const exportsRepository = createMemoryExportsRepository()
+      const auditRepository = createMemoryAuditEventRepository()
+      const audit = createAuditService({
+        createId: createIdSequence(["audit_1", "audit_2"]),
+        getRepository: () => auditRepository,
+      })
+      const exportsService = createExportsService({
+        audit,
+        createId: () => "export_pending",
+        getRepository: () => exportsRepository,
+      })
+      const service = createExportsApiService({
+        exports: exportsService,
+      })
+
+      yield* createPendingExportEffect(exportsService)
+
+      const error = yield* Effect.flip(
+        service.failExportEffect(validActor, {
+          exportArtifactId: "export_pending",
+          values: {
+            errorCode: "render_failed",
+            errorMessage: "Renderer returned invalid markdown.",
+            organizationId: "org_123",
+          },
+        })
+      )
+      const records = yield* exportsRepository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: "export.failed",
+        organizationId: "org_123",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      if (error._tag !== "AccessDeniedError") {
+        throw new Error("Expected access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(records[0]?.status, "pending")
+      assert.strictEqual(records[0]?.errorCode, null)
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
 })
+
+function createPendingExportEffect(exportsService: ReturnType<typeof createExportsService>) {
+  return exportsService.createExportEffect({
+    actor: {
+      id: validActor.apiKeyId,
+      type: validActor.actorType,
+    },
+    authorization: {
+      actor: {
+        apiKeyId: validActor.apiKeyId,
+        configId: validActor.configId,
+        environment: validActor.environment,
+        organizationId: validActor.organizationId,
+        type: "api_key",
+      },
+      permissionGrants: [
+        {
+          permissions: ["create"],
+          resource: "export_artifact",
+        },
+      ],
+    },
+    format: "json",
+    organizationId: "org_123",
+    sourceResource: {
+      id: "eclaim_123",
+      type: "evidence_claim",
+    },
+    title: "Evidence Packet",
+  })
+}
 
 function createIdSequence(values: readonly string[]): () => string {
   const remaining = [...values]

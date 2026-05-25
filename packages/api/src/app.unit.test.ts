@@ -26,6 +26,7 @@ const workspaceActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    export_artifact: ["create"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext

@@ -42,6 +42,7 @@ export type CreateExportInput = {
 } & ExportAuditContext
 
 export type CompleteExportInput = {
+  readonly authorization: ExportAccessAuthorizationInput
   readonly byteSize: number
   readonly checksumSha256: string
   readonly completedAt?: Date
@@ -51,6 +52,7 @@ export type CompleteExportInput = {
 } & ExportAuditContext
 
 export type FailExportInput = {
+  readonly authorization: ExportAccessAuthorizationInput
   readonly errorCode?: string | null
   readonly errorMessage: string
   readonly exportArtifactId: string

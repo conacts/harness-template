@@ -211,6 +211,7 @@ describe("Exports service transactions", () => {
 
     const completed = await Effect.runPromise(
       service.completeExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
         byteSize: 1024,
         checksumSha256: "sha256:service-export",
         exportArtifactId,
@@ -262,6 +263,7 @@ describe("Exports service transactions", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.completeExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
           byteSize: 1024,
           checksumSha256: "sha256:service-export",
           context: {
@@ -325,6 +327,7 @@ describe("Exports service transactions", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.completeExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
           byteSize: 1024,
           checksumSha256: "sha256:service-export",
           exportArtifactId,
@@ -387,6 +390,7 @@ describe("Exports service transactions", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.completeExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
           byteSize: 1024,
           checksumSha256: "sha256:service-export",
           exportArtifactId,
@@ -453,7 +457,7 @@ function createExportAuthorization(organizationId: string): ExportAccessAuthoriz
     },
     permissionGrants: [
       {
-        permissions: ["create"],
+        permissions: ["create", "update"],
         resource: "export_artifact",
       },
     ],

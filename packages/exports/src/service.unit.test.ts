@@ -100,6 +100,7 @@ describe("createExportsService", () => {
         title: "Evidence Packet",
       })
       const completed = yield* service.completeExportEffect({
+        authorization: createExportAuthorization(),
         byteSize: 256,
         checksumSha256: "sha256:export",
         exportArtifactId: created.id,
@@ -141,6 +142,7 @@ describe("createExportsService", () => {
         title: "Evidence Packet",
       })
       const failed = yield* service.failExportEffect({
+        authorization: createExportAuthorization(),
         errorCode: "render_failed",
         errorMessage: "Renderer returned invalid markdown.",
         exportArtifactId: created.id,
@@ -179,6 +181,7 @@ describe("createExportsService", () => {
       })
 
       yield* service.failExportEffect({
+        authorization: createExportAuthorization(),
         errorMessage: "Renderer failed.",
         exportArtifactId: created.id,
         organizationId: "org_1",
@@ -186,6 +189,7 @@ describe("createExportsService", () => {
 
       const error = yield* Effect.flip(
         service.completeExportEffect({
+          authorization: createExportAuthorization(),
           byteSize: 1,
           checksumSha256: "sha256:export",
           exportArtifactId: created.id,
@@ -448,6 +452,129 @@ describe("createExportsService", () => {
     })
   )
 
+  it.effect("denies export completion before lifecycle or audit writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_denied_complete",
+        getRepository: () => repository,
+      })
+      const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+
+      const error = yield* Effect.flip(
+        service.completeExportEffect({
+          authorization: createExportAuthorization({
+            permissionGrants: [
+              {
+                permissions: ["create"],
+                resource: "export_artifact",
+              },
+            ],
+          }),
+          byteSize: 256,
+          checksumSha256: "sha256:export",
+          exportArtifactId: created.id,
+          organizationId: "org_1",
+          storageObjectId: "obj_export_1",
+        })
+      )
+      const found = yield* service.getExportEffect({
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.completed,
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(AccessDeniedError)
+      if (!(error instanceof AccessDeniedError)) {
+        throw new Error("Expected export completion to fail with an access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(
+        error.safeSummary,
+        "API key is missing required permission export_artifact:update."
+      )
+      assert.strictEqual(found.status, "pending")
+      assert.strictEqual(found.storageObjectId, null)
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
+  it.effect("denies export failure before lifecycle or audit writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_denied_fail",
+        getRepository: () => repository,
+      })
+      const created = yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
+        format: "markdown",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+
+      const error = yield* Effect.flip(
+        service.failExportEffect({
+          authorization: createExportAuthorization({
+            permissionGrants: [
+              {
+                permissions: ["create"],
+                resource: "export_artifact",
+              },
+            ],
+          }),
+          errorCode: "render_failed",
+          errorMessage: "Renderer returned invalid markdown.",
+          exportArtifactId: created.id,
+          organizationId: "org_1",
+        })
+      )
+      const found = yield* service.getExportEffect({
+        exportArtifactId: created.id,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        action: exportAuditActions.failed,
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(AccessDeniedError)
+      if (!(error instanceof AccessDeniedError)) {
+        throw new Error("Expected export failure to fail with an access denial.")
+      }
+
+      assert.strictEqual(error.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(
+        error.safeSummary,
+        "API key is missing required permission export_artifact:update."
+      )
+      assert.strictEqual(found.status, "pending")
+      assert.strictEqual(found.errorCode, null)
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
   it.effect("cleans up uploaded storage when finalization fails", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()
@@ -557,7 +684,7 @@ function createExportAuthorization(
     allowedActionIds: overrides.allowedActionIds,
     permissionGrants: overrides.permissionGrants ?? [
       {
-        permissions: ["create"],
+        permissions: ["create", "update"],
         resource: "export_artifact",
       },
     ],
