@@ -281,6 +281,10 @@ export type AgentsRepository = {
     readonly organizationId: string
     readonly toolInvocationId: string
   }) => Effect.Effect<AgentApprovalRequestRecord | null, AgentsRepositoryError>
+  readonly hasPendingAgentApprovalRequestsByRunIdEffect: (input: {
+    readonly agentRunId: string
+    readonly organizationId: string
+  }) => Effect.Effect<boolean, AgentsRepositoryError>
   readonly findChatByIdEffect: (input: {
     readonly chatId: string
   }) => Effect.Effect<AgentChatLinkRecord | null, AgentsRepositoryError>

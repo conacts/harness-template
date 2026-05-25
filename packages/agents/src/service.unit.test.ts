@@ -437,6 +437,61 @@ describe("createAgentsService", () => {
     })
   )
 
+  it.effect("keeps runs waiting until all pending approvals resolve", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge"],
+        modelProfile: "fast",
+        objective: "Charge two customers.",
+        origin: "chat",
+        permissions: ["billing:charge"],
+      })
+      const first = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 100 },
+        reason: "The first charge needs approval.",
+        toolCallId: "tool_call_approval_1",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+      const second = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 200 },
+        reason: "The second charge needs approval.",
+        toolCallId: "tool_call_approval_2",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: first.approval.id,
+        status: "approved",
+      })
+
+      const stillWaitingRun = repository.listRuns().find((record) => record.id === result.run.id)
+      const firstResolvedTool = repository
+        .listToolInvocations()
+        .find((record) => record.id === first.toolInvocation.id)
+      const secondWaitingTool = repository
+        .listToolInvocations()
+        .find((record) => record.id === second.toolInvocation.id)
+
+      assert.strictEqual(stillWaitingRun?.status, "waiting_for_approval")
+      assert.strictEqual(firstResolvedTool?.status, "running")
+      assert.strictEqual(secondWaitingTool?.status, "waiting_for_approval")
+
+      yield* service.resolveAgentApprovalEffect(testContext, {
+        approvalRequestId: second.approval.id,
+        status: "approved",
+      })
+
+      const runningRun = repository.listRuns().find((record) => record.id === result.run.id)
+
+      assert.strictEqual(runningRun?.status, "running")
+    })
+  )
+
   it.effect("requests tool approvals by durable tool call id idempotently", () =>
     Effect.gen(function* () {
       const { repository, service } = createTestService()
