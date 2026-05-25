@@ -15,7 +15,7 @@ import type {
   UpdateEvidenceClaimSupportStatusInput,
 } from "./types.js"
 import {
-  evidenceClaimAccessResource,
+  evidenceClaimScopeAccessResource,
   requireCreateClaimAccessEffect,
   requireGetClaimAccessEffect,
   requireGetClaimBundleAccessEffect,
@@ -97,13 +97,29 @@ export function createEvidenceClaimOperations(
     input: GetEvidenceClaimInput
   ) {
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+
+    yield* requireGetClaimAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      resource: evidenceClaimScopeAccessResource({ organizationId }),
+      workspaceId: null,
+    })
+
     const claim = yield* getEvidenceClaimRecordEffect(repository, input)
 
     yield* requireGetClaimAccessEffect({
       authorization: input.authorization,
       organizationId: claim.organizationId,
       repository,
-      resource: evidenceClaimAccessResource(claim),
+      resource: evidenceClaimScopeAccessResource({
+        organizationId: claim.organizationId,
+        workspaceId: claim.workspaceId,
+      }),
       workspaceId: claim.workspaceId ?? null,
     })
 
@@ -114,13 +130,29 @@ export function createEvidenceClaimOperations(
     input: GetEvidenceClaimInput
   ) {
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+
+    yield* requireGetClaimBundleAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      resource: evidenceClaimScopeAccessResource({ organizationId }),
+      workspaceId: null,
+    })
+
     const claim = yield* getEvidenceClaimRecordEffect(repository, input)
 
     yield* requireGetClaimBundleAccessEffect({
       authorization: input.authorization,
       organizationId: claim.organizationId,
       repository,
-      resource: evidenceClaimAccessResource(claim),
+      resource: evidenceClaimScopeAccessResource({
+        organizationId: claim.organizationId,
+        workspaceId: claim.workspaceId,
+      }),
       workspaceId: claim.workspaceId ?? null,
     })
 
@@ -186,6 +218,19 @@ export function createEvidenceClaimOperations(
 
       return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {
+          const organizationId = yield* normalizeRequiredTextEffect(
+            "organizationId",
+            input.organizationId
+          )
+
+          yield* requireUpdateClaimSupportStatusAccessEffect({
+            authorization: input.authorization,
+            organizationId,
+            repository,
+            resource: evidenceClaimScopeAccessResource({ organizationId }),
+            workspaceId: null,
+          })
+
           const claim = yield* getEvidenceClaimRecordEffect(repository, {
             evidenceClaimId: input.evidenceClaimId,
             organizationId: input.organizationId,
@@ -195,7 +240,10 @@ export function createEvidenceClaimOperations(
             authorization: input.authorization,
             organizationId: claim.organizationId,
             repository,
-            resource: evidenceClaimAccessResource(claim),
+            resource: evidenceClaimScopeAccessResource({
+              organizationId: claim.organizationId,
+              workspaceId: claim.workspaceId,
+            }),
             workspaceId: claim.workspaceId ?? null,
           })
 

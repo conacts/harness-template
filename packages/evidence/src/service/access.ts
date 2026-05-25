@@ -14,7 +14,7 @@ import {
 import { Effect } from "effect"
 
 import { evidenceActionManifest } from "../actions.js"
-import type { EvidenceClaimRecord, EvidenceRepository } from "../repository/index.js"
+import type { EvidenceRepository } from "../repository/index.js"
 import type { EvidenceAccessAuthorizationInput } from "./types.js"
 
 type EvidenceActionId =
@@ -132,14 +132,25 @@ export const requireUpdateClaimSupportStatusAccessEffect = Effect.fn(
   })
 })
 
-export function evidenceClaimAccessResource(
-  claim: EvidenceClaimRecord
-): EvidenceAccessResourceInput {
+export function evidenceClaimScopeAccessResource(input: {
+  readonly organizationId: string
+  readonly workspaceId?: string | null
+}): EvidenceAccessResourceInput {
   return {
-    id: claim.id,
-    organizationId: claim.organizationId,
+    organizationId: input.organizationId,
     type: "evidence_claim",
-    workspaceId: claim.workspaceId ?? null,
+    workspaceId: input.workspaceId ?? null,
+  }
+}
+
+export function evidenceCitationScopeAccessResource(input: {
+  readonly organizationId: string
+  readonly workspaceId?: string | null
+}): EvidenceAccessResourceInput {
+  return {
+    organizationId: input.organizationId,
+    type: "evidence_citation",
+    workspaceId: input.workspaceId ?? null,
   }
 }
 

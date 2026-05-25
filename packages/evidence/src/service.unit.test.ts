@@ -12,6 +12,7 @@ import {
   EvidenceInputError,
   EvidenceNotFoundError,
 } from "./errors.js"
+import type { EvidenceRepository } from "./repository.js"
 import { createEvidenceService, type EvidenceAccessAuthorizationInput } from "./service.js"
 import {
   createEvidenceCitationSourceRecord,
@@ -730,6 +731,99 @@ describe("createEvidenceService", () => {
         auditEvents.map((event) => event.action),
         [evidenceAuditActions.claimCreated]
       )
+    })
+  )
+
+  it.effect("denies claim-by-id operations before loading claim records", () =>
+    Effect.gen(function* () {
+      const baseRepository = createMemoryEvidenceRepository({
+        claims: [
+          {
+            aiGenerationId: null,
+            claimKey: null,
+            claimText: "Vendor encrypts customer data at rest.",
+            confidenceScore: null,
+            createdAt: evidenceTestDate,
+            createdByUserId: null,
+            id: "eclaim_1",
+            organizationId: "org_1",
+            sourceResourceId: null,
+            sourceResourceType: null,
+            supportStatus: "unassessed",
+            updatedAt: evidenceTestDate,
+            workspaceId: null,
+          },
+        ],
+      })
+      let claimReads = 0
+      const repository: EvidenceRepository = {
+        ...baseRepository,
+        getEvidenceClaimEffect: (input) =>
+          Effect.gen(function* () {
+            claimReads += 1
+
+            return yield* baseRepository.getEvidenceClaimEffect(input)
+          }),
+      }
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        getRepository: () => repository,
+      })
+      const authorization = createEvidenceAuthorization("org_1", [
+        { permissions: ["read"], resource: "organization" },
+      ])
+
+      const deniedGet = yield* Effect.flip(
+        service.getClaimEffect({
+          authorization,
+          evidenceClaimId: "eclaim_1",
+          organizationId: "org_1",
+        })
+      )
+      const deniedBundle = yield* Effect.flip(
+        service.getClaimBundleEffect({
+          authorization,
+          evidenceClaimId: "eclaim_1",
+          organizationId: "org_1",
+        })
+      )
+      const deniedCitation = yield* Effect.flip(
+        service.attachCitationEffect({
+          authorization,
+          documentChunkId: "docchunk_1",
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          evidenceClaimId: "eclaim_1",
+          organizationId: "org_1",
+          relation: "supports",
+        })
+      )
+      const deniedCitationList = yield* Effect.flip(
+        service.listCitationsEffect({
+          authorization,
+          evidenceClaimId: "eclaim_1",
+          organizationId: "org_1",
+        })
+      )
+      const deniedSupportUpdate = yield* Effect.flip(
+        service.updateClaimSupportStatusEffect({
+          authorization,
+          evidenceClaimId: "eclaim_1",
+          organizationId: "org_1",
+          supportStatus: "supported",
+        })
+      )
+
+      for (const error of [
+        deniedGet,
+        deniedBundle,
+        deniedCitation,
+        deniedCitationList,
+        deniedSupportUpdate,
+      ]) {
+        assert.strictEqual(error._tag, "AccessDeniedError")
+      }
+      assert.strictEqual(claimReads, 0)
     })
   )
 
