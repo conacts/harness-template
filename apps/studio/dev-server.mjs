@@ -28,6 +28,7 @@ const bridge = spawn("pnpm", ["--filter", "@repo/db", "db:studio"], {
   stdio: "inherit",
 })
 let shuttingDown = false
+let bridgeExited = false
 
 const server = http.createServer((request, response) => {
   if (request.url === "/health" || request.url === "/healthz") {
@@ -67,6 +68,8 @@ server.listen(routePort, "127.0.0.1", () => {
 })
 
 bridge.once("exit", (code, signal) => {
+  bridgeExited = true
+
   if (shuttingDown) {
     return
   }
@@ -83,21 +86,34 @@ bridge.once("exit", (code, signal) => {
 })
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => {
-    if (shuttingDown) {
-      return
-    }
+  process.once(signal, () => shutdownFromSignal(signal))
+}
 
-    shuttingDown = true
-    bridge.kill(signal)
+function shutdownFromSignal(signal) {
+  if (shuttingDown) {
+    return
+  }
+
+  shuttingDown = true
+  const timeout = setTimeout(() => {
+    bridge.kill("SIGKILL")
+    process.exit(1)
+  }, 3000)
+
+  const finish = () => {
+    clearTimeout(timeout)
     server.close(() => {
       process.exit(0)
     })
-    setTimeout(() => {
-      bridge.kill("SIGKILL")
-      process.exit(1)
-    }, 3000).unref()
-  })
+  }
+
+  if (bridgeExited) {
+    finish()
+    return
+  }
+
+  bridge.once("exit", finish)
+  bridge.kill(signal)
 }
 
 function readPort(value, name) {

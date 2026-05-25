@@ -43,7 +43,7 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
       currentPid: process.pid,
       listenersByPort: yield* readHarnessPortListenersEffect(
         processService,
-        HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port)
+        getHarnessDevCleanupPorts(context)
       ),
       psOutput: processList,
       repoRoot: context.repoRoot,
@@ -67,6 +67,20 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
     }
   }
 )
+
+export function getHarnessDevCleanupPorts(context: {
+  resources: {
+    services: Record<(typeof HARNESS_SERVICE_KEYS)[number], { port: number }>
+    studioBridgePort: number
+  }
+}): number[] {
+  return [
+    ...new Set([
+      ...HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port),
+      context.resources.studioBridgePort,
+    ]),
+  ]
+}
 
 export function findHarnessPortListenerProcesses(options: {
   currentPid?: number
@@ -110,6 +124,7 @@ function isRepoOwnedHarnessServiceCommand(command: string, repoRoot: string): bo
 const HARNESS_SERVICE_COMMAND_MARKERS = [
   ".output/server/index.mjs",
   "apps/studio/dev-server.mjs",
+  "drizzle-kit/bin.cjs studio",
   "drizzle-kit studio",
   "email dev",
   "next dev",

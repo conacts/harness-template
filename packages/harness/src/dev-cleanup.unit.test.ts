@@ -4,7 +4,44 @@ import {
   findHarnessPortListenerProcesses,
   findPortlessDevProcesses,
   findStaleProjectPortlessAliases,
+  getHarnessDevCleanupPorts,
 } from "./dev-cleanup.js"
+
+describe("getHarnessDevCleanupPorts", () => {
+  it("includes the Studio bridge port with the canonical service ports", () => {
+    const ports = getHarnessDevCleanupPorts({
+      resources: {
+        services: {
+          api: { port: 4231 },
+          app: { port: 3733 },
+          web: { port: 7271 },
+          email: { port: 6070 },
+          studio: { port: 5494 },
+        },
+        studioBridgePort: 55284,
+      },
+    })
+
+    expect(ports).toEqual([4231, 3733, 7271, 6070, 5494, 55284])
+  })
+
+  it("does not scan the same port twice when ports collide", () => {
+    const ports = getHarnessDevCleanupPorts({
+      resources: {
+        services: {
+          api: { port: 4231 },
+          app: { port: 3733 },
+          web: { port: 7271 },
+          email: { port: 6070 },
+          studio: { port: 55284 },
+        },
+        studioBridgePort: 55284,
+      },
+    })
+
+    expect(ports).toEqual([4231, 3733, 7271, 6070, 55284])
+  })
+})
 
 describe("findPortlessDevProcesses", () => {
   it("matches only current repo portless service processes", () => {
@@ -62,6 +99,25 @@ describe("findHarnessPortListenerProcesses", () => {
         command: "node /repo/apps/api/.output/server/index.mjs",
         pid: 11,
         port: 4231,
+      },
+    ])
+  })
+
+  it("matches the Drizzle Studio bridge listener", () => {
+    const matches = findHarnessPortListenerProcesses({
+      currentPid: 10,
+      listenersByPort: new Map([[55284, [14]]]),
+      psOutput:
+        " 14 node /repo/node_modules/.pnpm/drizzle-kit/bin.cjs studio --config drizzle.config.ts --port 55284",
+      repoRoot: "/repo",
+    })
+
+    expect(matches).toEqual([
+      {
+        command:
+          "node /repo/node_modules/.pnpm/drizzle-kit/bin.cjs studio --config drizzle.config.ts --port 55284",
+        pid: 14,
+        port: 55284,
       },
     ])
   })
