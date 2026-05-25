@@ -188,8 +188,8 @@ function createCompletedMarkdownExportCleanupHints(input: {
   readonly storageObject: StorageObjectRecord
 }): readonly ExportScenarioCleanupHint[] {
   return [
-    scenarioCleanupHint(10, "delete", "storage_object", input.storageObject.id),
-    scenarioCleanupHint(20, "delete", "export_artifact", input.exportArtifact.id),
+    scenarioCleanupHint(10, "delete", "export_artifact", input.exportArtifact.id),
+    scenarioCleanupHint(20, "delete", "storage_object", input.storageObject.id),
   ]
 }
 
