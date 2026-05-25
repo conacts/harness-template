@@ -216,6 +216,37 @@ describe("payments routes", () => {
     })
     expect(response.status).toBe(403)
   })
+
+  it("maps billing status action access denials to JSON responses", async () => {
+    const service = createPaymentsServiceStub({
+      getBillingStatusEffect: vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "payments.status.get",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            safeSummary: "API key is missing required permission billing_status:read.",
+          })
+        )
+      ),
+    })
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/status?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "PAYMENTS_ACCESS_DENIED",
+      error: "API key is missing required permission billing_status:read.",
+    })
+    expect(response.status).toBe(403)
+  })
 })
 
 function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {
