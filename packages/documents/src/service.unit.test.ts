@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { AccessInputError } from "@repo/access"
 import {
   AuditInputError,
   createAuditService,
@@ -34,7 +35,12 @@ import {
   aiExtractionParserType,
   createAiExtractionDocumentParser,
 } from "./parsers/ai-extraction.js"
-import { createDocumentsService, type DocumentsAccessAuthorizationInput } from "./service.js"
+import {
+  createDocumentsService as createDocumentsServiceBase,
+  type CreateDocumentsServiceOptions,
+  type DocumentsAccessAuthorizationInput,
+  type DocumentsService,
+} from "./service.js"
 import {
   buildCreateDocumentVersionRecordInput,
   createMemoryDocumentsRepository,
@@ -855,6 +861,43 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("fails closed when document action authorization is omitted", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsServiceBase({
+        getRepository: () => repository,
+      })
+      const error = yield* Effect.flip(
+        service.createDocumentEffect({
+          organizationId: "org_1",
+          sourceType: "fixture",
+          title: "Security Policy",
+        })
+      )
+
+      assert.instanceOf(error, AccessInputError)
+      assert.strictEqual(error.field, "authorization")
+    })
+  )
+
+  it.effect("denies uploaded text parsing before version lookup", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsServiceBase({
+        getRepository: () => repository,
+      })
+      const error = yield* Effect.flip(
+        service.parseUploadedTextDocumentVersionEffect({
+          authorization: createDocumentAuthorization("org_1", []),
+          documentVersionId: "docver_missing",
+          organizationId: "org_1",
+        })
+      )
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+    })
+  )
+
   it.effect("emits audit events for successful document lifecycle transitions", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()
@@ -1227,8 +1270,48 @@ function createTestAuditHarness() {
   }
 }
 
+function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsService {
+  const service = createDocumentsServiceBase(options)
+
+  return {
+    ...service,
+    completeParseRunEffect: (input) =>
+      service.completeParseRunEffect(addDefaultDocumentAuthorization(input)),
+    createDocumentEffect: (input) =>
+      service.createDocumentEffect(addDefaultDocumentAuthorization(input)),
+    createDocumentVersionEffect: (input) =>
+      service.createDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    createUploadDocumentVersionEffect: (input) =>
+      service.createUploadDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    failParseRunEffect: (input) =>
+      service.failParseRunEffect(addDefaultDocumentAuthorization(input)),
+    listDocumentChunksEffect: (input) =>
+      service.listDocumentChunksEffect(addDefaultDocumentAuthorization(input)),
+    parseUploadedTextDocumentVersionEffect: (input) =>
+      service.parseUploadedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    startParseRunEffect: (input) =>
+      service.startParseRunEffect(addDefaultDocumentAuthorization(input)),
+  }
+}
+
+function addDefaultDocumentAuthorization<
+  T extends { readonly authorization?: DocumentsAccessAuthorizationInput },
+>(input: T): T {
+  return {
+    ...input,
+    authorization:
+      input.authorization ?? createDocumentAuthorization(null, documentPermissionGrants),
+  }
+}
+
+const documentPermissionGrants: DocumentsAccessAuthorizationInput["permissionGrants"] = [
+  { permissions: ["create"], resource: "document" },
+  { permissions: ["read"], resource: "document_chunk" },
+  { permissions: ["create", "parse"], resource: "document_version" },
+]
+
 function createDocumentAuthorization(
-  organizationId: string,
+  organizationId: string | null,
   permissionGrants: DocumentsAccessAuthorizationInput["permissionGrants"]
 ): DocumentsAccessAuthorizationInput {
   return {

@@ -268,11 +268,18 @@ export function createParseRunOperations(
     "documents.service.parseUploadedTextVersion"
   )(function* (input: ParseUploadedTextDocumentVersionInput) {
     const actionId = input.actionId ?? "documents.version.upload.text.parse"
-    const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
+    yield* requireDocumentAccessEffect({
+      actionId,
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "document_version",
+    })
+
+    const repository = yield* dependencies.resolveRepositoryEffect()
     const documentVersionId = yield* normalizeRequiredTextEffect(
       "documentVersionId",
       input.documentVersionId

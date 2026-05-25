@@ -1,5 +1,6 @@
 import { defineActionRegistry } from "@repo/actions"
 import {
+  AccessInputError,
   createAccessReadersLayer,
   createActionRegistryAccessReader,
   requireAuthorizedEffect,
@@ -29,7 +30,7 @@ export type DocumentAccessResourceType = "document" | "document_chunk" | "docume
 
 type RequireDocumentAccessInput = {
   readonly actionId: DocumentActionId
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput | undefined
   readonly organizationId: string
   readonly resourceType: DocumentAccessResourceType
 }
@@ -38,8 +39,14 @@ export const requireDocumentAccessEffect = Effect.fn("documents.service.requireA
   input: RequireDocumentAccessInput
 ) {
   if (!input.authorization) {
-    return
+    return yield* Effect.fail(
+      new AccessInputError({
+        field: "authorization",
+        message: "Documents action authorization is required.",
+      })
+    )
   }
+  const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
 
   const registry = yield* defineActionRegistry({
     actions: documentActionManifest,
@@ -47,16 +54,16 @@ export const requireDocumentAccessEffect = Effect.fn("documents.service.requireA
   const readers = createDocumentAccessReaders({
     actionMetadata: createActionRegistryAccessReader({ registry }),
     authorization: input.authorization,
-    organizationId: input.organizationId,
+    organizationId,
   })
 
   return yield* requireAuthorizedEffect({
     actionId: input.actionId,
     actor: input.authorization.actor,
-    organizationId: input.organizationId,
+    organizationId,
     resource: {
       id: null,
-      organizationId: input.organizationId,
+      organizationId,
       type: input.resourceType,
       workspaceId: null,
     },
@@ -152,3 +159,20 @@ function normalizePermissionGrants(
     resource: grant.resource,
   }))
 }
+
+const normalizeRequiredTextEffect = Effect.fn("documents.service.access.normalizeRequiredText")(
+  function* (field: string, value: string) {
+    const normalized = value.trim()
+
+    if (!normalized) {
+      return yield* Effect.fail(
+        new AccessInputError({
+          field,
+          message: `${field} is required.`,
+        })
+      )
+    }
+
+    return normalized
+  }
+)

@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import {
   createDocumentsService,
+  type DocumentsAccessAuthorizationInput,
   type DocumentChunkRecord,
   type DocumentParseRunRecord,
   type DocumentRecord,
@@ -63,8 +64,10 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     createVersionId: createSequenceIdFactory(`docver_examples_int_${input.runId}`),
     storage: input.storageService,
   })
+  const documentsAuthorization = createDocumentAuthorization(input.organizationId)
   const documentRecord = yield* documentsService.createDocumentEffect({
     actor: input.actor,
+    authorization: documentsAuthorization,
     context: input.auditContext,
     createdByUserId: input.userId,
     organizationId: input.organizationId,
@@ -73,6 +76,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   })
   const documentVersion = yield* documentsService.createUploadDocumentVersionEffect({
     actor: input.actor,
+    authorization: documentsAuthorization,
     context: input.auditContext,
     documentId: documentRecord.id,
     organizationId: input.organizationId,
@@ -80,6 +84,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   })
   const parseResult = yield* documentsService.parseUploadedTextDocumentVersionEffect({
     actor: input.actor,
+    authorization: documentsAuthorization,
     context: input.auditContext,
     documentVersionId: documentVersion.id,
     maxChunkCharacters: 2_000,
@@ -134,6 +139,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     supportStatus: "supported",
   })
   const documentChunks = yield* documentsService.listDocumentChunksEffect({
+    authorization: documentsAuthorization,
     documentVersionId: documentVersion.id,
     organizationId: input.organizationId,
   })
@@ -150,6 +156,23 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     supportedClaim,
   } satisfies MaterializedArtifactWorkflowDocumentEvidence
 })
+
+function createDocumentAuthorization(organizationId: string): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `artifact_workflow_documents_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create"], resource: "document" },
+      { permissions: ["read"], resource: "document_chunk" },
+      { permissions: ["create", "parse"], resource: "document_version" },
+    ],
+  }
+}
 
 function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuthorizationInput {
   return {
