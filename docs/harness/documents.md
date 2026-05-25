@@ -361,9 +361,14 @@ which is emitted after bytes are available and a version is actually created.
 proves `documents.create` and `documents.chunks.list`. Reserve and finalize do
 not claim journey coverage until a journey exercises those exact API routes.
 
-All routes are organization-scoped and require Better Auth API keys. Write
-routes require `organization: ["write"]`; chunk listing requires
-`organization: ["read"]`.
+All routes are organization-scoped and require Better Auth API keys. The route
+middleware keeps a coarse transport gate: write routes require
+`organization: ["write"]`; chunk listing requires `organization: ["read"]`.
+The documents API adapter must also pass the verified API key's permission
+grants into `packages/documents` so the package service enforces the action
+manifest permissions such as `document:create`, `document_version:create`,
+`document_version:parse`, and `document_chunk:read` before durable lifecycle
+work.
 
 The API routes are not a full upload product. Do not add browser upload UX,
 connector imports, OCR, or AI parsing to the HTTP adapter until the package

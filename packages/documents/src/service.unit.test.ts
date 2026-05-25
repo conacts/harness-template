@@ -34,7 +34,7 @@ import {
   aiExtractionParserType,
   createAiExtractionDocumentParser,
 } from "./parsers/ai-extraction.js"
-import { createDocumentsService } from "./service.js"
+import { createDocumentsService, type DocumentsAccessAuthorizationInput } from "./service.js"
 import {
   buildCreateDocumentVersionRecordInput,
   createMemoryDocumentsRepository,
@@ -822,6 +822,39 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("denies explicit document action authorization before lifecycle writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+      })
+      const error = yield* Effect.flip(
+        service.createDocumentEffect({
+          authorization: createDocumentAuthorization("org_1", []),
+          organizationId: "org_1",
+          sourceType: "fixture",
+          title: "Security Policy",
+        })
+      )
+      const documents = yield* repository.listDocumentsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const events = yield* audit.service.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      assert.deepStrictEqual(documents, [])
+      assert.deepStrictEqual(events, [])
+    })
+  )
+
   it.effect("emits audit events for successful document lifecycle transitions", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()
@@ -1191,6 +1224,22 @@ function createTestAuditHarness() {
   return {
     repository,
     service,
+  }
+}
+
+function createDocumentAuthorization(
+  organizationId: string,
+  permissionGrants: DocumentsAccessAuthorizationInput["permissionGrants"]
+): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: "key_documents_test",
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants,
   }
 }
 
