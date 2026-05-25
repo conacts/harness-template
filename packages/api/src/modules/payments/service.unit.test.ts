@@ -18,6 +18,8 @@ const actor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    billing_checkout_session: ["create"],
+    billing_status: ["read"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -84,6 +86,68 @@ describe("PaymentsApiService", () => {
       exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
 
     expect(error).toBeInstanceOf(PaymentsOrganizationForbiddenError)
+  })
+
+  it("rejects checkout creation without the billing checkout-session action permission", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+    const exit = await Effect.runPromiseExit(
+      service.createCheckoutSessionEffect(
+        {
+          ...actor,
+          permissions: {
+            organization: ["read", "write"],
+          },
+        },
+        {
+          billingCustomerId: "billing_customer_123",
+          cancelUrl: "https://app.example.com/billing/cancel",
+          mode: "subscription",
+          organizationId: "org_123",
+          successUrl: "https://app.example.com/billing/success",
+        }
+      )
+    )
+
+    expect(exit._tag).toBe("Failure")
+    expect(payments.createCheckoutSessionRecordEffect).not.toHaveBeenCalled()
+    const error =
+      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
+
+    expect(error).toMatchObject({
+      _tag: "AccessDeniedError",
+      actionId: "payments.checkout_session.create",
+      reasonCode: "api_key_scope_denied",
+    })
+  })
+
+  it("rejects billing status reads without the billing status action permission", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+    const exit = await Effect.runPromiseExit(
+      service.getBillingStatusEffect(
+        {
+          ...actor,
+          permissions: {
+            organization: ["read", "write"],
+          },
+        },
+        {
+          organizationId: "org_123",
+        }
+      )
+    )
+
+    expect(exit._tag).toBe("Failure")
+    expect(payments.getBillingStatusEffect).not.toHaveBeenCalled()
+    const error =
+      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
+
+    expect(error).toMatchObject({
+      _tag: "AccessDeniedError",
+      actionId: "payments.status.get",
+      reasonCode: "api_key_scope_denied",
+    })
   })
 })
 

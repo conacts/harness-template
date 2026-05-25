@@ -19,6 +19,7 @@ import type {
   BillingSubscriptionResponse,
   CreateBillingCheckoutSessionRequest,
 } from "./schemas.js"
+import { requirePaymentsActionAccessEffect } from "./service/access.js"
 
 export type PaymentsApiServiceEffect<T> = Effect.Effect<T, PaymentsApiServiceError>
 
@@ -56,6 +57,11 @@ const createCheckoutSessionEffect = Effect.fn("api.payments.service.createChecko
     input: CreateBillingCheckoutSessionRequest
   ) {
     yield* assertOrganizationAccessEffect(actor, input.organizationId)
+    yield* requirePaymentsActionAccessEffect({
+      actionId: "payments.checkout_session.create",
+      actor,
+      organizationId: input.organizationId,
+    })
 
     const checkoutSession = yield* payments.createCheckoutSessionRecordEffect({
       actor: createAuditActor(actor),
@@ -77,6 +83,11 @@ const getBillingStatusEffect = Effect.fn("api.payments.service.getBillingStatus"
   query: BillingStatusQuery
 ) {
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
+  yield* requirePaymentsActionAccessEffect({
+    actionId: "payments.status.get",
+    actor,
+    organizationId: query.organizationId,
+  })
 
   const status = yield* payments.getBillingStatusEffect({
     organizationId: query.organizationId,

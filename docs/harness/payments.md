@@ -145,6 +145,14 @@ The API surface is intentionally thin:
 - `GET /payments/status?organizationId=...` returns the active billing customer
   and latest subscription snapshot.
 
+The route middleware keeps a coarse API-key organization gate, but the API
+service must also enforce the payments action permissions from
+`packages/payments/src/actions.ts` before delegating to durable billing service
+methods:
+
+- `payments.checkout_session.create` requires `billing_checkout_session:create`;
+- `payments.status.get` requires `billing_status:read`.
+
 This is not a billing admin API. It does not expose broad customer management,
 subscription mutation, invoice access, entitlements, or webhook behavior.
 

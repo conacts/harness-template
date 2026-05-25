@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
 import type { PaymentsServiceError } from "@repo/payments"
 
 export class PaymentsOrganizationForbiddenError extends Schema.TaggedErrorClass<PaymentsOrganizationForbiddenError>()(
@@ -22,4 +23,7 @@ export class PaymentsOrganizationForbiddenError extends Schema.TaggedErrorClass<
   }
 }
 
-export type PaymentsApiServiceError = PaymentsOrganizationForbiddenError | PaymentsServiceError
+export type PaymentsApiServiceError =
+  | AccessError
+  | PaymentsOrganizationForbiddenError
+  | PaymentsServiceError
