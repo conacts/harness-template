@@ -5,7 +5,11 @@ import type { AgentRunRecord } from "@repo/agents"
 import { createChatService } from "@repo/chat"
 import type { ChatTranscript } from "@repo/chat"
 import { createDocumentsService } from "@repo/documents"
-import type { DocumentChunkRecord, DocumentRecord } from "@repo/documents"
+import type {
+  DocumentChunkRecord,
+  DocumentRecord,
+  DocumentsAccessAuthorizationInput,
+} from "@repo/documents"
 import { createEvidenceService } from "@repo/evidence"
 import type { EvidenceAccessAuthorizationInput, EvidenceClaimBundle } from "@repo/evidence"
 import { createExportsService, createRegisteredMarkdownExportTool } from "@repo/exports"
@@ -67,6 +71,7 @@ export function readMaterializedArtifactWorkflowEffect(
       organizationId: input.organization.id,
     })
     const chunks = yield* documentsService.listDocumentChunksEffect({
+      authorization: createDocumentAuthorization(input.organization.id),
       documentVersionId: firstChunk.documentVersionId,
       organizationId: input.organization.id,
     })
@@ -104,6 +109,19 @@ export function readMaterializedArtifactWorkflowEffect(
       workspace,
     }
   })
+}
+
+function createDocumentAuthorization(organizationId: string): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `artifact_workflow_documents_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [{ permissions: ["read"], resource: "document_chunk" }],
+  }
 }
 
 function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuthorizationInput {

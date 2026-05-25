@@ -18,6 +18,7 @@ import {
   normalizeLimitEffect,
   normalizeRequiredTextEffect,
 } from "./validation.js"
+import { requireDocumentAccessEffect } from "./access.js"
 
 export function createDocumentOperations(
   dependencies: DocumentsServiceDependencies
@@ -25,6 +26,13 @@ export function createDocumentOperations(
   const createDocumentEffect = Effect.fn("documents.service.createDocument")(function* (
     input: CreateDocumentInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: "documents.create",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document",
+    })
+
     const recordInput = yield* normalizeCreateDocumentInputEffect({
       createDocumentId: dependencies.createDocumentId,
       input,

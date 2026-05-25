@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { AuditActor } from "@repo/audit"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
 import {
   createDocumentsService,
   createPlainTextDocumentParser,
@@ -14,8 +14,10 @@ import {
   type DocumentRecord,
   type DocumentSourceSpanRecord,
   type DocumentVersionRecord,
+  type DocumentsAccessAuthorizationInput,
   DocumentsInputError,
   type DocumentsService,
+  requireDocumentAccessEffect,
 } from "@repo/documents"
 import {
   STORAGE_OBJECT_STATUSES,
@@ -147,9 +149,11 @@ const createDocumentEffect = Effect.fn("api.documents.service.createDocument")(f
   input: CreateDocumentRequest
 ) {
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
+  const authorization = createAccessAuthorization(actor)
 
   const document = yield* documents.createDocumentEffect({
     actor: createAuditActor(actor),
+    authorization,
     description: input.description,
     organizationId: input.organizationId,
     sourceType: "pasted_text",
@@ -168,9 +172,11 @@ const createTextVersionEffect = Effect.fn("api.documents.service.createTextVersi
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
 
   const version = yield* documents.createDocumentVersionEffect({
     actor: createAuditActor(actor),
+    authorization,
     byteSize: getTextByteSize(input.values.contentText),
     checksumSha256: createTextChecksum(input.values.contentText),
     contentType: plainTextContentType,
@@ -193,6 +199,13 @@ const reserveTextUploadEffect = Effect.fn("api.documents.service.reserveTextUplo
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.version.upload.text.reserve",
+    authorization,
+    organizationId: input.values.organizationId,
+    resourceType: "document_version",
+  })
   yield* documents.getDocumentEffect({
     documentId: input.documentId,
     organizationId: input.values.organizationId,
@@ -235,6 +248,13 @@ const createUploadedTextVersionEffect = Effect.fn(
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.version.upload.text.create",
+    authorization,
+    organizationId: input.values.organizationId,
+    resourceType: "document_version",
+  })
   yield* documents.getDocumentEffect({
     documentId: input.documentId,
     organizationId: input.values.organizationId,
@@ -277,7 +297,9 @@ const createUploadedTextVersionEffect = Effect.fn(
       )
     )
   const version = yield* documents.createUploadDocumentVersionEffect({
+    actionId: "documents.version.upload.text.create",
     actor: createAuditActor(actor),
+    authorization,
     documentId: input.documentId,
     organizationId: input.values.organizationId,
     storageObjectId: uploaded.storageObject.id,
@@ -301,6 +323,13 @@ const finalizeUploadedTextVersionEffect = Effect.fn(
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.version.upload.text.finalize",
+    authorization,
+    organizationId: input.values.organizationId,
+    resourceType: "document_version",
+  })
   yield* documents.getDocumentEffect({
     documentId: input.documentId,
     organizationId: input.values.organizationId,
@@ -323,7 +352,9 @@ const finalizeUploadedTextVersionEffect = Effect.fn(
   yield* assertUploadedTextStorageObjectEffect(storageObject)
 
   const version = yield* documents.createUploadDocumentVersionEffect({
+    actionId: "documents.version.upload.text.finalize",
     actor: createAuditActor(actor),
+    authorization,
     documentId: input.documentId,
     organizationId: input.values.organizationId,
     storageObjectId: storageObject.id,
@@ -344,6 +375,13 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.version.parse",
+    authorization,
+    organizationId: input.values.organizationId,
+    resourceType: "document_version",
+  })
 
   const version = yield* documents.getDocumentVersionEffect({
     documentVersionId: input.documentVersionId,
@@ -365,6 +403,7 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
   })
   const parseRun = yield* documents.startParseRunEffect({
     actor: auditActor,
+    authorization,
     documentVersionId: input.documentVersionId,
     organizationId: input.values.organizationId,
     parserType: parser.parserType,
@@ -378,6 +417,7 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
         documents
           .failParseRunEffect({
             actor: auditActor,
+            authorization,
             errorMessage: error.message,
             organizationId: input.values.organizationId,
             parseRunId: parseRun.id,
@@ -387,6 +427,7 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
     )
   const completed = yield* documents.completeParseRunEffect({
     actor: auditActor,
+    authorization,
     chunks: parseResult.chunks,
     organizationId: input.values.organizationId,
     parseRunId: parseRun.id,
@@ -409,9 +450,18 @@ const parseUploadedTextVersionEffect = Effect.fn("api.documents.service.parseUpl
     }
   ) {
     yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+    const authorization = createAccessAuthorization(actor)
+    yield* requireDocumentAccessEffect({
+      actionId: "documents.version.upload.text.parse",
+      authorization,
+      organizationId: input.values.organizationId,
+      resourceType: "document_version",
+    })
 
     const completed = yield* documents.parseUploadedTextDocumentVersionEffect({
+      actionId: "documents.version.upload.text.parse",
       actor: createAuditActor(actor),
+      authorization,
       documentVersionId: input.documentVersionId,
       maxChunkCharacters: input.values.maxChunkCharacters,
       organizationId: input.values.organizationId,
@@ -434,6 +484,13 @@ const listChunksEffect = Effect.fn("api.documents.service.listChunks")(function*
   }
 ) {
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.chunks.list",
+    authorization,
+    organizationId: input.query.organizationId,
+    resourceType: "document_chunk",
+  })
 
   yield* documents.getDocumentVersionEffect({
     documentVersionId: input.documentVersionId,
@@ -441,6 +498,7 @@ const listChunksEffect = Effect.fn("api.documents.service.listChunks")(function*
   })
 
   const chunks = yield* documents.listDocumentChunksEffect({
+    authorization,
     documentVersionId: input.documentVersionId,
     limit: input.query.limit,
     organizationId: input.query.organizationId,
@@ -502,6 +560,30 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
+}
+
+function createAccessAuthorization(actor: ApiActorContext): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiPermissionSet
+): DocumentsAccessAuthorizationInput["permissionGrants"] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function getTextByteSize(contentText: string): number {

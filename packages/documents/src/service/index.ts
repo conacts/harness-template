@@ -1,5 +1,10 @@
 export { createDocumentsService } from "./factory.js"
 export {
+  requireDocumentAccessEffect,
+  type DocumentActionId,
+  type DocumentAccessResourceType,
+} from "./access.js"
+export {
   createDocumentChunkId,
   createDocumentId,
   createDocumentParseRunId,

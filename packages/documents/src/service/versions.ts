@@ -4,6 +4,7 @@ import { recordDocumentVersionCreatedAuditEffect } from "../audit/index.js"
 import type { DocumentsServiceDependencies } from "./dependencies.js"
 import { getDocumentRecordEffect, getDocumentVersionRecordEffect } from "./lookups.js"
 import { getAvailableOrganizationStorageObjectEffect } from "./storage.js"
+import { requireDocumentAccessEffect } from "./access.js"
 import type {
   CreateDocumentVersionInput,
   CreateUploadDocumentVersionInput,
@@ -21,6 +22,13 @@ export function createDocumentVersionOperations(
   const createDocumentVersionEffect = Effect.fn("documents.service.createVersion")(function* (
     input: CreateDocumentVersionInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: "documents.version.create",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_version",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const document = yield* getDocumentRecordEffect(repository, {
       documentId: input.documentId,
@@ -53,6 +61,13 @@ export function createDocumentVersionOperations(
 
   const createUploadDocumentVersionEffect = Effect.fn("documents.service.createUploadVersion")(
     function* (input: CreateUploadDocumentVersionInput) {
+      yield* requireDocumentAccessEffect({
+        actionId: input.actionId ?? "documents.version.upload.text.create",
+        authorization: input.authorization,
+        organizationId: input.organizationId,
+        resourceType: "document_version",
+      })
+
       const repository = yield* dependencies.resolveRepositoryEffect()
       const document = yield* getDocumentRecordEffect(repository, {
         documentId: input.documentId,

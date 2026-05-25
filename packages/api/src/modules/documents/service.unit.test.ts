@@ -28,6 +28,9 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    document: ["create"],
+    document_chunk: ["read"],
+    document_version: ["create", "parse"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -362,6 +365,108 @@ describe("createDocumentsApiService", () => {
       )
 
       assert.strictEqual(error._tag, "DocumentOrganizationForbiddenError")
+    })
+  )
+
+  it.effect("denies organization-only API keys without document action permissions", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+        now: () => documentsTestDate,
+      })
+      const documents = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        createParseRunId: () => "docparse_1",
+        createVersionId: () => "docver_1",
+        audit,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+      })
+      const service = createDocumentsApiService({
+        documents,
+        storage: createMemoryStorageService(),
+      })
+      const organizationOnlyActor = {
+        ...validActor,
+        permissions: {
+          organization: ["read", "write"],
+        },
+      } satisfies ApiActorContext
+      const createError = yield* Effect.flip(
+        service.createDocumentEffect(organizationOnlyActor, {
+          organizationId: "org_123",
+          title: "Security Policy",
+        })
+      )
+      const document = yield* service.createDocumentEffect(validActor, {
+        organizationId: "org_123",
+        title: "Security Policy",
+      })
+      const reserveError = yield* Effect.flip(
+        service.reserveTextUploadEffect(organizationOnlyActor, {
+          documentId: document.id,
+          values: {
+            byteSize: 10,
+            organizationId: document.organizationId,
+          },
+        })
+      )
+      const versionError = yield* Effect.flip(
+        service.createTextVersionEffect(organizationOnlyActor, {
+          documentId: document.id,
+          values: {
+            contentText: "Alpha beta",
+            organizationId: document.organizationId,
+          },
+        })
+      )
+      const version = yield* service.createTextVersionEffect(validActor, {
+        documentId: document.id,
+        values: {
+          contentText: "Alpha beta",
+          organizationId: document.organizationId,
+        },
+      })
+      const parseError = yield* Effect.flip(
+        service.parseTextVersionEffect(organizationOnlyActor, {
+          documentVersionId: version.id,
+          values: {
+            contentText: "Alpha beta",
+            organizationId: document.organizationId,
+          },
+        })
+      )
+      const chunkError = yield* Effect.flip(
+        service.listChunksEffect(organizationOnlyActor, {
+          documentVersionId: version.id,
+          query: {
+            organizationId: document.organizationId,
+          },
+        })
+      )
+      const documentsAfterDenial = yield* repository.listDocumentsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+      const versionsAfterDenial = yield* repository.listDocumentVersionsEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+      })
+
+      assert.strictEqual(createError._tag, "AccessDeniedError")
+      assert.strictEqual(reserveError._tag, "AccessDeniedError")
+      assert.strictEqual(versionError._tag, "AccessDeniedError")
+      assert.strictEqual(parseError._tag, "AccessDeniedError")
+      assert.strictEqual(chunkError._tag, "AccessDeniedError")
+      assert.deepStrictEqual(
+        documentsAfterDenial.map((record) => record.id),
+        ["doc_1"]
+      )
+      assert.deepStrictEqual(
+        versionsAfterDenial.map((record) => record.id),
+        ["docver_1"]
+      )
     })
   )
 

@@ -1,3 +1,4 @@
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type { AuditService } from "@repo/audit"
 import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
@@ -20,7 +21,14 @@ export type DocumentsHealth = {
   readonly packageName: string
 }
 
+export type DocumentsAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type CreateDocumentInput = {
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly createdByUserId?: string | null
   readonly description?: string | null
   readonly organizationId: string
@@ -29,6 +37,7 @@ export type CreateDocumentInput = {
 } & DocumentsAuditContext
 
 export type CreateDocumentVersionInput = {
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly byteSize?: number
   readonly checksumSha256?: string | null
   readonly contentType: string
@@ -40,6 +49,10 @@ export type CreateDocumentVersionInput = {
 } & DocumentsAuditContext
 
 export type CreateUploadDocumentVersionInput = {
+  readonly actionId?:
+    | "documents.version.upload.text.create"
+    | "documents.version.upload.text.finalize"
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly documentId: string
   readonly organizationId: string
   readonly storageObjectId: string
@@ -61,6 +74,8 @@ export type ListDocumentsInput = {
 }
 
 export type StartParseRunInput = {
+  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly organizationId: string
   readonly parserType: string
@@ -74,6 +89,8 @@ export type CompleteParseRunChunkInput = {
 }
 
 export type CompleteParseRunInput = {
+  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly chunks: readonly CompleteParseRunChunkInput[]
   readonly organizationId: string
   readonly parseRunId: string
@@ -86,18 +103,23 @@ export type CompleteParseRunResult = {
 }
 
 export type ParseUploadedTextDocumentVersionInput = {
+  readonly actionId?: "documents.version.upload.text.parse"
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly maxChunkCharacters?: number
   readonly organizationId: string
 } & DocumentsAuditContext
 
 export type FailParseRunInput = {
+  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly errorMessage: string
   readonly organizationId: string
   readonly parseRunId: string
 } & DocumentsAuditContext
 
 export type ListDocumentChunksInput = {
+  readonly authorization?: DocumentsAccessAuthorizationInput
   readonly documentVersionId?: string
   readonly limit?: number
   readonly organizationId: string
