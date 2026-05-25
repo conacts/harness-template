@@ -54,7 +54,7 @@ worktree.
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
 | `CRON_SECRET`                           | API project            | `apps/api/.env.example` | Bearer secret for Vercel Cron routes. Optional locally unless testing cron.   |
 | `NEXT_PUBLIC_API_URL`                   | Harness or apps        | app `.env.example`      | Explicit API origin fallback; related projects can provide deployment URLs.   |
-| `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; related projects can provide deployment URLs. |
+| `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; optional for `apps/web` until the app project is linked. |
 | `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit marketing/docs web origin fallback; related projects can provide deployment URLs. |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
 | `NEXT_PUBLIC_POSTHOG_HOST`              | App/web apps           | app `.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |

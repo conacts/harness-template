@@ -289,7 +289,7 @@ apps/app NEXT_PUBLIC_APP_URL -> NEXT_PUBLIC_APP_URL, else VERCEL_URL
 apps/app NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_URL
 
 apps/web NEXT_PUBLIC_API_URL -> related API project URL, else NEXT_PUBLIC_API_URL
-apps/web NEXT_PUBLIC_APP_URL -> related app project URL, else NEXT_PUBLIC_APP_URL
+apps/web NEXT_PUBLIC_APP_URL -> related app project URL, else optional NEXT_PUBLIC_APP_URL
 apps/web NEXT_PUBLIC_WEB_URL -> NEXT_PUBLIC_WEB_URL, else VERCEL_URL
 
 apps/api BETTER_AUTH_URL     -> BETTER_AUTH_URL, else resolved API URL

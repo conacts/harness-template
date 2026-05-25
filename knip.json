@@ -38,7 +38,7 @@
       "ignoreDependencies": ["@repo/db"]
     },
     "apps/web": {
-      "entry": ["env.ts"],
+      "entry": ["env.ts", "**/*.unit.test.{ts,tsx}"],
       "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
       "ignoreDependencies": ["@tailwindcss/postcss"]
     },
