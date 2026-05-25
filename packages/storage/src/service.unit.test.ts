@@ -325,6 +325,44 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("deletes provider bytes when a pending delete loses its claim to an upload", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = rejectPendingDeleteTransitionAsAvailable(memoryRepository)
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const deletedRecord = yield* service.deleteStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const deleteCall = getOnlyDeleteCall(blobService.deleteCalls)
+
+      assert.strictEqual(deleteCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(deletedRecord.status, "deleted")
+      assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
+    })
+  )
+
   it.effect("cleans up uploaded bytes when final metadata transition loses to delete", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
@@ -931,6 +969,30 @@ function rejectAvailableTransitionAsDeleted(
           availableAt: null,
           deletedAt: stableDate,
           status: "deleted",
+        })
+
+        return null
+      })
+    },
+  }
+}
+
+function rejectPendingDeleteTransitionAsAvailable(
+  repository: StorageObjectRepository
+): StorageObjectRepository {
+  return {
+    ...repository,
+    updateStorageObjectStatusEffect: (input) => {
+      if (input.status !== "deleted" || input.expectedStatus !== "pending") {
+        return repository.updateStorageObjectStatusEffect(input)
+      }
+
+      return Effect.gen(function* () {
+        yield* repository.updateStorageObjectStatusEffect({
+          ...input,
+          availableAt: stableDate,
+          deletedAt: null,
+          status: "available",
         })
 
         return null

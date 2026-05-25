@@ -426,7 +426,24 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
 
     if (storageObject.status === "pending") {
-      return yield* markStorageObjectDeletedEffect(input)
+      const repository = yield* resolveRepositoryEffect()
+      const pendingDeletedRecord = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
+        availableAt: null,
+        deletedAt: now(),
+        expectedStatus: "pending",
+        status: "deleted",
+      })
+
+      if (pendingDeletedRecord) {
+        return pendingDeletedRecord
+      }
+
+      const currentRecord = yield* getStorageObjectEffect(input)
+
+      if (currentRecord.status === "deleted") {
+        return currentRecord
+      }
     }
 
     if (storageObject.status !== "deleted") {
