@@ -12,6 +12,12 @@ export function runPaymentsRouteEffect<T>(effect: PaymentsApiServiceEffect<T>): 
 
 function toPaymentsApiError(error: PaymentsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "PAYMENTS_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "PAYMENTS_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "PAYMENTS_ACCESS_READER_FAILED", error.message)
     case "PaymentsAuditRecordError":
       return new ApiError(500, "PAYMENTS_AUDIT_RECORD_FAILED", error.message)
     case "PaymentsInputError":

@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
 import { PaymentsStateError } from "@repo/payments"
 import { Effect } from "effect"
@@ -174,6 +175,46 @@ describe("payments routes", () => {
         "Billing checkout_session billing_checkout_123 cannot be completed from status failed.",
     })
     expect(response.status).toBe(409)
+  })
+
+  it("maps payments action access denials to JSON responses", async () => {
+    const service = createPaymentsServiceStub({
+      createCheckoutSessionEffect: vi.fn<PaymentsApiService["createCheckoutSessionEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "payments.checkout_session.create",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            safeSummary: "API key is missing required permission billing_checkout_session:create.",
+          })
+        )
+      ),
+    })
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/checkout-sessions", {
+      body: JSON.stringify({
+        billingCustomerId: "billing_customer_123",
+        cancelUrl: "https://app.example.com/billing/cancel",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://app.example.com/billing/success",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "PAYMENTS_ACCESS_DENIED",
+      error: "API key is missing required permission billing_checkout_session:create.",
+    })
+    expect(response.status).toBe(403)
   })
 })
 
