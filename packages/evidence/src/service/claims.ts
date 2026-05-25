@@ -61,11 +61,10 @@ export function createEvidenceClaimOperations(
       authorization: input.authorization,
       organizationId: recordInput.organizationId,
       repository,
-      resource: {
+      resource: evidenceClaimScopeAccessResource({
         organizationId: recordInput.organizationId,
-        type: "evidence_claim",
-        workspaceId: recordInput.workspaceId ?? null,
-      },
+        workspaceId: recordInput.workspaceId,
+      }),
       workspaceId: recordInput.workspaceId ?? null,
     })
 
