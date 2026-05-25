@@ -12,23 +12,128 @@ pnpm gen package --args name={{ name }},kind={{ kind }}
 
 `{{ kind }}` ({{ packageKindLabel }})
 
+This package follows `docs/harness/generator-contract.md`. The generated shape
+is a starting contract, not proof that the package is complete.
+
 {{#if isIncubator}}
 This package is intentionally incomplete. It reserves a package boundary while
 the first real lifecycle, service interface, and consumer are still being
 designed.
 {{/if}}
-
 {{#if isProviderShell}}
 This package is a provider shell. Keep it plain while it only owns env
 contracts, constants, templates, or SDK client factories. Add an Effect-backed
 service only when the package owns real remote operations with typed failures.
 {{/if}}
-
 {{#if isDurablePrimitive}}
 This package is a durable primitive starter. It includes typed errors,
 service/repository seams, memory-backed testing rails, and package-local tests.
 Replace the starter record lifecycle with the package's real domain lifecycle
 before adding product consumers.
+{{/if}}
+
+## Generated Folder Contract
+
+{{#if isIncubator}}
+The incubator package shape is intentionally small:
+
+```txt
+packages/{{ name }}/
+  AGENTS.md
+  README.md
+  package.json
+  src/index.ts
+  src/index.unit.test.ts
+  tsconfig.json
+  tsconfig.build.json
+  vitest.config.ts
+  vitest.unit.config.ts
+  vitest.int.config.ts
+```
+
+Intentionally absent:
+
+- `src/service/`;
+- `src/repository/`;
+- `src/testing/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`.
+
+Scaling rule: keep the package this small until the first real lifecycle,
+public interface, expected failures, and first consumer are known.
+{{/if}}
+{{#if isProviderShell}}
+The provider shell shape is intentionally plain:
+
+```txt
+packages/{{ name }}/
+  AGENTS.md
+  README.md
+  package.json
+  src/index.ts
+  src/index.unit.test.ts
+  tsconfig.json
+  tsconfig.build.json
+  vitest.config.ts
+  vitest.unit.config.ts
+  vitest.int.config.ts
+```
+
+Intentionally absent:
+
+- Effect service;
+- repository;
+- audit;
+- queues;
+- transactions;
+- package-local scenarios;
+- fake provider behavior that does not correspond to real operations.
+
+Scaling rule: add an Effect-backed provider service only when this package owns
+a real remote operation with typed failures, such as send, upload, delete,
+checkout, verify, or publish.
+{{/if}}
+{{#if isDurablePrimitive}}
+The durable primitive shape starts with service, repository, and testing rails:
+
+```txt
+packages/{{ name }}/src/
+  errors.ts
+  index.ts
+  repository/
+    index.ts
+    memory.ts
+    types.ts
+  service/
+    factory.ts
+    index.ts
+    types.ts
+  testing/
+    builders/
+      index.ts
+      {{ name }}.ts
+    factories/
+      index.ts
+      {{ name }}.ts
+    index.ts
+    types.ts
+```
+
+Intentionally absent:
+
+- `src/testing/scenarios/`;
+- `src/audit/`;
+- `src/queues/`;
+- `src/tools/`;
+- `src/service/transactions/`;
+- DB schema, migrations, and Drizzle repository.
+
+Scaling rule: add each absent folder only in the same change that adds real
+behavior and tests for that capability. Builders and factories are generated;
+package scenarios are not generated until a reusable multi-record lifecycle
+graph exists.
 {{/if}}
 
 ## Scope
@@ -51,6 +156,20 @@ This package should own:
 
 This package should not own HTTP routes, CLI commands, app process wiring, or
 product-specific behavior unless this package is explicitly the reusable owner.
+
+## Scaling Rules
+
+- Add `src/testing/scenarios/` only after this package owns a reusable
+  multi-record lifecycle graph that multiple tests, journeys, or examples should
+  compose.
+- Add `src/audit/` only when this package emits product-visible audit events.
+- Add `src/queues/` only when this package publishes or handles real queue
+  payloads.
+- Add `src/tools/` through `pnpm gen tool` only after a named product action
+  needs an AI/agent-callable adapter.
+- Add `src/service/transactions/` only after the transaction matrix identifies
+  one authoritative product state transition that needs all-or-nothing audit.
+- Do not add empty capability folders.
 
 ## Decision Checklist
 
@@ -130,6 +249,14 @@ The generated durable package starts with a small `./testing` surface:
   intent;
 - `src/testing/types.ts` holds package-local test record types;
 - `src/testing/index.ts` exports the public testing surface.
+
+The testing ladder is:
+
+```txt
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+This generator creates the builder and factory levels only.
 
 Do not add empty capability folders. Add `src/testing/scenarios/` only after the
 package has a real reusable lifecycle graph, such as a completed run, parsed

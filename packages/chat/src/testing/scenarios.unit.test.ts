@@ -19,10 +19,44 @@ describe("chat testing scenarios", () => {
         scenario.transcript.messages.map((message) => message.id),
         [scenario.userMessage.id, scenario.assistantMessage.id]
       )
+      assert.deepStrictEqual(
+        scenario.resources.map((resource) => resource.resourceType),
+        [
+          "chat",
+          "chat_participant",
+          "chat_participant",
+          "chat_message",
+          "chat_message",
+          "chat_stream",
+        ]
+      )
+      assert.deepStrictEqual(
+        scenario.cleanupHints.map((hint) => hint.resourceType),
+        [
+          "chat_stream",
+          "chat_message",
+          "chat_message",
+          "chat_participant",
+          "chat_participant",
+          "chat",
+        ]
+      )
       assert.ok(
         scenario.auditEvents.some((event) => event.action === "chat.message.posted"),
         "expected message-posted audit event"
       )
+    })
+  )
+
+  it.effect("preserves explicit null workspace overrides", () =>
+    Effect.gen(function* () {
+      const scenario = yield* createPrivateChatTranscriptScenarioEffect({
+        workspaceId: null,
+      })
+
+      assert.strictEqual(scenario.workspaceId, null)
+      assert.strictEqual(scenario.chat.workspaceId, null)
+      assert.strictEqual(scenario.context.workspaceId, null)
     })
   )
 })

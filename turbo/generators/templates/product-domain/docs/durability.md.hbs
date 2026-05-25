@@ -3,6 +3,12 @@
 The generated {{ titleName }} package is intentionally memory-backed. Complete
 this checklist before treating it as durable product storage.
 
+This document is an upgrade plan for product rails, not evidence that the
+generated domain already has final durable implementation. The generator
+explicitly defers DB schema and migrations, `src/service/transactions/`,
+`src/tools/`, `src/testing/scenarios/`, `packages/examples` entries, and
+seed/materializer behavior.
+
 ## Package Testing Rails
 
 The generated package starts with local helpers:

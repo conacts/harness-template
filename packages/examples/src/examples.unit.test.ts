@@ -11,6 +11,7 @@ import {
   isExampleName,
   type ExampleName,
 } from "./index.js"
+import * as examplesPublicSurface from "./index.js"
 import { ExampleNotFoundError } from "./errors.js"
 
 describe("@repo/examples shell", () => {
@@ -41,6 +42,17 @@ describe("@repo/examples shell", () => {
     })
   )
 
+  it.effect("keeps artifact workflow graph helpers behind the public seam", () =>
+    Effect.sync(() => {
+      assert.isTrue(hasExport("createArtifactWorkflowExampleEffect"))
+      assert.isFalse(hasExport("artifactWorkflowExampleDefinition"))
+      assert.isFalse(hasExport("createArtifactWorkflowGraph"))
+      assert.isFalse(hasExport("createArtifactWorkflowCleanupHints"))
+      assert.isFalse(hasExport("createMaterializedArtifactWorkflowGraph"))
+      assert.isFalse(hasExport("createMaterializedArtifactWorkflowCleanupHints"))
+    })
+  )
+
   it.effect("creates the selected default example", () =>
     Effect.gen(function* () {
       const example = yield* createExampleEffect()
@@ -63,3 +75,7 @@ describe("@repo/examples shell", () => {
     })
   )
 })
+
+function hasExport(exportName: string): boolean {
+  return Object.hasOwn(examplesPublicSurface, exportName)
+}

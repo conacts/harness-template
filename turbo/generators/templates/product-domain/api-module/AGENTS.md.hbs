@@ -3,6 +3,11 @@
 `packages/api/src/modules/{{ name }}` is the HTTP adapter for
 `packages/{{ name }}`.
 
+The generated product domain creates adapter rails, not final durable
+implementation. This module should stay transport-only while the owning package
+decides DB schema, tools, scenarios, transactions, examples, and future
+seed/materializer behavior.
+
 ## Do
 
 - Keep routes thin: parse input, attach auth context, call `@repo/{{ name }}`,

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { ExampleInputError } from "../errors.js"
+import { ExampleInputError } from "../../errors.js"
 import { createArtifactWorkflowExampleEffect } from "./index.js"
 
 describe("artifact workflow example", () => {
@@ -38,11 +38,27 @@ describe("artifact workflow example", () => {
         example.agentTrail.completedRun.id,
       ])
       assert.deepStrictEqual(example.resolvedExample.graph.chatIds, [example.chatTrail.chat.id])
+      assert.strictEqual(
+        example.resolvedExample.graph.primaryResourceKey,
+        `workspace:${example.workspace.id}`
+      )
+      assert.ok(
+        isSortedAscending(example.resolvedExample.graph.resourceKeys),
+        "expected sorted resource keys"
+      )
       assert.ok(
         example.resolvedExample.graph.resources.some(
           (resource) =>
             resource.resourceType === "export_artifact" &&
-            resource.resourceId === example.exportArtifact.exportArtifact.id
+            resource.resourceId === example.exportArtifact.exportArtifact.id &&
+            resource.ownerPackage === "@repo/exports"
+        )
+      )
+      assert.ok(
+        example.resolvedExample.graph.resources.some(
+          (resource) =>
+            resource.resourceType === "evidence_citation_source" &&
+            resource.lifecycle === "referenced"
         )
       )
       assert.ok(
@@ -51,6 +67,10 @@ describe("artifact workflow example", () => {
             hint.resourceType === "organization" && hint.resourceId === example.organization.id
         )
       )
+      assertCleanupHintsCoverDurableResources({
+        cleanupHints: example.resolvedExample.metadata.cleanupHints,
+        resources: example.resolvedExample.graph.resources,
+      })
     })
   )
 
@@ -96,3 +116,42 @@ describe("artifact workflow example", () => {
     })
   )
 })
+
+function isSortedAscending(values: readonly string[]): boolean {
+  return values.every((value, index) => {
+    if (index === 0) {
+      return true
+    }
+
+    const previousValue = values[index - 1]
+
+    return previousValue === undefined || previousValue.localeCompare(value) <= 0
+  })
+}
+
+function assertCleanupHintsCoverDurableResources(input: {
+  readonly cleanupHints: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+  readonly resources: readonly {
+    readonly lifecycle: "created" | "referenced"
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+}): void {
+  const cleanupKeys = new Set(
+    input.cleanupHints.map((hint) => `${hint.resourceType}:${hint.resourceId}`)
+  )
+
+  for (const resource of input.resources) {
+    if (resource.lifecycle === "referenced") {
+      continue
+    }
+
+    assert.ok(
+      cleanupKeys.has(`${resource.resourceType}:${resource.resourceId}`),
+      `expected cleanup hint for ${resource.resourceType}:${resource.resourceId}`
+    )
+  }
+}

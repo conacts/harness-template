@@ -1,0 +1,65 @@
+import { createResolvedExample } from "../../../resolved-examples/index.js"
+import type { ResolvedExample } from "../../../resolved-examples/index.js"
+import { artifactWorkflowExampleDate, artifactWorkflowExampleName } from "../definition.js"
+import {
+  createMaterializedArtifactWorkflowCleanupHints,
+  createMaterializedArtifactWorkflowGraph,
+} from "../graph.js"
+import type { MaterializedArtifactWorkflowAgentChat } from "./agent-chat.js"
+import type { MaterializedArtifactWorkflowDocumentEvidence } from "./document-evidence.js"
+import type { MaterializedArtifactWorkflowExport } from "./export-artifact.js"
+import type { MaterializedArtifactWorkflowIdentity } from "./identity.js"
+
+export function createMaterializedArtifactWorkflowResolvedExample(input: {
+  readonly agentChat: MaterializedArtifactWorkflowAgentChat
+  readonly documentEvidence: MaterializedArtifactWorkflowDocumentEvidence
+  readonly exportResult: MaterializedArtifactWorkflowExport
+  readonly identity: MaterializedArtifactWorkflowIdentity
+  readonly runId: string
+}): ResolvedExample {
+  return createResolvedExample({
+    cleanupHints: createMaterializedArtifactWorkflowCleanupHints({
+      agentRunId: input.agentChat.agentRun.id,
+      chatId: input.agentChat.chat.id,
+      documentChunkId: input.documentEvidence.documentChunk.id,
+      documentId: input.documentEvidence.documentRecord.id,
+      documentParseRunId: input.documentEvidence.parseRun.id,
+      documentSourceSpanId: input.documentEvidence.documentSourceSpan.id,
+      documentVersionId: input.documentEvidence.documentVersion.id,
+      evidenceCitationId: input.documentEvidence.evidenceCitation.id,
+      evidenceClaimId: input.documentEvidence.supportedClaim.id,
+      exportArtifactId: input.exportResult.exportArtifact.id,
+      exportStorageObjectId: input.exportResult.exportStorageObject.id,
+      memberId: input.identity.memberRecord.id,
+      organizationId: input.identity.organizationRecord.id,
+      sourceStorageObjectId: input.documentEvidence.sourceStorageObject.id,
+      userId: input.identity.userRecord.id,
+      workspaceId: input.identity.workspace.id,
+    }),
+    createdAt: artifactWorkflowExampleDate,
+    graph: createMaterializedArtifactWorkflowGraph({
+      agentRunId: input.agentChat.agentRun.id,
+      chatId: input.agentChat.chat.id,
+      documentChunkId: input.documentEvidence.documentChunk.id,
+      documentId: input.documentEvidence.documentRecord.id,
+      documentParseRunId: input.documentEvidence.parseRun.id,
+      documentSourceSpanId: input.documentEvidence.documentSourceSpan.id,
+      documentVersionId: input.documentEvidence.documentVersion.id,
+      evidenceCitationId: input.documentEvidence.evidenceCitation.id,
+      evidenceClaimId: input.documentEvidence.supportedClaim.id,
+      exportArtifactId: input.exportResult.exportArtifact.id,
+      exportStorageObjectId: input.exportResult.exportStorageObject.id,
+      memberId: input.identity.memberRecord.id,
+      organizationId: input.identity.organizationRecord.id,
+      sourceStorageObjectId: input.documentEvidence.sourceStorageObject.id,
+      userId: input.identity.userRecord.id,
+      workspaceId: input.identity.workspace.id,
+    }),
+    id: `resolved_example_examples_int_${input.runId}`,
+    metadataValues: {
+      materialized: true,
+      source: "db-backed-composition-test",
+    },
+    name: artifactWorkflowExampleName,
+  })
+}

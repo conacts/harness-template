@@ -21,6 +21,26 @@ describe("documents testing scenarios", () => {
       assert.strictEqual(scenario.chunks[0]?.documentVersionId, scenario.version.id)
       assert.strictEqual(scenario.sourceSpans[0]?.documentChunkId, scenario.chunks[0]?.id)
       assert.deepStrictEqual(
+        scenario.resources.map((resource) => resource.resourceType),
+        [
+          "document",
+          "document_version",
+          "document_parse_run",
+          "document_chunk",
+          "document_source_span",
+        ]
+      )
+      assert.deepStrictEqual(
+        scenario.cleanupHints.map((hint) => hint.resourceType),
+        [
+          "document_source_span",
+          "document_chunk",
+          "document_parse_run",
+          "document_version",
+          "document",
+        ]
+      )
+      assert.deepStrictEqual(
         chunks.map((chunk) => chunk.id),
         scenario.chunks.map((chunk) => chunk.id)
       )

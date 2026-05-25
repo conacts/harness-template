@@ -1,0 +1,132 @@
+import { Effect } from "effect"
+
+import { createAgentsService } from "@repo/agents"
+import type { AgentRunRecord } from "@repo/agents"
+import { createChatService } from "@repo/chat"
+import type { ChatTranscript } from "@repo/chat"
+import { createDocumentsService } from "@repo/documents"
+import type { DocumentChunkRecord, DocumentRecord } from "@repo/documents"
+import { createEvidenceService } from "@repo/evidence"
+import type { EvidenceClaimBundle } from "@repo/evidence"
+import { createExportsService, createRegisteredMarkdownExportTool } from "@repo/exports"
+import type { ExportArtifactRecord } from "@repo/exports"
+import { createStorageService } from "@repo/storage"
+import type { StorageObjectRecord } from "@repo/storage"
+import { createToolsService } from "@repo/tools"
+import { createWorkspacesService } from "@repo/workspaces"
+import type { WorkspaceRecord } from "@repo/workspaces"
+
+import type { MaterializedArtifactWorkflow } from "./materialize.js"
+import { createMemoryStorageBlobService } from "./storage.js"
+import type { DbClientModule } from "./types.js"
+
+export type MaterializedArtifactWorkflowReadback = {
+  readonly agentRun: AgentRunRecord
+  readonly chatTranscript: ChatTranscript
+  readonly chunks: readonly DocumentChunkRecord[]
+  readonly claimBundle: EvidenceClaimBundle
+  readonly document: DocumentRecord
+  readonly exportArtifact: ExportArtifactRecord
+  readonly exportStorageObject: StorageObjectRecord
+  readonly workspace: WorkspaceRecord
+}
+
+export function readMaterializedArtifactWorkflowEffect(
+  input: MaterializedArtifactWorkflow
+): Effect.Effect<MaterializedArtifactWorkflowReadback, unknown> {
+  return Effect.gen(function* () {
+    const workspaceService = createWorkspacesService()
+    const documentsService = createDocumentsService()
+    const evidenceService = createEvidenceService()
+    const exportsService = createExportsService()
+    const agentsService = createAgentsService({
+      tools: createToolsService({
+        tools: [createRegisteredMarkdownExportTool(createExportsService())],
+      }),
+    })
+    const chatService = createChatService()
+    const storageService = createStorageService({
+      getBlobService: () => createMemoryStorageBlobService(),
+    })
+    const firstChunk = yield* requireFirstEffect(
+      input.documentChunks,
+      "Expected materialized workflow to include a document chunk."
+    )
+    const workspace = yield* workspaceService.getWorkspaceEffect(
+      {
+        actorId: input.user.id,
+        actorType: "user",
+        organizationId: input.organization.id,
+      },
+      {
+        workspaceId: input.workspace.id,
+      }
+    )
+    const documentRecord = yield* documentsService.getDocumentEffect({
+      documentId: input.document.id,
+      organizationId: input.organization.id,
+    })
+    const chunks = yield* documentsService.listDocumentChunksEffect({
+      documentVersionId: firstChunk.documentVersionId,
+      organizationId: input.organization.id,
+    })
+    const claimBundle = yield* evidenceService.getClaimBundleEffect({
+      evidenceClaimId: input.evidenceClaim.id,
+      organizationId: input.organization.id,
+    })
+    const exportArtifact = yield* exportsService.getExportEffect({
+      exportArtifactId: input.exportArtifact.id,
+      organizationId: input.organization.id,
+    })
+    const exportStorageObject = yield* storageService.getStorageObjectEffect({
+      owner: {
+        organizationId: input.organization.id,
+        type: "organization",
+      },
+      storageObjectId: input.exportStorageObject.id,
+    })
+    const agentRun = yield* agentsService.getAgentRunEffect(input.context.agent, {
+      agentRunId: input.agentRun.id,
+    })
+    const chatTranscript = yield* chatService.getChatTranscriptEffect(input.context.chat, {
+      chatId: input.chat.id,
+    })
+
+    return {
+      agentRun,
+      chatTranscript,
+      chunks,
+      claimBundle,
+      document: documentRecord,
+      exportArtifact,
+      exportStorageObject,
+      workspace,
+    }
+  })
+}
+
+export function listArtifactWorkflowAuditActionsEffect(input: {
+  readonly dbClient: DbClientModule
+  readonly organizationId: string
+}): Effect.Effect<readonly string[]> {
+  return Effect.promise(async () => {
+    const result = await input.dbClient.pool.query<{ action: string }>(
+      'select "action" from "audit_event" where "organization_id" = $1 order by "created_at", "id"',
+      [input.organizationId]
+    )
+
+    return result.rows.map((row) => row.action)
+  })
+}
+
+function requireFirstEffect<T>(records: readonly T[], message: string): Effect.Effect<T> {
+  return Effect.sync(() => {
+    const record = records[0]
+
+    if (!record) {
+      throw new Error(message)
+    }
+
+    return record
+  })
+}

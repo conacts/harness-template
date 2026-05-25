@@ -7,8 +7,13 @@ The goal is not to create another broad primitive immediately. The goal is to
 standardize the data-helper ladder that already exists in the repo:
 
 ```text
-builders -> factories -> package scenarios -> example scenarios -> consumers
+builder -> factory -> scenario -> example -> future seed/materializer
 ```
+
+`docs/harness/generator-contract.md` defines how generators express this ladder.
+Examples are a scaling move after package-local scenarios are stable enough to
+compose; they are not generated as placeholders by package or product-domain
+generators.
 
 ## Current Read
 
@@ -25,18 +30,30 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | package shell with resolved-example types, typed errors, and artifact-workflow example | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data, not an operator command. |
-| `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the demo seed engine. |
+| `@repo/examples` | package shell with resolved-example types, typed errors, artifact-workflow example, and DB-backed composition test | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data, not an operator command, seed runner, file writer, or cleanup executor. |
+| `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the example materialization layer. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
 creates an organization admin, API key, workspace, cleanup hooks, and storage
 tracking. That is very close to the base context examples will need, but
 journeys should continue to exercise the public API rather than becoming a
-general seed system.
+general state materialization system.
 
 ## Vocabulary
 
 Use the smallest abstraction that describes the data being created.
+
+The ladder is:
+
+```text
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+Each step has one job. Builders and factories make small valid data easy.
+Scenarios create package-local lifecycle graphs. Examples compose those package
+graphs into complete local/development application state. A future seed or
+materializer command may consume examples and decide how to write durable state,
+but that command is a consumer, not part of `packages/examples`.
 
 ### Builders
 
@@ -94,6 +111,9 @@ Rules:
   implementation files.
 - A package scenario should not own cross-product orchestration. It should
   produce the smallest useful domain graph for its owner.
+- Scenario outputs should include `resources` and `cleanupHints` when they
+  create durable records. These are metadata for composition; the package
+  scenario does not execute cleanup itself.
 
 Examples:
 
@@ -120,10 +140,17 @@ Rules:
 - Example scenarios return a `ResolvedExample` with a created-resource
   `ExampleGraph` and metadata.
 - Cleanup hints belong in `ResolvedExample.metadata.cleanupHints`. They are
-  guidance for future seed/materializer consumers, not a persisted run receipt
-  or file lifecycle.
-- Example scenarios should be deterministic enough for repeatable local demos and
-  flexible enough to accept scenario parameters.
+  guidance for future seed/materializers, not a durable operation receipt or
+  file lifecycle.
+- Example scenarios should be deterministic enough for repeatable local examples
+  and flexible enough to accept scenario parameters.
+- Example scenarios are complete by construction. If an example is selectable,
+  it must include every dependency needed for a coherent graph.
+- Example scenarios do not write files, expose CLI commands, seed databases
+  directly, or execute cleanup.
+- Scenario-local `testing/` helpers may materialize an example through real
+  package services for integration tests. Keep those helpers out of package
+  runtime exports; they are proof fixtures, not seed/materializer commands.
 
 Implemented example scenarios:
 
@@ -146,12 +173,21 @@ Rules:
 
 - Do not create a package-local command only to print or persist example data.
 - Keep `packages/examples` importable and deterministic.
+- Keep `packages/examples` out of direct database seed execution. It may expose
+  a complete graph and cleanup hints; a seed/materializer consumer chooses the
+  target database, environment guard, idempotency key, and cleanup behavior.
+- Keep DB-backed materialization code in scenario-local `testing/` folders when
+  it exists only to prove composition through real package services.
+- Do not write files from `packages/examples`. If previews or receipts are
+  useful later, generate them in the consumer that owns the command or UI.
+- Do not execute cleanup from `packages/examples`. Cleanup hints are metadata
+  describing what a consumer may remove, reset, archive, or inspect.
 - Keep scenario selection honest. `exampleNames` and
   `exampleDefinitions` must include only scenarios that have a real
   implementation and tests.
-- If a future seed/materialize command is needed, it should be explicit about
+- If a future seed/materializer command is needed, it should be explicit about
   target environment and fail loudly outside local/development contexts.
-- Materializers should consume a `ResolvedExample` rather than infer
+- Seed/materializers should consume a `ResolvedExample` rather than infer
   created resources.
 
 ## Journeys Vs Examples
@@ -204,19 +240,43 @@ packages/examples/
       resolved-example.ts
       types.ts
     scenarios/
-      artifact-workflow.ts
+      artifact-workflow/
+        index.ts
+        definition.ts
+        example.ts
+        graph.ts
+        testing/
+          assertions.ts
+          db-composition.int.test.ts
+          materialize.ts
+          readback.ts
       index.ts
   vitest.config.ts
   vitest.unit.config.ts
 ```
 
 The root `@repo/examples` export stays focused on scenario contracts. There is
-no `@repo/examples/seed` export and no package-local command.
+no package-local seed command, materializer export, file writer, or cleanup
+executor.
+
+Each selectable example should have a scenario directory once it coordinates
+multiple packages. Keep `definition.ts` for catalog metadata, `example.ts` for
+the public `create...ExampleEffect`, `graph.ts` for deterministic resolved
+graph construction, and `testing/` for DB-backed composition proof helpers.
+
+`pnpm gen example` is reserved as a future docs-only generator placeholder for
+this scenario directory shape. It should create complete example graph rails
+inside `packages/examples`, not seed data, write files, expose a command, or
+execute cleanup. `pnpm gen scenario` is the package-local precursor: it would
+create lifecycle graph rails under `packages/<owner>/src/testing/scenarios/`
+once a package has a real reusable scenario. Seed/materializer behavior remains
+future adapter work that consumes a resolved example.
 
 ```text
-@repo/examples        -> scenario contracts
-packages/journeys      -> API-first proof paths that may reuse scenario ideas
-future materializer     -> optional local/development consumer, if needed
+@repo/<owner>/testing   -> builders, factories, package scenarios
+@repo/examples          -> complete example graphs
+packages/journeys       -> API-first proof paths that may reuse scenario ideas
+future seed/materializer -> optional local/development consumer, if needed
 ```
 
 `@repo/examples` exposes a small implemented catalog:
@@ -240,7 +300,7 @@ flowchart TD
   factories["Package factories"]
   packageScenarios["Package testing scenarios"]
   exampleScenarios["packages/examples scenarios"]
-  consumer["Test, journey, or future materializer"]
+  consumer["Test, journey, or future seed/materializer"]
   liveState["Optional local/development app state"]
   journeys["packages/journeys e2e proof"]
 
@@ -271,21 +331,25 @@ organization admin
 -> audit history
 ```
 
-The example should return a resolved example. The output is not a manifest or
-persisted run receipt; it is an in-memory description of the created graph.
+The example should return a resolved example. The output is not a durable
+operation receipt; it is an in-memory description of the created graph.
 
 ```ts
 type ExampleResourceReference = {
-  readonly label?: string | null
+  readonly label: string | null
+  readonly lifecycle: "created" | "referenced"
+  readonly ownerPackage: string | null
   readonly resourceId: string
+  readonly resourceKey: string
   readonly resourceType: string
 }
 
 type ExampleCleanupHint = {
   readonly operation: "archive" | "delete" | "manual" | "reset"
   readonly order: number
-  readonly reason?: string | null
+  readonly reason: string | null
   readonly resourceId: string
+  readonly resourceKey: string
   readonly resourceType: string
 }
 
@@ -296,6 +360,8 @@ type ExampleGraph = {
   readonly evidenceClaimIds: readonly string[]
   readonly exportArtifactIds: readonly string[]
   readonly organizationId: string
+  readonly primaryResourceKey: string | null
+  readonly resourceKeys: readonly string[]
   readonly resources: readonly ExampleResourceReference[]
   readonly storageObjectIds: readonly string[]
   readonly userIds: readonly string[]
@@ -303,9 +369,11 @@ type ExampleGraph = {
 }
 
 type ResolvedExample = {
+  readonly contractVersion: 1
   readonly createdAt: Date
   readonly graph: ExampleGraph
   readonly id: string
+  readonly kind: "resolved_example"
   readonly metadata: {
     readonly cleanupHints: readonly ExampleCleanupHint[]
     readonly values: Readonly<Record<string, unknown>>
@@ -313,6 +381,13 @@ type ResolvedExample = {
   readonly name: "artifact-workflow"
 }
 ```
+
+`resourceKey` is always `${resourceType}:${resourceId}`. `createResolvedExample`
+normalizes resources and cleanup hints by this key, dedupes duplicate resource
+references, sorts ID arrays, and falls back to the first resource key when a
+provided primary key is not present. This keeps the graph deterministic for
+previews, journeys, and future local seed/materializers while preserving the
+package as plain composition code.
 
 Keep the first scenario small. The value is deterministic composition, not a
 massive fake customer universe.
@@ -353,9 +428,11 @@ The package-local helper rails and first examples package are now in place.
 
 5. Keep examples command-free.
    - Import `@repo/examples` directly from tests, journeys, or future
-     materializers.
-   - Add an operator command only when it materializes real durable state and the
-     command contract is worth preserving.
+     seed/materializers.
+   - Add an operator command only when it materializes real durable state, has
+     local/development guardrails, and the command contract is worth preserving.
+   - Do not put the command, file writing, database seeding, or cleanup
+     execution inside `packages/examples`.
 
 ## Recommended Implementation Order
 
@@ -363,16 +440,21 @@ The package-local helper rails and first examples package are now in place.
 2. Keep package-local scenarios focused on stable, reusable lifecycle graphs.
 3. Keep the first `packages/examples` scenario small and deterministic:
    `artifact-workflow`.
-4. Add DB-backed scenario materialization only when a product needs it.
+4. Add DB-backed composition tests when they prove an example can be coherently
+   materialized through package services.
 5. Add a journey that verifies the materialized scenario is coherent through public
    API reads where practical.
+6. Add a future seed/materializer consumer only when local demo state needs an
+   operator workflow.
 
 ## Strong Opinion
 
-Do not start by creating `packages/seed`. Seed is an operator behavior, not the
-domain model. The reusable model is example scenario composition. Once
-`packages/examples` can create and describe realistic state, a harness command,
-CLI command, or test fixture can decide how to materialize it.
+Do not start by adding materialization commands. Materialization is operator
+behavior, not the domain model. The reusable model is example scenario
+composition. Once `packages/examples` can create and describe realistic state, a
+harness command, CLI command, or test fixture can decide how to materialize it.
+That consumer owns file output, database seeding, idempotency, and cleanup
+execution.
 
 Also do not make examples a replacement for journeys. Journeys prove product
 behavior. Examples create useful state. They should share vocabulary and some

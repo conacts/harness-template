@@ -4,6 +4,10 @@ The generated {{ titleName }} package starts with an in-memory repository so the
 package, API adapter, and journey rails compile immediately. It is not durable
 product storage.
 
+DB schema and migrations are explicitly deferred by the generator. Add them only
+after the product model is stable enough to replace the starter memory
+repository with a DB-backed repository, cleanup helpers, and integration tests.
+
 Use this document to design the actual {{ titleName }} data model before
 creating schema. The mechanical upgrade checklist lives in `durability.md`.
 

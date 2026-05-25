@@ -4,6 +4,24 @@
 
 Package status: `app-owned domain`.
 
+## Generated Rails Contract
+
+This product domain starts as product rails, not final durable implementation.
+The generated files create the first package/API/action/audit/journey/docs loop
+so the real product behavior has a clear path to grow.
+
+Explicitly deferred until the domain has concrete behavior:
+
+- DB schema and migrations;
+- `packages/{{ name }}/src/tools/`;
+- `packages/{{ name }}/src/testing/scenarios/`;
+- `packages/{{ name }}/src/service/transactions/`;
+- `packages/examples` entries;
+- seed/materializer behavior.
+
+Do not add empty folders or placeholder runtime code for those layers. Add each
+one only with the first product capability that uses it.
+
 ## Boundary
 
 `packages/{{ name }}` owns {{ titleName }} domain behavior:
@@ -101,5 +119,7 @@ actors intentionally omit authorization scope and permission facts.
 
 The generator does not define final business logic, database schema,
 authorization policy beyond starter organization scoping, UI, provider calls,
-queues, or workflows. Complete `durability.md` before replacing the starter
-memory repository with durable storage.
+queues, workflows, product-owned tools, package-local scenarios,
+`packages/examples` entries, or seed/materializer behavior. Complete
+`durability.md` before replacing the starter memory repository with durable
+storage.

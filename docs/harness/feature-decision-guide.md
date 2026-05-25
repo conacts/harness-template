@@ -159,6 +159,9 @@ product-specific resource above or beside the workspace. Do not blur
 
 ## Generator Questions
 
+Read `docs/harness/generator-contract.md` before changing generator behavior or
+using a generator as the architectural precedent for a new package shape.
+
 Use generators when they encode the current standard:
 
 - `pnpm gen product-domain` for product slices that need package + API +
@@ -174,6 +177,10 @@ or `src/queues/` capability folders; add those folders only with real behavior.
 Generated product domains include audit rails and a journey because those are
 part of the product-domain contract, but they do not create database schema or
 migrations.
+
+Generators should also say what is intentionally absent. For durable packages
+and product domains, that includes scenario, example, seed/materializer, tool,
+and transaction folders until the owning behavior exists.
 
 If hand-written reference code has moved ahead of generator output, update the
 generator before using it for more work.

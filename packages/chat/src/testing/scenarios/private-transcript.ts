@@ -12,6 +12,7 @@ import type {
 import { createChatService } from "../../service/index.js"
 import type { ChatOrganizationContext, ChatService } from "../../service/index.js"
 import { createMemoryChatRepository, type MemoryChatRepository } from "../repository.js"
+import type { ChatScenarioCleanupHint, ChatScenarioResourceReference } from "../types.js"
 import { chatTestDate } from "../types.js"
 
 export type CreatePrivateChatTranscriptScenarioOptions = {
@@ -28,21 +29,27 @@ export type PrivateChatTranscriptScenario = {
   readonly auditEvents: readonly AuditEventRecord[]
   readonly auditService: AuditService
   readonly chat: ChatRecord
+  readonly cleanupHints: readonly ChatScenarioCleanupHint[]
   readonly completedStream: ChatStreamRecord
   readonly context: ChatOrganizationContext
+  readonly organizationId: string
+  readonly ownerUserId: string
   readonly repository: MemoryChatRepository
+  readonly resources: readonly ChatScenarioResourceReference[]
   readonly service: ChatService
   readonly stream: ChatStreamRecord
   readonly transcript: ChatTranscript
   readonly userMessage: ChatMessageRecord
   readonly userParticipant: ChatParticipantRecord
+  readonly workspaceId: string | null
 }
 
 export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
   "chat.testing.scenarios.createPrivateTranscript"
 )(function* (options: CreatePrivateChatTranscriptScenarioOptions = {}) {
   const organizationId = options.organizationId ?? "org_chat_scenario"
-  const workspaceId = options.workspaceId ?? "workspace_chat_scenario"
+  const workspaceId =
+    options.workspaceId === undefined ? "workspace_chat_scenario" : options.workspaceId
   const ownerUserId = options.ownerUserId ?? "user_chat_scenario"
   const agentProfileId = options.agentProfileId ?? "agent_profile_chat_scenario"
   const agentRunId = options.agentRunId ?? "agent_run_chat_scenario"
@@ -142,16 +149,97 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
     auditEvents,
     auditService,
     chat,
+    cleanupHints: createPrivateChatTranscriptCleanupHints({
+      agentParticipant,
+      assistantMessage,
+      chat,
+      completedStream,
+      userMessage,
+      userParticipant,
+    }),
     completedStream,
     context,
+    organizationId,
+    ownerUserId,
     repository,
+    resources: createPrivateChatTranscriptResources({
+      agentParticipant,
+      assistantMessage,
+      chat,
+      completedStream,
+      userMessage,
+      userParticipant,
+    }),
     service,
     stream,
     transcript,
     userMessage,
     userParticipant,
+    workspaceId,
   } satisfies PrivateChatTranscriptScenario
 })
+
+function createPrivateChatTranscriptResources(input: {
+  readonly agentParticipant: ChatParticipantRecord
+  readonly assistantMessage: ChatMessageRecord
+  readonly chat: ChatRecord
+  readonly completedStream: ChatStreamRecord
+  readonly userMessage: ChatMessageRecord
+  readonly userParticipant: ChatParticipantRecord
+}): readonly ChatScenarioResourceReference[] {
+  return [
+    scenarioResource("chat", input.chat.id, input.chat.title),
+    scenarioResource("chat_participant", input.userParticipant.id),
+    scenarioResource("chat_participant", input.agentParticipant.id),
+    scenarioResource("chat_message", input.userMessage.id),
+    scenarioResource("chat_message", input.assistantMessage.id),
+    scenarioResource("chat_stream", input.completedStream.id),
+  ]
+}
+
+function createPrivateChatTranscriptCleanupHints(input: {
+  readonly agentParticipant: ChatParticipantRecord
+  readonly assistantMessage: ChatMessageRecord
+  readonly chat: ChatRecord
+  readonly completedStream: ChatStreamRecord
+  readonly userMessage: ChatMessageRecord
+  readonly userParticipant: ChatParticipantRecord
+}): readonly ChatScenarioCleanupHint[] {
+  return [
+    scenarioCleanupHint(10, "delete", "chat_stream", input.completedStream.id),
+    scenarioCleanupHint(20, "delete", "chat_message", input.assistantMessage.id),
+    scenarioCleanupHint(30, "delete", "chat_message", input.userMessage.id),
+    scenarioCleanupHint(40, "delete", "chat_participant", input.agentParticipant.id),
+    scenarioCleanupHint(50, "delete", "chat_participant", input.userParticipant.id),
+    scenarioCleanupHint(60, "delete", "chat", input.chat.id),
+  ]
+}
+
+function scenarioResource(
+  resourceType: string,
+  resourceId: string,
+  label?: string | null
+): ChatScenarioResourceReference {
+  return {
+    label: label ?? null,
+    resourceId,
+    resourceType,
+  }
+}
+
+function scenarioCleanupHint(
+  order: number,
+  operation: ChatScenarioCleanupHint["operation"],
+  resourceType: string,
+  resourceId: string
+): ChatScenarioCleanupHint {
+  return {
+    operation,
+    order,
+    resourceId,
+    resourceType,
+  }
+}
 
 function createSequentialIdFactory(prefix: string): () => string {
   let sequence = 0

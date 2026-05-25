@@ -17,6 +17,30 @@ describe("agents testing scenarios", () => {
       assert.strictEqual(scenario.step.toolInvocationId, scenario.toolInvocation.id)
       assert.strictEqual(scenario.artifact.agentRunId, scenario.run.id)
       assert.deepStrictEqual(
+        scenario.resources.map((resource) => resource.resourceType),
+        [
+          "agent_profile",
+          "agent_run",
+          "agent_permission_snapshot",
+          "agent_approval_request",
+          "agent_tool_invocation",
+          "agent_run_step",
+          "agent_artifact",
+        ]
+      )
+      assert.deepStrictEqual(
+        scenario.cleanupHints.map((hint) => hint.resourceType),
+        [
+          "agent_artifact",
+          "agent_run_step",
+          "agent_tool_invocation",
+          "agent_approval_request",
+          "agent_permission_snapshot",
+          "agent_run",
+          "agent_profile",
+        ]
+      )
+      assert.deepStrictEqual(
         scenario.repository.listArtifacts().map((artifact) => artifact.id),
         [scenario.artifact.id]
       )
@@ -24,6 +48,19 @@ describe("agents testing scenarios", () => {
         scenario.auditEvents.some((event) => event.action === "agent.run.completed"),
         "expected completed-run audit event"
       )
+    })
+  )
+
+  it.effect("preserves explicit null workspace and storage overrides", () =>
+    Effect.gen(function* () {
+      const scenario = yield* createCompletedAgentRunScenarioEffect({
+        artifactStorageObjectId: null,
+        workspaceId: null,
+      })
+
+      assert.strictEqual(scenario.workspaceId, null)
+      assert.strictEqual(scenario.run.workspaceId, null)
+      assert.strictEqual(scenario.artifact.storageObjectId, null)
     })
   )
 })

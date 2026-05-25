@@ -108,14 +108,43 @@ that workspace needs a real local override.
 
 Use the smallest helper that makes the test clearer:
 
-- **Factories** create a valid record in one call with optional overrides. Use
-  them for compact setup where the object shape is not the point of the test.
 - **Builders** create readable scenario setup through a fluent API. Use them
   when the values communicate test intent, such as
   `userBuilder().email("owner@example.test").emailVerified().build()`.
+- **Factories** create a valid record in one call with optional overrides. Use
+  them for compact setup where the object shape is not the point of the test.
 - **Scenario helpers** create relationship graphs. Add them only after the same
   multi-record setup appears in multiple tests or expresses a durable domain
   concept.
+- **Examples** compose package-local scenarios into complete local/development
+  application graphs through `@repo/examples`.
+- **Future seed/materializers** may consume examples and decide how to persist,
+  idempotently refresh, or clean up local state. They are not part of
+  `@repo/examples`.
+
+The full ladder is:
+
+```text
+builder -> factory -> scenario -> example -> future seed/materializer
+```
+
+`docs/harness/generator-contract.md` defines how generators express this ladder.
+Generated packages should create only the helper levels that are valid for the
+package status. Do not add empty scenario, example, or seed/materializer rails
+just because a future product might need them.
+
+Two future generator placeholders are reserved for the next scaling moves:
+
+- `pnpm gen scenario` would create package-local lifecycle graph rails under
+  `packages/<owner>/src/testing/scenarios/` after builders, factories, and a
+  reusable lifecycle already exist.
+- `pnpm gen example` would create complete example graph rails under
+  `packages/examples/src/scenarios/<example>/` after the involved packages have
+  public testing scenarios or stable public services to compose.
+
+Neither future generator should seed databases, write files, execute cleanup, or
+create CLI/harness commands. Seed/materializer behavior remains future adapter
+work that consumes a resolved example.
 
 Builders must keep side effects explicit. `.build()` should return data only.
 Use `.insert(db)` or another clearly named method when a helper writes to an
@@ -162,6 +191,13 @@ compose the package service, memory repository, audit testing helpers, and
 provider fakes that are already public testing surfaces. It should not deep
 import another package's private implementation files, bypass the service for
 audited lifecycle writes, or become a cross-product journey.
+
+Examples are one step above package-local scenarios. `@repo/examples` may
+compose public `@repo/<owner>/testing` surfaces and package services into a
+complete graph, then return a `ResolvedExample` with resource references and
+cleanup hints. It should not write files, expose CLI commands, seed databases
+directly, or execute cleanup. A future seed/materializer command can consume
+the resolved graph and own those operator concerns.
 
 Use these current examples as the standard:
 
