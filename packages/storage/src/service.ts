@@ -355,7 +355,30 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       checksumSha256,
       owner: input.owner,
       storageObjectId: input.storageObjectId,
-    })
+    }).pipe(
+      Effect.catchTags({
+        StorageObjectInputError: (error) =>
+          Effect.gen(function* () {
+            yield* blobService.deleteStorageObjectBlobEffect({
+              abortSignal: input.abortSignal,
+              objectKey: storageObject.objectKey,
+              token: input.token,
+            })
+
+            return yield* Effect.fail(error)
+          }),
+        StorageObjectNotFoundError: (error) =>
+          Effect.gen(function* () {
+            yield* blobService.deleteStorageObjectBlobEffect({
+              abortSignal: input.abortSignal,
+              objectKey: storageObject.objectKey,
+              token: input.token,
+            })
+
+            return yield* Effect.fail(error)
+          }),
+      })
+    )
 
     return {
       storageObject: availableObject,
@@ -401,6 +424,27 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     const storageObject = yield* getStorageObjectEffect(input)
 
     yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
+
+    if (storageObject.status === "pending") {
+      const repository = yield* resolveRepositoryEffect()
+      const pendingDeletedRecord = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
+        availableAt: null,
+        deletedAt: now(),
+        expectedStatus: "pending",
+        status: "deleted",
+      })
+
+      if (pendingDeletedRecord) {
+        return pendingDeletedRecord
+      }
+
+      const currentRecord = yield* getStorageObjectEffect(input)
+
+      if (currentRecord.status === "deleted") {
+        return currentRecord
+      }
+    }
 
     if (storageObject.status !== "deleted") {
       const blobService = yield* resolveBlobServiceEffect()
