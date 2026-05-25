@@ -355,7 +355,30 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       checksumSha256,
       owner: input.owner,
       storageObjectId: input.storageObjectId,
-    })
+    }).pipe(
+      Effect.catchTags({
+        StorageObjectInputError: (error) =>
+          Effect.gen(function* () {
+            yield* blobService.deleteStorageObjectBlobEffect({
+              abortSignal: input.abortSignal,
+              objectKey: storageObject.objectKey,
+              token: input.token,
+            })
+
+            return yield* Effect.fail(error)
+          }),
+        StorageObjectNotFoundError: (error) =>
+          Effect.gen(function* () {
+            yield* blobService.deleteStorageObjectBlobEffect({
+              abortSignal: input.abortSignal,
+              objectKey: storageObject.objectKey,
+              token: input.token,
+            })
+
+            return yield* Effect.fail(error)
+          }),
+      })
+    )
 
     return {
       storageObject: availableObject,
@@ -401,6 +424,10 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     const storageObject = yield* getStorageObjectEffect(input)
 
     yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
+
+    if (storageObject.status === "pending") {
+      return yield* markStorageObjectDeletedEffect(input)
+    }
 
     if (storageObject.status !== "deleted") {
       const blobService = yield* resolveBlobServiceEffect()

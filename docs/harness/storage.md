@@ -102,8 +102,10 @@ with full audit history.
   already made bytes durable and need to complete the metadata transition.
 - `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
   or generation does not produce durable bytes.
-- `deleteStorageObjectEffect` deletes provider bytes by object key, then marks
-  the row `deleted`.
+- `deleteStorageObjectEffect` marks `pending` rows `deleted` before any provider
+  delete, because bytes may not exist yet and concurrent uploads must not be
+  orphaned. For `available`, `failed`, or `quarantined` rows, it deletes
+  provider bytes by object key, then marks the row `deleted`.
 - `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
   documented reason to handle byte deletion elsewhere.
 - `readStorageObjectTextEffect` loads an `available` row by owner scope, reads

@@ -289,6 +289,93 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("marks pending objects deleted without deleting provider bytes first", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const deletedRecord = yield* service.deleteStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(deletedRecord.status, "deleted")
+      assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
+      assert.strictEqual(blobService.deleteCalls.length, 0)
+    })
+  )
+
+  it.effect("cleans up uploaded bytes when final metadata transition loses to delete", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = rejectAvailableTransitionAsDeleted(memoryRepository)
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const deletedRecord = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const uploadCall = getOnlyUploadCall(blobService.uploadCalls)
+      const deleteCall = getOnlyDeleteCall(blobService.deleteCalls)
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "status")
+      assert.strictEqual(uploadCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(deleteCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(deletedRecord.status, "deleted")
+    })
+  )
+
   it.effect("reads available storage object text through owner-scoped metadata", () =>
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
@@ -825,6 +912,30 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
 
         return updated
       }),
+  }
+}
+
+function rejectAvailableTransitionAsDeleted(
+  repository: StorageObjectRepository
+): StorageObjectRepository {
+  return {
+    ...repository,
+    updateStorageObjectStatusEffect: (input) => {
+      if (input.status !== "available" || input.expectedStatus !== "pending") {
+        return repository.updateStorageObjectStatusEffect(input)
+      }
+
+      return Effect.gen(function* () {
+        yield* repository.updateStorageObjectStatusEffect({
+          ...input,
+          availableAt: null,
+          deletedAt: stableDate,
+          status: "deleted",
+        })
+
+        return null
+      })
+    },
   }
 }
 
