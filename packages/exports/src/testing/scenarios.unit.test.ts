@@ -19,7 +19,7 @@ describe("exports testing scenarios", () => {
       )
       assert.deepStrictEqual(
         scenario.cleanupHints.map((hint) => hint.resourceType),
-        ["storage_object", "export_artifact"]
+        ["export_artifact", "storage_object"]
       )
       assert.deepStrictEqual(scenario.auditEvents.map((event) => event.action).sort(), [
         "export.completed",

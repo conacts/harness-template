@@ -285,7 +285,7 @@ function createMaterializedArtifactWorkflowParts(
         }
       ),
       resourcePart("@repo/exports", "export_artifact", input.exportArtifactId, "Evidence Packet", {
-        cleanupOrder: 220,
+        cleanupOrder: 210,
       }),
       resourcePart(
         "@repo/storage",
@@ -293,7 +293,7 @@ function createMaterializedArtifactWorkflowParts(
         input.exportStorageObjectId,
         "Evidence Packet",
         {
-          cleanupOrder: 210,
+          cleanupOrder: 220,
         }
       ),
       resourcePart("@repo/agents", "agent_artifact", input.agentArtifactId, "Evidence Packet", {

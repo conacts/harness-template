@@ -71,6 +71,13 @@ describe("artifact workflow example", () => {
         cleanupHints: example.resolvedExample.metadata.cleanupHints,
         resources: example.resolvedExample.graph.resources,
       })
+      assertCleanupHintBefore({
+        cleanupHints: example.resolvedExample.metadata.cleanupHints,
+        laterResourceId: example.exportArtifact.storageObject.id,
+        laterResourceType: "storage_object",
+        earlierResourceId: example.exportArtifact.exportArtifact.id,
+        earlierResourceType: "export_artifact",
+      })
     })
   )
 
@@ -154,4 +161,43 @@ function assertCleanupHintsCoverDurableResources(input: {
       `expected cleanup hint for ${resource.resourceType}:${resource.resourceId}`
     )
   }
+}
+
+function assertCleanupHintBefore(input: {
+  readonly cleanupHints: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[]
+  readonly earlierResourceId: string
+  readonly earlierResourceType: string
+  readonly laterResourceId: string
+  readonly laterResourceType: string
+}): void {
+  const earlierIndex = findCleanupHintIndex(input.cleanupHints, {
+    resourceId: input.earlierResourceId,
+    resourceType: input.earlierResourceType,
+  })
+  const laterIndex = findCleanupHintIndex(input.cleanupHints, {
+    resourceId: input.laterResourceId,
+    resourceType: input.laterResourceType,
+  })
+
+  assert.ok(earlierIndex >= 0, `expected cleanup hint for ${input.earlierResourceType}`)
+  assert.ok(laterIndex >= 0, `expected cleanup hint for ${input.laterResourceType}`)
+  assert.ok(earlierIndex < laterIndex, "expected export artifact cleanup before storage cleanup")
+}
+
+function findCleanupHintIndex(
+  cleanupHints: readonly {
+    readonly resourceId: string
+    readonly resourceType: string
+  }[],
+  target: {
+    readonly resourceId: string
+    readonly resourceType: string
+  }
+): number {
+  return cleanupHints.findIndex(
+    (hint) => hint.resourceType === target.resourceType && hint.resourceId === target.resourceId
+  )
 }
