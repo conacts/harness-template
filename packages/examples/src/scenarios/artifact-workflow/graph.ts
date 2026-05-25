@@ -30,8 +30,18 @@ export type CreateArtifactWorkflowGraphInput = {
 export type CreateArtifactWorkflowCleanupHintsInput = CreateArtifactWorkflowGraphInput
 
 export type CreateMaterializedArtifactWorkflowGraphInput = {
+  readonly agentArtifactId: string
+  readonly agentPermissionSnapshotId: string
+  readonly agentProfileId: string
   readonly agentRunId: string
+  readonly agentRunStepId: string
+  readonly agentToolInvocationId: string
+  readonly chatAgentParticipantId: string
+  readonly chatAssistantMessageId: string
   readonly chatId: string
+  readonly chatStreamId: string
+  readonly chatUserMessageId: string
+  readonly chatUserParticipantId: string
   readonly documentChunkId: string
   readonly documentId: string
   readonly documentParseRunId: string
@@ -286,11 +296,65 @@ function createMaterializedArtifactWorkflowParts(
           cleanupOrder: 210,
         }
       ),
-      resourcePart("@repo/agents", "agent_run", input.agentRunId, null, {
+      resourcePart("@repo/agents", "agent_artifact", input.agentArtifactId, "Evidence Packet", {
+        cleanupOrder: 10,
+      }),
+      resourcePart("@repo/agents", "agent_run_step", input.agentRunStepId, null, {
         cleanupOrder: 20,
       }),
+      resourcePart("@repo/agents", "agent_tool_invocation", input.agentToolInvocationId, null, {
+        cleanupOrder: 30,
+      }),
+      resourcePart(
+        "@repo/agents",
+        "agent_permission_snapshot",
+        input.agentPermissionSnapshotId,
+        null,
+        {
+          cleanupOrder: 50,
+        }
+      ),
+      resourcePart("@repo/agents", "agent_run", input.agentRunId, null, {
+        cleanupOrder: 60,
+      }),
+      resourcePart(
+        "@repo/agents",
+        "agent_profile",
+        input.agentProfileId,
+        "Artifact Workflow Agent",
+        {
+          cleanupOrder: 70,
+        }
+      ),
+      resourcePart("@repo/chat", "chat_stream", input.chatStreamId, null, {
+        cleanupOrder: 110,
+      }),
+      resourcePart(
+        "@repo/chat",
+        "chat_message",
+        input.chatAssistantMessageId,
+        "Assistant response",
+        {
+          cleanupOrder: 120,
+        }
+      ),
+      resourcePart("@repo/chat", "chat_message", input.chatUserMessageId, "User request", {
+        cleanupOrder: 130,
+      }),
+      resourcePart(
+        "@repo/chat",
+        "chat_participant",
+        input.chatAgentParticipantId,
+        "Artifact Workflow Agent",
+        {
+          cleanupOrder: 140,
+        }
+      ),
+      resourcePart("@repo/chat", "chat_participant", input.chatUserParticipantId, "Acme Admin", {
+        cleanupOrder: 150,
+      }),
       resourcePart("@repo/chat", "chat", input.chatId, "Evidence Packet Request", {
-        cleanupOrder: 10,
+        cleanupOrder: 160,
       }),
     ],
     workspaceId: input.workspaceId,

@@ -52,6 +52,7 @@ export function assertMaterializedArtifactWorkflow(input: {
     input.materialized.agentRun.id,
   ])
   assert.deepEqual(input.materialized.resolvedExample.graph.chatIds, [input.materialized.chat.id])
+  assertGraphIncludesMaterializedAgentChatRows(input.materialized)
 
   assert.equal(input.persisted.workspace.id, input.materialized.workspace.id)
   assert.equal(input.persisted.document.id, input.materialized.document.id)
@@ -106,6 +107,36 @@ export function assertMaterializedArtifactWorkflow(input: {
     chatAuditActionValues.streamStarted,
     chatAuditActionValues.streamCompleted,
   ])
+}
+
+function assertGraphIncludesMaterializedAgentChatRows(
+  materialized: MaterializedArtifactWorkflow
+): void {
+  const expectedRows = [
+    ["agent_profile", materialized.agentProfile.id],
+    ["agent_run", materialized.agentRun.id],
+    ["agent_permission_snapshot", materialized.agentPermissionSnapshot.id],
+    ["agent_tool_invocation", materialized.agentToolInvocation.id],
+    ["agent_run_step", materialized.agentRunStep.id],
+    ["agent_artifact", materialized.agentArtifact.id],
+    ["chat", materialized.chat.id],
+    ["chat_participant", materialized.chatUserParticipant.id],
+    ["chat_participant", materialized.chatAgentParticipant.id],
+    ["chat_message", materialized.chatUserMessage.id],
+    ["chat_message", materialized.chatAssistantMessage.id],
+    ["chat_stream", materialized.chatStream.id],
+  ] as const
+  const resourceKeys = new Set(materialized.resolvedExample.graph.resourceKeys)
+  const cleanupKeys = new Set(
+    materialized.resolvedExample.metadata.cleanupHints.map((hint) => hint.resourceKey)
+  )
+
+  for (const [resourceType, resourceId] of expectedRows) {
+    const resourceKey = createExampleResourceKey(resourceType, resourceId)
+
+    assert.ok(resourceKeys.has(resourceKey), `expected graph resource ${resourceKey}`)
+    assert.ok(cleanupKeys.has(resourceKey), `expected cleanup hint for ${resourceKey}`)
+  }
 }
 
 function assertCleanupHintsCoverDurableResources(input: {

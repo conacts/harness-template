@@ -60,8 +60,18 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
   })
 
   return {
+    agentArtifact: agentChat.agentArtifact,
+    agentPermissionSnapshot: agentChat.agentPermissionSnapshot,
+    agentProfile: agentChat.agentProfile,
     agentRun: agentChat.agentRun,
+    agentRunStep: agentChat.agentRunStep,
+    agentToolInvocation: agentChat.agentToolInvocation,
     chat: agentChat.chat,
+    chatAgentParticipant: agentChat.chatAgentParticipant,
+    chatAssistantMessage: agentChat.chatAssistantMessage,
+    chatStream: agentChat.chatStream,
+    chatUserMessage: agentChat.chatUserMessage,
+    chatUserParticipant: agentChat.chatUserParticipant,
     context: agentChat.context,
     document: documentEvidence.documentRecord,
     documentChunks: documentEvidence.documentChunks,

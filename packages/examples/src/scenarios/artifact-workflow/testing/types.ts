@@ -1,5 +1,19 @@
-import type { AgentOrganizationContext, AgentRunRecord } from "@repo/agents"
-import type { ChatOrganizationContext, ChatRecord } from "@repo/chat"
+import type {
+  AgentArtifactRecord,
+  AgentOrganizationContext,
+  AgentPermissionSnapshotRecord,
+  AgentProfileRecord,
+  AgentRunRecord,
+  AgentRunStepRecord,
+  AgentToolInvocationRecord,
+} from "@repo/agents"
+import type {
+  ChatMessageRecord,
+  ChatOrganizationContext,
+  ChatParticipantRecord,
+  ChatRecord,
+  ChatStreamRecord,
+} from "@repo/chat"
 import type { MemberInsert, OrganizationInsert, UserInsert } from "@repo/db/testing"
 import type { DocumentChunkRecord, DocumentRecord } from "@repo/documents"
 import type { EvidenceClaimRecord } from "@repo/evidence"
@@ -22,8 +36,18 @@ export type ArtifactWorkflowActor = {
 }
 
 export type MaterializedArtifactWorkflow = {
+  readonly agentArtifact: AgentArtifactRecord
+  readonly agentPermissionSnapshot: AgentPermissionSnapshotRecord
+  readonly agentProfile: AgentProfileRecord
   readonly agentRun: AgentRunRecord
+  readonly agentRunStep: AgentRunStepRecord
+  readonly agentToolInvocation: AgentToolInvocationRecord
   readonly chat: ChatRecord
+  readonly chatAgentParticipant: ChatParticipantRecord
+  readonly chatAssistantMessage: ChatMessageRecord
+  readonly chatStream: ChatStreamRecord
+  readonly chatUserMessage: ChatMessageRecord
+  readonly chatUserParticipant: ChatParticipantRecord
   readonly context: {
     readonly agent: AgentOrganizationContext
     readonly chat: ChatOrganizationContext

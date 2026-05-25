@@ -3,9 +3,21 @@ import { Effect } from "effect"
 import {
   createAgentsService,
   type AgentOrganizationContext,
+  type AgentArtifactRecord,
+  type AgentPermissionSnapshotRecord,
+  type AgentProfileRecord,
   type AgentRunRecord,
+  type AgentRunStepRecord,
+  type AgentToolInvocationRecord,
 } from "@repo/agents"
-import { createChatService, type ChatOrganizationContext, type ChatRecord } from "@repo/chat"
+import {
+  createChatService,
+  type ChatMessageRecord,
+  type ChatOrganizationContext,
+  type ChatParticipantRecord,
+  type ChatRecord,
+  type ChatStreamRecord,
+} from "@repo/chat"
 import {
   createExportsService,
   createRegisteredMarkdownExportTool,
@@ -20,8 +32,18 @@ import type { ArtifactWorkflowActor, ArtifactWorkflowAuditContext } from "./type
 import { createSequenceIdFactory } from "./utilities.js"
 
 export type MaterializedArtifactWorkflowAgentChat = {
+  readonly agentArtifact: AgentArtifactRecord
+  readonly agentPermissionSnapshot: AgentPermissionSnapshotRecord
+  readonly agentProfile: AgentProfileRecord
   readonly agentRun: AgentRunRecord
+  readonly agentRunStep: AgentRunStepRecord
+  readonly agentToolInvocation: AgentToolInvocationRecord
   readonly chat: ChatRecord
+  readonly chatAgentParticipant: ChatParticipantRecord
+  readonly chatAssistantMessage: ChatMessageRecord
+  readonly chatStream: ChatStreamRecord
+  readonly chatUserMessage: ChatMessageRecord
+  readonly chatUserParticipant: ChatParticipantRecord
   readonly context: {
     readonly agent: AgentOrganizationContext
     readonly chat: ChatOrganizationContext
@@ -89,13 +111,13 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     visibility: "private",
     workspaceId: input.workspaceId,
   })
-  yield* chatService.addChatParticipantEffect(chatContext, {
+  const chatUserParticipant = yield* chatService.addChatParticipantEffect(chatContext, {
     chatId: chat.id,
     participantType: "user",
     userId: input.userId,
     workspaceId: input.workspaceId,
   })
-  yield* chatService.addChatParticipantEffect(chatContext, {
+  const chatAgentParticipant = yield* chatService.addChatParticipantEffect(chatContext, {
     agentProfileId: profile.id,
     chatId: chat.id,
     displayName: "Artifact Workflow Agent",
@@ -158,7 +180,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     toolId: exportToolSurfaceIds.createMarkdownExport,
     toolName: exportToolSurfaceNames.createMarkdownExport,
   })
-  yield* agentsService.recordAgentStepEffect(agentContext, {
+  const agentRunStep = yield* agentsService.recordAgentStepEffect(agentContext, {
     agentRunId: startedRun.run.id,
     kind: "tool_call",
     sequence: 0,
@@ -167,7 +189,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     title: "Create Markdown export",
     toolInvocationId: toolInvocation.id,
   })
-  yield* agentsService.recordAgentArtifactEffect(agentContext, {
+  const agentArtifact = yield* agentsService.recordAgentArtifactEffect(agentContext, {
     agentRunId: startedRun.run.id,
     artifactType: "export",
     label: input.exportResult.exportArtifact.title,
@@ -192,15 +214,25 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     source: "agent",
     workspaceId: input.workspaceId,
   })
-  yield* chatService.completeChatStreamEffect(chatContext, {
+  const completedStream = yield* chatService.completeChatStreamEffect(chatContext, {
     chatId: chat.id,
     responseMessageId: assistantMessage.id,
     streamId: stream.id,
   })
 
   return {
+    agentArtifact,
+    agentPermissionSnapshot: startedRun.permissionSnapshot,
+    agentProfile: profile,
     agentRun: completedRun,
+    agentRunStep,
+    agentToolInvocation: toolInvocation,
     chat,
+    chatAgentParticipant,
+    chatAssistantMessage: assistantMessage,
+    chatStream: completedStream,
+    chatUserMessage: userMessage,
+    chatUserParticipant,
     context: {
       agent: agentContext,
       chat: chatContext,
