@@ -213,6 +213,11 @@ package records into stable wire shapes, and keep cross-resource validation
 inside the evidence service. Do not add product-specific answer generation,
 export creation, or evidence evaluation to the evidence API module.
 
+The route middleware is only the coarse transport gate. Evidence service calls
+must also receive the caller's access authorization context and enforce the
+action manifest permissions for `evidence_claim` and `evidence_citation` before
+durable evidence reads, writes, or audit records.
+
 ## Testing Expectations
 
 Evidence tests should cover:

@@ -4,6 +4,7 @@ export type {
   AttachEvidenceCitationInput,
   CreateEvidenceClaimInput,
   CreateEvidenceServiceOptions,
+  EvidenceAccessAuthorizationInput,
   EvidenceClaimBundle,
   EvidenceHealth,
   EvidenceService,

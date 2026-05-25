@@ -18,7 +18,7 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { evidenceAuditActions } from "./audit/index.js"
 import { EvidenceAuditRecordError } from "./errors.js"
-import { createEvidenceService } from "./service.js"
+import { createEvidenceService, type EvidenceAccessAuthorizationInput } from "./service.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -44,7 +44,7 @@ afterEach(async () => {
 describe("evidence service transaction integration", () => {
   it("commits claim creation and required audit writes together", async () => {
     const organizationRecord = await createTestOrganization("claim_commit")
-    const service = createEvidenceService({
+    const service = createAuthorizedEvidenceService({
       createClaimId: () => `eclaim_claim_commit_${organizationRecord.id}`,
     })
     const claim = await Effect.runPromise(
@@ -77,7 +77,7 @@ describe("evidence service transaction integration", () => {
   it("rolls back claim creation when required audit recording fails", async () => {
     const organizationRecord = await createTestOrganization("claim_rollback")
     const claimId = `eclaim_claim_rollback_${organizationRecord.id}`
-    const service = createEvidenceService({
+    const service = createAuthorizedEvidenceService({
       createClaimId: () => claimId,
     })
     const error = await Effect.runPromise(
@@ -107,7 +107,7 @@ describe("evidence service transaction integration", () => {
   it("commits citation attachment and required audit writes together", async () => {
     const organizationRecord = await createTestOrganization("citation_commit")
     const citationSource = await createTestCitationSource(organizationRecord.id, "citation_commit")
-    const service = createEvidenceService({
+    const service = createAuthorizedEvidenceService({
       createCitationId: () => `ecite_citation_commit_${organizationRecord.id}`,
     })
     const claim = await Effect.runPromise(
@@ -155,7 +155,7 @@ describe("evidence service transaction integration", () => {
       "citation_rollback"
     )
     const citationId = `ecite_citation_rollback_${organizationRecord.id}`
-    const service = createEvidenceService({
+    const service = createAuthorizedEvidenceService({
       createCitationId: () => citationId,
     })
     const claim = await Effect.runPromise(
@@ -195,7 +195,7 @@ describe("evidence service transaction integration", () => {
 
   it("commits support-status updates and required audit writes together", async () => {
     const organizationRecord = await createTestOrganization("commit")
-    const service = createEvidenceService()
+    const service = createAuthorizedEvidenceService()
     const claim = await Effect.runPromise(
       service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -242,7 +242,7 @@ describe("evidence service transaction integration", () => {
 
   it("rolls back support-status updates when required audit recording fails", async () => {
     const organizationRecord = await createTestOrganization("rollback")
-    const service = createEvidenceService()
+    const service = createAuthorizedEvidenceService()
     const claim = await Effect.runPromise(
       service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -392,4 +392,49 @@ async function listAuditEvents(input: {
         eq(auditEvent.resourceId, input.resourceId)
       )
     )
+}
+
+function createAuthorizedEvidenceService(...args: Parameters<typeof createEvidenceService>) {
+  const service = createEvidenceService(...args)
+
+  return {
+    ...service,
+    attachCitationEffect: (
+      input: Omit<Parameters<typeof service.attachCitationEffect>[0], "authorization">
+    ) =>
+      service.attachCitationEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    createClaimEffect: (
+      input: Omit<Parameters<typeof service.createClaimEffect>[0], "authorization">
+    ) =>
+      service.createClaimEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    updateClaimSupportStatusEffect: (
+      input: Omit<Parameters<typeof service.updateClaimSupportStatusEffect>[0], "authorization">
+    ) =>
+      service.updateClaimSupportStatusEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+  }
+}
+
+function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `key_${organizationId.trim()}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId: organizationId.trim(),
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create", "read", "update"], resource: "evidence_claim" },
+      { permissions: ["create", "read"], resource: "evidence_citation" },
+    ],
+  }
 }

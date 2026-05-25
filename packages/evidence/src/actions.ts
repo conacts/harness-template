@@ -21,7 +21,10 @@ export const evidenceActionManifest = [
     id: "evidence.claim.bundle.get",
     kind: "query",
     owner: "@repo/evidence",
-    requiredPermissions: [{ permissions: ["read"], resource: "evidence_claim" }],
+    requiredPermissions: [
+      { permissions: ["read"], resource: "evidence_claim" },
+      { permissions: ["read"], resource: "evidence_citation" },
+    ],
     surfaces: [{ operationId: "getEvidenceClaimBundle", type: "api" }],
   }),
   defineAction({

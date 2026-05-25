@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class EvidenceInputError extends Schema.TaggedErrorClass<EvidenceInputError>()(
   "EvidenceInputError",
   {
@@ -94,6 +96,7 @@ export class EvidenceAuditRecordError extends Schema.TaggedErrorClass<EvidenceAu
 }
 
 export type EvidenceServiceError =
+  | AccessError
   | EvidenceAuditRecordError
   | EvidenceClaimUnchangedError
   | EvidenceCitationConflictError

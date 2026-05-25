@@ -1,4 +1,5 @@
 import type { AuditService } from "@repo/audit"
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type { Effect } from "effect"
 
 import type { EvidenceAuditContext } from "../audit/index.js"
@@ -20,6 +21,12 @@ export type EvidenceSourceResourceInput = {
   readonly type: string
 }
 
+export type EvidenceAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type EvidenceClaimBundle = {
   readonly citationCount: number
   readonly citations: readonly EvidenceCitationRecord[]
@@ -29,6 +36,7 @@ export type EvidenceClaimBundle = {
 }
 
 export type CreateEvidenceClaimInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly aiGenerationId?: string | null
   readonly claimKey?: string | null
   readonly claimText: string
@@ -41,11 +49,13 @@ export type CreateEvidenceClaimInput = {
 } & EvidenceAuditContext
 
 export type GetEvidenceClaimInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly evidenceClaimId: string
   readonly organizationId: string
 }
 
 export type ListEvidenceClaimsInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly limit?: number
   readonly organizationId: string
   readonly sourceResource?: EvidenceSourceResourceInput | null
@@ -54,6 +64,7 @@ export type ListEvidenceClaimsInput = {
 }
 
 export type AttachEvidenceCitationInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly aiGenerationId?: string | null
   readonly documentChunkId: string
   readonly documentId: string
@@ -67,12 +78,14 @@ export type AttachEvidenceCitationInput = {
 } & EvidenceAuditContext
 
 export type ListEvidenceCitationsInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly evidenceClaimId: string
   readonly limit?: number
   readonly organizationId: string
 }
 
 export type UpdateEvidenceClaimSupportStatusInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
   readonly confidenceScore?: number | null
   readonly evidenceClaimId: string
   readonly organizationId: string

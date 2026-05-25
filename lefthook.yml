@@ -11,5 +11,7 @@ pre-commit:
 pre-push:
   parallel: false
   jobs:
+    - name: openapi drift
+      run: pnpm openapi:check
     - name: unit tests
       run: pnpm test:unit

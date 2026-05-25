@@ -12,6 +12,12 @@ export function runEvidenceRouteEffect<T>(effect: EvidenceApiServiceEffect<T>): 
 
 export function toEvidenceApiError(error: EvidenceApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "EVIDENCE_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "EVIDENCE_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "EVIDENCE_ACCESS_READER_FAILED", error.message)
     case "EvidenceAuditRecordError":
       return new ApiError(500, "EVIDENCE_AUDIT_RECORD_FAILED", error.message)
     case "EvidenceClaimUnchangedError":

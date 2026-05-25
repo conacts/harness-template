@@ -3,6 +3,11 @@ import { Effect } from "effect"
 import { recordEvidenceCitationAttachedAuditEffect } from "../audit/index.js"
 import { EvidenceCitationConflictError, EvidenceNotFoundError } from "../errors.js"
 import type { EvidenceServiceDependencies } from "./dependencies.js"
+import {
+  evidenceCitationScopeAccessResource,
+  requireAttachCitationAccessEffect,
+  requireListCitationsAccessEffect,
+} from "./access.js"
 import type {
   AttachEvidenceCitationInput,
   EvidenceService,
@@ -14,6 +19,7 @@ import {
   maxCitationListLimit,
   normalizeAttachCitationInputEffect,
   normalizeLimitEffect,
+  normalizeRequiredTextEffect,
   requireAiGenerationOwnedByOrganizationEffect,
 } from "./validation.js"
 
@@ -25,10 +31,37 @@ export function createEvidenceCitationOperations(
   ) {
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
+        const organizationId = yield* normalizeRequiredTextEffect(
+          "organizationId",
+          input.organizationId
+        )
+
+        const accessDecision = yield* requireAttachCitationAccessEffect({
+          authorization: input.authorization,
+          organizationId,
+          repository,
+          resource: evidenceCitationScopeAccessResource({ organizationId }),
+          workspaceId: null,
+        })
+        const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
+
         const claim = yield* getEvidenceClaimRecordEffect(repository, {
           evidenceClaimId: input.evidenceClaimId,
           organizationId: input.organizationId,
+          workspaceId: effectiveWorkspaceId,
         })
+
+        yield* requireAttachCitationAccessEffect({
+          authorization: input.authorization,
+          organizationId: claim.organizationId,
+          repository,
+          resource: evidenceCitationScopeAccessResource({
+            organizationId: claim.organizationId,
+            workspaceId: claim.workspaceId,
+          }),
+          workspaceId: claim.workspaceId ?? null,
+        })
+
         const recordInput = yield* normalizeAttachCitationInputEffect({
           claim,
           createCitationId: dependencies.createCitationId,
@@ -94,10 +127,37 @@ export function createEvidenceCitationOperations(
     input: ListEvidenceCitationsInput
   ) {
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+
+    const accessDecision = yield* requireListCitationsAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({ organizationId }),
+      workspaceId: null,
+    })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
+
     const claim = yield* getEvidenceClaimRecordEffect(repository, {
       evidenceClaimId: input.evidenceClaimId,
       organizationId: input.organizationId,
+      workspaceId: effectiveWorkspaceId,
     })
+
+    yield* requireListCitationsAccessEffect({
+      authorization: input.authorization,
+      organizationId: claim.organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({
+        organizationId: claim.organizationId,
+        workspaceId: claim.workspaceId,
+      }),
+      workspaceId: claim.workspaceId ?? null,
+    })
+
     const limit = yield* normalizeLimitEffect({
       defaultLimit: defaultCitationListLimit,
       field: "limit",

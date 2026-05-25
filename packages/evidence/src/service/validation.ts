@@ -8,13 +8,13 @@ import type {
   CreateEvidenceClaimRecordInput,
   EvidenceClaimRecord,
   EvidenceRepository,
+  GetEvidenceClaimRecordInput,
   UpdateEvidenceClaimSupportStatusRecordInput,
 } from "../repository/index.js"
 import type {
   AttachEvidenceCitationInput,
   CreateEvidenceClaimInput,
   EvidenceSourceResourceInput,
-  GetEvidenceClaimInput,
   UpdateEvidenceClaimSupportStatusInput,
 } from "./types.js"
 
@@ -133,16 +133,18 @@ export const normalizeUpdateSupportStatusInputEffect = Effect.fn(
 
 export const getEvidenceClaimRecordEffect = Effect.fn("evidence.service.getClaimRecord")(function* (
   repository: EvidenceRepository,
-  input: GetEvidenceClaimInput
+  input: GetEvidenceClaimRecordInput
 ) {
   const organizationId = yield* normalizeRequiredTextEffect("organizationId", input.organizationId)
   const evidenceClaimId = yield* normalizeRequiredTextEffect(
     "evidenceClaimId",
     input.evidenceClaimId
   )
+  const workspaceId = yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
   const claim = yield* repository.getEvidenceClaimEffect({
     evidenceClaimId,
     organizationId,
+    workspaceId: workspaceId ?? undefined,
   })
 
   if (!claim) {

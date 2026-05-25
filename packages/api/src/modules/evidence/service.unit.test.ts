@@ -19,6 +19,8 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    evidence_citation: ["create", "read"],
+    evidence_claim: ["create", "read", "update"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -169,6 +171,106 @@ describe("createEvidenceApiService", () => {
       )
 
       assert.strictEqual(error._tag, "EvidenceOrganizationForbiddenError")
+    })
+  )
+
+  it.effect("denies organization-only API keys without evidence action permissions", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        workspaceLinks: [{ id: "workspace_123", organizationId: "org_123" }],
+      })
+      const evidence = createEvidenceService({
+        audit: createAuditService({
+          getRepository: () => createMemoryAuditEventRepository(),
+          now: () => evidenceTestDate,
+        }),
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const service = createEvidenceApiService({
+        evidence,
+      })
+      const organizationOnlyActor = {
+        ...validActor,
+        permissions: {
+          organization: ["read", "write"],
+        },
+      } satisfies ApiActorContext
+      const error = yield* Effect.flip(
+        service.createClaimEffect(organizationOnlyActor, {
+          claimText: "Vendor encrypts customer data at rest.",
+          organizationId: "org_123",
+          workspaceId: "workspace_123",
+        })
+      )
+      const claims = yield* evidence.listClaimsEffect({
+        authorization: {
+          actor: {
+            apiKeyId: "key_reader",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_123",
+            type: "api_key",
+          },
+          permissionGrants: [{ permissions: ["read"], resource: "evidence_claim" }],
+        },
+        organizationId: "org_123",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      assert.deepStrictEqual(claims, [])
+    })
+  )
+
+  it.effect("requires citation read permission for claim bundles", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+      const evidence = createEvidenceService({
+        audit: createAuditService({
+          getRepository: () => createMemoryAuditEventRepository(),
+          now: () => evidenceTestDate,
+        }),
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const service = createEvidenceApiService({
+        evidence,
+      })
+      const claim = yield* evidence.createClaimEffect({
+        authorization: {
+          actor: {
+            apiKeyId: "key_writer",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_123",
+            type: "api_key",
+          },
+          permissionGrants: [{ permissions: ["create"], resource: "evidence_claim" }],
+        },
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_123",
+      })
+      const error = yield* Effect.flip(
+        service.getClaimBundleEffect(
+          {
+            ...validActor,
+            permissions: {
+              evidence_claim: ["read"],
+              organization: ["read"],
+            },
+          },
+          {
+            evidenceClaimId: claim.id,
+            query: {
+              organizationId: "org_123",
+            },
+          }
+        )
+      )
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
     })
   )
 })

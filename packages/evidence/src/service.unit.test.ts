@@ -14,6 +14,7 @@ import {
 } from "./errors.js"
 import { createEvidenceService } from "./service.js"
 import {
+  createEvidenceAuthorization,
   createEvidenceCitationSourceRecord,
   createMemoryEvidenceRepository,
   evidenceTestDate,
@@ -22,7 +23,7 @@ import {
 describe("createEvidenceService", () => {
   it.effect("returns a health result for the package", () =>
     Effect.gen(function* () {
-      const service = createEvidenceService()
+      const service = createAuthorizedEvidenceService()
       const result = yield* service.checkHealthEffect()
 
       assert.deepStrictEqual(result, {
@@ -38,7 +39,7 @@ describe("createEvidenceService", () => {
       const repository = createMemoryEvidenceRepository({
         workspaceLinks: [{ id: "workspace_1", organizationId: "org_1" }],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createClaimId: createIdSequence([" eclaim_1 ", "eclaim_2"]),
         getRepository: () => repository,
@@ -110,7 +111,7 @@ describe("createEvidenceService", () => {
         ],
         workspaceLinks: [{ id: "workspace_1", organizationId: "org_1" }],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createCitationId: () => "ecite_1",
         createClaimId: () => "eclaim_1",
@@ -178,7 +179,7 @@ describe("createEvidenceService", () => {
           }),
         ],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         createCitationId: createIdSequence(["ecite_1", "ecite_2"]),
         createClaimId: () => "eclaim_1",
@@ -228,7 +229,7 @@ describe("createEvidenceService", () => {
         ],
         workspaceLinks: [{ id: "workspace_other", organizationId: "other_org" }],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         createClaimId: createIdSequence(["eclaim_1", "eclaim_2", "eclaim_3"]),
         getRepository: () => repository,
@@ -265,9 +266,7 @@ describe("createEvidenceService", () => {
         })
       )
 
-      assert.strictEqual(workspaceError._tag, "EvidenceInputError")
-      assert.ok(workspaceError instanceof EvidenceInputError)
-      assert.strictEqual(workspaceError.field, "workspaceId")
+      assert.strictEqual(workspaceError._tag, "AccessDeniedError")
       assert.strictEqual(aiGenerationError._tag, "EvidenceInputError")
       assert.ok(aiGenerationError instanceof EvidenceInputError)
       assert.strictEqual(aiGenerationError.field, "aiGenerationId")
@@ -281,7 +280,7 @@ describe("createEvidenceService", () => {
     Effect.gen(function* () {
       const audit = createTestAuditService()
       const repository = createMemoryEvidenceRepository()
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
@@ -335,7 +334,7 @@ describe("createEvidenceService", () => {
           }),
         ],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         createCitationId: createIdSequence(["ecite_1", "ecite_2"]),
         createClaimId: () => "eclaim_1",
@@ -416,7 +415,7 @@ describe("createEvidenceService", () => {
     Effect.gen(function* () {
       const audit = createTestAuditService()
       const repository = createMemoryEvidenceRepository()
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
@@ -453,7 +452,7 @@ describe("createEvidenceService", () => {
     Effect.gen(function* () {
       const audit = createTestAuditService()
       const repository = createMemoryEvidenceRepository()
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
@@ -506,7 +505,7 @@ describe("createEvidenceService", () => {
     Effect.gen(function* () {
       const audit = createTestAuditService()
       const repository = createMemoryEvidenceRepository()
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit,
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
@@ -558,7 +557,7 @@ describe("createEvidenceService", () => {
           }),
         ],
       })
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
@@ -587,7 +586,7 @@ describe("createEvidenceService", () => {
   it.effect("rejects malformed support and citation inputs before persistence", () =>
     Effect.gen(function* () {
       const repository = createMemoryEvidenceRepository()
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         getRepository: () => repository,
       })
@@ -622,7 +621,7 @@ describe("createEvidenceService", () => {
 
   it.effect("fails loudly when required audit recording fails", () =>
     Effect.gen(function* () {
-      const service = createEvidenceService({
+      const service = createAuthorizedEvidenceService({
         audit: createFailingAuditService(),
         createClaimId: () => "eclaim_1",
         getRepository: () => createMemoryEvidenceRepository(),
@@ -679,6 +678,61 @@ function createFailingAuditService(): AuditService {
           message: "Audit failed.",
         })
       ),
+  }
+}
+
+function createAuthorizedEvidenceService(...args: Parameters<typeof createEvidenceService>) {
+  const service = createEvidenceService(...args)
+
+  return {
+    ...service,
+    attachCitationEffect: (
+      input: Omit<Parameters<typeof service.attachCitationEffect>[0], "authorization">
+    ) =>
+      service.attachCitationEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    createClaimEffect: (
+      input: Omit<Parameters<typeof service.createClaimEffect>[0], "authorization">
+    ) =>
+      service.createClaimEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    getClaimBundleEffect: (
+      input: Omit<Parameters<typeof service.getClaimBundleEffect>[0], "authorization">
+    ) =>
+      service.getClaimBundleEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    getClaimEffect: (input: Omit<Parameters<typeof service.getClaimEffect>[0], "authorization">) =>
+      service.getClaimEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    listCitationsEffect: (
+      input: Omit<Parameters<typeof service.listCitationsEffect>[0], "authorization">
+    ) =>
+      service.listCitationsEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    listClaimsEffect: (
+      input: Omit<Parameters<typeof service.listClaimsEffect>[0], "authorization">
+    ) =>
+      service.listClaimsEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    updateClaimSupportStatusEffect: (
+      input: Omit<Parameters<typeof service.updateClaimSupportStatusEffect>[0], "authorization">
+    ) =>
+      service.updateClaimSupportStatusEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
   }
 }
 
