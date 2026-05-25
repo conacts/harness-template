@@ -21,7 +21,7 @@ import {
   getOptionalToolInvocationEffect,
 } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
-import { approvalResolutionToolStatusValues } from "./status.js"
+import { approvalResolutionToolStatusValues, updateRunStatusOrNotFoundEffect } from "./status.js"
 import { recordAgentToolInvocationWithRepositoriesEffect } from "./tool-invocations.js"
 import { getToolDescriptorEffect } from "./tool-policy.js"
 import type {
@@ -184,19 +184,32 @@ export function createAgentApprovalOperations(
         }
 
         if (approval.toolInvocationId) {
-          yield* repository.updateAgentToolInvocationStatusEffect({
+          const updatedToolInvocation = yield* repository.updateAgentToolInvocationStatusEffect({
             organizationId: context.organizationId,
             toolInvocationId: approval.toolInvocationId,
             values: approvalResolutionToolStatusValues(input.status, resolvedAt),
           })
+
+          if (!updatedToolInvocation) {
+            return yield* Effect.fail(
+              new AgentsNotFoundError({
+                resourceId: approval.toolInvocationId,
+                resourceType: agentToolInvocationResourceType,
+              })
+            )
+          }
         }
 
-        yield* repository.updateAgentRunStatusEffect({
+        const hasPendingApprovals = yield* repository.hasPendingAgentApprovalRequestsByRunIdEffect({
           agentRunId: run.id,
           organizationId: context.organizationId,
+        })
+
+        yield* updateRunStatusOrNotFoundEffect(repository, context, {
+          agentRunId: run.id,
           values: {
             startedAt: run.startedAt,
-            status: "running",
+            status: hasPendingApprovals ? "waiting_for_approval" : "running",
           },
         })
 

@@ -182,6 +182,15 @@ export function createMemoryAgentsRepository(
             .sort(sortApprovalRequestsDescending)
             .map(cloneRecord)[0] ?? null
       ),
+    hasPendingAgentApprovalRequestsByRunIdEffect: (input) =>
+      Effect.sync(() =>
+        [...approvalRequests.values()].some(
+          (record) =>
+            record.agentRunId === input.agentRunId &&
+            record.organizationId === input.organizationId &&
+            record.status === "pending"
+        )
+      ),
     findChatByIdEffect: (input) =>
       Effect.sync(() => cloneNullable(chats.get(input.chatId) ?? null)),
     findChatMessageByIdEffect: (input) =>

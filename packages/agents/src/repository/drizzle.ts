@@ -395,6 +395,25 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows[0] ?? null
   })
+  const hasPendingAgentApprovalRequestsByRunIdEffect = Effect.fn(
+    "agents.repository.hasPendingApprovalsByRun"
+  )(function* (input: { readonly agentRunId: string; readonly organizationId: string }) {
+    const rows = yield* queryEffect("hasPendingAgentApprovalRequestsByRunId", () =>
+      database
+        .select({ id: agentApprovalRequest.id })
+        .from(agentApprovalRequest)
+        .where(
+          and(
+            eq(agentApprovalRequest.agentRunId, input.agentRunId),
+            eq(agentApprovalRequest.organizationId, input.organizationId),
+            eq(agentApprovalRequest.status, "pending")
+          )
+        )
+        .limit(1)
+    )
+
+    return rows.length > 0
+  })
   const updateAgentApprovalRequestStatusEffect = Effect.fn(
     "agents.repository.updateApprovalStatus"
   )(function* (input: UpdateAgentApprovalRequestStatusRecordInput) {
@@ -486,6 +505,7 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     findChatByIdEffect,
     findChatMessageByIdEffect,
     findChatStreamByIdEffect,
+    hasPendingAgentApprovalRequestsByRunIdEffect,
     listAgentRunsEffect,
     updateAgentApprovalRequestStatusEffect,
     updateAgentRunStatusEffect,
