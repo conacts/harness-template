@@ -96,6 +96,10 @@ export function createMemoryEvidenceRepository(
           return null
         }
 
+        if (input.workspaceId && record.workspaceId !== input.workspaceId) {
+          return null
+        }
+
         return record
       }),
     listEvidenceCitationsEffect: (input) =>

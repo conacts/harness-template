@@ -44,6 +44,7 @@ export type CreateEvidenceClaimRecordInput = {
 export type GetEvidenceClaimRecordInput = {
   readonly evidenceClaimId: string
   readonly organizationId: string
+  readonly workspaceId?: string
 }
 
 export type ListEvidenceClaimRecordsInput = {

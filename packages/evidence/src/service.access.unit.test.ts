@@ -216,6 +216,65 @@ describe("evidence service access policy", () => {
     })
   )
 
+  it.effect("constrains claim-by-id lookups to the authorized workspace scope", () =>
+    Effect.gen(function* () {
+      const baseRepository = createMemoryEvidenceRepository({
+        claims: [
+          buildEvidenceClaimRecord({
+            id: "eclaim_workspace_2",
+            organizationId: "org_1",
+            workspaceId: "workspace_2",
+          }),
+        ],
+        workspaceLinks: [
+          { id: "workspace_1", organizationId: "org_1" },
+          { id: "workspace_2", organizationId: "org_1" },
+        ],
+      })
+      const claimReads: string[] = []
+      const repository: EvidenceRepository = {
+        ...baseRepository,
+        getEvidenceClaimEffect: (input) =>
+          Effect.gen(function* () {
+            claimReads.push(input.workspaceId ?? "none")
+
+            return yield* baseRepository.getEvidenceClaimEffect(input)
+          }),
+      }
+      const service = createEvidenceService({
+        audit: createTestAuditService(),
+        getRepository: () => repository,
+      })
+      const authorization = createEvidenceAuthorization("org_1")
+      const workspaceAuthorization = {
+        ...authorization,
+        actor: {
+          ...authorization.actor,
+          workspaceId: "workspace_1",
+        },
+      }
+
+      const crossWorkspaceError = yield* Effect.flip(
+        service.getClaimEffect({
+          authorization: workspaceAuthorization,
+          evidenceClaimId: "eclaim_workspace_2",
+          organizationId: "org_1",
+        })
+      )
+      const missingError = yield* Effect.flip(
+        service.getClaimEffect({
+          authorization: workspaceAuthorization,
+          evidenceClaimId: "eclaim_missing",
+          organizationId: "org_1",
+        })
+      )
+
+      assert.strictEqual(crossWorkspaceError._tag, "EvidenceNotFoundError")
+      assert.strictEqual(missingError._tag, "EvidenceNotFoundError")
+      assert.deepStrictEqual(claimReads, ["workspace_1", "workspace_1"])
+    })
+  )
+
   it.effect("constrains claim lists to the authorized workspace scope", () =>
     Effect.gen(function* () {
       const repository = createMemoryEvidenceRepository({

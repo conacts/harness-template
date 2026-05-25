@@ -59,7 +59,8 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
           .where(
             and(
               eq(evidenceClaim.id, input.evidenceClaimId),
-              eq(evidenceClaim.organizationId, input.organizationId)
+              eq(evidenceClaim.organizationId, input.organizationId),
+              ...createOptionalEvidenceClaimWorkspaceCondition(input)
             )
           )
           .limit(1),
@@ -374,9 +375,7 @@ function createEvidenceCitationWriteError(
 function createEvidenceClaimConditions(input: ListEvidenceClaimRecordsInput) {
   const conditions = [eq(evidenceClaim.organizationId, input.organizationId)]
 
-  if (input.workspaceId) {
-    conditions.push(eq(evidenceClaim.workspaceId, input.workspaceId))
-  }
+  conditions.push(...createOptionalEvidenceClaimWorkspaceCondition(input))
 
   if (input.sourceResourceType) {
     conditions.push(eq(evidenceClaim.sourceResourceType, input.sourceResourceType))
@@ -391,6 +390,14 @@ function createEvidenceClaimConditions(input: ListEvidenceClaimRecordsInput) {
   }
 
   return conditions
+}
+
+function createOptionalEvidenceClaimWorkspaceCondition(input: { readonly workspaceId?: string }) {
+  if (!input.workspaceId) {
+    return []
+  }
+
+  return [eq(evidenceClaim.workspaceId, input.workspaceId)]
 }
 
 function requireSingleRecord<T>(

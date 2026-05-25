@@ -101,15 +101,19 @@ export function createEvidenceClaimOperations(
       input.organizationId
     )
 
-    yield* requireGetClaimAccessEffect({
+    const accessDecision = yield* requireGetClaimAccessEffect({
       authorization: input.authorization,
       organizationId,
       repository,
       resource: evidenceClaimScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
-    const claim = yield* getEvidenceClaimRecordEffect(repository, input)
+    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+      ...input,
+      workspaceId: effectiveWorkspaceId,
+    })
 
     yield* requireGetClaimAccessEffect({
       authorization: input.authorization,
@@ -134,15 +138,19 @@ export function createEvidenceClaimOperations(
       input.organizationId
     )
 
-    yield* requireGetClaimBundleAccessEffect({
+    const accessDecision = yield* requireGetClaimBundleAccessEffect({
       authorization: input.authorization,
       organizationId,
       repository,
       resource: evidenceClaimScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
-    const claim = yield* getEvidenceClaimRecordEffect(repository, input)
+    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+      ...input,
+      workspaceId: effectiveWorkspaceId,
+    })
 
     yield* requireGetClaimBundleAccessEffect({
       authorization: input.authorization,
@@ -222,17 +230,19 @@ export function createEvidenceClaimOperations(
             input.organizationId
           )
 
-          yield* requireUpdateClaimSupportStatusAccessEffect({
+          const accessDecision = yield* requireUpdateClaimSupportStatusAccessEffect({
             authorization: input.authorization,
             organizationId,
             repository,
             resource: evidenceClaimScopeAccessResource({ organizationId }),
             workspaceId: null,
           })
+          const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
           const claim = yield* getEvidenceClaimRecordEffect(repository, {
             evidenceClaimId: input.evidenceClaimId,
             organizationId: input.organizationId,
+            workspaceId: effectiveWorkspaceId,
           })
 
           yield* requireUpdateClaimSupportStatusAccessEffect({

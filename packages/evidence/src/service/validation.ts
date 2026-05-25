@@ -140,9 +140,11 @@ export const getEvidenceClaimRecordEffect = Effect.fn("evidence.service.getClaim
     "evidenceClaimId",
     input.evidenceClaimId
   )
+  const workspaceId = yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
   const claim = yield* repository.getEvidenceClaimEffect({
     evidenceClaimId,
     organizationId,
+    workspaceId: workspaceId ?? undefined,
   })
 
   if (!claim) {

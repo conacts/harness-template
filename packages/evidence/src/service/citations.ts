@@ -36,17 +36,19 @@ export function createEvidenceCitationOperations(
           input.organizationId
         )
 
-        yield* requireAttachCitationAccessEffect({
+        const accessDecision = yield* requireAttachCitationAccessEffect({
           authorization: input.authorization,
           organizationId,
           repository,
           resource: evidenceCitationScopeAccessResource({ organizationId }),
           workspaceId: null,
         })
+        const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
         const claim = yield* getEvidenceClaimRecordEffect(repository, {
           evidenceClaimId: input.evidenceClaimId,
           organizationId: input.organizationId,
+          workspaceId: effectiveWorkspaceId,
         })
 
         yield* requireAttachCitationAccessEffect({
@@ -130,17 +132,19 @@ export function createEvidenceCitationOperations(
       input.organizationId
     )
 
-    yield* requireListCitationsAccessEffect({
+    const accessDecision = yield* requireListCitationsAccessEffect({
       authorization: input.authorization,
       organizationId,
       repository,
       resource: evidenceCitationScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
     const claim = yield* getEvidenceClaimRecordEffect(repository, {
       evidenceClaimId: input.evidenceClaimId,
       organizationId: input.organizationId,
+      workspaceId: effectiveWorkspaceId,
     })
 
     yield* requireListCitationsAccessEffect({
