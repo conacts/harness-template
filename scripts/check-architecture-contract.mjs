@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ignoredDirectories = new Set([
   ".cache",
+  ".harness",
   ".next",
   ".nitro",
   ".output",

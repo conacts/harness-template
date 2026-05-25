@@ -1,8 +1,17 @@
+import os from "node:os"
+import path from "node:path"
+
 import { Effect } from "effect"
 
 import { type HarnessContext } from "./context.js"
-import { HarnessProcess, type HarnessProcessService, provideHarnessPlatform } from "./platform.js"
+import {
+  HarnessFileSystem,
+  HarnessProcess,
+  type HarnessProcessService,
+  provideHarnessPlatform,
+} from "./platform.js"
 import { HARNESS_SERVICE_KEYS } from "./resources.js"
+import { slugify } from "./workspace.js"
 
 export type DevProcessMatch = {
   command: string
@@ -46,6 +55,12 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
     }
 
     yield* prunePortlessStateEffect(processService, context.repoRoot)
+    yield* removeStaleProjectPortlessAliasesEffect(context).pipe(
+      Effect.matchEffect({
+        onFailure: () => Effect.void,
+        onSuccess: () => Effect.void,
+      })
+    )
 
     return {
       killed: processes,
@@ -137,6 +152,34 @@ export function findPortlessDevProcesses(options: {
   })
 }
 
+export function findStaleProjectPortlessAliases(options: {
+  hostnameSuffixes: string[]
+  projectName: string
+  routesJson: string
+  serviceHosts: string[]
+  servicePorts: number[]
+}): string[] {
+  const routes = parsePortlessRouteRecords(options.routesJson)
+  const projectLabel = slugify(options.projectName)
+  const serviceHosts = new Set(options.serviceHosts)
+  const servicePorts = new Set(options.servicePorts)
+  const aliases = new Set<string>()
+
+  for (const route of routes) {
+    if (route.pid !== 0 || !servicePorts.has(route.port) || serviceHosts.has(route.hostname)) {
+      continue
+    }
+
+    const aliasName = stripHostnameSuffix(route.hostname, options.hostnameSuffixes)
+
+    if (aliasName && isD3kProjectAlias(aliasName, projectLabel)) {
+      aliases.add(aliasName)
+    }
+  }
+
+  return [...aliases]
+}
+
 function readHarnessPortListenersEffect(
   process: HarnessProcessService,
   ports: number[]
@@ -210,4 +253,109 @@ function prunePortlessStateEffect(
         onSuccess: () => Effect.void,
       })
     )
+}
+
+const removeStaleProjectPortlessAliasesEffect = Effect.fn(
+  "harness.cleanup.removeStaleProjectPortlessAliases"
+)(function* (context: HarnessContext) {
+  const fs = yield* HarnessFileSystem
+  const processService = yield* HarnessProcess
+  const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const routesPath = path.join(stateDir, "routes.json")
+  const exists = yield* fs.exists(routesPath)
+
+  if (!exists) {
+    return
+  }
+
+  const routesJson = yield* fs
+    .readText(routesPath, { operation: "Reading portless routes for dev cleanup" })
+    .pipe(Effect.option)
+
+  if (routesJson._tag === "None") {
+    return
+  }
+
+  const services = HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey])
+  const aliases = findStaleProjectPortlessAliases({
+    hostnameSuffixes: [
+      ...new Set(services.map((service) => service.host.slice(service.serviceName.length + 1))),
+    ],
+    projectName: context.config.projectName,
+    routesJson: routesJson.value,
+    serviceHosts: services.map((service) => service.host),
+    servicePorts: services.map((service) => service.port),
+  })
+
+  for (const alias of aliases) {
+    yield* processService
+      .execFileText({
+        args: ["exec", "portless", "alias", "--remove", alias],
+        command: "pnpm",
+        cwd: context.repoRoot,
+        stdio: ["ignore", "ignore", "ignore"],
+      })
+      .pipe(
+        Effect.matchEffect({
+          onFailure: () => Effect.void,
+          onSuccess: () => Effect.void,
+        })
+      )
+  }
+})
+
+type PortlessRouteRecord = {
+  hostname: string
+  pid: number
+  port: number
+}
+
+function parsePortlessRouteRecords(routesJson: string): PortlessRouteRecord[] {
+  try {
+    const parsed: unknown = JSON.parse(routesJson)
+
+    if (!Array.isArray(parsed)) {
+      return []
+    }
+
+    return parsed.flatMap((record) => {
+      if (!isPortlessRouteRecord(record)) {
+        return []
+      }
+
+      return [record]
+    })
+  } catch {
+    return []
+  }
+}
+
+function isPortlessRouteRecord(record: unknown): record is PortlessRouteRecord {
+  return (
+    typeof record === "object" &&
+    record !== null &&
+    typeof (record as PortlessRouteRecord).hostname === "string" &&
+    typeof (record as PortlessRouteRecord).pid === "number" &&
+    typeof (record as PortlessRouteRecord).port === "number"
+  )
+}
+
+function stripHostnameSuffix(hostname: string, suffixes: string[]): string | undefined {
+  for (const suffix of suffixes) {
+    const normalizedSuffix = suffix.startsWith(".") ? suffix : `.${suffix}`
+
+    if (hostname.endsWith(normalizedSuffix)) {
+      return hostname.slice(0, -normalizedSuffix.length)
+    }
+  }
+
+  return undefined
+}
+
+function isD3kProjectAlias(aliasName: string, projectLabel: string): boolean {
+  return new RegExp(`^${escapeRegExp(projectLabel)}-[a-f0-9]{6,12}$`).test(aliasName)
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }

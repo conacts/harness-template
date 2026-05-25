@@ -84,9 +84,15 @@ overrides.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, product app, marketing web app, React Email
-preview, and Studio through portless without the d3k wrapper. Local dev commands enable the evlog
-filesystem drain and write structured events to the repository root
-`.evlog/logs` directory for agent analysis.
+preview, and Studio through portless without the d3k wrapper. The service
+scripts own all portless registrations; d3k should not run with its own
+`--portless` flag because that creates an extra project-level alias such as
+`https://harness-template-<hash>.localhost` outside the canonical service map.
+Open `https://localhost/` manually when you want portless' built-in app picker.
+The picker is global to the local portless proxy, so it can show active apps
+from sibling worktrees as well as the current one.
+Local dev commands enable the evlog filesystem drain and write structured
+events to the repository root `.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same services on deterministic direct loopback
 ports for fallback diagnostics.
 

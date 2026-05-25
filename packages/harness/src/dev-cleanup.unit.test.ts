@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { findHarnessPortListenerProcesses, findPortlessDevProcesses } from "./dev-cleanup.js"
+import {
+  findHarnessPortListenerProcesses,
+  findPortlessDevProcesses,
+  findStaleProjectPortlessAliases,
+} from "./dev-cleanup.js"
 
 describe("findPortlessDevProcesses", () => {
   it("matches only current repo portless service processes", () => {
@@ -81,5 +85,57 @@ describe("findHarnessPortListenerProcesses", () => {
         port: 4231,
       },
     ])
+  })
+})
+
+describe("findStaleProjectPortlessAliases", () => {
+  it("matches d3k project aliases on current worktree service ports", () => {
+    const aliases = findStaleProjectPortlessAliases({
+      hostnameSuffixes: ["localhost"],
+      projectName: "harness-template",
+      routesJson: JSON.stringify([
+        {
+          hostname: "web.4eab-harness-template.localhost",
+          pid: 123,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-801cc4.localhost",
+          pid: 0,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-801cc4.localhost",
+          pid: 0,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-7b4fa1.localhost",
+          pid: 0,
+          port: 7940,
+        },
+        {
+          hostname: "custom-debug.localhost",
+          pid: 0,
+          port: 7271,
+        },
+      ]),
+      serviceHosts: ["app.4eab-harness-template.localhost", "web.4eab-harness-template.localhost"],
+      servicePorts: [3733, 7271],
+    })
+
+    expect(aliases).toEqual(["harness-template-801cc4"])
+  })
+
+  it("ignores invalid route state", () => {
+    expect(
+      findStaleProjectPortlessAliases({
+        hostnameSuffixes: ["localhost"],
+        projectName: "harness-template",
+        routesJson: "{",
+        serviceHosts: ["web.4eab-harness-template.localhost"],
+        servicePorts: [7271],
+      })
+    ).toEqual([])
   })
 })

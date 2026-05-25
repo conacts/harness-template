@@ -176,7 +176,13 @@ pnpm dev
 
 `pnpm dev` starts one d3k supervisor. d3k starts `pnpm dev:services`, which
 runs the API, product app, marketing web app, React Email preview, and Drizzle
-Studio behind worktree-specific portless URLs.
+Studio behind worktree-specific portless URLs. The package service scripts own
+the portless registrations, so the route list should contain only canonical
+service hosts such as `app.<workspace>.localhost`, `web.<workspace>.localhost`,
+`api.<workspace>.localhost`, `email.<workspace>.localhost`, and
+`studio.<workspace>.localhost` for this repo. Open `https://localhost/`
+manually when you want portless' built-in active-app picker; that picker may
+include apps from other running worktrees.
 
 Useful follow-up commands:
 
