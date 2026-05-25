@@ -674,6 +674,15 @@ describe("createEvidenceService", () => {
           organizationId: "org_1",
         })
       )
+      const deniedBundleWithoutCitationRead = yield* Effect.flip(
+        service.getClaimBundleEffect({
+          authorization: createEvidenceAuthorization("org_1", [
+            { permissions: ["read"], resource: "evidence_claim" },
+          ]),
+          evidenceClaimId: claim.id,
+          organizationId: "org_1",
+        })
+      )
       const deniedCitation = yield* Effect.flip(
         service.attachCitationEffect({
           authorization: organizationOnlyAuthorization,
@@ -710,6 +719,7 @@ describe("createEvidenceService", () => {
         deniedList,
         deniedGet,
         deniedBundle,
+        deniedBundleWithoutCitationRead,
         deniedCitation,
         deniedCitationList,
         deniedSupportUpdate,

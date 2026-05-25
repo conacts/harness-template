@@ -222,6 +222,57 @@ describe("createEvidenceApiService", () => {
       assert.deepStrictEqual(claims, [])
     })
   )
+
+  it.effect("requires citation read permission for claim bundles", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+      const evidence = createEvidenceService({
+        audit: createAuditService({
+          getRepository: () => createMemoryAuditEventRepository(),
+          now: () => evidenceTestDate,
+        }),
+        createClaimId: () => "eclaim_1",
+        getRepository: () => repository,
+        now: () => evidenceTestDate,
+      })
+      const service = createEvidenceApiService({
+        evidence,
+      })
+      const claim = yield* evidence.createClaimEffect({
+        authorization: {
+          actor: {
+            apiKeyId: "key_writer",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_123",
+            type: "api_key",
+          },
+          permissionGrants: [{ permissions: ["create"], resource: "evidence_claim" }],
+        },
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_123",
+      })
+      const error = yield* Effect.flip(
+        service.getClaimBundleEffect(
+          {
+            ...validActor,
+            permissions: {
+              evidence_claim: ["read"],
+              organization: ["read"],
+            },
+          },
+          {
+            evidenceClaimId: claim.id,
+            query: {
+              organizationId: "org_123",
+            },
+          }
+        )
+      )
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+    })
+  )
 })
 
 function createIdSequence(values: readonly string[]): () => string {
