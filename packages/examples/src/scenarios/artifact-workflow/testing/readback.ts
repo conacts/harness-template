@@ -7,7 +7,7 @@ import type { ChatTranscript } from "@repo/chat"
 import { createDocumentsService } from "@repo/documents"
 import type { DocumentChunkRecord, DocumentRecord } from "@repo/documents"
 import { createEvidenceService } from "@repo/evidence"
-import type { EvidenceClaimBundle } from "@repo/evidence"
+import type { EvidenceAccessAuthorizationInput, EvidenceClaimBundle } from "@repo/evidence"
 import { createExportsService, createRegisteredMarkdownExportTool } from "@repo/exports"
 import type { ExportArtifactRecord } from "@repo/exports"
 import { createStorageService } from "@repo/storage"
@@ -71,6 +71,7 @@ export function readMaterializedArtifactWorkflowEffect(
       organizationId: input.organization.id,
     })
     const claimBundle = yield* evidenceService.getClaimBundleEffect({
+      authorization: createEvidenceAuthorization(input.organization.id),
       evidenceClaimId: input.evidenceClaim.id,
       organizationId: input.organization.id,
     })
@@ -103,6 +104,22 @@ export function readMaterializedArtifactWorkflowEffect(
       workspace,
     }
   })
+}
+
+function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `artifact_workflow_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["read"], resource: "evidence_claim" },
+      { permissions: ["read"], resource: "evidence_citation" },
+    ],
+  }
 }
 
 export function listArtifactWorkflowAuditActionsEffect(input: {

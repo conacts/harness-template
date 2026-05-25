@@ -1,8 +1,9 @@
 import type { AuditActor } from "@repo/audit"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
 import {
   createEvidenceService,
   type EvidenceCitationRecord,
+  type EvidenceAccessAuthorizationInput,
   type EvidenceClaimBundle,
   type EvidenceClaimRecord,
   type EvidenceService,
@@ -101,6 +102,7 @@ const createClaimEffect = Effect.fn("api.evidence.service.createClaim")(function
 
   const claim = yield* evidence.createClaimEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     aiGenerationId: input.aiGenerationId,
     claimKey: input.claimKey,
     claimText: input.claimText,
@@ -122,6 +124,7 @@ const listClaimsEffect = Effect.fn("api.evidence.service.listClaims")(function* 
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
 
   const claims = yield* evidence.listClaimsEffect({
+    authorization: createAccessAuthorization(actor),
     limit: query.limit,
     organizationId: query.organizationId,
     sourceResource:
@@ -152,6 +155,7 @@ const getClaimEffect = Effect.fn("api.evidence.service.getClaim")(function* (
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const claim = yield* evidence.getClaimEffect({
+    authorization: createAccessAuthorization(actor),
     evidenceClaimId: input.evidenceClaimId,
     organizationId: input.query.organizationId,
   })
@@ -170,6 +174,7 @@ const getClaimBundleEffect = Effect.fn("api.evidence.service.getClaimBundle")(fu
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const bundle = yield* evidence.getClaimBundleEffect({
+    authorization: createAccessAuthorization(actor),
     evidenceClaimId: input.evidenceClaimId,
     organizationId: input.query.organizationId,
   })
@@ -189,6 +194,7 @@ const attachCitationEffect = Effect.fn("api.evidence.service.attachCitation")(fu
 
   const citation = yield* evidence.attachCitationEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     aiGenerationId: input.values.aiGenerationId,
     documentChunkId: input.values.source.documentChunkId,
     documentId: input.values.source.documentId,
@@ -215,6 +221,7 @@ const listCitationsEffect = Effect.fn("api.evidence.service.listCitations")(func
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const citations = yield* evidence.listCitationsEffect({
+    authorization: createAccessAuthorization(actor),
     evidenceClaimId: input.evidenceClaimId,
     limit: input.query.limit,
     organizationId: input.query.organizationId,
@@ -238,6 +245,7 @@ const updateSupportStatusEffect = Effect.fn("api.evidence.service.updateSupportS
 
   const claim = yield* evidence.updateClaimSupportStatusEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     confidenceScore: input.values.confidenceScore,
     evidenceClaimId: input.evidenceClaimId,
     organizationId: input.values.organizationId,
@@ -265,6 +273,30 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
+}
+
+function createAccessAuthorization(actor: ApiActorContext): EvidenceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiPermissionSet
+): EvidenceAccessAuthorizationInput["permissionGrants"] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function serializeEvidenceClaim(claim: EvidenceClaimRecord): EvidenceClaimResponse {

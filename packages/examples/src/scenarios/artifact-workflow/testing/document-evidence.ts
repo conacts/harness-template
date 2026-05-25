@@ -10,6 +10,7 @@ import {
 } from "@repo/documents"
 import {
   createEvidenceService,
+  type EvidenceAccessAuthorizationInput,
   type EvidenceCitationRecord,
   type EvidenceClaimRecord,
 } from "@repo/evidence"
@@ -98,6 +99,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   })
   const claim = yield* evidenceService.createClaimEffect({
     actor: input.actor,
+    authorization: createEvidenceAuthorization(input.organizationId),
     claimText: "Customer data is encrypted at rest.",
     context: input.auditContext,
     createdByUserId: input.userId,
@@ -110,6 +112,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   })
   const evidenceCitation = yield* evidenceService.attachCitationEffect({
     actor: input.actor,
+    authorization: createEvidenceAuthorization(input.organizationId),
     context: input.auditContext,
     documentChunkId: documentChunk.id,
     documentId: documentRecord.id,
@@ -123,6 +126,7 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   })
   const supportedClaim = yield* evidenceService.updateClaimSupportStatusEffect({
     actor: input.actor,
+    authorization: createEvidenceAuthorization(input.organizationId),
     confidenceScore: 94,
     context: input.auditContext,
     evidenceClaimId: claim.id,
@@ -146,3 +150,19 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     supportedClaim,
   } satisfies MaterializedArtifactWorkflowDocumentEvidence
 })
+
+function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `artifact_workflow_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create", "read", "update"], resource: "evidence_claim" },
+      { permissions: ["create", "read"], resource: "evidence_citation" },
+    ],
+  }
+}

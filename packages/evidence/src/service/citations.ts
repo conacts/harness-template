@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { recordEvidenceCitationAttachedAuditEffect } from "../audit/index.js"
 import { EvidenceCitationConflictError, EvidenceNotFoundError } from "../errors.js"
 import type { EvidenceServiceDependencies } from "./dependencies.js"
+import { requireAttachCitationAccessEffect, requireListCitationsAccessEffect } from "./access.js"
 import type {
   AttachEvidenceCitationInput,
   EvidenceService,
@@ -29,6 +30,19 @@ export function createEvidenceCitationOperations(
           evidenceClaimId: input.evidenceClaimId,
           organizationId: input.organizationId,
         })
+
+        yield* requireAttachCitationAccessEffect({
+          authorization: input.authorization,
+          organizationId: claim.organizationId,
+          repository,
+          resource: {
+            organizationId: claim.organizationId,
+            type: "evidence_citation",
+            workspaceId: claim.workspaceId ?? null,
+          },
+          workspaceId: claim.workspaceId ?? null,
+        })
+
         const recordInput = yield* normalizeAttachCitationInputEffect({
           claim,
           createCitationId: dependencies.createCitationId,
@@ -98,6 +112,19 @@ export function createEvidenceCitationOperations(
       evidenceClaimId: input.evidenceClaimId,
       organizationId: input.organizationId,
     })
+
+    yield* requireListCitationsAccessEffect({
+      authorization: input.authorization,
+      organizationId: claim.organizationId,
+      repository,
+      resource: {
+        organizationId: claim.organizationId,
+        type: "evidence_citation",
+        workspaceId: claim.workspaceId ?? null,
+      },
+      workspaceId: claim.workspaceId ?? null,
+    })
+
     const limit = yield* normalizeLimitEffect({
       defaultLimit: defaultCitationListLimit,
       field: "limit",
