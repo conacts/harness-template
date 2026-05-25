@@ -52,8 +52,10 @@ Use T3 Env for typed environment variable contracts.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration
   before queue publishing, polling, or callback workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
-- `apps/web/env.ts` validates the web app runtime env and is imported by
-  `apps/web/next.config.ts`.
+- `apps/app/env.ts` validates the product app runtime env and is imported by
+  `apps/app/next.config.ts`.
+- `apps/web/env.ts` validates the marketing/docs web runtime env and is imported
+  by `apps/web/next.config.ts`.
 
 ## Example Files
 
@@ -74,7 +76,8 @@ Use T3 Env for typed environment variable contracts.
 - App `.env.example` files are the source of truth for values developers may
   place in app `.env.local` files.
 - Vercel project env pulls should also target the owning app `.env.local` file,
-  for example `pnpm vercel:env:pull:web` writes `apps/web/.env.local` and
+  for example `pnpm vercel:env:pull:app` writes `apps/app/.env.local`,
+  `pnpm vercel:env:pull:web` writes `apps/web/.env.local`, and
   `pnpm vercel:env:pull:api` writes `apps/api/.env.local`.
 - Package-level env examples are reference-only when they exist. Packages own
   typed contracts; app examples show where runtime values belong.
@@ -101,13 +104,14 @@ Use T3 Env for typed environment variable contracts.
 The harness generates both canonical portless URLs and deterministic direct
 loopback URLs:
 
-- `HARNESS_APP_URL` and `HARNESS_API_URL` are the canonical application service
-  URLs.
+- `HARNESS_APP_URL` and `HARNESS_API_URL` are the canonical product application
+  service URLs.
+- `HARNESS_WEB_URL` is the canonical marketing/docs web service URL.
 - `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` are canonical local tooling URLs.
-- `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`,
+- `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`, `HARNESS_WEB_DIRECT_URL`,
   `HARNESS_EMAIL_DIRECT_URL`, and `HARNESS_STUDIO_DIRECT_URL` point at direct
   `127.0.0.1:<port>` fallback targets.
-- `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`,
+- `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
 

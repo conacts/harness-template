@@ -1,0 +1,47 @@
+{
+  "name": "app",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
+    "dev": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"$HARNESS_APP_PORT\" pnpm --filter app dev:next'",
+    "dev:next": "next dev --turbopack",
+    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_APP_SERVICE_NAME\" --force --app-port \"$HARNESS_APP_PORT\" -- pnpm --filter app dev:next'",
+    "build": "pnpm --dir ../.. harness exec pnpm --filter app build:next",
+    "build:next": "next build",
+    "start": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"$HARNESS_APP_PORT\" pnpm --filter app start:next'",
+    "start:next": "next start",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/analytics": "workspace:*",
+    "@repo/deployment": "workspace:*",
+    "@repo/next-config": "workspace:*",
+    "@repo/seo": "workspace:*",
+    "@repo/ui": "workspace:*",
+    "@t3-oss/env-nextjs": "^0.13.11",
+    "lucide-react": "^1.16.0",
+    "next": "16.2.6",
+    "next-themes": "^0.4.6",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/node": "^25.9.0",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

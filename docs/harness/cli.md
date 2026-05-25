@@ -128,7 +128,7 @@ Prefer typed flags and arguments from `effect/unstable/cli` over manual
 processes. Use `--` before child commands that contain flags:
 
 ```bash
-pnpm harness exec -- pnpm --filter web dev:next
+pnpm harness exec -- pnpm --filter app dev:next
 ```
 
 `pnpm harness setup` may print advisory warnings, such as a missing root

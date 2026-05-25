@@ -1,8 +1,13 @@
 export default {
   projectName: "harness-template",
   app: {
-    name: "web",
+    name: "app",
     basePort: 3000,
+    portRange: 1000,
+  },
+  web: {
+    name: "web",
+    basePort: 7000,
     portRange: 1000,
   },
   api: {

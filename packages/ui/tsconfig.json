@@ -1,5 +1,16 @@
 {
   "extends": "@repo/typescript-config/react-library.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@repo/ui/components": ["./src/components"],
+      "@repo/ui/components/*": ["./src/components/*"],
+      "@repo/ui/hooks": ["./src/hooks"],
+      "@repo/ui/hooks/*": ["./src/hooks/*"],
+      "@repo/ui/lib": ["./src/lib"],
+      "@repo/ui/lib/*": ["./src/lib/*"]
+    }
+  },
   "include": ["."],
   "exclude": ["node_modules", "dist"]
 }

@@ -12,13 +12,13 @@ keeps those contracts separate.
 
 - `@repo/analytics` exports the browser PostHog singleton as `analytics`.
 - `@repo/analytics/instrumentation-client` initializes PostHog from
-  `apps/web/instrumentation-client.ts`.
-- `@repo/analytics/provider` wraps the web app with Vercel Web Analytics and
-  optional Google Analytics.
+  `apps/app/instrumentation-client.ts` and `apps/web/instrumentation-client.ts`.
+- `@repo/analytics/provider` wraps the app and web shells with Vercel Web
+  Analytics and optional Google Analytics.
 - `@repo/analytics/server` exports the optional PostHog Node client for
   server-side event capture.
-- `@repo/analytics/next-config` exports PostHog rewrite helpers for the web
-  app's reverse proxy.
+- `@repo/analytics/next-config` exports PostHog rewrite helpers for app-local
+  reverse proxies.
 
 ## Env
 
@@ -26,10 +26,11 @@ PostHog and Google Analytics are optional. If
 `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is not set, client and server PostHog
 initialization are skipped.
 
-The web app owns the runtime values. Put local values in
-`apps/web/.env.local`, using `apps/web/.env.example` as the human-facing
-example. `packages/analytics/.env.example` is reference-only because the package
-owns validation, not deployment/runtime configuration.
+The deployable app that captures browser events owns the runtime values. Put
+local values in `apps/app/.env.local` or `apps/web/.env.local`, using the
+matching app `.env.example` as the human-facing example.
+`packages/analytics/.env.example` is reference-only because the package owns
+validation, not deployment/runtime configuration.
 
 Vercel's PostHog integration populates these public variables:
 
@@ -48,9 +49,9 @@ NEXT_PUBLIC_POSTHOG_PROXY_PATH=/ingest
 NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
-The web app uses `/ingest` as a PostHog reverse proxy path. The client SDK sends
-browser traffic to that relative path, and `apps/web/next.config.ts` rewrites it
-to the ingest and asset hosts derived from `NEXT_PUBLIC_POSTHOG_HOST`.
+The Next.js apps use `/ingest` as a PostHog reverse proxy path. The client SDK
+sends browser traffic to that relative path, and each app `next.config.ts`
+rewrites it to the ingest and asset hosts derived from `NEXT_PUBLIC_POSTHOG_HOST`.
 `https://us.posthog.com` maps to `https://us.i.posthog.com` and
 `https://us-assets.i.posthog.com`; `https://eu.posthog.com` maps to the EU
 ingest and asset hosts. Self-hosted PostHog origins are used directly for

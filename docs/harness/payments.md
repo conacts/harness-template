@@ -42,12 +42,14 @@ server-side Stripe API calls must call `getStripeClient()` or
 `getStripeSecretKey()`, which fail loudly when `STRIPE_SECRET_KEY` is missing.
 
 The current split is app-owned: browser publishable values belong to
-`apps/web/.env.local`, while server-side Stripe values belong to
-`apps/api/.env.local`. Pull Development env with `pnpm vercel:env:pull:web` and
-`pnpm vercel:env:pull:api` after linking both Vercel projects.
+`apps/app/.env.local` or `apps/web/.env.local`, while server-side Stripe values
+belong to `apps/api/.env.local`. Pull Development env with
+`pnpm vercel:env:pull:app`, `pnpm vercel:env:pull:web`, and
+`pnpm vercel:env:pull:api` after linking the Vercel projects.
 
 Do not store real Stripe values in `packages/payments`. App-owned examples live
-in `apps/web/.env.example` and `apps/api/.env.example`.
+in `apps/app/.env.example`, `apps/web/.env.example`, and
+`apps/api/.env.example`.
 
 Do not add webhook secrets until the repository implements Stripe webhook
 handling. Webhook signing secrets are a separate contract from API keys.

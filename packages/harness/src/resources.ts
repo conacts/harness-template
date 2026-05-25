@@ -2,7 +2,7 @@ import path from "node:path"
 
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
-export const HARNESS_SERVICE_KEYS = ["api", "app", "email", "studio"] as const
+export const HARNESS_SERVICE_KEYS = ["api", "app", "web", "email", "studio"] as const
 
 export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
 
@@ -51,6 +51,11 @@ export type HarnessResources = {
   studioPort: number
   studioServiceName: string
   studioUrl: string
+  webDirectUrl: string
+  webHost: string
+  webPort: number
+  webServiceName: string
+  webUrl: string
   services: HarnessServiceResourceMap
 }
 
@@ -105,6 +110,7 @@ export function buildStablePort(options: {
 export function buildHarnessResources(options: {
   api: HarnessServiceConfig
   app: HarnessServiceConfig
+  web: HarnessServiceConfig
   email: HarnessServiceConfig
   studio: HarnessServiceConfig
   baseDatabaseUrl: string
@@ -119,6 +125,10 @@ export function buildHarnessResources(options: {
     }),
     app: buildHarnessServiceResources({
       config: options.app,
+      workspaceSlug: options.workspaceSlug,
+    }),
+    web: buildHarnessServiceResources({
+      config: options.web,
       workspaceSlug: options.workspaceSlug,
     }),
     email: buildHarnessServiceResources({
@@ -179,6 +189,11 @@ export function buildHarnessResources(options: {
     studioPort: services.studio.port,
     studioServiceName: services.studio.serviceName,
     studioUrl: services.studio.url,
+    webDirectUrl: services.web.directUrl,
+    webHost: services.web.host,
+    webPort: services.web.port,
+    webServiceName: services.web.serviceName,
+    webUrl: services.web.url,
     services,
   }
 }

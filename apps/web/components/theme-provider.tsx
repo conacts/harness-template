@@ -1,11 +1,23 @@
 "use client"
 
 import * as React from "react"
-import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import {
+  ThemeProvider as NextThemesProvider,
+  type ThemeProviderProps as NextThemesProviderProps,
+  useTheme,
+} from "next-themes"
 
-function ThemeProvider({ children, ...props }: React.ComponentProps<typeof NextThemesProvider>) {
+type ThemeProviderProps = NextThemesProviderProps & {
+  children: React.ReactNode
+}
+
+const WebNextThemesProvider = NextThemesProvider as React.ComponentType<
+  NextThemesProviderProps & { children: React.ReactNode }
+>
+
+function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   return (
-    <NextThemesProvider
+    <WebNextThemesProvider
       attribute="class"
       defaultTheme="system"
       enableSystem
@@ -14,7 +26,7 @@ function ThemeProvider({ children, ...props }: React.ComponentProps<typeof NextT
     >
       <ThemeHotkey />
       {children}
-    </NextThemesProvider>
+    </WebNextThemesProvider>
   )
 }
 

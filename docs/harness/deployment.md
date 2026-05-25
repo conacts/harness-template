@@ -15,24 +15,32 @@ Create one Vercel project per deployable app:
 
 | App        | Vercel project root | Purpose                        |
 | ---------- | ------------------- | ------------------------------ |
-| `apps/web` | `apps/web`          | Browser-facing Next.js app.    |
+| `apps/app` | `apps/app`          | Product application shell.     |
+| `apps/web` | `apps/web`          | Marketing and docs shell.      |
 | `apps/api` | `apps/api`          | Server-side API and providers. |
 
 In each Vercel project's Settings -> General:
 
 ```txt
+harness-template-app Root Directory -> apps/app
 harness-template-web Root Directory -> apps/web
 harness-template-api Root Directory -> apps/api
 Include source files outside Root Directory -> enabled
 ```
 
-Both projects must keep source files outside the root directory available so
-workspace packages can build. Vercel can infer the Turborepo filter from each
-project root, so the project build command can stay:
+All deployable app projects must keep source files outside the root directory
+available so workspace packages can build. Vercel can infer the Turborepo
+filter from each project root, so the project build command can stay:
 
 ```bash
 turbo build
 ```
+
+Create and connect each Vercel project from the Git monorepo, not by uploading
+an app subdirectory as a standalone project. A deployment upload that only
+contains `apps/app` will not include `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
+or `packages/*`; Vercel can then fall back to `npm install`, and npm cannot
+resolve this repository's `workspace:*` dependencies.
 
 The API app keeps a single Hono entrypoint and runs it through Nitro:
 
@@ -68,7 +76,7 @@ Vercel team role has Remote Cache Artifact write access or configure the correct
 ## GitHub
 
 Push the repository to GitHub first, then connect the GitHub repository to the
-two Vercel projects in the Vercel dashboard. The local `.vercel/` folders are
+Vercel projects in the Vercel dashboard. The local `.vercel/` folders are
 ignored and should not be committed.
 
 The tracked GitHub Actions workflow runs `pnpm ci:pr` on pushes to `main` and
@@ -80,20 +88,35 @@ gate for database setup, build, typecheck, lint, and standard tests when broad
 coverage is needed. Do not add CI-only database setup that bypasses the harness
 contract.
 
+Git deployments are the source of truth for Preview and Production app
+deployments. They give Vercel the full monorepo checkout, apply each project's
+configured root directory, and provide related-project metadata for sibling
+deployment URLs. Direct CLI deployments are useful diagnostics, but they do not
+receive `VERCEL_RELATED_PROJECTS`; pass explicit `NEXT_PUBLIC_*_URL` fallback
+values when using the CLI to test a deployable app.
+
 ## Local Links
 
 Link each app directory to its Vercel project:
 
 ```bash
 pnpm vercel:link:web
+pnpm vercel:link:app
 pnpm vercel:link:api
 ```
+
+If a Vercel project is deleted and recreated, the ignored app-local
+`.vercel/project.json` may point at the old project ID. Re-run the matching
+link command before using `pnpm vercel:env:*` scripts or local Vercel CLI
+diagnostics.
 
 Inspect and pull app-local Development env when provider tooling needs it:
 
 ```bash
 pnpm vercel:env:ls:web
 pnpm vercel:env:pull:web
+pnpm vercel:env:ls:app
+pnpm vercel:env:pull:app
 pnpm vercel:env:ls:api
 pnpm vercel:env:pull:api
 ```
@@ -102,6 +125,7 @@ These commands write ignored files:
 
 ```txt
 apps/web/.env.local
+apps/app/.env.local
 apps/api/.env.local
 ```
 
@@ -190,7 +214,8 @@ The API project also accepts the URL fallback contract:
 
 ```txt
 NEXT_PUBLIC_API_URL=https://api.example.com
-NEXT_PUBLIC_WEB_URL=https://app.example.com
+NEXT_PUBLIC_APP_URL=https://app.example.com
+NEXT_PUBLIC_WEB_URL=https://www.example.com
 ```
 
 `BETTER_AUTH_URL` must match the resolved API URL. Set both explicitly for
@@ -207,12 +232,36 @@ Production  -> contact@example.com
 
 Replace `example.com` with the product's verified Resend sending domain.
 
-## apps/web Env
+## apps/app Env
 
-The web project owns browser-facing values:
+The app project owns product-application browser values:
 
 ```txt
 NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_APP_URL
+NEXT_PUBLIC_WEB_URL
+NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
+NEXT_PUBLIC_POSTHOG_HOST
+FLAGS_SECRET
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+NEXT_PUBLIC_GA_MEASUREMENT_ID
+```
+
+PostHog can stay Preview and Production only. If local capture is desired,
+enable the PostHog variables for Development and run `pnpm vercel:env:pull:app`.
+
+`VERCEL_URL` only points to the current project, so the app project cannot
+discover API or marketing web projects from its own Vercel system variables.
+This repository uses Vercel related projects to discover sibling projects and
+explicit `NEXT_PUBLIC_*_URL` values as fallbacks.
+
+## apps/web Env
+
+The web project owns marketing/docs browser values:
+
+```txt
+NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_APP_URL
 NEXT_PUBLIC_WEB_URL
 NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
 NEXT_PUBLIC_POSTHOG_HOST
@@ -225,40 +274,60 @@ PostHog can stay Preview and Production only. If local capture is desired,
 enable the PostHog variables for Development and run `pnpm vercel:env:pull:web`.
 
 `VERCEL_URL` only points to the current project, so the web app cannot discover
-the API project from its own Vercel system variables. This repository uses
-Vercel related projects to discover the API project on Vercel and
-`NEXT_PUBLIC_API_URL` as the fallback URL elsewhere.
+the API or product app projects from its own Vercel system variables. This
+repository uses Vercel related projects for sibling URLs and explicit
+`NEXT_PUBLIC_*_URL` values as fallbacks.
 
 ## Related Projects
 
 Vercel related projects are the preferred cross-project URL mechanism for this
-monorepo. They let the web project discover the matching API deployment for
+monorepo. They let app projects discover matching sibling deployments for
 Production, custom environments, and branch previews without buying or assigning
 a custom domain for each deployment.
+
+Related projects have platform constraints: the linked projects must belong to
+the same repository, each app can list at most three related projects, and the
+metadata is injected for Vercel Git deployments rather than direct CLI
+deployments. A missing `VERCEL_RELATED_PROJECTS` value during `vercel deploy` is
+expected; use explicit URL fallbacks for that diagnostic path.
 
 Current related project config:
 
 ```txt
-apps/web/vercel.json -> harness-template-api
-apps/api/vercel.json -> harness-template-web
+apps/app/vercel.json -> harness-template-api, harness-template-web
+apps/web/vercel.json -> harness-template-api, harness-template-app
+apps/api/vercel.json -> harness-template-web, harness-template-app
 ```
 
-Each file stores the sibling Vercel project ID. If these Vercel projects are
+Each file stores sibling Vercel project IDs. If these Vercel projects are
 recreated, update the IDs from the new app-local `.vercel/project.json` files.
+The web and API projects include the app project ID so they can resolve app
+branch previews without an explicit `NEXT_PUBLIC_APP_URL` fallback.
 
 URL resolution is intentionally simple:
 
 ```txt
+apps/app NEXT_PUBLIC_API_URL -> related API project URL, else NEXT_PUBLIC_API_URL
+apps/app NEXT_PUBLIC_APP_URL -> NEXT_PUBLIC_APP_URL, else VERCEL_URL
+apps/app NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_URL
+
 apps/web NEXT_PUBLIC_API_URL -> related API project URL, else NEXT_PUBLIC_API_URL
+apps/web NEXT_PUBLIC_APP_URL -> related app project URL, else optional NEXT_PUBLIC_APP_URL
 apps/web NEXT_PUBLIC_WEB_URL -> NEXT_PUBLIC_WEB_URL, else VERCEL_URL
 
 apps/api BETTER_AUTH_URL     -> BETTER_AUTH_URL, else resolved API URL
 apps/api NEXT_PUBLIC_API_URL -> NEXT_PUBLIC_API_URL, else BETTER_AUTH_URL, else VERCEL_URL
+apps/api NEXT_PUBLIC_APP_URL -> related app project URL, else NEXT_PUBLIC_APP_URL
 apps/api NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_URL
 ```
 
 Use explicit URL env vars for stable custom domains. Use related projects for
 branch-paired previews.
+
+Do not use shared Preview env vars to model branch-paired URLs. Shared Preview
+values point every branch at the same sibling origin, while related projects let
+each branch deployment resolve the matching API, app, and web deployments from
+the same Git ref.
 
 Explicit URL env vars are treated as contracts, not hints. They must be full
 URLs with the scheme included, for example `https://api.example.com`. The app
@@ -281,6 +350,7 @@ Potential shared candidates for stable environments:
 ```txt
 FLAGS_SECRET
 NEXT_PUBLIC_API_URL
+NEXT_PUBLIC_APP_URL
 NEXT_PUBLIC_WEB_URL
 ```
 
@@ -292,9 +362,14 @@ The standard `vercel env` CLI is enough for project-level variables. Run it
 from the owning app directory through the root scripts:
 
 ```bash
+pnpm --dir apps/app exec vercel env add NEXT_PUBLIC_API_URL production
+pnpm --dir apps/app exec vercel env add NEXT_PUBLIC_APP_URL production
+pnpm --dir apps/app exec vercel env add NEXT_PUBLIC_WEB_URL production
 pnpm --dir apps/web exec vercel env add NEXT_PUBLIC_API_URL production
+pnpm --dir apps/web exec vercel env add NEXT_PUBLIC_APP_URL production
 pnpm --dir apps/web exec vercel env add NEXT_PUBLIC_WEB_URL production
 pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_API_URL production
+pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_APP_URL production
 pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_WEB_URL production
 pnpm --dir apps/api exec vercel env add BETTER_AUTH_URL production
 pnpm --dir apps/api exec vercel env add BETTER_AUTH_SECRET production
@@ -325,8 +400,10 @@ After changing project env:
 
 ```bash
 pnpm vercel:env:ls:web
+pnpm vercel:env:ls:app
 pnpm vercel:env:ls:api
 pnpm vercel:env:pull:web
+pnpm vercel:env:pull:app
 pnpm vercel:env:pull:api
 ```
 
@@ -358,24 +435,34 @@ read_latest_deployment_url() {
 }
 
 WEB_VERCEL_URL="$(read_latest_deployment_url apps/web harness-template-web)"
+APP_VERCEL_URL="$(read_latest_deployment_url apps/app harness-template-app)"
 API_VERCEL_URL="$(read_latest_deployment_url apps/api harness-template-api)"
 
-printf 'web: %s\napi: %s\n' "$WEB_VERCEL_URL" "$API_VERCEL_URL"
+printf 'web: %s\napp: %s\napi: %s\n' "$WEB_VERCEL_URL" "$APP_VERCEL_URL" "$API_VERCEL_URL"
 ```
 
 For a Preview deployment, change `--environment production` to
 `--environment preview`. To target a specific branch, add a metadata filter such
 as `-m githubCommitRef=my-branch`.
 
-The quickest web build simulation uses the deployment hostnames directly. This
+The quickest Next.js build simulations use the deployment hostnames directly. This
 does not exercise `VERCEL_RELATED_PROJECTS`; it validates that the app can build
 without local harness files and with Vercel-style URL values:
 
 ```bash
 VERCEL=1 \
 VERCEL_ENV=production \
+VERCEL_URL="$APP_VERCEL_URL" \
+NEXT_PUBLIC_API_URL="https://$API_VERCEL_URL" \
+NEXT_PUBLIC_APP_URL="https://$APP_VERCEL_URL" \
+NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
+pnpm --filter app build
+
+VERCEL=1 \
+VERCEL_ENV=production \
 VERCEL_URL="$WEB_VERCEL_URL" \
 NEXT_PUBLIC_API_URL="https://$API_VERCEL_URL" \
+NEXT_PUBLIC_APP_URL="https://$APP_VERCEL_URL" \
 NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
 pnpm --filter web build
 ```
@@ -389,6 +476,7 @@ VERCEL_ENV=production \
 VERCEL_URL="$API_VERCEL_URL" \
 DATABASE_URL="postgresql://user:password@localhost:5433/harness_template" \
 BETTER_AUTH_SECRET="abcdefghijklmnopqrstuvwxyz123456" \
+NEXT_PUBLIC_APP_URL="https://$APP_VERCEL_URL" \
 NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
 pnpm --filter api exec tsx -e 'void import("./src/server.ts").then((mod) => { if (!mod.default?.fetch) throw new Error("API default export is not a Hono app"); console.log("api entrypoint ok"); })'
 ```
@@ -401,12 +489,21 @@ For the closest local approximation of Vercel's build pipeline, use
 `vercel pull` and `vercel build` from the app directory:
 
 ```bash
+pnpm --dir apps/app exec vercel pull --yes --environment=preview
+pnpm --dir apps/app exec vercel build
+
 pnpm --dir apps/web exec vercel pull --yes --environment=preview
 pnpm --dir apps/web exec vercel build
 
 pnpm --dir apps/api exec vercel pull --yes --environment=preview
 pnpm --dir apps/api exec vercel build
 ```
+
+This path validates project settings, install behavior, and build output, but
+it still does not prove related-project URL injection. When the failure involves
+`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, or `NEXT_PUBLIC_WEB_URL`, verify a
+Git deployment for the same branch before replacing related-project wiring with
+manual environment variables.
 
 Only pull Production env when intentionally debugging a Production-only issue.
 The preferred loop is Preview env first, because `vercel pull` writes ignored

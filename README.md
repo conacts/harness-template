@@ -9,10 +9,11 @@ debug in parallel without sharing mutable application state.
 ## Current Shape
 
 - `apps/api`: Hono API surface.
+- `apps/app`: Next.js product application shell.
 - `apps/cli`: agent-friendly smoke-test CLI for the API and harness.
 - `apps/email`: React Email preview surface.
 - `apps/studio`: Drizzle Studio dev surface.
-- `apps/web`: Next.js application shell.
+- `apps/web`: Next.js marketing and docs shell.
 - `packages/access`: shared authorization decision vocabulary and policy layer.
 - `packages/analytics`: PostHog, Vercel Analytics, and Google Analytics helpers.
 - `packages/actions`: declarative product capability manifests and future
@@ -130,10 +131,13 @@ pnpm verify
 pnpm verify:full
 pnpm runtime:setup
 pnpm runtime:doctor
+pnpm vercel:link:app
 pnpm vercel:link:api
 pnpm vercel:link:web
+pnpm vercel:env:ls:app
 pnpm vercel:env:ls:api
 pnpm vercel:env:ls:web
+pnpm vercel:env:pull:app
 pnpm vercel:env:pull:api
 pnpm vercel:env:pull:web
 ```
@@ -154,8 +158,9 @@ The target local lifecycle is:
    files.
 3. `pnpm db:setup`: create the isolated local worktree database if missing and
    apply migrations.
-4. `pnpm dev`: start one d3k supervisor that launches the API, web app, React
-   Email preview, and Drizzle Studio behind harness-named portless URLs such as
+4. `pnpm dev`: start one d3k supervisor that launches the API, product app,
+   marketing web app, React Email preview, and Drizzle Studio behind
+   harness-named portless URLs such as `https://app.<workspace>.localhost` and
    `https://web.<workspace>.localhost`.
 5. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.
@@ -186,9 +191,9 @@ pnpm's own setup command. Use `pnpm run doctor`, not `pnpm doctor`, because
 script. Use `pnpm --silent run doctor` when an agent needs raw JSON without
 pnpm script headers.
 
-`pnpm start` builds the workspace, then starts only the API and web app in a
-production-style local run on deterministic direct loopback ports. It does not
-start d3k, portless, or Drizzle Studio.
+`pnpm start` builds the workspace, then starts only the API, product app, and
+marketing web app in a production-style local run on deterministic direct
+loopback ports. It does not start d3k, portless, React Email, or Drizzle Studio.
 
 `pnpm dev:direct` starts the same services on deterministic direct loopback
 ports from `.harness/workspace.json`, without d3k or portless. Prefer the d3k

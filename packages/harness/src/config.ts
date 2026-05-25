@@ -21,6 +21,13 @@ export type HarnessConfig = {
     portRange?: number
     protocol?: "http" | "https"
   }
+  web?: {
+    basePort?: number
+    hostnameSuffix?: string
+    name?: string
+    portRange?: number
+    protocol?: "http" | "https"
+  }
   api?: {
     basePort?: number
     hostnameSuffix?: string
@@ -59,6 +66,13 @@ export type HarnessConfig = {
 export type ResolvedHarnessConfig = {
   projectName: string
   app: {
+    basePort: number
+    hostnameSuffix: string
+    name: string
+    portRange: number
+    protocol: "http" | "https"
+  }
+  web: {
     basePort: number
     hostnameSuffix: string
     name: string
@@ -106,6 +120,13 @@ export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
   projectName: "harness",
   app: {
     basePort: 3000,
+    hostnameSuffix: "localhost",
+    name: "app",
+    portRange: 1000,
+    protocol: "https",
+  },
+  web: {
+    basePort: 7000,
     hostnameSuffix: "localhost",
     name: "web",
     portRange: 1000,
@@ -155,6 +176,10 @@ export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessCon
     app: {
       ...DEFAULT_HARNESS_CONFIG.app,
       ...config?.app,
+    },
+    web: {
+      ...DEFAULT_HARNESS_CONFIG.web,
+      ...config?.web,
     },
     api: {
       ...DEFAULT_HARNESS_CONFIG.api,
@@ -261,7 +286,7 @@ function isHarnessConfig(value: unknown): value is HarnessConfig {
     return false
   }
 
-  const nestedKeys = ["api", "app", "email", "paths", "postgres", "studio", "workspace"]
+  const nestedKeys = ["api", "app", "email", "paths", "postgres", "studio", "web", "workspace"]
 
   return nestedKeys.every((key) => value[key] === undefined || isRecord(value[key]))
 }

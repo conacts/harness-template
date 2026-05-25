@@ -95,6 +95,11 @@ export type HarnessDoctorReport = {
     studioPort: number
     studioServiceName: string
     studioUrl: string
+    webDirectUrl: string
+    webHost: string
+    webPort: number
+    webServiceName: string
+    webUrl: string
   }
   runtimeEnv: {
     error: string | null
@@ -108,6 +113,7 @@ export type HarnessDoctorReport = {
     app: DirectServiceDoctorReport
     email: DirectServiceDoctorReport
     studio: DirectServiceDoctorReport
+    web: DirectServiceDoctorReport
   }
   tools: Record<ToolName, ToolDoctorReport>
   workspace: {
@@ -151,12 +157,14 @@ export type PortlessDoctorReport = {
     exists: boolean
     studio: PortlessRouteDoctorReport
     validJson: boolean
+    web: PortlessRouteDoctorReport
   }
   serviceUrls: {
     api: ServiceUrlDoctorReport
     app: ServiceUrlDoctorReport
     email: ServiceUrlDoctorReport
     studio: ServiceUrlDoctorReport
+    web: ServiceUrlDoctorReport
   }
 }
 

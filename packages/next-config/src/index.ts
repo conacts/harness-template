@@ -18,6 +18,7 @@ export function createNextConfig(options: CreateNextConfigOptions = {}): NextCon
   ]
 
   return {
+    devIndicators: false,
     skipTrailingSlashRedirect: true,
     transpilePackages,
     ...(options.rewrites

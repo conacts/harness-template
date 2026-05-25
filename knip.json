@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["harness", "tsx", "vercel"],
-  "ignoreWorkspaces": ["packages/typescript-config"],
+  "ignoreWorkspaces": ["packages/typescript-config", "packages/ui"],
   "workspaces": {
     ".": {
       "entry": [
@@ -38,6 +38,11 @@
       "ignoreDependencies": ["@repo/db"]
     },
     "apps/web": {
+      "entry": ["env.ts", "**/*.unit.test.{ts,tsx}"],
+      "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
+      "ignoreDependencies": ["@tailwindcss/postcss"]
+    },
+    "apps/app": {
       "entry": ["env.ts"],
       "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
       "ignoreDependencies": ["@tailwindcss/postcss"]
@@ -152,9 +157,6 @@
     "packages/workflows": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]
-    },
-    "packages/ui": {
-      "ignoreDependencies": ["lucide-react"]
     },
     "packages/actions": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],

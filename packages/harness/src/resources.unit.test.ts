@@ -56,6 +56,13 @@ describe("buildHarnessResources", () => {
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
+        name: "app",
+        portRange: 1000,
+        protocol: "https",
+      },
+      web: {
+        basePort: 7000,
+        hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,
         protocol: "https",
@@ -84,10 +91,14 @@ describe("buildHarnessResources", () => {
     expect(resources.databaseUrl).toBe(
       "postgres://postgres:secret@localhost:5432/harness_codex_harness"
     )
-    expect(resources.appServiceName).toBe("web.codex-harness")
-    expect(resources.appHost).toBe("web.codex-harness.localhost")
-    expect(resources.appUrl).toBe("https://web.codex-harness.localhost")
+    expect(resources.appServiceName).toBe("app.codex-harness")
+    expect(resources.appHost).toBe("app.codex-harness.localhost")
+    expect(resources.appUrl).toBe("https://app.codex-harness.localhost")
     expect(resources.appDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:3\d{3}$/)
+    expect(resources.webServiceName).toBe("web.codex-harness")
+    expect(resources.webHost).toBe("web.codex-harness.localhost")
+    expect(resources.webUrl).toBe("https://web.codex-harness.localhost")
+    expect(resources.webDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:7\d{3}$/)
     expect(resources.apiServiceName).toBe("api.codex-harness")
     expect(resources.apiHost).toBe("api.codex-harness.localhost")
     expect(resources.apiUrl).toBe("https://api.codex-harness.localhost")
@@ -123,6 +134,13 @@ describe("buildHarnessResources", () => {
       },
       app: {
         basePort: 3000,
+        hostnameSuffix: "localhost",
+        name: "app",
+        portRange: 1000,
+        protocol: "https",
+      },
+      web: {
+        basePort: 7000,
         hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,

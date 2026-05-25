@@ -169,9 +169,9 @@ pnpm vercel:env:pull:api
 ```
 
 The normal harness dev process still starts only local application services:
-API, web, React Email preview, and Drizzle Studio. Queue callback behavior should
-be tested with package/API unit tests unless a workflow explicitly needs hosted
-provider access.
+API, app, web, React Email preview, and Drizzle Studio. Queue callback behavior
+should be tested with package/API unit tests unless a workflow explicitly needs
+hosted provider access.
 
 ## References
 
