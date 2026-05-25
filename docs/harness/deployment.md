@@ -271,15 +271,14 @@ Current related project config:
 
 ```txt
 apps/app/vercel.json -> harness-template-api, harness-template-web
-apps/web/vercel.json -> harness-template-api
-apps/api/vercel.json -> harness-template-web
+apps/web/vercel.json -> harness-template-api, harness-template-app
+apps/api/vercel.json -> harness-template-web, harness-template-app
 ```
 
 Each file stores sibling Vercel project IDs. If these Vercel projects are
 recreated, update the IDs from the new app-local `.vercel/project.json` files.
-Once the app project exists, add its project ID to `apps/api/vercel.json` and
-`apps/web/vercel.json` so those projects can resolve app branch previews without
-an explicit `NEXT_PUBLIC_APP_URL` fallback.
+The web and API projects include the app project ID so they can resolve app
+branch previews without an explicit `NEXT_PUBLIC_APP_URL` fallback.
 
 URL resolution is intentionally simple:
 
