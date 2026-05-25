@@ -54,7 +54,7 @@ worktree.
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
 | `CRON_SECRET`                           | API project            | `apps/api/.env.example` | Bearer secret for Vercel Cron routes. Optional locally unless testing cron.   |
 | `NEXT_PUBLIC_API_URL`                   | Harness or apps        | app `.env.example`      | Explicit API origin fallback; related projects can provide deployment URLs.   |
-| `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; optional for `apps/web` until the app project is linked. |
+| `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; optional for `apps/web` so marketing can deploy without a product app. |
 | `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit marketing/docs web origin fallback; related projects can provide deployment URLs. |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
 | `NEXT_PUBLIC_POSTHOG_HOST`              | App/web apps           | app `.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
@@ -88,6 +88,11 @@ explicit URL values. Vercel deployments use related-project metadata when it is
 available and fall back to explicit URL env vars when it is not. Application
 code should not infer a sibling project URL from its own `VERCEL_URL`;
 `VERCEL_URL` only describes the current deployment.
+
+Related-project metadata is a Git deployment feature in this repository's
+Vercel workflow. Direct `vercel deploy` diagnostics should provide explicit
+`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_WEB_URL`
+fallbacks for any sibling project URL that the deployable app requires.
 
 `packages/deployment` owns the small platform boundary: local commands use
 generated harness runtime env, while Vercel builds use Vercel/project env.

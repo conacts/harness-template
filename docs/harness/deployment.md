@@ -36,6 +36,12 @@ filter from each project root, so the project build command can stay:
 turbo build
 ```
 
+Create and connect each Vercel project from the Git monorepo, not by uploading
+an app subdirectory as a standalone project. A deployment upload that only
+contains `apps/app` will not include `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
+or `packages/*`; Vercel can then fall back to `npm install`, and npm cannot
+resolve this repository's `workspace:*` dependencies.
+
 The API app keeps a single Hono entrypoint and runs it through Nitro:
 
 ```txt
@@ -82,6 +88,13 @@ gate for database setup, build, typecheck, lint, and standard tests when broad
 coverage is needed. Do not add CI-only database setup that bypasses the harness
 contract.
 
+Git deployments are the source of truth for Preview and Production app
+deployments. They give Vercel the full monorepo checkout, apply each project's
+configured root directory, and provide related-project metadata for sibling
+deployment URLs. Direct CLI deployments are useful diagnostics, but they do not
+receive `VERCEL_RELATED_PROJECTS`; pass explicit `NEXT_PUBLIC_*_URL` fallback
+values when using the CLI to test a deployable app.
+
 ## Local Links
 
 Link each app directory to its Vercel project:
@@ -91,6 +104,11 @@ pnpm vercel:link:web
 pnpm vercel:link:app
 pnpm vercel:link:api
 ```
+
+If a Vercel project is deleted and recreated, the ignored app-local
+`.vercel/project.json` may point at the old project ID. Re-run the matching
+link command before using `pnpm vercel:env:*` scripts or local Vercel CLI
+diagnostics.
 
 Inspect and pull app-local Development env when provider tooling needs it:
 
@@ -267,6 +285,12 @@ monorepo. They let app projects discover matching sibling deployments for
 Production, custom environments, and branch previews without buying or assigning
 a custom domain for each deployment.
 
+Related projects have platform constraints: the linked projects must belong to
+the same repository, each app can list at most three related projects, and the
+metadata is injected for Vercel Git deployments rather than direct CLI
+deployments. A missing `VERCEL_RELATED_PROJECTS` value during `vercel deploy` is
+expected; use explicit URL fallbacks for that diagnostic path.
+
 Current related project config:
 
 ```txt
@@ -299,6 +323,11 @@ apps/api NEXT_PUBLIC_WEB_URL -> related web project URL, else NEXT_PUBLIC_WEB_UR
 
 Use explicit URL env vars for stable custom domains. Use related projects for
 branch-paired previews.
+
+Do not use shared Preview env vars to model branch-paired URLs. Shared Preview
+values point every branch at the same sibling origin, while related projects let
+each branch deployment resolve the matching API, app, and web deployments from
+the same Git ref.
 
 Explicit URL env vars are treated as contracts, not hints. They must be full
 URLs with the scheme included, for example `https://api.example.com`. The app
@@ -469,6 +498,12 @@ pnpm --dir apps/web exec vercel build
 pnpm --dir apps/api exec vercel pull --yes --environment=preview
 pnpm --dir apps/api exec vercel build
 ```
+
+This path validates project settings, install behavior, and build output, but
+it still does not prove related-project URL injection. When the failure involves
+`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, or `NEXT_PUBLIC_WEB_URL`, verify a
+Git deployment for the same branch before replacing related-project wiring with
+manual environment variables.
 
 Only pull Production env when intentionally debugging a Production-only issue.
 The preferred loop is Preview env first, because `vercel pull` writes ignored

@@ -312,6 +312,11 @@ Hand-authored values such as `RESEND_FROM`, `BETTER_AUTH_SECRET`, stable
 `NEXT_PUBLIC_WEB_URL`, `CRON_SECRET`, and `FLAGS_SECRET` can be added in Vercel
 project settings when needed.
 
+Stable URL env vars are fallbacks for custom domains and direct CLI diagnostics.
+Use app-local `vercel.json` related projects for branch-paired Preview URLs
+between `apps/api`, `apps/app`, and `apps/web`; those related-project URLs are
+provided by Vercel Git deployments, not by plain `vercel deploy` runs.
+
 Do not pull Production env into local worktrees. Use Development env only for
 optional provider parity checks:
 
