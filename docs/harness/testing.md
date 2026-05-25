@@ -246,8 +246,10 @@ adding an empty `src/testing/scenarios/` directory.
   Parser behavior should have dedicated parser unit tests, while service tests
   should assert durable state, audit events, failure transitions, and rollback
   behavior for transaction-aware parse lifecycle transitions.
-- `apps/web/test-support`: web app render helpers and browser-flow fixtures once
-  they are needed.
+- `apps/app/test-support`: product app render helpers and browser-flow fixtures
+  once they are needed.
+- `apps/web/test-support`: marketing/docs web render helpers and browser-flow
+  fixtures once they are needed.
 - Package-local helpers should stay close to the package. Promote to a shared
   package only after multiple packages depend on the same behavior.
 

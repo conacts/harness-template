@@ -164,7 +164,7 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     Command.withDescription("Run a command with the resolved worktree runtime env"),
     Command.withExamples([
       {
-        command: "pnpm harness exec -- pnpm --filter web dev:next",
+        command: "pnpm harness exec -- pnpm --filter app dev:next",
         description: "Use -- before child commands that contain flags",
       },
     ])
@@ -233,6 +233,8 @@ const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: Harnes
       `API direct URL: ${result.workspace.apiDirectUrl}`,
       `App URL: ${result.workspace.appUrl}`,
       `App direct URL: ${result.workspace.appDirectUrl}`,
+      `Web URL: ${result.workspace.webUrl}`,
+      `Web direct URL: ${result.workspace.webDirectUrl}`,
       `Email URL: ${result.workspace.emailUrl}`,
       `Email direct URL: ${result.workspace.emailDirectUrl}`,
       `Studio URL: ${result.workspace.studioUrl}`,

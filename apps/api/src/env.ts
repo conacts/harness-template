@@ -35,6 +35,10 @@ const apiUrl = resolveVercelSelfUrl({
   env: process.env,
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL ?? process.env.BETTER_AUTH_URL,
 })
+const appUrl = resolveRelatedProjectUrl({
+  fallbackUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_WEB_URL,
+  projectName: process.env.VERCEL_APP_PROJECT_NAME ?? "harness-template-app",
+})
 const webUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_WEB_URL,
   projectName: process.env.VERCEL_WEB_PROJECT_NAME ?? "harness-template-web",
@@ -55,6 +59,7 @@ export const env = createEnv({
     HARNESS_WORKSPACE: localOnly(z.string().min(1)),
     HOST: z.string().min(1).optional(),
     NEXT_PUBLIC_API_URL: z.url(),
+    NEXT_PUBLIC_APP_URL: z.url(),
     NEXT_PUBLIC_WEB_URL: z.url(),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
@@ -73,6 +78,7 @@ export const env = createEnv({
     HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
     HOST: process.env.HOST,
     NEXT_PUBLIC_API_URL: apiUrl,
+    NEXT_PUBLIC_APP_URL: appUrl,
     NEXT_PUBLIC_WEB_URL: webUrl,
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,

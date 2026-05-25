@@ -54,20 +54,21 @@ worktree.
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |
 | `CRON_SECRET`                           | API project            | `apps/api/.env.example` | Bearer secret for Vercel Cron routes. Optional locally unless testing cron.   |
 | `NEXT_PUBLIC_API_URL`                   | Harness or apps        | app `.env.example`      | Explicit API origin fallback; related projects can provide deployment URLs.   |
-| `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit web origin fallback; related projects can provide deployment URLs.   |
+| `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; related projects can provide deployment URLs. |
+| `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit marketing/docs web origin fallback; related projects can provide deployment URLs. |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
-| `NEXT_PUBLIC_POSTHOG_HOST`              | Web app                | `apps/web/.env.example` | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
-| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | Web app                | `apps/web/.env.example` | Vercel-populated public PostHog project token. Values must start with `phc_`. |
-| `NEXT_PUBLIC_POSTHOG_PROXY_PATH`        | Web app                | `apps/web/.env.example` | Optional web reverse-proxy path for browser capture.                          |
+| `NEXT_PUBLIC_POSTHOG_HOST`              | App/web apps           | app `.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | App/web apps           | app `.env.example`      | Vercel-populated public PostHog project token. Values must start with `phc_`. |
+| `NEXT_PUBLIC_POSTHOG_PROXY_PATH`        | App/web apps           | app `.env.example`      | Optional reverse-proxy path for browser capture.                              |
 | `LOGGER_DRAIN`                          | Server app/process     | app `.env.example`      | Optional operational logger drain. Use `fs` locally and `posthog` only when a server process should ship logs. |
 | `POSTHOG_LOGS_API_KEY`                  | Server app/process     | `apps/api/.env.example` | Optional server-side PostHog project API key for Logs. Required only when `LOGGER_DRAIN=posthog`; must start with `phc_`. |
 | `POSTHOG_LOGS_HOST`                     | Server app/process     | `apps/api/.env.example` | Optional explicit PostHog Logs ingest host. Defaults to `https://us.i.posthog.com`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | Web app                | `apps/web/.env.example` | Optional Google Analytics integration.                                        |
-| `FLAGS_SECRET`                          | Web/API apps           | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | App/web apps           | app `.env.example`      | Optional Google Analytics integration.                                        |
+| `FLAGS_SECRET`                          | App/web/API apps       | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
 | `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |
 | `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
 | `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | Web app                | `apps/web/.env.example` | Browser-safe Stripe publishable key.                                          |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | App/web apps           | app `.env.example`      | Browser-safe Stripe publishable key.                                          |
 | `QUEUE_TOPIC_PREFIX`, `VERCEL_REGION`   | API app                | `apps/api/.env.example` | Optional Vercel Queues overrides for explicit hosted-queue tests.             |
 
 Provider-backed package `.env.example` files are reference-only when they exist.
@@ -99,10 +100,11 @@ Vercel project env pulls should target the owning app directory:
 ```bash
 pnpm vercel:env:pull:web
 pnpm vercel:env:pull:api
+pnpm vercel:env:pull:app
 ```
 
-These write `apps/web/.env.local` and `apps/api/.env.local`. Add the same shape
-for additional deployable apps when they get their own Vercel projects.
+These write `apps/web/.env.local`, `apps/api/.env.local`, and
+`apps/app/.env.local`.
 
 ## Turborepo Contract
 

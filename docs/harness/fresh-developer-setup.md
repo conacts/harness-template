@@ -9,7 +9,8 @@ After setup, a developer should be able to:
 
 - install and build the workspace,
 - derive isolated local resources for this worktree,
-- run the API, web app, React Email preview, and Drizzle Studio,
+- run the API, product app, marketing web app, React Email preview, and
+  Drizzle Studio,
 - run tests and verification commands,
 - link the deployable apps to Vercel without committing local secrets.
 
@@ -174,8 +175,8 @@ pnpm dev
 ```
 
 `pnpm dev` starts one d3k supervisor. d3k starts `pnpm dev:services`, which
-runs the API, web app, React Email preview, and Drizzle Studio behind
-worktree-specific portless URLs.
+runs the API, product app, marketing web app, React Email preview, and Drizzle
+Studio behind worktree-specific portless URLs.
 
 Useful follow-up commands:
 
@@ -200,8 +201,8 @@ Use direct mode only for fallback diagnostics:
 pnpm dev:direct
 ```
 
-Use production-style local start only when you want built API and web artifacts
-on deterministic direct ports:
+Use production-style local start only when you want built API, app, and web
+artifacts on deterministic direct ports:
 
 ```bash
 pnpm start
@@ -256,7 +257,8 @@ Create one Vercel project per deployable app:
 
 | App        | Vercel root directory | Purpose                     |
 | ---------- | --------------------- | --------------------------- |
-| `apps/web` | `apps/web`            | Browser-facing Next.js app. |
+| `apps/app` | `apps/app`            | Product application shell.  |
+| `apps/web` | `apps/web`            | Marketing and docs shell.   |
 | `apps/api` | `apps/api`            | Hono API and providers.     |
 
 In each Vercel project, enable source files outside the root directory so
@@ -266,6 +268,7 @@ Link each app locally from the repository root:
 
 ```bash
 pnpm vercel:link:web
+pnpm vercel:link:app
 pnpm vercel:link:api
 ```
 
@@ -295,9 +298,9 @@ Install provider integrations on the Vercel project that consumes the values:
 | Postgres     | Neon        | `apps/api`             |
 | Blob storage | Vercel Blob | `apps/api`             |
 | Email        | Resend      | `apps/api`             |
-| Payments     | Stripe      | `apps/api`, `apps/web` |
-| Analytics    | PostHog     | `apps/web`             |
-| Feature flags | Vercel      | `apps/api`, `apps/web` |
+| Payments     | Stripe      | `apps/api`, `apps/app`, `apps/web` |
+| Analytics    | PostHog     | `apps/app`, `apps/web`             |
+| Feature flags | Vercel      | `apps/api`, `apps/app`, `apps/web` |
 
 The repository consumes provider variable names directly, such as
 `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`,
@@ -305,8 +308,9 @@ The repository consumes provider variable names directly, such as
 `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
 
 Hand-authored values such as `RESEND_FROM`, `BETTER_AUTH_SECRET`, stable
-`NEXT_PUBLIC_API_URL`, stable `NEXT_PUBLIC_WEB_URL`, `CRON_SECRET`, and
-`FLAGS_SECRET` can be added in Vercel project settings when needed.
+`NEXT_PUBLIC_API_URL`, stable `NEXT_PUBLIC_APP_URL`, stable
+`NEXT_PUBLIC_WEB_URL`, `CRON_SECRET`, and `FLAGS_SECRET` can be added in Vercel
+project settings when needed.
 
 Do not pull Production env into local worktrees. Use Development env only for
 optional provider parity checks:
@@ -314,6 +318,8 @@ optional provider parity checks:
 ```bash
 pnpm vercel:env:ls:web
 pnpm vercel:env:pull:web
+pnpm vercel:env:ls:app
+pnpm vercel:env:pull:app
 pnpm vercel:env:ls:api
 pnpm vercel:env:pull:api
 ```
@@ -322,6 +328,7 @@ These write ignored app-local files:
 
 ```txt
 apps/web/.env.local
+apps/app/.env.local
 apps/api/.env.local
 ```
 

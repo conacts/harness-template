@@ -30,6 +30,8 @@ export type HarnessSetupResult = {
     slug: string
     studioDirectUrl: string
     studioUrl: string
+    webDirectUrl: string
+    webUrl: string
   }
 }
 
@@ -118,6 +120,11 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         studioPort: context.resources.studioPort,
         studioServiceName: context.resources.studioServiceName,
         studioUrl: context.resources.studioUrl,
+        webDirectUrl: context.resources.webDirectUrl,
+        webHost: context.resources.webHost,
+        webPort: context.resources.webPort,
+        webServiceName: context.resources.webServiceName,
+        webUrl: context.resources.webUrl,
       },
       env: {
         ignoredLocalKeys: context.env.ignoredLocalKeys,
@@ -151,6 +158,8 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       slug: context.workspace.slug,
       studioDirectUrl: context.resources.studioDirectUrl,
       studioUrl: context.resources.studioUrl,
+      webDirectUrl: context.resources.webDirectUrl,
+      webUrl: context.resources.webUrl,
     },
   }
 }

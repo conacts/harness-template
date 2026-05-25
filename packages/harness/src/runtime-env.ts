@@ -54,8 +54,14 @@ const HARNESS_RUNTIME_ENV_SCHEMA = {
   HARNESS_STUDIO_PORT: portSchema,
   HARNESS_STUDIO_SERVICE_NAME: z.string().min(1),
   HARNESS_STUDIO_URL: z.url(),
+  HARNESS_WEB_DIRECT_URL: z.url(),
+  HARNESS_WEB_HOST: z.string().min(1),
+  HARNESS_WEB_PORT: portSchema,
+  HARNESS_WEB_SERVICE_NAME: z.string().min(1),
+  HARNESS_WEB_URL: z.url(),
   HARNESS_STATE_DIR: z.string().min(1),
   HARNESS_WORKSPACE: z.string().min(1),
+  NEXT_PUBLIC_APP_URL: z.url(),
   NEXT_PUBLIC_API_URL: z.url(),
   NEXT_PUBLIC_WEB_URL: z.url(),
 } as const
@@ -99,10 +105,16 @@ export function createHarnessRuntimeEnvRecord(options: {
     HARNESS_STUDIO_PORT: String(resources.studioPort),
     HARNESS_STUDIO_SERVICE_NAME: resources.studioServiceName,
     HARNESS_STUDIO_URL: resources.studioUrl,
+    HARNESS_WEB_DIRECT_URL: resources.webDirectUrl,
+    HARNESS_WEB_HOST: resources.webHost,
+    HARNESS_WEB_PORT: String(resources.webPort),
+    HARNESS_WEB_SERVICE_NAME: resources.webServiceName,
+    HARNESS_WEB_URL: resources.webUrl,
     HARNESS_STATE_DIR: options.stateDir,
     HARNESS_WORKSPACE: options.workspaceSlug,
+    NEXT_PUBLIC_APP_URL: resources.appUrl,
     NEXT_PUBLIC_API_URL: resources.apiUrl,
-    NEXT_PUBLIC_WEB_URL: resources.appUrl,
+    NEXT_PUBLIC_WEB_URL: resources.webUrl,
   }
 }
 

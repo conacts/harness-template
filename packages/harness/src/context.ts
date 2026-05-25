@@ -131,6 +131,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
             email: config.email,
             stateDir,
             studio: config.studio,
+            web: config.web,
             workspaceSlug,
           }),
         catch: (cause) => cause,

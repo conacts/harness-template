@@ -16,10 +16,10 @@ Vercel deployment uses the Marketplace-provisioned values.
 | Postgres            | Neon        | `neon`                | `DATABASE_URL`                                                                                        | `apps/api`             | `packages/db`, `packages/auth` | Build against `DATABASE_URL`. Neon can also expose direct/unpooled and granular `PG*` variables, but those are optional provider extras unless a package explicitly needs them. |
 | Blob storage        | Vercel Blob | Vercel Storage / Blob | `BLOB_READ_WRITE_TOKEN`                                                                               | `apps/api`             | `packages/storage`             | Vercel Blob SDKs default to this token name when the store is connected to the project.                                                                                         |
 | Email               | Resend      | `resend`              | `RESEND_API_KEY`; manual `RESEND_FROM`                                                                | `apps/api`             | `packages/email`               | The Marketplace integration creates the API key. The sender address remains an app/product decision because it must point at a verified sender/domain.                          |
-| Analytics           | PostHog     | `posthog`             | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`                                       | `apps/web`             | `packages/analytics`           | These are Vercel-populated public variables. `NEXT_PUBLIC_POSTHOG_PROXY_PATH` remains an optional repo-owned override.                                                          |
+| Analytics           | PostHog     | `posthog`             | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`                                       | `apps/app`, `apps/web` | `packages/analytics`           | These are Vercel-populated public variables. `NEXT_PUBLIC_POSTHOG_PROXY_PATH` remains an optional repo-owned override.                                                          |
 | Operational logs    | PostHog Logs | manual env            | `LOGGER_DRAIN=posthog`, `POSTHOG_LOGS_API_KEY`, `POSTHOG_LOGS_HOST`                                  | `apps/api`             | `packages/logger`              | Server-side operational logs. Keep separate from analytics variables; `POSTHOG_LOGS_API_KEY` should start with `phc_`.                                                         |
-| Feature flags       | Vercel      | Vercel Toolbar / Flags Explorer | `FLAGS_SECRET`                                                                                        | `apps/web`, `apps/api` | `packages/feature-flags`       | Hand-authored shared secret for Vercel Toolbar and Flags Explorer. Generate with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`.                         |
-| Payments            | Stripe      | `stripe`              | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_MCP_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` | `apps/web`, `apps/api` | `packages/payments`            | Browser publishable keys belong in `apps/web`; server-side Stripe keys belong in `apps/api`. Webhook secrets should wait until webhook handling exists.                         |
+| Feature flags       | Vercel      | Vercel Toolbar / Flags Explorer | `FLAGS_SECRET`                                                                                        | `apps/app`, `apps/web`, `apps/api` | `packages/feature-flags`       | Hand-authored shared secret for Vercel Toolbar and Flags Explorer. Generate with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`.                         |
+| Payments            | Stripe      | `stripe`              | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_MCP_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` | `apps/app`, `apps/web`, `apps/api` | `packages/payments`            | Browser publishable keys belong in `apps/app` or `apps/web`; server-side Stripe keys belong in `apps/api`. Webhook secrets should wait until webhook handling exists.            |
 
 Vercel Queues is a platform runtime, not a Marketplace integration. The API
 project owns queue publishing and consumers through `packages/queues` and
@@ -28,10 +28,11 @@ project owns queue publishing and consumers through `packages/queues` and
 ## Vercel Project Shape
 
 This repository is a Turborepo. Vercel projects should be linked from each
-deployable app directory, not from the repository root. For the web app, the
-Vercel project root directory should be `apps/web`. For the API project, the
-root directory should be `apps/api`. Source files outside the root directory
-must remain available so workspace packages can be built.
+deployable app directory, not from the repository root. For the product app,
+the Vercel project root directory should be `apps/app`; for the marketing web
+app, it should be `apps/web`; for the API project, it should be `apps/api`.
+Source files outside the root directory must remain available so workspace
+packages can be built.
 
 Vercel can infer the correct Turbo filter from the project root directory, so
 each project can use the standard Turborepo build command:
@@ -48,19 +49,22 @@ pattern from their app directory.
 For a linked Vercel project, the expected setup flow is:
 
 ```bash
+pnpm vercel:link:app
 pnpm vercel:link:web
 pnpm vercel:link:api
 pnpm --dir apps/api exec vercel integration add neon
 pnpm --dir apps/api exec vercel integration add resend
 pnpm --dir apps/api exec vercel integration add stripe
+pnpm --dir apps/app exec vercel integration add posthog
+pnpm --dir apps/app exec vercel integration add stripe
 pnpm --dir apps/web exec vercel integration add posthog
 pnpm --dir apps/web exec vercel integration add stripe
 ```
 
 Install Marketplace integrations on the Vercel project that needs the
 corresponding env vars. In the current split, `apps/api` owns server-side Neon,
-Blob, Resend, and Stripe secrets. `apps/web` owns browser-facing analytics and
-publishable payment values.
+Blob, Resend, and Stripe secrets. `apps/app` and `apps/web` own browser-facing
+analytics and publishable payment values.
 
 Vercel Blob is created from the project Storage tab or the Vercel Blob CLI and
 then connected to the project so `BLOB_READ_WRITE_TOKEN` is injected.
@@ -85,22 +89,23 @@ same provider value, either connect the provider to both projects or create a
 manual shared alias only when this repository is intentionally taking ownership
 of value rotation.
 
-Current guidance for the `apps/web` and `apps/api` split:
+Current guidance for the `apps/app`, `apps/web`, and `apps/api` split:
 
 | Variable                             | Shared? | App project owner       | Notes                                                                                      |
 | ------------------------------------ | ------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | No      | `apps/web`, maybe `api` | Integration-created. Browser-safe; `apps/web` is the real consumer today.                  |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | No      | `apps/app`, `apps/web`, maybe `api` | Integration-created. Browser-safe; app and web are browser consumers.      |
 | `STRIPE_PUBLISHABLE_KEY`             | No      | `apps/api`              | Integration-created. Server-readable publishable key if provider tooling creates it.       |
-| `STRIPE_SECRET_KEY`                  | No      | `apps/api`              | Server-only. Keep out of `apps/web` unless a concrete server-side web route needs it.      |
+| `STRIPE_SECRET_KEY`                  | No      | `apps/api`              | Server-only. Keep out of browser projects unless a concrete server-side route needs it.    |
 | `STRIPE_MCP_KEY`                     | No      | `apps/api`              | Integration-created agent/provider tooling key. Source from `apps/api/.env.local`.         |
-| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`  | No      | `apps/web`              | Integration-created public capture token. API only needs it if server-side capture exists. |
-| `NEXT_PUBLIC_POSTHOG_HOST`           | No      | `apps/web`              | Integration-created public PostHog host.                                                   |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`  | No      | `apps/app`, `apps/web`  | Integration-created public capture token. API only needs it if server-side capture exists. |
+| `NEXT_PUBLIC_POSTHOG_HOST`           | No      | `apps/app`, `apps/web`  | Integration-created public PostHog host.                                                   |
 | `POSTHOG_LOGS_API_KEY`               | No      | `apps/api`              | Server-side PostHog project API key for Logs. Keep separate from public analytics env names. |
 | `POSTHOG_LOGS_HOST`                  | Maybe   | `apps/api`              | Explicit PostHog Logs ingest host. Defaults to `https://us.i.posthog.com`.                 |
-| `FLAGS_SECRET`                       | Yes     | `apps/web`, `apps/api`  | Hand-authored. Use the same value for each app that consumes feature flags or exposes the Flags Explorer endpoint. |
+| `FLAGS_SECRET`                       | Yes     | `apps/app`, `apps/web`, `apps/api` | Hand-authored. Use the same value for each app that consumes feature flags or exposes the Flags Explorer endpoint. |
 | `DATABASE_URL`                       | No      | `apps/api`              | Integration-created. Keep deployment DB scoped to the API project.                         |
-| `NEXT_PUBLIC_API_URL`                | Maybe   | `apps/web`, `apps/api`  | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews.      |
-| `NEXT_PUBLIC_WEB_URL`                | Maybe   | `apps/web`, `apps/api`  | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews.      |
+| `NEXT_PUBLIC_API_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
+| `NEXT_PUBLIC_APP_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
+| `NEXT_PUBLIC_WEB_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
 | `BETTER_AUTH_URL`                    | Maybe   | `apps/api`              | Stable API origin fallback. If omitted on Vercel, the API app falls back to `VERCEL_URL`.  |
 | `BLOB_READ_WRITE_TOKEN`              | No      | `apps/api`              | Integration-created. Server-side storage writes should stay off the browser project.       |
 | `RESEND_API_KEY`                     | No      | `apps/api`              | Provider secret. Server-side email delivery belongs to the API project.                    |
@@ -136,6 +141,8 @@ deployable apps own their runtime env files:
 ```bash
 pnpm vercel:env:ls:web
 pnpm vercel:env:pull:web
+pnpm vercel:env:ls:app
+pnpm vercel:env:pull:app
 pnpm vercel:env:ls:api
 pnpm vercel:env:pull:api
 ```
@@ -157,7 +164,8 @@ relevant app `.env.local` file when they need project credentials.
 - Do not run `vercel` from the repository root for normal app deployments. Link
   and deploy from the app directory that owns the Vercel project.
 - Pull Vercel Development env into the owning app's `.env.local`, for example
-  `pnpm vercel:env:pull:web` or `pnpm vercel:env:pull:api`.
+  `pnpm vercel:env:pull:app`, `pnpm vercel:env:pull:web`, or
+  `pnpm vercel:env:pull:api`.
 - Prefer shared environment variables only for hand-authored values we control.
   Do not assume Marketplace integration-created variables can or should become
   shared variables.

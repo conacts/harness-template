@@ -11,6 +11,7 @@ node_modules
 !.env.example
 !**/.env.example
 apps/web/next-env.d.ts
+apps/app/next-env.d.ts
 
 # Local Codex configuration
 .codex/*
@@ -26,6 +27,7 @@ apps/web/next-env.d.ts
 .harness/tmp/
 .harness/*.env
 .harness/*.json
+.harness/*.png
 
 # Testing
 coverage
