@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ignoredDirectories = new Set([
   ".cache",
+  ".git",
   ".harness",
   ".next",
   ".nitro",
@@ -19,24 +20,59 @@ const ignoredDirectories = new Set([
 ])
 
 function walkFiles(directory) {
-  if (!existsSync(directory)) {
-    return []
-  }
+  const entries = readDirectoryEntries(directory)
 
-  return readdirSync(directory).flatMap((entry) => {
+  return entries.flatMap((entry) => {
+    if (ignoredDirectories.has(entry)) {
+      return []
+    }
+
     const absolutePath = path.join(directory, entry)
-    const stat = statSync(absolutePath)
+    const stat = statPath(absolutePath)
+
+    if (stat === null) {
+      return []
+    }
 
     if (stat.isDirectory()) {
-      if (ignoredDirectories.has(entry)) {
-        return []
-      }
-
       return walkFiles(absolutePath)
     }
 
     return absolutePath
   })
+}
+
+function isMissingPathError(error) {
+  return (
+    error !== null &&
+    typeof error === "object" &&
+    "code" in error &&
+    (error.code === "ENOENT" || error.code === "ENOTDIR")
+  )
+}
+
+function readDirectoryEntries(directory) {
+  try {
+    return readdirSync(directory)
+  } catch (error) {
+    if (isMissingPathError(error)) {
+      return []
+    }
+
+    throw error
+  }
+}
+
+function statPath(absolutePath) {
+  try {
+    return statSync(absolutePath)
+  } catch (error) {
+    if (isMissingPathError(error)) {
+      return null
+    }
+
+    throw error
+  }
 }
 
 function listPackageDirectories() {

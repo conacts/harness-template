@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class DocumentsAuditRecordError extends Schema.TaggedErrorClass<DocumentsAuditRecordError>()(
   "DocumentsAuditRecordError",
   {
@@ -147,6 +149,7 @@ export class DocumentsStorageObjectError extends Schema.TaggedErrorClass<Documen
 }
 
 export type DocumentsServiceError =
+  | AccessError
   | DocumentsAuditRecordError
   | DocumentsInputError
   | DocumentsNotFoundError

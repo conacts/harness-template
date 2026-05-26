@@ -17,8 +17,12 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { documentAuditActions } from "./audit/index.js"
 import { DocumentsAuditRecordError } from "./errors.js"
-import { createDocumentsService } from "./service.js"
-import type { DocumentsService } from "./service/types.js"
+import {
+  createDocumentsService as createDocumentsServiceBase,
+  type CreateDocumentsServiceOptions,
+  type DocumentsAccessAuthorizationInput,
+  type DocumentsService,
+} from "./service.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -586,6 +590,59 @@ describe("documents service transaction integration", () => {
     expect(failedAuditEvents).toHaveLength(expectedTerminalState.failedAuditCount)
   })
 })
+
+function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsService {
+  const service = createDocumentsServiceBase(options)
+
+  return {
+    ...service,
+    completeParseRunEffect: (input) =>
+      service.completeParseRunEffect(addDefaultDocumentAuthorization(input)),
+    createDocumentEffect: (input) =>
+      service.createDocumentEffect(addDefaultDocumentAuthorization(input)),
+    createDocumentVersionEffect: (input) =>
+      service.createDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    createUploadDocumentVersionEffect: (input) =>
+      service.createUploadDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    failParseRunEffect: (input) =>
+      service.failParseRunEffect(addDefaultDocumentAuthorization(input)),
+    listDocumentChunksEffect: (input) =>
+      service.listDocumentChunksEffect(addDefaultDocumentAuthorization(input)),
+    parseUploadedTextDocumentVersionEffect: (input) =>
+      service.parseUploadedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    startParseRunEffect: (input) =>
+      service.startParseRunEffect(addDefaultDocumentAuthorization(input)),
+  }
+}
+
+function addDefaultDocumentAuthorization<
+  T extends {
+    readonly authorization?: DocumentsAccessAuthorizationInput
+    readonly organizationId: string
+  },
+>(input: T): T {
+  return {
+    ...input,
+    authorization: input.authorization ?? createDocumentAuthorization(input.organizationId),
+  }
+}
+
+function createDocumentAuthorization(organizationId: string): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `key_documents_int_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create"], resource: "document" },
+      { permissions: ["read"], resource: "document_chunk" },
+      { permissions: ["create", "parse"], resource: "document_version" },
+    ],
+  }
+}
 
 async function createTestOrganization(label: string) {
   const runId = crypto.randomUUID().slice(0, 8)

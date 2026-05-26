@@ -12,6 +12,12 @@ export function runDocumentsRouteEffect<T>(effect: DocumentsApiServiceEffect<T>)
 
 export function toDocumentsApiError(error: DocumentsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "DOCUMENT_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "DOCUMENT_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "DOCUMENT_ACCESS_READER_FAILED", error.message)
     case "DocumentsAuditRecordError":
       return new ApiError(500, "DOCUMENT_AUDIT_FAILED", error.message)
     case "DocumentOrganizationForbiddenError":

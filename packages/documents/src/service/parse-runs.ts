@@ -42,6 +42,7 @@ import {
   normalizeListDocumentChunksInputEffect,
   normalizeRequiredTextEffect,
 } from "./validation.js"
+import { requireDocumentAccessEffect } from "./access.js"
 
 export function createParseRunOperations(
   dependencies: DocumentsServiceDependencies
@@ -56,6 +57,13 @@ export function createParseRunOperations(
   const startParseRunEffect = Effect.fn("documents.service.startParseRun")(function* (
     input: StartParseRunInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: input.actionId ?? "documents.version.parse",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_version",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
@@ -103,6 +111,13 @@ export function createParseRunOperations(
   const failParseRunEffect = Effect.fn("documents.service.failParseRun")(function* (
     input: FailParseRunInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: input.actionId ?? "documents.version.parse",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_version",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
@@ -153,6 +168,13 @@ export function createParseRunOperations(
   const completeParseRunEffect = Effect.fn("documents.service.completeParseRun")(function* (
     input: CompleteParseRunInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: input.actionId ?? "documents.version.parse",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_version",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
@@ -245,11 +267,19 @@ export function createParseRunOperations(
   const parseUploadedTextDocumentVersionEffect = Effect.fn(
     "documents.service.parseUploadedTextVersion"
   )(function* (input: ParseUploadedTextDocumentVersionInput) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const actionId = input.actionId ?? "documents.version.upload.text.parse"
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
+    yield* requireDocumentAccessEffect({
+      actionId,
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "document_version",
+    })
+
+    const repository = yield* dependencies.resolveRepositoryEffect()
     const documentVersionId = yield* normalizeRequiredTextEffect(
       "documentVersionId",
       input.documentVersionId
@@ -265,6 +295,8 @@ export function createParseRunOperations(
     const storageObjectId = yield* getUploadedTextStorageObjectIdEffect(version)
     const parseRun = yield* startParseRunEffect({
       actor: input.actor,
+      actionId,
+      authorization: input.authorization,
       context: input.context,
       documentVersionId: version.id,
       organizationId,
@@ -284,6 +316,8 @@ export function createParseRunOperations(
       Effect.catch((error: DocumentsServiceError) =>
         failParseRunEffect({
           actor: input.actor,
+          actionId,
+          authorization: input.authorization,
           context: input.context,
           errorMessage: error.message,
           organizationId,
@@ -294,6 +328,8 @@ export function createParseRunOperations(
 
     return yield* completeParseRunEffect({
       actor: input.actor,
+      actionId,
+      authorization: input.authorization,
       chunks: parseResult.chunks,
       context: input.context,
       organizationId,
@@ -304,6 +340,13 @@ export function createParseRunOperations(
   const listDocumentChunksEffect = Effect.fn("documents.service.listChunks")(function* (
     input: ListDocumentChunksInput
   ) {
+    yield* requireDocumentAccessEffect({
+      actionId: "documents.chunks.list",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_chunk",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const normalized = yield* normalizeListDocumentChunksInputEffect(input)
 
