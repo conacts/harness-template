@@ -12,6 +12,10 @@ import { buildWorkspaceRecord } from "./factories/index.js"
 
 export type InMemoryWorkspaceRepositoryCalls = {
   createWorkspace: CreateWorkspaceRecordInput[]
+  findWorkspaceById: Array<{
+    organizationId: string
+    workspaceId: string
+  }>
   updateWorkspace: Array<{
     workspaceId: string
     values: UpdateWorkspaceRecordInput
@@ -22,6 +26,7 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
   let workspaces = [...records]
   const calls: InMemoryWorkspaceRepositoryCalls = {
     createWorkspace: [],
+    findWorkspaceById: [],
     updateWorkspace: [],
   }
   const repository: WorkspaceRepository = {
@@ -66,6 +71,8 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
 
     findWorkspaceByIdEffect: (input) =>
       Effect.sync(() => {
+        calls.findWorkspaceById.push(input)
+
         return (
           workspaces.find(
             (workspace) =>

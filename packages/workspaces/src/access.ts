@@ -1,5 +1,6 @@
 import {
   actionDefinitionToAccessActionMetadata,
+  AccessReaderError,
   createAccessReadersLayer,
   requireAuthorizedEffect,
   type AccessActionMetadataRecord,
@@ -13,6 +14,8 @@ import { Effect } from "effect"
 
 import { workspaceActionManifest } from "./actions.js"
 import type { WorkspaceAccessAuthorizationInput } from "./actors.js"
+import type { WorkspaceServiceError } from "./errors.js"
+import type { WorkspaceRepository } from "./repository.js"
 
 export type WorkspaceActionId =
   | "workspaces.create"
@@ -24,6 +27,7 @@ export type WorkspaceActionId =
 type RequireWorkspaceActionAccessInput = {
   readonly actionId: WorkspaceActionId
   readonly authorization: WorkspaceAccessAuthorizationInput
+  readonly getRepositoryEffect: () => Effect.Effect<WorkspaceRepository, WorkspaceServiceError>
   readonly organizationId: string
 }
 
@@ -32,7 +36,7 @@ const workspaceActionMetadata = workspaceActionManifest.map(actionDefinitionToAc
 export const requireWorkspaceActionAccessEffect = Effect.fn(
   "workspaces.service.requireActionAccess"
 )(function* (input: RequireWorkspaceActionAccessInput) {
-  const readers = createWorkspaceAccessReaders(input.authorization)
+  const readers = createWorkspaceAccessReaders(input.authorization, input.getRepositoryEffect)
 
   return yield* requireAuthorizedEffect({
     actionId: input.actionId,
@@ -48,7 +52,8 @@ export const requireWorkspaceActionAccessEffect = Effect.fn(
 })
 
 function createWorkspaceAccessReaders(
-  authorization: WorkspaceAccessAuthorizationInput
+  authorization: WorkspaceAccessAuthorizationInput,
+  getRepositoryEffect: () => Effect.Effect<WorkspaceRepository, WorkspaceServiceError>
 ): AccessReaders {
   const actor = authorization.actor
   const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
@@ -137,12 +142,32 @@ function createWorkspaceAccessReaders(
     },
     workspaces: {
       findWorkspaceEffect: (query) =>
-        Effect.sync(() => ({
-          id: query.workspaceId,
-          name: null,
-          organizationId: query.organizationId,
-          slug: null,
-        })),
+        Effect.gen(function* () {
+          const repository = yield* getRepositoryEffect().pipe(
+            Effect.mapError((cause) =>
+              createWorkspaceAccessReaderError(cause, "workspaces.getRepositoryForAccess")
+            )
+          )
+          const workspace = yield* repository
+            .findWorkspaceByIdEffect({
+              organizationId: query.organizationId,
+              workspaceId: query.workspaceId,
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                createWorkspaceAccessReaderError(cause, "workspaces.findWorkspaceForAccess")
+              )
+            )
+
+          return workspace
+            ? {
+                id: workspace.id,
+                name: workspace.name,
+                organizationId: workspace.organizationId,
+                slug: workspace.slug,
+              }
+            : null
+        }),
     },
   }
 }
@@ -158,4 +183,11 @@ function normalizePermissionGrants(
     permissions: [...new Set(grant.permissions)].sort(),
     resource: grant.resource,
   }))
+}
+
+function createWorkspaceAccessReaderError(cause: unknown, operation: string): AccessReaderError {
+  return new AccessReaderError({
+    cause,
+    operation,
+  })
 }
