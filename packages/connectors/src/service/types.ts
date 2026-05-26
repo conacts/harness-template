@@ -20,6 +20,7 @@ import type {
   ConnectorSyncJobRecord,
   ConnectorsRepository,
 } from "../repository/index.js"
+import type { ConnectorProviderDefinition } from "../providers/index.js"
 
 export type ConnectorsHealth = {
   readonly ok: true
@@ -156,9 +157,38 @@ export type ListConnectorExternalArtifactsInput = {
   readonly syncJobId?: string
 }
 
+export type CheckConnectorConnectionHealthInput = ConnectorAuditInput & {
+  readonly connectionId: string
+  readonly organizationId: string
+}
+
+export type SyncConnectorConnectionInput = ConnectorAuditInput & {
+  readonly connectionId: string
+  readonly cursorKey?: string | null
+  readonly metadata?: ConnectorJsonObject | null
+  readonly mode: ConnectorSyncMode
+  readonly organizationId: string
+}
+
+export type FetchConnectorArtifactInput = ConnectorAuditInput & {
+  readonly externalResourceId: string
+  readonly kind?: ConnectorExternalArtifactKind
+  readonly organizationId: string
+  readonly syncJobId?: string | null
+}
+
+export type FetchConnectorArtifactResult = {
+  readonly artifact: ConnectorExternalArtifactRecord
+  readonly contentBase64?: string | null
+  readonly contentText?: string | null
+}
+
 export type ConnectorsServiceEffect<T> = Effect.Effect<T, ConnectorsServiceError>
 
 export type ConnectorsService = {
+  readonly checkConnectionHealthEffect: (
+    input: CheckConnectorConnectionHealthInput
+  ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
   readonly checkHealthEffect: () => ConnectorsServiceEffect<ConnectorsHealth>
   readonly completeSyncJobEffect: (
     input: CompleteConnectorSyncJobInput
@@ -169,6 +199,9 @@ export type ConnectorsService = {
   readonly failSyncJobEffect: (
     input: FailConnectorSyncJobInput
   ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
+  readonly fetchArtifactEffect: (
+    input: FetchConnectorArtifactInput
+  ) => ConnectorsServiceEffect<FetchConnectorArtifactResult>
   readonly getConnectionEffect: (
     input: GetConnectorConnectionInput
   ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
@@ -199,6 +232,9 @@ export type ConnectorsService = {
   readonly startSyncJobEffect: (
     input: StartConnectorSyncJobInput
   ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
+  readonly syncConnectionEffect: (
+    input: SyncConnectorConnectionInput
+  ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
 }
 
 export type CreateConnectorsServiceOptions = {
@@ -211,4 +247,5 @@ export type CreateConnectorsServiceOptions = {
   readonly getRepository?: () => ConnectorsRepository | Promise<ConnectorsRepository>
   readonly now?: () => Date
   readonly packageName?: string
+  readonly providers?: readonly ConnectorProviderDefinition[]
 }

@@ -13,7 +13,8 @@ package rather than encode product semantics inside it.
 
 ## Current Status
 
-The current implementation is stage 1: durable connector lifecycle core.
+The current implementation is stage 2: deterministic mock provider plus narrow
+API/CLI smoke surfaces.
 
 Implemented now:
 
@@ -26,6 +27,13 @@ Implemented now:
 - Effect service methods for connection lifecycle, health recording, sync
   start/complete/fail, external-resource listing, and fetched-artifact
   recording;
+- provider definition contract plus the deterministic `providers/mock`
+  implementation;
+- provider-backed service workflows for health checks, sync runs, cursor
+  updates, provider error mapping, and artifact fetches;
+- API routes under `/connectors` for connection, health, sync, resource, and
+  artifact operations;
+- API-first CLI commands under `pnpm cli connectors ...`;
 - required connector audit actions and recorders;
 - transaction runner coverage for audited lifecycle writes;
 - unit tests, vocabulary drift tests, import-boundary tests, and DB-backed
@@ -33,14 +41,14 @@ Implemented now:
 
 Intentionally absent until later stages:
 
-- provider definitions under `src/providers/`;
-- API routes, CLI commands, and action manifest entries;
+- action manifest entries;
 - storage or document materialization behavior;
 - Google Drive OAuth or SDK code.
 
-Stage 1 records provider discovery/fetch results after provider work has
-already happened outside transactions. It does not call provider SDKs or mutate
-storage, documents, evidence, queues, workflows, API routes, or CLI commands.
+Stage 2 runs mock provider health, sync, and artifact fetch behavior outside
+connector lifecycle transactions, then persists the durable result through
+audited connector service methods. It does not mutate storage, documents,
+evidence, queues, workflows, or product semantics.
 
 ## Boundary
 
@@ -193,10 +201,13 @@ Implemented service methods for the first real slice:
 - create connection;
 - get/list connection;
 - record connection health;
+- check connection health through the configured provider;
 - start sync job;
 - complete/fail sync job;
+- run provider-backed sync synchronously for API/CLI smoke loops;
 - list external resources;
-- record fetched external artifact.
+- record fetched external artifact;
+- fetch external artifact through the configured provider.
 
 Materialization into storage and documents remains a separate staged boundary so
 provider bytes and document creation do not run inside connector lifecycle
@@ -256,17 +267,36 @@ allowing `sourceType: "connector"`.
 
 ## API, CLI, And Actions
 
-Do not add API routes, CLI commands, or action manifest entries until the
-package service owns real behavior.
-
-The first API and CLI surfaces should be narrow and agent-friendly:
+Stage 2 exposes narrow, agent-friendly API and CLI surfaces:
 
 - create/list/get connection;
 - check connection health;
 - start sync;
 - list external resources;
 - fetch artifact;
-- materialize artifact.
+
+Materialization remains deferred until storage and connector-backed document
+versions exist.
+
+API routes:
+
+- `POST /connectors/connections`;
+- `GET /connectors/connections`;
+- `GET /connectors/connections/{connectionId}`;
+- `POST /connectors/connections/{connectionId}/health-check`;
+- `POST /connectors/connections/{connectionId}/sync`;
+- `GET /connectors/resources`;
+- `POST /connectors/resources/{externalResourceId}/artifact`.
+
+CLI commands:
+
+- `pnpm cli connectors connections create`;
+- `pnpm cli connectors connections list`;
+- `pnpm cli connectors connections get`;
+- `pnpm cli connectors connections health-check`;
+- `pnpm cli connectors sync start`;
+- `pnpm cli connectors resources list`;
+- `pnpm cli connectors artifacts fetch`.
 
 Planned action ids should stay boring and capability-oriented, such as:
 
@@ -317,8 +347,8 @@ Stage 3: storage and connector-backed document materialization.
 Stage 4: real Google Drive provider using the same provider contract, fake
 client tests, and opt-in live diagnostics.
 
-Stage 5: action manifest, OpenAPI, CLI, and journey closure for the mock
-provider ingestion loop.
+Stage 5: action manifest and journey closure for the mock provider ingestion
+loop.
 
 Stage 6: hardening for idempotency, deletion/tombstones, credential expiration,
 rate limits, retries, large files, cursor invalidation, and workflow or queue

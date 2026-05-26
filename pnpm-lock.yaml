@@ -561,6 +561,9 @@ importers:
       '@repo/chat':
         specifier: workspace:*
         version: link:../chat
+      '@repo/connectors':
+        specifier: workspace:*
+        version: link:../connectors
       '@repo/cron':
         specifier: workspace:*
         version: link:../cron

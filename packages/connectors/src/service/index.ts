@@ -7,6 +7,7 @@ export {
   createConnectorSyncJobId,
 } from "./ids.js"
 export type {
+  CheckConnectorConnectionHealthInput,
   ConnectorAuditInput,
   ConnectorCredentialRefInput,
   CompleteConnectorSyncJobInput,
@@ -16,6 +17,8 @@ export type {
   CreateConnectorConnectionInput,
   CreateConnectorsServiceOptions,
   FailConnectorSyncJobInput,
+  FetchConnectorArtifactInput,
+  FetchConnectorArtifactResult,
   GetConnectorConnectionInput,
   GetConnectorExternalArtifactInput,
   GetConnectorExternalResourceInput,
@@ -26,5 +29,6 @@ export type {
   RecordConnectorConnectionHealthCheckInput,
   RecordFetchedConnectorArtifactInput,
   StartConnectorSyncJobInput,
+  SyncConnectorConnectionInput,
   SyncConnectorExternalResourceInput,
 } from "./types.js"

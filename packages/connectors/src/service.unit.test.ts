@@ -90,6 +90,23 @@ describe("connectors service", () => {
     expect(auditEvents).toHaveLength(1)
   })
 
+  it("runs provider health checks and records the result", async () => {
+    const { service } = createTestConnectorsService()
+    const connection = await createConnection(service)
+    const updated = await Effect.runPromise(
+      service.checkConnectionHealthEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(updated).toMatchObject({
+      healthMessage: "Mock connector fixture provider is reachable.",
+      healthStatus: "healthy",
+      status: "active",
+    })
+  })
+
   it("starts and completes sync jobs with resources and cursors", async () => {
     const { auditService, repository, service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
@@ -164,6 +181,69 @@ describe("connectors service", () => {
     expect(auditEvents).toHaveLength(1)
   })
 
+  it("runs mock provider sync with deterministic cursor behavior", async () => {
+    const { repository, service } = createTestConnectorsService()
+    const connection = await createConnection(service, { status: "active" })
+    const firstSync = await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "incremental",
+        organizationId: connection.organizationId,
+      })
+    )
+    const firstResources = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    const cursor = await Effect.runPromise(
+      repository.getConnectorSyncCursorEffect({
+        connectionId: connection.id,
+        cursorKey: "mock_fixture_cursor",
+        organizationId: connection.organizationId,
+      })
+    )
+    const secondSync = await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "incremental",
+        organizationId: connection.organizationId,
+      })
+    )
+    const secondResources = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(firstSync).toMatchObject({
+      cursorKey: "mock_fixture_cursor",
+      resourceCount: 2,
+      status: "completed",
+    })
+    expect(firstResources.map((resource) => resource.providerResourceId).sort()).toEqual([
+      "mock_file_security_policy",
+      "mock_file_soc2_evidence",
+    ])
+    expect(cursor?.cursorValueJson).toEqual({
+      complete: false,
+      fixtureVersion: "mock-fixture-v1",
+      position: 2,
+      total: 3,
+    })
+    expect(secondSync).toMatchObject({
+      resourceCount: 1,
+      status: "completed",
+    })
+    expect(secondResources.map((resource) => resource.providerResourceId).sort()).toEqual([
+      "mock_file_questionnaire_answers",
+      "mock_file_security_policy",
+      "mock_file_soc2_evidence",
+    ])
+  })
+
   it("records fetched artifacts against connector resources", async () => {
     const { auditService, service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
@@ -229,6 +309,89 @@ describe("connectors service", () => {
       status: "available",
     })
     expect(auditEvents).toHaveLength(1)
+  })
+
+  it("fetches mock provider artifacts and records fetched artifact metadata", async () => {
+    const { service } = createTestConnectorsService()
+    const connection = await createConnection(service, { status: "active" })
+    const syncJob = await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+
+    const result = await Effect.runPromise(
+      service.fetchArtifactEffect({
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+        syncJobId: syncJob.id,
+      })
+    )
+
+    expect(result.artifact).toMatchObject({
+      contentType: resource.mimeType,
+      externalResourceId: resource.id,
+      originalFilename: resource.displayName,
+      providerId: "mock",
+      status: "available",
+      syncJobId: syncJob.id,
+    })
+    expect(result.contentText).toEqual(expect.any(String))
+    expect(result.contentText?.length).toBeGreaterThan(0)
+  })
+
+  it("fails sync jobs when provider sync fails", async () => {
+    const { service } = createTestConnectorsService()
+    const connection = await createConnection(service, {
+      credentialRef: {
+        id: "mock_sync_error",
+        type: "test_fixture",
+      },
+      status: "active",
+    })
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.syncConnectionEffect({
+          connectionId: connection.id,
+          mode: "full",
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const [syncJob] = await Effect.runPromise(
+      service.listExternalArtifactsEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    const failedJob = await Effect.runPromise(
+      service.getSyncJobEffect({
+        organizationId: connection.organizationId,
+        syncJobId: "connsync_test_1",
+      })
+    )
+
+    expect(error).toMatchObject({
+      code: "MOCK_SYNC_ERROR",
+      operation: "sync",
+      providerId: "mock",
+    })
+    expect(syncJob).toBeUndefined()
+    expect(failedJob).toMatchObject({
+      errorCode: "MOCK_SYNC_ERROR",
+      status: "failed",
+    })
   })
 
   it("rejects terminal sync transitions and credential-like metadata", async () => {

@@ -15,6 +15,7 @@ import { validationErrorHook } from "./middleware/validation.js"
 import { createAgentRoutes, type AgentsApiService } from "./modules/agents/index.js"
 import { createAiRoutes, type AiApiService } from "./modules/ai/index.js"
 import { createChatRoutes, type ChatsApiService } from "./modules/chats/index.js"
+import { createConnectorsRoutes, type ConnectorsApiService } from "./modules/connectors/index.js"
 import {
   createCronRoutes,
   type CronService,
@@ -40,6 +41,7 @@ export type CreateApiAppOptions = {
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
   chatsService?: ChatsApiService
+  connectorsService?: ConnectorsApiService
   cronSecret?: string
   cronService?: CronService
   documentsService?: DocumentsApiService
@@ -152,6 +154,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/chats",
     createChatRoutes({
       service: options.chatsService,
+      verifyApiKey,
+    })
+  )
+  app.route(
+    "/connectors",
+    createConnectorsRoutes({
+      service: options.connectorsService,
       verifyApiKey,
     })
   )

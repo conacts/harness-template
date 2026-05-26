@@ -1,0 +1,408 @@
+import { OpenAPIHono } from "@hono/zod-openapi"
+import type { ApiActorContext } from "@repo/auth"
+import { ConnectorsProviderError } from "@repo/connectors"
+import { Effect } from "effect"
+import { describe, expect, it, vi } from "vitest"
+
+import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
+import { errorHandler } from "../../middleware/error-handler.js"
+
+import { createConnectorsRoutes } from "./routes.js"
+import type {
+  ConnectorConnectionResponse,
+  ConnectorExternalArtifactResponse,
+  ConnectorExternalResourceResponse,
+  ConnectorSyncJobResponse,
+  FetchConnectorArtifactResponse,
+} from "./schemas.js"
+import type { ConnectorsApiService } from "./service.js"
+
+const validActor = {
+  actorType: "api_key",
+  apiKeyId: "key_123",
+  configId: "org_test",
+  environment: "test",
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+describe("connector routes", () => {
+  it("creates, lists, and gets connector connections through the service", async () => {
+    const service = createConnectorsServiceStub()
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const createResponse = await app.request("/connections", {
+      body: JSON.stringify({
+        credentialRef: {
+          id: "mock_fixture",
+          type: "test_fixture",
+        },
+        displayName: "Security Drive",
+        organizationId: "org_123",
+        providerId: "mock",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const listResponse = await app.request(
+      "/connections?organizationId=org_123&providerId=mock&limit=1",
+      {
+        headers: {
+          [apiKeyHeaderName]: "valid-key",
+        },
+      }
+    )
+    const getResponse = await app.request("/connections/conn_123?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(createResponse.json()).resolves.toEqual(buildConnectionResponse())
+    expect(createResponse.status).toBe(201)
+    expect(service.createConnectionEffect).toHaveBeenCalledWith(validActor, {
+      credentialRef: {
+        id: "mock_fixture",
+        type: "test_fixture",
+      },
+      displayName: "Security Drive",
+      organizationId: "org_123",
+      providerId: "mock",
+    })
+    await expect(listResponse.json()).resolves.toEqual({
+      connections: [buildConnectionResponse()],
+      total: 1,
+    })
+    expect(service.listConnectionsEffect).toHaveBeenCalledWith(validActor, {
+      limit: 1,
+      organizationId: "org_123",
+      providerId: "mock",
+    })
+    await expect(getResponse.json()).resolves.toEqual(buildConnectionResponse())
+    expect(service.getConnectionEffect).toHaveBeenCalledWith(validActor, {
+      connectionId: "conn_123",
+      query: {
+        organizationId: "org_123",
+      },
+    })
+  })
+
+  it("checks health, starts sync, lists resources, and fetches artifacts through the service", async () => {
+    const service = createConnectorsServiceStub()
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const healthResponse = await app.request("/connections/conn_123/health-check", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const syncResponse = await app.request("/connections/conn_123/sync", {
+      body: JSON.stringify({
+        mode: "incremental",
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const listResourcesResponse = await app.request(
+      "/resources?organizationId=org_123&connectionId=conn_123&limit=10",
+      {
+        headers: {
+          [apiKeyHeaderName]: "valid-key",
+        },
+      }
+    )
+    const fetchResponse = await app.request("/resources/connres_123/artifact", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        syncJobId: "connsync_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(healthResponse.json()).resolves.toEqual(buildConnectionResponse())
+    expect(healthResponse.status).toBe(200)
+    expect(service.checkConnectionHealthEffect).toHaveBeenCalledWith(validActor, {
+      connectionId: "conn_123",
+      values: {
+        organizationId: "org_123",
+      },
+    })
+    await expect(syncResponse.json()).resolves.toEqual(buildSyncJobResponse())
+    expect(syncResponse.status).toBe(201)
+    expect(service.startSyncEffect).toHaveBeenCalledWith(validActor, {
+      connectionId: "conn_123",
+      values: {
+        mode: "incremental",
+        organizationId: "org_123",
+      },
+    })
+    await expect(listResourcesResponse.json()).resolves.toEqual({
+      resources: [buildResourceResponse()],
+      total: 1,
+    })
+    expect(service.listExternalResourcesEffect).toHaveBeenCalledWith(validActor, {
+      connectionId: "conn_123",
+      limit: 10,
+      organizationId: "org_123",
+    })
+    await expect(fetchResponse.json()).resolves.toEqual(buildFetchArtifactResponse())
+    expect(fetchResponse.status).toBe(201)
+    expect(service.fetchArtifactEffect).toHaveBeenCalledWith(validActor, {
+      externalResourceId: "connres_123",
+      values: {
+        organizationId: "org_123",
+        syncJobId: "connsync_123",
+      },
+    })
+  })
+
+  it("maps provider failures to JSON responses", async () => {
+    const service = createConnectorsServiceStub({
+      startSyncEffect: vi.fn<ConnectorsApiService["startSyncEffect"]>(() =>
+        Effect.fail(
+          new ConnectorsProviderError({
+            code: "MOCK_SYNC_ERROR",
+            message: "Mock connector sync failed by fixture request.",
+            operation: "sync",
+            providerId: "mock",
+          })
+        )
+      ),
+    })
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/connections/conn_123/sync", {
+      body: JSON.stringify({
+        mode: "full",
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "CONNECTOR_PROVIDER_FAILED",
+      error: "Mock connector sync failed by fixture request.",
+    })
+    expect(response.status).toBe(502)
+  })
+
+  it("rejects missing API keys before calling the service", async () => {
+    const service = createConnectorsServiceStub()
+    const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validActor)
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey,
+    })
+    const response = await app.request("/connections?organizationId=org_123")
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
+      error: "Missing API key.",
+    })
+    expect(response.status).toBe(401)
+    expect(verifyApiKey).not.toHaveBeenCalled()
+    expect(service.listConnectionsEffect).not.toHaveBeenCalled()
+  })
+})
+
+function createTestConnectorsApp(options: Parameters<typeof createConnectorsRoutes>[0]) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route("/", createConnectorsRoutes(options))
+
+  return app
+}
+
+function createConnectorsServiceStub(
+  overrides: Partial<ConnectorsApiService> = {}
+): ConnectorsApiService {
+  const connection = buildConnectionResponse()
+  const syncJob = buildSyncJobResponse()
+  const resource = buildResourceResponse()
+  const fetchedArtifact = buildFetchArtifactResponse()
+
+  return {
+    checkConnectionHealthEffect:
+      overrides.checkConnectionHealthEffect ??
+      vi.fn<ConnectorsApiService["checkConnectionHealthEffect"]>(() => Effect.succeed(connection)),
+    createConnectionEffect:
+      overrides.createConnectionEffect ??
+      vi.fn<ConnectorsApiService["createConnectionEffect"]>(() => Effect.succeed(connection)),
+    fetchArtifactEffect:
+      overrides.fetchArtifactEffect ??
+      vi.fn<ConnectorsApiService["fetchArtifactEffect"]>(() => Effect.succeed(fetchedArtifact)),
+    getConnectionEffect:
+      overrides.getConnectionEffect ??
+      vi.fn<ConnectorsApiService["getConnectionEffect"]>(() => Effect.succeed(connection)),
+    listConnectionsEffect:
+      overrides.listConnectionsEffect ??
+      vi.fn<ConnectorsApiService["listConnectionsEffect"]>(() =>
+        Effect.succeed({
+          connections: [connection],
+          total: 1,
+        })
+      ),
+    listExternalResourcesEffect:
+      overrides.listExternalResourcesEffect ??
+      vi.fn<ConnectorsApiService["listExternalResourcesEffect"]>(() =>
+        Effect.succeed({
+          resources: [resource],
+          total: 1,
+        })
+      ),
+    startSyncEffect:
+      overrides.startSyncEffect ??
+      vi.fn<ConnectorsApiService["startSyncEffect"]>(() => Effect.succeed(syncJob)),
+  }
+}
+
+function buildConnectionResponse(
+  overrides: Partial<ConnectorConnectionResponse> = {}
+): ConnectorConnectionResponse {
+  return {
+    createdAt: "2026-05-26T00:00:00.000Z",
+    createdByUserId: null,
+    credentialRef: {
+      id: "mock_fixture",
+      type: "test_fixture",
+    },
+    displayName: "Security Drive",
+    externalAccountId: "mock_account",
+    healthMessage: "Mock connector fixture provider is reachable.",
+    healthStatus: "healthy",
+    id: "conn_123",
+    lastHealthCheckedAt: "2026-05-26T00:00:00.000Z",
+    metadata: null,
+    organizationId: "org_123",
+    providerId: "mock",
+    status: "active",
+    updatedAt: "2026-05-26T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+function buildSyncJobResponse(
+  overrides: Partial<ConnectorSyncJobResponse> = {}
+): ConnectorSyncJobResponse {
+  return {
+    artifactCount: 0,
+    canceledAt: null,
+    completedAt: "2026-05-26T00:00:00.000Z",
+    connectionId: "conn_123",
+    createdAt: "2026-05-26T00:00:00.000Z",
+    cursorKey: "mock_fixture_cursor",
+    errorCode: null,
+    errorMessage: null,
+    failedAt: null,
+    id: "connsync_123",
+    metadata: {
+      fixtureVersion: "mock-fixture-v1",
+    },
+    mode: "incremental",
+    organizationId: "org_123",
+    providerId: "mock",
+    resourceCount: 2,
+    startedAt: "2026-05-26T00:00:00.000Z",
+    status: "completed",
+    updatedAt: "2026-05-26T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+function buildResourceResponse(
+  overrides: Partial<ConnectorExternalResourceResponse> = {}
+): ConnectorExternalResourceResponse {
+  return {
+    byteSize: 128,
+    checksumSha256: "sha256:fixture",
+    connectionId: "conn_123",
+    createdAt: "2026-05-26T00:00:00.000Z",
+    displayName: "Security Policy.md",
+    id: "connres_123",
+    lastSeenAt: "2026-05-26T00:00:00.000Z",
+    metadata: {
+      fixtureVersion: "mock-fixture-v1",
+    },
+    mimeType: "text/markdown",
+    organizationId: "org_123",
+    parentProviderResourceId: null,
+    providerId: "mock",
+    providerModifiedAt: "2026-01-15T12:00:00.000Z",
+    providerResourceId: "mock_file_security_policy",
+    providerVersion: "rev_001",
+    resourceType: "file",
+    status: "active",
+    updatedAt: "2026-05-26T00:00:00.000Z",
+    webUrl: "https://mock.connectors.local/resources/mock_file_security_policy",
+    ...overrides,
+  }
+}
+
+function buildArtifactResponse(
+  overrides: Partial<ConnectorExternalArtifactResponse> = {}
+): ConnectorExternalArtifactResponse {
+  return {
+    byteSize: 128,
+    checksumSha256: "sha256:fixture",
+    connectionId: "conn_123",
+    contentType: "text/markdown",
+    createdAt: "2026-05-26T00:00:00.000Z",
+    errorCode: null,
+    errorMessage: null,
+    externalResourceId: "connres_123",
+    fetchedAt: "2026-05-26T00:00:00.000Z",
+    id: "connart_123",
+    kind: "source",
+    metadata: {
+      fixtureVersion: "mock-fixture-v1",
+    },
+    organizationId: "org_123",
+    originalFilename: "Security Policy.md",
+    providerId: "mock",
+    providerVersion: "rev_001",
+    status: "available",
+    syncJobId: "connsync_123",
+    updatedAt: "2026-05-26T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+function buildFetchArtifactResponse(
+  overrides: Partial<FetchConnectorArtifactResponse> = {}
+): FetchConnectorArtifactResponse {
+  return {
+    artifact: buildArtifactResponse(),
+    contentBase64: null,
+    contentText: "# Security Policy\n\nAll customer data is encrypted.",
+    ...overrides,
+  }
+}

@@ -364,6 +364,84 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses connector sync options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe(
+            "https://api.example.test/connectors/connections/conn_123/sync"
+          )
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            mode: "incremental",
+            organizationId: "org_123",
+          })
+
+          return Response.json(
+            {
+              artifactCount: 0,
+              canceledAt: null,
+              completedAt: "2026-05-26T00:00:00.000Z",
+              connectionId: "conn_123",
+              createdAt: "2026-05-26T00:00:00.000Z",
+              cursorKey: "mock_fixture_cursor",
+              errorCode: null,
+              errorMessage: null,
+              failedAt: null,
+              id: "connsync_123",
+              metadata: null,
+              mode: "incremental",
+              organizationId: "org_123",
+              providerId: "mock",
+              resourceCount: 2,
+              startedAt: "2026-05-26T00:00:00.000Z",
+              status: "completed",
+              updatedAt: "2026-05-26T00:00:00.000Z",
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "connectors",
+        "sync",
+        "start",
+        "--api-key",
+        "test-key",
+        "--connection-id",
+        "conn_123",
+        "--organization-id",
+        "org_123",
+        "--mode",
+        "incremental",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "connectors sync start",
+      data: {
+        id: "connsync_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {

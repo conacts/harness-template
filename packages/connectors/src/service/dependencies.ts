@@ -1,7 +1,12 @@
 import { createAuditService, type AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
-import { ConnectorsRepositoryError } from "../errors.js"
+import type { ConnectorProviderId } from "../connectors.js"
+import { ConnectorsProviderError, ConnectorsRepositoryError } from "../errors.js"
+import {
+  createConnectorProviderRegistry,
+  type ConnectorProviderDefinition,
+} from "../providers/index.js"
 import {
   createDefaultConnectorsRepositoryEffect,
   type ConnectorsRepository,
@@ -32,6 +37,9 @@ export type ConnectorsServiceDependencies = {
   readonly createSyncJobId: () => string
   readonly now: () => Date
   readonly packageName: string
+  readonly resolveProviderEffect: (
+    providerId: ConnectorProviderId
+  ) => Effect.Effect<ConnectorProviderDefinition, ConnectorsProviderError>
   readonly resolveRepositoryEffect: () => Effect.Effect<
     ConnectorsRepository,
     ConnectorsRepositoryError
@@ -44,6 +52,9 @@ export function createConnectorsServiceDependencies(
 ): ConnectorsServiceDependencies {
   const getRepository = options.getRepository
   const auditService = options.audit ?? createAuditService()
+  const providerRegistry = createConnectorProviderRegistry({
+    providers: options.providers,
+  })
   const resolveRepositoryEffect = Effect.fn("connectors.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultConnectorsRepositoryEffect()
@@ -68,6 +79,7 @@ export function createConnectorsServiceDependencies(
     createSyncJobId: options.createSyncJobId ?? createConnectorSyncJobId,
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/connectors",
+    resolveProviderEffect: providerRegistry.getProviderEffect,
     resolveRepositoryEffect,
     runLifecycleTransactionEffect: createConnectorLifecycleTransactionRunner({
       auditService,

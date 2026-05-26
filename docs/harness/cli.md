@@ -41,6 +41,13 @@ pnpm cli documents finalize-uploaded-text-version --api-key org_test_... --docum
 pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm cli documents parse-uploaded-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123
 pnpm cli documents list-chunks --api-key org_test_... --document-version-id docver_123 --organization-id org_123
+pnpm cli connectors connections create --api-key org_test_... --organization-id org_123 --provider-id mock --display-name "Security Drive" --credential-ref-type test_fixture --credential-ref-id mock_fixture
+pnpm cli connectors connections list --api-key org_test_... --organization-id org_123
+pnpm cli connectors connections get --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors connections health-check --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors sync start --api-key org_test_... --organization-id org_123 --connection-id conn_123 --mode incremental
+pnpm cli connectors resources list --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors artifacts fetch --api-key org_test_... --organization-id org_123 --external-resource-id connres_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -194,3 +201,25 @@ Upload-backed text lifecycle:
 The pasted-text parse command requires the same `--content-text` used to create
 the version because document versions store checksums and metadata, not raw
 source content.
+
+## Connector Smoke Commands
+
+`connectors` exposes the package-backed connector API lifecycle through the same
+API-first CLI boundary. These commands intentionally use the deterministic
+`mock` provider first so agents can prove connection creation, health, cursor
+sync, resource listing, and artifact fetches without browser automation or live
+provider credentials.
+
+Core mock-provider lifecycle:
+
+- `connectors connections create`
+- `connectors connections list`
+- `connectors connections get`
+- `connectors connections health-check`
+- `connectors sync start`
+- `connectors resources list`
+- `connectors artifacts fetch`
+
+Fetched mock artifacts return metadata plus fixture text in the API response.
+Storage materialization and connector-backed document versions remain later
+commands.

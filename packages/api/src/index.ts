@@ -9,6 +9,7 @@ export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
 export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
+export { createConnectorsApiService, createConnectorsRoutes } from "./modules/connectors/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
 export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
@@ -52,6 +53,25 @@ export type {
   PostChatMessageRequest,
   RecordChatCitationRequest,
 } from "./modules/chats/index.js"
+export type {
+  CheckConnectorConnectionHealthRequest,
+  ConnectorConnectionListQuery,
+  ConnectorConnectionListResponse,
+  ConnectorConnectionResponse,
+  ConnectorsApiService,
+  ConnectorsApiServiceEffect,
+  ConnectorExternalArtifactResponse,
+  ConnectorExternalResourceListQuery,
+  ConnectorExternalResourceListResponse,
+  ConnectorExternalResourceResponse,
+  ConnectorOrganizationQuery,
+  ConnectorSyncJobResponse,
+  CreateConnectorConnectionRequest,
+  CreateConnectorsApiServiceOptions,
+  FetchConnectorArtifactRequest,
+  FetchConnectorArtifactResponse,
+  StartConnectorSyncRequest,
+} from "./modules/connectors/index.js"
 export type {
   CronJobResponse,
   CronService,

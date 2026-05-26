@@ -171,6 +171,13 @@ product package that creates the claim. The shared evidence route should stay
 focused on creating claims, attaching citations, updating support status,
 listing claims/citations, and reading claim bundles.
 
+The connectors API exposes the deterministic provider-backed ingestion loop from
+`packages/connectors`. It is a package-backed adapter over connector
+connections, health checks, synchronous mock-provider syncs, external resources,
+and artifact fetches. It should stay narrow until storage materialization and
+connector-backed document versions exist; provider adapters must not mutate
+documents or evidence through these routes.
+
 ## Audit Integration
 
 Product-visible API use cases should emit audit events through `packages/audit`

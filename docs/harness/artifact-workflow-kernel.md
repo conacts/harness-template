@@ -213,15 +213,15 @@ Product packages create product-specific claims and compose evidence. See
 
 ### Phase 6: Connectors
 
-`packages/connectors` now owns the stage-1 durable connector core: connections,
-sync jobs, cursors, external resources, fetched artifacts, audit, repositories,
-transactions, and DB schema. See `docs/harness/connectors.md` for the connector
-boundary, target package shape, lifecycle vocabulary, and staged implementation
-plan.
+`packages/connectors` now owns the stage-2 connector loop: connections, sync
+jobs, cursors, external resources, fetched artifacts, audit, repositories,
+transactions, DB schema, deterministic mock provider, provider-backed service
+workflows, and thin API/CLI surfaces. See `docs/harness/connectors.md` for the
+connector boundary, target package shape, lifecycle vocabulary, and staged
+implementation plan.
 
 Continue building the connector lifecycle in small slices:
 
-- deterministic mock provider before live providers;
 - storage and connector-backed document materialization after the mock provider
   proves the fetch boundary;
 - Google Drive provider after the generic provider contract is exercised by the

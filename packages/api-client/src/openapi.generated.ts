@@ -833,6 +833,109 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/connectors/connections": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List connector connections. */
+    get: operations["listConnectorConnections"]
+    put?: never
+    /** Create a connector connection. */
+    post: operations["createConnectorConnection"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/connectors/connections/{connectionId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get a connector connection. */
+    get: operations["getConnectorConnection"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/connectors/connections/{connectionId}/health-check": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Check connector connection health. */
+    post: operations["checkConnectorConnectionHealth"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/connectors/connections/{connectionId}/sync": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Start a connector sync. */
+    post: operations["startConnectorSync"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/connectors/resources": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List connector external resources. */
+    get: operations["listConnectorExternalResources"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/connectors/resources/{externalResourceId}/artifact": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fetch a connector external artifact. */
+    post: operations["fetchConnectorArtifact"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/payments/checkout-sessions": {
     parameters: {
       query?: never
@@ -958,6 +1061,14 @@ export interface components {
       | "CHAT_RESOURCE_NOT_FOUND"
       | "CHAT_SDK_FAILED"
       | "CHAT_VALIDATION_FAILED"
+      | "CONNECTOR_AUDIT_RECORD_FAILED"
+      | "CONNECTOR_CONFLICT"
+      | "CONNECTOR_INVALID_STATE"
+      | "CONNECTOR_ORGANIZATION_FORBIDDEN"
+      | "CONNECTOR_PROVIDER_FAILED"
+      | "CONNECTOR_REPOSITORY_FAILED"
+      | "CONNECTOR_RESOURCE_NOT_FOUND"
+      | "CONNECTOR_VALIDATION_FAILED"
       | "CRON_SECRET_MISSING"
       | "CRON_UNAUTHORIZED"
       | "CRON_WORKFLOW_START_FAILED"
@@ -3058,6 +3169,344 @@ export interface components {
       errorCode?: string | null
       /** @example Provider failed. */
       errorMessage: string
+    }
+    ConnectorConnection: {
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example user_123 */
+      createdByUserId: string | null
+      credentialRef: components["schemas"]["ConnectorCredentialRef"]
+      /** @example Security Drive */
+      displayName: string
+      /** @example mock_account */
+      externalAccountId: string | null
+      /** @example Mock connector fixture provider is reachable. */
+      healthMessage: string | null
+      /**
+       * @example healthy
+       * @enum {string}
+       */
+      healthStatus: "unknown" | "healthy" | "unhealthy"
+      /** @example conn_123 */
+      id: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      lastHealthCheckedAt: string | null
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example mock
+       * @enum {string}
+       */
+      providerId: "mock" | "google_drive"
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "pending" | "active" | "unhealthy" | "disabled" | "deleted"
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    ConnectorCredentialRef: {
+      /** @example mock_fixture */
+      id: string
+      /**
+       * @example test_fixture
+       * @enum {string}
+       */
+      type: "better_auth_account" | "credential_vault" | "test_fixture"
+    }
+    CreateConnectorConnectionRequest: {
+      credentialRef: components["schemas"]["ConnectorCredentialRef"]
+      /** @example Security Drive */
+      displayName: string
+      /** @example mock_account */
+      externalAccountId?: string | null
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata?: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example mock
+       * @enum {string}
+       */
+      providerId: "mock" | "google_drive"
+    }
+    ConnectorConnectionListResponse: {
+      connections: components["schemas"]["ConnectorConnection"][]
+      /** @example 1 */
+      total: number
+    }
+    CheckConnectorConnectionHealthRequest: {
+      /** @example org_123 */
+      organizationId: string
+    }
+    ConnectorSyncJob: {
+      /** @example 0 */
+      artifactCount: number
+      /**
+       * Format: date-time
+       * @example null
+       */
+      canceledAt: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      completedAt: string | null
+      /** @example conn_123 */
+      connectionId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example mock_fixture_cursor */
+      cursorKey: string | null
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /**
+       * Format: date-time
+       * @example null
+       */
+      failedAt: string | null
+      /** @example connsync_123 */
+      id: string
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /**
+       * @example incremental
+       * @enum {string}
+       */
+      mode: "incremental" | "full"
+      /** @example org_123 */
+      organizationId: string
+      /**
+       * @example mock
+       * @enum {string}
+       */
+      providerId: "mock" | "google_drive"
+      /** @example 2 */
+      resourceCount: number
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      startedAt: string
+      /**
+       * @example completed
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed" | "canceled"
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    StartConnectorSyncRequest: {
+      /** @example mock_fixture_cursor */
+      cursorKey?: string | null
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata?: {
+        [key: string]: unknown
+      } | null
+      /**
+       * @example incremental
+       * @enum {string}
+       */
+      mode: "incremental" | "full"
+      /** @example org_123 */
+      organizationId: string
+    }
+    ConnectorExternalResourceListResponse: {
+      resources: components["schemas"]["ConnectorExternalResource"][]
+      /** @example 2 */
+      total: number
+    }
+    ConnectorExternalResource: {
+      /** @example 512 */
+      byteSize: number | null
+      /** @example sha256:fixture */
+      checksumSha256: string | null
+      /** @example conn_123 */
+      connectionId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example Security Policy.md */
+      displayName: string
+      /** @example connres_123 */
+      id: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      lastSeenAt: string
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example text/markdown */
+      mimeType: string | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example null */
+      parentProviderResourceId: string | null
+      /**
+       * @example mock
+       * @enum {string}
+       */
+      providerId: "mock" | "google_drive"
+      /**
+       * Format: date-time
+       * @example 2026-01-15T12:00:00.000Z
+       */
+      providerModifiedAt: string | null
+      /** @example mock_file_security_policy */
+      providerResourceId: string
+      /** @example rev_001 */
+      providerVersion: string | null
+      /** @example file */
+      resourceType: string
+      /**
+       * @example active
+       * @enum {string}
+       */
+      status: "active" | "deleted" | "unavailable"
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      updatedAt: string
+      /** @example https://mock.connectors.local/resources/mock_file_security_policy */
+      webUrl: string | null
+    }
+    FetchConnectorArtifactResponse: {
+      artifact: components["schemas"]["ConnectorExternalArtifact"]
+      /** @example null */
+      contentBase64: string | null
+      /**
+       * @example # Security Policy
+       *
+       *     All customer data is encrypted.
+       */
+      contentText: string | null
+    }
+    ConnectorExternalArtifact: {
+      /** @example 512 */
+      byteSize: number
+      /** @example sha256:fixture */
+      checksumSha256: string | null
+      /** @example conn_123 */
+      connectionId: string
+      /** @example text/markdown */
+      contentType: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      createdAt: string
+      /** @example null */
+      errorCode: string | null
+      /** @example null */
+      errorMessage: string | null
+      /** @example connres_123 */
+      externalResourceId: string
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      fetchedAt: string
+      /** @example connart_123 */
+      id: string
+      /**
+       * @example source
+       * @enum {string}
+       */
+      kind: "source" | "export" | "metadata"
+      /**
+       * @example {
+       *       "fixtureVersion": "mock-fixture-v1"
+       *     }
+       */
+      metadata: {
+        [key: string]: unknown
+      } | null
+      /** @example org_123 */
+      organizationId: string
+      /** @example Security Policy.md */
+      originalFilename: string | null
+      /**
+       * @example mock
+       * @enum {string}
+       */
+      providerId: "mock" | "google_drive"
+      /** @example rev_001 */
+      providerVersion: string | null
+      /**
+       * @example available
+       * @enum {string}
+       */
+      status: "available" | "failed" | "deleted"
+      /** @example connsync_123 */
+      syncJobId: string | null
+      /**
+       * Format: date-time
+       * @example 2026-05-26T00:00:00.000Z
+       */
+      updatedAt: string
+    }
+    FetchConnectorArtifactRequest: {
+      /**
+       * @example source
+       * @enum {string}
+       */
+      kind?: "source" | "export" | "metadata"
+      /** @example org_123 */
+      organizationId: string
+      /** @example connsync_123 */
+      syncJobId?: string | null
     }
     BillingCheckoutSession: {
       /** @example billing_customer_123 */
@@ -6995,6 +7444,525 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listConnectorConnections: {
+    parameters: {
+      query: {
+        limit?: number
+        organizationId: string
+        providerId?: "mock" | "google_drive"
+        status?: "pending" | "active" | "unhealthy" | "disabled" | "deleted"
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Connector connections for the organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorConnectionListResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createConnectorConnection: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateConnectorConnectionRequest"]
+      }
+    }
+    responses: {
+      /** @description The created connector connection. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorConnection"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getConnectorConnection: {
+    parameters: {
+      query: {
+        organizationId: string
+      }
+      header?: never
+      path: {
+        connectionId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested connector connection. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorConnection"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested connector resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  checkConnectorConnectionHealth: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        connectionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckConnectorConnectionHealthRequest"]
+      }
+    }
+    responses: {
+      /** @description The checked connector connection. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorConnection"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested connector resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector provider operation failed. */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  startConnectorSync: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        connectionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartConnectorSyncRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed connector sync job. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorSyncJob"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested connector resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector provider operation failed. */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listConnectorExternalResources: {
+    parameters: {
+      query: {
+        connectionId?: string
+        limit?: number
+        organizationId: string
+        providerId?: "mock" | "google_drive"
+        status?: "active" | "deleted" | "unavailable"
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Connector external resources for the organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ConnectorExternalResourceListResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  fetchConnectorArtifact: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        externalResourceId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FetchConnectorArtifactRequest"]
+      }
+    }
+    responses: {
+      /** @description The fetched connector artifact. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FetchConnectorArtifactResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested connector resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector provider operation failed. */
+      502: {
         headers: {
           [name: string]: unknown
         }

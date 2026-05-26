@@ -10,12 +10,13 @@ pnpm gen package --args name=connectors,kind=durable-primitive
 
 ## Package Status
 
-`durable-primitive` (stage 1 durable connector core)
+`durable-primitive` (stage 2 mock provider and API/CLI smoke loop)
 
 This package currently owns the durable connector connection, sync job, sync
 cursor, external resource, fetched artifact, repository, service, audit, and DB
-schema lifecycle. Provider adapters, API/CLI surfaces, storage materialization,
-and document creation remain staged work.
+schema lifecycle. It also owns the generic provider contract and deterministic
+mock provider used by API/CLI smoke flows. Storage materialization, connector
+document creation, and live Google Drive remain staged work.
 
 Read `docs/harness/connectors.md` before changing connector behavior.
 
@@ -47,6 +48,17 @@ packages/connectors/src/
   connectors.ts
   errors.ts
   index.ts
+  providers/
+    index.ts
+    registry.ts
+    types.ts
+    mock/
+      client.ts
+      definition.ts
+      index.ts
+      mapper.ts
+      sync.ts
+      testing.ts
   repository/
     default.ts
     drizzle.ts
@@ -78,11 +90,9 @@ packages/connectors/src/
 Intentionally absent:
 
 - `src/actions.ts`;
-- `src/providers/`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- API routes and CLI commands;
 - storage/document materialization behavior.
 
 Add each absent folder only in the same change that adds real behavior, tests,
@@ -127,9 +137,18 @@ Implemented service methods:
 
 - create/get/list connection;
 - record connection health;
+- check connection health through the configured provider;
 - start/complete/fail sync job;
+- run provider-backed sync;
 - list external resources;
-- record fetched external artifact.
+- record fetched external artifact;
+- fetch external artifact through the configured provider.
+
+Implemented transport surfaces:
+
+- API routes under `/connectors` for connection, health, sync, resource, and
+  artifact operations;
+- CLI commands under `pnpm cli connectors ...`.
 
 Materializing fetched artifacts into storage and connector-backed documents is
 deferred to Stage 3 so provider fetches and storage bytes do not get hidden
@@ -206,6 +225,6 @@ Live Google Drive tests should be opt-in and skipped by default.
 4. Stage 3: storage and connector-backed document materialization.
 5. Stage 4: real Google Drive provider with fake client tests and opt-in live
    diagnostics.
-6. Stage 5: action manifest, OpenAPI, CLI, and journey closure.
+6. Stage 5: action manifest and journey closure.
 7. Stage 6: hardening for idempotency, deletion, credential expiration, rate
    limits, retries, large files, and async execution.

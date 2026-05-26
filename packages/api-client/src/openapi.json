@@ -145,6 +145,14 @@
           "CHAT_RESOURCE_NOT_FOUND",
           "CHAT_SDK_FAILED",
           "CHAT_VALIDATION_FAILED",
+          "CONNECTOR_AUDIT_RECORD_FAILED",
+          "CONNECTOR_CONFLICT",
+          "CONNECTOR_INVALID_STATE",
+          "CONNECTOR_ORGANIZATION_FORBIDDEN",
+          "CONNECTOR_PROVIDER_FAILED",
+          "CONNECTOR_REPOSITORY_FAILED",
+          "CONNECTOR_RESOURCE_NOT_FOUND",
+          "CONNECTOR_VALIDATION_FAILED",
           "CRON_SECRET_MISSING",
           "CRON_UNAUTHORIZED",
           "CRON_WORKFLOW_START_FAILED",
@@ -4364,6 +4372,635 @@
           }
         },
         "required": ["errorMessage"]
+      },
+      "ConnectorConnection": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "createdByUserId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "credentialRef": {
+            "$ref": "#/components/schemas/ConnectorCredentialRef"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Security Drive"
+          },
+          "externalAccountId": {
+            "type": "string",
+            "nullable": true,
+            "example": "mock_account"
+          },
+          "healthMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mock connector fixture provider is reachable."
+          },
+          "healthStatus": {
+            "type": "string",
+            "enum": ["unknown", "healthy", "unhealthy"],
+            "example": "healthy"
+          },
+          "id": {
+            "type": "string",
+            "example": "conn_123"
+          },
+          "lastHealthCheckedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "providerId": {
+            "type": "string",
+            "enum": ["mock", "google_drive"],
+            "example": "mock"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "active", "unhealthy", "disabled", "deleted"],
+            "example": "active"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "createdAt",
+          "createdByUserId",
+          "credentialRef",
+          "displayName",
+          "externalAccountId",
+          "healthMessage",
+          "healthStatus",
+          "id",
+          "lastHealthCheckedAt",
+          "metadata",
+          "organizationId",
+          "providerId",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "ConnectorCredentialRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "mock_fixture"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["better_auth_account", "credential_vault", "test_fixture"],
+            "example": "test_fixture"
+          }
+        },
+        "required": ["id", "type"]
+      },
+      "CreateConnectorConnectionRequest": {
+        "type": "object",
+        "properties": {
+          "credentialRef": {
+            "$ref": "#/components/schemas/ConnectorCredentialRef"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Security Drive"
+          },
+          "externalAccountId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "mock_account"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "providerId": {
+            "type": "string",
+            "enum": ["mock", "google_drive"],
+            "example": "mock"
+          }
+        },
+        "required": ["credentialRef", "displayName", "organizationId", "providerId"]
+      },
+      "ConnectorConnectionListResponse": {
+        "type": "object",
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorConnection"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": ["connections", "total"]
+      },
+      "CheckConnectorConnectionHealthRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["organizationId"]
+      },
+      "ConnectorSyncJob": {
+        "type": "object",
+        "properties": {
+          "artifactCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "canceledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "connectionId": {
+            "type": "string",
+            "example": "conn_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "cursorKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "mock_fixture_cursor"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "failedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "id": {
+            "type": "string",
+            "example": "connsync_123"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["incremental", "full"],
+            "example": "incremental"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "providerId": {
+            "type": "string",
+            "enum": ["mock", "google_drive"],
+            "example": "mock"
+          },
+          "resourceCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["running", "completed", "failed", "canceled"],
+            "example": "completed"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "artifactCount",
+          "canceledAt",
+          "completedAt",
+          "connectionId",
+          "createdAt",
+          "cursorKey",
+          "errorCode",
+          "errorMessage",
+          "failedAt",
+          "id",
+          "metadata",
+          "mode",
+          "organizationId",
+          "providerId",
+          "resourceCount",
+          "startedAt",
+          "status",
+          "updatedAt"
+        ]
+      },
+      "StartConnectorSyncRequest": {
+        "type": "object",
+        "properties": {
+          "cursorKey": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "mock_fixture_cursor"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["incremental", "full"],
+            "example": "incremental"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["mode", "organizationId"]
+      },
+      "ConnectorExternalResourceListResponse": {
+        "type": "object",
+        "properties": {
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorExternalResource"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          }
+        },
+        "required": ["resources", "total"]
+      },
+      "ConnectorExternalResource": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "example": 512
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "example": "sha256:fixture"
+          },
+          "connectionId": {
+            "type": "string",
+            "example": "conn_123"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Security Policy.md"
+          },
+          "id": {
+            "type": "string",
+            "example": "connres_123"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true,
+            "example": "text/markdown"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "parentProviderResourceId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "providerId": {
+            "type": "string",
+            "enum": ["mock", "google_drive"],
+            "example": "mock"
+          },
+          "providerModifiedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-01-15T12:00:00.000Z"
+          },
+          "providerResourceId": {
+            "type": "string",
+            "example": "mock_file_security_policy"
+          },
+          "providerVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "rev_001"
+          },
+          "resourceType": {
+            "type": "string",
+            "example": "file"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "deleted", "unavailable"],
+            "example": "active"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "webUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://mock.connectors.local/resources/mock_file_security_policy"
+          }
+        },
+        "required": [
+          "byteSize",
+          "checksumSha256",
+          "connectionId",
+          "createdAt",
+          "displayName",
+          "id",
+          "lastSeenAt",
+          "metadata",
+          "mimeType",
+          "organizationId",
+          "parentProviderResourceId",
+          "providerId",
+          "providerModifiedAt",
+          "providerResourceId",
+          "providerVersion",
+          "resourceType",
+          "status",
+          "updatedAt",
+          "webUrl"
+        ]
+      },
+      "FetchConnectorArtifactResponse": {
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ConnectorExternalArtifact"
+          },
+          "contentBase64": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "contentText": {
+            "type": "string",
+            "nullable": true,
+            "example": "# Security Policy\n\nAll customer data is encrypted."
+          }
+        },
+        "required": ["artifact", "contentBase64", "contentText"]
+      },
+      "ConnectorExternalArtifact": {
+        "type": "object",
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 512
+          },
+          "checksumSha256": {
+            "type": "string",
+            "nullable": true,
+            "example": "sha256:fixture"
+          },
+          "connectionId": {
+            "type": "string",
+            "example": "conn_123"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "text/markdown"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "externalResourceId": {
+            "type": "string",
+            "example": "connres_123"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          },
+          "id": {
+            "type": "string",
+            "example": "connart_123"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["source", "export", "metadata"],
+            "example": "source"
+          },
+          "metadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "example": {
+              "fixtureVersion": "mock-fixture-v1"
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org_123"
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true,
+            "example": "Security Policy.md"
+          },
+          "providerId": {
+            "type": "string",
+            "enum": ["mock", "google_drive"],
+            "example": "mock"
+          },
+          "providerVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "rev_001"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["available", "failed", "deleted"],
+            "example": "available"
+          },
+          "syncJobId": {
+            "type": "string",
+            "nullable": true,
+            "example": "connsync_123"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-05-26T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "byteSize",
+          "checksumSha256",
+          "connectionId",
+          "contentType",
+          "createdAt",
+          "errorCode",
+          "errorMessage",
+          "externalResourceId",
+          "fetchedAt",
+          "id",
+          "kind",
+          "metadata",
+          "organizationId",
+          "originalFilename",
+          "providerId",
+          "providerVersion",
+          "status",
+          "syncJobId",
+          "updatedAt"
+        ]
+      },
+      "FetchConnectorArtifactRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["source", "export", "metadata"],
+            "example": "source"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "syncJobId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "connsync_123"
+          }
+        },
+        "required": ["organizationId"]
       },
       "BillingCheckoutSession": {
         "type": "object",
@@ -9728,6 +10365,748 @@
           },
           "500": {
             "description": "The chat operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/connections": {
+      "post": {
+        "operationId": "createConnectorConnection",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Create a connector connection.",
+        "tags": ["Connectors"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConnectorConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created connector connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connector operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listConnectorConnections",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List connector connections.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 500,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["mock", "google_drive"],
+              "example": "mock"
+            },
+            "required": false,
+            "in": "query",
+            "name": "providerId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "active", "unhealthy", "disabled", "deleted"],
+              "example": "active"
+            },
+            "required": false,
+            "in": "query",
+            "name": "status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connector connections for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorConnectionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/connections/{connectionId}": {
+      "get": {
+        "operationId": "getConnectorConnection",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get a connector connection.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conn_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "connectionId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested connector connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested connector resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/connections/{connectionId}/health-check": {
+      "post": {
+        "operationId": "checkConnectorConnectionHealth",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Check connector connection health.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conn_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "connectionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckConnectorConnectionHealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checked connector connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested connector resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connector operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The connector provider operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/connections/{connectionId}/sync": {
+      "post": {
+        "operationId": "startConnectorSync",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Start a connector sync.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conn_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "connectionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartConnectorSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The completed connector sync job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSyncJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested connector resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connector operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The connector provider operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/resources": {
+      "get": {
+        "operationId": "listConnectorExternalResources",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List connector external resources.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "conn_123"
+            },
+            "required": false,
+            "in": "query",
+            "name": "connectionId"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 500,
+              "example": 100
+            },
+            "required": false,
+            "in": "query",
+            "name": "limit"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "org_123"
+            },
+            "required": true,
+            "in": "query",
+            "name": "organizationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["mock", "google_drive"],
+              "example": "mock"
+            },
+            "required": false,
+            "in": "query",
+            "name": "providerId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["active", "deleted", "unavailable"],
+              "example": "active"
+            },
+            "required": false,
+            "in": "query",
+            "name": "status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connector external resources for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorExternalResourceListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/resources/{externalResourceId}/artifact": {
+      "post": {
+        "operationId": "fetchConnectorArtifact",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Fetch a connector external artifact.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "connres_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "externalResourceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchConnectorArtifactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The fetched connector artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchConnectorArtifactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested connector resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connector operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The connector provider operation failed.",
             "content": {
               "application/json": {
                 "schema": {

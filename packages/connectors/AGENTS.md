@@ -3,7 +3,7 @@
 `packages/connectors` owns shared ingestion primitives for customer-owned
 external systems.
 
-Package status: stage 1 durable connector core.
+Package status: stage 2 mock provider and API/CLI smoke loop.
 
 ## Read First
 
@@ -27,6 +27,9 @@ Implemented now:
 
 - `src/connectors.ts`;
 - `src/audit/`;
+- `src/providers/types.ts`;
+- `src/providers/registry.ts`;
+- `src/providers/mock/`;
 - `src/service/` lifecycle operations;
 - `src/service/transactions/`;
 - `src/repository/` Drizzle/default repository;
@@ -40,16 +43,15 @@ Implemented now:
 Intentionally absent until real behavior exists:
 
 - `src/actions.ts`;
-- `src/providers/`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- API routes and CLI commands;
 - storage/document materialization behavior.
 
-The Stage 1 service records provider work that already happened outside the
-transaction. Provider SDK calls, storage byte operations, document creation, and
-evidence citation work still belong to later stages or composing packages.
+The Stage 2 service runs provider health, sync, and fetch work outside
+connector lifecycle transactions, then records durable state through audited
+service methods. Storage byte operations, document creation, and evidence
+citation work still belong to later stages or composing packages.
 
 ## Do
 

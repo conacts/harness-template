@@ -9,7 +9,7 @@ const importBoundaryTimeoutMs = 15_000
 
 describe("connectors import boundaries", () => {
   it(
-    "keeps root imports free of app, provider, and materialization runtimes",
+    "keeps root imports free of app, live-provider, and materialization runtimes",
     async () => {
       vi.resetModules()
       for (const moduleName of forbiddenRuntimeModules) {
@@ -34,7 +34,7 @@ describe("connectors import boundaries", () => {
     expect(offenders).toEqual([])
   })
 
-  it("keeps providers, storage, documents, and evidence out of stage 1 core", () => {
+  it("keeps provider adapters free of materialization and app runtimes", () => {
     const offenders = collectBoundaryCheckedFiles(connectorsSourceDirectory)
       .filter((file) =>
         collectImportSpecifiers(readFileSync(file, "utf8")).some(isForbiddenCoreImport)

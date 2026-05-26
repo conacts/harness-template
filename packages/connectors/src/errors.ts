@@ -75,6 +75,33 @@ export class ConnectorsRepositoryError extends Schema.TaggedErrorClass<Connector
   }
 }
 
+export class ConnectorsProviderError extends Schema.TaggedErrorClass<ConnectorsProviderError>()(
+  "ConnectorsProviderError",
+  {
+    code: Schema.String,
+    message: Schema.String,
+    operation: Schema.String,
+    providerId: Schema.String,
+    resourceId: Schema.NullOr(Schema.String),
+    retryable: Schema.Boolean,
+  }
+) {
+  constructor(args: {
+    readonly code: string
+    readonly message: string
+    readonly operation: string
+    readonly providerId: string
+    readonly resourceId?: string | null
+    readonly retryable?: boolean
+  }) {
+    super({
+      ...args,
+      resourceId: args.resourceId ?? null,
+      retryable: args.retryable ?? false,
+    })
+  }
+}
+
 export class ConnectorsStateError extends Schema.TaggedErrorClass<ConnectorsStateError>()(
   "ConnectorsStateError",
   {
@@ -99,5 +126,6 @@ export type ConnectorsServiceError =
   | ConnectorsConflictError
   | ConnectorsInputError
   | ConnectorsNotFoundError
+  | ConnectorsProviderError
   | ConnectorsRepositoryError
   | ConnectorsStateError
