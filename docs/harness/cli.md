@@ -41,6 +41,13 @@ pnpm cli documents finalize-uploaded-text-version --api-key org_test_... --docum
 pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm cli documents parse-uploaded-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123
 pnpm cli documents list-chunks --api-key org_test_... --document-version-id docver_123 --organization-id org_123
+pnpm cli evidence create-claim --api-key org_test_... --organization-id org_123 --claim-text "Vendor encrypts customer data at rest."
+pnpm cli evidence list-claims --api-key org_test_... --organization-id org_123
+pnpm cli evidence get-claim --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence get-claim-bundle --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence attach-citation --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --document-id doc_123 --document-version-id docver_123 --document-chunk-id docchunk_123 --relation supports
+pnpm cli evidence list-citations --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence update-support-status --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --support-status supported
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -194,3 +201,23 @@ Upload-backed text lifecycle:
 The pasted-text parse command requires the same `--content-text` used to create
 the version because document versions store checksums and metadata, not raw
 source content.
+
+## Evidence Smoke Commands
+
+`evidence` exposes the claim and citation lifecycle through the same API-first
+CLI boundary.
+
+Commands:
+
+- `evidence create-claim`
+- `evidence list-claims`
+- `evidence get-claim`
+- `evidence get-claim-bundle`
+- `evidence attach-citation`
+- `evidence list-citations`
+- `evidence update-support-status`
+
+Use `--source-resource-type` and `--source-resource-id` together when creating
+claims for a product-owned object. `attach-citation` requires the cited document,
+version, and chunk ids, with `--document-source-span-id` optional when a source
+span is known.

@@ -6,6 +6,13 @@ import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
 
 const repositoryCliCommands = [
+  "evidence attach-citation",
+  "evidence create-claim",
+  "evidence get-claim",
+  "evidence get-claim-bundle",
+  "evidence list-citations",
+  "evidence list-claims",
+  "evidence update-support-status",
   "workspaces create",
   "workspaces delete",
   "workspaces get",
