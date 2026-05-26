@@ -289,6 +289,81 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses document parse options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe(
+            "https://api.example.test/documents/versions/docver_123/parse/text"
+          )
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            contentText: "Plain text source.",
+            maxChunkCharacters: 2000,
+            organizationId: "org_123",
+          })
+
+          return Response.json({
+            chunks: [],
+            parseRun: {
+              chunkCount: 0,
+              completedAt: "2026-05-21T00:00:00.000Z",
+              createdAt: "2026-05-21T00:00:00.000Z",
+              documentId: "doc_123",
+              documentVersionId: "docver_123",
+              errorMessage: null,
+              failedAt: null,
+              id: "docparse_123",
+              organizationId: "org_123",
+              parserType: "plain_text",
+              startedAt: "2026-05-21T00:00:00.000Z",
+              status: "completed",
+              updatedAt: "2026-05-21T00:00:00.000Z",
+            },
+            sourceSpans: [],
+          })
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "documents",
+        "parse-text-version",
+        "--api-key",
+        "test-key",
+        "--document-version-id",
+        "docver_123",
+        "--organization-id",
+        "org_123",
+        "--content-text",
+        "Plain text source.",
+        "--max-chunk-characters",
+        "2000",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "documents parse-text-version",
+      data: {
+        parseRun: {
+          id: "docparse_123",
+        },
+      },
+      ok: true,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {

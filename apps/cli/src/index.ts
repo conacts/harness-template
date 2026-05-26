@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { Command } from "commander"
 
 import { registerApiKeyCommands } from "./program/api-keys.js"
+import { registerDocumentCommands } from "./program/documents.js"
 import { addApiOptions, type BaseCommandOptions, type WritableStream } from "./program/shared.js"
 import { registerSystemCommands } from "./program/system.js"
 import { registerWorkspaceCommands } from "./program/workspaces.js"
@@ -45,6 +46,7 @@ export function createProgram(
 
   registerSystemCommands(context)
   registerWorkspaceCommands(context)
+  registerDocumentCommands(context)
   registerApiKeyCommands(context)
 
   return program
