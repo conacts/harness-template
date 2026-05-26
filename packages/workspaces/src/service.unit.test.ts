@@ -9,6 +9,7 @@ import type { WorkspaceQueuePublisher } from "./queues/index.js"
 import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
 import {
   buildWorkspaceActorContext,
+  buildWorkspaceAccessAuthorization,
   buildWorkspaceRecord,
   buildWorkspaceUserActorContext,
   createInMemoryWorkspaceRepository,
@@ -480,6 +481,62 @@ describe("workspaces service", () => {
         }),
         "WorkspaceNotFoundError"
       )
+    })
+  )
+
+  it.effect("requires workspace action permissions before durable work", () =>
+    Effect.gen(function* () {
+      const organizationOnlyActor = buildWorkspaceActorContext({
+        authorization: buildWorkspaceAccessAuthorization(organizationActor, [
+          { permissions: ["read", "write"], resource: "organization" },
+        ]),
+      })
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.listWorkspacesEffect(organizationOnlyActor, {}),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.getWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationOnlyActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+          values: {
+            name: "Updated Workspace",
+          },
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.deleteWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+        }),
+        "AccessDeniedError"
+      )
+
+      expect(calls.createWorkspace).toHaveLength(0)
+      expect(calls.updateWorkspace).toHaveLength(0)
     })
   )
 })

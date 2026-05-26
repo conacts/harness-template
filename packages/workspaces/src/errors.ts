@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class WorkspaceAuditRecordError extends Schema.TaggedErrorClass<WorkspaceAuditRecordError>()(
   "WorkspaceAuditRecordError",
   {
@@ -124,6 +126,7 @@ export class WorkspaceQueuePublishError extends Schema.TaggedErrorClass<Workspac
 }
 
 export type WorkspaceServiceError =
+  | AccessError
   | WorkspaceAuditRecordError
   | WorkspaceQueuePublishError
   | WorkspaceNotFoundError

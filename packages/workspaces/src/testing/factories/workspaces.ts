@@ -1,4 +1,5 @@
 import type { WorkspaceActorContext } from "../../actors.js"
+import type { WorkspaceAccessAuthorizationInput } from "../../actors.js"
 import type { CreateWorkspaceRecordInput, WorkspaceRecord } from "../../repository.js"
 import { workspaceRecordTimestamp } from "../types.js"
 
@@ -32,13 +33,18 @@ export function buildWorkspaceRecord(overrides: Partial<WorkspaceRecord> = {}): 
 export function buildWorkspaceActorContext(
   overrides: Partial<WorkspaceActorContext> = {}
 ): WorkspaceActorContext {
-  return {
+  const actor: WorkspaceActorContext = {
     actorId: "key_123",
     actorType: "api_key",
     configId: "org_test",
     environment: "test",
     organizationId: "org_123",
     ...overrides,
+  }
+
+  return {
+    ...actor,
+    authorization: overrides.authorization ?? buildWorkspaceAccessAuthorization(actor),
   }
 }
 
@@ -53,4 +59,62 @@ export function buildWorkspaceUserActorContext(
     organizationId: null,
     ...overrides,
   })
+}
+
+export function buildWorkspaceAccessAuthorization(
+  actor: WorkspaceActorContext = {
+    actorId: "key_123",
+    actorType: "api_key",
+    configId: "org_test",
+    environment: "test",
+    organizationId: "org_123",
+  },
+  permissionGrants: WorkspaceAccessAuthorizationInput["permissionGrants"] = [
+    { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
+  ]
+): WorkspaceAccessAuthorizationInput {
+  return {
+    actor: createAccessActor(actor),
+    permissionGrants,
+  }
+}
+
+function createAccessActor(
+  actor: WorkspaceActorContext
+): WorkspaceAccessAuthorizationInput["actor"] {
+  switch (actor.actorType) {
+    case "api_key":
+      return {
+        apiKeyId: actor.actorId,
+        configId: actor.configId,
+        environment: actor.environment,
+        organizationId: actor.organizationId,
+        type: "api_key",
+      }
+    case "user":
+      return {
+        organizationId: actor.organizationId,
+        type: "user",
+        userId: actor.actorId,
+      }
+    case "system":
+      return {
+        organizationId: actor.organizationId,
+        systemId: actor.actorId,
+        type: "system",
+      }
+    case "workflow":
+      return {
+        organizationId: actor.organizationId,
+        type: "workflow",
+        workflowId: actor.actorId,
+      }
+    case "ai":
+    case "connector":
+      return {
+        organizationId: actor.organizationId,
+        systemId: actor.actorId,
+        type: "system",
+      }
+  }
 }

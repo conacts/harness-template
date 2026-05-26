@@ -1,8 +1,10 @@
+import type { AccessPermissionGrant } from "@repo/access"
 import type { AuditService } from "@repo/audit"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import {
   createWorkspacesService,
+  type WorkspaceAccessAuthorizationInput,
   type ListWorkspacesResult,
   type WorkspaceActorContext,
   type WorkspaceQueuePublisher,
@@ -288,10 +290,37 @@ function createWorkspaceActorContext(actor: ApiActorContext): WorkspaceActorCont
   return {
     actorId: actor.apiKeyId,
     actorType: actor.actorType,
+    authorization: createWorkspaceAccessAuthorization(actor),
     configId: actor.configId,
     environment: actor.environment,
     organizationId: actor.organizationId,
   }
+}
+
+function createWorkspaceAccessAuthorization(
+  actor: ApiActorContext
+): WorkspaceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiPermissionSet
+): readonly AccessPermissionGrant[] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function serializeWorkspaceListResponse(result: ListWorkspacesResult): WorkspaceListResponse {
