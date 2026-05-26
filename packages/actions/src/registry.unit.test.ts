@@ -213,6 +213,48 @@ describe("defineActionRegistry", () => {
     })
   )
 
+  it.effect("rejects trusted actor metadata outside workflow and system actors", () =>
+    Effect.gen(function* () {
+      const disallowedActorTypes = ["user", "api_key", "agent"] as const
+
+      for (const actorType of disallowedActorTypes) {
+        const action = defineAction({
+          id: `documents.${actorType}.trusted`,
+          kind: "query",
+          owner: "@repo/documents",
+          surfaces: ["api"],
+          trustedActorTypes: [actorType as never],
+        })
+        const error = yield* Effect.flip(defineActionRegistry({ actions: [action] }))
+
+        assert.instanceOf(error, ActionDefinitionError)
+        assert.strictEqual(error.actionId, `documents.${actorType}.trusted`)
+        assert.strictEqual(error.reason, `Trusted actor type ${actorType} is invalid.`)
+      }
+    })
+  )
+
+  it.effect("rejects duplicate trusted actor metadata", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "workflows.resume",
+        kind: "workflow",
+        owner: "@repo/workflows",
+        surfaces: ["workflow"],
+        trustedActorTypes: ["workflow", "workflow"],
+        visibility: "internal",
+      })
+      const error = yield* Effect.flip(defineActionRegistry({ actions: [action] }))
+
+      assert.instanceOf(error, ActionDefinitionError)
+      assert.strictEqual(error.actionId, "workflows.resume")
+      assert.strictEqual(
+        error.reason,
+        "Trusted actor types must be unique. Duplicate value: workflow."
+      )
+    })
+  )
+
   it.effect("rejects invalid audit and journey metadata", () =>
     Effect.gen(function* () {
       const invalidAuditAction = defineAction({

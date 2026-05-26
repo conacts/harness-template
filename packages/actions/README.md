@@ -60,6 +60,7 @@ The core vocabulary is available from `@repo/actions`:
 - `ActionAuditExpectation`
 - `ActionJourneyRequirement`
 - `ActionToolLink`
+- `ActionTrustedActorType`
 
 The registry and checker also expose optional coverage-catalog contracts for
 structured surface references. The catalog layer is intentionally opt-in while
@@ -118,6 +119,9 @@ Current validation rules:
 - actions with the `tool` surface must declare both a tool id and AI SDK-safe
   tool name, either through a structured tool surface or a matching `tool`
   reference.
+- trusted actor metadata is limited to `workflow` and `system` for capabilities
+  intentionally allowed through first-party workflow or system actors. Users,
+  API keys, and agents must use normal permission checks instead.
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.

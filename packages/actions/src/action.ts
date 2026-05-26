@@ -7,6 +7,7 @@ import type {
   ActionPermissionRequirement,
   ActionSurfaceReference,
   ActionToolLink,
+  ActionTrustedActorType,
   ActionVisibility,
 } from "./vocabulary.js"
 
@@ -21,6 +22,7 @@ export type ActionDefinition = {
   readonly requiredPermissions: readonly ActionPermissionRequirement[]
   readonly surfaces: readonly ActionSurfaceReference[]
   readonly tool?: ActionToolLink
+  readonly trustedActorTypes: readonly ActionTrustedActorType[]
   readonly visibility: ActionVisibility
 }
 
@@ -35,6 +37,7 @@ export type DefineActionInput = {
   readonly requiredPermissions?: readonly ActionPermissionRequirement[]
   readonly surfaces?: readonly ActionSurfaceReference[]
   readonly tool?: ActionToolLink
+  readonly trustedActorTypes?: readonly ActionTrustedActorType[]
   readonly visibility?: ActionVisibility
 }
 
@@ -47,6 +50,7 @@ export function defineAction(input: DefineActionInput): ActionDefinition {
     owner: input.owner,
     requiredPermissions: input.requiredPermissions ?? [],
     surfaces: input.surfaces ?? [],
+    trustedActorTypes: input.trustedActorTypes ?? [],
     visibility: input.visibility ?? "public",
   }
 

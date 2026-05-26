@@ -7,6 +7,7 @@ import {
   actionJourneyModes,
   actionKinds,
   actionSurfaces,
+  actionTrustedActorTypes,
   actionVisibilities,
   type ActionSurface,
   type ActionSurfaceReference,
@@ -38,6 +39,8 @@ const actionJourneyModeSet = new Set<string>(actionJourneyModes)
 const actionKindSet = new Set<string>(actionKinds)
 
 const actionSurfaceSet = new Set<string>(actionSurfaces)
+
+const actionTrustedActorTypeSet = new Set<string>(actionTrustedActorTypes)
 
 const actionVisibilitySet = new Set<string>(actionVisibilities)
 
@@ -163,6 +166,7 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
   })
 
   yield* validateToolLinkEffect(action)
+  yield* validateTrustedActorTypesEffect(action)
 
   for (const requirement of action.requiredPermissions) {
     yield* validatePermissionRequirementEffect(action.id, requirement)
@@ -285,6 +289,27 @@ const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(fu
     )
   }
 })
+
+const validateTrustedActorTypesEffect = Effect.fn("actions.registry.validateTrustedActorTypes")(
+  function* (action: ActionDefinition) {
+    yield* validateUniqueValuesEffect({
+      actionId: action.id,
+      label: "Trusted actor types",
+      values: action.trustedActorTypes,
+    })
+
+    for (const actorType of action.trustedActorTypes) {
+      if (!actionTrustedActorTypeSet.has(actorType)) {
+        return yield* Effect.fail(
+          new ActionDefinitionError({
+            actionId: action.id,
+            reason: `Trusted actor type ${actorType} is invalid.`,
+          })
+        )
+      }
+    }
+  }
+)
 
 const validateActionSurfaceEffect = Effect.fn("actions.registry.validateActionSurface")(function* (
   actionId: string,
