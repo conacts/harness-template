@@ -166,6 +166,17 @@ const runEvidenceClaimBundleGetEffect = Effect.fn("cli.commands.evidence.getClai
 
 const runEvidenceCitationAttachEffect = Effect.fn("cli.commands.evidence.attachCitation")(
   function* (options: EvidenceCitationAttachOptions) {
+    const quote = validateEvidenceCitationQuote(options)
+
+    if (!quote.ok) {
+      return failure<EvidenceCitationResponse>({
+        command: "evidence attach-citation",
+        error: {
+          message: quote.error,
+        },
+      })
+    }
+
     return yield* runApiCommandEffect<EvidenceCitationResponse>(
       "evidence attach-citation",
       buildEvidenceCitationsPath(options.evidenceClaimId),
@@ -363,6 +374,26 @@ function validateEvidenceSourceResourceFilter(options: EvidenceClaimListOptions)
   if (options.sourceResourceId === undefined || options.sourceResourceType === undefined) {
     return {
       error: "Pass both --source-resource-type and --source-resource-id, or omit both.",
+      ok: false,
+    }
+  }
+
+  return {
+    ok: true,
+  }
+}
+
+function validateEvidenceCitationQuote(options: EvidenceCitationAttachOptions):
+  | {
+      ok: true
+    }
+  | {
+      error: string
+      ok: false
+    } {
+  if (options.quoteText !== undefined && options.quoteText !== null && options.quoteHash == null) {
+    return {
+      error: "Pass --quote-hash when --quote-text is provided.",
       ok: false,
     }
   }

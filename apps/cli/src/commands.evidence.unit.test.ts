@@ -436,6 +436,29 @@ describe("evidence CLI command handlers", () => {
       },
       ok: false,
     })
+
+    await expect(
+      runEvidenceCitationAttach({
+        apiKey: "test-key",
+        env,
+        evidenceClaimId: "eclaim_123",
+        fetch,
+        organizationId: "org_123",
+        quoteText: "Customer data is encrypted at rest.",
+        relation: "supports",
+        source: {
+          documentChunkId: "docchunk_123",
+          documentId: "doc_123",
+          documentSourceSpanId: null,
+          documentVersionId: "docver_123",
+        },
+      })
+    ).resolves.toMatchObject({
+      error: {
+        message: "Pass --quote-hash when --quote-text is provided.",
+      },
+      ok: false,
+    })
   })
 
   it("preserves evidence lifecycle conflict responses", async () => {

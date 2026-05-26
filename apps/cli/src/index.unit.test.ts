@@ -380,6 +380,7 @@ describe("CLI entrypoint", () => {
           expect(init?.method).toBe("POST")
           expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
             organizationId: "org_123",
+            quoteHash: "sha256:quote",
             quoteText: "Customer data is encrypted at rest.",
             relation: "supports",
             source: {
@@ -439,6 +440,8 @@ describe("CLI entrypoint", () => {
         "supports",
         "--quote-text",
         "Customer data is encrypted at rest.",
+        "--quote-hash",
+        "sha256:quote",
       ],
       {
         from: "user",
