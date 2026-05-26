@@ -15,10 +15,12 @@ import {
 import { ChatInputError, ChatInvalidStateError, ChatNotFoundError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
 import type { ChatOrganizationContext } from "./types.js"
+import type { ChatAccessAuthorizationInput } from "../access.js"
 
 export type NormalizedChatContext = {
   readonly actor: ChatActor
   readonly auditContext: ChatOrganizationContext["context"]
+  readonly authorization: ChatAccessAuthorizationInput
   readonly organizationId: string
   readonly workspaceId: string | null
 }
@@ -351,6 +353,7 @@ export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")
       )
     ),
     auditContext: context.context,
+    authorization: context.authorization,
     organizationId: yield* normalizeRequiredTextEffect("organizationId", context.organizationId),
     workspaceId: yield* normalizeOptionalTextEffect("workspaceId", context.workspaceId),
   } satisfies NormalizedChatContext

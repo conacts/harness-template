@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class ChatConfigurationError extends Schema.TaggedErrorClass<ChatConfigurationError>()(
   "ChatConfigurationError",
   {
@@ -110,6 +112,7 @@ export class ChatRepositoryError extends Schema.TaggedErrorClass<ChatRepositoryE
 }
 
 export type ChatServiceError =
+  | AccessError
   | ChatAuditRecordError
   | ChatConfigurationError
   | ChatInputError

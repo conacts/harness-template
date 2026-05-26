@@ -6,6 +6,8 @@ import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 
 import { chatAuditActions } from "./audit/index.js"
 import { ChatAuditRecordError, ChatInputError, ChatNotFoundError } from "./errors.js"
+import type { ChatAccessAuthorizationInput } from "./access.js"
+import type { ChatActor } from "./chat.js"
 import { createChatService, type ChatOrganizationContext } from "./service/index.js"
 import { chatTestDate, createMemoryChatRepository } from "./testing/index.js"
 
@@ -209,6 +211,124 @@ describe("createChatService", () => {
     })
   )
 
+  it.effect("requires chat action permissions before durable work", () =>
+    Effect.gen(function* () {
+      const organizationOnlyContext = createTestContext({
+        authorization: {
+          actor: {
+            organizationId: "org_1",
+            type: "user",
+            userId: "user_1",
+          },
+          permissionGrants: [{ permissions: ["read", "write"], resource: "organization" }],
+        },
+      })
+      const { repository, service } = createTestChatService()
+
+      yield* expectChatError(
+        service.listChatsEffect(organizationOnlyContext, {}),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.getChatEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.getChatTranscriptEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.createChatEffect(organizationOnlyContext, {
+          ownerUserId: "user_1",
+          title: "Evidence review",
+          visibility: "organization",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.archiveChatEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.addChatParticipantEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          participantType: "user",
+          userId: "user_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.postChatMessageEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          parts: [{ text: "Denied before write.", type: "text" }],
+          role: "user",
+          source: "human",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.attachChatMessageResourceEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          chatMessageId: "chatmsg_test_1",
+          resourceId: "doc_1",
+          resourceType: "document",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.recordChatMessageCitationEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          chatMessageId: "chatmsg_test_1",
+          resourceId: "doc_1",
+          resourceType: "document",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.startChatStreamEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.completeChatStreamEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          responseMessageId: "chatmsg_test_1",
+          streamId: "chatstream_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.failChatStreamEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          errorMessage: "Denied before write.",
+          streamId: "chatstream_test_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectChatError(
+        service.cancelChatStreamEffect(organizationOnlyContext, {
+          chatId: "chat_test_1",
+          streamId: "chatstream_test_1",
+        }),
+        "AccessDeniedError"
+      )
+
+      assert.deepStrictEqual(repository.listChats(), [])
+      assert.deepStrictEqual(repository.listAttachments(), [])
+      assert.deepStrictEqual(repository.listCitations(), [])
+      assert.deepStrictEqual(repository.listMessages(), [])
+      assert.deepStrictEqual(repository.listParticipants(), [])
+      assert.deepStrictEqual(repository.listStreams(), [])
+    })
+  )
+
   it.effect("fails loudly when audit recording fails", () =>
     Effect.gen(function* () {
       const repository = createMemoryChatRepository()
@@ -261,16 +381,53 @@ function createTestChatService() {
   }
 }
 
+function expectChatError<T>(
+  effect: Effect.Effect<T, { readonly _tag: string }>,
+  tag: string
+): Effect.Effect<void, T> {
+  return Effect.gen(function* () {
+    const error = yield* Effect.flip(effect)
+
+    assert.strictEqual(error._tag, tag)
+  })
+}
+
 function createTestContext(
   overrides: Partial<ChatOrganizationContext> = {}
 ): ChatOrganizationContext {
+  const organizationId = overrides.organizationId ?? "org_1"
+  const actor = overrides.actor ?? {
+    id: "user_1",
+    type: "user",
+  }
+
+  return {
+    actor,
+    authorization: createTestAuthorization(actor, organizationId),
+    organizationId,
+    ...overrides,
+  }
+}
+
+function createTestAuthorization(
+  actor: ChatActor,
+  organizationId: string
+): ChatAccessAuthorizationInput {
   return {
     actor: {
-      id: "user_1",
+      organizationId,
       type: "user",
+      userId: actor.id ?? "user_1",
     },
-    organizationId: "org_1",
-    ...overrides,
+    permissionGrants: [
+      { permissions: ["create", "read", "update"], resource: "chat" },
+      { permissions: ["create"], resource: "chat_message" },
+      { permissions: ["read"], resource: "chat_message" },
+      { permissions: ["create"], resource: "chat_message_attachment" },
+      { permissions: ["create"], resource: "chat_message_citation" },
+      { permissions: ["create"], resource: "chat_participant" },
+      { permissions: ["create", "update"], resource: "chat_stream" },
+    ],
   }
 }
 

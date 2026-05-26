@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { requireChatActionAccessEffect } from "../access.js"
 import { recordChatStreamAuditEffect } from "../audit/index.js"
 import {
   ensureChatActiveEffect,
@@ -38,6 +39,11 @@ export function createStreamOperations(
     input: StartChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.stream.start",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const startedAt = dependencies.now()
     const agentRunId = yield* normalizeOptionalTextEffect("agentRunId", input.agentRunId)
     const aiGenerationId = yield* normalizeOptionalTextEffect(
@@ -92,6 +98,11 @@ export function createStreamOperations(
     input: CompleteChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.stream.complete",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const completedAt = dependencies.now()
 
@@ -155,6 +166,11 @@ export function createStreamOperations(
     input: FailChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.stream.fail",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const errorCode = yield* normalizeOptionalTextEffect("errorCode", input.errorCode)
     const errorMessage = yield* normalizeRequiredTextEffect("errorMessage", input.errorMessage)
@@ -206,6 +222,11 @@ export function createStreamOperations(
     input: CancelChatStreamInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.stream.cancel",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const canceledAt = dependencies.now()
 

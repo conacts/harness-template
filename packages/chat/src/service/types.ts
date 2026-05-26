@@ -2,6 +2,7 @@ import type { AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
 import type { ChatAuditContext } from "../audit/index.js"
+import type { ChatAccessAuthorizationInput } from "../access.js"
 import type {
   ChatActor,
   ChatMessageAttachmentRecord,
@@ -28,6 +29,7 @@ export type ChatHealth = {
 
 export type ChatOrganizationContext = ChatAuditContext & {
   readonly actor: ChatActor
+  readonly authorization: ChatAccessAuthorizationInput
   readonly organizationId: string
   readonly workspaceId?: string | null
 }

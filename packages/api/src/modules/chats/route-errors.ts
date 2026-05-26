@@ -12,6 +12,12 @@ export function runChatsRouteEffect<T>(effect: ChatsApiServiceEffect<T>): Promis
 
 export function toChatsApiError(error: ChatsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "CHAT_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "CHAT_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "CHAT_ACCESS_READER_FAILED", error.message)
     case "ChatAuditRecordError":
       return new ApiError(500, "CHAT_AUDIT_FAILED", error.message)
     case "ChatConfigurationError":

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { requireChatActionAccessEffect } from "../access.js"
 import { recordMessagePostedAuditEffect } from "../audit/index.js"
 import {
   ensureChatActiveEffect,
@@ -25,6 +26,11 @@ export function createMessageOperations(
     input: PostChatMessageInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.message.post",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     yield* validateMessageRoleSourceEffect({
       role: input.role,
       source: input.source,

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { requireChatActionAccessEffect } from "../access.js"
 import { recordParticipantAddedAuditEffect } from "../audit/index.js"
 import {
   ensureChatActiveEffect,
@@ -22,6 +23,11 @@ export function createParticipantOperations(
     input: AddChatParticipantInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.participant.add",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const joinedAt = dependencies.now()
     const agentProfileId = yield* normalizeOptionalTextEffect(
       "agentProfileId",

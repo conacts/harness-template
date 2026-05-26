@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { requireChatActionAccessEffect } from "../access.js"
 import { recordChatArchivedAuditEffect, recordChatCreatedAuditEffect } from "../audit/index.js"
 import { ChatNotFoundError } from "../errors.js"
 import {
@@ -40,6 +41,11 @@ export function createChatOperations(
     input: CreateChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.create",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const forkedFromChatId = yield* normalizeOptionalTextEffect(
       "forkedFromChatId",
       input.forkedFromChatId
@@ -107,6 +113,11 @@ export function createChatOperations(
     input: ListChatChatsInput = {}
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.list",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const limit = yield* normalizeLimitEffect(input.limit)
 
@@ -130,6 +141,11 @@ export function createChatOperations(
     input: GetChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.get",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const chat = yield* getChatRecordEffect(repository, {
       chatId: input.chatId,
@@ -144,6 +160,11 @@ export function createChatOperations(
     input: GetChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.messages.list",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const chatId = yield* normalizeRequiredTextEffect("chatId", input.chatId)
     const transcript = yield* repository.getChatTranscriptEffect({
@@ -170,6 +191,11 @@ export function createChatOperations(
     input: ArchiveChatChatInput
   ) {
     const normalizedContext = yield* normalizeContextEffect(context)
+    yield* requireChatActionAccessEffect({
+      actionId: "chats.archive",
+      authorization: normalizedContext.authorization,
+      organizationId: normalizedContext.organizationId,
+    })
     const archivedAt = dependencies.now()
 
     const archived = yield* dependencies.runLifecycleTransactionEffect(
