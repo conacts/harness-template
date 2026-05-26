@@ -1,18 +1,30 @@
-import { buildConnectorsRecord } from "../factories/connectors.js"
-import type { ConnectorsTestRecord } from "../types.js"
+import type { ConnectorConnectionRecord } from "../../repository.js"
+import { buildConnectorConnectionRecord } from "../factories/connectors.js"
 
-export type ConnectorsBuilder = {
-  readonly id: (value: string) => ConnectorsBuilder
-  readonly name: (value: string) => ConnectorsBuilder
-  readonly build: () => ConnectorsTestRecord
+export type ConnectorConnectionBuilder = {
+  readonly build: () => ConnectorConnectionRecord
+  readonly displayName: (value: string) => ConnectorConnectionBuilder
+  readonly id: (value: string) => ConnectorConnectionBuilder
+  readonly organizationId: (value: string) => ConnectorConnectionBuilder
 }
 
-export function connectorsBuilder(
-  overrides: Partial<ConnectorsTestRecord> = {}
-): ConnectorsBuilder {
-  let values = buildConnectorsRecord(overrides)
+export function connectorConnectionBuilder(
+  overrides: Partial<ConnectorConnectionRecord> = {}
+): ConnectorConnectionBuilder {
+  let values = buildConnectorConnectionRecord(overrides)
 
-  const builder: ConnectorsBuilder = {
+  const builder: ConnectorConnectionBuilder = {
+    build() {
+      return { ...values }
+    },
+    displayName(value) {
+      values = {
+        ...values,
+        displayName: value,
+      }
+
+      return builder
+    },
     id(value) {
       values = {
         ...values,
@@ -21,16 +33,13 @@ export function connectorsBuilder(
 
       return builder
     },
-    name(value) {
+    organizationId(value) {
       values = {
         ...values,
-        name: value,
+        organizationId: value,
       }
 
       return builder
-    },
-    build() {
-      return { ...values }
     },
   }
 

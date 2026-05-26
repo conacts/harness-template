@@ -10,13 +10,12 @@ pnpm gen package --args name=connectors,kind=durable-primitive
 
 ## Package Status
 
-`durable-primitive` (stage 0 scaffold)
+`durable-primitive` (stage 1 durable connector core)
 
-This package currently defines the connector boundary and a compiling starter
-shape. The generated service/repository lifecycle is temporary scaffolding, not
-the final connector model. Replace it with the real connection, sync,
-external-resource, artifact-fetch, and materialization lifecycle before adding
-product consumers.
+This package currently owns the durable connector connection, sync job, sync
+cursor, external resource, fetched artifact, repository, service, audit, and DB
+schema lifecycle. Provider adapters, API/CLI surfaces, storage materialization,
+and document creation remain staged work.
 
 Read `docs/harness/connectors.md` before changing connector behavior.
 
@@ -40,20 +39,30 @@ provider byte semantics, HTTP routes, CLI commands, or app process wiring.
 
 ## Folder Contract
 
-Generated now:
+Implemented now:
 
 ```txt
 packages/connectors/src/
+  audit/
+  connectors.ts
   errors.ts
   index.ts
   repository/
+    default.ts
+    drizzle.ts
     index.ts
-    memory.ts
     types.ts
   service/
+    artifacts.ts
+    connections.ts
+    dependencies.ts
     factory.ts
+    ids.ts
     index.ts
+    sync-jobs.ts
+    transactions/
     types.ts
+    validation.ts
   testing/
     builders/
       index.ts
@@ -62,20 +71,19 @@ packages/connectors/src/
       index.ts
       connectors.ts
     index.ts
+    repository.ts
     types.ts
 ```
 
 Intentionally absent:
 
-- `src/connectors.ts`;
 - `src/actions.ts`;
-- `src/audit/`;
 - `src/providers/`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- `src/service/transactions/`;
-- DB schema, migrations, and Drizzle repository.
+- API routes and CLI commands;
+- storage/document materialization behavior.
 
 Add each absent folder only in the same change that adds real behavior, tests,
 and docs for that capability. Do not add empty capability folders.
@@ -107,7 +115,7 @@ materialization boundary.
 
 ## First Durable Slice
 
-The first real slice should replace the generated starter record with:
+The first real slice has replaced the generated starter record with:
 
 - `connector_connection`;
 - `connector_sync_job`;
@@ -115,14 +123,17 @@ The first real slice should replace the generated starter record with:
 - `connector_external_resource`;
 - `connector_external_artifact`.
 
-Expected service methods:
+Implemented service methods:
 
 - create/get/list connection;
-- check connection health;
+- record connection health;
 - start/complete/fail sync job;
 - list external resources;
-- fetch external artifact;
-- materialize fetched artifact into storage and documents.
+- record fetched external artifact.
+
+Materializing fetched artifacts into storage and connector-backed documents is
+deferred to Stage 3 so provider fetches and storage bytes do not get hidden
+inside the Stage 1 lifecycle transactions.
 
 Use the mock provider before Google Drive so tests and API smoke flows are
 deterministic.
@@ -150,14 +161,14 @@ authoritative connector state transition.
 
 | State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
 | --- | --- | --- | --- | --- | --- |
-| Create connection | TODO | transactional | connection row, audit event | credential resolution | TODO |
-| Record health check | TODO | fail-loud/non-atomic or transactional | connection health state, audit event | provider health call | TODO |
-| Start sync job | TODO | transactional | sync job running row, audit event | none | TODO |
-| Complete sync job | TODO | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | TODO |
-| Fail sync job | TODO | transactional | sync job failure state, audit event | provider list/fetch calls | TODO |
-| Fetch artifact | TODO | transactional after provider fetch | artifact row, audit event | provider fetch/export call | TODO |
-| Materialize artifact | TODO | split transaction | connector materialization state, audit event | storage upload, document version creation | TODO |
-| List resources | TODO | read-only | none | none | TODO |
+| Create connection | `createConnectionEffect` | transactional | connection row, audit event | credential resolution | `service.unit.test.ts`, `service.int.test.ts` |
+| Record health check | `recordConnectionHealthCheckEffect` | transactional | connection health state, audit event | provider health call | `service.unit.test.ts` |
+| Start sync job | `startSyncJobEffect` | transactional | sync job running row, audit event | none | `service.unit.test.ts` |
+| Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service.unit.test.ts`, `service.int.test.ts` |
+| Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service.unit.test.ts` |
+| Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service.unit.test.ts` |
+| Materialize artifact | deferred | split transaction | connector materialization state, audit event | storage upload, document version creation | Stage 3 |
+| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service.unit.test.ts`, `repository.int.test.ts` |
 
 Mode values: `transactional`, `fail-loud/non-atomic`,
 `external-work-only`, or `read-only`.

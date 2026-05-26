@@ -1,7 +1,28 @@
-export { createMemoryConnectorsRepository } from "./memory.js"
+export { createDefaultConnectorsRepositoryEffect } from "./default.js"
+export { createDrizzleConnectorsRepository } from "./drizzle.js"
 export type {
-  CreateConnectorsRecordInput,
-  ListConnectorsRecordsInput,
-  ConnectorsRecord,
+  ConnectorConnectionRecord,
+  ConnectorConnectionWriteError,
+  ConnectorsDatabase,
   ConnectorsRepository,
+  ConnectorExternalArtifactRecord,
+  ConnectorExternalResourceRecord,
+  ConnectorSyncCursorRecord,
+  ConnectorSyncJobRecord,
+  CreateConnectorConnectionRecordInput,
+  CreateConnectorExternalArtifactRecordInput,
+  CreateConnectorSyncJobRecordInput,
+  GetConnectorConnectionRecordInput,
+  GetConnectorExternalArtifactRecordInput,
+  GetConnectorExternalResourceRecordInput,
+  GetConnectorSyncCursorRecordInput,
+  GetConnectorSyncJobRecordInput,
+  ListConnectorConnectionRecordsInput,
+  ListConnectorExternalArtifactRecordsInput,
+  ListConnectorExternalResourceRecordsInput,
+  UpdateConnectorConnectionHealthRecordInput,
+  UpdateConnectorSyncJobCompletedRecordInput,
+  UpdateConnectorSyncJobFailedRecordInput,
+  UpsertConnectorExternalResourceRecordInput,
+  UpsertConnectorSyncCursorRecordInput,
 } from "./types.js"

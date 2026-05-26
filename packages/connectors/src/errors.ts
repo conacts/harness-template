@@ -1,5 +1,36 @@
 import { Schema } from "effect"
 
+export class ConnectorsAuditRecordError extends Schema.TaggedErrorClass<ConnectorsAuditRecordError>()(
+  "ConnectorsAuditRecordError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Connector audit record failed.",
+    })
+  }
+}
+
+export class ConnectorsConflictError extends Schema.TaggedErrorClass<ConnectorsConflictError>()(
+  "ConnectorsConflictError",
+  {
+    conflictType: Schema.String,
+    message: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly conflictType: string; readonly resourceType: string }) {
+    super({
+      ...args,
+      message: `Connector ${args.resourceType} already exists for ${args.conflictType}.`,
+    })
+  }
+}
+
 export class ConnectorsInputError extends Schema.TaggedErrorClass<ConnectorsInputError>()(
   "ConnectorsInputError",
   {
@@ -9,6 +40,22 @@ export class ConnectorsInputError extends Schema.TaggedErrorClass<ConnectorsInpu
 ) {
   constructor(args: { readonly field: string; readonly message: string }) {
     super(args)
+  }
+}
+
+export class ConnectorsNotFoundError extends Schema.TaggedErrorClass<ConnectorsNotFoundError>()(
+  "ConnectorsNotFoundError",
+  {
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly resourceId: string; readonly resourceType: string }) {
+    super({
+      ...args,
+      message: `Connector ${args.resourceType} ${args.resourceId} was not found.`,
+    })
   }
 }
 
@@ -28,4 +75,29 @@ export class ConnectorsRepositoryError extends Schema.TaggedErrorClass<Connector
   }
 }
 
-export type ConnectorsServiceError = ConnectorsInputError | ConnectorsRepositoryError
+export class ConnectorsStateError extends Schema.TaggedErrorClass<ConnectorsStateError>()(
+  "ConnectorsStateError",
+  {
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+    state: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly message: string
+    readonly resourceId: string
+    readonly resourceType: string
+    readonly state: string
+  }) {
+    super(args)
+  }
+}
+
+export type ConnectorsServiceError =
+  | ConnectorsAuditRecordError
+  | ConnectorsConflictError
+  | ConnectorsInputError
+  | ConnectorsNotFoundError
+  | ConnectorsRepositoryError
+  | ConnectorsStateError

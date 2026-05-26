@@ -13,25 +13,34 @@ package rather than encode product semantics inside it.
 
 ## Current Status
 
-The current implementation is stage 0: package boundary and contract only.
+The current implementation is stage 1: durable connector lifecycle core.
 
-Generated now:
+Implemented now:
 
 - `packages/connectors` workspace registration;
 - package README and local `AGENTS.md`;
-- generated durable-primitive service, repository, and testing starter rails.
+- connector vocabulary constants;
+- connector database schema and migration for connections, sync jobs, cursors,
+  external resources, and fetched artifacts;
+- Drizzle and memory repositories;
+- Effect service methods for connection lifecycle, health recording, sync
+  start/complete/fail, external-resource listing, and fetched-artifact
+  recording;
+- required connector audit actions and recorders;
+- transaction runner coverage for audited lifecycle writes;
+- unit tests, vocabulary drift tests, import-boundary tests, and DB-backed
+  integration test coverage.
 
 Intentionally absent until later stages:
 
-- connector database schema and migrations;
-- connector audit actions and recorders;
 - provider definitions under `src/providers/`;
 - API routes, CLI commands, and action manifest entries;
 - storage or document materialization behavior;
 - Google Drive OAuth or SDK code.
 
-The generated starter record lifecycle is only a compiling scaffold. Replace it
-with the real connector lifecycle before adding product consumers.
+Stage 1 records provider discovery/fetch results after provider work has
+already happened outside transactions. It does not call provider SDKs or mutate
+storage, documents, evidence, queues, workflows, API routes, or CLI commands.
 
 ## Boundary
 
@@ -179,16 +188,19 @@ The first durable connector model should include these concepts:
 - `connector_external_resource`;
 - `connector_external_artifact`.
 
-Expected service methods for the first real slice:
+Implemented service methods for the first real slice:
 
 - create connection;
 - get/list connection;
-- check connection health;
+- record connection health;
 - start sync job;
 - complete/fail sync job;
 - list external resources;
-- fetch external artifact;
-- materialize fetched artifact into storage and documents.
+- record fetched external artifact.
+
+Materialization into storage and documents remains a separate staged boundary so
+provider bytes and document creation do not run inside connector lifecycle
+transactions.
 
 Read methods do not need audit. Product-visible mutations and lifecycle
 transitions should emit package-local connector audit actions once persistence

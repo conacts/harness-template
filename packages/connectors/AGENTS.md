@@ -3,7 +3,7 @@
 `packages/connectors` owns shared ingestion primitives for customer-owned
 external systems.
 
-Package status: stage 0 durable-primitive scaffold.
+Package status: stage 1 durable connector core.
 
 ## Read First
 
@@ -23,29 +23,33 @@ Package status: stage 0 durable-primitive scaffold.
 
 ## Current Shape
 
-Generated now:
+Implemented now:
 
-- `src/service/` starter;
-- `src/repository/` starter;
+- `src/connectors.ts`;
+- `src/audit/`;
+- `src/service/` lifecycle operations;
+- `src/service/transactions/`;
+- `src/repository/` Drizzle/default repository;
 - `src/testing/builders/`;
 - `src/testing/factories/`;
+- `src/testing/repository.ts`;
 - `src/testing/types.ts`;
-- `src/testing/index.ts`.
+- `src/testing/index.ts`;
+- DB schema, migration, and repository integration tests.
 
 Intentionally absent until real behavior exists:
 
-- `src/connectors.ts`;
 - `src/actions.ts`;
-- `src/audit/`;
 - `src/providers/`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- `src/service/transactions/`;
-- DB schema, migrations, and Drizzle repository.
+- API routes and CLI commands;
+- storage/document materialization behavior.
 
-The generated starter record lifecycle is only a compiling scaffold. Replace it
-with the real connector lifecycle before adding product consumers.
+The Stage 1 service records provider work that already happened outside the
+transaction. Provider SDK calls, storage byte operations, document creation, and
+evidence citation work still belong to later stages or composing packages.
 
 ## Do
 

@@ -1,29 +1,213 @@
+import type { AuditActor, AuditContext, AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
+import type {
+  ConnectorConnectionHealthStatus,
+  ConnectorConnectionStatus,
+  ConnectorCredentialRefType,
+  ConnectorExternalArtifactKind,
+  ConnectorExternalArtifactStatus,
+  ConnectorExternalResourceStatus,
+  ConnectorJsonObject,
+  ConnectorProviderId,
+  ConnectorSyncMode,
+} from "../connectors.js"
 import type { ConnectorsServiceError } from "../errors.js"
-import type { ConnectorsRecord, ConnectorsRepository } from "../repository/index.js"
+import type {
+  ConnectorConnectionRecord,
+  ConnectorExternalArtifactRecord,
+  ConnectorExternalResourceRecord,
+  ConnectorSyncJobRecord,
+  ConnectorsRepository,
+} from "../repository/index.js"
 
 export type ConnectorsHealth = {
   readonly ok: true
   readonly packageName: string
 }
 
-export type CreateConnectorsRecordServiceInput = {
-  readonly name: string
+export type ConnectorCredentialRefInput = {
+  readonly id: string
+  readonly type: ConnectorCredentialRefType
+}
+
+export type ConnectorAuditInput = {
+  readonly actor?: AuditActor
+  readonly context?: AuditContext
+}
+
+export type CreateConnectorConnectionInput = ConnectorAuditInput & {
+  readonly createdByUserId?: string | null
+  readonly credentialRef: ConnectorCredentialRefInput
+  readonly displayName: string
+  readonly externalAccountId?: string | null
+  readonly metadata?: ConnectorJsonObject | null
+  readonly organizationId: string
+  readonly providerId: ConnectorProviderId
+  readonly status?: ConnectorConnectionStatus
+}
+
+export type GetConnectorConnectionInput = {
+  readonly connectionId: string
+  readonly organizationId: string
+}
+
+export type ListConnectorConnectionsInput = {
+  readonly limit?: number
+  readonly organizationId: string
+  readonly providerId?: ConnectorProviderId
+  readonly status?: ConnectorConnectionStatus
+}
+
+export type RecordConnectorConnectionHealthCheckInput = ConnectorAuditInput & {
+  readonly connectionId: string
+  readonly healthMessage?: string | null
+  readonly healthStatus: ConnectorConnectionHealthStatus
+  readonly organizationId: string
+}
+
+export type StartConnectorSyncJobInput = ConnectorAuditInput & {
+  readonly connectionId: string
+  readonly cursorKey?: string | null
+  readonly metadata?: ConnectorJsonObject | null
+  readonly mode: ConnectorSyncMode
+  readonly organizationId: string
+}
+
+export type CompleteConnectorSyncJobInput = ConnectorAuditInput & {
+  readonly artifactCount?: number
+  readonly cursor?: {
+    readonly key: string
+    readonly value: ConnectorJsonObject | null
+  } | null
+  readonly metadata?: ConnectorJsonObject | null
+  readonly organizationId: string
+  readonly resources?: readonly SyncConnectorExternalResourceInput[]
+  readonly syncJobId: string
+}
+
+export type FailConnectorSyncJobInput = ConnectorAuditInput & {
+  readonly errorCode?: string | null
+  readonly errorMessage: string
+  readonly metadata?: ConnectorJsonObject | null
+  readonly organizationId: string
+  readonly syncJobId: string
+}
+
+export type GetConnectorSyncJobInput = {
+  readonly organizationId: string
+  readonly syncJobId: string
+}
+
+export type SyncConnectorExternalResourceInput = {
+  readonly byteSize?: number | null
+  readonly checksumSha256?: string | null
+  readonly displayName: string
+  readonly metadata?: ConnectorJsonObject | null
+  readonly mimeType?: string | null
+  readonly parentProviderResourceId?: string | null
+  readonly providerModifiedAt?: Date | null
+  readonly providerResourceId: string
+  readonly providerVersion?: string | null
+  readonly resourceType: string
+  readonly status?: ConnectorExternalResourceStatus
+  readonly webUrl?: string | null
+}
+
+export type GetConnectorExternalResourceInput = {
+  readonly externalResourceId: string
+  readonly organizationId: string
+}
+
+export type ListConnectorExternalResourcesInput = {
+  readonly connectionId?: string
+  readonly limit?: number
+  readonly organizationId: string
+  readonly providerId?: ConnectorProviderId
+  readonly status?: ConnectorExternalResourceStatus
+}
+
+export type RecordFetchedConnectorArtifactInput = ConnectorAuditInput & {
+  readonly byteSize: number
+  readonly checksumSha256?: string | null
+  readonly contentType: string
+  readonly errorCode?: string | null
+  readonly errorMessage?: string | null
+  readonly externalResourceId: string
+  readonly kind: ConnectorExternalArtifactKind
+  readonly metadata?: ConnectorJsonObject | null
+  readonly organizationId: string
+  readonly originalFilename?: string | null
+  readonly providerVersion?: string | null
+  readonly status?: ConnectorExternalArtifactStatus
+  readonly syncJobId?: string | null
+}
+
+export type GetConnectorExternalArtifactInput = {
+  readonly externalArtifactId: string
+  readonly organizationId: string
+}
+
+export type ListConnectorExternalArtifactsInput = {
+  readonly connectionId?: string
+  readonly externalResourceId?: string
+  readonly limit?: number
+  readonly organizationId: string
+  readonly syncJobId?: string
 }
 
 export type ConnectorsServiceEffect<T> = Effect.Effect<T, ConnectorsServiceError>
 
 export type ConnectorsService = {
   readonly checkHealthEffect: () => ConnectorsServiceEffect<ConnectorsHealth>
-  readonly createConnectorsRecordEffect: (
-    input: CreateConnectorsRecordServiceInput
-  ) => ConnectorsServiceEffect<ConnectorsRecord>
-  readonly listConnectorsRecordsEffect: () => ConnectorsServiceEffect<readonly ConnectorsRecord[]>
+  readonly completeSyncJobEffect: (
+    input: CompleteConnectorSyncJobInput
+  ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
+  readonly createConnectionEffect: (
+    input: CreateConnectorConnectionInput
+  ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
+  readonly failSyncJobEffect: (
+    input: FailConnectorSyncJobInput
+  ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
+  readonly getConnectionEffect: (
+    input: GetConnectorConnectionInput
+  ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
+  readonly getExternalArtifactEffect: (
+    input: GetConnectorExternalArtifactInput
+  ) => ConnectorsServiceEffect<ConnectorExternalArtifactRecord>
+  readonly getExternalResourceEffect: (
+    input: GetConnectorExternalResourceInput
+  ) => ConnectorsServiceEffect<ConnectorExternalResourceRecord>
+  readonly getSyncJobEffect: (
+    input: GetConnectorSyncJobInput
+  ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
+  readonly listConnectionsEffect: (
+    input: ListConnectorConnectionsInput
+  ) => ConnectorsServiceEffect<ConnectorConnectionRecord[]>
+  readonly listExternalArtifactsEffect: (
+    input: ListConnectorExternalArtifactsInput
+  ) => ConnectorsServiceEffect<ConnectorExternalArtifactRecord[]>
+  readonly listExternalResourcesEffect: (
+    input: ListConnectorExternalResourcesInput
+  ) => ConnectorsServiceEffect<ConnectorExternalResourceRecord[]>
+  readonly recordConnectionHealthCheckEffect: (
+    input: RecordConnectorConnectionHealthCheckInput
+  ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
+  readonly recordFetchedArtifactEffect: (
+    input: RecordFetchedConnectorArtifactInput
+  ) => ConnectorsServiceEffect<ConnectorExternalArtifactRecord>
+  readonly startSyncJobEffect: (
+    input: StartConnectorSyncJobInput
+  ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
 }
 
 export type CreateConnectorsServiceOptions = {
-  readonly createId?: () => string
+  readonly audit?: AuditService
+  readonly createArtifactId?: () => string
+  readonly createConnectionId?: () => string
+  readonly createCursorId?: () => string
+  readonly createExternalResourceId?: () => string
+  readonly createSyncJobId?: () => string
   readonly getRepository?: () => ConnectorsRepository | Promise<ConnectorsRepository>
   readonly now?: () => Date
   readonly packageName?: string

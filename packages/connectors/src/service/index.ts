@@ -1,8 +1,30 @@
 export { createConnectorsService } from "./factory.js"
+export {
+  createConnectorConnectionId,
+  createConnectorExternalArtifactId,
+  createConnectorExternalResourceId,
+  createConnectorSyncCursorId,
+  createConnectorSyncJobId,
+} from "./ids.js"
 export type {
-  CreateConnectorsRecordServiceInput,
-  CreateConnectorsServiceOptions,
+  ConnectorAuditInput,
+  ConnectorCredentialRefInput,
+  CompleteConnectorSyncJobInput,
   ConnectorsHealth,
   ConnectorsService,
   ConnectorsServiceEffect,
+  CreateConnectorConnectionInput,
+  CreateConnectorsServiceOptions,
+  FailConnectorSyncJobInput,
+  GetConnectorConnectionInput,
+  GetConnectorExternalArtifactInput,
+  GetConnectorExternalResourceInput,
+  GetConnectorSyncJobInput,
+  ListConnectorConnectionsInput,
+  ListConnectorExternalArtifactsInput,
+  ListConnectorExternalResourcesInput,
+  RecordConnectorConnectionHealthCheckInput,
+  RecordFetchedConnectorArtifactInput,
+  StartConnectorSyncJobInput,
+  SyncConnectorExternalResourceInput,
 } from "./types.js"
