@@ -458,6 +458,116 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses export create options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe("https://api.example.test/exports")
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            fileName: "evidence-packet.md",
+            format: "markdown",
+            input: {
+              body: "## Summary\n\nThe control is supported.",
+              title: "Evidence Packet",
+            },
+            metadataJson: {
+              purpose: "entrypoint-test",
+            },
+            organizationId: "org_123",
+            sourceResource: {
+              id: "eclaim_123",
+              type: "evidence_claim",
+            },
+            title: "Evidence Packet",
+            workspaceId: "workspace_123",
+          })
+
+          return Response.json(
+            {
+              byteSize: 26,
+              checksumSha256: "sha256:export",
+              completedAt: "2026-05-23T00:00:00.000Z",
+              createdAt: "2026-05-23T00:00:00.000Z",
+              createdByUserId: null,
+              errorCode: null,
+              errorMessage: null,
+              failedAt: null,
+              fileName: "evidence-packet.md",
+              format: "markdown",
+              id: "export_123",
+              metadataJson: {
+                purpose: "entrypoint-test",
+              },
+              mimeType: "text/markdown",
+              organizationId: "org_123",
+              sourceResource: {
+                id: "eclaim_123",
+                type: "evidence_claim",
+              },
+              status: "completed",
+              storageObjectId: "obj_123",
+              title: "Evidence Packet",
+              updatedAt: "2026-05-23T00:00:00.000Z",
+              workspaceId: "workspace_123",
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "exports",
+        "create",
+        "--api-key",
+        "test-key",
+        "--organization-id",
+        "org_123",
+        "--workspace-id",
+        "workspace_123",
+        "--source-resource-type",
+        "evidence_claim",
+        "--source-resource-id",
+        "eclaim_123",
+        "--title",
+        "Evidence Packet",
+        "--file-name",
+        "evidence-packet.md",
+        "--metadata-json",
+        '{"purpose":"entrypoint-test"}',
+        "--format",
+        "markdown",
+        "--markdown-title",
+        "Evidence Packet",
+        "--body",
+        "## Summary\n\nThe control is supported.",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "exports create",
+      data: {
+        id: "export_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {

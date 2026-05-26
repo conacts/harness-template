@@ -48,6 +48,11 @@ pnpm cli evidence get-claim-bundle --api-key org_test_... --organization-id org_
 pnpm cli evidence attach-citation --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --document-id doc_123 --document-version-id docver_123 --document-chunk-id docchunk_123 --relation supports
 pnpm cli evidence list-citations --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
 pnpm cli evidence update-support-status --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --support-status supported
+pnpm cli exports create --api-key org_test_... --organization-id org_123 --source-resource-type evidence_claim --source-resource-id eclaim_123 --title "Evidence Packet" --format markdown --body "## Summary"
+pnpm cli exports list --api-key org_test_... --organization-id org_123
+pnpm cli exports get --api-key org_test_... --organization-id org_123 --export-id export_123
+pnpm cli exports complete --api-key org_test_... --organization-id org_123 --export-id export_123 --storage-object-id obj_123 --checksum-sha256 sha256:... --byte-size 4096
+pnpm cli exports fail --api-key org_test_... --organization-id org_123 --export-id export_123 --error-message "Export rendering failed."
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -221,3 +226,21 @@ Use `--source-resource-type` and `--source-resource-id` together when creating
 claims for a product-owned object. `attach-citation` requires the cited document,
 version, and chunk ids, with `--document-source-span-id` optional when a source
 span is known.
+
+## Export Smoke Commands
+
+`exports` exposes the generic export artifact lifecycle through the same
+API-first CLI boundary.
+
+Commands:
+
+- `exports create`
+- `exports list`
+- `exports get`
+- `exports complete`
+- `exports fail`
+
+Use `--format markdown` with `--body` for Markdown exports. Use `--format json`
+with `--input-json` for JSON exports. `complete` and `fail` are harness/testing
+rails for explicit lifecycle transitions and should not be treated as broad
+export administration behavior.
