@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { ApiError } from "../../errors.js"
 
+import { AccessDeniedError, AccessInputError, AccessReaderError } from "@repo/access"
 import {
   WorkspaceAuditRecordError,
   WorkspaceNotFoundError,
@@ -18,6 +19,45 @@ import { runWorkspaceRouteEffect, toWorkspaceApiError } from "./route-errors.js"
 
 describe("workspace route errors", () => {
   it.each([
+    {
+      domainError: new AccessDeniedError({
+        actionId: "workspaces.create",
+        actorType: "api_key",
+        organizationId: "org_123",
+        reasonCode: "api_key_scope_denied",
+        safeSummary: "API key is missing required permission workspace:create.",
+      }),
+      expected: {
+        code: "WORKSPACE_ACCESS_DENIED",
+        message: "API key is missing required permission workspace:create.",
+        status: 403,
+      },
+      tag: "AccessDeniedError",
+    },
+    {
+      domainError: new AccessInputError({
+        field: "authorization",
+        message: "Workspace action authorization is required.",
+      }),
+      expected: {
+        code: "WORKSPACE_ACCESS_INVALID",
+        message: "Workspace action authorization is required.",
+        status: 400,
+      },
+      tag: "AccessInputError",
+    },
+    {
+      domainError: new AccessReaderError({
+        cause: new Error("reader unavailable"),
+        operation: "workspaceAccessReader",
+      }),
+      expected: {
+        code: "WORKSPACE_ACCESS_READER_FAILED",
+        message: "Access reader operation failed: workspaceAccessReader.",
+        status: 500,
+      },
+      tag: "AccessReaderError",
+    },
     {
       domainError: new WorkspaceAuditRecordError({ cause: new Error("database unavailable") }),
       expected: {

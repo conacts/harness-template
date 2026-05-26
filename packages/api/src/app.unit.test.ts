@@ -33,6 +33,19 @@ const workspaceActor = {
 const workspaceDomainActor = {
   actorId: workspaceActor.apiKeyId,
   actorType: workspaceActor.actorType,
+  authorization: {
+    actor: {
+      apiKeyId: workspaceActor.apiKeyId,
+      configId: workspaceActor.configId,
+      environment: workspaceActor.environment,
+      organizationId: workspaceActor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create"], resource: "export_artifact" },
+      { permissions: ["read", "write"], resource: "organization" },
+    ],
+  },
   configId: workspaceActor.configId,
   environment: workspaceActor.environment,
   organizationId: workspaceActor.organizationId,

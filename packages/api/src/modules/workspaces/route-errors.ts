@@ -10,6 +10,12 @@ export function runWorkspaceRouteEffect<T>(effect: WorkspaceServiceEffect<T>): P
 
 export function toWorkspaceApiError(error: WorkspaceServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "WORKSPACE_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "WORKSPACE_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "WORKSPACE_ACCESS_READER_FAILED", error.message)
     case "WorkspaceAuditRecordError":
       return new ApiError(500, "WORKSPACE_AUDIT_RECORD_FAILED", error.message)
     case "WorkspaceQueuePublishError":

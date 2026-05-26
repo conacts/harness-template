@@ -3,7 +3,12 @@ import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import type { ApiActorContext } from "@repo/auth"
-import type { WorkspaceRecord, WorkspacesService } from "@repo/workspaces"
+import {
+  createWorkspacesService,
+  type WorkspaceActorContext,
+  type WorkspaceRecord,
+  type WorkspacesService,
+} from "@repo/workspaces"
 import { buildWorkspaceActorContext, buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
@@ -19,9 +24,18 @@ const validApiActor = {
   organizationId: "org_123",
   permissions: {
     organization: ["read", "write"],
+    workspace: ["create", "delete", "read", "update"],
   },
 } satisfies ApiActorContext
-const workspaceActor = buildWorkspaceActorContext()
+const organizationOnlyApiActor = {
+  ...validApiActor,
+  permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+const workspaceActor = buildWorkspaceActorContext({
+  authorization: createExpectedWorkspaceAuthorization(validApiActor),
+})
 
 describe("workspaces routes", () => {
   it("returns workspaces from the service", async () => {
@@ -72,6 +86,32 @@ describe("workspaces routes", () => {
       organizationId: "org_123",
       slug: "control-plane",
     })
+  })
+
+  it("denies organization-only API keys before workspace creation", async () => {
+    const app = createTestWorkspaceApp({
+      service: createWorkspacesService(),
+      verifyApiKey: async () => organizationOnlyApiActor,
+    })
+
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "WORKSPACE_ACCESS_DENIED",
+      error: "API key is missing required permission workspace:create.",
+    })
+    expect(response.status).toBe(403)
   })
 
   it("rejects missing API keys before calling the service", async () => {
@@ -134,6 +174,24 @@ function createWorkspacesServiceStub(
     updateWorkspaceEffect:
       overrides.updateWorkspaceEffect ??
       vi.fn<WorkspacesService["updateWorkspaceEffect"]>(() => Effect.succeed(workspace)),
+  }
+}
+
+function createExpectedWorkspaceAuthorization(
+  actor: ApiActorContext
+): WorkspaceActorContext["authorization"] {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["read", "write"], resource: "organization" },
+      { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
+    ],
   }
 }
 

@@ -9,6 +9,7 @@ import type { WorkspaceQueuePublisher } from "./queues/index.js"
 import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
 import {
   buildWorkspaceActorContext,
+  buildWorkspaceAccessAuthorization,
   buildWorkspaceRecord,
   buildWorkspaceUserActorContext,
   createInMemoryWorkspaceRepository,
@@ -482,6 +483,127 @@ describe("workspaces service", () => {
       )
     })
   )
+
+  it.effect("requires workspace action permissions before durable work", () =>
+    Effect.gen(function* () {
+      const organizationOnlyActor = buildWorkspaceActorContext({
+        authorization: buildWorkspaceAccessAuthorization(organizationActor, [
+          { permissions: ["read", "write"], resource: "organization" },
+        ]),
+      })
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      yield* expectWorkspaceError(
+        service.listWorkspacesEffect(organizationOnlyActor, {}),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.getWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(organizationOnlyActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+          values: {
+            name: "Updated Workspace",
+          },
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.deleteWorkspaceEffect(organizationOnlyActor, {
+          workspaceId: "workspace_1",
+        }),
+        "AccessDeniedError"
+      )
+
+      expect(calls.createWorkspace).toHaveLength(0)
+      expect(calls.updateWorkspace).toHaveLength(0)
+    })
+  )
+
+  it.effect("validates workspace-scoped actors against persisted workspaces", () =>
+    Effect.gen(function* () {
+      const scopedActor = buildWorkspaceScopedActor("workspace_1")
+      const missingScopedActor = buildWorkspaceScopedActor("workspace_missing")
+      const crossOrganizationScopedActor = buildWorkspaceScopedActor("workspace_other")
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        buildWorkspaceRecord({
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+        buildWorkspaceRecord({
+          id: "workspace_other",
+          organizationId: "org_other",
+        }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      const result = yield* service.listWorkspacesEffect(scopedActor, {})
+
+      assert.deepStrictEqual(result, {
+        workspaces: [
+          buildWorkspaceRecord({
+            id: "workspace_1",
+            organizationId: "org_123",
+          }),
+        ],
+        total: 1,
+      })
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(missingScopedActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.createWorkspaceEffect(crossOrganizationScopedActor, {
+          name: "Control Plane",
+          organizationId: "org_123",
+          slug: "control-plane",
+        }),
+        "AccessDeniedError"
+      )
+
+      assert.deepStrictEqual(calls.findWorkspaceById, [
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_1",
+        },
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_missing",
+        },
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_other",
+        },
+      ])
+      expect(calls.createWorkspace).toHaveLength(0)
+    })
+  )
 })
 
 function expectWorkspaceError(
@@ -533,4 +655,18 @@ function createAuditServiceStub(overrides: Partial<AuditService> = {}): AuditSer
     listAuditEventsEffect: overrides.listAuditEventsEffect ?? audit.listAuditEventsEffect,
     recordAuditEventEffect: overrides.recordAuditEventEffect ?? audit.recordAuditEventEffect,
   }
+}
+
+function buildWorkspaceScopedActor(workspaceId: string) {
+  const authorization = buildWorkspaceAccessAuthorization(organizationActor)
+
+  return buildWorkspaceActorContext({
+    authorization: {
+      ...authorization,
+      actor: {
+        ...authorization.actor,
+        workspaceId,
+      },
+    },
+  })
 }

@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import type { WorkspaceActorContext } from "./actors.js"
+import { requireWorkspaceActionAccessEffect } from "./access.js"
 import {
   recordWorkspaceCreatedAuditEffect,
   recordWorkspaceDeletedAuditEffect,
@@ -105,6 +106,14 @@ const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
   input: CreateWorkspaceInput
 ) {
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.create",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId: input.organizationId,
+  })
 
   const queuePublisher = yield* WorkspaceQueuePublisherService
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
@@ -140,6 +149,15 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
   input: { readonly workspaceId: string }
 ) {
   const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.delete",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+  })
+
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
   const result = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
     Effect.gen(function* () {
@@ -183,6 +201,14 @@ const getWorkspaceEffect = Effect.fn("workspaces.service.get")(function* (
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
   const repository = yield* repositoryProvider.getRepositoryEffect()
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.get",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+  })
+
   const record = yield* repository.findWorkspaceByIdEffect({
     organizationId,
     workspaceId: input.workspaceId,
@@ -202,9 +228,16 @@ const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
   const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
 
   yield* assertOrganizationAccessEffect(actor, organizationId)
-
   const repositoryProvider = yield* WorkspacesRepositoryProvider
   const repository = yield* repositoryProvider.getRepositoryEffect()
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.list",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+  })
+
   const workspaces = yield* repository.listWorkspacesEffect({
     organizationId,
   })
@@ -222,6 +255,15 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
   yield* assertWorkspaceUpdateValuesEffect(input.values)
 
   const organizationId = yield* requireOrganizationActorEffect(actor)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.update",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+  })
+
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
   const values = {
     ...input.values,
