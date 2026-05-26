@@ -9,6 +9,13 @@ secret-free project policy for repo MCP servers. It uses environment variable
 names for local provider credentials and keeps optional provider servers
 disabled by default.
 
+Codex app local environment setup is separate from MCP server configuration.
+The tracked `.codex/environments/environment.toml` points to
+`scripts/codex/setup-worktree.sh` so newly created Codex worktrees install
+dependencies, restore repo skills, create the local Codex env placeholder,
+seed root `.env.local` from `.env.example` when missing, derive
+`.harness/local/resolved.env`, and build before the thread starts.
+
 Run this in each worktree that needs local provider environment variables for
 repo-scoped MCP servers:
 

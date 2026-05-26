@@ -14,10 +14,7 @@ apps/web/next-env.d.ts
 apps/app/next-env.d.ts
 
 # Local Codex configuration
-.codex/*
-!.codex/
-!.codex/config.toml
-!.codex/.env.example
+.codex/.env.local
 .agents/skills/
 
 # Local harness runtime files
