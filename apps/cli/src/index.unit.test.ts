@@ -364,6 +364,100 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses evidence citation options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe(
+            "https://api.example.test/evidence/claims/eclaim_123/citations"
+          )
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            organizationId: "org_123",
+            quoteHash: "sha256:quote",
+            quoteText: "Customer data is encrypted at rest.",
+            relation: "supports",
+            source: {
+              documentChunkId: "docchunk_123",
+              documentId: "doc_123",
+              documentSourceSpanId: "docspan_123",
+              documentVersionId: "docver_123",
+            },
+          })
+
+          return Response.json(
+            {
+              aiGenerationId: null,
+              createdAt: "2026-05-21T00:00:00.000Z",
+              evidenceClaimId: "eclaim_123",
+              id: "ecite_123",
+              organizationId: "org_123",
+              quoteHash: null,
+              quoteText: "Customer data is encrypted at rest.",
+              relation: "supports",
+              source: {
+                documentChunkId: "docchunk_123",
+                documentId: "doc_123",
+                documentSourceSpanId: "docspan_123",
+                documentVersionId: "docver_123",
+              },
+              workspaceId: null,
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "evidence",
+        "attach-citation",
+        "--api-key",
+        "test-key",
+        "--evidence-claim-id",
+        "eclaim_123",
+        "--organization-id",
+        "org_123",
+        "--document-id",
+        "doc_123",
+        "--document-version-id",
+        "docver_123",
+        "--document-chunk-id",
+        "docchunk_123",
+        "--document-source-span-id",
+        "docspan_123",
+        "--relation",
+        "supports",
+        "--quote-text",
+        "Customer data is encrypted at rest.",
+        "--quote-hash",
+        "sha256:quote",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "evidence attach-citation",
+      data: {
+        id: "ecite_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {
