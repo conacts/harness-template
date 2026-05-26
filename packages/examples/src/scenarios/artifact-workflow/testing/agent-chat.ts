@@ -109,7 +109,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
       },
       permissionGrants: [
         { permissions: ["create", "read"], resource: "chat" },
-        { permissions: ["create"], resource: "chat_message" },
+        { permissions: ["create", "read"], resource: "chat_message" },
         { permissions: ["create"], resource: "chat_participant" },
         { permissions: ["create", "update"], resource: "chat_stream" },
       ],
