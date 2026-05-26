@@ -213,10 +213,33 @@ Product packages create product-specific claims and compose evidence. See
 
 ### Phase 6: Connectors
 
-Delay real connectors until the fixture/local connector shape is clear.
+`packages/connectors` now exists as a stage-0 durable-primitive scaffold and
+contract. See `docs/harness/connectors.md` for the connector boundary, target
+package shape, lifecycle vocabulary, and staged implementation plan.
 
-Start with fixture and local-file connectors. Implement one real connector only
-after documents, audit, and storage prove the ingestion contract.
+Build the real connector lifecycle in small slices:
+
+- durable connector state first: connections, sync jobs, cursors, external
+  resources, fetched artifacts, audit, and repository tests;
+- deterministic mock provider before live providers;
+- storage and connector-backed document materialization after the mock provider
+  proves the fetch boundary;
+- Google Drive provider after the generic provider contract is exercised by the
+  mock path.
+
+Provider adapters must not mutate documents or evidence directly. The first
+full proof path should use the mock provider before any opt-in live Google
+Drive checks:
+
+```text
+mock external file
+  -> connector external resource
+  -> fetched external artifact
+  -> storage object
+  -> connector document version
+  -> parsed chunks
+  -> evidence citation
+```
 
 ### Phase 7: Exports
 
