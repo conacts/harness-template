@@ -309,6 +309,7 @@ function buildEvidenceSourceResource(options: EvidenceClaimCreateOptions):
             id: string
             type: string
           }
+        | null
         | undefined
     }
   | {
@@ -318,13 +319,20 @@ function buildEvidenceSourceResource(options: EvidenceClaimCreateOptions):
   if (options.sourceResourceId === undefined && options.sourceResourceType === undefined) {
     return {
       ok: true,
-      value: undefined,
+      value: options.sourceResource,
     }
   }
 
   if (options.sourceResourceId === undefined || options.sourceResourceType === undefined) {
     return {
       error: "Pass both --source-resource-type and --source-resource-id, or omit both.",
+      ok: false,
+    }
+  }
+
+  if (options.sourceResource !== undefined) {
+    return {
+      error: "Pass either sourceResource or --source-resource-type/--source-resource-id, not both.",
       ok: false,
     }
   }

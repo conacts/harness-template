@@ -202,6 +202,40 @@ describe("evidence CLI command handlers", () => {
     ])
   })
 
+  it("preserves generated sourceResource input for programmatic claim creation", async () => {
+    await expect(
+      runEvidenceClaimCreate({
+        apiKey: "test-key",
+        claimText: "Vendor encrypts customer data at rest.",
+        env,
+        fetch: async (input, init) => {
+          expect(input.toString()).toBe("https://api.example.test/evidence/claims")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            claimText: "Vendor encrypts customer data at rest.",
+            organizationId: "org_123",
+            sourceResource: {
+              id: "answer_123",
+              type: "sec1_answer",
+            },
+          })
+
+          return Response.json(evidenceClaimResponse, {
+            status: 201,
+          })
+        },
+        organizationId: "org_123",
+        sourceResource: {
+          id: "answer_123",
+          type: "sec1_answer",
+        },
+      })
+    ).resolves.toMatchObject({
+      command: "evidence create-claim",
+      ok: true,
+      status: 201,
+    })
+  })
+
   it("attaches, lists, and updates evidence citations through the running API", async () => {
     const requests: Array<{
       body?: unknown
@@ -377,6 +411,28 @@ describe("evidence CLI command handlers", () => {
     ).resolves.toMatchObject({
       error: {
         message: "Pass both --source-resource-type and --source-resource-id, or omit both.",
+      },
+      ok: false,
+    })
+
+    await expect(
+      runEvidenceClaimCreate({
+        apiKey: "test-key",
+        claimText: "Vendor encrypts customer data at rest.",
+        env,
+        fetch,
+        organizationId: "org_123",
+        sourceResource: {
+          id: "answer_123",
+          type: "sec1_answer",
+        },
+        sourceResourceId: "answer_123",
+        sourceResourceType: "sec1_answer",
+      })
+    ).resolves.toMatchObject({
+      error: {
+        message:
+          "Pass either sourceResource or --source-resource-type/--source-resource-id, not both.",
       },
       ok: false,
     })
