@@ -74,6 +74,21 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
       id: ownerUserId,
       type: "user",
     },
+    authorization: {
+      actor: {
+        organizationId,
+        type: "user",
+        userId: ownerUserId,
+      },
+      permissionGrants: [
+        { permissions: ["create", "read"], resource: "chat" },
+        { permissions: ["create"], resource: "chat_message" },
+        { permissions: ["read"], resource: "chat_message" },
+        { permissions: ["create"], resource: "chat_message_citation" },
+        { permissions: ["create"], resource: "chat_participant" },
+        { permissions: ["create", "update"], resource: "chat_stream" },
+      ],
+    },
     context: {
       correlationId: "corr_chat_scenario",
       requestId: "req_chat_scenario",

@@ -17,6 +17,8 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { chatAuditActions } from "./audit/index.js"
 import { ChatAuditRecordError } from "./errors.js"
+import type { ChatAccessAuthorizationInput } from "./access.js"
+import type { ChatActor } from "./chat.js"
 import { createChatService, type ChatOrganizationContext } from "./service/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -446,6 +448,13 @@ async function createTestContext(label: string, overrides: Partial<ChatOrganizat
         id: userRecord.id,
         type: "user",
       },
+      authorization: createTestAuthorization(
+        {
+          id: userRecord.id,
+          type: "user",
+        },
+        organizationRecord.id
+      ),
       organizationId: organizationRecord.id,
       ...overrides,
     } satisfies ChatOrganizationContext,
@@ -469,6 +478,28 @@ async function createChatFixture(context: ChatOrganizationContext, ownerUserId: 
   createdChatIds.push(record.id)
 
   return record
+}
+
+function createTestAuthorization(
+  actor: ChatActor,
+  organizationId: string
+): ChatAccessAuthorizationInput {
+  return {
+    actor: {
+      organizationId,
+      type: "user",
+      userId: actor.id ?? "user_1",
+    },
+    permissionGrants: [
+      { permissions: ["create", "read", "update"], resource: "chat" },
+      { permissions: ["create"], resource: "chat_message" },
+      { permissions: ["read"], resource: "chat_message" },
+      { permissions: ["create"], resource: "chat_message_attachment" },
+      { permissions: ["create"], resource: "chat_message_citation" },
+      { permissions: ["create"], resource: "chat_participant" },
+      { permissions: ["create", "update"], resource: "chat_stream" },
+    ],
+  }
 }
 
 async function getChat(chatId: string, organizationId: string) {

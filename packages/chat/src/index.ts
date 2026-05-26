@@ -1,3 +1,4 @@
+export * from "./access.js"
 export * from "./chat.js"
 export * from "./errors.js"
 export { createChatService } from "./service/index.js"

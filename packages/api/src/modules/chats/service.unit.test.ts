@@ -15,6 +15,16 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    chat: ["create", "read"],
+    chat_message: ["create", "read"],
+    chat_message_citation: ["create"],
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+const organizationOnlyActor = {
+  ...validActor,
+  permissions: {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -136,6 +146,26 @@ describe("createChatsApiService", () => {
       )
 
       assert.strictEqual(error._tag, "ChatOrganizationRequiredError")
+    })
+  )
+
+  it.effect("denies organization-only API keys before creating chat state", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryChatRepository()
+      const service = createChatsApiService({
+        chat: createChatService({
+          getRepository: () => repository,
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.createChatEffect(organizationOnlyActor, {
+          ownerUserId: "user_123",
+          title: "Questionnaire intake",
+        })
+      )
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      assert.deepStrictEqual(repository.listChats(), [])
     })
   )
 })

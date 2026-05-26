@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { requireChatActionAccessEffect } from "../access.js"
 import { recordMessageCitationRecordedAuditEffect } from "../audit/index.js"
 import {
   ensureChatActiveEffect,
@@ -28,6 +29,12 @@ export function createResourceOperations(
   const attachChatMessageResourceEffect = Effect.fn("chat.service.attachMessageResource")(
     function* (context: ChatOrganizationContext, input: AttachChatMessageResourceInput) {
       const normalizedContext = yield* normalizeContextEffect(context)
+      yield* requireChatActionAccessEffect({
+        actionId: "chats.attachment.attach",
+        authorization: normalizedContext.authorization,
+        organizationId: normalizedContext.organizationId,
+        workspaceId: normalizedContext.workspaceId,
+      })
       const repository = yield* dependencies.resolveRepositoryEffect()
 
       const chat = yield* getChatRecordEffect(repository, {
@@ -65,6 +72,12 @@ export function createResourceOperations(
   const recordChatMessageCitationEffect = Effect.fn("chat.service.recordMessageCitation")(
     function* (context: ChatOrganizationContext, input: RecordChatMessageCitationInput) {
       const normalizedContext = yield* normalizeContextEffect(context)
+      yield* requireChatActionAccessEffect({
+        actionId: "chats.citation.record",
+        authorization: normalizedContext.authorization,
+        organizationId: normalizedContext.organizationId,
+        workspaceId: normalizedContext.workspaceId,
+      })
       const createdAt = dependencies.now()
       const documentChunkId = yield* normalizeOptionalTextEffect(
         "documentChunkId",

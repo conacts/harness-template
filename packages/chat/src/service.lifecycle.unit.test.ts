@@ -12,6 +12,8 @@ import {
   ChatNotFoundError,
   type ChatServiceError,
 } from "./errors.js"
+import type { ChatAccessAuthorizationInput } from "./access.js"
+import type { ChatActor } from "./chat.js"
 import { createChatService, type ChatOrganizationContext } from "./service/index.js"
 import { chatTestDate, createMemoryChatRepository } from "./testing/index.js"
 
@@ -295,6 +297,53 @@ describe("chat service lifecycle package tests", () => {
       assert.ok(forkOrgError instanceof ChatNotFoundError)
       assert.ok(forkMismatchError instanceof ChatInputError)
       assert.strictEqual(forkMismatchError.field, "workspaceId")
+    })
+  )
+
+  it.effect("derives workspace scope from the authorization actor", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatService()
+      const scopedAuthorization = {
+        actor: {
+          organizationId: "org_1",
+          type: "user",
+          userId: "user_1",
+          workspaceId: "workspace_context",
+        },
+        permissionGrants: createTestPermissionGrants(),
+      } satisfies ChatAccessAuthorizationInput
+      const scopedContext = createTestContext({
+        authorization: scopedAuthorization,
+      })
+
+      const organizationChat = yield* service.createChatEffect(createTestContext(), {
+        ownerUserId: "user_1",
+        title: "Organization-level review",
+        visibility: "organization",
+      })
+      const workspaceChat = yield* service.createChatEffect(scopedContext, {
+        ownerUserId: "user_1",
+        title: "Scoped workspace review",
+        visibility: "organization",
+      })
+      const scopedChats = yield* service.listChatsEffect(scopedContext)
+      const mismatchError = yield* Effect.flip(
+        service.listChatsEffect(
+          createTestContext({
+            authorization: scopedAuthorization,
+            workspaceId: "other_workspace",
+          })
+        )
+      )
+
+      assert.strictEqual(organizationChat.workspaceId, null)
+      assert.strictEqual(workspaceChat.workspaceId, "workspace_context")
+      assert.deepStrictEqual(
+        scopedChats.map((record) => record.id),
+        [workspaceChat.id]
+      )
+      assert.ok(mismatchError instanceof ChatInputError)
+      assert.strictEqual(mismatchError.field, "workspaceId")
     })
   )
 
@@ -909,14 +958,57 @@ function createTestChatService() {
 function createTestContext(
   overrides: Partial<ChatOrganizationContext> = {}
 ): ChatOrganizationContext {
+  const organizationId = overrides.organizationId ?? "org_1"
+  const actor = overrides.actor ?? {
+    id: "user_1",
+    type: "user",
+  }
+
   return {
-    actor: {
-      id: "user_1",
-      type: "user",
-    },
-    organizationId: "org_1",
+    actor,
+    authorization: createTestAuthorization(actor, organizationId),
+    organizationId,
     ...overrides,
   }
+}
+
+function createTestAuthorization(
+  actor: ChatActor,
+  organizationId: string
+): ChatAccessAuthorizationInput {
+  if (actor.type === "api_key") {
+    return {
+      actor: {
+        apiKeyId: actor.id ?? "key_1",
+        configId: null,
+        environment: null,
+        organizationId,
+        type: "api_key",
+      },
+      permissionGrants: createTestPermissionGrants(),
+    }
+  }
+
+  return {
+    actor: {
+      organizationId,
+      type: "user",
+      userId: actor.id ?? "user_1",
+    },
+    permissionGrants: createTestPermissionGrants(),
+  }
+}
+
+function createTestPermissionGrants() {
+  return [
+    { permissions: ["create", "read", "update"], resource: "chat" },
+    { permissions: ["create"], resource: "chat_message" },
+    { permissions: ["read"], resource: "chat_message" },
+    { permissions: ["create"], resource: "chat_message_attachment" },
+    { permissions: ["create"], resource: "chat_message_citation" },
+    { permissions: ["create"], resource: "chat_participant" },
+    { permissions: ["create", "update"], resource: "chat_stream" },
+  ]
 }
 
 function createSequenceId(prefix: string): () => string {

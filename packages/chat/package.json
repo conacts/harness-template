@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@chat-adapter/state-memory": "^4.29.0",
+    "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
