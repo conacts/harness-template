@@ -11,6 +11,7 @@ import {
 } from "@repo/db/testing"
 import {
   createWorkspacesService,
+  type WorkspaceAccessAuthorizationInput,
   type WorkspaceActorContext,
   type WorkspaceRecord,
 } from "@repo/workspaces"
@@ -73,6 +74,11 @@ export const materializeArtifactWorkflowIdentityEffect = Effect.fn(
   const workspaceActor = {
     actorId: userRecord.id,
     actorType: "user",
+    authorization: createWorkspaceAuthorization({
+      organizationId: organizationRecord.id,
+      userId: userRecord.id,
+      permissions: ["create"],
+    }),
     configId: null,
     environment: "test",
     organizationId: organizationRecord.id,
@@ -92,6 +98,21 @@ export const materializeArtifactWorkflowIdentityEffect = Effect.fn(
     workspace,
   } satisfies MaterializedArtifactWorkflowIdentity
 })
+
+function createWorkspaceAuthorization(input: {
+  readonly organizationId: string
+  readonly permissions: readonly string[]
+  readonly userId: string
+}): WorkspaceAccessAuthorizationInput {
+  return {
+    actor: {
+      organizationId: input.organizationId,
+      type: "user",
+      userId: input.userId,
+    },
+    permissionGrants: [{ permissions: input.permissions, resource: "workspace" }],
+  }
+}
 
 async function seedAuthRecords(input: {
   readonly dbClient: DbClientModule

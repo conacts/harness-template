@@ -1,5 +1,4 @@
 import {
-  AccessInputError,
   actionDefinitionToAccessActionMetadata,
   createAccessReadersLayer,
   requireAuthorizedEffect,
@@ -24,7 +23,7 @@ export type WorkspaceActionId =
 
 type RequireWorkspaceActionAccessInput = {
   readonly actionId: WorkspaceActionId
-  readonly authorization: WorkspaceAccessAuthorizationInput | undefined
+  readonly authorization: WorkspaceAccessAuthorizationInput
   readonly organizationId: string
 }
 
@@ -33,15 +32,6 @@ const workspaceActionMetadata = workspaceActionManifest.map(actionDefinitionToAc
 export const requireWorkspaceActionAccessEffect = Effect.fn(
   "workspaces.service.requireActionAccess"
 )(function* (input: RequireWorkspaceActionAccessInput) {
-  if (!input.authorization) {
-    return yield* Effect.fail(
-      new AccessInputError({
-        field: "authorization",
-        message: "Workspace action authorization is required.",
-      })
-    )
-  }
-
   const readers = createWorkspaceAccessReaders(input.authorization)
 
   return yield* requireAuthorizedEffect({

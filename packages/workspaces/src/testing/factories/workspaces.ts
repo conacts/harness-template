@@ -33,14 +33,15 @@ export function buildWorkspaceRecord(overrides: Partial<WorkspaceRecord> = {}): 
 export function buildWorkspaceActorContext(
   overrides: Partial<WorkspaceActorContext> = {}
 ): WorkspaceActorContext {
-  const actor: WorkspaceActorContext = {
+  const actor = {
     actorId: "key_123",
     actorType: "api_key",
     configId: "org_test",
     environment: "test",
     organizationId: "org_123",
     ...overrides,
-  }
+  } satisfies Omit<WorkspaceActorContext, "authorization"> &
+    Pick<Partial<WorkspaceActorContext>, "authorization">
 
   return {
     ...actor,
@@ -62,7 +63,7 @@ export function buildWorkspaceUserActorContext(
 }
 
 export function buildWorkspaceAccessAuthorization(
-  actor: WorkspaceActorContext = {
+  actor: Omit<WorkspaceActorContext, "authorization"> = {
     actorId: "key_123",
     actorType: "api_key",
     configId: "org_test",
@@ -80,7 +81,7 @@ export function buildWorkspaceAccessAuthorization(
 }
 
 function createAccessActor(
-  actor: WorkspaceActorContext
+  actor: Omit<WorkspaceActorContext, "authorization">
 ): WorkspaceAccessAuthorizationInput["actor"] {
   switch (actor.actorType) {
     case "api_key":

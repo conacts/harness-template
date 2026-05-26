@@ -18,7 +18,7 @@ import { createStorageService } from "@repo/storage"
 import type { StorageObjectRecord } from "@repo/storage"
 import { createToolsService } from "@repo/tools"
 import { createWorkspacesService } from "@repo/workspaces"
-import type { WorkspaceRecord } from "@repo/workspaces"
+import type { WorkspaceAccessAuthorizationInput, WorkspaceRecord } from "@repo/workspaces"
 
 import type { MaterializedArtifactWorkflow } from "./materialize.js"
 import { createMemoryStorageBlobService } from "./storage.js"
@@ -60,6 +60,7 @@ export function readMaterializedArtifactWorkflowEffect(
       {
         actorId: input.user.id,
         actorType: "user",
+        authorization: createWorkspaceAuthorization(input.organization.id, input.user.id, ["read"]),
         organizationId: input.organization.id,
       },
       {
@@ -109,6 +110,21 @@ export function readMaterializedArtifactWorkflowEffect(
       workspace,
     }
   })
+}
+
+function createWorkspaceAuthorization(
+  organizationId: string,
+  userId: string,
+  permissions: readonly string[]
+): WorkspaceAccessAuthorizationInput {
+  return {
+    actor: {
+      organizationId,
+      type: "user",
+      userId,
+    },
+    permissionGrants: [{ permissions, resource: "workspace" }],
+  }
 }
 
 function createDocumentAuthorization(organizationId: string): DocumentsAccessAuthorizationInput {

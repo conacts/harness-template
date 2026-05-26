@@ -7,7 +7,7 @@ import { auditEvent, organization, workspace } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
-import type { WorkspaceActorContext } from "./actors.js"
+import type { WorkspaceAccessAuthorizationInput, WorkspaceActorContext } from "./actors.js"
 import { workspaceAuditActions } from "./audit/index.js"
 import { WorkspaceAuditRecordError, WorkspaceQueuePublishError } from "./errors.js"
 import type { WorkspaceQueuePublisher } from "./queues/index.js"
@@ -228,13 +228,46 @@ function createActor(
   organizationId: string,
   overrides: Partial<WorkspaceActorContext> = {}
 ): WorkspaceActorContext {
-  return {
+  const actor = {
     actorId: "api_key_1",
     actorType: "api_key",
     configId: "config_1",
     environment: "test",
     organizationId,
     ...overrides,
+  } satisfies Omit<WorkspaceActorContext, "authorization"> &
+    Pick<Partial<WorkspaceActorContext>, "authorization">
+
+  return {
+    ...actor,
+    authorization:
+      overrides.authorization ??
+      createWorkspaceAuthorization({
+        apiKeyId: "api_key_1",
+        configId: actor.configId,
+        environment: actor.environment,
+        organizationId,
+      }),
+  }
+}
+
+function createWorkspaceAuthorization(input: {
+  readonly apiKeyId: string
+  readonly configId?: string | null
+  readonly environment?: string | null
+  readonly organizationId: string
+}): WorkspaceAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: input.apiKeyId,
+      configId: input.configId,
+      environment: input.environment,
+      organizationId: input.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [
+      { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
+    ],
   }
 }
 
