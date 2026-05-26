@@ -33,6 +33,14 @@ pnpm cli workspaces create --api-key org_test_... --organization-id org_123 --na
 pnpm cli workspaces get --api-key org_test_... --workspace-id workspace_123
 pnpm cli workspaces update --api-key org_test_... --workspace-id workspace_123 --name "Updated Workspace"
 pnpm cli workspaces delete --api-key org_test_... --workspace-id workspace_123
+pnpm cli documents create --api-key org_test_... --organization-id org_123 --title "Security Policy"
+pnpm cli documents create-text-version --api-key org_test_... --document-id doc_123 --organization-id org_123 --content-text "Plain text source."
+pnpm cli documents reserve-text-upload --api-key org_test_... --document-id doc_123 --organization-id org_123 --byte-size 1024
+pnpm cli documents create-uploaded-text-version --api-key org_test_... --document-id doc_123 --organization-id org_123 --content-text "Plain text source."
+pnpm cli documents finalize-uploaded-text-version --api-key org_test_... --document-id doc_123 --organization-id org_123 --storage-object-id obj_123
+pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
+pnpm cli documents parse-uploaded-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123
+pnpm cli documents list-chunks --api-key org_test_... --document-version-id docver_123 --organization-id org_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -162,3 +170,27 @@ on the same path an agent or browser workflow will use.
 Use `workspaces update --clear-description` to set `description` to `null`. The
 update command fails before the HTTP request when no fields are provided or when
 both `--description` and `--clear-description` are passed.
+
+## Document Smoke Commands
+
+`documents` exposes the package-backed document API lifecycle through the same
+API-first CLI boundary. These commands are intentionally thin wrappers over the
+generated OpenAPI operation types.
+
+Core pasted-text lifecycle:
+
+- `documents create`
+- `documents create-text-version`
+- `documents parse-text-version`
+- `documents list-chunks`
+
+Upload-backed text lifecycle:
+
+- `documents reserve-text-upload`
+- `documents create-uploaded-text-version`
+- `documents finalize-uploaded-text-version`
+- `documents parse-uploaded-text-version`
+
+The pasted-text parse command requires the same `--content-text` used to create
+the version because document versions store checksums and metadata, not raw
+source content.

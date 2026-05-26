@@ -96,6 +96,8 @@ pnpm cli ready
 pnpm cli identity
 pnpm cli doctor
 pnpm cli api-keys context --key <key>
+pnpm cli documents create --api-key org_test_... --organization-id org_123 --title "Security Policy"
+pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm dev
 pnpm dev:services
 pnpm dev:cleanup

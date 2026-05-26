@@ -36,18 +36,26 @@ The initial CLI commands are:
   unauthenticated HTTP management route.
 - `pnpm cli workspaces list|create|get|update|delete`: call the first app-owned
   workspaces API routes with `x-api-key`.
+- `pnpm cli documents ...`: call the package-backed documents API routes with
+  `x-api-key`.
 
-The documents API is available for agents through direct HTTP/OpenAPI use, but
-there are no dedicated CLI commands yet. Use the documented routes to exercise
-the text and upload-backed text lifecycles:
+The document CLI covers the core pasted-text lifecycle:
 
-- create document;
-- create text version;
-- reserve uploaded text storage metadata;
-- create or finalize upload-backed text version;
-- parse text version;
-- parse upload-backed text version;
-- list chunks.
+- `create`
+- `create-text-version`
+- `parse-text-version`
+- `list-chunks`
+
+It also covers upload-backed text lifecycle commands:
+
+- `reserve-text-upload`
+- `create-uploaded-text-version`
+- `finalize-uploaded-text-version`
+- `parse-uploaded-text-version`
+
+The commands do not import document repositories or package internals.
+Pasted-text parse commands require source text again because versions store
+metadata and a checksum, not raw source content.
 
 The AI API currently exposes only `POST /ai/generations/text` for internal
 smoke checks. There are no dedicated CLI commands yet because product-specific
