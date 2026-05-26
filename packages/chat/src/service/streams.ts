@@ -43,6 +43,7 @@ export function createStreamOperations(
       actionId: "chats.stream.start",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const startedAt = dependencies.now()
     const agentRunId = yield* normalizeOptionalTextEffect("agentRunId", input.agentRunId)
@@ -102,6 +103,7 @@ export function createStreamOperations(
       actionId: "chats.stream.complete",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const completedAt = dependencies.now()
@@ -170,6 +172,7 @@ export function createStreamOperations(
       actionId: "chats.stream.fail",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const errorCode = yield* normalizeOptionalTextEffect("errorCode", input.errorCode)
@@ -226,6 +229,7 @@ export function createStreamOperations(
       actionId: "chats.stream.cancel",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const streamId = yield* normalizeRequiredTextEffect("streamId", input.streamId)
     const canceledAt = dependencies.now()

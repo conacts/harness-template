@@ -30,6 +30,7 @@ export function createMessageOperations(
       actionId: "chats.message.post",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     yield* validateMessageRoleSourceEffect({
       role: input.role,

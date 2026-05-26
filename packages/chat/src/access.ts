@@ -39,6 +39,7 @@ type RequireChatActionAccessInput = {
   readonly actionId: ChatActionId
   readonly authorization: ChatAccessAuthorizationInput
   readonly organizationId: string
+  readonly workspaceId: string | null
 }
 
 const chatActionMetadata = chatActionManifest.map(actionDefinitionToAccessActionMetadata)
@@ -55,8 +56,9 @@ export const requireChatActionAccessEffect = Effect.fn("chat.service.requireActi
         id: null,
         organizationId: input.organizationId,
         type: "chat",
-        workspaceId: null,
+        workspaceId: input.workspaceId,
       },
+      workspaceId: input.workspaceId,
     }).pipe(Effect.provide(createAccessReadersLayer(readers)))
   }
 )

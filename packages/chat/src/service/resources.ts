@@ -33,6 +33,7 @@ export function createResourceOperations(
         actionId: "chats.attachment.attach",
         authorization: normalizedContext.authorization,
         organizationId: normalizedContext.organizationId,
+        workspaceId: normalizedContext.workspaceId,
       })
       const repository = yield* dependencies.resolveRepositoryEffect()
 
@@ -75,6 +76,7 @@ export function createResourceOperations(
         actionId: "chats.citation.record",
         authorization: normalizedContext.authorization,
         organizationId: normalizedContext.organizationId,
+        workspaceId: normalizedContext.workspaceId,
       })
       const createdAt = dependencies.now()
       const documentChunkId = yield* normalizeOptionalTextEffect(

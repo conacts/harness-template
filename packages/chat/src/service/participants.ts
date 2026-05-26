@@ -27,6 +27,7 @@ export function createParticipantOperations(
       actionId: "chats.participant.add",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const joinedAt = dependencies.now()
     const agentProfileId = yield* normalizeOptionalTextEffect(

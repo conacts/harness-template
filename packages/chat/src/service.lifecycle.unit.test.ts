@@ -300,6 +300,53 @@ describe("chat service lifecycle package tests", () => {
     })
   )
 
+  it.effect("derives workspace scope from the authorization actor", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatService()
+      const scopedAuthorization = {
+        actor: {
+          organizationId: "org_1",
+          type: "user",
+          userId: "user_1",
+          workspaceId: "workspace_context",
+        },
+        permissionGrants: createTestPermissionGrants(),
+      } satisfies ChatAccessAuthorizationInput
+      const scopedContext = createTestContext({
+        authorization: scopedAuthorization,
+      })
+
+      const organizationChat = yield* service.createChatEffect(createTestContext(), {
+        ownerUserId: "user_1",
+        title: "Organization-level review",
+        visibility: "organization",
+      })
+      const workspaceChat = yield* service.createChatEffect(scopedContext, {
+        ownerUserId: "user_1",
+        title: "Scoped workspace review",
+        visibility: "organization",
+      })
+      const scopedChats = yield* service.listChatsEffect(scopedContext)
+      const mismatchError = yield* Effect.flip(
+        service.listChatsEffect(
+          createTestContext({
+            authorization: scopedAuthorization,
+            workspaceId: "other_workspace",
+          })
+        )
+      )
+
+      assert.strictEqual(organizationChat.workspaceId, null)
+      assert.strictEqual(workspaceChat.workspaceId, "workspace_context")
+      assert.deepStrictEqual(
+        scopedChats.map((record) => record.id),
+        [workspaceChat.id]
+      )
+      assert.ok(mismatchError instanceof ChatInputError)
+      assert.strictEqual(mismatchError.field, "workspaceId")
+    })
+  )
+
   it.effect("rejects invalid participants, message sources, and stream responses", () =>
     Effect.gen(function* () {
       const { service } = createTestChatService()

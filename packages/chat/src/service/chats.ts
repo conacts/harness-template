@@ -45,6 +45,7 @@ export function createChatOperations(
       actionId: "chats.create",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const forkedFromChatId = yield* normalizeOptionalTextEffect(
       "forkedFromChatId",
@@ -117,6 +118,7 @@ export function createChatOperations(
       actionId: "chats.list",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const limit = yield* normalizeLimitEffect(input.limit)
@@ -145,6 +147,7 @@ export function createChatOperations(
       actionId: "chats.get",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const chat = yield* getChatRecordEffect(repository, {
@@ -164,6 +167,7 @@ export function createChatOperations(
       actionId: "chats.messages.list",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const repository = yield* dependencies.resolveRepositoryEffect()
     const chatId = yield* normalizeRequiredTextEffect("chatId", input.chatId)
@@ -195,6 +199,7 @@ export function createChatOperations(
       actionId: "chats.archive",
       authorization: normalizedContext.authorization,
       organizationId: normalizedContext.organizationId,
+      workspaceId: normalizedContext.workspaceId,
     })
     const archivedAt = dependencies.now()
 

@@ -342,6 +342,8 @@ export const validateMessagePartIndexEffect = Effect.fn("chat.service.validateMe
 export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")(function* (
   context: ChatOrganizationContext
 ) {
+  const workspaceId = yield* normalizeContextWorkspaceIdEffect(context)
+
   return {
     actor: yield* Schema.decodeUnknownEffect(chatActorSchema)(structuredClone(context.actor)).pipe(
       Effect.mapError(
@@ -355,9 +357,37 @@ export const normalizeContextEffect = Effect.fn("chat.service.normalizeContext")
     auditContext: context.context,
     authorization: context.authorization,
     organizationId: yield* normalizeRequiredTextEffect("organizationId", context.organizationId),
-    workspaceId: yield* normalizeOptionalTextEffect("workspaceId", context.workspaceId),
+    workspaceId,
   } satisfies NormalizedChatContext
 })
+
+const normalizeContextWorkspaceIdEffect = Effect.fn("chat.service.normalizeContextWorkspaceId")(
+  function* (context: ChatOrganizationContext) {
+    const contextWorkspaceId = yield* normalizeOptionalTextEffect(
+      "workspaceId",
+      context.workspaceId
+    )
+    const actorWorkspaceId = yield* normalizeOptionalTextEffect(
+      "authorization.actor.workspaceId",
+      context.authorization.actor.workspaceId
+    )
+
+    if (
+      contextWorkspaceId !== null &&
+      actorWorkspaceId !== null &&
+      contextWorkspaceId !== actorWorkspaceId
+    ) {
+      return yield* Effect.fail(
+        new ChatInputError({
+          field: "workspaceId",
+          message: "Chat workspaceId must match the authorization actor workspace.",
+        })
+      )
+    }
+
+    return contextWorkspaceId ?? actorWorkspaceId
+  }
+)
 
 export const normalizeMessagePartsEffect = Effect.fn("chat.service.normalizeMessageParts")(
   function* (value: unknown) {
