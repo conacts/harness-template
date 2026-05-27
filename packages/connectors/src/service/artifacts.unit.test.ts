@@ -2,7 +2,7 @@ import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
 import { connectorAuditActions } from "../audit/index.js"
-import { ConnectorsProviderError } from "../errors.js"
+import { ConnectorsProviderError, ConnectorsStateError } from "../errors.js"
 import {
   createConnection,
   createOversizedArtifactProvider,
@@ -13,7 +13,7 @@ describe("connectors service artifacts", () => {
   it("records fetched artifacts against connector resources", async () => {
     const { auditService, service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
+    const resourceSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
         connectionId: connection.id,
         mode: "full",
@@ -32,7 +32,14 @@ describe("connectors service artifacts", () => {
             resourceType: "file",
           },
         ],
-        syncJobId: syncJob.id,
+        syncJobId: resourceSyncJob.id,
+      })
+    )
+    const artifactSyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
+        connectionId: connection.id,
+        mode: "incremental",
+        organizationId: connection.organizationId,
       })
     )
     const [resource] = await Effect.runPromise(
@@ -53,7 +60,7 @@ describe("connectors service artifacts", () => {
         kind: "source",
         organizationId: connection.organizationId,
         originalFilename: "Evidence.txt",
-        syncJobId: syncJob.id,
+        syncJobId: artifactSyncJob.id,
       })
     )
     const auditEvents = await Effect.runPromise(
@@ -72,6 +79,7 @@ describe("connectors service artifacts", () => {
       checksumSha256: "sha256_evidence",
       contentType: "text/plain",
       externalResourceId: resource.id,
+      syncJobId: artifactSyncJob.id,
       status: "available",
     })
     expect(auditEvents).toHaveLength(1)
@@ -101,7 +109,6 @@ describe("connectors service artifacts", () => {
       service.fetchArtifactEffect({
         externalResourceId: resource.id,
         organizationId: connection.organizationId,
-        syncJobId: syncJob.id,
       })
     )
 
@@ -111,10 +118,55 @@ describe("connectors service artifacts", () => {
       originalFilename: resource.displayName,
       providerId: "mock",
       status: "available",
-      syncJobId: syncJob.id,
+      syncJobId: null,
     })
     expect(result.contentText).toEqual(expect.any(String))
     expect(result.contentText?.length).toBeGreaterThan(0)
+  })
+
+  it("rejects artifact links to terminal sync jobs", async () => {
+    const { service } = createTestConnectorsService()
+    const connection = await createConnection(service, { status: "active" })
+    const syncJob = await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.fetchArtifactEffect({
+          externalResourceId: resource.id,
+          organizationId: connection.organizationId,
+          syncJobId: syncJob.id,
+        })
+      )
+    )
+    const artifacts = await Effect.runPromise(
+      service.listExternalArtifactsEffect({
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsStateError)
+    expect(error).toMatchObject({
+      resourceId: syncJob.id,
+      resourceType: "connector_sync_job",
+      state: "completed",
+    })
+    expect(artifacts).toEqual([])
   })
 
   it("records failed artifacts when provider fetches exceed the connector file cap", async () => {

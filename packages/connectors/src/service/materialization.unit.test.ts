@@ -39,7 +39,7 @@ describe("connectors service materialization", () => {
       storage: storage.service,
     })
     const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
+    await Effect.runPromise(
       service.syncConnectionEffect({
         connectionId: connection.id,
         mode: "full",
@@ -70,7 +70,6 @@ describe("connectors service materialization", () => {
         documentId: document.id,
         externalResourceId: resource.id,
         organizationId: connection.organizationId,
-        syncJobId: syncJob.id,
       })
     )
     const rematerialized = await Effect.runPromise(
@@ -80,7 +79,6 @@ describe("connectors service materialization", () => {
         externalResourceId: resource.id,
         organizationId: connection.organizationId,
         rematerializationPolicy: "create_new_version",
-        syncJobId: syncJob.id,
       })
     )
 
@@ -130,7 +128,7 @@ describe("connectors service materialization", () => {
       storage: storage.service,
     })
     const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
+    await Effect.runPromise(
       service.syncConnectionEffect({
         connectionId: connection.id,
         mode: "full",
@@ -154,7 +152,6 @@ describe("connectors service materialization", () => {
           documentId: "doc_missing",
           externalResourceId: resource.id,
           organizationId: connection.organizationId,
-          syncJobId: syncJob.id,
         })
       )
     )

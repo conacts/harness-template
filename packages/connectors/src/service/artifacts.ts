@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import { recordConnectorArtifactFetchedAuditEffect } from "../audit/index.js"
 import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
+import type { ConnectorExternalResourceRecord, ConnectorsRepository } from "../repository/index.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
@@ -120,21 +121,11 @@ export function createConnectorArtifactOperations(
           })
 
           if (syncJobId) {
-            const syncJob = yield* getSyncJobRecordEffect(repository, {
+            yield* assertSyncJobCanRecordArtifactEffect(repository, {
+              resource,
               organizationId,
               syncJobId,
             })
-
-            if (syncJob.connectionId !== resource.connectionId) {
-              return yield* Effect.fail(
-                new ConnectorsStateError({
-                  message: "Connector artifact sync job belongs to a different connection.",
-                  resourceId: syncJob.id,
-                  resourceType: "connector_sync_job",
-                  state: syncJob.status,
-                })
-              )
-            }
           }
 
           const artifact = yield* repository.createConnectorExternalArtifactEffect({
@@ -212,3 +203,43 @@ export function createConnectorArtifactOperations(
     recordFetchedArtifactEffect,
   }
 }
+
+const assertSyncJobCanRecordArtifactEffect = Effect.fn(
+  "connectors.service.assertSyncJobCanRecordArtifact"
+)(function* (
+  repository: ConnectorsRepository,
+  input: {
+    readonly organizationId: string
+    readonly resource: ConnectorExternalResourceRecord
+    readonly syncJobId: string
+  }
+) {
+  const syncJob = yield* getSyncJobRecordEffect(repository, {
+    organizationId: input.organizationId,
+    syncJobId: input.syncJobId,
+  })
+
+  if (syncJob.connectionId !== input.resource.connectionId) {
+    return yield* Effect.fail(
+      new ConnectorsStateError({
+        message: "Connector artifact sync job belongs to a different connection.",
+        resourceId: syncJob.id,
+        resourceType: "connector_sync_job",
+        state: syncJob.status,
+      })
+    )
+  }
+
+  if (syncJob.status !== "running") {
+    return yield* Effect.fail(
+      new ConnectorsStateError({
+        message: "Connector artifact sync job must be running to record fetched artifacts.",
+        resourceId: syncJob.id,
+        resourceType: "connector_sync_job",
+        state: syncJob.status,
+      })
+    )
+  }
+
+  return syncJob
+})
