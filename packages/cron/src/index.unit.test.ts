@@ -34,7 +34,7 @@ describe("cron definitions", () => {
       id: "workspace-outbox-drain",
       path: "/api/cron/workspace-outbox-drain",
       routePath: "/workspace-outbox-drain",
-      schedule: "*/10 * * * *",
+      schedule: "10 8 * * *",
     })
   })
 
@@ -46,7 +46,7 @@ describe("cron definitions", () => {
       },
       {
         path: "/api/cron/workspace-outbox-drain",
-        schedule: "*/10 * * * *",
+        schedule: "10 8 * * *",
       },
     ])
   })

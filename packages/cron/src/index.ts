@@ -41,7 +41,7 @@ export const workspaceOutboxDrainCronJob = defineCronJob({
   description: "Drain retryable workspace outbox events.",
   id: cronJobIds.workspaceOutboxDrain,
   routePath: "/workspace-outbox-drain",
-  schedule: "*/10 * * * *",
+  schedule: "10 8 * * *",
 })
 
 export const cronJobDefinitions = defineCronJobs({

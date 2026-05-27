@@ -7,7 +7,7 @@
     },
     {
       "path": "/api/cron/workspace-outbox-drain",
-      "schedule": "*/10 * * * *"
+      "schedule": "10 8 * * *"
     }
   ],
   "functions": {
