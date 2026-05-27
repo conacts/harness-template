@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class AiAuditRecordError extends Schema.TaggedErrorClass<AiAuditRecordError>()(
   "AiAuditRecordError",
   {
@@ -101,6 +103,7 @@ export class AiRepositoryError extends Schema.TaggedErrorClass<AiRepositoryError
 }
 
 export type AiServiceError =
+  | AccessError
   | AiAuditRecordError
   | AiConfigurationError
   | AiGenerationNotFoundError

@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
 import { AiProviderError } from "@repo/ai"
 import { Effect } from "effect"
@@ -18,6 +19,7 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    ai_generation: ["create"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -120,6 +122,44 @@ describe("AI routes", () => {
       error: "AI provider operation failed: vercel-ai-gateway.generateText.",
     })
     expect(response.status).toBe(502)
+  })
+
+  it("maps AI access denials to JSON responses", async () => {
+    const service = createAiServiceStub({
+      generateTextEffect: vi.fn<AiApiService["generateTextEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "ai.generation.text.generate",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            resourceType: "ai_generation",
+            safeSummary: "API key is missing required permission ai_generation:create.",
+          })
+        )
+      ),
+    })
+    const app = createTestAiApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/generations/text", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        prompt: "Summarize this document.",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "AI_ACCESS_DENIED",
+      error: "API key is missing required permission ai_generation:create.",
+    })
+    expect(response.status).toBe(403)
   })
 
   it("rejects missing API keys before calling the service", async () => {
