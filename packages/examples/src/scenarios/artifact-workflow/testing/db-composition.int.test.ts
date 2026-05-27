@@ -69,4 +69,54 @@ describe("artifact workflow example DB composition", () => {
       persisted,
     })
   })
+
+  it("refreshes an existing artifact-workflow graph for the same run id", async () => {
+    const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 10)
+    const sourceExample = await Effect.runPromise(
+      createArtifactWorkflowExampleEffect().pipe(Effect.orDie)
+    )
+
+    await Effect.runPromise(
+      materializeArtifactWorkflowExampleEffect({
+        dbClient,
+        onCreatedOrganizationId: (organizationId) => {
+          createdOrganizationIds.push(organizationId)
+        },
+        onCreatedUserId: (userId) => {
+          createdUserIds.push(userId)
+        },
+        runId,
+        sourceResolvedExample: sourceExample.resolvedExample,
+      }).pipe(Effect.orDie)
+    )
+
+    const materialized = await Effect.runPromise(
+      materializeArtifactWorkflowExampleEffect({
+        dbClient,
+        onCreatedOrganizationId: (organizationId) => {
+          createdOrganizationIds.push(organizationId)
+        },
+        onCreatedUserId: (userId) => {
+          createdUserIds.push(userId)
+        },
+        runId,
+        sourceResolvedExample: sourceExample.resolvedExample,
+      }).pipe(Effect.orDie)
+    )
+    const persisted = await Effect.runPromise(
+      readMaterializedArtifactWorkflowEffect(materialized).pipe(Effect.orDie)
+    )
+    const auditActions = await Effect.runPromise(
+      listArtifactWorkflowAuditActionsEffect({
+        dbClient,
+        organizationId: materialized.organization.id,
+      })
+    )
+
+    assertMaterializedArtifactWorkflow({
+      auditActions,
+      materialized,
+      persisted,
+    })
+  })
 })

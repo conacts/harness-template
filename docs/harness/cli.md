@@ -285,9 +285,10 @@ Run it through the root convenience script after `pnpm runtime:setup` and
 pnpm examples:materialize -- --run-id local-demo
 ```
 
-The command refuses `NODE_ENV=production` or `VERCEL_ENV=production`. Keep this
-surface out of `packages/examples`; that package remains the importable example
-source, while the CLI/root script owns operator-side materialization.
+The command refuses `NODE_ENV=production`, `VERCEL_ENV=preview`, or
+`VERCEL_ENV=production`. Keep this surface out of `packages/examples`; that
+package remains the importable example source, while the CLI/root script owns
+operator-side materialization.
 
 ## Evidence Smoke Commands
 

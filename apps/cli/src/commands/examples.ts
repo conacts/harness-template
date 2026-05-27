@@ -158,12 +158,16 @@ function resolveMaterializerEnvEffect(
 function requireSafeMaterializerEnvironmentEffect(
   env: CliMaterializerEnv
 ): Effect.Effect<void, ExamplesMaterializerCommandError> {
-  if (env.NODE_ENV === "production" || env.VERCEL_ENV === "production") {
+  if (
+    env.NODE_ENV === "production" ||
+    env.VERCEL_ENV === "preview" ||
+    env.VERCEL_ENV === "production"
+  ) {
     return Effect.fail(
       new ExamplesMaterializerCommandError({
         code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
         message:
-          "Refusing to materialize examples in a production environment. Use local, test, development, or preview configuration.",
+          "Refusing to materialize examples in a shared deployment environment. Use local, test, or development configuration.",
       })
     )
   }

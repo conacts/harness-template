@@ -201,6 +201,29 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("refuses to materialize examples in Vercel preview", async () => {
+    const result = await runExamplesMaterializeArtifactWorkflow({
+      env: {
+        ...env,
+        VERCEL_ENV: "preview",
+      },
+      examplesMaterializer: {
+        createSourceExampleEffect: () =>
+          Effect.succeed({
+            resolvedExample: buildResolvedExample("resolved_source"),
+          }),
+      },
+      runId: "run-test-123",
+    })
+
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
+      },
+      ok: false,
+    })
+  })
+
   it("lists API keys through the injected auth manager", async () => {
     const result = await runApiKeyList({
       apiKeyManager: createApiKeyManagerFixture(),
