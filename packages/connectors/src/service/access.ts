@@ -1,13 +1,10 @@
 import {
   AccessInputError,
   actionDefinitionToAccessActionMetadata,
+  createAuthorizationAccessReaders,
   createAccessReadersLayer,
   requireAuthorizedEffect,
   type AccessActionMetadataRecord,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
-  type AccessPermissionGrant,
   type AccessReaders,
 } from "@repo/access"
 import { Effect } from "effect"
@@ -74,96 +71,19 @@ function createConnectorAccessReaders(
   authorization: ConnectorAccessAuthorizationInput,
   organizationId: string
 ): AccessReaders {
-  const actor = authorization.actor
-  const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
-
-  return {
-    actions: {
+  return createAuthorizationAccessReaders({
+    actionMetadata: {
       getActionMetadataEffect: (query) =>
         Effect.sync(() => findConnectorActionMetadata(query.actionId)),
     },
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            query.organizationId !== organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `connector_access_snapshot_${query.agentRunId}`,
-            organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            query.organizationId !== organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            query.organizationId !== organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `connector_access_membership_${query.userId}`,
-            organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
-    resources: {
-      findResourceEffect: () => Effect.succeed(null),
-    },
-    workspaces: {
-      findWorkspaceEffect: () => Effect.succeed(null),
-    },
-  }
+    authorization,
+    organizationId,
+    recordIdPrefix: "connector_access",
+  })
 }
 
 function findConnectorActionMetadata(actionId: string): AccessActionMetadataRecord | null {
   return connectorActionMetadata.find((action) => action.id === actionId) ?? null
-}
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
 }
 
 const normalizeRequiredTextEffect = Effect.fn("connectors.service.access.normalizeRequiredText")(

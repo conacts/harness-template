@@ -1,12 +1,9 @@
 import {
   actionDefinitionToAccessActionMetadata,
+  createAuthorizationAccessReaders,
   createAccessReadersLayer,
   requireAuthorizedEffect,
   type AccessActionMetadataRecord,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
-  type AccessPermissionGrant,
   type AccessReaders,
 } from "@repo/access"
 import { Effect } from "effect"
@@ -26,7 +23,10 @@ const paymentsActionMetadata = paymentsActionManifest.map(actionDefinitionToAcce
 
 export const requirePaymentsActionAccessEffect = Effect.fn("payments.service.requireActionAccess")(
   function* (input: RequirePaymentsActionAccessInput) {
-    const readers = createPaymentsAccessReaders(input.authorization)
+    const readers = createPaymentsAccessReaders({
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+    })
 
     return yield* requireAuthorizedEffect({
       actionId: input.actionId,
@@ -42,79 +42,18 @@ export const requirePaymentsActionAccessEffect = Effect.fn("payments.service.req
   }
 )
 
-function createPaymentsAccessReaders(
-  authorization: PaymentsAccessAuthorizationInput
-): AccessReaders {
-  const actor = authorization.actor
-  const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
-
-  return {
-    actions: {
+function createPaymentsAccessReaders(input: {
+  readonly authorization: PaymentsAccessAuthorizationInput
+  readonly organizationId: string
+}): AccessReaders {
+  return createAuthorizationAccessReaders({
+    actionMetadata: {
       getActionMetadataEffect: (query) =>
         Effect.sync(() => findPaymentsActionMetadata(query.actionId)),
     },
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `payments_access_snapshot_${query.agentRunId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `payments_access_membership_${query.userId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
+    authorization: input.authorization,
+    organizationId: input.organizationId,
+    recordIdPrefix: "payments_access",
     resources: {
       findResourceEffect: (query) =>
         Effect.sync(() => ({
@@ -127,7 +66,7 @@ function createPaymentsAccessReaders(
     workspaces: {
       findWorkspaceEffect: () => Effect.succeed(null),
     },
-  }
+  })
 }
 
 function findPaymentsActionMetadata(actionId: string): AccessActionMetadataRecord | null {
@@ -141,13 +80,4 @@ function resolvePaymentsResourceType(actionId: PaymentsActionId): string {
     case "payments.status.get":
       return "billing_status"
   }
-}
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
 }
