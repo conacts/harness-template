@@ -71,6 +71,13 @@
       "when": 1779844311393,
       "tag": "0009_special_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1779866271932,
+      "tag": "0010_dizzy_peter_quill",
+      "breakpoints": true
     }
   ]
 }

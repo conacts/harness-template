@@ -11,6 +11,7 @@ import { WorkspaceQueuePublishError } from "../errors.js"
 import { runPromiseEffectOrThrow } from "../effect.js"
 
 export type WorkspaceCreatedQueuePublishInput = {
+  readonly idempotencyKey?: string
   readonly workspaceId: string
 }
 
@@ -50,6 +51,7 @@ export const publishWorkspaceCreatedQueueEventEffect = Effect.fn(
       payload: {
         workspaceId: input.workspaceId,
       },
+      idempotencyKey: input.idempotencyKey,
     },
     options
   ).pipe(

@@ -7,6 +7,7 @@ import { DatabaseTransactionError, runDatabaseTransactionEffect } from "@repo/db
 import { Effect } from "effect"
 
 import { WorkspaceRepositoryError } from "../../errors.js"
+import { createDrizzleWorkspaceOutboxRepository } from "../../queues/outbox.js"
 import { createDrizzleWorkspaceRepository } from "../../repository.js"
 import type { RunWorkspacesLifecycleTransactionEffect } from "./types.js"
 
@@ -25,6 +26,7 @@ export function createDatabaseWorkspacesLifecycleTransactionRunner(
           createAuditService({
             getRepository: () => createDrizzleAuditEventRepository(transaction),
           }),
+        outboxRepository: createDrizzleWorkspaceOutboxRepository(transaction),
         repository: createDrizzleWorkspaceRepository(transaction),
       })
     ).pipe(

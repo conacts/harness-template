@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { AuditInputError, type AuditService } from "@repo/audit"
-import { auditEvent, organization, workspace } from "@repo/db/schema"
+import { auditEvent, organization, workspace, workspaceOutboxEvent } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
@@ -56,8 +56,23 @@ describe("workspaces service transaction integration", () => {
     expect(persistedWorkspace?.slug).toBe("control-plane")
     expect(auditEvents.map((event) => event.action)).toEqual([workspaceAuditActions.created])
     expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+      idempotencyKey: `workspace.created:${record.id}`,
       workspaceId: record.id,
     })
+    await expect(
+      listWorkspaceOutboxEvents(record.id, organizationRecord.id)
+    ).resolves.toMatchObject([
+      {
+        attemptCount: 0,
+        deliveredAt: expect.any(Date),
+        eventName: "workspace.created",
+        idempotencyKey: `workspace.created:${record.id}`,
+        payloadJson: {
+          workspaceId: record.id,
+        },
+        status: "delivered",
+      },
+    ])
   })
 
   it("rolls back workspace creation and skips queue fan-out when required audit fails", async () => {
@@ -83,10 +98,12 @@ describe("workspaces service transaction integration", () => {
     )
     const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
     const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+    const outboxEvents = await listOrganizationOutboxEvents(organizationRecord.id)
 
     expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
     expect(persistedWorkspace).toBeNull()
     expect(auditEvents).toEqual([])
+    expect(outboxEvents).toEqual([])
     expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
   })
 
@@ -177,7 +194,7 @@ describe("workspaces service transaction integration", () => {
     expect(auditEvents).toEqual([])
   })
 
-  it("keeps queue publishing outside the creation transaction", async () => {
+  it("leaves a retryable outbox event when post-commit queue publishing fails", async () => {
     const organizationRecord = await createTestOrganization("queue_failure")
     const queuePublisher = createWorkspaceQueuePublisherStub({
       publishWorkspaceCreatedEffect: vi.fn<
@@ -190,23 +207,30 @@ describe("workspaces service transaction integration", () => {
       queuePublisher,
     })
 
-    const error = await Effect.runPromise(
-      Effect.flip(
-        service.createWorkspaceEffect(createActor(organizationRecord.id), {
-          name: "Control Plane",
-          organizationId: organizationRecord.id,
-          slug: "control-plane",
-        })
-      )
+    const record = await Effect.runPromise(
+      service.createWorkspaceEffect(createActor(organizationRecord.id), {
+        name: "Control Plane",
+        organizationId: organizationRecord.id,
+        slug: "control-plane",
+      })
     )
     const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
     const auditEvents = persistedWorkspace
       ? await listWorkspaceAuditEvents(persistedWorkspace.id, organizationRecord.id)
       : []
+    const outboxEvents = await listWorkspaceOutboxEvents(record.id, organizationRecord.id)
 
-    expect(error).toBeInstanceOf(WorkspaceQueuePublishError)
     expect(persistedWorkspace?.slug).toBe("control-plane")
     expect(auditEvents.map((event) => event.action)).toEqual([workspaceAuditActions.created])
+    expect(outboxEvents).toMatchObject([
+      {
+        attemptCount: 1,
+        eventName: "workspace.created",
+        idempotencyKey: `workspace.created:${record.id}`,
+        lastErrorMessage: "Workspace queue event publishing failed.",
+        status: "retryable",
+      },
+    ])
   })
 })
 
@@ -324,6 +348,25 @@ function listWorkspaceAuditEvents(workspaceId: string, organizationId: string) {
 
 function listOrganizationAuditEvents(organizationId: string) {
   return dbClient.db.select().from(auditEvent).where(eq(auditEvent.organizationId, organizationId))
+}
+
+function listWorkspaceOutboxEvents(workspaceId: string, organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(workspaceOutboxEvent)
+    .where(
+      and(
+        eq(workspaceOutboxEvent.organizationId, organizationId),
+        eq(workspaceOutboxEvent.workspaceId, workspaceId)
+      )
+    )
+}
+
+function listOrganizationOutboxEvents(organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(workspaceOutboxEvent)
+    .where(eq(workspaceOutboxEvent.organizationId, organizationId))
 }
 
 function createWorkspaceQueuePublisherStub(

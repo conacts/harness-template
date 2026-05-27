@@ -98,6 +98,16 @@ queue publisher or handler in `src/queues/`, inject it through the package
 dependency layer, and keep provider-specific Vercel wiring at the API/runtime
 boundary.
 
+Use direct post-commit queue publishing only when losing the fan-out is
+acceptable or the work can be recomputed from product state. When the product
+transition must durably request downstream work, write a package-owned outbox
+row inside the same transaction as the product/audit rows, then dispatch it
+after commit. `packages/workspaces` owns the first narrow slice of this pattern:
+workspace creation writes a `workspace_outbox_event` row for `workspace.created`,
+dispatches it with a deterministic queue idempotency key, marks successful
+publishes delivered, and leaves publish failures retryable for a later
+dispatcher run.
+
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
 queue credentials or publish remote queue messages. Use package/API unit tests

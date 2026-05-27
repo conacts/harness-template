@@ -43,31 +43,36 @@ Service methods return durable `WorkspaceRecord` values. HTTP adapters are
 responsible for serializing dates and shaping API responses.
 
 Workspace create, update, and delete operations record lifecycle audit events
-through `@repo/audit` after workspace persistence. Create records
-`workspace.created` before queue publication. Audit and queue failures are
-fail-loud so callers cannot mistake partial side effects for a fully completed
-lifecycle transition.
+through `@repo/audit` inside the workspace lifecycle transaction. Create records
+`workspace.created` and a `workspace.created` outbox event before commit. The
+service then makes a post-commit dispatch attempt; publish failures leave the
+outbox event in a retryable state for a later dispatcher run instead of losing
+the event.
 
 Workspace-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic
 `@repo/audit` inputs inline.
 
 Workspace-specific queue publishing and handlers live in `src/queues/`. The
-service should publish through `WorkspaceQueuePublisher`; API/runtime adapters
-decide whether that publisher is the no-op local publisher or Vercel Queues.
+service should publish through the workspace outbox dispatcher. API/runtime
+adapters decide whether the dispatcher uses the no-op local publisher or Vercel
+Queues.
 
 ## Transaction Matrix
 
 | Transition | Service Method | Mode | Atomic Writes | External Work |
 |---|---|---|---|---|
-| Create workspace | `createWorkspaceEffect` | transactional commit + post-commit fan-out | `workspace`, `audit_event` | queue publish after commit |
+| Create workspace | `createWorkspaceEffect` | transactional commit + durable post-commit fan-out | `workspace`, `audit_event`, `workspace_outbox_event` | outbox dispatch after commit |
 | Update workspace | `updateWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
 | Delete workspace | `deleteWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
 | Get/list workspaces | `getWorkspaceEffect`, `listWorkspacesEffect` | read-only | none | none |
 
-Queue publishing is deliberately outside the create transaction. If workspace
-creation must eventually guarantee queue delivery, add an outbox row inside the
-workspace transaction before dispatching it from a separate worker.
+Queue provider calls are deliberately outside the create transaction. The
+`workspace.created` outbox row is written inside the transaction, then
+dispatched after commit. Use direct post-commit fan-out only for side effects
+that are acceptable to lose or recompute. Use an outbox row when the product
+state transition must durably request async work, notifications, cleanup, or
+workflow starts.
 
 Injected audit services do not disable the default DB transaction path. If the
 audit write fails, workspace create/update/delete writes roll back before queue

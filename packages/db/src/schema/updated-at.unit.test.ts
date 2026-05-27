@@ -44,6 +44,7 @@ describe("database-managed updated_at triggers", () => {
       "user",
       "verification",
       "workspace",
+      "workspace_outbox_event",
     ])
   })
 
