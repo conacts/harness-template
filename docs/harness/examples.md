@@ -30,7 +30,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | package shell with resolved-example types, typed errors, artifact-workflow example, and DB-backed composition test | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data, not an operator command, seed runner, file writer, or cleanup executor. |
+| `@repo/examples` | package shell with resolved-example types, typed errors, artifact-workflow example, testing materializer proof, and DB-backed composition test | The first example composes public package testing surfaces and returns a `ResolvedExample`. It is importable example data; the root `pnpm examples:materialize` command is the separate operator consumer. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the example materialization layer. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -185,10 +185,13 @@ Rules:
 - Keep scenario selection honest. `exampleNames` and
   `exampleDefinitions` must include only scenarios that have a real
   implementation and tests.
-- If a future seed/materializer command is needed, it should be explicit about
-  target environment and fail loudly outside local/development contexts.
+- Seed/materializer commands should live outside `packages/examples`, be
+  explicit about target environment, and fail loudly outside local/development
+  contexts.
 - Seed/materializers should consume a `ResolvedExample` rather than infer
-  created resources.
+  created resources. The current root command is
+  `pnpm examples:materialize -- --run-id <id>`, backed by the CLI
+  `examples materialize-artifact-workflow` command.
 
 ## Journeys Vs Examples
 

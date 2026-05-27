@@ -32,6 +32,39 @@ export function createCliEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
 
 export type CliEnv = ReturnType<typeof createCliEnv>
 
+export function createCliMaterializerEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
+  return createEnv({
+    server: {
+      DATABASE_URL: z.string().min(1),
+      HARNESS_WORKSPACE: z.string().min(1),
+      NODE_ENV: z.enum(["development", "production", "test"]).optional(),
+      VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
+    },
+    runtimeEnvStrict: {
+      DATABASE_URL: runtimeEnv.DATABASE_URL,
+      HARNESS_WORKSPACE: runtimeEnv.HARNESS_WORKSPACE,
+      NODE_ENV: runtimeEnv.NODE_ENV,
+      VERCEL_ENV: runtimeEnv.VERCEL_ENV,
+    },
+    emptyStringAsUndefined: true,
+    onValidationError: (issues) => {
+      throw new Error(
+        [
+          "Invalid examples materializer environment.",
+          "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
+          ...issues.map((issue) => {
+            const path = issue.path?.join(".") || "environment"
+
+            return `- ${path}: ${issue.message}`
+          }),
+        ].join("\n")
+      )
+    },
+  })
+}
+
+export type CliMaterializerEnv = ReturnType<typeof createCliMaterializerEnv>
+
 export function resolveApiBaseUrl(options: {
   apiUrl?: string
   direct?: boolean

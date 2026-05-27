@@ -70,4 +70,5 @@ export type MaterializeArtifactWorkflowExampleInput = {
   readonly onCreatedOrganizationId?: (organizationId: string) => void
   readonly onCreatedUserId?: (userId: string) => void
   readonly runId: string
+  readonly sourceResolvedExample: ResolvedExample
 }

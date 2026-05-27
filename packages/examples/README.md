@@ -10,8 +10,9 @@ example output. It is an importable example source, not a command surface.
 `incubating`
 
 The package owns the first in-memory artifact-workflow scenario. Database-backed
-composition is covered by a focused integration test, but package-owned
-materialization commands are intentionally deferred until a product needs them.
+composition is covered by a focused integration test and a testing-only
+materializer surface consumed by the root `pnpm examples:materialize` command.
+Package-owned materialization commands remain intentionally out of scope.
 
 ## Scope
 
@@ -83,12 +84,13 @@ options should tune a complete example, not create incomplete variants.
 
 Examples do not write files, persist receipts, seed databases directly, expose
 CLI commands, or own cleanup execution. They return importable, deterministic
-data. Future seed or materializer commands should consume `@repo/examples` and
-decide how to persist or clean up local state at the command boundary.
+data. Seed or materializer commands consume `@repo/examples` and decide how to
+persist or clean up local state at the command boundary.
 
 Scenario-local `testing/` helpers may materialize an example through real
-package services for integration tests. Those helpers are proof fixtures, not
-runtime exports, seed commands, or cleanup executors.
+package services for integration tests and local/development command consumers.
+Those helpers are proof fixtures and approved testing surfaces, not package
+runtime seed commands or cleanup executors.
 
 The first intended scenario is `artifact-workflow`:
 

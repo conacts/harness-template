@@ -87,6 +87,7 @@ pnpm cli agents record-artifact --api-key org_test_... --agent-run-id agent_run_
 pnpm cli agents complete-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli agents fail-run --api-key org_test_... --agent-run-id agent_run_123 --error-message "Provider failed."
 pnpm cli agents cancel-run --api-key org_test_... --agent-run-id agent_run_123
+pnpm cli examples materialize-artifact-workflow --run-id local-demo
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -267,6 +268,27 @@ Fetched mock artifacts return metadata plus fixture text in the API response.
 Materialization writes the fetched artifact to organization storage and creates
 a connector-backed document version. Evidence citation attachment remains a
 separate `@repo/evidence` composition step.
+
+## Example Materializer Commands
+
+`examples materialize-artifact-workflow` is a local/development-only seed
+consumer for the resolved `@repo/examples` artifact-workflow shape. It loads the
+source `ResolvedExample`, writes a coherent organization, workspace, document,
+evidence, export, chat, and agent graph through package services and approved
+testing setup surfaces, then prints a JSON receipt with created ids and cleanup
+hints.
+
+Run it through the root convenience script after `pnpm runtime:setup` and
+`pnpm db:setup`:
+
+```bash
+pnpm examples:materialize -- --run-id local-demo
+```
+
+The command refuses `NODE_ENV=production`, `VERCEL_ENV=preview`, or
+`VERCEL_ENV=production`. Keep this surface out of `packages/examples`; that
+package remains the importable example source, while the CLI/root script owns
+operator-side materialization.
 
 ## Evidence Smoke Commands
 
