@@ -142,6 +142,67 @@ describe("connectors service access policy", () => {
 
     expect(error).toBeInstanceOf(AccessDeniedError)
   })
+
+  it("denies organization-only callers before recording connection health", async () => {
+    const { repository, service } = createTestConnectorsService()
+    const connection = await createConnection(service)
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.recordConnectionHealthCheckEffect({
+          authorization: organizationOnlyAuthorization,
+          connectionId: connection.id,
+          healthMessage: "Provider reachable.",
+          healthStatus: "healthy",
+          organizationId,
+        })
+      )
+    )
+    const persistedConnection = await Effect.runPromise(
+      repository.getConnectorConnectionEffect({
+        connectionId: connection.id,
+        organizationId,
+      })
+    )
+
+    expect(error).toBeInstanceOf(AccessDeniedError)
+    expect(persistedConnection).toMatchObject({
+      healthMessage: null,
+      healthStatus: "unknown",
+      lastHealthCheckedAt: null,
+      status: "pending",
+    })
+  })
+
+  it("denies organization-only callers before recording fetched artifacts", async () => {
+    const { repository, service } = createTestConnectorsService()
+    const { resource } = await createSyncedResource(service)
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.recordFetchedArtifactEffect({
+          authorization: organizationOnlyAuthorization,
+          byteSize: 128,
+          checksumSha256: "sha256_evidence",
+          contentType: "text/plain",
+          externalResourceId: resource.id,
+          kind: "source",
+          organizationId,
+          originalFilename: "Evidence.txt",
+        })
+      )
+    )
+    const artifacts = await Effect.runPromise(
+      repository.listConnectorExternalArtifactsEffect({
+        externalResourceId: resource.id,
+        limit: 100,
+        organizationId,
+      })
+    )
+
+    expect(error).toBeInstanceOf(AccessDeniedError)
+    expect(artifacts).toEqual([])
+  })
 })
 
 async function createSyncedResource(
