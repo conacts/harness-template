@@ -35,6 +35,18 @@ export function createDefaultGoogleDriveCredentialResolver(): GoogleDriveCredent
           )
         }
 
+        const credentialOwnerUserId = connection.createdByUserId
+        if (!credentialOwnerUserId) {
+          return yield* Effect.fail(
+            createGoogleDriveProviderError({
+              code: "GOOGLE_DRIVE_CREDENTIAL_OWNER_REQUIRED",
+              message:
+                "Google Drive better_auth_account credential references require a connection owner.",
+              operation,
+            })
+          )
+        }
+
         const account = yield* Effect.tryPromise({
           try: async () => {
             const [{ db }, schema] = await Promise.all([
@@ -54,7 +66,8 @@ export function createDefaultGoogleDriveCredentialResolver(): GoogleDriveCredent
               .where(
                 and(
                   eq(schema.account.id, connection.credentialRefId),
-                  eq(schema.account.providerId, "google")
+                  eq(schema.account.providerId, "google"),
+                  eq(schema.account.userId, credentialOwnerUserId)
                 )
               )
               .limit(1)

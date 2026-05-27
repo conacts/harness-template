@@ -229,8 +229,11 @@ Generic connector records store references to credentials, not credentials.
 
 Use fields like `credentialRefType` and `credentialRefId` rather than
 `accessToken`, `refreshToken`, or provider secrets. The Google Drive alpha maps
-`better_auth_account` refs to Better Auth account rows at provider-call time.
-A later credential resolver can add a dedicated credential vault.
+`better_auth_account` refs to Better Auth account rows at provider-call time,
+but only when the account is owned by the connector connection's
+`createdByUserId` and that user is still a member of the connection
+organization. A later credential resolver can add a dedicated credential vault
+or explicit shared credential grant.
 
 Never pull production credentials into local worktrees. Local provider tooling
 should use Vercel Development env, ignored local files, or test-only fake

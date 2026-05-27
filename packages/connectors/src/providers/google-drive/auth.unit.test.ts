@@ -63,7 +63,33 @@ describe("google drive credential resolvers", () => {
     })
   })
 
-  it("scopes Better Auth account lookup through organization membership", async () => {
+  it("requires a connection owner for Better Auth account lookup", async () => {
+    const resolver = createDefaultGoogleDriveCredentialResolver()
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        resolver.resolveCredentialEffect(
+          buildConnectorConnectionRecord({
+            credentialRefId: "account_google_test",
+            credentialRefType: "better_auth_account",
+            createdByUserId: null,
+            organizationId: "org_scoped",
+            providerId: "google_drive",
+          }),
+          "sync"
+        )
+      )
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsProviderError)
+    expect(error).toMatchObject({
+      code: "GOOGLE_DRIVE_CREDENTIAL_OWNER_REQUIRED",
+      operation: "sync",
+      providerId: "google_drive",
+    })
+  })
+
+  it("scopes Better Auth account lookup through connection owner and organization membership", async () => {
     const schema = {
       account: {
         id: "account.id",
@@ -103,6 +129,7 @@ describe("google drive credential resolvers", () => {
         buildConnectorConnectionRecord({
           credentialRefId: "account_google_test",
           credentialRefType: "better_auth_account",
+          createdByUserId: "user_owner",
           organizationId: "org_scoped",
           providerId: "google_drive",
         }),
@@ -117,5 +144,6 @@ describe("google drive credential resolvers", () => {
       scope: "https://www.googleapis.com/auth/drive.readonly",
     })
     expect(query.innerJoin).toHaveBeenCalledWith(schema.member, expect.anything())
+    expect(JSON.stringify(query.where.mock.calls[0]?.[0])).toContain("user_owner")
   })
 })
