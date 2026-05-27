@@ -24,6 +24,13 @@ const validActor = {
   },
 } satisfies ApiActorContext
 
+const organizationWriteActor = {
+  ...validActor,
+  permissions: {
+    organization: ["write"],
+  },
+} satisfies ApiActorContext
+
 describe("export routes", () => {
   it("creates storage-backed markdown exports through the service", async () => {
     const service = createExportsServiceStub()
@@ -351,21 +358,22 @@ describe("export routes", () => {
     })
     const app = createTestExportsApp({
       service,
-      verifyApiKey: async () => validActor,
+      verifyApiKey: async () => organizationWriteActor,
     })
+    const request = {
+      format: "json",
+      input: {
+        ok: true,
+      },
+      organizationId: "org_123",
+      sourceResource: {
+        id: "eclaim_123",
+        type: "evidence_claim",
+      },
+      title: "Evidence Packet",
+    } satisfies CreateExportRequest
     const response = await app.request("/", {
-      body: JSON.stringify({
-        format: "json",
-        input: {
-          ok: true,
-        },
-        organizationId: "org_123",
-        sourceResource: {
-          id: "eclaim_123",
-          type: "evidence_claim",
-        },
-        title: "Evidence Packet",
-      }),
+      body: JSON.stringify(request),
       headers: {
         [apiKeyHeaderName]: "valid-key",
         "content-type": "application/json",
@@ -373,11 +381,44 @@ describe("export routes", () => {
       method: "POST",
     })
 
+    expect(service.createExportEffect).toHaveBeenCalledWith(organizationWriteActor, request)
     await expect(response.json()).resolves.toEqual({
       code: "EXPORT_ACCESS_DENIED",
       error: "API key is missing required permission export_artifact:create.",
     })
     expect(response.status).toBe(403)
+  })
+
+  it("lets organization-write API keys reach create service authorization", async () => {
+    const service = createExportsServiceStub()
+    const app = createTestExportsApp({
+      service,
+      verifyApiKey: async () => organizationWriteActor,
+    })
+    const request = {
+      format: "json",
+      input: {
+        ok: true,
+      },
+      organizationId: "org_123",
+      sourceResource: {
+        id: "eclaim_123",
+        type: "evidence_claim",
+      },
+      title: "Evidence Packet",
+    } satisfies CreateExportRequest
+    const response = await app.request("/", {
+      body: JSON.stringify(request),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(exportArtifactResponse)
+    expect(response.status).toBe(201)
+    expect(service.createExportEffect).toHaveBeenCalledWith(organizationWriteActor, request)
   })
 
   it("rejects missing API keys before calling the service", async () => {

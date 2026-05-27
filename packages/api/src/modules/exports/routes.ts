@@ -39,10 +39,6 @@ const readExportPermissions = {
 const writeExportPermissions = {
   organization: ["write"],
 }
-const createExportPermissions = {
-  ...writeExportPermissions,
-  export_artifact: ["create"],
-}
 const updateExportPermissions = {
   ...writeExportPermissions,
   export_artifact: ["update"],
@@ -208,7 +204,7 @@ export function createExportRoutes(options: CreateExportRoutesOptions) {
     {
       ...createExportRoute,
       middleware: requireApiKey({
-        permissions: createExportPermissions,
+        permissions: writeExportPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },

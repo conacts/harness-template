@@ -35,6 +35,30 @@ export type CreateOrganizationAdminWorkspaceJourneyOptions = {
   readonly permissions?: ApiPermissionSet
 }
 
+export const defaultJourneyPermissions = {
+  agent_approval: ["create", "update"],
+  agent_artifact: ["create"],
+  agent_profile: ["create"],
+  agent_run: ["create", "read", "update"],
+  agent_tool: ["invoke"],
+  ai_generation: ["create"],
+  chat: ["create", "read", "update", "write"],
+  chat_message: ["create", "read"],
+  chat_message_attachment: ["create"],
+  chat_message_citation: ["create"],
+  chat_participant: ["create"],
+  chat_stream: ["create", "update"],
+  document: ["create"],
+  document_chunk: ["read"],
+  document_version: ["create", "parse"],
+  evidence_citation: ["create", "read"],
+  evidence_claim: ["create", "read", "update"],
+  export_artifact: ["create", "read", "update"],
+  harness: ["write"],
+  organization: ["read", "write"],
+  workspace: ["create", "read", "update", "delete"],
+} satisfies ApiPermissionSet
+
 type ScenarioResourceIds = {
   apiKeyId?: string
   organizationIds: string[]
@@ -153,10 +177,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
       configId: apiKeyConfigIds.orgTest,
       name: "Journey API key",
       organizationId: organization.id,
-      permissions: options.permissions ?? {
-        export_artifact: ["create", "read"],
-        organization: ["read", "write"],
-      },
+      permissions: options.permissions ?? defaultJourneyPermissions,
       userId: user.id,
     })
     resourceIds.apiKeyId = apiKey.id

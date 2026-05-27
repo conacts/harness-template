@@ -51,6 +51,7 @@ const repositoryJourneyIds = [
   "exports.agent-tool",
   "documents.uploaded-text",
   "exports.markdown",
+  "exports.markdown-access-denied",
   // Generator insertion point: action journey ids.
 ] as const
 

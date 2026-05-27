@@ -50,6 +50,11 @@ user
 Use this as the base for future flows unless a journey is intentionally testing
 unauthenticated behavior or authorization failures.
 
+The default fixture API key includes the product action permissions needed by
+the current standard journeys. Deny-path journeys should pass a narrower
+`permissions` map that still allows setup, then omit only the action permission
+being tested.
+
 ## Evidence Journey
 
 `src/journeys/evidence.e2e.test.ts` is the first full artifact-workflow kernel
@@ -75,3 +80,11 @@ closure path. It starts an agent run through the API, preflights the
 `exports.create_markdown` tool through the agent ledger, executes the concrete
 export tool, verifies the stored Markdown export and storage object, records the
 agent tool result and artifact through the API, then verifies audit events.
+
+## Export Access Denial Journey
+
+`src/journeys/exports.e2e.test.ts` also owns the
+`exports.markdown-access-denied` journey. It creates an organization API key
+that passes the route-level organization write gate but omits
+`export_artifact:create`, then proves `exports.create` fails with the service
+access error before export, audit, or export storage rows are written.

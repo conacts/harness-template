@@ -78,6 +78,7 @@ describe("exports API journey", () => {
         {
           permissions: {
             organization: ["write"],
+            workspace: ["create"],
           },
         },
         (scenario) => expectMarkdownExportAccessDeniedFlow({ scenario })
