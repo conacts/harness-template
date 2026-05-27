@@ -1,3 +1,5 @@
+import { AccessDeniedError } from "@repo/access"
+import { createDocumentsService } from "@repo/documents"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -5,17 +7,24 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import {
   auditEvent,
   connectorConnection,
+  connectorExternalArtifact,
   connectorExternalResource,
   connectorSyncJob,
+  documentVersion,
   organization,
 } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { createStorageService, type StorageBlobService } from "@repo/storage"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { connectorAuditActions } from "./audit/index.js"
 import { ConnectorsAuditRecordError } from "./errors.js"
-import { createConnectorsService } from "./service/index.js"
-import { createConnectorAuthorization } from "./testing/index.js"
+import {
+  createConnectorsService,
+  type ConnectorAccessAuthorizationInput,
+  type CreateConnectorsServiceOptions,
+} from "./service/index.js"
+import { createConnectorAuthorization, createDocumentAuthorization } from "./testing/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -158,6 +167,116 @@ describe("connectors service transaction integration", () => {
     expect(persistedSyncJob?.status).toBe("running")
     expect(persistedResource).toBeNull()
   })
+
+  it("authorizes agent materialization through the integration service path", async () => {
+    const organizationRecord = await createTestOrganization("agent_materialize")
+    const storage = createStorageService({
+      createId: createSequenceIdFactory("obj_agent_materialize"),
+      getBlobService: () => createIntegrationStorageBlobService(),
+    })
+    const documents = createDocumentsService({
+      createDocumentId: createSequenceIdFactory("doc_agent_materialize"),
+      createVersionId: createSequenceIdFactory("docver_agent_materialize"),
+      storage,
+    })
+    const service = createDeterministicConnectorsService("agent_materialize", {
+      documents,
+      storage,
+    })
+    const connection = await Effect.runPromise(
+      service.createConnectionEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
+        credentialRef: {
+          id: "fixture_account_agent_materialize",
+          type: "test_fixture",
+        },
+        displayName: "Agent Materialize Drive",
+        organizationId: organizationRecord.id,
+        providerId: "mock",
+        status: "active",
+      })
+    )
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
+        connectionId: connection.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+    const documentRecord = await Effect.runPromise(
+      documents.createDocumentEffect({
+        authorization: createDocumentAuthorization(organizationRecord.id),
+        organizationId: organizationRecord.id,
+        sourceType: "connector",
+        title: "Agent imported policy",
+      })
+    )
+    const deniedError = await Effect.runPromise(
+      Effect.flip(
+        service.materializeArtifactEffect({
+          authorization: createAgentConnectorAuthorization(organizationRecord.id, []),
+          documentAuthorization: createDocumentAuthorization(organizationRecord.id),
+          documentId: documentRecord.id,
+          externalResourceId: resource.id,
+          organizationId: organizationRecord.id,
+        })
+      )
+    )
+    const artifactRowsAfterDeny = await listArtifacts(organizationRecord.id)
+    const storageObjectsAfterDeny = await Effect.runPromise(
+      storage.listStorageObjectsEffect({
+        owner: {
+          organizationId: organizationRecord.id,
+          type: "organization",
+        },
+      })
+    )
+
+    const result = await Effect.runPromise(
+      service.materializeArtifactEffect({
+        authorization: createAgentConnectorAuthorization(organizationRecord.id, [
+          "connectors.artifact.materialize",
+        ]),
+        documentAuthorization: createAgentConnectorAuthorization(organizationRecord.id, [
+          "connectors.artifact.materialize",
+        ]),
+        documentId: documentRecord.id,
+        externalResourceId: resource.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    const persistedVersion = await getDocumentVersion(
+      result.documentVersion.id,
+      organizationRecord.id
+    )
+
+    expect(deniedError).toBeInstanceOf(AccessDeniedError)
+    expect(artifactRowsAfterDeny).toEqual([])
+    expect(storageObjectsAfterDeny).toEqual([])
+    expect(result.artifact.externalResourceId).toBe(resource.id)
+    expect(result.storageObject).toMatchObject({
+      id: "obj_agent_materialize_1",
+      organizationId: organizationRecord.id,
+      status: "available",
+    })
+    expect(result.documentVersion).toMatchObject({
+      documentId: documentRecord.id,
+      sourceType: "connector",
+      storageObjectId: result.storageObject.id,
+    })
+    expect(persistedVersion?.id).toBe(result.documentVersion.id)
+  })
 })
 
 async function createTestOrganization(label: string) {
@@ -216,6 +335,25 @@ async function getResource(externalResourceId: string, organizationId: string) {
   return rows[0] ?? null
 }
 
+async function getDocumentVersion(versionId: string, organizationId: string) {
+  const rows = await dbClient.db
+    .select()
+    .from(documentVersion)
+    .where(
+      and(eq(documentVersion.id, versionId), eq(documentVersion.organizationId, organizationId))
+    )
+    .limit(1)
+
+  return rows[0] ?? null
+}
+
+async function listArtifacts(organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(connectorExternalArtifact)
+    .where(eq(connectorExternalArtifact.organizationId, organizationId))
+}
+
 async function listAuditEvents(input: {
   readonly action: string
   readonly organizationId: string
@@ -233,13 +371,17 @@ async function listAuditEvents(input: {
     )
 }
 
-function createDeterministicConnectorsService(label: string) {
+function createDeterministicConnectorsService(
+  label: string,
+  options: CreateConnectorsServiceOptions = {}
+) {
   return createConnectorsService({
     createArtifactId: createSequenceIdFactory(`connart_${label}`),
     createConnectionId: createSequenceIdFactory(`conn_${label}`),
     createCursorId: createSequenceIdFactory(`conncursor_${label}`),
     createExternalResourceId: createSequenceIdFactory(`connres_${label}`),
     createSyncJobId: createSequenceIdFactory(`connsync_${label}`),
+    ...options,
   })
 }
 
@@ -247,4 +389,64 @@ function createSequenceIdFactory(prefix: string): () => string {
   let index = 0
 
   return () => `${prefix}_${++index}`
+}
+
+function createAgentConnectorAuthorization(
+  organizationId: string,
+  allowedActionIds: readonly string[]
+): ConnectorAccessAuthorizationInput {
+  return {
+    actor: {
+      agentProfileId: "agent_profile_connectors_int",
+      agentRunId: "agent_run_connectors_int",
+      organizationId,
+      type: "agent",
+      workspaceId: null,
+    },
+    allowedActionIds,
+    permissionGrants: [
+      { permissions: ["create"], resource: "connector_external_artifact" },
+      { permissions: ["create"], resource: "document_version" },
+      { permissions: ["create"], resource: "storage_object" },
+    ],
+  }
+}
+
+function createIntegrationStorageBlobService(): StorageBlobService {
+  return {
+    deleteStorageObjectBlobEffect: () => Effect.void,
+    deleteStorageObjectEffect: () => Effect.void,
+    readStorageObjectBlobTextEffect: () =>
+      Effect.succeed({
+        byteSize: 0,
+        contentText: "",
+        contentType: "text/plain",
+        etag: "etag-connectors-int",
+      }),
+    readStorageObjectTextEffect: () =>
+      Effect.succeed({
+        byteSize: 0,
+        contentText: "",
+        contentType: "text/plain",
+        etag: "etag-connectors-int",
+      }),
+    uploadStorageObjectBlobEffect: (input) =>
+      Effect.succeed({
+        contentDisposition: "inline",
+        contentType: input.contentType ?? "application/octet-stream",
+        downloadUrl: `https://storage.example.test/${input.objectKey}`,
+        etag: `etag-${input.objectKey}`,
+        pathname: input.objectKey,
+        url: `https://storage.example.test/${input.objectKey}`,
+      }),
+    uploadStorageObjectEffect: (input) =>
+      Effect.succeed({
+        contentDisposition: "inline",
+        contentType: input.contentType ?? "application/octet-stream",
+        downloadUrl: `https://storage.example.test/${input.objectKey}`,
+        etag: `etag-${input.objectKey}`,
+        pathname: input.objectKey,
+        url: `https://storage.example.test/${input.objectKey}`,
+      }),
+  }
 }

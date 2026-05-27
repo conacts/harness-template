@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 
+import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
 import type { StorageObjectOwner, StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
@@ -91,7 +92,7 @@ export function createConnectorMaterializationOperations(
       .createStorageBackedDocumentVersionEffect({
         actionId: "documents.version.create",
         actor: input.actor,
-        authorization: input.documentAuthorization,
+        authorization: createDocumentVersionAuthorization(input),
         context: input.context,
         documentId: input.documentId,
         organizationId: fetched.artifact.organizationId,
@@ -118,6 +119,20 @@ export function createConnectorMaterializationOperations(
 
   return {
     materializeArtifactEffect,
+  }
+}
+
+function createDocumentVersionAuthorization(
+  input: MaterializeConnectorArtifactInput
+): DocumentsAccessAuthorizationInput {
+  if (input.authorization.actor.type !== "agent") {
+    return input.documentAuthorization ?? input.authorization
+  }
+
+  return {
+    actor: input.authorization.actor,
+    allowedActionIds: ["documents.version.create"],
+    permissionGrants: input.authorization.permissionGrants,
   }
 }
 

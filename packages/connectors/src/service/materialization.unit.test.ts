@@ -178,7 +178,7 @@ describe("connectors service materialization", () => {
     const result = await Effect.runPromise(
       service.materializeArtifactEffect({
         authorization: materializeOnlyAuthorization,
-        documentAuthorization: createDocumentAuthorization(connection.organizationId),
+        documentAuthorization: materializeOnlyAuthorization,
         documentId: document.id,
         externalResourceId: resource.id,
         organizationId: connection.organizationId,
