@@ -39,6 +39,8 @@ capability folders.
   the service will pass to `@repo/access`?
 - Where does the service-layer access check run before repository, audit,
   storage, provider, queue, or workflow side effects?
+- Which stable action id, `{{ camelName }}ActionIds.createRecord` or
+  `{{ camelName }}ActionIds.listRecords`, owns each access decision?
 - What deny-path unit test proves a caller can be rejected before side effects?
 - Which product capabilities should be callable by agents as tools?
 - If a capability has a tool, is the tool co-located in `src/tools/`, linked
@@ -129,12 +131,14 @@ workflow actor, or system actor.
 When real access is added:
 
 1. Keep `src/actions.ts` permission metadata aligned with the service check.
-2. Inject read-only access readers or adapters through the service dependency
+2. Key create decisions to `{{ camelName }}ActionIds.createRecord` and list
+   decisions to `{{ camelName }}ActionIds.listRecords`.
+3. Inject read-only access readers or adapters through the service dependency
    layer.
-3. Add allow and deny unit tests around the service method.
-4. Prove denied calls leave repository, audit, storage, provider, queue, and
+4. Add allow and deny unit tests around the service method.
+5. Prove denied calls leave repository, audit, storage, provider, queue, and
    workflow side effects unchanged.
-5. Add a journey deny path when API middleware can pass but action-level access
+6. Add a journey deny path when API middleware can pass but action-level access
    should deny.
 
 ## Tool Surface Checklist

@@ -3,6 +3,7 @@ import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { {{ camelName }}ActionIds } from "./actions.js"
 import {
   {{ pascalName }}AuditRecordError,
   {{ pascalName }}OrganizationForbiddenError,
@@ -84,6 +85,7 @@ describe("{{ name }} service", () => {
       })
 
       assert.instanceOf(error, {{ pascalName }}OrganizationForbiddenError)
+      assert.strictEqual(error.actionId, {{ camelName }}ActionIds.createRecord)
       assert.deepStrictEqual(records, [])
       assert.deepStrictEqual(auditEvents, [])
     })

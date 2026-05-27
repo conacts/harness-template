@@ -10,11 +10,12 @@ tools, scenarios, examples, or seed/materializer paths.
 flowchart TD
   A["Journey fixture creates organization admin and workspace"] --> B["Journey calls POST /{{ name }}"]
   B --> C["{{ titleName }} API route validates request and auth context"]
-  C --> D["packages/{{ name }} service creates starter record"]
-  D --> E["Repository records starter state"]
-  D --> F["Audit helper records {{ name }}.created"]
-  E --> G["API route returns {{ titleName }} response"]
-  F --> H["Journey verifies audit side effect"]
+  C --> D["Service guard is keyed to {{ name }}.record.create"]
+  D --> E["packages/{{ name }} service creates starter record"]
+  E --> F["Repository records starter state"]
+  E --> G["Audit helper records {{ name }}.created"]
+  F --> H["API route returns {{ titleName }} response"]
+  G --> I["Journey verifies audit side effect"]
 ```
 
 Replace or extend this diagram when {{ titleName }} coordinates real database

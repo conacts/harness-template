@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import type { {{ pascalName }}ActorContext } from "./actors.js"
+import { {{ camelName }}ActionIds } from "./actions.js"
 import { record{{ pascalName }}CreatedAuditEffect } from "./audit/index.js"
 import {
   create{{ pascalName }}DependenciesLayer,
@@ -68,9 +69,13 @@ const create{{ pascalName }}Effect = Effect.fn("{{ name }}.service.create")(func
 ) {
   // Starter guard only. Before this create path owns real sensitive behavior,
   // replace or extend it with an @repo/access decision keyed to
-  // "{{ name }}.record.create" and run it before repository, audit, storage,
-  // provider, queue, or workflow side effects.
-  yield* assertOrganizationAccessEffect(actor, input.organizationId)
+  // {{ camelName }}ActionIds.createRecord and run it before repository, audit,
+  // storage, provider, queue, or workflow side effects.
+  yield* assertOrganizationAccessEffect(
+    actor,
+    input.organizationId,
+    {{ camelName }}ActionIds.createRecord
+  )
 
   const repositoryProvider = yield* {{ pascalName }}RepositoryProvider
   const audit = yield* {{ pascalName }}AuditService
@@ -101,10 +106,10 @@ const list{{ pascalName }}Effect = Effect.fn("{{ name }}.service.list")(function
 ) {
   const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
 
-  // Starter guard only. Add an @repo/access read decision before exposing
-  // sensitive records through API, tool, agent, workflow, CLI, SDK, or cron
-  // surfaces.
-  yield* assertOrganizationAccessEffect(actor, organizationId)
+  // Starter guard only. Add an @repo/access read decision keyed to
+  // {{ camelName }}ActionIds.listRecords before exposing sensitive records
+  // through API, tool, agent, workflow, CLI, SDK, or cron surfaces.
+  yield* assertOrganizationAccessEffect(actor, organizationId, {{ camelName }}ActionIds.listRecords)
 
   const repositoryProvider = yield* {{ pascalName }}RepositoryProvider
   const repository = yield* repositoryProvider.getRepositoryEffect()
@@ -130,12 +135,13 @@ const requireOrganizationActorEffect = Effect.fn("{{ name }}.service.requireOrga
 )
 
 const assertOrganizationAccessEffect = Effect.fn("{{ name }}.service.assertOrganizationAccess")(
-  function* (actor: {{ pascalName }}ActorContext, organizationId: string) {
+  function* (actor: {{ pascalName }}ActorContext, organizationId: string, actionId: string) {
     const actorOrganizationId = actor.organizationId
 
     if (!actorOrganizationId || actorOrganizationId !== organizationId) {
       return yield* Effect.fail(
         new {{ pascalName }}OrganizationForbiddenError({
+          actionId,
           actorOrganizationId,
           organizationId,
         })
