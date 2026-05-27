@@ -115,14 +115,15 @@ for the contract, and use Vercel Development env only when explicitly testing
 hosted queue behavior.
 
 Retryable workspace outbox rows are drained by the protected cron route
-`/api/cron/workspace-outbox-drain`, whose Vercel schedule is defined in
-`packages/cron`. Keep the platform cron cadence compatible with all supported
-Vercel plans; the protected route is also the operator path for an explicit
-drain when a deployment needs faster recovery. The route verifies
-`CRON_SECRET`, resolves the default workspace outbox repository, publishes
-through the deployment queue publisher, and returns machine-readable counts for
-delivered, retryable, and already delivered rows. Local development does not
-require a queue publisher; invoking the drain route without one fails loudly.
+`/api/cron/workspace-outbox-drain`, whose cron metadata is defined in
+`packages/cron` but is not added to `apps/api/vercel.json` until the deployment
+project can safely allocate another platform cron. The protected route is the
+operator path for an explicit drain when a deployment needs faster recovery. The
+route verifies `CRON_SECRET`, resolves the default workspace outbox repository,
+publishes through the deployment queue publisher, and returns machine-readable
+counts for delivered, retryable, and already delivered rows. Local development
+does not require a queue publisher; invoking the drain route without one fails
+loudly.
 
 The API app builds through Nitro for Workflow DevKit. In Vercel builds, Nitro
 emits Build Output API artifacts, so source `vercel.json` queue triggers are

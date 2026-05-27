@@ -25,28 +25,26 @@ describe("cron definitions", () => {
       path: "/api/cron/organization-digest",
       routePath: "/organization-digest",
       schedule: "0 8 * * *",
+      vercelCron: true,
     })
   })
 
-  it("defines the workspace outbox drain cron job", () => {
+  it("defines the workspace outbox drain operator job", () => {
     expect(workspaceOutboxDrainCronJob).toEqual({
       description: "Drain retryable workspace outbox events.",
       id: "workspace-outbox-drain",
       path: "/api/cron/workspace-outbox-drain",
       routePath: "/workspace-outbox-drain",
       schedule: "10 8 * * *",
+      vercelCron: false,
     })
   })
 
-  it("creates Vercel cron definitions", () => {
+  it("creates Vercel cron definitions for platform-scheduled jobs", () => {
     expect(createVercelCronDefinitions()).toEqual([
       {
         path: "/api/cron/organization-digest",
         schedule: "0 8 * * *",
-      },
-      {
-        path: "/api/cron/workspace-outbox-drain",
-        schedule: "10 8 * * *",
       },
     ])
   })

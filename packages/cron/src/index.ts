@@ -19,6 +19,7 @@ export type CronJobDefinition = {
   readonly path: CronApiPath
   readonly routePath: CronRoutePath
   readonly schedule: CronSchedule
+  readonly vercelCron: boolean
 }
 
 export type CronJobRegistry = Readonly<Record<string, CronJobDefinition>>
@@ -42,6 +43,7 @@ export const workspaceOutboxDrainCronJob = defineCronJob({
   id: cronJobIds.workspaceOutboxDrain,
   routePath: "/workspace-outbox-drain",
   schedule: "10 8 * * *",
+  vercelCron: false,
 })
 
 export const cronJobDefinitions = defineCronJobs({
@@ -56,6 +58,7 @@ export function defineCronJob(options: {
   readonly id: CronJobId
   readonly routePath: CronRoutePath
   readonly schedule: CronSchedule
+  readonly vercelCron?: boolean
 }): CronJobDefinition {
   assertCronJobId(options.id)
   assertRoutePath(options.routePath)
@@ -64,6 +67,7 @@ export function defineCronJob(options: {
   return {
     ...options,
     path: `${cronPathPrefix}${options.routePath}`,
+    vercelCron: options.vercelCron ?? true,
   }
 }
 
@@ -80,10 +84,12 @@ export function defineCronJobs<const Registry extends CronJobRegistry>(jobs: Reg
 export function createVercelCronDefinitions(
   jobs: CronJobRegistry | readonly CronJobDefinition[] = cronJobDefinitions
 ): VercelCronDefinition[] {
-  return getCronJobList(jobs).map((job) => ({
-    path: job.path,
-    schedule: job.schedule,
-  }))
+  return getCronJobList(jobs)
+    .filter((job) => job.vercelCron)
+    .map((job) => ({
+      path: job.path,
+      schedule: job.schedule,
+    }))
 }
 
 export function assertVercelCronDefinitions(
