@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import type {
+  CheckConnectorConnectionHealthRequest,
   ConnectorExternalResourceListQuery,
   CreateConnectorConnectionRequest,
   FetchConnectorArtifactRequest,
@@ -67,6 +68,25 @@ export async function createConnectorConnectionStep(
   const response = await api.createConnectorConnection(input)
 
   return Effect.runPromise(parseConnectorConnectionEffect(response, "createConnector response"))
+}
+
+export async function checkConnectorConnectionHealthStep(
+  api: JourneyApiClient,
+  input: {
+    readonly connectionId: string
+    readonly values: CheckConnectorConnectionHealthRequest
+  }
+): Promise<ConnectorConnectionJourneyStep> {
+  const response = await api.checkConnectorConnectionHealth(
+    {
+      connectionId: input.connectionId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(
+    parseConnectorConnectionEffect(response, "checkConnectorConnectionHealth response")
+  )
 }
 
 export async function startConnectorSyncStep(

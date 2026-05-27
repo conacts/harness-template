@@ -132,6 +132,62 @@ describe("connectors service artifacts", () => {
     expect(result.contentText?.length).toBeGreaterThan(0)
   })
 
+  it("rejects provider artifact fetches for unhealthy connections", async () => {
+    const { service } = createTestConnectorsService()
+    const connection = await createConnection(service, { status: "active" })
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+    await Effect.runPromise(
+      service.recordConnectionHealthCheckEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        healthMessage: "Provider credentials were revoked.",
+        healthStatus: "unhealthy",
+        organizationId: connection.organizationId,
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.fetchArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
+          externalResourceId: resource.id,
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const artifacts = await Effect.runPromise(
+      service.listExternalArtifactsEffect({
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsStateError)
+    expect(error).toMatchObject({
+      resourceId: connection.id,
+      resourceType: "connector_connection",
+      state: "unhealthy",
+    })
+    expect(artifacts).toEqual([])
+  })
+
   it("rejects artifact links to terminal sync jobs", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })

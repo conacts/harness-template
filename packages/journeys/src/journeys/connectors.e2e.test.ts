@@ -22,6 +22,7 @@ describe("connectors API journey", () => {
               expectedActions: [
                 "connector.artifact.fetched",
                 "connector.connection.created",
+                "connector.connection.health.checked",
                 "connector.sync.completed",
                 "connector.sync.started",
                 "document.created",
@@ -74,6 +75,7 @@ describe("connectors API journey", () => {
       expect.arrayContaining([
         "connector.artifact.fetched",
         "connector.connection.created",
+        "connector.connection.health.checked",
         "connector.sync.completed",
         "connector.sync.started",
         "document.created",
