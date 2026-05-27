@@ -1,6 +1,12 @@
 import { Effect } from "effect"
 
 import {
+  agentRunAccessResource,
+  permissionKeysToAccessRequirementsEffect,
+  requireAgentActionAccessEffect,
+  requireAgentPermissionDelegationEffect,
+} from "../access.js"
+import {
   agentProfileResourceType,
   agentRunResourceType,
   type AgentOrganizationContext,
@@ -26,6 +32,7 @@ import {
   assertWorkspaceInputMatchesContextEffect,
 } from "./scope.js"
 import { normalizeLimit, updateRunStatusOrNotFoundEffect } from "./status.js"
+import { getToolDescriptorEffect } from "./tool-policy.js"
 import type {
   AgentsService,
   CancelAgentRunInput,
@@ -83,6 +90,34 @@ export function createAgentRunOperations(
 
         const linkScope = yield* resolveChatLinkScopeEffect(repository, context, input)
         const modelProfile = input.modelProfile ?? profile?.defaultModelProfile ?? null
+
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.run.start",
+          context,
+          repository,
+          resource: agentRunAccessResource({
+            organizationId: context.organizationId,
+            workspaceId: linkScope.workspaceId,
+          }),
+          workspaceId: linkScope.workspaceId,
+        })
+
+        const delegatedPermissionRequirements = yield* permissionKeysToAccessRequirementsEffect(
+          input.permissions ?? []
+        )
+        const allowedToolDescriptors = yield* Effect.all(
+          allowedToolIds.map((toolId) => getToolDescriptorEffect(dependencies.toolsService, toolId))
+        )
+
+        yield* requireAgentPermissionDelegationEffect({
+          context,
+          repository,
+          requirements: [
+            ...delegatedPermissionRequirements,
+            ...allowedToolDescriptors.flatMap((descriptor) => descriptor.requiredPermissions),
+          ],
+          workspaceId: linkScope.workspaceId,
+        })
 
         if (!modelProfile) {
           return yield* Effect.fail(
@@ -152,6 +187,18 @@ export function createAgentRunOperations(
     const repository = yield* dependencies.resolveRepositoryEffect()
     const run = yield* getRunRecordEffect(repository, context, input.agentRunId)
 
+    yield* requireAgentActionAccessEffect({
+      actionId: "agents.run.get",
+      context,
+      repository,
+      resource: agentRunAccessResource({
+        id: run.id,
+        organizationId: run.organizationId,
+        workspaceId: run.workspaceId,
+      }),
+      workspaceId: run.workspaceId,
+    })
+
     yield* assertRecordWorkspaceScopeEffect(context, {
       resourceId: run.id,
       resourceType: agentRunResourceType,
@@ -175,6 +222,17 @@ export function createAgentRunOperations(
       yield* assertWorkspaceInputMatchesContextEffect(context, workspaceId)
     }
 
+    yield* requireAgentActionAccessEffect({
+      actionId: "agents.runs.list",
+      context,
+      repository,
+      resource: agentRunAccessResource({
+        organizationId: context.organizationId,
+        workspaceId: workspaceId ?? null,
+      }),
+      workspaceId: workspaceId ?? null,
+    })
+
     return yield* repository.listAgentRunsEffect({
       limit,
       organizationId: context.organizationId,
@@ -197,6 +255,18 @@ export function createAgentRunOperations(
           input.agentRunId,
           "complete"
         )
+
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.run.complete",
+          context,
+          repository,
+          resource: agentRunAccessResource({
+            id: run.id,
+            organizationId: run.organizationId,
+            workspaceId: run.workspaceId,
+          }),
+          workspaceId: run.workspaceId,
+        })
 
         const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
           agentRunId: run.id,
@@ -236,6 +306,18 @@ export function createAgentRunOperations(
           "fail"
         )
 
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.run.fail",
+          context,
+          repository,
+          resource: agentRunAccessResource({
+            id: run.id,
+            organizationId: run.organizationId,
+            workspaceId: run.workspaceId,
+          }),
+          workspaceId: run.workspaceId,
+        })
+
         const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
           agentRunId: run.id,
           values: {
@@ -271,6 +353,18 @@ export function createAgentRunOperations(
           input.agentRunId,
           "cancel"
         )
+
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.run.cancel",
+          context,
+          repository,
+          resource: agentRunAccessResource({
+            id: run.id,
+            organizationId: run.organizationId,
+            workspaceId: run.workspaceId,
+          }),
+          workspaceId: run.workspaceId,
+        })
 
         const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
           agentRunId: run.id,

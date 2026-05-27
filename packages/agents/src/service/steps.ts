@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { agentRunStepAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import { recordAgentRunStepRecordedAuditEffect } from "../audit/index.js"
 import { AgentsInputError } from "../errors.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
@@ -63,6 +64,17 @@ export function createAgentStepOperations(
           input.agentRunId,
           "record step"
         )
+
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.run.step.record",
+          context,
+          repository,
+          resource: agentRunStepAccessResource({
+            organizationId: run.organizationId,
+            workspaceId: run.workspaceId,
+          }),
+          workspaceId: run.workspaceId,
+        })
 
         yield* assertToolInvocationBelongsToRunEffect(
           repository,

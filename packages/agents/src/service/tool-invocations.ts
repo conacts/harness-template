@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import type { AuditService } from "@repo/audit"
 import type { ToolDescriptor } from "@repo/tools"
 
+import { agentToolAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import {
   agentToolInvocationResourceType,
   type AgentJsonObject,
@@ -191,6 +192,17 @@ const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolI
       input.context,
       run.id
     )
+
+    yield* requireAgentActionAccessEffect({
+      actionId: "agents.tool.invoke",
+      context: input.context,
+      repository: input.repository,
+      resource: agentToolAccessResource({
+        organizationId: run.organizationId,
+        workspaceId: run.workspaceId,
+      }),
+      workspaceId: run.workspaceId,
+    })
 
     yield* assertToolNameMatchesDescriptorEffect(input.descriptor, input.input.toolName ?? null)
     yield* assertToolAllowedEffect(run, input.descriptor.id)

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { agentProfileAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import { recordAgentProfileCreatedAuditEffect } from "../audit/index.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import { createContextAuditContext, type AgentsServiceDependencies } from "./dependencies.js"
@@ -22,6 +23,15 @@ export function createAgentProfileOperations(
     const profile = yield* dependencies.runLifecycleTransactionEffect(
       ({ auditService, repository }) =>
         Effect.gen(function* () {
+          yield* requireAgentActionAccessEffect({
+            actionId: "agents.profile.create",
+            context,
+            repository,
+            resource: agentProfileAccessResource({
+              organizationId: context.organizationId,
+            }),
+          })
+
           const record = yield* repository.createAgentProfileEffect({
             defaultModelProfile: input.defaultModelProfile,
             description: input.description ?? null,

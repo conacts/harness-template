@@ -30,7 +30,13 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    agent_approval: ["create", "update"],
+    agent_artifact: ["create"],
+    agent_profile: ["create"],
+    agent_run: ["create", "read", "update"],
+    agent_tool: ["invoke"],
     organization: ["read", "write"],
+    weather: ["read"],
   },
 } satisfies ApiActorContext
 

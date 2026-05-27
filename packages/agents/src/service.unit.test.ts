@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
+import { AccessDeniedError, type AccessPermissionGrant } from "@repo/access"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { createToolsService, type RegisteredTool } from "@repo/tools"
 
@@ -24,6 +25,15 @@ const testContext = {
   actor: {
     id: "user_1",
     type: "user",
+  },
+  authorization: {
+    actor: {
+      organizationId: "org_1",
+      type: "user",
+      userId: "user_1",
+      workspaceId: "workspace_1",
+    },
+    permissionGrants: createTestPermissionGrants(),
   },
   correlationId: "corr_1",
   organizationId: "org_1",
@@ -134,6 +144,58 @@ describe("createAgentsService", () => {
 
       assert.instanceOf(error, AgentsAuditRecordError)
       assert.strictEqual(repository.listRuns().length, 1)
+    })
+  )
+
+  it.effect("denies run starts before durable writes when agent action permission is missing", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const error = yield* Effect.flip(
+        service.startAgentRunEffect(
+          createTestContext({
+            permissionGrants: createTestPermissionGrants().filter(
+              (grant) => grant.resource !== "agent_run"
+            ),
+          }),
+          {
+            modelProfile: "fast",
+            objective: "Run without agent run create permission.",
+            origin: "api",
+          }
+        )
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(error.reasonCode, "permission_missing")
+      assert.strictEqual(repository.listRuns().length, 0)
+      assert.strictEqual(repository.listPermissionSnapshots().length, 0)
+    })
+  )
+
+  it.effect("denies overbroad delegated permission snapshots", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const error = yield* Effect.flip(
+        service.startAgentRunEffect(
+          createTestContext({
+            permissionGrants: createTestPermissionGrants().filter(
+              (grant) => grant.resource !== "billing"
+            ),
+          }),
+          {
+            allowedToolIds: ["billing.charge"],
+            modelProfile: "fast",
+            objective: "Delegate billing without billing permission.",
+            origin: "api",
+            permissions: ["billing:charge"],
+          }
+        )
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(error.reasonCode, "permission_missing")
+      assert.strictEqual(repository.listRuns().length, 0)
+      assert.strictEqual(repository.listPermissionSnapshots().length, 0)
     })
   )
 
@@ -763,6 +825,44 @@ describe("createAgentsService", () => {
 })
 
 type TestServiceOptions = Parameters<typeof createMemoryAgentsRepository>[0]
+
+function createTestContext(
+  input: {
+    readonly permissionGrants?: readonly AccessPermissionGrant[]
+  } = {}
+): AgentOrganizationContext {
+  return {
+    actor: {
+      id: "user_1",
+      type: "user",
+    },
+    authorization: {
+      actor: {
+        organizationId: "org_1",
+        type: "user",
+        userId: "user_1",
+        workspaceId: "workspace_1",
+      },
+      permissionGrants: input.permissionGrants ?? createTestPermissionGrants(),
+    },
+    correlationId: "corr_1",
+    organizationId: "org_1",
+    requestId: "req_1",
+    workspaceId: "workspace_1",
+  }
+}
+
+function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["charge"], resource: "billing" },
+    { permissions: ["read"], resource: "weather" },
+  ]
+}
 
 function createTestService(
   options: TestServiceOptions = {},

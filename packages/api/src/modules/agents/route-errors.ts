@@ -12,6 +12,12 @@ export function runAgentsRouteEffect<T>(effect: AgentsApiServiceEffect<T>): Prom
 
 export function toAgentsApiError(error: AgentsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "AGENT_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "AGENT_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "AGENT_ACCESS_READER_FAILED", error.message)
     case "AgentsAuditRecordError":
       return new ApiError(500, "AGENT_AUDIT_FAILED", error.message)
     case "AgentsInputError":

@@ -15,6 +15,7 @@ import {
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { createToolsService, type RegisteredTool } from "@repo/tools"
+import type { AccessPermissionGrant } from "@repo/access"
 
 import type { AgentOrganizationContext } from "./agents.js"
 import { agentAuditActions } from "./audit/index.js"
@@ -385,10 +386,30 @@ async function createTestContext(label: string): Promise<AgentOrganizationContex
       id: `user_agents_service_${runId}`,
       type: "user",
     },
+    authorization: {
+      actor: {
+        organizationId: organizationRecord.id,
+        type: "user",
+        userId: `user_agents_service_${runId}`,
+      },
+      permissionGrants: createTestPermissionGrants(),
+    },
     correlationId: `corr_agents_service_${runId}`,
     organizationId: organizationRecord.id,
     requestId: `req_agents_service_${runId}`,
   }
+}
+
+function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["charge"], resource: "billing" },
+    { permissions: ["read"], resource: "weather" },
+  ]
 }
 
 function createDbBackedTestService(options: CreateAgentsServiceOptions = {}) {

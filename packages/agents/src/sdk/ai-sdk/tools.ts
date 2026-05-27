@@ -10,10 +10,10 @@ import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } fro
 
 import type { AgentJsonObject, AgentOrganizationContext } from "../../agents.js"
 import { AgentsSdkAdapterError } from "../../errors.js"
-import type { AgentRunRecord } from "../../repository/index.js"
 import type { AgentsService } from "../../service/index.js"
 import {
   agentWorkflowToolContextSchema,
+  createAgentWorkflowServiceContext,
   createAgentToolExecutionContext,
   type AgentWorkflowToolContext,
 } from "./context.js"
@@ -21,7 +21,7 @@ import {
 export type AgentAiSdkToolOptions = {
   readonly agents: AgentsService
   readonly context: AgentOrganizationContext
-  readonly run: AgentRunRecord
+  readonly run: { readonly id: string }
 }
 
 export function createAgentAiSdkTool<TInput, TOutput, TError>(
@@ -60,10 +60,12 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
               return false
             }
 
+            const context = createAgentWorkflowServiceContext(executionOptions.context)
+
             await Effect.runPromise(
               options.agents
-                .requestAgentToolApprovalEffect(options.context, {
-                  agentRunId: options.run.id,
+                .requestAgentToolApprovalEffect(context, {
+                  agentRunId: executionOptions.context.agentRunId,
                   input: toolInput,
                   metadataJson: createAiSdkApprovalMetadata({
                     toolCallId: executionOptions.toolCallId,
@@ -98,16 +100,17 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
     type: "function",
     execute: async (input, executionOptions) => {
       const toolContext = executionOptions.context
+      const context = createAgentWorkflowServiceContext(toolContext)
       const executionContext = createAgentToolExecutionContext(toolContext)
 
       return await Effect.runPromise(
         executeAgentToolEffect({
           agents: options.agents,
-          context: options.context,
+          agentRunId: toolContext.agentRunId,
+          context,
           definition,
           executionContext,
           input,
-          run: options.run,
           toolCallId: executionOptions.toolCallId,
         })
       )
@@ -116,17 +119,17 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
 }
 
 function executeAgentToolEffect<TInput, TOutput, TError>(input: {
+  readonly agentRunId: string
   readonly agents: AgentsService
   readonly context: AgentOrganizationContext
   readonly definition: ToolDefinition<TInput, TOutput, TError>
   readonly executionContext: ToolExecutionContext
   readonly input: TInput
-  readonly run: AgentRunRecord
   readonly toolCallId: string
 }) {
   return Effect.gen(function* () {
     yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
-      agentRunId: input.run.id,
+      agentRunId: input.agentRunId,
       input: input.input,
       toolCallId: input.toolCallId,
       toolId: input.definition.id,
@@ -140,7 +143,7 @@ function executeAgentToolEffect<TInput, TOutput, TError>(input: {
       Effect.catch((cause) =>
         input.agents
           .recordAgentToolInvocationEffect(input.context, {
-            agentRunId: input.run.id,
+            agentRunId: input.agentRunId,
             error: cause,
             failedAt: new Date(),
             input: input.input,
@@ -168,7 +171,7 @@ function executeAgentToolEffect<TInput, TOutput, TError>(input: {
     )
 
     yield* input.agents.recordAgentToolInvocationEffect(input.context, {
-      agentRunId: input.run.id,
+      agentRunId: input.agentRunId,
       completedAt: new Date(),
       input: input.input,
       output,

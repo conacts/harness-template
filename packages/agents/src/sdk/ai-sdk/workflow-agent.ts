@@ -14,6 +14,7 @@ import { AgentsSdkAdapterError } from "../../errors.js"
 import type { AgentsService } from "../../service/index.js"
 import {
   agentWorkflowToolContextSchema,
+  createAgentWorkflowServiceContext,
   type AgentWorkflowRuntimeContext,
   type AgentWorkflowToolContext,
 } from "./context.js"
@@ -129,13 +130,7 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
 }
 
 function createCallbackContext(runtimeContext: AgentWorkflowRuntimeContext) {
-  return {
-    actor: runtimeContext.actor,
-    correlationId: runtimeContext.correlationId ?? null,
-    organizationId: runtimeContext.organizationId,
-    requestId: runtimeContext.requestId ?? null,
-    workspaceId: runtimeContext.workspaceId ?? null,
-  }
+  return createAgentWorkflowServiceContext(runtimeContext)
 }
 
 function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {

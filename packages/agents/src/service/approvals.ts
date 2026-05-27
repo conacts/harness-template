@@ -2,6 +2,11 @@ import type { AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
+  type AgentActionId,
+  agentApprovalAccessResource,
+  requireAgentActionAccessEffect,
+} from "../access.js"
+import {
   agentApprovalRequestResourceType,
   agentRunResourceType,
   agentToolInvocationResourceType,
@@ -47,6 +52,7 @@ export function createAgentApprovalOperations(
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       createAgentApprovalRequestWithRepositoriesEffect(dependencies, {
         auditService,
+        actionId: "agents.approval.request",
         context,
         input,
         repository,
@@ -113,6 +119,7 @@ export function createAgentApprovalOperations(
 
         const approval = yield* createAgentApprovalRequestWithRepositoriesEffect(dependencies, {
           auditService,
+          actionId: "agents.tool.approval.request",
           context,
           input: {
             agentRunId: input.agentRunId,
@@ -163,6 +170,19 @@ export function createAgentApprovalOperations(
           approval.agentRunId,
           "resolve approval"
         )
+
+        yield* requireAgentActionAccessEffect({
+          actionId: "agents.approval.resolve",
+          context,
+          repository,
+          resource: agentApprovalAccessResource({
+            id: approval.id,
+            organizationId: approval.organizationId,
+            workspaceId: approval.workspaceId,
+          }),
+          workspaceId: approval.workspaceId,
+        })
+
         const resolvedAt = dependencies.now()
         const updated = yield* repository.updateAgentApprovalRequestStatusEffect({
           approvalRequestId: approval.id,
@@ -236,6 +256,7 @@ const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
   dependencies: AgentsServiceDependencies,
   input: {
     readonly auditService: AuditService
+    readonly actionId: AgentActionId
     readonly context: AgentOrganizationContext
     readonly input: RequestAgentApprovalInput
     readonly repository: AgentsRepository
@@ -267,6 +288,17 @@ const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
   if (toolInvocation) {
     yield* assertToolInvocationCanRequestApprovalEffect(toolInvocation)
   }
+
+  yield* requireAgentActionAccessEffect({
+    actionId: input.actionId,
+    context: input.context,
+    repository: input.repository,
+    resource: agentApprovalAccessResource({
+      organizationId: run.organizationId,
+      workspaceId: run.workspaceId,
+    }),
+    workspaceId: run.workspaceId,
+  })
 
   const approval = yield* input.repository.createAgentApprovalRequestEffect({
     agentRunId: run.id,

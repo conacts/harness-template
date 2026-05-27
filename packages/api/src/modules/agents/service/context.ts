@@ -1,3 +1,4 @@
+import type { AccessPermissionGrant } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
 import type {
   AgentActor,
@@ -17,6 +18,7 @@ export const createAgentContextEffect = Effect.fn("api.agents.service.createAgen
 
     return {
       actor: createAgentActor(actor),
+      authorization: createAgentAuthorization(actor),
       organizationId: actor.organizationId,
     } satisfies AgentOrganizationContext
   }
@@ -45,6 +47,32 @@ function createAgentActor(actor: ApiActorContext): AgentActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
+}
+
+function createAgentAuthorization(
+  actor: ApiActorContext
+): AgentOrganizationContext["authorization"] {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiActorContext["permissions"]
+): readonly AccessPermissionGrant[] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function normalizeAgentJsonObject(value: Readonly<Record<string, unknown>>): AgentJsonObject {

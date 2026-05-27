@@ -1,4 +1,5 @@
 export * from "./agents.js"
+export * from "./access.js"
 export * from "./action-surfaces.js"
 export * from "./audit/index.js"
 export * from "./errors.js"
