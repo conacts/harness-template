@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { connectorAuditActions } from "../audit/index.js"
 import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
+import type { ConnectorProviderDefinition } from "../providers/index.js"
 import {
   createConnection,
   createCursorInvalidProvider,
@@ -373,6 +374,40 @@ describe("connectors service sync jobs", () => {
     })
   })
 
+  it("fails sync jobs when completion validation fails", async () => {
+    const { service } = createTestConnectorsService({
+      providers: [createInvalidSyncCompletionProvider()],
+    })
+    const connection = await createConnection(service, { status: "active" })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.syncConnectionEffect({
+          connectionId: connection.id,
+          mode: "full",
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const failedJob = await Effect.runPromise(
+      service.getSyncJobEffect({
+        organizationId: connection.organizationId,
+        syncJobId: "connsync_test_1",
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsInputError)
+    expect(failedJob).toMatchObject({
+      errorCode: "CONNECTOR_SYNC_COMPLETION_INVALID",
+      status: "failed",
+    })
+    expect(failedJob.errorMessage).toContain("displayName")
+    expect(failedJob.metadataJson).toMatchObject({
+      syncCompletionErrorType: "ConnectorsInputError",
+      syncCompletionFailed: true,
+    })
+  })
+
   it("rejects terminal sync transitions and credential-like metadata", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
@@ -419,3 +454,34 @@ describe("connectors service sync jobs", () => {
     expect(inputError).toBeInstanceOf(ConnectorsInputError)
   })
 })
+
+function createInvalidSyncCompletionProvider(): ConnectorProviderDefinition {
+  return {
+    checkHealthEffect: () =>
+      Effect.succeed({
+        healthMessage: "Invalid sync completion fixture provider is reachable.",
+        healthStatus: "healthy",
+      }),
+    displayName: "Invalid sync completion fixture provider",
+    fetchArtifactEffect: () =>
+      Effect.succeed({
+        byteSize: 0,
+        contentText: "",
+        contentType: "text/plain",
+        originalFilename: "Invalid.txt",
+        status: "available",
+      }),
+    id: "mock",
+    syncEffect: () =>
+      Effect.succeed({
+        artifactCount: 0,
+        resources: [
+          {
+            displayName: " ",
+            providerResourceId: "invalid_resource",
+            resourceType: "file",
+          },
+        ],
+      }),
+  }
+}

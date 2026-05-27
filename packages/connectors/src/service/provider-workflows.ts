@@ -4,6 +4,7 @@ import {
   ConnectorsProviderError,
   ConnectorsStateError,
   type ConnectorsRepositoryError,
+  type ConnectorsServiceError,
 } from "../errors.js"
 import { createConnectorProviderRetryMetadata } from "../providers/retry.js"
 import type {
@@ -129,17 +130,27 @@ export function createConnectorProviderWorkflowOperations(
         )
       )
 
-    return yield* operations.completeSyncJobEffect({
-      actor: input.actor,
-      artifactCount: syncResult.artifactCount,
-      context: input.context,
-      cursor: syncResult.cursor,
-      metadata: syncResult.metadata ?? input.metadata,
-      organizationId: connection.organizationId,
-      resources: syncResult.resources,
-      syncJobId: syncJob.id,
-      tombstoneMissingResources: shouldTombstoneMissingResources(mode, syncResult),
-    } satisfies CompleteConnectorSyncJobInput)
+    return yield* operations
+      .completeSyncJobEffect({
+        actor: input.actor,
+        artifactCount: syncResult.artifactCount,
+        context: input.context,
+        cursor: syncResult.cursor,
+        metadata: syncResult.metadata ?? input.metadata,
+        organizationId: connection.organizationId,
+        resources: syncResult.resources,
+        syncJobId: syncJob.id,
+        tombstoneMissingResources: shouldTombstoneMissingResources(mode, syncResult),
+      } satisfies CompleteConnectorSyncJobInput)
+      .pipe(
+        Effect.catch((error: ConnectorsServiceError) =>
+          failSyncJobAfterCompletionErrorEffect(operations, input, {
+            error,
+            organizationId: connection.organizationId,
+            syncJobId: syncJob.id,
+          })
+        )
+      )
   })
 
   const fetchArtifactEffect = Effect.fn("connectors.service.fetchArtifact")(function* (
@@ -307,6 +318,55 @@ function recordFailedFetchedArtifactEffect(
     status: "failed",
     syncJobId: defaults.syncJobId,
   } satisfies RecordFetchedConnectorArtifactInput)
+}
+
+function failSyncJobAfterCompletionErrorEffect(
+  operations: ConnectorProviderWorkflowOperations,
+  input: SyncConnectorConnectionInput,
+  args: {
+    readonly error: ConnectorsServiceError
+    readonly organizationId: string
+    readonly syncJobId: string
+  }
+): Effect.Effect<never, ConnectorsServiceError> {
+  return operations
+    .failSyncJobEffect({
+      actor: input.actor,
+      context: input.context,
+      errorCode: syncCompletionFailureCode(args.error),
+      errorMessage: args.error.message,
+      metadata: {
+        syncCompletionErrorType: errorTag(args.error),
+        syncCompletionFailed: true,
+      },
+      organizationId: args.organizationId,
+      syncJobId: args.syncJobId,
+    })
+    .pipe(
+      Effect.matchEffect({
+        onFailure: () => Effect.fail(args.error),
+        onSuccess: () => Effect.fail(args.error),
+      })
+    )
+}
+
+function syncCompletionFailureCode(error: ConnectorsServiceError): string {
+  switch (errorTag(error)) {
+    case "ConnectorsAuditRecordError":
+      return "CONNECTOR_SYNC_COMPLETION_AUDIT_FAILED"
+    case "ConnectorsInputError":
+      return "CONNECTOR_SYNC_COMPLETION_INVALID"
+    case "ConnectorsRepositoryError":
+      return "CONNECTOR_SYNC_COMPLETION_REPOSITORY_FAILED"
+    default:
+      return "CONNECTOR_SYNC_COMPLETION_FAILED"
+  }
+}
+
+function errorTag(error: ConnectorsServiceError): string {
+  const tag = (error as { readonly _tag?: unknown })._tag
+
+  return typeof tag === "string" && tag.length > 0 ? tag : "UnknownConnectorError"
 }
 
 function toRecordFetchedArtifactInput(

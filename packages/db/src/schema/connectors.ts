@@ -2,6 +2,7 @@ import { sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm"
 import {
   bigint,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -195,6 +196,11 @@ export const connectorSyncJob = pgTable(
       table.createdAt
     ),
     index("connector_sync_job_provider_idx").on(table.organizationId, table.providerId),
+    foreignKey({
+      columns: [table.connectionId, table.organizationId],
+      foreignColumns: [connectorConnection.id, connectorConnection.organizationId],
+      name: "connector_sync_job_connection_organization_fk",
+    }).onDelete("cascade"),
     uniqueIndex("connector_sync_job_organization_id_unique").on(table.id, table.organizationId),
   ]
 )

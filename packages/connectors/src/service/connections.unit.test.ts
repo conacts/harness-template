@@ -110,6 +110,35 @@ describe("connectors service connections", () => {
     })
   })
 
+  it("rejects credential-like connection metadata inside arrays", async () => {
+    const { service } = createTestConnectorsService()
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createConnectionEffect({
+          credentialRef: {
+            id: "fixture_account_123",
+            type: "test_fixture",
+          },
+          displayName: "Security Drive",
+          metadata: {
+            oauth: [
+              {
+                accessToken: "should_not_be_stored",
+              },
+            ],
+          },
+          organizationId: "org_connectors",
+          providerId: "mock",
+        })
+      )
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsInputError)
+    expect(error).toMatchObject({
+      field: "metadata.oauth.0.accessToken",
+    })
+  })
+
   it("runs provider health checks and records the result", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service)
