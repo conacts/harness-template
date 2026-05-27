@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest"
 
+import { createResolvedExample, type ResolvedExample } from "@repo/examples"
+import { Effect } from "effect"
+
 import {
   runApiKeyContext,
   runApiKeyCreate,
   runApiKeyList,
   runApiKeyRevoke,
   runHealth,
+  runExamplesMaterializeArtifactWorkflow,
   runWorkspaceCreate,
   runWorkspaceDelete,
   runWorkspaceGet,
@@ -16,9 +20,11 @@ import {
 import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
 
 const env = {
+  DATABASE_URL: "postgres://local:test@127.0.0.1:5432/harness_cli_test",
   HARNESS_API_DIRECT_URL: "http://127.0.0.1:4000",
   HARNESS_API_URL: "https://api.example.test",
   HARNESS_WORKSPACE: "test-workspace",
+  NODE_ENV: "test",
 }
 
 const workspaceResponse = {
@@ -114,6 +120,82 @@ describe("CLI command handlers", () => {
       error: {
         code: "AUTH_API_KEY_CONFIG_UNKNOWN",
         message: "Unknown API key config id: unknown.",
+      },
+      ok: false,
+    })
+  })
+
+  it("materializes examples from the resolved artifact-workflow shape", async () => {
+    const sourceResolvedExample = buildResolvedExample("resolved_source")
+    const materializedResolvedExample = buildResolvedExample("resolved_materialized")
+    let receivedSourceResolvedExample: ResolvedExample | null = null
+    const result = await runExamplesMaterializeArtifactWorkflow({
+      env,
+      examplesMaterializer: {
+        createSourceExampleEffect: () =>
+          Effect.succeed({
+            resolvedExample: sourceResolvedExample,
+          }),
+        loadDbClientEffect: () => Effect.succeed({}),
+        materializeEffect: (input) => {
+          receivedSourceResolvedExample = input.sourceResolvedExample
+
+          return Effect.succeed({
+            agentRun: { id: "agent_run_123" },
+            chat: { id: "chat_123" },
+            document: { id: "doc_123" },
+            documentChunks: [{ id: "docchunk_123" }],
+            evidenceClaim: { id: "eclaim_123" },
+            exportArtifact: { id: "export_123" },
+            exportStorageObject: { id: "obj_export_123" },
+            organization: { id: "org_123" },
+            resolvedExample: materializedResolvedExample,
+            sourceStorageObject: { id: "obj_source_123" },
+            user: { id: "user_123" },
+            workspace: { id: "workspace_123" },
+          })
+        },
+      },
+      runId: "run-test-123",
+    })
+
+    expect(receivedSourceResolvedExample).toBe(sourceResolvedExample)
+    expect(result).toMatchObject({
+      command: "examples materialize-artifact-workflow",
+      data: {
+        example: {
+          materializedResolvedExampleId: "resolved_materialized",
+          sourceResolvedExampleId: "resolved_source",
+        },
+        resources: {
+          documentId: "doc_123",
+          organizationId: "org_123",
+          storageObjectIds: ["obj_source_123", "obj_export_123"],
+        },
+        runId: "run-test-123",
+      },
+      ok: true,
+    })
+  })
+
+  it("refuses to materialize examples in production", async () => {
+    const result = await runExamplesMaterializeArtifactWorkflow({
+      env: {
+        ...env,
+        NODE_ENV: "production",
+      },
+      examplesMaterializer: {
+        createSourceExampleEffect: () =>
+          Effect.succeed({
+            resolvedExample: buildResolvedExample("resolved_source"),
+          }),
+      },
+      runId: "run-test-123",
+    })
+
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
       },
       ok: false,
     })
@@ -425,3 +507,42 @@ describe("CLI command handlers", () => {
     })
   })
 })
+
+function buildResolvedExample(id: string): ResolvedExample {
+  return createResolvedExample({
+    cleanupHints: [
+      {
+        operation: "delete",
+        order: 1,
+        resourceId: "org_123",
+        resourceType: "organization",
+      },
+    ],
+    createdAt: new Date("2026-05-27T00:00:00.000Z"),
+    graph: {
+      agentRunIds: ["agent_run_123"],
+      chatIds: ["chat_123"],
+      documentIds: ["doc_123"],
+      evidenceClaimIds: ["eclaim_123"],
+      exportArtifactIds: ["export_123"],
+      organizationId: "org_123",
+      resources: [
+        {
+          ownerPackage: "@repo/auth",
+          resourceId: "org_123",
+          resourceType: "organization",
+        },
+        {
+          ownerPackage: "@repo/workspaces",
+          resourceId: "workspace_123",
+          resourceType: "workspace",
+        },
+      ],
+      storageObjectIds: ["obj_source_123", "obj_export_123"],
+      userIds: ["user_123"],
+      workspaceId: "workspace_123",
+    },
+    id,
+    name: "artifact-workflow",
+  })
+}

@@ -202,6 +202,12 @@ importers:
       '@repo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@repo/examples':
+        specifier: workspace:*
+        version: link:../../packages/examples
       '@repo/harness':
         specifier: workspace:*
         version: link:../../packages/harness

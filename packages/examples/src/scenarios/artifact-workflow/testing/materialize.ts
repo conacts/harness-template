@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { artifactWorkflowExampleName } from "../definition.js"
 import { materializeArtifactWorkflowAgentChatEffect } from "./agent-chat.js"
 import { materializeArtifactWorkflowDocumentEvidenceEffect } from "./document-evidence.js"
 import { materializeArtifactWorkflowExportEffect } from "./export-artifact.js"
@@ -20,6 +21,8 @@ export type {
 export const materializeArtifactWorkflowExampleEffect = Effect.fn(
   "examples.testing.materializeArtifactWorkflow"
 )(function* (input: MaterializeArtifactWorkflowExampleInput) {
+  yield* validateSourceResolvedExampleEffect(input.sourceResolvedExample)
+
   const identity = yield* materializeArtifactWorkflowIdentityEffect(input)
   const storageService = createArtifactWorkflowStorageService(input.runId)
   const documentEvidence = yield* materializeArtifactWorkflowDocumentEvidenceEffect({
@@ -86,3 +89,45 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
     workspace: identity.workspace,
   } satisfies MaterializedArtifactWorkflow
 })
+
+const requiredSourceResourceTypes = [
+  "agent_run",
+  "chat",
+  "document",
+  "document_chunk",
+  "evidence_claim",
+  "export_artifact",
+  "organization",
+  "storage_object",
+  "user",
+  "workspace",
+] as const
+
+function validateSourceResolvedExampleEffect(
+  sourceResolvedExample: MaterializeArtifactWorkflowExampleInput["sourceResolvedExample"]
+): Effect.Effect<void, Error> {
+  if (sourceResolvedExample.name !== artifactWorkflowExampleName) {
+    return Effect.fail(
+      new Error(
+        `Expected source resolved example "${artifactWorkflowExampleName}", got "${sourceResolvedExample.name}".`
+      )
+    )
+  }
+
+  const resourceTypes = new Set(
+    sourceResolvedExample.graph.resources.map((resource) => resource.resourceType)
+  )
+  const missingResourceTypes = requiredSourceResourceTypes.filter(
+    (resourceType) => !resourceTypes.has(resourceType)
+  )
+
+  if (missingResourceTypes.length > 0) {
+    return Effect.fail(
+      new Error(
+        `Source resolved example is missing required resource types: ${missingResourceTypes.join(", ")}.`
+      )
+    )
+  }
+
+  return Effect.void
+}
