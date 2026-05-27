@@ -40,7 +40,10 @@ describe("createConnectorsApiService", () => {
         organizationId: "org_123",
       })
 
-      assert.strictEqual(error._tag, "ConnectorsInputError")
+      if (error._tag !== "ConnectorsInputError") {
+        assert.fail(`Expected ConnectorsInputError, received ${error._tag}.`)
+      }
+
       assert.strictEqual(error.field, "credentialRef.type")
       assert.deepStrictEqual(persistedConnections, [])
     })

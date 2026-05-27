@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import { ConnectorsRepositoryError } from "../errors.js"
-import { createDrizzleConnectorsRepository } from "./drizzle.js"
+import { createDrizzleConnectorsRepository } from "./drizzle/index.js"
 
 export const createDefaultConnectorsRepositoryEffect = Effect.fn(
   "connectors.repository.createDefault"

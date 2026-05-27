@@ -1,5 +1,6 @@
 export * from "./builders/index.js"
 export * from "./factories/index.js"
 export * from "./repository.js"
+export * from "./repository-contract.js"
 export * from "./service-fixtures.js"
 export * from "./types.js"

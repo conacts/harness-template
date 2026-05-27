@@ -3,7 +3,7 @@ import { runDatabaseTransactionEffect } from "@repo/db/transaction"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { createDrizzleConnectorsRepository } from "./drizzle.js"
+import { createDrizzleConnectorsRepository } from "./drizzle/index.js"
 
 describe("connectors repository transaction executor compatibility", () => {
   it("accepts transaction executors for audit and connector repositories", () => {

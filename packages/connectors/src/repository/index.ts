@@ -1,5 +1,5 @@
 export { createDefaultConnectorsRepositoryEffect } from "./default.js"
-export { createDrizzleConnectorsRepository } from "./drizzle.js"
+export { createDrizzleConnectorsRepository } from "./drizzle/index.js"
 export type {
   ConnectorConnectionRecord,
   ConnectorConnectionWriteError,
