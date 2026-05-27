@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import type { CliResult } from "../output.js"
-import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiCommandEffect } from "./shared.js"
 
 export type AgentProfileResponse = OperationResponse<"createAgentProfile", 201>
 export type AgentStartRunResponse = OperationResponse<"startAgentRun", 201>
@@ -128,29 +128,33 @@ export function runAgentArtifactRecord(
 const runAgentProfileCreateEffect = Effect.fn("cli.commands.agents.createProfile")(function* (
   options: AgentProfileCreateOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentProfileResponse>(
+  return yield* runApiCommandEffect<AgentProfileResponse>(
     "agents create-profile",
+    "/agents/profiles",
     options,
-    (client) =>
-      client.agents.createProfileEffect({
+    {
+      body: {
         defaultModelProfile: options.defaultModelProfile,
         description: options.description,
         instructionsVersion: options.instructionsVersion,
         metadataJson: options.metadataJson,
         name: options.name,
         slug: options.slug,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentRunStartEffect = Effect.fn("cli.commands.agents.startRun")(function* (
   options: AgentRunStartOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentStartRunResponse>(
+  return yield* runApiCommandEffect<AgentStartRunResponse>(
     "agents start-run",
+    "/agents/runs",
     options,
-    (client) =>
-      client.agents.startRunEffect({
+    {
+      body: {
         agentProfileId: options.agentProfileId,
         allowedToolIds: options.allowedToolIds,
         approvalPolicyJson: options.approvalPolicyJson,
@@ -168,90 +172,89 @@ const runAgentRunStartEffect = Effect.fn("cli.commands.agents.startRun")(functio
         triggerMessageId: options.triggerMessageId,
         workflowRunId: options.workflowRunId,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentRunListEffect = Effect.fn("cli.commands.agents.listRuns")(function* (
   options: AgentRunListOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunListResponse>(
+  return yield* runApiCommandEffect<AgentRunListResponse>(
     "agents list-runs",
-    options,
-    (client) =>
-      client.agents.listRunsEffect({
-        limit: options.limit,
-        status: options.status,
-        workspaceId: options.workspaceId,
-      })
+    buildAgentRunListPath(options),
+    options
   )
 })
 
 const runAgentRunGetEffect = Effect.fn("cli.commands.agents.getRun")(function* (
   options: AgentRunGetOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunResponse>(
+  return yield* runApiCommandEffect<AgentRunResponse>(
     "agents get-run",
-    options,
-    (client) =>
-      client.agents.getRunEffect({
-        agentRunId: options.agentRunId,
-      })
+    buildAgentRunPath(options.agentRunId),
+    options
   )
 })
 
 const runAgentRunCompleteEffect = Effect.fn("cli.commands.agents.completeRun")(function* (
   options: AgentRunCompleteOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunResponse>(
+  return yield* runApiCommandEffect<AgentRunResponse>(
     "agents complete-run",
+    `${buildAgentRunPath(options.agentRunId)}/complete`,
     options,
-    (client) =>
-      client.agents.completeRunEffect({
-        agentRunId: options.agentRunId,
-      })
+    {
+      body: undefined,
+      method: "POST",
+    }
   )
 })
 
 const runAgentRunFailEffect = Effect.fn("cli.commands.agents.failRun")(function* (
   options: AgentRunFailOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunResponse>(
+  return yield* runApiCommandEffect<AgentRunResponse>(
     "agents fail-run",
+    `${buildAgentRunPath(options.agentRunId)}/fail`,
     options,
-    (client) =>
-      client.agents.failRunEffect({
-        agentRunId: options.agentRunId,
+    {
+      body: {
         errorCode: options.errorCode,
         errorMessage: options.errorMessage,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentRunCancelEffect = Effect.fn("cli.commands.agents.cancelRun")(function* (
   options: AgentRunCancelOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunResponse>(
+  return yield* runApiCommandEffect<AgentRunResponse>(
     "agents cancel-run",
+    `${buildAgentRunPath(options.agentRunId)}/cancel`,
     options,
-    (client) =>
-      client.agents.cancelRunEffect({
-        agentRunId: options.agentRunId,
+    {
+      body: {
         errorCode: options.errorCode,
         errorMessage: options.errorMessage,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentStepRecordEffect = Effect.fn("cli.commands.agents.recordStep")(function* (
   options: AgentStepRecordOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentRunStepResponse>(
+  return yield* runApiCommandEffect<AgentRunStepResponse>(
     "agents record-step",
+    `${buildAgentRunPath(options.agentRunId)}/steps`,
     options,
-    (client) =>
-      client.agents.recordStepEffect({
-        agentRunId: options.agentRunId,
+    {
+      body: {
         aiGenerationId: options.aiGenerationId,
         approvalRequestId: options.approvalRequestId,
         completedAt: options.completedAt,
@@ -266,18 +269,20 @@ const runAgentStepRecordEffect = Effect.fn("cli.commands.agents.recordStep")(fun
         summary: options.summary,
         title: options.title,
         toolInvocationId: options.toolInvocationId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentToolInvocationRecordEffect = Effect.fn("cli.commands.agents.recordToolInvocation")(
   function* (options: AgentToolInvocationRecordOptions) {
-    return yield* runApiOperationCommandEffect<AgentToolInvocationResponse>(
+    return yield* runApiCommandEffect<AgentToolInvocationResponse>(
       "agents record-tool-invocation",
+      `${buildAgentRunPath(options.agentRunId)}/tool-invocations`,
       options,
-      (client) =>
-        client.agents.recordToolInvocationEffect({
-          agentRunId: options.agentRunId,
+      {
+        body: {
           aiGenerationId: options.aiGenerationId,
           approvalRequired: options.approvalRequired,
           canceledAt: options.canceledAt,
@@ -297,7 +302,9 @@ const runAgentToolInvocationRecordEffect = Effect.fn("cli.commands.agents.record
           toolCallId: options.toolCallId,
           toolId: options.toolId,
           toolName: options.toolName,
-        })
+        },
+        method: "POST",
+      }
     )
   }
 )
@@ -305,28 +312,30 @@ const runAgentToolInvocationRecordEffect = Effect.fn("cli.commands.agents.record
 const runAgentApprovalRequestEffect = Effect.fn("cli.commands.agents.requestApproval")(function* (
   options: AgentApprovalRequestOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentApprovalResponse>(
+  return yield* runApiCommandEffect<AgentApprovalResponse>(
     "agents request-approval",
+    `${buildAgentRunPath(options.agentRunId)}/approvals`,
     options,
-    (client) =>
-      client.agents.requestApprovalEffect({
-        agentRunId: options.agentRunId,
+    {
+      body: {
         expiresAt: options.expiresAt,
         metadataJson: options.metadataJson,
         reason: options.reason,
         toolInvocationId: options.toolInvocationId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentToolApprovalRequestEffect = Effect.fn("cli.commands.agents.requestToolApproval")(
   function* (options: AgentToolApprovalRequestOptions) {
-    return yield* runApiOperationCommandEffect<AgentToolApprovalResponse>(
+    return yield* runApiCommandEffect<AgentToolApprovalResponse>(
       "agents request-tool-approval",
+      `${buildAgentRunPath(options.agentRunId)}/tool-approvals`,
       options,
-      (client) =>
-        client.agents.requestToolApprovalEffect({
-          agentRunId: options.agentRunId,
+      {
+        body: {
           aiGenerationId: options.aiGenerationId,
           expiresAt: options.expiresAt,
           input: options.input,
@@ -337,7 +346,9 @@ const runAgentToolApprovalRequestEffect = Effect.fn("cli.commands.agents.request
           toolCallId: options.toolCallId,
           toolId: options.toolId,
           toolName: options.toolName,
-        })
+        },
+        method: "POST",
+      }
     )
   }
 )
@@ -345,27 +356,29 @@ const runAgentToolApprovalRequestEffect = Effect.fn("cli.commands.agents.request
 const runAgentApprovalResolveEffect = Effect.fn("cli.commands.agents.resolveApproval")(function* (
   options: AgentApprovalResolveOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentApprovalResponse>(
+  return yield* runApiCommandEffect<AgentApprovalResponse>(
     "agents resolve-approval",
+    `/agents/approvals/${encodeURIComponent(options.approvalRequestId)}/resolve`,
     options,
-    (client) =>
-      client.agents.resolveApprovalEffect({
-        approvalRequestId: options.approvalRequestId,
+    {
+      body: {
         resolvedByUserId: options.resolvedByUserId,
         status: options.status,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runAgentArtifactRecordEffect = Effect.fn("cli.commands.agents.recordArtifact")(function* (
   options: AgentArtifactRecordOptions
 ) {
-  return yield* runApiOperationCommandEffect<AgentArtifactResponse>(
+  return yield* runApiCommandEffect<AgentArtifactResponse>(
     "agents record-artifact",
+    `${buildAgentRunPath(options.agentRunId)}/artifacts`,
     options,
-    (client) =>
-      client.agents.recordArtifactEffect({
-        agentRunId: options.agentRunId,
+    {
+      body: {
         artifactType: options.artifactType,
         chatMessageId: options.chatMessageId,
         documentId: options.documentId,
@@ -374,6 +387,32 @@ const runAgentArtifactRecordEffect = Effect.fn("cli.commands.agents.recordArtifa
         resourceId: options.resourceId,
         resourceType: options.resourceType,
         storageObjectId: options.storageObjectId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
+
+function buildAgentRunPath(agentRunId: string): string {
+  return `/agents/runs/${encodeURIComponent(agentRunId)}`
+}
+
+function buildAgentRunListPath(options: AgentRunListOptions): string {
+  const query = new URLSearchParams()
+
+  if (options.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+
+  if (options.status) {
+    query.set("status", options.status)
+  }
+
+  if (options.workspaceId) {
+    query.set("workspaceId", options.workspaceId)
+  }
+
+  const suffix = query.toString()
+
+  return suffix ? `/agents/runs?${suffix}` : "/agents/runs"
+}

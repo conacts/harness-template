@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import type { CliResult } from "../output.js"
-import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiCommandEffect } from "./shared.js"
 
 export type ConnectorConnectionCreateResponse = OperationResponse<"createConnectorConnection", 201>
 export type ConnectorConnectionResponse = OperationResponse<"getConnectorConnection", 200>
@@ -102,48 +102,41 @@ export function runConnectorArtifactMaterialize(
 
 const runConnectorConnectionCreateEffect = Effect.fn("cli.commands.connectors.createConnection")(
   function* (options: ConnectorConnectionCreateOptions) {
-    return yield* runApiOperationCommandEffect<ConnectorConnectionCreateResponse>(
+    return yield* runApiCommandEffect<ConnectorConnectionCreateResponse>(
       "connectors connections create",
+      "/connectors/connections",
       options,
-      (client) =>
-        client.connectors.createConnectionEffect({
+      {
+        body: {
           credentialRef: options.credentialRef,
           displayName: options.displayName,
           externalAccountId: options.externalAccountId,
           metadata: options.metadata,
           organizationId: options.organizationId,
           providerId: options.providerId,
-        })
+        },
+        method: "POST",
+      }
     )
   }
 )
 
 const runConnectorConnectionListEffect = Effect.fn("cli.commands.connectors.listConnections")(
   function* (options: ConnectorConnectionListOptions) {
-    return yield* runApiOperationCommandEffect<ConnectorConnectionListResponse>(
+    return yield* runApiCommandEffect<ConnectorConnectionListResponse>(
       "connectors connections list",
-      options,
-      (client) =>
-        client.connectors.listConnectionsEffect({
-          organizationId: options.organizationId,
-          limit: options.limit,
-          providerId: options.providerId,
-          status: options.status,
-        })
+      buildConnectorConnectionListPath(options),
+      options
     )
   }
 )
 
 const runConnectorConnectionGetEffect = Effect.fn("cli.commands.connectors.getConnection")(
   function* (options: ConnectorConnectionGetOptions) {
-    return yield* runApiOperationCommandEffect<ConnectorConnectionResponse>(
+    return yield* runApiCommandEffect<ConnectorConnectionResponse>(
       "connectors connections get",
-      options,
-      (client) =>
-        client.connectors.getConnectionEffect({
-          connectionId: options.connectionId,
-          organizationId: options.organizationId,
-        })
+      buildConnectorConnectionGetPath(options),
+      options
     )
   }
 )
@@ -151,63 +144,62 @@ const runConnectorConnectionGetEffect = Effect.fn("cli.commands.connectors.getCo
 const runConnectorConnectionHealthCheckEffect = Effect.fn(
   "cli.commands.connectors.checkConnectionHealth"
 )(function* (options: ConnectorConnectionHealthCheckOptions) {
-  return yield* runApiOperationCommandEffect<ConnectorConnectionResponse>(
+  return yield* runApiCommandEffect<ConnectorConnectionResponse>(
     "connectors connections health-check",
+    buildConnectorConnectionHealthPath(options.connectionId),
     options,
-    (client) =>
-      client.connectors.checkConnectionHealthEffect({
-        connectionId: options.connectionId,
+    {
+      body: {
         organizationId: options.organizationId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runConnectorSyncStartEffect = Effect.fn("cli.commands.connectors.startSync")(function* (
   options: ConnectorSyncStartOptions
 ) {
-  return yield* runApiOperationCommandEffect<ConnectorSyncJobResponse>(
+  return yield* runApiCommandEffect<ConnectorSyncJobResponse>(
     "connectors sync start",
+    buildConnectorSyncPath(options.connectionId),
     options,
-    (client) =>
-      client.connectors.startSyncEffect({
-        connectionId: options.connectionId,
+    {
+      body: {
         cursorKey: options.cursorKey,
         metadata: options.metadata,
         mode: options.mode,
         organizationId: options.organizationId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runConnectorExternalResourceListEffect = Effect.fn("cli.commands.connectors.listResources")(
   function* (options: ConnectorExternalResourceListOptions) {
-    return yield* runApiOperationCommandEffect<ConnectorExternalResourceListResponse>(
+    return yield* runApiCommandEffect<ConnectorExternalResourceListResponse>(
       "connectors resources list",
-      options,
-      (client) =>
-        client.connectors.listExternalResourcesEffect({
-          organizationId: options.organizationId,
-          connectionId: options.connectionId,
-          limit: options.limit,
-          providerId: options.providerId,
-          status: options.status,
-        })
+      buildConnectorResourceListPath(options),
+      options
     )
   }
 )
 
 const runConnectorArtifactFetchEffect = Effect.fn("cli.commands.connectors.fetchArtifact")(
   function* (options: ConnectorArtifactFetchOptions) {
-    return yield* runApiOperationCommandEffect<FetchConnectorArtifactResponse>(
+    return yield* runApiCommandEffect<FetchConnectorArtifactResponse>(
       "connectors artifacts fetch",
+      buildConnectorArtifactFetchPath(options.externalResourceId),
       options,
-      (client) =>
-        client.connectors.fetchArtifactEffect({
-          externalResourceId: options.externalResourceId,
+      {
+        body: {
           kind: options.kind,
           organizationId: options.organizationId,
           syncJobId: options.syncJobId,
-        })
+        },
+        method: "POST",
+      }
     )
   }
 )
@@ -215,16 +207,81 @@ const runConnectorArtifactFetchEffect = Effect.fn("cli.commands.connectors.fetch
 const runConnectorArtifactMaterializeEffect = Effect.fn(
   "cli.commands.connectors.materializeArtifact"
 )(function* (options: ConnectorArtifactMaterializeOptions) {
-  return yield* runApiOperationCommandEffect<MaterializeConnectorArtifactResponse>(
+  return yield* runApiCommandEffect<MaterializeConnectorArtifactResponse>(
     "connectors artifacts materialize",
+    buildConnectorArtifactMaterializePath(options.externalResourceId),
     options,
-    (client) =>
-      client.connectors.materializeArtifactEffect({
+    {
+      body: {
         documentId: options.documentId,
-        externalResourceId: options.externalResourceId,
         kind: options.kind,
         organizationId: options.organizationId,
         syncJobId: options.syncJobId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
+
+function buildConnectorConnectionListPath(options: ConnectorConnectionListOptions): string {
+  const query = new URLSearchParams({
+    organizationId: options.organizationId,
+  })
+
+  if (options.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+  if (options.providerId !== undefined) {
+    query.set("providerId", options.providerId)
+  }
+  if (options.status !== undefined) {
+    query.set("status", options.status)
+  }
+
+  return `/connectors/connections?${query}`
+}
+
+function buildConnectorConnectionGetPath(options: ConnectorConnectionGetOptions): string {
+  const query = new URLSearchParams({
+    organizationId: options.organizationId,
+  })
+
+  return `/connectors/connections/${encodeURIComponent(options.connectionId)}?${query}`
+}
+
+function buildConnectorConnectionHealthPath(connectionId: string): string {
+  return `/connectors/connections/${encodeURIComponent(connectionId)}/health-check`
+}
+
+function buildConnectorSyncPath(connectionId: string): string {
+  return `/connectors/connections/${encodeURIComponent(connectionId)}/sync`
+}
+
+function buildConnectorResourceListPath(options: ConnectorExternalResourceListOptions): string {
+  const query = new URLSearchParams({
+    organizationId: options.organizationId,
+  })
+
+  if (options.connectionId !== undefined) {
+    query.set("connectionId", options.connectionId)
+  }
+  if (options.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+  if (options.providerId !== undefined) {
+    query.set("providerId", options.providerId)
+  }
+  if (options.status !== undefined) {
+    query.set("status", options.status)
+  }
+
+  return `/connectors/resources?${query}`
+}
+
+function buildConnectorArtifactFetchPath(externalResourceId: string): string {
+  return `/connectors/resources/${encodeURIComponent(externalResourceId)}/artifact`
+}
+
+function buildConnectorArtifactMaterializePath(externalResourceId: string): string {
+  return `/connectors/resources/${encodeURIComponent(externalResourceId)}/materialize`
+}

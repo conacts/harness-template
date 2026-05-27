@@ -38,9 +38,8 @@ The initial CLI commands are:
   workspaces API routes with `x-api-key`.
 - `pnpm cli documents ...`: call the package-backed documents API routes with
   `x-api-key`.
-- `pnpm cli evidence ...`, `pnpm cli exports ...`, `pnpm cli connectors ...`,
-  `pnpm cli chats ...`, and `pnpm cli agents ...`: call their stable
-  first-party OpenAPI operations through typed operation helpers.
+- `pnpm cli evidence ...`: call the stable evidence API operations through typed
+  operation helpers with `x-api-key`.
 
 The document CLI covers the core pasted-text lifecycle:
 
@@ -103,7 +102,7 @@ agent, or small local tool repeatedly calls a stable first-party operation. The
 helper should own the HTTP method, path construction, auth header wiring, and
 request/response typing while returning a predictable `{ ok, data | error }`
 result that preserves API error bodies. The current stable helper slices are
-workspaces, documents, evidence, exports, connectors, chats, and agents.
+workspaces, documents, and evidence.
 
 Use direct OpenAPI operation types from `@repo/api-client` when adding a new API
 route, writing route tests, or prototyping a single call that does not yet

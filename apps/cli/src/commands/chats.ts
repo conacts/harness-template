@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import type { CliResult } from "../output.js"
-import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiCommandEffect } from "./shared.js"
 
 export type ChatResponse = OperationResponse<"createChat", 201>
 export type ChatListResponse = OperationResponse<"listChats", 200>
@@ -119,110 +119,112 @@ export function runChatStreamCancel(
 const runChatCreateEffect = Effect.fn("cli.commands.chats.create")(function* (
   options: ChatCreateOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatResponse>("chats create", options, (client) =>
-    client.chats.createEffect({
+  return yield* runApiCommandEffect<ChatResponse>("chats create", "/chats", options, {
+    body: {
       forkedFromChatId: options.forkedFromChatId,
       origin: options.origin,
       ownerUserId: options.ownerUserId,
       title: options.title,
       visibility: options.visibility,
       workspaceId: options.workspaceId,
-    })
-  )
+    },
+    method: "POST",
+  })
 })
 
 const runChatListEffect = Effect.fn("cli.commands.chats.list")(function* (
   options: ChatListOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatListResponse>("chats list", options, (client) =>
-    client.chats.listEffect({
-      limit: options.limit,
-      ownerUserId: options.ownerUserId,
-      status: options.status,
-      visibility: options.visibility,
-      workspaceId: options.workspaceId,
-    })
+  return yield* runApiCommandEffect<ChatListResponse>(
+    "chats list",
+    buildChatListPath(options),
+    options
   )
 })
 
 const runChatGetEffect = Effect.fn("cli.commands.chats.get")(function* (options: ChatGetOptions) {
-  return yield* runApiOperationCommandEffect<ChatResponse>("chats get", options, (client) =>
-    client.chats.getEffect({
-      chatId: options.chatId,
-    })
+  return yield* runApiCommandEffect<ChatResponse>(
+    "chats get",
+    buildChatPath(options.chatId),
+    options
   )
 })
 
 const runChatArchiveEffect = Effect.fn("cli.commands.chats.archive")(function* (
   options: ChatArchiveOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatResponse>("chats archive", options, (client) =>
-    client.chats.archiveEffect({
-      chatId: options.chatId,
-    })
+  return yield* runApiCommandEffect<ChatResponse>(
+    "chats archive",
+    `${buildChatPath(options.chatId)}/archive`,
+    options,
+    {
+      body: undefined,
+      method: "POST",
+    }
   )
 })
 
 const runChatParticipantAddEffect = Effect.fn("cli.commands.chats.addParticipant")(function* (
   options: ChatParticipantAddOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatParticipantResponse>(
+  return yield* runApiCommandEffect<ChatParticipantResponse>(
     "chats add-participant",
+    `${buildChatPath(options.chatId)}/participants`,
     options,
-    (client) =>
-      client.chats.addParticipantEffect({
+    {
+      body: {
         agentProfileId: options.agentProfileId,
-        chatId: options.chatId,
         displayName: options.displayName,
         participantType: options.participantType,
         userId: options.userId,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatMessagePostEffect = Effect.fn("cli.commands.chats.postMessage")(function* (
   options: ChatMessagePostOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatMessageResponse>(
+  return yield* runApiCommandEffect<ChatMessageResponse>(
     "chats post-message",
+    `${buildChatPath(options.chatId)}/messages`,
     options,
-    (client) =>
-      client.chats.postMessageEffect({
+    {
+      body: {
         agentRunId: options.agentRunId,
         aiGenerationId: options.aiGenerationId,
-        chatId: options.chatId,
         metadata: options.metadata,
         parts: options.parts,
         role: options.role,
         source: options.source,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatMessageListEffect = Effect.fn("cli.commands.chats.listMessages")(function* (
   options: ChatMessageListOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatMessageListResponse>(
+  return yield* runApiCommandEffect<ChatMessageListResponse>(
     "chats list-messages",
-    options,
-    (client) =>
-      client.chats.listMessagesEffect({
-        chatId: options.chatId,
-      })
+    `${buildChatPath(options.chatId)}/messages`,
+    options
   )
 })
 
 const runChatResourceAttachEffect = Effect.fn("cli.commands.chats.attachResource")(function* (
   options: ChatResourceAttachOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatAttachmentResponse>(
+  return yield* runApiCommandEffect<ChatAttachmentResponse>(
     "chats attach-resource",
+    `${buildChatPath(options.chatId)}/attachments`,
     options,
-    (client) =>
-      client.chats.attachResourceEffect({
-        chatId: options.chatId,
+    {
+      body: {
         chatMessageId: options.chatMessageId,
         label: options.label,
         metadata: options.metadata,
@@ -230,19 +232,21 @@ const runChatResourceAttachEffect = Effect.fn("cli.commands.chats.attachResource
         resourceType: options.resourceType,
         storageObjectId: options.storageObjectId,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatCitationRecordEffect = Effect.fn("cli.commands.chats.recordCitation")(function* (
   options: ChatCitationRecordOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatCitationResponse>(
+  return yield* runApiCommandEffect<ChatCitationResponse>(
     "chats record-citation",
+    `${buildChatPath(options.chatId)}/citations`,
     options,
-    (client) =>
-      client.chats.recordCitationEffect({
-        chatId: options.chatId,
+    {
+      body: {
         chatMessageId: options.chatMessageId,
         documentChunkId: options.documentChunkId,
         documentId: options.documentId,
@@ -253,67 +257,113 @@ const runChatCitationRecordEffect = Effect.fn("cli.commands.chats.recordCitation
         resourceId: options.resourceId,
         resourceType: options.resourceType,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatStreamStartEffect = Effect.fn("cli.commands.chats.startStream")(function* (
   options: ChatStreamStartOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatStreamResponse>(
+  return yield* runApiCommandEffect<ChatStreamResponse>(
     "chats start-stream",
+    `${buildChatPath(options.chatId)}/streams`,
     options,
-    (client) =>
-      client.chats.startStreamEffect({
+    {
+      body: {
         agentRunId: options.agentRunId,
         aiGenerationId: options.aiGenerationId,
-        chatId: options.chatId,
         workspaceId: options.workspaceId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatStreamCompleteEffect = Effect.fn("cli.commands.chats.completeStream")(function* (
   options: ChatStreamCompleteOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatStreamResponse>(
+  return yield* runApiCommandEffect<ChatStreamResponse>(
     "chats complete-stream",
+    buildChatStreamActionPath(options.chatId, options.streamId, "complete"),
     options,
-    (client) =>
-      client.chats.completeStreamEffect({
-        chatId: options.chatId,
+    {
+      body: {
         responseMessageId: options.responseMessageId,
-        streamId: options.streamId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatStreamFailEffect = Effect.fn("cli.commands.chats.failStream")(function* (
   options: ChatStreamFailOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatStreamResponse>(
+  return yield* runApiCommandEffect<ChatStreamResponse>(
     "chats fail-stream",
+    buildChatStreamActionPath(options.chatId, options.streamId, "fail"),
     options,
-    (client) =>
-      client.chats.failStreamEffect({
-        chatId: options.chatId,
+    {
+      body: {
         errorCode: options.errorCode,
         errorMessage: options.errorMessage,
-        streamId: options.streamId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runChatStreamCancelEffect = Effect.fn("cli.commands.chats.cancelStream")(function* (
   options: ChatStreamCancelOptions
 ) {
-  return yield* runApiOperationCommandEffect<ChatStreamResponse>(
+  return yield* runApiCommandEffect<ChatStreamResponse>(
     "chats cancel-stream",
+    buildChatStreamActionPath(options.chatId, options.streamId, "cancel"),
     options,
-    (client) =>
-      client.chats.cancelStreamEffect({
-        chatId: options.chatId,
-        streamId: options.streamId,
-      })
+    {
+      body: undefined,
+      method: "POST",
+    }
   )
 })
+
+function buildChatListPath(options: ChatListOptions): string {
+  const query = new URLSearchParams()
+
+  if (options.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+
+  if (options.ownerUserId !== undefined) {
+    query.set("ownerUserId", options.ownerUserId)
+  }
+
+  if (options.status !== undefined) {
+    query.set("status", options.status)
+  }
+
+  if (options.visibility !== undefined) {
+    query.set("visibility", options.visibility)
+  }
+
+  if (options.workspaceId !== undefined) {
+    query.set("workspaceId", options.workspaceId)
+  }
+
+  const serialized = query.toString()
+
+  return serialized ? `/chats?${serialized}` : "/chats"
+}
+
+function buildChatPath(chatId: string): string {
+  return `/chats/${encodeURIComponent(chatId)}`
+}
+
+function buildChatStreamActionPath(
+  chatId: string,
+  streamId: string,
+  action: "cancel" | "complete" | "fail"
+): string {
+  return `${buildChatPath(chatId)}/streams/${encodeURIComponent(streamId)}/${action}`
+}

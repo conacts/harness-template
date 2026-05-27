@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import { failure, type CliResult } from "../output.js"
-import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiCommandEffect } from "./shared.js"
 
 type CreateExportRequest = OperationRequestBody<"createExport">
 type JsonCreateExportRequest = Extract<CreateExportRequest, { format: "json" }>
@@ -76,66 +76,68 @@ const runExportCreateEffect = Effect.fn("cli.commands.exports.create")(function*
     })
   }
 
-  return yield* runApiOperationCommandEffect<ExportResponse>("exports create", options, (client) =>
-    client.exports.createEffect(request.value)
-  )
+  return yield* runApiCommandEffect<ExportResponse>("exports create", "/exports", options, {
+    body: request.value,
+    method: "POST",
+  })
 })
 
 const runExportListEffect = Effect.fn("cli.commands.exports.list")(function* (
   options: ExportListOptions
 ) {
-  return yield* runApiOperationCommandEffect<ExportListResponse>(
+  return yield* runApiCommandEffect<ExportListResponse>(
     "exports list",
-    options,
-    (client) =>
-      client.exports.listEffect({
-        organizationId: options.organizationId,
-        limit: options.limit,
-        workspaceId: options.workspaceId,
-      })
+    buildExportsListPath(options),
+    options
   )
 })
 
 const runExportGetEffect = Effect.fn("cli.commands.exports.get")(function* (
   options: ExportGetOptions
 ) {
-  return yield* runApiOperationCommandEffect<ExportResponse>("exports get", options, (client) =>
-    client.exports.getEffect({
-      exportId: options.exportId,
-      organizationId: options.organizationId,
-    })
+  return yield* runApiCommandEffect<ExportResponse>(
+    "exports get",
+    buildExportPath(options.exportId, options),
+    options
   )
 })
 
 const runExportCompleteEffect = Effect.fn("cli.commands.exports.complete")(function* (
   options: ExportCompleteOptions
 ) {
-  return yield* runApiOperationCommandEffect<ExportResponse>(
+  return yield* runApiCommandEffect<ExportResponse>(
     "exports complete",
+    `/exports/${encodeURIComponent(options.exportId)}/complete`,
     options,
-    (client) =>
-      client.exports.completeEffect({
+    {
+      body: {
         byteSize: options.byteSize,
         checksumSha256: options.checksumSha256,
         completedAt: options.completedAt,
-        exportId: options.exportId,
         organizationId: options.organizationId,
         storageObjectId: options.storageObjectId,
-      })
+      },
+      method: "POST",
+    }
   )
 })
 
 const runExportFailEffect = Effect.fn("cli.commands.exports.fail")(function* (
   options: ExportFailOptions
 ) {
-  return yield* runApiOperationCommandEffect<ExportResponse>("exports fail", options, (client) =>
-    client.exports.failEffect({
-      errorCode: options.errorCode,
-      errorMessage: options.errorMessage,
-      exportId: options.exportId,
-      failedAt: options.failedAt,
-      organizationId: options.organizationId,
-    })
+  return yield* runApiCommandEffect<ExportResponse>(
+    "exports fail",
+    `/exports/${encodeURIComponent(options.exportId)}/fail`,
+    options,
+    {
+      body: {
+        errorCode: options.errorCode,
+        errorMessage: options.errorMessage,
+        failedAt: options.failedAt,
+        organizationId: options.organizationId,
+      },
+      method: "POST",
+    }
   )
 })
 
@@ -262,4 +264,29 @@ function buildExportSourceResource(options: ExportCreateOptions):
       type: options.sourceResourceType,
     },
   }
+}
+
+function buildExportsListPath(options: ExportListOptions): string {
+  const query = new URLSearchParams({
+    organizationId: options.organizationId,
+  })
+
+  if (options.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+
+  if (options.workspaceId !== undefined) {
+    query.set("workspaceId", options.workspaceId)
+  }
+
+  return `/exports?${query}`
+}
+
+function buildExportPath(
+  exportId: string,
+  options: Pick<ExportGetOptions, "organizationId">
+): string {
+  return `/exports/${encodeURIComponent(exportId)}?${new URLSearchParams({
+    organizationId: options.organizationId,
+  })}`
 }
