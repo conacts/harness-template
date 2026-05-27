@@ -21,6 +21,7 @@ import { createFakeAiProvider } from "./providers/fake.js"
 import { createDrizzleAiGenerationRepository } from "./repository.js"
 import { createAiService } from "./service.js"
 import { createDatabaseAiLifecycleTransactionRunner } from "./service/transactions/database.js"
+import { createAiAuthorization } from "./testing/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -54,6 +55,7 @@ describe("AI service transaction integration", () => {
 
     const result = await Effect.runPromise(
       service.generateTextEffect({
+        authorization: createAiAuthorization(organizationRecord.id),
         organizationId: organizationRecord.id,
         prompt: "Summarize the policy.",
         requestId: "request_ai_tx_success",
@@ -91,6 +93,7 @@ describe("AI service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization(organizationRecord.id),
           context: {
             requestId: " ",
           },
@@ -125,6 +128,7 @@ describe("AI service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization(organizationRecord.id),
           organizationId: organizationRecord.id,
           prompt: "Summarize the policy.",
           requestId: "request_ai_tx_provider_failure",
@@ -170,6 +174,7 @@ describe("AI service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization(organizationRecord.id),
           organizationId: organizationRecord.id,
           prompt: "Summarize the policy.",
           requestId: "request_ai_tx_cross_org_workspace",

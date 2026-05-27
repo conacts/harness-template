@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { AuditActor, AuditContext } from "@repo/audit"
-import { createAiService, type AiService } from "@repo/ai"
+import { createAiService, type AiAccessAuthorizationInput, type AiService } from "@repo/ai"
 import { Effect } from "effect"
 
 import { DocumentsParseResultError, DocumentsParserError } from "../errors.js"
@@ -16,6 +16,7 @@ export const defaultAiExtractionMaxSourceCharacters = 100_000
 export type CreateAiExtractionDocumentParserOptions = {
   readonly actor?: AuditActor
   readonly ai?: AiService
+  readonly authorization?: AiAccessAuthorizationInput
   readonly context?: AuditContext
   readonly maxSourceCharacters?: number
   readonly modelProfile?: string
@@ -44,6 +45,7 @@ export function createAiExtractionDocumentParser(
             id: "documents-parser",
             type: "system",
           },
+          authorization: options.authorization ?? createSystemAiAuthorization(options),
           context: options.context,
           correlationId: options.context?.correlationId ?? null,
           idempotencyKey: options.context?.idempotencyKey ?? null,
@@ -80,6 +82,19 @@ export function createAiExtractionDocumentParser(
         sourceTextLength: sourceText.length,
       })
     }),
+  }
+}
+
+function createSystemAiAuthorization(
+  options: Pick<CreateAiExtractionDocumentParserOptions, "organizationId" | "workspaceId">
+): AiAccessAuthorizationInput {
+  return {
+    actor: {
+      organizationId: options.organizationId,
+      systemId: "documents-parser",
+      type: "system",
+      workspaceId: options.workspaceId ?? null,
+    },
   }
 }
 

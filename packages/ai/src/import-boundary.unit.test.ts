@@ -77,6 +77,7 @@ describe("ai import boundaries", () => {
     })
     const result = await Effect.runPromise(
       service.generateTextEffect({
+        authorization: testing.createAiAuthorization("org_1"),
         organizationId: "org_1",
         prompt: "Generate a deterministic response.",
       })

@@ -29,6 +29,7 @@ const repositoryJourneyIds = [
 
 const repositoryRequiredApiCoverageTags = [
   { owner: "@repo/agents", tag: "Agents" },
+  { owner: "@repo/ai", tag: "AI" },
   { owner: "@repo/chat", tag: "Chats" },
   { owner: "@repo/documents", tag: "Documents" },
   { owner: "@repo/evidence", tag: "Evidence" },

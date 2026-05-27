@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { AccessDeniedError } from "@repo/access"
 
 import { aiAuditActions } from "./audit/index.js"
 import { createAiEnv } from "./env.js"
@@ -17,7 +18,11 @@ import {
 import { createSha256Hash } from "./hash.js"
 import { createFakeAiProvider } from "./providers/fake.js"
 import { createAiService } from "./service.js"
-import { createMemoryAiGenerationRepository, aiTestDate } from "./testing/index.js"
+import {
+  createAiAuthorization,
+  createMemoryAiGenerationRepository,
+  aiTestDate,
+} from "./testing/index.js"
 
 describe("createAiService", () => {
   it.effect("returns a health result for the package", () =>
@@ -63,6 +68,7 @@ describe("createAiService", () => {
         now: () => aiTestDate,
       })
       const result = yield* service.generateTextEffect({
+        authorization: createAiAuthorization("org_1"),
         correlationId: " corr_1 ",
         organizationId: " org_1 ",
         prompt: " Summarize the policy. ",
@@ -117,6 +123,7 @@ describe("createAiService", () => {
         }),
       })
       const result = yield* service.generateTextEffect({
+        authorization: createAiAuthorization("org_1"),
         organizationId: "org_1",
         prompt: rawPrompt,
         redactedInputMetadata: {
@@ -162,6 +169,7 @@ describe("createAiService", () => {
           now: () => aiTestDate,
         })
         const result = yield* service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Summarize the policy.",
           workspaceId: "workspace_1",
@@ -199,6 +207,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Summarize the policy.",
           workspaceId: "workspace_other",
@@ -209,6 +218,48 @@ describe("createAiService", () => {
       assert.strictEqual(error.field, "workspaceId")
       assert.strictEqual(providerCalls, 0)
       assert.strictEqual(repository.listGenerations().length, 0)
+    })
+  )
+
+  it.effect("requires AI generation permissions before provider or repository work", () =>
+    Effect.gen(function* () {
+      let providerCalls = 0
+      let repositoryReads = 0
+      const baseRepository = createMemoryAiGenerationRepository()
+      const service = createAiService({
+        audit: createTestAuditHarness().service,
+        getRepository: () => ({
+          ...baseRepository,
+          aiWorkspaceBelongsToOrganizationEffect: (input) =>
+            Effect.gen(function* () {
+              repositoryReads += 1
+
+              return yield* baseRepository.aiWorkspaceBelongsToOrganizationEffect(input)
+            }),
+        }),
+        provider: createFakeAiProvider({
+          text: () => {
+            providerCalls += 1
+
+            return "provider should not run"
+          },
+        }),
+      })
+      const error = yield* Effect.flip(
+        service.generateTextEffect({
+          authorization: createAiAuthorization("org_1", [
+            { permissions: ["write"], resource: "organization" },
+          ]),
+          organizationId: "org_1",
+          prompt: "Generate text.",
+          workspaceId: "workspace_1",
+        })
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(providerCalls, 0)
+      assert.strictEqual(repositoryReads, 0)
+      assert.strictEqual(baseRepository.listGenerations().length, 0)
     })
   )
 
@@ -228,6 +279,7 @@ describe("createAiService", () => {
         now: () => aiTestDate,
       })
       const result = yield* service.generateTextEffect({
+        authorization: createAiAuthorization("org_1"),
         organizationId: "org_1",
         prompt: "Generate text.",
       })
@@ -249,6 +301,7 @@ describe("createAiService", () => {
         now: () => aiTestDate,
       })
       const result = yield* service.generateObjectEffect({
+        authorization: createAiAuthorization("org_1"),
         modelProfile: " document-ocr ",
         organizationId: "org_1",
         prompt: "Extract document title",
@@ -291,6 +344,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateObjectEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Extract title",
           schema: z.object({
@@ -340,6 +394,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Generate text",
         })
@@ -381,6 +436,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Generate text",
         })
@@ -403,6 +459,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           modelProfile: "Document OCR",
           organizationId: "org_1",
           prompt: "Generate text",
@@ -431,6 +488,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Generate text",
         })
@@ -454,6 +512,7 @@ describe("createAiService", () => {
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
+          authorization: createAiAuthorization("org_1"),
           organizationId: "org_1",
           prompt: "Generate text",
         })

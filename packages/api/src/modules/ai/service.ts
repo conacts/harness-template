@@ -1,6 +1,11 @@
 import type { AuditActor, AuditContext } from "@repo/audit"
-import type { ApiActorContext } from "@repo/auth"
-import { createAiService, type AiService, type GenerateTextResult } from "@repo/ai"
+import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import {
+  createAiService,
+  type AiAccessAuthorizationInput,
+  type AiService,
+  type GenerateTextResult,
+} from "@repo/ai"
 import { Effect } from "effect"
 
 import { AiOrganizationForbiddenError, type AiApiServiceError } from "./errors.js"
@@ -41,6 +46,7 @@ const generateTextEffect = Effect.fn("api.ai.service.generateText")(function* (
   const context = createAuditContext(input)
   const result = yield* ai.generateTextEffect({
     actor: createAuditActor(actor),
+    authorization: createAccessAuthorization(actor),
     context,
     correlationId: input.correlationId ?? null,
     modelProfile: input.modelProfile,
@@ -71,6 +77,30 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
+}
+
+function createAccessAuthorization(actor: ApiActorContext): AiAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiPermissionSet
+): AiAccessAuthorizationInput["permissionGrants"] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function createAuditContext(input: GenerateAiTextRequest): AuditContext | undefined {
