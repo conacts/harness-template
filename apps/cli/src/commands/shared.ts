@@ -250,6 +250,12 @@ function readErrorMessage(error: unknown, body: unknown): string {
     return bodyError
   }
 
+  const errorMessage = readStringProperty(error, "message")
+
+  if (errorMessage) {
+    return errorMessage
+  }
+
   return error instanceof Error ? error.message : String(error)
 }
 
