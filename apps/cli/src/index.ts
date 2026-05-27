@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { Command } from "commander"
 
 import { registerApiKeyCommands } from "./program/api-keys.js"
+import { registerAgentCommands } from "./program/agents.js"
 import { registerChatCommands } from "./program/chats.js"
 import { registerConnectorCommands } from "./program/connectors.js"
 import { registerDocumentCommands } from "./program/documents.js"
@@ -55,6 +56,7 @@ export function createProgram(
   registerEvidenceCommands(context)
   registerExportCommands(context)
   registerChatCommands(context)
+  registerAgentCommands(context)
   registerApiKeyCommands(context)
 
   return program

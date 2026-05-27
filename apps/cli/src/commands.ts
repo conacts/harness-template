@@ -1,4 +1,5 @@
 export * from "./commands/api-keys.js"
+export * from "./commands/agents.js"
 export * from "./commands/chats.js"
 export * from "./commands/connectors.js"
 export * from "./commands/documents.js"
