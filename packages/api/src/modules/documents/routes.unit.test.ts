@@ -28,7 +28,15 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    document_version: ["parse"],
     organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+const parseOnlyActor = {
+  ...validActor,
+  permissions: {
+    document_version: ["parse"],
   },
 } satisfies ApiActorContext
 
@@ -358,6 +366,35 @@ describe("document routes", () => {
       error: "API key is missing required permission document_version:parse.",
     })
     expect(response.status).toBe(403)
+  })
+
+  it("allows storage-backed text parsing with document version parse permission", async () => {
+    const service = createDocumentsServiceStub()
+    const app = createTestDocumentApp({
+      service,
+      verifyApiKey: async () => parseOnlyActor,
+    })
+    const response = await app.request("/versions/docver_123/parse/storage-backed-text", {
+      body: JSON.stringify({
+        maxChunkCharacters: 100,
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(buildParseResponse())
+    expect(response.status).toBe(200)
+    expect(service.parseStorageBackedTextVersionEffect).toHaveBeenCalledWith(parseOnlyActor, {
+      documentVersionId: "docver_123",
+      values: {
+        maxChunkCharacters: 100,
+        organizationId: "org_123",
+      },
+    })
   })
 
   it("rejects missing API keys before calling the service", async () => {

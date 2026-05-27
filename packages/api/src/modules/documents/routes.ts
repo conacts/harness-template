@@ -48,6 +48,9 @@ const readDocumentPermissions = {
 const writeDocumentPermissions = {
   organization: ["write"],
 }
+const parseDocumentVersionPermissions = {
+  document_version: ["parse"],
+}
 
 const missingApiKeyResponse = jsonResponse(
   "The request is missing a valid API key.",
@@ -501,7 +504,7 @@ export function createDocumentRoutes(options: CreateDocumentRoutesOptions) {
     {
       ...parseStorageBackedTextVersionRoute,
       middleware: requireApiKey({
-        permissions: writeDocumentPermissions,
+        permissions: parseDocumentVersionPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
