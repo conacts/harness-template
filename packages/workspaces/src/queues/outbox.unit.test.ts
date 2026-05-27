@@ -92,6 +92,60 @@ describe("workspace outbox dispatch", () => {
     })
   )
 
+  it.effect("does not regress a concurrently delivered event back to retryable", () =>
+    Effect.gen(function* () {
+      const repository = createInMemoryWorkspaceOutboxRepository()
+      const event = yield* repository.createWorkspaceOutboxEventEffect({
+        eventName: "workspace.created",
+        id: "workspace_outbox_1",
+        idempotencyKey: "workspace.created:workspace_123",
+        organizationId: "org_123",
+        payloadJson: {
+          workspaceId: "workspace_123",
+        },
+        workspaceId: "workspace_123",
+      })
+      const queuePublisher = createWorkspaceQueuePublisherStub({
+        publishWorkspaceCreatedEffect: vi.fn<
+          WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]
+        >(() =>
+          repository
+            .markWorkspaceOutboxEventDeliveredEffect({
+              deliveredAt: new Date("2026-05-19T00:04:00.000Z"),
+              outboxEventId: event.id,
+            })
+            .pipe(
+              Effect.orDie,
+              Effect.flatMap(() =>
+                Effect.fail(new WorkspaceQueuePublishError({ cause: new Error("late failure") }))
+              )
+            )
+        ),
+      })
+
+      const result = yield* dispatchWorkspaceOutboxEventEffect({
+        now: () => new Date("2026-05-19T00:05:00.000Z"),
+        outboxEventId: event.id,
+        queuePublisher,
+        repository,
+        retryDelayMs: 30_000,
+      })
+      const stored = repository.records()[0]
+
+      assert.deepStrictEqual(result, {
+        outboxEventId: event.id,
+        status: "already_delivered",
+      })
+      expect(stored).toMatchObject({
+        attemptCount: 0,
+        deliveredAt: new Date("2026-05-19T00:04:00.000Z"),
+        lastErrorMessage: null,
+        nextAttemptAt: null,
+        status: "delivered",
+      })
+    })
+  )
+
   it.effect("validates stored payloads before publishing", () =>
     Effect.gen(function* () {
       const repository = createInMemoryWorkspaceOutboxRepository()

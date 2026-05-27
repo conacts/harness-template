@@ -19,6 +19,10 @@ export function toCronApiError(error: CronRouteError): ApiError {
       return new ApiError(500, "CRON_WORKFLOW_STARTER_MISSING", error.message)
     case "CronWorkflowStartError":
       return new ApiError(500, "CRON_WORKFLOW_START_FAILED", error.message)
+    case "CronWorkspaceOutboxDrainError":
+      return new ApiError(500, "CRON_WORKSPACE_OUTBOX_DRAIN_FAILED", error.message)
+    case "CronWorkspaceOutboxPublisherMissingError":
+      return new ApiError(500, "CRON_WORKSPACE_OUTBOX_PUBLISHER_MISSING", error.message)
   }
 
   const exhaustive: never = error

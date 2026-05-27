@@ -176,7 +176,12 @@ export function createDrizzleWorkspaceOutboxRepository(
             nextAttemptAt: null,
             status: "delivered",
           })
-          .where(eq(workspaceOutboxEvent.id, input.outboxEventId))
+          .where(
+            and(
+              eq(workspaceOutboxEvent.id, input.outboxEventId),
+              inArray(workspaceOutboxEvent.status, ["pending", "retryable"])
+            )
+          )
           .returning()
 
         return rows[0] ?? null
@@ -202,7 +207,12 @@ export function createDrizzleWorkspaceOutboxRepository(
             nextAttemptAt: input.nextAttemptAt,
             status: "retryable",
           })
-          .where(eq(workspaceOutboxEvent.id, input.outboxEventId))
+          .where(
+            and(
+              eq(workspaceOutboxEvent.id, input.outboxEventId),
+              inArray(workspaceOutboxEvent.status, ["pending", "retryable"])
+            )
+          )
           .returning()
 
         return rows[0] ?? null
@@ -290,6 +300,9 @@ export function createInMemoryWorkspaceOutboxRepository(
         if (!current) {
           return null
         }
+        if (current.status === "delivered") {
+          return null
+        }
         const updated = {
           ...current,
           deliveredAt: input.deliveredAt,
@@ -313,6 +326,9 @@ export function createInMemoryWorkspaceOutboxRepository(
 
         const current = outboxEvents[index]
         if (!current) {
+          return null
+        }
+        if (current.status === "delivered") {
           return null
         }
         const updated = {
@@ -422,7 +438,10 @@ function parseWorkspaceOutboxEventPayloadEffect(
 
 function markOutboxEventDeliveredEffect(
   input: DispatchWorkspaceOutboxEventInput
-): Effect.Effect<WorkspaceOutboxDispatchResult, WorkspaceOutboxRepositoryError> {
+): Effect.Effect<
+  WorkspaceOutboxDispatchResult,
+  WorkspaceOutboxEventNotFoundError | WorkspaceOutboxRepositoryError
+> {
   const deliveredAt = input.now?.() ?? new Date()
 
   return input.repository
@@ -430,18 +449,16 @@ function markOutboxEventDeliveredEffect(
       deliveredAt,
       outboxEventId: input.outboxEventId,
     })
-    .pipe(
-      Effect.as({
-        outboxEventId: input.outboxEventId,
-        status: "delivered",
-      } satisfies WorkspaceOutboxDispatchResult)
-    )
+    .pipe(Effect.flatMap((event) => resolveOutboxTransitionResultEffect(input, event, "delivered")))
 }
 
 function markOutboxEventRetryableEffect(
   input: DispatchWorkspaceOutboxEventInput,
   cause: WorkspaceOutboxPayloadError | WorkspaceQueuePublishError
-): Effect.Effect<WorkspaceOutboxDispatchResult, WorkspaceOutboxRepositoryError> {
+): Effect.Effect<
+  WorkspaceOutboxDispatchResult,
+  WorkspaceOutboxEventNotFoundError | WorkspaceOutboxRepositoryError
+> {
   const now = input.now?.() ?? new Date()
   const nextAttemptAt = new Date(now.getTime() + (input.retryDelayMs ?? 60_000))
 
@@ -451,12 +468,47 @@ function markOutboxEventRetryableEffect(
       nextAttemptAt,
       outboxEventId: input.outboxEventId,
     })
-    .pipe(
-      Effect.as({
+    .pipe(Effect.flatMap((event) => resolveOutboxTransitionResultEffect(input, event, "retryable")))
+}
+
+function resolveOutboxTransitionResultEffect(
+  input: DispatchWorkspaceOutboxEventInput,
+  updatedEvent: WorkspaceOutboxEvent | null,
+  status: "delivered" | "retryable"
+): Effect.Effect<
+  WorkspaceOutboxDispatchResult,
+  WorkspaceOutboxEventNotFoundError | WorkspaceOutboxRepositoryError
+> {
+  return Effect.gen(function* () {
+    if (updatedEvent) {
+      return {
         outboxEventId: input.outboxEventId,
-        status: "retryable",
-      } satisfies WorkspaceOutboxDispatchResult)
-    )
+        status,
+      } satisfies WorkspaceOutboxDispatchResult
+    }
+
+    const event = yield* input.repository.findWorkspaceOutboxEventByIdEffect({
+      outboxEventId: input.outboxEventId,
+    })
+
+    if (!event) {
+      return yield* Effect.fail(
+        new WorkspaceOutboxEventNotFoundError({ outboxEventId: input.outboxEventId })
+      )
+    }
+
+    if (event.status === "delivered") {
+      return {
+        outboxEventId: input.outboxEventId,
+        status: "already_delivered",
+      } satisfies WorkspaceOutboxDispatchResult
+    }
+
+    return {
+      outboxEventId: input.outboxEventId,
+      status,
+    } satisfies WorkspaceOutboxDispatchResult
+  })
 }
 
 function requireSingleOutboxEvent(

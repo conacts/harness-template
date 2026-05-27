@@ -59,6 +59,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/cron/workspace-outbox-drain": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Drain retryable workspace outbox events. */
+    get: operations["triggerWorkspaceOutboxDrainCron"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/identity": {
     parameters: {
       query?: never
@@ -1031,9 +1048,12 @@ export interface components {
       /** @example true */
       ok: boolean
     }
-    CronJobResponse: {
+    CronJobResponse:
+      | components["schemas"]["OrganizationDigestCronJobResponse"]
+      | components["schemas"]["WorkspaceOutboxDrainCronJobResponse"]
+    OrganizationDigestCronJobResponse: {
       /**
-       * @example organization-digest
+       * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       job: "organization-digest"
@@ -1049,6 +1069,31 @@ export interface components {
       status: "started"
       /** @example run_123 */
       workflowRunId: string
+    }
+    WorkspaceOutboxDrainCronJobResponse: {
+      /** @example 0 */
+      alreadyDelivered: number
+      /** @example 2 */
+      delivered: number
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      job: "workspace-outbox-drain"
+      /**
+       * @example true
+       * @enum {boolean}
+       */
+      ok: true
+      /** @example 1 */
+      retryable: number
+      /**
+       * @example drained
+       * @enum {string}
+       */
+      status: "drained"
+      /** @example 3 */
+      total: number
     }
     ErrorResponse: {
       code: components["schemas"]["ApiErrorCode"]
@@ -1114,6 +1159,8 @@ export interface components {
       | "CONNECTOR_VALIDATION_FAILED"
       | "CRON_SECRET_MISSING"
       | "CRON_UNAUTHORIZED"
+      | "CRON_WORKSPACE_OUTBOX_DRAIN_FAILED"
+      | "CRON_WORKSPACE_OUTBOX_PUBLISHER_MISSING"
       | "CRON_WORKFLOW_START_FAILED"
       | "CRON_WORKFLOW_STARTER_MISSING"
       | "DOCUMENT_ACCESS_DENIED"
@@ -3848,6 +3895,44 @@ export interface operations {
         }
       }
       /** @description Cron authentication is not configured. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  triggerWorkspaceOutboxDrainCron: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The workspace outbox drain cron trigger was accepted. */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["WorkspaceOutboxDrainCronJobResponse"]
+        }
+      }
+      /** @description The request is not an authorized cron invocation. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Cron workspace outbox drain is not configured. */
       500: {
         headers: {
           [name: string]: unknown

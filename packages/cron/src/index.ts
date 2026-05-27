@@ -2,6 +2,7 @@ export const cronPathPrefix = "/api/cron"
 
 export const cronJobIds = {
   organizationDigest: "organization-digest",
+  workspaceOutboxDrain: "workspace-outbox-drain",
 } as const
 
 export type CronJobId = (typeof cronJobIds)[keyof typeof cronJobIds]
@@ -36,8 +37,16 @@ export const organizationDigestCronJob = defineCronJob({
   schedule: "0 8 * * *",
 })
 
+export const workspaceOutboxDrainCronJob = defineCronJob({
+  description: "Drain retryable workspace outbox events.",
+  id: cronJobIds.workspaceOutboxDrain,
+  routePath: "/workspace-outbox-drain",
+  schedule: "*/10 * * * *",
+})
+
 export const cronJobDefinitions = defineCronJobs({
   organizationDigest: organizationDigestCronJob,
+  workspaceOutboxDrain: workspaceOutboxDrainCronJob,
 })
 
 export const cronJobs = Object.values(cronJobDefinitions)

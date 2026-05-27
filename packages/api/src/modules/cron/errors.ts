@@ -44,8 +44,38 @@ export class CronWorkflowStartError extends Data.TaggedError("CronWorkflowStartE
   }
 }
 
+export class CronWorkspaceOutboxPublisherMissingError extends Data.TaggedError(
+  "CronWorkspaceOutboxPublisherMissingError"
+)<{
+  readonly message: string
+}> {
+  constructor() {
+    super({
+      message: "Workspace outbox drain requires a workspace queue publisher.",
+    })
+  }
+}
+
+export class CronWorkspaceOutboxDrainError extends Data.TaggedError(
+  "CronWorkspaceOutboxDrainError"
+)<{
+  readonly cause: unknown
+  readonly message: string
+}> {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Workspace outbox drain failed.",
+    })
+  }
+}
+
 export type CronAuthorizationError = CronSecretMissingError | CronUnauthorizedError
 
-export type CronServiceError = CronWorkflowStarterMissingError | CronWorkflowStartError
+export type CronServiceError =
+  | CronWorkflowStarterMissingError
+  | CronWorkflowStartError
+  | CronWorkspaceOutboxDrainError
+  | CronWorkspaceOutboxPublisherMissingError
 
 export type CronRouteError = CronAuthorizationError | CronServiceError

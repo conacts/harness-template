@@ -114,11 +114,40 @@ queue credentials or publish remote queue messages. Use package/API unit tests
 for the contract, and use Vercel Development env only when explicitly testing
 hosted queue behavior.
 
+Retryable workspace outbox rows are drained by the protected cron route
+`/api/cron/workspace-outbox-drain`, whose Vercel schedule is defined in
+`packages/cron`. The route verifies `CRON_SECRET`, resolves the default
+workspace outbox repository, publishes through the deployment queue publisher,
+and returns machine-readable counts for delivered, retryable, and already
+delivered rows. Local development does not require a queue publisher; invoking
+the drain route without one fails loudly.
+
 The API app builds through Nitro for Workflow DevKit. In Vercel builds, Nitro
 emits Build Output API artifacts, so source `vercel.json` queue triggers are
 copied into generated function configs by
 `apps/api/scripts/build-vercel-queue-consumers.mjs`. Keep the trigger source in
 `apps/api/vercel.json`; do not hand-edit `.vercel/output`.
+
+## Async Side-Effect Inventory
+
+Classify every post-commit or provider-facing side effect before adding retry
+machinery. Use `outbox-backed` when a committed product transition must durably
+request downstream work. Use `recomputable/direct` when the work can be safely
+rerun from current product state or is an explicitly requested foreground
+operation. Use `best-effort/compensated` only with a reason and a follow-up if
+durable retry should replace the current behavior.
+
+| Area | Side-effect path | Classification | Reason |
+| --- | --- | --- | --- |
+| Workspaces | `workspace.created` queue fan-out after workspace/audit commit | `outbox-backed` | Workspace creation must durably request downstream queue work; `workspace_outbox_event` rows are retried by the workspace outbox drain cron. |
+| Workspaces | Immediate post-commit dispatch during create | `outbox-backed` | The immediate publish is only the first attempt for the durable outbox row; failures leave the row retryable. |
+| Documents | Storage validation, storage reads, parser execution, AI extraction, parse-run completion | `recomputable/direct` | Parse operations are explicit service calls with durable parse-run state; failed runs can be started again from document/version state. |
+| Exports | Render, storage reserve/upload, and final export completion | `best-effort/compensated` | Provider bytes cannot be rolled back by Postgres; the service marks failed exports and attempts cleanup if finalization fails. Reliable retryable cleanup is tracked in #89. |
+| Connectors | Provider health, sync, artifact fetch, storage upload, and document materialization | `recomputable/direct` | Provider operations are explicit foreground sync/fetch/materialization calls with persisted connection/job/resource state and provider health guards. |
+| Agents | Agent run, step, tool invocation, approval, and artifact state writes | `recomputable/direct` | Agent-facing operations are explicit API/service transitions; workflow-backed orchestration should own retries when a run needs durable scheduling. |
+| Workflows | Durable workflow starts and step execution | `recomputable/direct` | Workflow runtime owns durable orchestration, retries, sleeps, and run state rather than package-local queue outbox rows. |
+| Queues | Vercel queue callback delivery to API handlers | `recomputable/direct` | Vercel Queues owns callback retry; package handlers validate envelopes and execute idempotent product handlers. |
+| Storage | Blob upload, read, and delete provider calls | `best-effort/compensated` | Storage metadata uses guarded state transitions; provider byte operations happen outside DB transactions and callers must compensate or retry at the owning product layer. |
 
 ## Consuming
 

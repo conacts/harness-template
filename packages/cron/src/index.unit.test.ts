@@ -9,11 +9,13 @@ import {
   defineCronJob,
   defineCronJobs,
   organizationDigestCronJob,
+  workspaceOutboxDrainCronJob,
 } from "./index.js"
 
 describe("cron definitions", () => {
   it("exposes keyed cron job definitions", () => {
     expect(cronJobDefinitions.organizationDigest).toBe(organizationDigestCronJob)
+    expect(cronJobDefinitions.workspaceOutboxDrain).toBe(workspaceOutboxDrainCronJob)
   })
 
   it("defines the organization digest cron job", () => {
@@ -26,11 +28,25 @@ describe("cron definitions", () => {
     })
   })
 
+  it("defines the workspace outbox drain cron job", () => {
+    expect(workspaceOutboxDrainCronJob).toEqual({
+      description: "Drain retryable workspace outbox events.",
+      id: "workspace-outbox-drain",
+      path: "/api/cron/workspace-outbox-drain",
+      routePath: "/workspace-outbox-drain",
+      schedule: "*/10 * * * *",
+    })
+  })
+
   it("creates Vercel cron definitions", () => {
     expect(createVercelCronDefinitions()).toEqual([
       {
         path: "/api/cron/organization-digest",
         schedule: "0 8 * * *",
+      },
+      {
+        path: "/api/cron/workspace-outbox-drain",
+        schedule: "*/10 * * * *",
       },
     ])
   })

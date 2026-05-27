@@ -8,6 +8,8 @@ import {
   CronUnauthorizedError,
   CronWorkflowStarterMissingError,
   CronWorkflowStartError,
+  CronWorkspaceOutboxDrainError,
+  CronWorkspaceOutboxPublisherMissingError,
   type CronRouteError,
 } from "./errors.js"
 import { runCronRouteEffect } from "./route-errors.js"
@@ -39,6 +41,20 @@ describe("cron route errors", () => {
       error: new CronWorkflowStartError({ cause: new Error("workflow unavailable") }),
       expected: {
         code: "CRON_WORKFLOW_START_FAILED",
+        status: 500,
+      },
+    },
+    {
+      error: new CronWorkspaceOutboxDrainError({ cause: new Error("database unavailable") }),
+      expected: {
+        code: "CRON_WORKSPACE_OUTBOX_DRAIN_FAILED",
+        status: 500,
+      },
+    },
+    {
+      error: new CronWorkspaceOutboxPublisherMissingError(),
+      expected: {
+        code: "CRON_WORKSPACE_OUTBOX_PUBLISHER_MISSING",
         status: 500,
       },
     },

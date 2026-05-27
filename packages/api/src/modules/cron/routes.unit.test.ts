@@ -114,6 +114,32 @@ describe("cron routes", () => {
       trigger: "cron",
     })
   })
+
+  it("accepts authorized workspace outbox drain triggers", async () => {
+    const service = createCronServiceStub()
+    const app = createApiTestApp({
+      cronSecret: "cron_secret_123",
+      cronService: service,
+    })
+
+    const response = await app.request("/api/cron/workspace-outbox-drain", {
+      headers: {
+        authorization: "Bearer cron_secret_123",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      alreadyDelivered: 0,
+      delivered: 2,
+      job: "workspace-outbox-drain",
+      ok: true,
+      retryable: 1,
+      status: "drained",
+      total: 3,
+    })
+    expect(response.status).toBe(202)
+    expect(service.triggerWorkspaceOutboxDrainEffect).toHaveBeenCalledOnce()
+  })
 })
 
 function createApiTestApp(options: CreateApiAppOptions = {}) {
@@ -130,11 +156,26 @@ function createCronServiceStub(): CronService {
     status: "started",
     workflowRunId: "run_123",
   }))
+  const triggerWorkspaceOutboxDrain = vi.fn<CronService["triggerWorkspaceOutboxDrain"]>(
+    async () => ({
+      alreadyDelivered: 0,
+      delivered: 2,
+      job: "workspace-outbox-drain",
+      ok: true,
+      retryable: 1,
+      status: "drained",
+      total: 3,
+    })
+  )
 
   return {
     triggerOrganizationDigest,
     triggerOrganizationDigestEffect: vi.fn<CronService["triggerOrganizationDigestEffect"]>(() =>
       Effect.promise(() => triggerOrganizationDigest())
+    ),
+    triggerWorkspaceOutboxDrain,
+    triggerWorkspaceOutboxDrainEffect: vi.fn<CronService["triggerWorkspaceOutboxDrainEffect"]>(() =>
+      Effect.promise(() => triggerWorkspaceOutboxDrain())
     ),
   }
 }

@@ -64,6 +64,23 @@
         "required": ["ok"]
       },
       "CronJobResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OrganizationDigestCronJobResponse"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceOutboxDrainCronJobResponse"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "job",
+          "mapping": {
+            "organization-digest": "#/components/schemas/OrganizationDigestCronJobResponse",
+            "workspace-outbox-drain": "#/components/schemas/WorkspaceOutboxDrainCronJobResponse"
+          }
+        }
+      },
+      "OrganizationDigestCronJobResponse": {
         "type": "object",
         "properties": {
           "job": {
@@ -88,6 +105,47 @@
           }
         },
         "required": ["job", "ok", "status", "workflowRunId"]
+      },
+      "WorkspaceOutboxDrainCronJobResponse": {
+        "type": "object",
+        "properties": {
+          "alreadyDelivered": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          },
+          "job": {
+            "type": "string",
+            "enum": ["workspace-outbox-drain"],
+            "example": "workspace-outbox-drain"
+          },
+          "ok": {
+            "type": "boolean",
+            "enum": [true],
+            "example": true
+          },
+          "retryable": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": ["drained"],
+            "example": "drained"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 3
+          }
+        },
+        "required": ["alreadyDelivered", "delivered", "job", "ok", "retryable", "status", "total"]
       },
       "ErrorResponse": {
         "type": "object",
@@ -164,6 +222,8 @@
           "CONNECTOR_VALIDATION_FAILED",
           "CRON_SECRET_MISSING",
           "CRON_UNAUTHORIZED",
+          "CRON_WORKSPACE_OUTBOX_DRAIN_FAILED",
+          "CRON_WORKSPACE_OUTBOX_PUBLISHER_MISSING",
           "CRON_WORKFLOW_START_FAILED",
           "CRON_WORKFLOW_STARTER_MISSING",
           "DOCUMENT_ACCESS_DENIED",
@@ -5460,6 +5520,45 @@
           },
           "500": {
             "description": "Cron authentication is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cron/workspace-outbox-drain": {
+      "get": {
+        "operationId": "triggerWorkspaceOutboxDrainCron",
+        "summary": "Drain retryable workspace outbox events.",
+        "tags": ["Cron"],
+        "responses": {
+          "202": {
+            "description": "The workspace outbox drain cron trigger was accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOutboxDrainCronJobResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is not an authorized cron invocation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Cron workspace outbox drain is not configured.",
             "content": {
               "application/json": {
                 "schema": {

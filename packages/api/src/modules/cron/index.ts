@@ -6,6 +6,8 @@ export {
   CronUnauthorizedError,
   CronWorkflowStartError,
   CronWorkflowStarterMissingError,
+  CronWorkspaceOutboxDrainError,
+  CronWorkspaceOutboxPublisherMissingError,
 } from "./errors.js"
 export type { CronAuthorizationError, CronRouteError, CronServiceError } from "./errors.js"
 export type {
@@ -14,4 +16,8 @@ export type {
   OrganizationDigestWorkflowRun,
   OrganizationDigestWorkflowStarter,
 } from "./service.js"
-export type { CronJobResponse } from "./schemas.js"
+export type {
+  CronJobResponse,
+  OrganizationDigestCronJobResponse,
+  WorkspaceOutboxDrainCronJobResponse,
+} from "./schemas.js"
