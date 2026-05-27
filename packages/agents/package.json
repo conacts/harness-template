@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@ai-sdk/workflow": "1.0.0-canary.67",
+    "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",

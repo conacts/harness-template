@@ -3,6 +3,7 @@ import { Effect } from "effect"
 
 import { createAuditService, type AuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import type { AccessPermissionGrant } from "@repo/access"
 import { createToolsService, type RegisteredTool } from "@repo/tools"
 
 import type { AgentOrganizationContext } from "./agents.js"
@@ -16,6 +17,15 @@ const testContext = {
   actor: {
     id: "user_1",
     type: "user",
+  },
+  authorization: {
+    actor: {
+      organizationId: "org_1",
+      type: "user",
+      userId: "user_1",
+      workspaceId: "workspace_1",
+    },
+    permissionGrants: createTestPermissionGrants(),
   },
   correlationId: "corr_1",
   organizationId: "org_1",
@@ -296,6 +306,18 @@ function createTestTools(): readonly RegisteredTool[] {
       },
       executeEffect: () => Effect.succeed({ charged: true }),
     },
+  ]
+}
+
+function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["charge"], resource: "billing" },
+    { permissions: ["read"], resource: "weather" },
   ]
 }
 

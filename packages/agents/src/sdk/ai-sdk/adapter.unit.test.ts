@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { z } from "zod/v4"
 
+import { AccessDeniedError, type AccessPermissionGrant } from "@repo/access"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import {
@@ -32,6 +33,15 @@ const testContext = {
     id: "user_1",
     type: "user",
   },
+  authorization: {
+    actor: {
+      organizationId: "org_1",
+      type: "user",
+      userId: "user_1",
+      workspaceId: "workspace_1",
+    },
+    permissionGrants: createTestPermissionGrants(),
+  },
   correlationId: "corr_1",
   organizationId: "org_1",
   requestId: "req_1",
@@ -52,9 +62,10 @@ class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()
 describe("AI SDK v7 agents adapter", () => {
   it.effect("builds serializable runtime and per-tool contexts", () =>
     Effect.gen(function* () {
-      const { run } = yield* createStartedRunEffect(createWeatherTool())
+      const { permissionSnapshot, run } = yield* createStartedRunEffect(createWeatherTool())
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const toolsContext = createAgentToolsContext({
@@ -69,7 +80,10 @@ describe("AI SDK v7 agents adapter", () => {
       assert.strictEqual(runtimeContext.chatId, null)
       assert.strictEqual(toolContext.toolId, "weather.lookup")
       assert.deepStrictEqual(createAgentToolExecutionContext(toolContext), {
-        actor: testContext.actor,
+        actor: {
+          id: run.id,
+          type: "agent",
+        },
         agentRunId: run.id,
         chatId: null,
         correlationId: "corr_1",
@@ -110,7 +124,8 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("executes Effect-backed tools and records completed invocations", () =>
     Effect.gen(function* () {
       const definition = createWeatherTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const aiTool = createAgentAiSdkTool(definition, {
         agents: service,
         context: testContext,
@@ -118,6 +133,7 @@ describe("AI SDK v7 agents adapter", () => {
       })
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const execute = aiTool.execute
@@ -184,12 +200,12 @@ describe("AI SDK v7 agents adapter", () => {
           tools: [createRegisteredTool(allowedTool), createRegisteredTool(disallowedTool)],
         }),
       })
-      const { run } = yield* service.startAgentRunEffect(testContext, {
+      const { permissionSnapshot, run } = yield* service.startAgentRunEffect(testContext, {
         allowedToolIds: [allowedTool.id],
         modelProfile: "fast",
         objective: "Answer the weather question.",
         origin: "chat",
-        permissions: createRequiredPermissionKeys(disallowedTool),
+        permissions: createAgentRuntimePermissionKeys(disallowedTool),
       })
       const aiTool = createAgentAiSdkTool(disallowedTool, {
         agents: service,
@@ -198,6 +214,7 @@ describe("AI SDK v7 agents adapter", () => {
       })
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const execute = aiTool.execute
@@ -240,7 +257,8 @@ describe("AI SDK v7 agents adapter", () => {
         requiredPermissions: [{ permissions: ["read"], resource: "weather" }],
         executeEffect: () => Effect.fail(new TestToolDomainError()),
       })
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const aiTool = createAgentAiSdkTool(definition, {
         agents: service,
         context: testContext,
@@ -248,6 +266,7 @@ describe("AI SDK v7 agents adapter", () => {
       })
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const execute = aiTool.execute
@@ -287,7 +306,8 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("records approval requests from AI SDK needsApproval before pausing", () =>
     Effect.gen(function* () {
       const definition = createBillingTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const aiTool = createAgentAiSdkTool(definition, {
         agents: service,
         context: testContext,
@@ -295,6 +315,7 @@ describe("AI SDK v7 agents adapter", () => {
       })
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const needsApproval = aiTool.needsApproval
@@ -340,7 +361,8 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("resumes approved AI SDK tool executions against existing tool calls", () =>
     Effect.gen(function* () {
       const definition = createBillingTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const aiTool = createAgentAiSdkTool(definition, {
         agents: service,
         context: testContext,
@@ -348,6 +370,7 @@ describe("AI SDK v7 agents adapter", () => {
       })
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const needsApproval = aiTool.needsApproval
@@ -436,9 +459,10 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("creates a WorkflowAgent without starting provider work", () =>
     Effect.gen(function* () {
       const definition = createWeatherTool()
-      const { run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, run, service } = yield* createStartedRunEffect(definition)
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const aiTool = createAgentAiSdkTool(definition, {
@@ -470,9 +494,11 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("records step callbacks as append-only ledger events", () =>
     Effect.gen(function* () {
       const definition = createWeatherTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const callbacks = createAgentWorkflowCallbacks({
@@ -506,12 +532,58 @@ describe("AI SDK v7 agents adapter", () => {
     })
   )
 
+  it.effect("authorizes workflow callbacks with the delegated run snapshot", () =>
+    Effect.gen(function* () {
+      const definition = createWeatherTool()
+      const repository = createMemoryAgentsRepository()
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const service = createAgentsService({
+        audit,
+        getRepository: () => repository,
+        tools: createToolsService({
+          tools: [createRegisteredTool(definition)],
+        }),
+      })
+      const { permissionSnapshot, run } = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: [definition.id],
+        modelProfile: "fast",
+        objective: "Answer the weather question.",
+        origin: "chat",
+        permissions: createRequiredPermissionKeys(definition),
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        permissionSnapshot,
+        run,
+      })
+      const callbacks = createAgentWorkflowCallbacks({
+        agents: service,
+      })
+
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () => Promise.resolve(callbacks.onStepFinish(createStepFinishEvent(runtimeContext))),
+          catch: (cause) => cause,
+        })
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(error.actorType, "agent")
+      assert.strictEqual(error.reasonCode, "agent_permission_denied")
+      assert.strictEqual(repository.listSteps().length, 0)
+    })
+  )
+
   it.effect("continues workflow callback step sequences from the existing ledger", () =>
     Effect.gen(function* () {
       const definition = createWeatherTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const callbacks = createAgentWorkflowCallbacks({
@@ -551,9 +623,11 @@ describe("AI SDK v7 agents adapter", () => {
   it.effect("records tool callback steps around execution", () =>
     Effect.gen(function* () {
       const definition = createWeatherTool()
-      const { repository, run, service } = yield* createStartedRunEffect(definition)
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
       const runtimeContext = createAgentWorkflowRuntimeContext({
         context: testContext,
+        permissionSnapshot,
         run,
       })
       const aiTool = createAgentAiSdkTool(definition, {
@@ -715,6 +789,18 @@ function createBillingTool() {
   })
 }
 
+function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["charge"], resource: "billing" },
+    { permissions: ["read"], resource: "weather" },
+  ]
+}
+
 function createStartedRunEffect<TInput, TOutput, TError>(
   definition: ToolDefinition<TInput, TOutput, TError>
 ) {
@@ -731,15 +817,16 @@ function createStartedRunEffect<TInput, TOutput, TError>(
         tools: [createRegisteredTool(definition)],
       }),
     })
-    const { run } = yield* service.startAgentRunEffect(testContext, {
+    const { permissionSnapshot, run } = yield* service.startAgentRunEffect(testContext, {
       allowedToolIds: [definition.id],
       modelProfile: "fast",
       objective: "Answer the weather question.",
       origin: "chat",
-      permissions: createRequiredPermissionKeys(definition),
+      permissions: createAgentRuntimePermissionKeys(definition),
     })
 
     return {
+      permissionSnapshot,
       repository,
       run,
       service,
@@ -753,4 +840,16 @@ function createRequiredPermissionKeys<TInput, TOutput, TError>(
   return definition.requiredPermissions.flatMap((requirement) =>
     requirement.permissions.map((permission) => `${requirement.resource}:${permission}`)
   )
+}
+
+function createAgentRuntimePermissionKeys<TInput, TOutput, TError>(
+  definition: ToolDefinition<TInput, TOutput, TError>
+) {
+  return [
+    ...createRequiredPermissionKeys(definition),
+    "agent_approval:create",
+    "agent_artifact:create",
+    "agent_run:update",
+    "agent_tool:invoke",
+  ]
 }

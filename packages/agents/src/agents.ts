@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
+
 export const agentProfileIdPrefix = "agent_profile_"
 export const agentRunIdPrefix = "agent_run_"
 export const agentPermissionSnapshotIdPrefix = "agent_perm_"
@@ -83,8 +85,15 @@ export type AgentActor = {
   readonly type: AgentActorType
 }
 
+export type AgentAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type AgentOrganizationContext = {
   readonly actor: AgentActor
+  readonly authorization: AgentAccessAuthorizationInput
   readonly correlationId?: string | null
   readonly organizationId: string
   readonly requestId?: string | null

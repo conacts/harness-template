@@ -402,6 +402,9 @@ importers:
       '@ai-sdk/workflow':
         specifier: 1.0.0-canary.67
         version: 1.0.0-canary.67(zod@4.4.3)
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/actions':
         specifier: workspace:*
         version: link:../actions
@@ -988,6 +991,9 @@ importers:
 
   packages/examples:
     dependencies:
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/agents':
         specifier: workspace:*
         version: link:../agents

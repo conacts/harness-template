@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { AccessDeniedError } from "@repo/access"
 import { AgentsStateError } from "@repo/agents"
 import type { ApiActorContext } from "@repo/auth"
 import { Effect } from "effect"
@@ -310,6 +311,44 @@ describe("agent routes", () => {
       error: "Cannot complete agent_run agent_run_123 while status is completed.",
     })
     expect(response.status).toBe(409)
+  })
+
+  it("maps package access denials to JSON responses", async () => {
+    const service = createAgentsServiceStub({
+      startRunEffect: vi.fn<AgentsApiService["startRunEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "agents.run.start",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "permission_missing",
+            safeSummary: "API key is missing required permission agent_run:create.",
+          })
+        )
+      ),
+    })
+    const app = createTestAgentApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/runs", {
+      body: JSON.stringify({
+        modelProfile: "fast",
+        objective: "Draft questionnaire answers.",
+        origin: "api",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "AGENT_ACCESS_DENIED",
+      error: "API key is missing required permission agent_run:create.",
+    })
+    expect(response.status).toBe(403)
   })
 
   it("rejects missing API keys before calling the service", async () => {
