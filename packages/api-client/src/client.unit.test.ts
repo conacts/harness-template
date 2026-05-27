@@ -106,6 +106,92 @@ describe("createApiOperationsClient", () => {
     ])
   })
 
+  it("runs evidence helpers across path params, query params, request bodies, and API errors", async () => {
+    const requests: Array<{
+      body?: unknown
+      method?: string
+      target: string
+    }> = []
+    const client = createApiOperationsClient({
+      baseUrl: "https://api.example.test",
+      fetch: async (input, init) => {
+        requests.push({
+          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+          method: init?.method,
+          target: input.toString(),
+        })
+
+        if (input.toString().endsWith("/support-status")) {
+          return Response.json(
+            {
+              code: "EVIDENCE_CLAIM_NOT_FOUND",
+              error: "Evidence claim not found.",
+            },
+            {
+              status: 404,
+            }
+          )
+        }
+
+        return Response.json(
+          {
+            citations: [],
+            total: 0,
+          },
+          {
+            status: 200,
+          }
+        )
+      },
+    })
+
+    const listResult = await client.evidence.listCitations({
+      evidenceClaimId: "eclaim_123",
+      limit: 50,
+      organizationId: "org_123",
+    })
+    const updateResult = await client.evidence.updateSupportStatus({
+      confidenceScore: null,
+      evidenceClaimId: "eclaim_123",
+      organizationId: "org_123",
+      supportStatus: "unsupported",
+    })
+
+    expect(listResult).toMatchObject({
+      ok: true,
+      target:
+        "https://api.example.test/evidence/claims/eclaim_123/citations?limit=50&organizationId=org_123",
+    })
+    expect(updateResult).toMatchObject({
+      error: {
+        body: {
+          code: "EVIDENCE_CLAIM_NOT_FOUND",
+        },
+        status: 404,
+        type: "ApiClientRuntimeResponseStatusError",
+      },
+      ok: false,
+      target: "https://api.example.test/evidence/claims/eclaim_123/support-status",
+    })
+    expect(requests).toEqual([
+      {
+        body: undefined,
+        method: "GET",
+        target:
+          "https://api.example.test/evidence/claims/eclaim_123/citations?limit=50&organizationId=org_123",
+      },
+      {
+        body: {
+          confidenceScore: null,
+          organizationId: "org_123",
+          supportStatus: "unsupported",
+        },
+        method: "PATCH",
+        target: "https://api.example.test/evidence/claims/eclaim_123/support-status",
+      },
+    ])
+  })
+
   it("returns non-2xx API bodies as a stable result error", async () => {
     const client = createApiOperationsClient({
       baseUrl: "https://api.example.test",

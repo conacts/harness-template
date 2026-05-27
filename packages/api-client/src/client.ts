@@ -6,6 +6,7 @@ import type {
   OperationRequestBody,
   OperationResponse,
 } from "./index.js"
+import type { operations } from "./openapi.generated.js"
 import {
   requestApiClientJsonEffect,
   type ApiClientFetchLike,
@@ -55,8 +56,34 @@ export type ApiOperationEffect<T> = Effect.Effect<ApiClientOperationResult<T>>
 
 export type ApiOperationsClient = {
   readonly documents: DocumentsApiOperations
+  readonly evidence: EvidenceApiOperations
   readonly workspaces: WorkspacesApiOperations
 }
+
+type OperationStatus<OperationId extends keyof operations> =
+  keyof operations[OperationId]["responses"]
+
+type OperationPromise<
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = Promise<ApiClientOperationResult<OperationResponse<OperationId, Status>>>
+
+type OperationEffect<
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = ApiOperationEffect<OperationResponse<OperationId, Status>>
+
+type OperationCall<
+  Input,
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = (input: Input) => OperationPromise<OperationId, Status>
+
+type OperationEffectCall<
+  Input,
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = (input: Input) => OperationEffect<OperationId, Status>
 
 export type WorkspacesApiOperations = {
   readonly create: (
@@ -160,6 +187,81 @@ export type DocumentsApiOperations = {
   ) => ApiOperationEffect<OperationResponse<"reserveTextDocumentUpload", 201>>
 }
 
+export type EvidenceApiOperations = {
+  readonly attachCitation: OperationCall<
+    OperationPathParams<"attachEvidenceCitation"> & OperationRequestBody<"attachEvidenceCitation">,
+    "attachEvidenceCitation",
+    201
+  >
+  readonly attachCitationEffect: OperationEffectCall<
+    OperationPathParams<"attachEvidenceCitation"> & OperationRequestBody<"attachEvidenceCitation">,
+    "attachEvidenceCitation",
+    201
+  >
+  readonly createClaim: OperationCall<
+    OperationRequestBody<"createEvidenceClaim">,
+    "createEvidenceClaim",
+    201
+  >
+  readonly createClaimEffect: OperationEffectCall<
+    OperationRequestBody<"createEvidenceClaim">,
+    "createEvidenceClaim",
+    201
+  >
+  readonly getClaim: OperationCall<
+    OperationPathParams<"getEvidenceClaim"> & OperationQuery<"getEvidenceClaim">,
+    "getEvidenceClaim",
+    200
+  >
+  readonly getClaimBundle: OperationCall<
+    OperationPathParams<"getEvidenceClaimBundle"> & OperationQuery<"getEvidenceClaimBundle">,
+    "getEvidenceClaimBundle",
+    200
+  >
+  readonly getClaimBundleEffect: OperationEffectCall<
+    OperationPathParams<"getEvidenceClaimBundle"> & OperationQuery<"getEvidenceClaimBundle">,
+    "getEvidenceClaimBundle",
+    200
+  >
+  readonly getClaimEffect: OperationEffectCall<
+    OperationPathParams<"getEvidenceClaim"> & OperationQuery<"getEvidenceClaim">,
+    "getEvidenceClaim",
+    200
+  >
+  readonly listCitations: OperationCall<
+    OperationPathParams<"listEvidenceCitations"> & OperationQuery<"listEvidenceCitations">,
+    "listEvidenceCitations",
+    200
+  >
+  readonly listCitationsEffect: OperationEffectCall<
+    OperationPathParams<"listEvidenceCitations"> & OperationQuery<"listEvidenceCitations">,
+    "listEvidenceCitations",
+    200
+  >
+  readonly listClaims: OperationCall<
+    OperationQuery<"listEvidenceClaims">,
+    "listEvidenceClaims",
+    200
+  >
+  readonly listClaimsEffect: OperationEffectCall<
+    OperationQuery<"listEvidenceClaims">,
+    "listEvidenceClaims",
+    200
+  >
+  readonly updateSupportStatus: OperationCall<
+    OperationPathParams<"updateEvidenceSupportStatus"> &
+      OperationRequestBody<"updateEvidenceSupportStatus">,
+    "updateEvidenceSupportStatus",
+    200
+  >
+  readonly updateSupportStatusEffect: OperationEffectCall<
+    OperationPathParams<"updateEvidenceSupportStatus"> &
+      OperationRequestBody<"updateEvidenceSupportStatus">,
+    "updateEvidenceSupportStatus",
+    200
+  >
+}
+
 type ApiOperationRequest = {
   readonly body?: unknown
   readonly method: ApiClientRequestMethod
@@ -261,6 +363,51 @@ export function createApiOperationsClient(options: ApiClientOptions): ApiOperati
       query: withoutKeys(input, ["documentVersionId"]),
     })
 
+  const createEvidenceClaimEffect: EvidenceApiOperations["createClaimEffect"] = (body) =>
+    requestEffect({
+      body,
+      method: "POST",
+      path: "/evidence/claims",
+    })
+  const listEvidenceClaimsEffect: EvidenceApiOperations["listClaimsEffect"] = (query) =>
+    requestEffect({
+      method: "GET",
+      path: "/evidence/claims",
+      query,
+    })
+  const getEvidenceClaimEffect: EvidenceApiOperations["getClaimEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: evidenceClaimPath(input.evidenceClaimId),
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const getEvidenceClaimBundleEffect: EvidenceApiOperations["getClaimBundleEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/bundle`,
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const attachEvidenceCitationEffect: EvidenceApiOperations["attachCitationEffect"] = (input) =>
+    requestEffect({
+      body: withoutKeys(input, ["evidenceClaimId"]),
+      method: "POST",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/citations`,
+    })
+  const listEvidenceCitationsEffect: EvidenceApiOperations["listCitationsEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/citations`,
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const updateEvidenceSupportStatusEffect: EvidenceApiOperations["updateSupportStatusEffect"] = (
+    input
+  ) =>
+    requestEffect({
+      body: withoutKeys(input, ["evidenceClaimId"]),
+      method: "PATCH",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/support-status`,
+    })
+
   return {
     documents: {
       create: (body) => Effect.runPromise(createDocumentEffect(body)),
@@ -281,6 +428,22 @@ export function createApiOperationsClient(options: ApiClientOptions): ApiOperati
       parseUploadedTextVersionEffect,
       reserveTextUpload: (input) => Effect.runPromise(reserveTextUploadEffect(input)),
       reserveTextUploadEffect,
+    },
+    evidence: {
+      attachCitation: (input) => Effect.runPromise(attachEvidenceCitationEffect(input)),
+      attachCitationEffect: attachEvidenceCitationEffect,
+      createClaim: (body) => Effect.runPromise(createEvidenceClaimEffect(body)),
+      createClaimEffect: createEvidenceClaimEffect,
+      getClaim: (input) => Effect.runPromise(getEvidenceClaimEffect(input)),
+      getClaimBundle: (input) => Effect.runPromise(getEvidenceClaimBundleEffect(input)),
+      getClaimBundleEffect: getEvidenceClaimBundleEffect,
+      getClaimEffect: getEvidenceClaimEffect,
+      listCitations: (input) => Effect.runPromise(listEvidenceCitationsEffect(input)),
+      listCitationsEffect: listEvidenceCitationsEffect,
+      listClaims: (query) => Effect.runPromise(listEvidenceClaimsEffect(query)),
+      listClaimsEffect: listEvidenceClaimsEffect,
+      updateSupportStatus: (input) => Effect.runPromise(updateEvidenceSupportStatusEffect(input)),
+      updateSupportStatusEffect: updateEvidenceSupportStatusEffect,
     },
     workspaces: {
       create: (body) => Effect.runPromise(createWorkspaceEffect(body)),
@@ -463,4 +626,8 @@ function uploadedTextVersionParsePath(documentVersionId: string): string {
 
 function documentChunksPath(documentVersionId: string): string {
   return `/documents/versions/${encodeURIComponent(documentVersionId)}/chunks`
+}
+
+function evidenceClaimPath(evidenceClaimId: string): string {
+  return `/evidence/claims/${encodeURIComponent(evidenceClaimId)}`
 }

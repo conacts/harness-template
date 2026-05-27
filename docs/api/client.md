@@ -38,6 +38,8 @@ The initial CLI commands are:
   workspaces API routes with `x-api-key`.
 - `pnpm cli documents ...`: call the package-backed documents API routes with
   `x-api-key`.
+- `pnpm cli evidence ...`: call the stable evidence API operations through typed
+  operation helpers with `x-api-key`.
 
 The document CLI covers the core pasted-text lifecycle:
 
@@ -62,9 +64,8 @@ smoke checks. There are no dedicated CLI commands yet because product-specific
 AI flows should be designed in the product package that owns the prompt and
 output contract.
 
-The evidence API is available for agents through direct HTTP/OpenAPI use, but
-there are no dedicated CLI commands yet. Use the documented routes to exercise
-the no-UI support lifecycle:
+The evidence CLI and direct HTTP/OpenAPI surface exercise the no-UI support
+lifecycle:
 
 - create evidence claim;
 - attach citation to a parsed document chunk/source span;
@@ -100,7 +101,8 @@ Use `createApiOperationsClient` from `@repo/api-client/client` when a CLI,
 agent, or small local tool repeatedly calls a stable first-party operation. The
 helper should own the HTTP method, path construction, auth header wiring, and
 request/response typing while returning a predictable `{ ok, data | error }`
-result that preserves API error bodies.
+result that preserves API error bodies. The current stable helper slices are
+workspaces, documents, and evidence.
 
 Use direct OpenAPI operation types from `@repo/api-client` when adding a new API
 route, writing route tests, or prototyping a single call that does not yet
