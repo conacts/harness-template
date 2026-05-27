@@ -159,6 +159,15 @@ pnpm codex:start
 The setup command does not inject credentials or enable provider MCP servers
 automatically.
 
+Codex app worktrees also use the tracked local environment config at
+`.codex/environments/environment.toml`. When Codex creates a worktree-backed
+thread, it runs `scripts/codex/setup-worktree.sh` to install dependencies,
+restore repo-pinned skills, prepare `.codex/.env.local`, seed root
+`.env.local` from `.env.example` when missing, derive the worktree runtime env
+with `pnpm runtime:setup`, and build. It does not run
+`pnpm db:setup`; run that explicitly when the task needs a migrated local
+database.
+
 Never connect MCP servers to production databases. Postgres MCP is local
 worktree only and reads the harness-generated `DATABASE_URL`.
 

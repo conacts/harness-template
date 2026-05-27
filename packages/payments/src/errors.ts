@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class PaymentsAuditRecordError extends Schema.TaggedErrorClass<PaymentsAuditRecordError>()(
   "PaymentsAuditRecordError",
   {
@@ -102,6 +104,7 @@ export class PaymentsRepositoryError extends Schema.TaggedErrorClass<PaymentsRep
 }
 
 export type PaymentsServiceError =
+  | AccessError
   | PaymentsAuditRecordError
   | PaymentsInputError
   | PaymentsLinkMismatchError

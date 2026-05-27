@@ -99,14 +99,15 @@ state in the package/service layer.
 
 The generated starter declares permissions in `src/actions.ts` and performs a
 minimal organization-scope guard in the service. Before this domain owns a real
-sensitive read or mutation, replace or extend that guard with `@repo/access`.
+sensitive read or mutation, replace or extend that guard with `@repo/access`
+keyed to the stable action ids exported as `{{ camelName }}ActionIds`.
 
 Use this path:
 
 ```txt
 auth context
   -> access actor + read-only access facts
-  -> action id + required permissions
+  -> {{ name }} action id + required permissions
   -> service-layer @repo/access decision
   -> repository/audit/storage/provider/queue/workflow side effects
 ```
@@ -114,6 +115,11 @@ auth context
 Denied access should return a typed safe failure and happen before durable or
 external side effects. Do not derive access actors from audit events; audit
 actors intentionally omit authorization scope and permission facts.
+
+Starter action ids:
+
+- `{{ camelName }}ActionIds.createRecord` protects `{{ name }}.record.create`.
+- `{{ camelName }}ActionIds.listRecords` protects `{{ name }}.records.list`.
 
 ## Out Of Scope
 

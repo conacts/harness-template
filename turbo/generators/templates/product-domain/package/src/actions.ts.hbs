@@ -2,10 +2,17 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 
 import { {{ camelName }}AuditActions } from "./audit/actions.js"
 
+export const {{ camelName }}ActionIds = {
+  createRecord: "{{ name }}.record.create",
+  listRecords: "{{ name }}.records.list",
+} as const
+
 // Access checklist:
 // - `requiredPermissions` is declarative metadata, not enforcement by itself.
 // - API middleware may use coarse organization permissions, but package services
 //   must call @repo/access before sensitive reads, mutations, or side effects.
+// - Service access checks should use the stable action ids above:
+//   `{{ camelName }}ActionIds.createRecord` and `{{ camelName }}ActionIds.listRecords`.
 // - Keep the resource strings here aligned with the resource vocabulary passed
 //   to @repo/access readers when this domain adds real policy evaluation.
 // - Do not reuse AuditActor as an access actor; derive access actors from the
@@ -33,7 +40,7 @@ import { {{ camelName }}AuditActions } from "./audit/actions.js"
 export const {{ camelName }}ActionManifest = [
   defineAction({
     auditExpectations: [{ action: {{ camelName }}AuditActions.created, outcomes: ["success"] }],
-    id: "{{ name }}.record.create",
+    id: {{ camelName }}ActionIds.createRecord,
     journeyRequirements: [{ journeyId: "{{ name }}.starter-lifecycle", mode: "api-live" }],
     kind: "mutation",
     owner: "@repo/{{ name }}",
@@ -41,7 +48,7 @@ export const {{ camelName }}ActionManifest = [
     surfaces: [{ operationId: "create{{ pascalName }}Record", type: "api" }],
   }),
   defineAction({
-    id: "{{ name }}.records.list",
+    id: {{ camelName }}ActionIds.listRecords,
     kind: "query",
     owner: "@repo/{{ name }}",
     requiredPermissions: [{ permissions: ["read"], resource: "{{ name }}" }],

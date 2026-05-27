@@ -64,6 +64,10 @@ export const actionVisibilities = ["public", "internal"] as const
 
 export type ActionVisibility = (typeof actionVisibilities)[number]
 
+export const actionTrustedActorTypes = ["workflow", "system"] as const
+
+export type ActionTrustedActorType = (typeof actionTrustedActorTypes)[number]
+
 export type ActionPermissionRequirement = {
   readonly permissions: readonly string[]
   readonly resource: string

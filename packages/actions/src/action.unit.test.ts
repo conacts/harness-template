@@ -21,12 +21,13 @@ describe("defineAction", () => {
         owner: "@repo/documents",
         requiredPermissions: [],
         surfaces: ["api", "sdk"],
+        trustedActorTypes: [],
         visibility: "public",
       })
     })
   )
 
-  it.effect("preserves declared permission, audit, journey, and description metadata", () =>
+  it.effect("preserves declared permission, audit, journey, trust, and description metadata", () =>
     Effect.sync(() => {
       const action = defineAction({
         auditExpectations: [
@@ -66,6 +67,7 @@ describe("defineAction", () => {
             workflowId: "documents.parse-text",
           },
         ],
+        trustedActorTypes: ["workflow"],
         visibility: "public",
       })
 
@@ -107,6 +109,7 @@ describe("defineAction", () => {
             workflowId: "documents.parse-text",
           },
         ],
+        trustedActorTypes: ["workflow"],
         visibility: "public",
       })
     })

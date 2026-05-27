@@ -206,6 +206,12 @@ keys, cookies, or secrets.
 ledger row before calling the provider. They store prompt/output hashes,
 redacted metadata, provider metadata, token usage, latency, and terminal status.
 They do not store raw prompt or raw output payloads in the ledger.
+Both generation methods require an authorization context and enforce the stable
+AI action contract before provider resolution, workspace ownership checks,
+durable generation rows, or audit writes. The current action ids are
+`ai.generation.text.generate` and `ai.generation.object.generate`; API keys and
+users need `ai_generation:create`, while first-party workflow and system actors
+must be declared trusted on the action metadata.
 
 `generateObjectEffect` accepts a Zod schema and fails with
 `AiOutputValidationError` when the provider returns the wrong shape. That
@@ -221,9 +227,13 @@ smoke checks:
 - `POST /ai/generations/text`
 
 The route is protected by the standard `x-api-key` middleware and requires
-organization `write` permission. It accepts an organization id, prompt, optional
-workspace id, optional model profile, and optional request/correlation ids. It
-returns the generated text plus a serialized `ai_generations` ledger row.
+organization `write` permission as a coarse transport gate. The API adapter then
+passes the API key's real permission grants into `packages/ai`, where the
+service enforces `ai.generation.text.generate` and requires
+`ai_generation:create` before any ledger row or provider work starts. The route
+accepts an organization id, prompt, optional workspace id, optional model
+profile, and optional request/correlation ids. It returns the generated text
+plus a serialized `ai_generations` ledger row.
 
 This route is intentionally not an AI playground. It exists to prove that
 agents can exercise the AI package through the real API/auth/error boundary.

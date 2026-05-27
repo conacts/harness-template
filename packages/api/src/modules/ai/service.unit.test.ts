@@ -1,4 +1,5 @@
 import type { ApiActorContext } from "@repo/auth"
+import { AccessDeniedError } from "@repo/access"
 import type { AiService, GenerateTextInput, GenerateTextResult } from "@repo/ai"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -13,6 +14,7 @@ const actor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    ai_generation: ["create"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -61,6 +63,25 @@ describe("AI API service", () => {
         id: "key_123",
         type: "api_key",
       },
+      authorization: {
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          environment: "test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        permissionGrants: [
+          {
+            permissions: ["create"],
+            resource: "ai_generation",
+          },
+          {
+            permissions: ["read", "write"],
+            resource: "organization",
+          },
+        ],
+      },
       context: {
         correlationId: "corr_123",
         requestId: "req_123",
@@ -93,25 +114,77 @@ describe("AI API service", () => {
     })
     expect(ai.generateTextEffect).not.toHaveBeenCalled()
   })
+
+  it("preserves service-layer AI action denials", async () => {
+    const ai = createAiServiceStub({
+      generateTextEffect: vi.fn<AiService["generateTextEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "ai.generation.text.generate",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            resourceType: "ai_generation",
+            safeSummary: "API key is missing required permission ai_generation:create.",
+          })
+        )
+      ),
+    })
+    const service = createAiApiService({ ai })
+    const organizationOnlyActor = {
+      ...actor,
+      permissions: {
+        organization: ["read", "write"],
+      },
+    } satisfies ApiActorContext
+    const error = await Effect.runPromise(
+      service
+        .generateTextEffect(organizationOnlyActor, {
+          organizationId: "org_123",
+          prompt: "Summarize this packet.",
+        })
+        .pipe(Effect.flip)
+    )
+
+    expect(error).toBeInstanceOf(AccessDeniedError)
+    expect(error).toMatchObject({
+      actionId: "ai.generation.text.generate",
+      reasonCode: "api_key_scope_denied",
+    })
+    expect(ai.generateTextEffect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorization: expect.objectContaining({
+          permissionGrants: [
+            {
+              permissions: ["read", "write"],
+              resource: "organization",
+            },
+          ],
+        }),
+      })
+    )
+  })
 })
 
-function createAiServiceStub(): AiService {
-  const generateTextEffect = vi.fn<AiService["generateTextEffect"]>((input) =>
-    Effect.succeed({
-      generation: buildAiGenerationRecord({
-        modelProfile: input.modelProfile ?? "default",
-        workspaceId: input.workspaceId ?? null,
-      }),
-      text: "Generated response text.",
-      usage: {
-        inputTokens: 3,
-        outputTokens: 4,
-        totalTokens: 7,
-      },
-    })
-  )
-  const generateObjectEffect: AiService["generateObjectEffect"] = () =>
-    Effect.die("Unexpected object generation call.")
+function createAiServiceStub(overrides: Partial<AiService> = {}): AiService {
+  const generateTextEffect =
+    overrides.generateTextEffect ??
+    vi.fn<AiService["generateTextEffect"]>((input) =>
+      Effect.succeed({
+        generation: buildAiGenerationRecord({
+          modelProfile: input.modelProfile ?? "default",
+          workspaceId: input.workspaceId ?? null,
+        }),
+        text: "Generated response text.",
+        usage: {
+          inputTokens: 3,
+          outputTokens: 4,
+          totalTokens: 7,
+        },
+      })
+    )
+  const generateObjectEffect: AiService["generateObjectEffect"] =
+    overrides.generateObjectEffect ?? (() => Effect.die("Unexpected object generation call."))
 
   return {
     checkHealthEffect: () =>

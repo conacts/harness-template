@@ -28,6 +28,7 @@ describe("action registry access reader", () => {
         surfaces: [
           { id: "exports.create_markdown", toolName: "createMarkdownExport", type: "tool" },
         ],
+        trustedActorTypes: ["system"],
       })
       const registry = yield* defineActionRegistry({ actions: [action] })
       const reader = createActionRegistryAccessReader({ registry })
@@ -42,11 +43,84 @@ describe("action registry access reader", () => {
           id: "exports.create_markdown",
           toolName: "createMarkdownExport",
         },
-        trustedActorTypes: [],
+        trustedActorTypes: ["system"],
         visibility: "public",
       })
       assert.deepStrictEqual(actionDefinitionToAccessActionMetadata(action), metadata)
     })
+  )
+
+  it.effect(
+    "allows trusted workflow and system actors only when action metadata declares them",
+    () =>
+      Effect.gen(function* () {
+        const workflowAction = defineAction({
+          id: "workflows.resume",
+          kind: "workflow",
+          owner: "@repo/workflows",
+          surfaces: ["workflow"],
+          trustedActorTypes: ["workflow"],
+          visibility: "internal",
+        })
+        const systemAction = defineAction({
+          id: "system.maintenance.run",
+          kind: "system",
+          owner: "@repo/workflows",
+          surfaces: ["cron"],
+          trustedActorTypes: ["system"],
+          visibility: "internal",
+        })
+        const untrustedWorkflowAction = defineAction({
+          id: "workflows.pause",
+          kind: "workflow",
+          owner: "@repo/workflows",
+          requiredPermissions: [{ permissions: ["pause"], resource: "workflow" }],
+          surfaces: ["workflow"],
+        })
+        const registry = yield* defineActionRegistry({
+          actions: [workflowAction, systemAction, untrustedWorkflowAction],
+        })
+        const memory = createMemoryAccessReaders()
+        const layer = createAccessReadersLayer({
+          ...memory.readers,
+          actions: createActionRegistryAccessReader({ registry }),
+        })
+
+        const workflowAllowed = yield* authorizeEffect({
+          actionId: "workflows.resume",
+          actor: {
+            organizationId: "org_123",
+            type: "workflow",
+            workflowId: "workflow_123",
+          },
+          organizationId: "org_123",
+        }).pipe(Effect.provide(layer))
+        const workflowDenied = yield* authorizeEffect({
+          actionId: "workflows.pause",
+          actor: {
+            organizationId: "org_123",
+            type: "workflow",
+            workflowId: "workflow_123",
+          },
+          organizationId: "org_123",
+        }).pipe(Effect.provide(layer))
+        const systemAllowed = yield* authorizeEffect({
+          actionId: "system.maintenance.run",
+          actor: {
+            organizationId: "org_123",
+            systemId: "scheduler",
+            type: "system",
+          },
+          organizationId: "org_123",
+        }).pipe(Effect.provide(layer))
+
+        assert.strictEqual(workflowAllowed.allowed, true)
+        assert.strictEqual(workflowAllowed.safeSummary, "Access allowed for trusted actor.")
+        assert.strictEqual(systemAllowed.allowed, true)
+        assert.strictEqual(systemAllowed.safeSummary, "Access allowed for trusted actor.")
+        assert.strictEqual(workflowDenied.allowed, false)
+        assert.strictEqual(workflowDenied.reasonCode, "trusted_actor_required")
+      })
   )
 
   it.effect("drives access decisions from injected action registry permission metadata", () =>

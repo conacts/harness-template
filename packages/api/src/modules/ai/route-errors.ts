@@ -12,6 +12,12 @@ export function runAiRouteEffect<T>(effect: AiApiServiceEffect<T>): Promise<T> {
 
 export function toAiApiError(error: AiApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "AI_ACCESS_DENIED", error.safeSummary)
+    case "AccessInputError":
+      return new ApiError(400, "AI_ACCESS_INVALID", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "AI_ACCESS_READER_FAILED", error.message)
     case "AiAuditRecordError":
       return new ApiError(500, "AI_AUDIT_FAILED", error.message)
     case "AiConfigurationError":

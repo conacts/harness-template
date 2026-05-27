@@ -49,6 +49,31 @@ pnpm cli connectors sync start --api-key org_test_... --organization-id org_123 
 pnpm cli connectors resources list --api-key org_test_... --organization-id org_123 --connection-id conn_123
 pnpm cli connectors artifacts fetch --api-key org_test_... --organization-id org_123 --external-resource-id connres_123
 pnpm cli connectors artifacts materialize --api-key org_test_... --organization-id org_123 --external-resource-id connres_123 --document-id doc_123
+pnpm cli evidence create-claim --api-key org_test_... --organization-id org_123 --claim-text "Vendor encrypts customer data at rest."
+pnpm cli evidence list-claims --api-key org_test_... --organization-id org_123
+pnpm cli evidence get-claim --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence get-claim-bundle --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence attach-citation --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --document-id doc_123 --document-version-id docver_123 --document-chunk-id docchunk_123 --relation supports
+pnpm cli evidence list-citations --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
+pnpm cli evidence update-support-status --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123 --support-status supported
+pnpm cli exports create --api-key org_test_... --organization-id org_123 --source-resource-type evidence_claim --source-resource-id eclaim_123 --title "Evidence Packet" --format markdown --body "## Summary"
+pnpm cli exports list --api-key org_test_... --organization-id org_123
+pnpm cli exports get --api-key org_test_... --organization-id org_123 --export-id export_123
+pnpm cli exports complete --api-key org_test_... --organization-id org_123 --export-id export_123 --storage-object-id obj_123 --checksum-sha256 sha256:... --byte-size 4096
+pnpm cli exports fail --api-key org_test_... --organization-id org_123 --export-id export_123 --error-message "Export rendering failed."
+pnpm cli chats create --api-key org_test_... --owner-user-id user_123 --title "Questionnaire intake"
+pnpm cli chats list --api-key org_test_... --owner-user-id user_123
+pnpm cli chats get --api-key org_test_... --chat-id chat_123
+pnpm cli chats archive --api-key org_test_... --chat-id chat_123
+pnpm cli chats add-participant --api-key org_test_... --chat-id chat_123 --participant-type user --user-id user_123
+pnpm cli chats post-message --api-key org_test_... --chat-id chat_123 --role user --source human --parts-json '[{"type":"text","text":"Summarize this."}]'
+pnpm cli chats list-messages --api-key org_test_... --chat-id chat_123
+pnpm cli chats attach-resource --api-key org_test_... --chat-id chat_123 --chat-message-id chatmsg_123 --resource-type document --resource-id doc_123
+pnpm cli chats record-citation --api-key org_test_... --chat-id chat_123 --chat-message-id chatmsg_123 --resource-type document_chunk --resource-id docchunk_123
+pnpm cli chats start-stream --api-key org_test_... --chat-id chat_123
+pnpm cli chats complete-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123 --response-message-id chatmsg_456
+pnpm cli chats fail-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123 --error-message "Provider failed."
+pnpm cli chats cancel-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -229,3 +254,66 @@ Fetched mock artifacts return metadata plus fixture text in the API response.
 Materialization writes the fetched artifact to organization storage and creates
 a connector-backed document version. Evidence citation attachment remains a
 separate `@repo/evidence` composition step.
+
+## Evidence Smoke Commands
+
+`evidence` exposes the claim and citation lifecycle through the same API-first
+CLI boundary.
+
+Commands:
+
+- `evidence create-claim`
+- `evidence list-claims`
+- `evidence get-claim`
+- `evidence get-claim-bundle`
+- `evidence attach-citation`
+- `evidence list-citations`
+- `evidence update-support-status`
+
+Use `--source-resource-type` and `--source-resource-id` together when creating
+claims for a product-owned object. `attach-citation` requires the cited document,
+version, and chunk ids, with `--document-source-span-id` optional when a source
+span is known.
+
+## Export Smoke Commands
+
+`exports` exposes the generic export artifact lifecycle through the same
+API-first CLI boundary.
+
+Commands:
+
+- `exports create`
+- `exports list`
+- `exports get`
+- `exports complete`
+- `exports fail`
+
+Use `--format markdown` with `--body` for Markdown exports. Use `--format json`
+with `--input-json` for JSON exports. `complete` and `fail` are harness/testing
+rails for explicit lifecycle transitions and should not be treated as broad
+export administration behavior.
+
+## Chat Smoke Commands
+
+`chats` exposes the durable chat transcript and stream lifecycle through the
+same API-first CLI boundary.
+
+Commands:
+
+- `chats create`
+- `chats list`
+- `chats get`
+- `chats archive`
+- `chats add-participant`
+- `chats post-message`
+- `chats list-messages`
+- `chats attach-resource`
+- `chats record-citation`
+- `chats start-stream`
+- `chats complete-stream`
+- `chats fail-stream`
+- `chats cancel-stream`
+
+Use `--parts-json` with a non-empty message part array for `post-message`.
+Optional `--metadata-json` flags must be JSON objects so the CLI stays aligned
+with the generated OpenAPI request contract.

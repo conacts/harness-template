@@ -70,6 +70,31 @@ needs raw JSON without pnpm script headers.
 `pnpm dev` intentionally does not run setup. The setup step is explicit so
 agents can inspect or repair the runtime contract before starting services.
 
+## Codex App Worktree Setup
+
+Codex app local environment configuration lives in the tracked
+`.codex/environments/environment.toml`. Codex runs its setup script
+automatically when it creates a new worktree at the start of a worktree-backed
+thread.
+
+The tracked setup points to `scripts/codex/setup-worktree.sh`. That script is
+the worktree-creation path for this repository:
+
+1. `pnpm install --frozen-lockfile`
+2. `pnpm skills:install`
+3. `pnpm codex:setup`
+4. copy root `.env.example` to `.env.local` when the local file is missing
+5. `pnpm runtime:setup`
+6. `pnpm build`
+
+The script intentionally stops before `pnpm db:setup`. Database provisioning
+requires a reachable local Postgres host and should stay an explicit operator
+step for DB-dependent checks, `pnpm verify`, or local debugging. Exporting
+variables inside the setup script does not persist for later commands; use
+the root `.env.local` bootstrap file plus `pnpm runtime:setup` to write
+`.harness/local/resolved.env`, then use `pnpm harness exec` or root scripts
+that already wrap it when commands need the resolved worktree environment.
+
 `pnpm run doctor` is the first place to look when a worktree behaves strangely. It
 should fail loudly for missing or stale generated runtime files, invalid
 resolved env, unavailable required local tools, and unreachable Postgres or

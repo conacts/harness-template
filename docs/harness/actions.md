@@ -83,6 +83,9 @@ Actions should declare:
 - public or internal visibility;
 - invocation surfaces such as API, CLI, SDK, harness, tool, workflow, or cron;
 - required permissions for sensitive reads and mutations;
+- trusted actor metadata for workflow/system-only execution paths when the
+  service intentionally allows those actors without user, API key, or agent
+  permission checks;
 - expected audit events for mutations, or an explicit opt-out reason;
 - journey requirements proving the capability works;
 - tool id/name when the action is exposed to AI or agents as a tool.
@@ -121,6 +124,21 @@ Journeys are not invocation surfaces. Keep executable proof in
 ```ts
 journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }]
 ```
+
+## Trusted Actors
+
+Trusted actor metadata is a narrow authorization bridge between source-declared
+actions and `@repo/access`.
+
+Use `trustedActorTypes` only for capabilities that are intentionally performed
+by first-party workflow or system actors, such as an internal workflow resume
+step or a scheduled maintenance action. The only valid values are `workflow` and
+`system`. Users, API keys, and agents must continue through normal permission
+or delegated-permission checks and cannot be marked as trusted actor types.
+
+Declaring a trusted actor type does not execute the action and does not replace
+service-layer authorization. Product services still call `@repo/access` with the
+real actor context and action id before sensitive behavior.
 
 ## Tools
 

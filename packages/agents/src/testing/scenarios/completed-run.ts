@@ -1,3 +1,4 @@
+import type { AccessPermissionGrant } from "@repo/access"
 import { createAuditService, type AuditEventRecord, type AuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import {
@@ -122,6 +123,15 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
     actor: {
       id: actorUserId,
       type: "user",
+    },
+    authorization: {
+      actor: {
+        organizationId,
+        type: "user",
+        userId: actorUserId,
+        workspaceId,
+      },
+      permissionGrants: createScenarioPermissionGrants(),
     },
     correlationId: "corr_agents_scenario",
     organizationId,
@@ -299,6 +309,17 @@ function scenarioCleanupHint(
     resourceId,
     resourceType,
   }
+}
+
+function createScenarioPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["write"], resource: "test_export" },
+  ]
 }
 
 function createSequentialIdFactory(prefix: string): () => string {

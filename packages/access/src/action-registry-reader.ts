@@ -43,7 +43,7 @@ export function actionDefinitionToAccessActionMetadata(
       resource: requirement.resource,
     })),
     tool: resolveActionToolMetadata(action),
-    trustedActorTypes: [],
+    trustedActorTypes: [...action.trustedActorTypes],
     visibility: actionVisibilityToAccessActionVisibility(action.visibility),
   }
 }

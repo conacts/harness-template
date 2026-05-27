@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { agentArtifactAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import { recordAgentArtifactRecordedAuditEffect } from "../audit/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
 import { assertChatMessageLinkEffect } from "./links.js"
@@ -31,6 +32,17 @@ export function createAgentArtifactOperations(
             input.agentRunId,
             "record artifact"
           )
+
+          yield* requireAgentActionAccessEffect({
+            actionId: "agents.artifact.record",
+            context,
+            repository,
+            resource: agentArtifactAccessResource({
+              organizationId: run.organizationId,
+              workspaceId: run.workspaceId,
+            }),
+            workspaceId: run.workspaceId,
+          })
 
           yield* assertChatMessageLinkEffect(
             repository,

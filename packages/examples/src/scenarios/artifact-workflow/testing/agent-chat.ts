@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import type { AccessPermissionGrant } from "@repo/access"
 import {
   createAgentsService,
   type AgentOrganizationContext,
@@ -82,6 +83,15 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
   })
   const agentContext = {
     actor: input.actor,
+    authorization: {
+      actor: {
+        organizationId: input.organizationId,
+        type: "user",
+        userId: input.actor.id,
+        workspaceId: input.workspaceId,
+      },
+      permissionGrants: createAgentPermissionGrants(),
+    },
     correlationId: input.auditContext.correlationId,
     organizationId: input.organizationId,
     requestId: input.auditContext.requestId,
@@ -252,3 +262,14 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     },
   } satisfies MaterializedArtifactWorkflowAgentChat
 })
+
+function createAgentPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create"], resource: "agent_artifact" },
+    { permissions: ["create"], resource: "agent_profile" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["create"], resource: "export_artifact" },
+  ]
+}

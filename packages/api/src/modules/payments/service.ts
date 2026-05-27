@@ -1,3 +1,4 @@
+import type { AccessPermissionGrant } from "@repo/access"
 import type { AuditActor } from "@repo/audit"
 import type { ApiActorContext } from "@repo/auth"
 import {
@@ -6,6 +7,7 @@ import {
   type BillingCustomerRecord,
   type BillingStatus,
   type BillingSubscriptionRecord,
+  type PaymentsAccessAuthorizationInput,
   type PaymentsService,
 } from "@repo/payments"
 import { Effect } from "effect"
@@ -19,7 +21,6 @@ import type {
   BillingSubscriptionResponse,
   CreateBillingCheckoutSessionRequest,
 } from "./schemas.js"
-import { requirePaymentsActionAccessEffect } from "./service/access.js"
 
 export type PaymentsApiServiceEffect<T> = Effect.Effect<T, PaymentsApiServiceError>
 
@@ -57,14 +58,10 @@ const createCheckoutSessionEffect = Effect.fn("api.payments.service.createChecko
     input: CreateBillingCheckoutSessionRequest
   ) {
     yield* assertOrganizationAccessEffect(actor, input.organizationId)
-    yield* requirePaymentsActionAccessEffect({
-      actionId: "payments.checkout_session.create",
-      actor,
-      organizationId: input.organizationId,
-    })
 
     const checkoutSession = yield* payments.createCheckoutSessionRecordEffect({
       actor: createAuditActor(actor),
+      authorization: createPaymentsAuthorization(actor),
       billingCustomerId: input.billingCustomerId,
       cancelUrl: input.cancelUrl,
       idempotencyKey: input.idempotencyKey,
@@ -83,13 +80,9 @@ const getBillingStatusEffect = Effect.fn("api.payments.service.getBillingStatus"
   query: BillingStatusQuery
 ) {
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
-  yield* requirePaymentsActionAccessEffect({
-    actionId: "payments.status.get",
-    actor,
-    organizationId: query.organizationId,
-  })
 
   const status = yield* payments.getBillingStatusEffect({
+    authorization: createPaymentsAuthorization(actor),
     organizationId: query.organizationId,
   })
 
@@ -114,6 +107,30 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
+}
+
+function createPaymentsAuthorization(actor: ApiActorContext): PaymentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  }
+}
+
+function createAccessPermissionGrants(
+  permissions: ApiActorContext["permissions"]
+): readonly AccessPermissionGrant[] {
+  return Object.entries(permissions)
+    .map(([resource, actions]) => ({
+      permissions: [...new Set(actions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function serializeBillingStatus(status: BillingStatus): BillingStatusResponse {

@@ -45,6 +45,29 @@ describe("PaymentsApiService", () => {
         id: "key_123",
         type: "api_key",
       },
+      authorization: {
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          environment: "test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        permissionGrants: [
+          {
+            permissions: ["create"],
+            resource: "billing_checkout_session",
+          },
+          {
+            permissions: ["read"],
+            resource: "billing_status",
+          },
+          {
+            permissions: ["read", "write"],
+            resource: "organization",
+          },
+        ],
+      },
       billingCustomerId: "billing_customer_123",
       cancelUrl: "https://app.example.com/billing/cancel",
       idempotencyKey: undefined,
@@ -67,6 +90,29 @@ describe("PaymentsApiService", () => {
     expect(response.customer?.id).toBe("billing_customer_123")
     expect(response.subscription?.id).toBe("billing_subscription_123")
     expect(payments.getBillingStatusEffect).toHaveBeenCalledWith({
+      authorization: {
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          environment: "test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        permissionGrants: [
+          {
+            permissions: ["create"],
+            resource: "billing_checkout_session",
+          },
+          {
+            permissions: ["read"],
+            resource: "billing_status",
+          },
+          {
+            permissions: ["read", "write"],
+            resource: "organization",
+          },
+        ],
+      },
       organizationId: "org_123",
     })
   })
@@ -88,10 +134,10 @@ describe("PaymentsApiService", () => {
     expect(error).toBeInstanceOf(PaymentsOrganizationForbiddenError)
   })
 
-  it("rejects checkout creation without the billing checkout-session action permission", async () => {
+  it("passes limited API-key permissions to the payments service", async () => {
     const payments = createPaymentsServiceStub()
     const service = createPaymentsApiService({ payments })
-    const exit = await Effect.runPromiseExit(
+    await Effect.runPromise(
       service.createCheckoutSessionEffect(
         {
           ...actor,
@@ -109,22 +155,31 @@ describe("PaymentsApiService", () => {
       )
     )
 
-    expect(exit._tag).toBe("Failure")
-    expect(payments.createCheckoutSessionRecordEffect).not.toHaveBeenCalled()
-    const error =
-      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
-
-    expect(error).toMatchObject({
-      _tag: "AccessDeniedError",
-      actionId: "payments.checkout_session.create",
-      reasonCode: "api_key_scope_denied",
-    })
+    expect(payments.createCheckoutSessionRecordEffect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorization: {
+          actor: {
+            apiKeyId: "key_123",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_123",
+            type: "api_key",
+          },
+          permissionGrants: [
+            {
+              permissions: ["read", "write"],
+              resource: "organization",
+            },
+          ],
+        },
+      })
+    )
   })
 
-  it("rejects billing status reads without the billing status action permission", async () => {
+  it("passes limited billing status permissions to the payments service", async () => {
     const payments = createPaymentsServiceStub()
     const service = createPaymentsApiService({ payments })
-    const exit = await Effect.runPromiseExit(
+    await Effect.runPromise(
       service.getBillingStatusEffect(
         {
           ...actor,
@@ -138,15 +193,23 @@ describe("PaymentsApiService", () => {
       )
     )
 
-    expect(exit._tag).toBe("Failure")
-    expect(payments.getBillingStatusEffect).not.toHaveBeenCalled()
-    const error =
-      exit._tag === "Failure" ? exit.cause.reasons.find(Cause.isFailReason)?.error : undefined
-
-    expect(error).toMatchObject({
-      _tag: "AccessDeniedError",
-      actionId: "payments.status.get",
-      reasonCode: "api_key_scope_denied",
+    expect(payments.getBillingStatusEffect).toHaveBeenCalledWith({
+      authorization: {
+        actor: {
+          apiKeyId: "key_123",
+          configId: "org_test",
+          environment: "test",
+          organizationId: "org_123",
+          type: "api_key",
+        },
+        permissionGrants: [
+          {
+            permissions: ["read", "write"],
+            resource: "organization",
+          },
+        ],
+      },
+      organizationId: "org_123",
     })
   })
 })

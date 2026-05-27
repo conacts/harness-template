@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { AccessError } from "@repo/access"
+
 export class AgentsRepositoryError extends Schema.TaggedErrorClass<AgentsRepositoryError>()(
   "AgentsRepositoryError",
   {
@@ -205,6 +207,7 @@ export class AgentsSdkAdapterError extends Schema.TaggedErrorClass<AgentsSdkAdap
 export type AgentsSdkError = AgentsSdkAdapterError
 
 export type AgentsServiceError =
+  | AccessError
   | AgentsAuditRecordError
   | AgentsInputError
   | AgentsLinkMismatchError

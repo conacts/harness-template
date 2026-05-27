@@ -1,4 +1,5 @@
 import type { AuditService } from "@repo/audit"
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import { Effect } from "effect"
 
 import type { BillingMetadata, BillingProvider } from "@repo/db/schema"
@@ -17,6 +18,12 @@ export type PaymentsHealth = {
   readonly packageName: string
 }
 
+export type PaymentsAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type CreateBillingCustomerRecordInput = {
   readonly email?: string | null
   readonly id?: string
@@ -33,6 +40,7 @@ export type FindBillingCustomerByOrganizationInput = {
 }
 
 export type CreateCheckoutSessionRecordInput = {
+  readonly authorization: PaymentsAccessAuthorizationInput
   readonly billingCustomerId: string
   readonly cancelUrl: string
   readonly expiresAt?: Date | null
@@ -72,6 +80,7 @@ export type UpsertSubscriptionSnapshotInput = {
 } & PaymentsAuditContext
 
 export type GetBillingStatusInput = {
+  readonly authorization: PaymentsAccessAuthorizationInput
   readonly organizationId: string
   readonly provider?: BillingProvider
 }

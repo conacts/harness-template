@@ -6,6 +6,7 @@ import { createAuditService, type AuditService } from "@repo/audit"
 import type { AiGenerationMetadata } from "@repo/db/schema"
 
 import type { AiAuditContext } from "./audit/index.js"
+import { requireAiGenerationAccessEffect, type AiAccessAuthorizationInput } from "./access.js"
 import {
   executeAiGenerationLifecycleEffect,
   type AiGenerationLifecycleCompletion,
@@ -46,6 +47,7 @@ export type AiRuntimeConfig = {
 }
 
 export type AiGenerationContext = {
+  readonly authorization: AiAccessAuthorizationInput
   readonly correlationId?: string | null
   readonly createdByUserId?: string | null
   readonly idempotencyKey?: string | null
@@ -178,6 +180,12 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       defaultModelProfile: runtimeConfig.defaultModelProfile,
       input,
     })
+    yield* requireAiGenerationAccessEffect({
+      actionId: "ai.generation.text.generate",
+      authorization: input.authorization,
+      organizationId: normalized.organizationId,
+      workspaceId: normalized.workspaceId,
+    })
     const provider = yield* resolveProviderEffect()
     const model = yield* provider.selectModelEffect({
       modelProfile: normalized.modelProfile,
@@ -227,6 +235,12 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
     const normalized = yield* normalizeGenerationInputEffect({
       defaultModelProfile: runtimeConfig.defaultModelProfile,
       input,
+    })
+    yield* requireAiGenerationAccessEffect({
+      actionId: "ai.generation.object.generate",
+      authorization: input.authorization,
+      organizationId: normalized.organizationId,
+      workspaceId: normalized.workspaceId,
     })
     const provider = yield* resolveProviderEffect()
     const model = yield* provider.selectModelEffect({
