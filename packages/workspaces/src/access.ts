@@ -1,13 +1,10 @@
 import {
   actionDefinitionToAccessActionMetadata,
   AccessReaderError,
+  createAuthorizationAccessReaders,
   createAccessReadersLayer,
   requireAuthorizedEffect,
   type AccessActionMetadataRecord,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
-  type AccessPermissionGrant,
   type AccessReaders,
 } from "@repo/access"
 import { Effect } from "effect"
@@ -36,7 +33,11 @@ const workspaceActionMetadata = workspaceActionManifest.map(actionDefinitionToAc
 export const requireWorkspaceActionAccessEffect = Effect.fn(
   "workspaces.service.requireActionAccess"
 )(function* (input: RequireWorkspaceActionAccessInput) {
-  const readers = createWorkspaceAccessReaders(input.authorization, input.getRepositoryEffect)
+  const readers = createWorkspaceAccessReaders({
+    authorization: input.authorization,
+    getRepositoryEffect: input.getRepositoryEffect,
+    organizationId: input.organizationId,
+  })
 
   return yield* requireAuthorizedEffect({
     actionId: input.actionId,
@@ -51,80 +52,19 @@ export const requireWorkspaceActionAccessEffect = Effect.fn(
   }).pipe(Effect.provide(createAccessReadersLayer(readers)))
 })
 
-function createWorkspaceAccessReaders(
-  authorization: WorkspaceAccessAuthorizationInput,
-  getRepositoryEffect: () => Effect.Effect<WorkspaceRepository, WorkspaceServiceError>
-): AccessReaders {
-  const actor = authorization.actor
-  const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
-
-  return {
-    actions: {
+function createWorkspaceAccessReaders(input: {
+  readonly authorization: WorkspaceAccessAuthorizationInput
+  readonly getRepositoryEffect: () => Effect.Effect<WorkspaceRepository, WorkspaceServiceError>
+  readonly organizationId: string
+}): AccessReaders {
+  return createAuthorizationAccessReaders({
+    actionMetadata: {
       getActionMetadataEffect: (query) =>
         Effect.sync(() => findWorkspaceActionMetadata(query.actionId)),
     },
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `workspace_access_snapshot_${query.agentRunId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `workspace_access_membership_${query.userId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
+    authorization: input.authorization,
+    organizationId: input.organizationId,
+    recordIdPrefix: "workspace_access",
     resources: {
       findResourceEffect: (query) =>
         Effect.sync(() => {
@@ -143,11 +83,13 @@ function createWorkspaceAccessReaders(
     workspaces: {
       findWorkspaceEffect: (query) =>
         Effect.gen(function* () {
-          const repository = yield* getRepositoryEffect().pipe(
-            Effect.mapError((cause) =>
-              createWorkspaceAccessReaderError(cause, "workspaces.getRepositoryForAccess")
+          const repository = yield* input
+            .getRepositoryEffect()
+            .pipe(
+              Effect.mapError((cause) =>
+                createWorkspaceAccessReaderError(cause, "workspaces.getRepositoryForAccess")
+              )
             )
-          )
           const workspace = yield* repository
             .findWorkspaceByIdEffect({
               organizationId: query.organizationId,
@@ -169,20 +111,11 @@ function createWorkspaceAccessReaders(
             : null
         }),
     },
-  }
+  })
 }
 
 function findWorkspaceActionMetadata(actionId: string): AccessActionMetadataRecord | null {
   return workspaceActionMetadata.find((action) => action.id === actionId) ?? null
-}
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
 }
 
 function createWorkspaceAccessReaderError(cause: unknown, operation: string): AccessReaderError {

@@ -89,6 +89,25 @@ HAR-14 adds explicit actor policy paths:
 - access actors stay separate from `AuditActor` because audit identity is too
   lossy for authorization decisions.
 
+This package also owns shared reader factories for caller-provided
+authorization facts:
+
+- use `createAuthorizationAccessReaders(...)` when a package already receives a
+  normalized access actor plus permission grants from an API adapter, agent,
+  workflow, CLI, SDK, or test fixture;
+- the factory normalizes permission grants once and creates membership, API key
+  scope, and agent snapshot readers that fail closed when queried for another
+  actor or organization;
+- keep product resource and workspace ownership readers local to the package
+  that owns those records, then pass them as `resources` or `workspaces`;
+- use the default deny resource/workspace readers when the action is
+  organization-scoped and no persisted resource lookup is needed.
+
+Do not rebuild those actor-fact readers in product packages. Future DB-backed
+readers should plug into the same `AccessReaders` ports through injected
+repository/read ports instead of importing product repositories into
+`@repo/access`.
+
 ## Vocabulary Rules
 
 Keep the vocabulary small and explicit. Do not introduce a broad policy DSL
