@@ -243,6 +243,126 @@ describe("CLI entrypoint", () => {
     expect(process.exitCode).toBe(0)
   })
 
+  it("parses agent start-run options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe("https://api.example.test/agents/runs")
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toMatchObject({
+            allowedToolIds: ["documents.parse"],
+            objective: "Draft questionnaire answers.",
+            origin: "api",
+            permissions: ["documents:read"],
+            policyJson: {
+              mode: "read_only",
+            },
+            workspaceId: "workspace_123",
+          })
+
+          return Response.json(
+            {
+              permissionSnapshot: {
+                actor: {
+                  id: "key_123",
+                  type: "api_key",
+                },
+                agentRunId: "agent_run_123",
+                allowedToolIdsJson: ["documents.parse"],
+                approvalPolicyJson: null,
+                budgetJson: null,
+                createdAt: "2026-05-21T00:00:00.000Z",
+                id: "agent_perm_123",
+                organizationId: "org_123",
+                permissionsJson: ["documents:read"],
+                workspaceId: "workspace_123",
+              },
+              run: {
+                agentProfileId: null,
+                allowedToolIdsJson: ["documents.parse"],
+                budgetJson: null,
+                canceledAt: null,
+                chatId: null,
+                chatStreamId: null,
+                completedAt: null,
+                correlationId: null,
+                createdAt: "2026-05-21T00:00:00.000Z",
+                errorCode: null,
+                errorMessage: null,
+                failedAt: null,
+                id: "agent_run_123",
+                idempotencyKey: null,
+                initiatingActor: {
+                  id: "key_123",
+                  type: "api_key",
+                },
+                modelProfile: "fast",
+                objective: "Draft questionnaire answers.",
+                organizationId: "org_123",
+                origin: "api",
+                policyJson: {
+                  mode: "read_only",
+                },
+                requestId: null,
+                startedAt: "2026-05-21T00:00:00.000Z",
+                status: "running",
+                triggerMessageId: null,
+                updatedAt: "2026-05-21T00:00:00.000Z",
+                workflowRunId: null,
+                workspaceId: "workspace_123",
+              },
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "agents",
+        "start-run",
+        "--api-key",
+        "test-key",
+        "--objective",
+        "Draft questionnaire answers.",
+        "--origin",
+        "api",
+        "--workspace-id",
+        "workspace_123",
+        "--allowed-tool-id",
+        "documents.parse",
+        "--permission",
+        "documents:read",
+        "--policy-json",
+        '{"mode":"read_only"}',
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "agents start-run",
+      data: {
+        run: {
+          id: "agent_run_123",
+        },
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
+
   it("parses workspace update clear-description options", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({

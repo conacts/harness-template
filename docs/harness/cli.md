@@ -74,6 +74,19 @@ pnpm cli chats start-stream --api-key org_test_... --chat-id chat_123
 pnpm cli chats complete-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123 --response-message-id chatmsg_456
 pnpm cli chats fail-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123 --error-message "Provider failed."
 pnpm cli chats cancel-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123
+pnpm cli agents create-profile --api-key org_test_... --name "Questionnaire Assistant" --slug questionnaire-assistant --default-model-profile fast
+pnpm cli agents start-run --api-key org_test_... --objective "Draft questionnaire answers." --origin api --agent-profile-id agent_profile_123
+pnpm cli agents list-runs --api-key org_test_... --status running --workspace-id workspace_123
+pnpm cli agents get-run --api-key org_test_... --agent-run-id agent_run_123
+pnpm cli agents record-step --api-key org_test_... --agent-run-id agent_run_123 --sequence 1 --kind tool_call --status completed --title "Fetch evidence"
+pnpm cli agents record-tool-invocation --api-key org_test_... --agent-run-id agent_run_123 --tool-id documents.parse --status completed
+pnpm cli agents request-approval --api-key org_test_... --agent-run-id agent_run_123 --reason "Tool modifies external state."
+pnpm cli agents request-tool-approval --api-key org_test_... --agent-run-id agent_run_123 --tool-call-id call_123 --tool-id documents.parse --reason "Tool modifies external state."
+pnpm cli agents resolve-approval --api-key org_test_... --approval-request-id agent_approval_123 --status approved
+pnpm cli agents record-artifact --api-key org_test_... --agent-run-id agent_run_123 --artifact-type document_summary --resource-type document --resource-id doc_123
+pnpm cli agents complete-run --api-key org_test_... --agent-run-id agent_run_123
+pnpm cli agents fail-run --api-key org_test_... --agent-run-id agent_run_123 --error-message "Provider failed."
+pnpm cli agents cancel-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -317,3 +330,30 @@ Commands:
 Use `--parts-json` with a non-empty message part array for `post-message`.
 Optional `--metadata-json` flags must be JSON objects so the CLI stays aligned
 with the generated OpenAPI request contract.
+
+## Agent Smoke Commands
+
+`agents` exposes the durable delegated-work ledger through the same API-first
+CLI boundary. These commands cover profile creation, run lifecycle transitions,
+step and tool call recording, approval flow, and artifact linking without
+importing `@repo/agents` internals into the CLI.
+
+Commands:
+
+- `agents create-profile`
+- `agents start-run`
+- `agents list-runs`
+- `agents get-run`
+- `agents record-step`
+- `agents record-tool-invocation`
+- `agents request-approval`
+- `agents request-tool-approval`
+- `agents resolve-approval`
+- `agents record-artifact`
+- `agents complete-run`
+- `agents fail-run`
+- `agents cancel-run`
+
+Use repeated `--allowed-tool-id` and `--permission` flags when starting a run to
+snapshot tool and permission policy. JSON option flags accept API-shaped values
+and preserve API validation errors in the default JSON failure output.
