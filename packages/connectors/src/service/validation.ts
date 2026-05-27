@@ -257,10 +257,10 @@ export function statusForHealthStatus(
 export function requireConnectionSyncableEffect(
   connection: ConnectorConnectionRecord
 ): Effect.Effect<void, ConnectorsStateError> {
-  if (connection.status === "disabled" || connection.status === "deleted") {
+  if (connection.status !== "active") {
     return Effect.fail(
       new ConnectorsStateError({
-        message: `Connector connection ${connection.id} cannot start sync while ${connection.status}.`,
+        message: `Connector connection ${connection.id} cannot run provider sync or fetch while ${connection.status}.`,
         resourceId: connection.id,
         resourceType: "connector_connection",
         state: connection.status,

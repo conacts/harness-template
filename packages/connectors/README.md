@@ -200,6 +200,9 @@ explicit opt-in diagnostics.
 - Google Drive maps revoked credentials to unhealthy connection health, rate
   limits to retryable provider errors, and invalid page tokens to cursor-invalid
   sync failures.
+- Provider-backed sync and artifact fetch require an `active` connection;
+  `pending`, `unhealthy`, `disabled`, and `deleted` connections fail before any
+  provider call.
 - Fetched artifact bytes are capped by the connector service before storage or
   document materialization. The default cap is 25 MiB and can be overridden in
   tests through `CreateConnectorsServiceOptions.maxArtifactBytes`.

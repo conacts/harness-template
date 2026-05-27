@@ -62,6 +62,8 @@ export type ParseTextDocumentVersionRequest = OperationRequestBody<"parseTextDoc
 export type ReserveTextDocumentUploadRequest = OperationRequestBody<"reserveTextDocumentUpload">
 export type DocumentChunkListQuery = OperationQuery<"listDocumentVersionChunks">
 export type CreateConnectorConnectionRequest = OperationRequestBody<"createConnectorConnection">
+export type CheckConnectorConnectionHealthRequest =
+  OperationRequestBody<"checkConnectorConnectionHealth">
 export type StartConnectorSyncRequest = OperationRequestBody<"startConnectorSync">
 export type ConnectorExternalResourceListQuery = OperationQuery<"listConnectorExternalResources">
 export type FetchConnectorArtifactRequest = OperationRequestBody<"fetchConnectorArtifact">
@@ -207,6 +209,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: "/connectors/connections",
+      })
+    },
+    checkConnectorConnectionHealth(
+      params: OperationPathParams<"checkConnectorConnectionHealth">,
+      body: CheckConnectorConnectionHealthRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/connectors/connections/${encodeURIComponent(params.connectionId)}/health-check`,
       })
     },
     createEvidenceClaim(body: CreateEvidenceClaimRequest) {

@@ -1,7 +1,7 @@
 import type { ApiPermissionSet } from "@repo/auth"
 
 export const connectorJourneyPermissions = {
-  connector_connection: ["create", "read"],
+  connector_connection: ["create", "read", "update"],
   connector_external_artifact: ["create"],
   connector_external_resource: ["create", "read"],
   connector_sync_job: ["create"],

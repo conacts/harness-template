@@ -90,6 +90,9 @@ Stage 6 keeps hardening package-owned and deterministic:
 - Google Drive health checks return an unhealthy connection state for expired,
   missing, revoked, or unsupported credentials. Rate limits are retryable
   provider errors. Invalid Drive page tokens fail the sync as cursor invalid.
+  Provider-backed sync and artifact fetch require an `active` connection so
+  `pending`, `unhealthy`, `disabled`, and `deleted` connections fail on local
+  lifecycle state before invoking a provider.
 - The connector service enforces a fetched artifact byte cap before
   materialization. The default cap is 25 MiB and package tests can override it
   with `CreateConnectorsServiceOptions.maxArtifactBytes`. Oversized fetches
