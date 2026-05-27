@@ -568,6 +568,101 @@ describe("CLI entrypoint", () => {
     })
     expect(process.exitCode).toBe(0)
   })
+
+  it("parses chat message options", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe("https://api.example.test/chats/chat_123/messages")
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+            metadata: {
+              channel: "entrypoint-test",
+            },
+            parts: [
+              {
+                text: "Summarize this.",
+                type: "text",
+              },
+            ],
+            role: "user",
+            source: "human",
+            workspaceId: "workspace_123",
+          })
+
+          return Response.json(
+            {
+              agentRunId: null,
+              aiGenerationId: null,
+              chatId: "chat_123",
+              createdAt: "2026-05-21T00:00:00.000Z",
+              createdByActor: {
+                id: "key_123",
+                type: "api_key",
+              },
+              id: "chatmsg_123",
+              metadata: {
+                channel: "entrypoint-test",
+              },
+              organizationId: "org_123",
+              parts: [
+                {
+                  text: "Summarize this.",
+                  type: "text",
+                },
+              ],
+              role: "user",
+              source: "human",
+              workspaceId: "workspace_123",
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "chats",
+        "post-message",
+        "--api-key",
+        "test-key",
+        "--chat-id",
+        "chat_123",
+        "--role",
+        "user",
+        "--source",
+        "human",
+        "--workspace-id",
+        "workspace_123",
+        "--metadata-json",
+        '{"channel":"entrypoint-test"}',
+        "--parts-json",
+        '[{"type":"text","text":"Summarize this."}]',
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "chats post-message",
+      data: {
+        id: "chatmsg_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
 })
 
 function createWritableStream() {
