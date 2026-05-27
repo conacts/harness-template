@@ -311,9 +311,36 @@ function checkGeneratorOutputContracts(): number {
           snippets: [
             "This creates product rails, not final durable implementation",
             "builder -> factory -> scenario -> example -> future seed/materializer",
+            "Which stable action id, `contractProductActionIds.createRecord` or",
             "The next scaling",
             "move is to promote a real reusable lifecycle graph",
           ],
+        },
+        {
+          path: "packages/contract-product/src/actions.ts",
+          snippets: [
+            "export const contractProductActionIds",
+            'createRecord: "contract-product.record.create"',
+            'listRecords: "contract-product.records.list"',
+            'requiredPermissions: [{ permissions: ["create"], resource: "contract-product" }]',
+            'requiredPermissions: [{ permissions: ["read"], resource: "contract-product" }]',
+            'surfaces: [{ operationId: "createContractProductRecord", type: "api" }]',
+            'surfaces: [{ operationId: "listContractProductRecords", type: "api" }]',
+          ],
+        },
+        {
+          path: "packages/contract-product/src/service.ts",
+          snippets: [
+            "contractProductActionIds.createRecord",
+            "contractProductActionIds.listRecords",
+            "replace or extend it with an @repo/access decision keyed to",
+            "before repository, audit,",
+            "tool, agent, workflow, CLI, SDK, or cron surfaces",
+          ],
+        },
+        {
+          path: "packages/contract-product/src/service.unit.test.ts",
+          snippets: ["assert.strictEqual(error.actionId, contractProductActionIds.createRecord)"],
         },
         {
           path: "docs/products/contract-product/blueprint.md",
@@ -321,6 +348,38 @@ function checkGeneratorOutputContracts(): number {
             "This product domain starts as product rails, not final durable implementation",
             "DB schema and migrations",
             "seed/materializer behavior",
+            "keyed to the stable action ids exported as `contractProductActionIds`",
+          ],
+        },
+        {
+          path: "docs/products/contract-product/database.md",
+          snippets: [
+            "What is the canonical aggregate root",
+            "Which reads need first-class API visibility?",
+          ],
+        },
+        {
+          path: "docs/products/contract-product/durability.md",
+          snippets: [
+            "The generator does not create `packages/contract-product/src/testing/scenarios/`",
+            "If the action manifest declares a tool surface",
+          ],
+        },
+        {
+          path: "docs/products/contract-product/scenarios.md",
+          snippets: [
+            "Future Deny-Path Journey",
+            "Future Agent/Tool Journey",
+            "Package-Local Scenario Helpers",
+          ],
+        },
+        {
+          path: "packages/journeys/src/steps/contract-product.ts",
+          forbiddenSnippets: ["fetch(", "new URL(", "apiKeyHeaderName"],
+          snippets: [
+            "requestJourneyApiJson",
+            'path: "/contract-product"',
+            "type JourneyApiClientOptions",
           ],
         },
       ],

@@ -34,6 +34,8 @@ uses it.
   mutations?
 - Where does the package service call `@repo/access` before repository, audit,
   storage, provider, queue, or workflow side effects?
+- Which stable `{{ camelName }}ActionIds.*` value owns each service-layer
+  access decision?
 - What deny-path unit test proves denial leaves downstream state unchanged?
 - Which product actions should be callable by agents as tools?
 - If adding a tool, did you run `pnpm gen tool`, keep the tool under
