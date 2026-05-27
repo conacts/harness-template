@@ -34,8 +34,10 @@ import type {
   DocumentsService,
   FailParseRunInput,
   ListDocumentChunksInput,
+  ParseStorageBackedTextDocumentVersionInput,
   ParseUploadedTextDocumentVersionInput,
   StartParseRunInput,
+  StorageBackedDocumentVersionSourceType,
 } from "./types.js"
 import {
   normalizeCompleteParseRunChunksEffect,
@@ -51,6 +53,7 @@ export function createParseRunOperations(
   | "completeParseRunEffect"
   | "failParseRunEffect"
   | "listDocumentChunksEffect"
+  | "parseStorageBackedTextDocumentVersionEffect"
   | "parseUploadedTextDocumentVersionEffect"
   | "startParseRunEffect"
 > {
@@ -267,73 +270,23 @@ export function createParseRunOperations(
   const parseUploadedTextDocumentVersionEffect = Effect.fn(
     "documents.service.parseUploadedTextVersion"
   )(function* (input: ParseUploadedTextDocumentVersionInput) {
-    const actionId = input.actionId ?? "documents.version.upload.text.parse"
-    const organizationId = yield* normalizeRequiredTextEffect(
-      "organizationId",
-      input.organizationId
-    )
-    yield* requireDocumentAccessEffect({
-      actionId,
-      authorization: input.authorization,
-      organizationId,
-      resourceType: "document_version",
+    return yield* parseStorageBackedTextDocumentVersionWithActionEffect(input, {
+      actionId: input.actionId ?? "documents.version.upload.text.parse",
+      invalidSourceMessage: "Uploaded text parsing requires an upload-backed document version.",
+      operation: "parseUploadedTextDocumentVersion",
+      sourceTypes: ["upload"],
     })
+  })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const documentVersionId = yield* normalizeRequiredTextEffect(
-      "documentVersionId",
-      input.documentVersionId
-    )
-    const version = yield* getDocumentVersionRecordEffect(repository, {
-      documentVersionId,
-      organizationId,
-    })
-    const parser = yield* createUploadedTextDocumentParserEffect({
-      contentType: version.contentType,
-      maxChunkCharacters: input.maxChunkCharacters,
-    })
-    const storageObjectId = yield* getUploadedTextStorageObjectIdEffect(version)
-    const parseRun = yield* startParseRunEffect({
-      actor: input.actor,
-      actionId,
-      authorization: input.authorization,
-      context: input.context,
-      documentVersionId: version.id,
-      organizationId,
-      parserType: parser.parserType,
-    })
-    const parseResult = yield* Effect.gen(function* () {
-      const source = yield* readOrganizationStorageObjectTextEffect(dependencies, {
-        operation: "parseUploadedTextDocumentVersion",
-        organizationId,
-        storageObjectId,
-      })
-
-      return yield* parser.parseEffect({
-        contentText: source.contentText,
-      })
-    }).pipe(
-      Effect.catch((error: DocumentsServiceError) =>
-        failParseRunEffect({
-          actor: input.actor,
-          actionId,
-          authorization: input.authorization,
-          context: input.context,
-          errorMessage: error.message,
-          organizationId,
-          parseRunId: parseRun.id,
-        }).pipe(Effect.flatMap(() => Effect.fail(error)))
-      )
-    )
-
-    return yield* completeParseRunEffect({
-      actor: input.actor,
-      actionId,
-      authorization: input.authorization,
-      chunks: parseResult.chunks,
-      context: input.context,
-      organizationId,
-      parseRunId: parseRun.id,
+  const parseStorageBackedTextDocumentVersionEffect = Effect.fn(
+    "documents.service.parseStorageBackedTextVersion"
+  )(function* (input: ParseStorageBackedTextDocumentVersionInput) {
+    return yield* parseStorageBackedTextDocumentVersionWithActionEffect(input, {
+      actionId: input.actionId ?? "documents.version.storage.text.parse",
+      invalidSourceMessage:
+        "Storage-backed text parsing requires an upload- or connector-backed document version.",
+      operation: "parseStorageBackedTextDocumentVersion",
+      sourceTypes: ["connector", "upload"],
     })
   })
 
@@ -353,23 +306,113 @@ export function createParseRunOperations(
     return yield* repository.listDocumentChunksEffect(normalized)
   })
 
+  function parseStorageBackedTextDocumentVersionWithActionEffect(
+    input: ParseStorageBackedTextDocumentVersionInput | ParseUploadedTextDocumentVersionInput,
+    options: {
+      readonly actionId: NonNullable<StartParseRunInput["actionId"]>
+      readonly invalidSourceMessage: string
+      readonly operation: string
+      readonly sourceTypes: readonly StorageBackedDocumentVersionSourceType[]
+    }
+  ) {
+    return Effect.gen(function* () {
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      yield* requireDocumentAccessEffect({
+        actionId: options.actionId,
+        authorization: input.authorization,
+        organizationId,
+        resourceType: "document_version",
+      })
+
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const documentVersionId = yield* normalizeRequiredTextEffect(
+        "documentVersionId",
+        input.documentVersionId
+      )
+      const version = yield* getDocumentVersionRecordEffect(repository, {
+        documentVersionId,
+        organizationId,
+      })
+      const parser = yield* createUploadedTextDocumentParserEffect({
+        contentType: version.contentType,
+        maxChunkCharacters: input.maxChunkCharacters,
+      })
+      const storageObjectId = yield* getStorageBackedTextStorageObjectIdWithOptionsEffect(version, {
+        invalidSourceMessage: options.invalidSourceMessage,
+        sourceTypes: options.sourceTypes,
+      })
+      const parseRun = yield* startParseRunEffect({
+        actor: input.actor,
+        actionId: options.actionId,
+        authorization: input.authorization,
+        context: input.context,
+        documentVersionId: version.id,
+        organizationId,
+        parserType: parser.parserType,
+      })
+      const parseResult = yield* Effect.gen(function* () {
+        const source = yield* readOrganizationStorageObjectTextEffect(dependencies, {
+          operation: options.operation,
+          organizationId,
+          storageObjectId,
+        })
+
+        return yield* parser.parseEffect({
+          contentText: source.contentText,
+        })
+      }).pipe(
+        Effect.catch((error: DocumentsServiceError) =>
+          failParseRunEffect({
+            actor: input.actor,
+            actionId: options.actionId,
+            authorization: input.authorization,
+            context: input.context,
+            errorMessage: error.message,
+            organizationId,
+            parseRunId: parseRun.id,
+          }).pipe(Effect.flatMap(() => Effect.fail(error)))
+        )
+      )
+
+      return yield* completeParseRunEffect({
+        actor: input.actor,
+        actionId: options.actionId,
+        authorization: input.authorization,
+        chunks: parseResult.chunks,
+        context: input.context,
+        organizationId,
+        parseRunId: parseRun.id,
+      })
+    })
+  }
+
   return {
     completeParseRunEffect,
     failParseRunEffect,
     listDocumentChunksEffect,
+    parseStorageBackedTextDocumentVersionEffect,
     parseUploadedTextDocumentVersionEffect,
     startParseRunEffect,
   }
 }
 
-const getUploadedTextStorageObjectIdEffect = Effect.fn(
-  "documents.service.getUploadedTextStorageObjectId"
-)(function* (version: DocumentVersionRecord) {
-  if (version.sourceType !== "upload") {
+const getStorageBackedTextStorageObjectIdWithOptionsEffect = Effect.fn(
+  "documents.service.getStorageBackedTextStorageObjectIdWithOptions"
+)(function* (
+  version: DocumentVersionRecord,
+  options: {
+    readonly invalidSourceMessage: string
+    readonly sourceTypes: readonly StorageBackedDocumentVersionSourceType[]
+  }
+) {
+  if (!options.sourceTypes.includes(version.sourceType as StorageBackedDocumentVersionSourceType)) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "sourceType",
-        message: "Uploaded text parsing requires an upload-backed document version.",
+        message: options.invalidSourceMessage,
       })
     )
   }
@@ -379,7 +422,7 @@ const getUploadedTextStorageObjectIdEffect = Effect.fn(
       new DocumentsInputError({
         field: "contentType",
         message:
-          "Uploaded text parsing supports text/plain, Markdown, and CSV document versions only.",
+          "Storage-backed text parsing supports text/plain, Markdown, and CSV document versions only.",
       })
     )
   }
@@ -388,7 +431,7 @@ const getUploadedTextStorageObjectIdEffect = Effect.fn(
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "storageObjectId",
-        message: "Uploaded text parsing requires a storage object id.",
+        message: "Storage-backed text parsing requires a storage object id.",
       })
     )
   }

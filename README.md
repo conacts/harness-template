@@ -30,6 +30,9 @@ debug in parallel without sharing mutable application state.
 - `packages/auth`: Better Auth server config, API key policy, and auth helpers.
 - `packages/chat`: durable AI chat transcript ledger, message parts, citations,
   stream lifecycle, and Chat SDK boundary.
+- `packages/connectors`: stage-0 ingestion foundation for external provider
+  connections, sync jobs, external resources, fetched artifacts, and future
+  storage/document materialization.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/examples`: local/development example contracts, resolved-example
@@ -217,6 +220,9 @@ document, version, parse-run, chunk, source-span, or parser behavior. Read
 provider, model profile, prompt execution, recording, or replay behavior. Read
 [docs/harness/storage.md](docs/harness/storage.md) before changing storage
 object metadata, lifecycle, ownership, or Blob-backed storage behavior. Read
+[docs/harness/connectors.md](docs/harness/connectors.md) before changing
+connector connections, provider adapters, sync jobs, cursors, external
+resources, artifact fetches, or connector materialization behavior. Read
 [docs/harness/effect.md](docs/harness/effect.md) before introducing or
 migrating Effect-based internals. Read
 [docs/harness/vercel-marketplace.md](docs/harness/vercel-marketplace.md) before

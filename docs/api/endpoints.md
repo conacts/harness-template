@@ -246,6 +246,136 @@ List chunks for a parsed document version.
 - **Response 403**: valid API key without access to the requested organization.
 - **Response 404**: document version not found inside the API key organization.
 
+## Connectors
+
+Connectors expose provider-backed ingestion primitives scoped to Better Auth
+organizations. The current implementation is the deterministic mock provider,
+so agents can exercise connection, health, sync, resource, and artifact fetch
+flows without browser automation or live provider credentials.
+
+The connector endpoint auth lines below list the action-specific API key
+permissions enforced by the route middleware. The requested `organizationId`
+must still match the API key organization.
+
+### POST /connectors/connections
+
+Create a connector connection with a stable credential reference.
+
+- **Auth**: `x-api-key` with `connector_connection: ["create"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "providerId": "mock", "displayName": "Security Drive", "credentialRef": { "type": "test_fixture", "id": "mock_fixture" } }`
+- **Response 201**: created connector connection.
+- **Response 400**: invalid request body.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 409**: duplicate credential reference for the provider.
+
+### GET /connectors/connections
+
+List connector connections for an organization.
+
+- **Auth**: `x-api-key` with `connector_connection: ["read"]`.
+- **Query**: `organizationId`, optional `providerId`, `status`, `limit`.
+- **Response 200**: `{ "connections": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+
+### GET /connectors/connections/{connectionId}
+
+Return one connector connection by id.
+
+- **Auth**: `x-api-key` with `connector_connection: ["read"]`.
+- **Query**: `organizationId`.
+- **Response 200**: connector connection.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 404**: connector connection not found inside the organization.
+
+### POST /connectors/connections/{connectionId}/health-check
+
+Run the configured provider health check and persist the audited health result.
+
+- **Auth**: `x-api-key` with `connector_connection: ["update"]`.
+- **Body**: `{ "organizationId": "org_123" }`
+- **Response 200**: updated connector connection.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 404**: connector connection not found inside the organization.
+- **Response 409**: connection state does not allow health recording.
+- **Response 502**: provider health operation failed.
+
+### POST /connectors/connections/{connectionId}/sync
+
+Run a provider-backed sync synchronously for the current stage, persist
+resources and cursor state, and return the completed sync job.
+
+- **Auth**: `x-api-key` with `connector_sync_job: ["create"]` and
+  `connector_external_resource: ["create"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "mode": "incremental", "cursorKey": "mock_fixture_cursor" }`
+- **Response 201**: completed connector sync job.
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 404**: connector connection not found inside the organization.
+- **Response 409**: connection state does not allow sync.
+- **Response 502**: provider sync operation failed.
+
+### GET /connectors/resources
+
+List external resources discovered by connector syncs.
+
+- **Auth**: `x-api-key` with `connector_external_resource: ["read"]`.
+- **Query**: `organizationId`, optional `connectionId`, `providerId`,
+  `status`, `limit`.
+- **Response 200**: `{ "resources": [...], "total": 1 }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+
+### POST /connectors/resources/{externalResourceId}/artifact
+
+Fetch a provider artifact for one external resource and persist fetched
+artifact metadata. The mock provider returns fixture text directly in the
+response; storage materialization is deferred.
+
+- **Auth**: `x-api-key` with `connector_external_artifact: ["create"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "kind": "source", "syncJobId": "connsync_123" }`
+- **Response 201**:
+  `{ "artifact": { ... }, "contentText": "...", "contentBase64": null }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 404**: external resource not found inside the organization.
+- **Response 409**: connection or sync job state does not allow fetch.
+- **Response 502**: provider fetch operation failed.
+
+### POST /connectors/resources/{externalResourceId}/materialize
+
+Fetch a provider artifact for one external resource, persist artifact metadata,
+write the fetched bytes to storage, and create a connector-backed document
+version.
+
+- **Auth**: `x-api-key` with `connector_external_artifact: ["create"]`,
+  `storage_object: ["create"]`, and `document_version: ["create"]`.
+- **Body**:
+  `{ "organizationId": "org_123", "documentId": "doc_123", "kind": "source", "syncJobId": "connsync_123" }`
+- **Response 201**:
+  `{ "artifact": { ... }, "storageObject": { ... }, "documentVersion": { ... } }`
+- **Response 401**: missing or invalid API key.
+- **Response 403**: valid API key without access to the requested organization
+  or required action permissions.
+- **Response 404**: external resource or document not found inside the
+  organization.
+- **Response 409**: connection, sync job, or document state does not allow
+  materialization.
+- **Response 502**: provider fetch operation failed.
+
 ## AI
 
 The shared AI route is an internal smoke path over `packages/ai`. It is not a

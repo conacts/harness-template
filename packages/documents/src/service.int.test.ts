@@ -602,6 +602,8 @@ function createDocumentsService(options: CreateDocumentsServiceOptions = {}): Do
       service.createDocumentEffect(addDefaultDocumentAuthorization(input)),
     createDocumentVersionEffect: (input) =>
       service.createDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    createStorageBackedDocumentVersionEffect: (input) =>
+      service.createStorageBackedDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     createUploadDocumentVersionEffect: (input) =>
       service.createUploadDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     failParseRunEffect: (input) =>
@@ -610,6 +612,8 @@ function createDocumentsService(options: CreateDocumentsServiceOptions = {}): Do
       service.listDocumentChunksEffect(addDefaultDocumentAuthorization(input)),
     parseUploadedTextDocumentVersionEffect: (input) =>
       service.parseUploadedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    parseStorageBackedTextDocumentVersionEffect: (input) =>
+      service.parseStorageBackedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     startParseRunEffect: (input) =>
       service.startParseRunEffect(addDefaultDocumentAuthorization(input)),
   }

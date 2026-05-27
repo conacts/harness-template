@@ -41,6 +41,14 @@ pnpm cli documents finalize-uploaded-text-version --api-key org_test_... --docum
 pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm cli documents parse-uploaded-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123
 pnpm cli documents list-chunks --api-key org_test_... --document-version-id docver_123 --organization-id org_123
+pnpm cli connectors connections create --api-key org_test_... --organization-id org_123 --provider-id mock --display-name "Security Drive" --credential-ref-type test_fixture --credential-ref-id mock_fixture
+pnpm cli connectors connections list --api-key org_test_... --organization-id org_123
+pnpm cli connectors connections get --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors connections health-check --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors sync start --api-key org_test_... --organization-id org_123 --connection-id conn_123 --mode incremental
+pnpm cli connectors resources list --api-key org_test_... --organization-id org_123 --connection-id conn_123
+pnpm cli connectors artifacts fetch --api-key org_test_... --organization-id org_123 --external-resource-id connres_123
+pnpm cli connectors artifacts materialize --api-key org_test_... --organization-id org_123 --external-resource-id connres_123 --document-id doc_123
 pnpm cli evidence create-claim --api-key org_test_... --organization-id org_123 --claim-text "Vendor encrypts customer data at rest."
 pnpm cli evidence list-claims --api-key org_test_... --organization-id org_123
 pnpm cli evidence get-claim --api-key org_test_... --organization-id org_123 --evidence-claim-id eclaim_123
@@ -219,6 +227,33 @@ Upload-backed text lifecycle:
 The pasted-text parse command requires the same `--content-text` used to create
 the version because document versions store checksums and metadata, not raw
 source content.
+
+## Connector Smoke Commands
+
+`connectors` exposes the package-backed connector API lifecycle through the same
+API-first CLI boundary. These commands intentionally use the deterministic
+`mock` provider first so agents can prove connection creation, health, cursor
+sync, resource listing, artifact fetches, and storage/document materialization
+without browser automation or live provider credentials. The same commands can
+target `google_drive` once a connection references a valid Better Auth Google
+account; live Drive checks remain opt-in and are not part of default smoke
+coverage.
+
+Core mock-provider lifecycle:
+
+- `connectors connections create`
+- `connectors connections list`
+- `connectors connections get`
+- `connectors connections health-check`
+- `connectors sync start`
+- `connectors resources list`
+- `connectors artifacts fetch`
+- `connectors artifacts materialize`
+
+Fetched mock artifacts return metadata plus fixture text in the API response.
+Materialization writes the fetched artifact to organization storage and creates
+a connector-backed document version. Evidence citation attachment remains a
+separate `@repo/evidence` composition step.
 
 ## Evidence Smoke Commands
 

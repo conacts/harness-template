@@ -203,6 +203,53 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("creates connector-backed versions from organization storage object metadata", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService([
+        createStorageObjectRecord({
+          byteSize: 512,
+          checksumSha256: "connector_checksum",
+          contentType: "text/markdown",
+          id: "obj_connector_1",
+          objectKey: "orgs/org_1/documents/obj_connector_1/policy.md",
+          organizationId: "org_1",
+          originalFilename: "policy.md",
+          ownerId: "org_1",
+          ownerType: "organization",
+          status: "available",
+        }),
+      ])
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "connector",
+        title: "Security Policy",
+      })
+      const version = yield* service.createStorageBackedDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        sourceType: "connector",
+        storageObjectId: "obj_connector_1",
+      })
+
+      assert.strictEqual(version.sourceType, "connector")
+      assert.strictEqual(version.storageObjectId, "obj_connector_1")
+      assert.strictEqual(version.contentType, "text/markdown")
+      assert.strictEqual(version.originalFilename, "policy.md")
+      assert.strictEqual(version.byteSize, 512)
+      assert.strictEqual(version.checksumSha256, "connector_checksum")
+    })
+  )
+
   it.effect("rejects upload-backed versions for storage outside the document organization", () =>
     Effect.gen(function* () {
       const audit = createTestAuditHarness()
@@ -306,6 +353,37 @@ describe("createDocumentsService", () => {
           organizationId: document.organizationId,
           sourceType: "upload",
           storageObjectId: "obj_upload_1",
+        })
+      )
+
+      assert.instanceOf(error, DocumentsInputError)
+      assert.strictEqual(error.field, "sourceType")
+    })
+  )
+
+  it.effect("rejects generic connector source versions", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_1",
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "connector",
+        title: "Security Policy",
+      })
+      const error = yield* Effect.flip(
+        service.createDocumentVersionEffect({
+          contentType: "text/markdown",
+          documentId: document.id,
+          organizationId: document.organizationId,
+          sourceType: "connector",
+          storageObjectId: "obj_connector_1",
         })
       )
 
@@ -461,6 +539,64 @@ describe("createDocumentsService", () => {
       assert.deepStrictEqual(
         csvResult.chunks.map((chunk) => chunk.contentText),
         ["Control: Access reviews; Owner: Security; Status: Quarterly"]
+      )
+    })
+  )
+
+  it.effect("parses connector-backed Markdown versions from storage content", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditHarness()
+      const repository = createMemoryDocumentsRepository()
+      const storage = createStorageValidationService(
+        [
+          createStorageObjectRecord({
+            contentType: "text/markdown",
+            id: "obj_connector_markdown_1",
+            objectKey: "orgs/org_1/documents/obj_connector_markdown_1/policy.md",
+            organizationId: "org_1",
+            originalFilename: "policy.md",
+            ownerId: "org_1",
+            ownerType: "organization",
+            status: "available",
+          }),
+        ],
+        {
+          contentByStorageObjectId: new Map([
+            ["obj_connector_markdown_1", "# Access Reviews\n\nOwners review access **quarterly**."],
+          ]),
+        }
+      )
+      const service = createDocumentsService({
+        createChunkId: createIdSequence(["docchunk_1", "docchunk_2"]),
+        createDocumentId: () => "doc_1",
+        createParseRunId: () => "docparse_1",
+        createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
+        createVersionId: () => "docver_1",
+        audit: audit.service,
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        storage,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "connector",
+        title: "Security Policy",
+      })
+      const version = yield* service.createStorageBackedDocumentVersionEffect({
+        documentId: document.id,
+        organizationId: document.organizationId,
+        sourceType: "connector",
+        storageObjectId: "obj_connector_markdown_1",
+      })
+      const result = yield* service.parseStorageBackedTextDocumentVersionEffect({
+        documentVersionId: version.id,
+        organizationId: document.organizationId,
+      })
+
+      assert.strictEqual(result.parseRun.parserType, "markdown")
+      assert.deepStrictEqual(
+        result.chunks.map((chunk) => chunk.contentText),
+        ["Access Reviews", "Owners review access quarterly."]
       )
     })
   )
@@ -1281,6 +1417,8 @@ function createDocumentsService(options: CreateDocumentsServiceOptions = {}): Do
       service.createDocumentEffect(addDefaultDocumentAuthorization(input)),
     createDocumentVersionEffect: (input) =>
       service.createDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    createStorageBackedDocumentVersionEffect: (input) =>
+      service.createStorageBackedDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     createUploadDocumentVersionEffect: (input) =>
       service.createUploadDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     failParseRunEffect: (input) =>
@@ -1289,6 +1427,8 @@ function createDocumentsService(options: CreateDocumentsServiceOptions = {}): Do
       service.listDocumentChunksEffect(addDefaultDocumentAuthorization(input)),
     parseUploadedTextDocumentVersionEffect: (input) =>
       service.parseUploadedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
+    parseStorageBackedTextDocumentVersionEffect: (input) =>
+      service.parseStorageBackedTextDocumentVersionEffect(addDefaultDocumentAuthorization(input)),
     startParseRunEffect: (input) =>
       service.startParseRunEffect(addDefaultDocumentAuthorization(input)),
   }

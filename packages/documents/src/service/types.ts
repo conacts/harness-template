@@ -48,6 +48,23 @@ export type CreateDocumentVersionInput = {
   readonly storageObjectId?: string | null
 } & DocumentsAuditContext
 
+export type StorageBackedDocumentVersionSourceType = Extract<
+  DocumentSourceType,
+  "connector" | "upload"
+>
+
+export type CreateStorageBackedDocumentVersionInput = {
+  readonly actionId?:
+    | "documents.version.create"
+    | "documents.version.upload.text.create"
+    | "documents.version.upload.text.finalize"
+  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly documentId: string
+  readonly organizationId: string
+  readonly sourceType: StorageBackedDocumentVersionSourceType
+  readonly storageObjectId: string
+} & DocumentsAuditContext
+
 export type CreateUploadDocumentVersionInput = {
   readonly actionId?:
     | "documents.version.upload.text.create"
@@ -74,7 +91,10 @@ export type ListDocumentsInput = {
 }
 
 export type StartParseRunInput = {
-  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly actionId?:
+    | "documents.version.parse"
+    | "documents.version.storage.text.parse"
+    | "documents.version.upload.text.parse"
   readonly authorization?: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly organizationId: string
@@ -89,7 +109,10 @@ export type CompleteParseRunChunkInput = {
 }
 
 export type CompleteParseRunInput = {
-  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly actionId?:
+    | "documents.version.parse"
+    | "documents.version.storage.text.parse"
+    | "documents.version.upload.text.parse"
   readonly authorization?: DocumentsAccessAuthorizationInput
   readonly chunks: readonly CompleteParseRunChunkInput[]
   readonly organizationId: string
@@ -110,8 +133,19 @@ export type ParseUploadedTextDocumentVersionInput = {
   readonly organizationId: string
 } & DocumentsAuditContext
 
+export type ParseStorageBackedTextDocumentVersionInput = {
+  readonly actionId?: "documents.version.storage.text.parse"
+  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly documentVersionId: string
+  readonly maxChunkCharacters?: number
+  readonly organizationId: string
+} & DocumentsAuditContext
+
 export type FailParseRunInput = {
-  readonly actionId?: "documents.version.parse" | "documents.version.upload.text.parse"
+  readonly actionId?:
+    | "documents.version.parse"
+    | "documents.version.storage.text.parse"
+    | "documents.version.upload.text.parse"
   readonly authorization?: DocumentsAccessAuthorizationInput
   readonly errorMessage: string
   readonly organizationId: string
@@ -139,6 +173,9 @@ export type DocumentsService = {
   readonly createDocumentVersionEffect: (
     input: CreateDocumentVersionInput
   ) => DocumentsServiceEffect<DocumentVersionRecord>
+  readonly createStorageBackedDocumentVersionEffect: (
+    input: CreateStorageBackedDocumentVersionInput
+  ) => DocumentsServiceEffect<DocumentVersionRecord>
   readonly createUploadDocumentVersionEffect: (
     input: CreateUploadDocumentVersionInput
   ) => DocumentsServiceEffect<DocumentVersionRecord>
@@ -157,6 +194,9 @@ export type DocumentsService = {
   ) => DocumentsServiceEffect<DocumentRecord[]>
   readonly parseUploadedTextDocumentVersionEffect: (
     input: ParseUploadedTextDocumentVersionInput
+  ) => DocumentsServiceEffect<CompleteParseRunResult>
+  readonly parseStorageBackedTextDocumentVersionEffect: (
+    input: ParseStorageBackedTextDocumentVersionInput
   ) => DocumentsServiceEffect<CompleteParseRunResult>
   readonly startParseRunEffect: (
     input: StartParseRunInput

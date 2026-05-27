@@ -21,6 +21,13 @@ import {
   chatStream,
 } from "./chats.js"
 import {
+  connectorConnection,
+  connectorExternalArtifact,
+  connectorExternalResource,
+  connectorSyncCursor,
+  connectorSyncJob,
+} from "./connectors.js"
+import {
   document,
   documentChunk,
   documentParseRun,
@@ -42,6 +49,7 @@ export const userRelations = relations(user, ({ many }) => ({
   aiGenerationsCreated: many(aiGeneration),
   chatsOwned: many(chat),
   chatParticipants: many(chatParticipant),
+  connectorConnectionsCreated: many(connectorConnection),
   evidenceClaimsCreated: many(evidenceClaim),
   invitationsSent: many(invitation),
   members: many(member),
@@ -87,6 +95,11 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   chatParticipants: many(chatParticipant),
   chatStreams: many(chatStream),
   chats: many(chat),
+  connectorConnections: many(connectorConnection),
+  connectorExternalArtifacts: many(connectorExternalArtifact),
+  connectorExternalResources: many(connectorExternalResource),
+  connectorSyncCursors: many(connectorSyncCursor),
+  connectorSyncJobs: many(connectorSyncJob),
   documentChunks: many(documentChunk),
   documentParseRuns: many(documentParseRun),
   documentSourceSpans: many(documentSourceSpan),
@@ -261,6 +274,81 @@ export const documentSourceSpanRelations = relations(documentSourceSpan, ({ many
     references: [organization.id],
   }),
 }))
+
+export const connectorConnectionRelations = relations(connectorConnection, ({ many, one }) => ({
+  artifacts: many(connectorExternalArtifact),
+  createdByUser: one(user, {
+    fields: [connectorConnection.createdByUserId],
+    references: [user.id],
+  }),
+  cursors: many(connectorSyncCursor),
+  externalResources: many(connectorExternalResource),
+  organization: one(organization, {
+    fields: [connectorConnection.organizationId],
+    references: [organization.id],
+  }),
+  syncJobs: many(connectorSyncJob),
+}))
+
+export const connectorSyncJobRelations = relations(connectorSyncJob, ({ many, one }) => ({
+  artifacts: many(connectorExternalArtifact),
+  connection: one(connectorConnection, {
+    fields: [connectorSyncJob.connectionId],
+    references: [connectorConnection.id],
+  }),
+  organization: one(organization, {
+    fields: [connectorSyncJob.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const connectorSyncCursorRelations = relations(connectorSyncCursor, ({ one }) => ({
+  connection: one(connectorConnection, {
+    fields: [connectorSyncCursor.connectionId],
+    references: [connectorConnection.id],
+  }),
+  organization: one(organization, {
+    fields: [connectorSyncCursor.organizationId],
+    references: [organization.id],
+  }),
+}))
+
+export const connectorExternalResourceRelations = relations(
+  connectorExternalResource,
+  ({ many, one }) => ({
+    artifacts: many(connectorExternalArtifact),
+    connection: one(connectorConnection, {
+      fields: [connectorExternalResource.connectionId],
+      references: [connectorConnection.id],
+    }),
+    organization: one(organization, {
+      fields: [connectorExternalResource.organizationId],
+      references: [organization.id],
+    }),
+  })
+)
+
+export const connectorExternalArtifactRelations = relations(
+  connectorExternalArtifact,
+  ({ one }) => ({
+    connection: one(connectorConnection, {
+      fields: [connectorExternalArtifact.connectionId],
+      references: [connectorConnection.id],
+    }),
+    externalResource: one(connectorExternalResource, {
+      fields: [connectorExternalArtifact.externalResourceId],
+      references: [connectorExternalResource.id],
+    }),
+    organization: one(organization, {
+      fields: [connectorExternalArtifact.organizationId],
+      references: [organization.id],
+    }),
+    syncJob: one(connectorSyncJob, {
+      fields: [connectorExternalArtifact.syncJobId],
+      references: [connectorSyncJob.id],
+    }),
+  })
+)
 
 export const evidenceClaimRelations = relations(evidenceClaim, ({ many, one }) => ({
   aiGeneration: one(aiGeneration, {

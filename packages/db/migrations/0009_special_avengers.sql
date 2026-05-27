@@ -1,0 +1,1 @@
+ALTER TABLE "connector_sync_job" ADD CONSTRAINT "connector_sync_job_connection_organization_fk" FOREIGN KEY ("connection_id","organization_id") REFERENCES "public"."connector_connection"("id","organization_id") ON DELETE cascade ON UPDATE no action;

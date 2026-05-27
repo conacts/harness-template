@@ -77,7 +77,7 @@ const assertStorageObjectAvailableEffect = Effect.fn(
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "storageObjectId",
-        message: "Upload-backed document versions require an available storage object.",
+        message: "Storage-backed document versions require an available storage object.",
       })
     )
   }
@@ -92,7 +92,7 @@ function mapStorageObjectError(input: {
     return new DocumentsInputError({
       field: "storageObjectId",
       message:
-        "Upload-backed document versions require a storage object owned by the document organization.",
+        "Storage-backed document versions require a storage object owned by the document organization.",
     })
   }
 

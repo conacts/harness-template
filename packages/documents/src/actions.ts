@@ -64,6 +64,18 @@ export const documentActionManifest = [
       { action: documentAuditActions.parseCompleted, outcomes: ["success"] },
       { action: documentAuditActions.parseFailed, outcomes: ["failure"] },
     ],
+    id: "documents.version.storage.text.parse",
+    kind: "workflow",
+    owner: "@repo/documents",
+    requiredPermissions: [{ permissions: ["parse"], resource: "document_version" }],
+    surfaces: [{ operationId: "parseStorageBackedTextDocumentVersion", type: "api" }],
+  }),
+  defineAction({
+    auditExpectations: [
+      { action: documentAuditActions.parseStarted, outcomes: ["success"] },
+      { action: documentAuditActions.parseCompleted, outcomes: ["success"] },
+      { action: documentAuditActions.parseFailed, outcomes: ["failure"] },
+    ],
     id: "documents.version.upload.text.parse",
     journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
     kind: "workflow",

@@ -69,6 +69,7 @@
         "apps/api/src/e2e/testing/**/*.ts",
         "apps/api/src/server.ts",
         "packages/auth/src/**/*.test.ts",
+        "packages/connectors/src/providers/google-drive/*.live.test.ts",
         "packages/db/src/client.ts",
         "packages/deployment/src/vercel.ts",
         "packages/feature-flags/src/keys.ts",

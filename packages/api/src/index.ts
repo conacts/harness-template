@@ -9,6 +9,7 @@ export { apiErrorCodeSchema, errorResponseSchema, validationIssueSchema } from "
 export { createAiApiService, createAiRoutes } from "./modules/ai/index.js"
 export { createAgentsApiService, createAgentRoutes } from "./modules/agents/index.js"
 export { createChatsApiService, createChatRoutes } from "./modules/chats/index.js"
+export { createConnectorsApiService, createConnectorsRoutes } from "./modules/connectors/index.js"
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
 export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
@@ -53,6 +54,27 @@ export type {
   RecordChatCitationRequest,
 } from "./modules/chats/index.js"
 export type {
+  CheckConnectorConnectionHealthRequest,
+  ConnectorConnectionListQuery,
+  ConnectorConnectionListResponse,
+  ConnectorConnectionResponse,
+  ConnectorsApiService,
+  ConnectorsApiServiceEffect,
+  ConnectorExternalArtifactResponse,
+  ConnectorExternalResourceListQuery,
+  ConnectorExternalResourceListResponse,
+  ConnectorExternalResourceResponse,
+  ConnectorOrganizationQuery,
+  ConnectorSyncJobResponse,
+  CreateConnectorConnectionRequest,
+  CreateConnectorsApiServiceOptions,
+  FetchConnectorArtifactRequest,
+  FetchConnectorArtifactResponse,
+  MaterializeConnectorArtifactRequest,
+  MaterializeConnectorArtifactResponse,
+  StartConnectorSyncRequest,
+} from "./modules/connectors/index.js"
+export type {
   CronJobResponse,
   CronService,
   OrganizationDigestWorkflowInput,
@@ -67,10 +89,12 @@ export type {
   DocumentChunkResponse,
   DocumentParseRunResponse,
   DocumentResponse,
+  DocumentStorageObjectResponse,
   DocumentsApiService,
   DocumentsApiServiceEffect,
   DocumentSourceSpanResponse,
   DocumentVersionResponse,
+  ParseStorageBackedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
   ParseTextDocumentVersionResponse,
 } from "./modules/documents/index.js"

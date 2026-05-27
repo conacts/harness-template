@@ -6,6 +6,7 @@ import { Command } from "commander"
 
 import { registerApiKeyCommands } from "./program/api-keys.js"
 import { registerChatCommands } from "./program/chats.js"
+import { registerConnectorCommands } from "./program/connectors.js"
 import { registerDocumentCommands } from "./program/documents.js"
 import { registerEvidenceCommands } from "./program/evidence.js"
 import { registerExportCommands } from "./program/exports.js"
@@ -50,6 +51,7 @@ export function createProgram(
   registerSystemCommands(context)
   registerWorkspaceCommands(context)
   registerDocumentCommands(context)
+  registerConnectorCommands(context)
   registerEvidenceCommands(context)
   registerExportCommands(context)
   registerChatCommands(context)

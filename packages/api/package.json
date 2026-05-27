@@ -32,6 +32,7 @@
     "@repo/audit": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/chat": "workspace:*",
+    "@repo/connectors": "workspace:*",
     "@repo/cron": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/documents": "workspace:*",

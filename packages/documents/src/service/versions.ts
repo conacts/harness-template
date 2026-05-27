@@ -6,10 +6,12 @@ import { getDocumentRecordEffect, getDocumentVersionRecordEffect } from "./looku
 import { getAvailableOrganizationStorageObjectEffect } from "./storage.js"
 import { requireDocumentAccessEffect } from "./access.js"
 import type {
+  CreateStorageBackedDocumentVersionInput,
   CreateDocumentVersionInput,
   CreateUploadDocumentVersionInput,
   DocumentsService,
   GetDocumentVersionInput,
+  StorageBackedDocumentVersionSourceType,
 } from "./types.js"
 import { normalizeCreateDocumentVersionInputEffect } from "./validation.js"
 
@@ -17,7 +19,10 @@ export function createDocumentVersionOperations(
   dependencies: DocumentsServiceDependencies
 ): Pick<
   DocumentsService,
-  "createDocumentVersionEffect" | "createUploadDocumentVersionEffect" | "getDocumentVersionEffect"
+  | "createDocumentVersionEffect"
+  | "createStorageBackedDocumentVersionEffect"
+  | "createUploadDocumentVersionEffect"
+  | "getDocumentVersionEffect"
 > {
   const createDocumentVersionEffect = Effect.fn("documents.service.createVersion")(function* (
     input: CreateDocumentVersionInput
@@ -59,56 +64,65 @@ export function createDocumentVersionOperations(
     )
   })
 
-  const createUploadDocumentVersionEffect = Effect.fn("documents.service.createUploadVersion")(
-    function* (input: CreateUploadDocumentVersionInput) {
-      yield* requireDocumentAccessEffect({
-        actionId: input.actionId ?? "documents.version.upload.text.create",
-        authorization: input.authorization,
-        organizationId: input.organizationId,
-        resourceType: "document_version",
-      })
+  const createStorageBackedDocumentVersionEffect = Effect.fn(
+    "documents.service.createStorageBackedVersion"
+  )(function* (input: CreateStorageBackedDocumentVersionInput) {
+    yield* requireDocumentAccessEffect({
+      actionId: input.actionId ?? getDefaultStorageBackedActionId(input.sourceType),
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "document_version",
+    })
 
-      const repository = yield* dependencies.resolveRepositoryEffect()
-      const document = yield* getDocumentRecordEffect(repository, {
-        documentId: input.documentId,
-        organizationId: input.organizationId,
-      })
-      const storageObject = yield* getAvailableOrganizationStorageObjectEffect(dependencies, {
-        operation: "createUploadDocumentVersion",
-        organizationId: input.organizationId,
-        storageObjectId: input.storageObjectId,
-      })
-      const recordInput = yield* normalizeCreateDocumentVersionInputEffect({
-        allowUploadSourceType: true,
-        createVersionId: dependencies.createVersionId,
-        input: {
-          ...input,
-          byteSize: storageObject.byteSize,
-          checksumSha256: storageObject.checksumSha256,
-          contentType: storageObject.contentType,
-          documentId: document.id,
-          organizationId: document.organizationId,
-          originalFilename: storageObject.originalFilename,
-          sourceType: "upload",
-          storageObjectId: storageObject.id,
-        },
-        now: dependencies.now,
-      })
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const document = yield* getDocumentRecordEffect(repository, {
+      documentId: input.documentId,
+      organizationId: input.organizationId,
+    })
+    const storageObject = yield* getAvailableOrganizationStorageObjectEffect(dependencies, {
+      operation: "createStorageBackedDocumentVersion",
+      organizationId: input.organizationId,
+      storageObjectId: input.storageObjectId,
+    })
+    const recordInput = yield* normalizeCreateDocumentVersionInputEffect({
+      allowStorageBackedSourceTypes: [input.sourceType],
+      createVersionId: dependencies.createVersionId,
+      input: {
+        ...input,
+        byteSize: storageObject.byteSize,
+        checksumSha256: storageObject.checksumSha256,
+        contentType: storageObject.contentType,
+        documentId: document.id,
+        organizationId: document.organizationId,
+        originalFilename: storageObject.originalFilename,
+        sourceType: input.sourceType,
+        storageObjectId: storageObject.id,
+      },
+      now: dependencies.now,
+    })
 
-      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-        Effect.gen(function* () {
-          const version = yield* repository.createNextDocumentVersionEffect(recordInput)
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const version = yield* repository.createNextDocumentVersionEffect(recordInput)
 
-          yield* recordDocumentVersionCreatedAuditEffect(auditService, {
-            actor: input.actor,
-            context: input.context,
-            version,
-          })
-
-          return version
+        yield* recordDocumentVersionCreatedAuditEffect(auditService, {
+          actor: input.actor,
+          context: input.context,
+          version,
         })
-      )
-    }
+
+        return version
+      })
+    )
+  })
+
+  const createUploadDocumentVersionEffect = Effect.fn("documents.service.createUploadVersion")(
+    (input: CreateUploadDocumentVersionInput) =>
+      createStorageBackedDocumentVersionEffect({
+        ...input,
+        actionId: input.actionId ?? "documents.version.upload.text.create",
+        sourceType: "upload",
+      })
   )
 
   const getDocumentVersionEffect = Effect.fn("documents.service.getVersion")(function* (
@@ -121,7 +135,18 @@ export function createDocumentVersionOperations(
 
   return {
     createDocumentVersionEffect,
+    createStorageBackedDocumentVersionEffect,
     createUploadDocumentVersionEffect,
     getDocumentVersionEffect,
   }
+}
+
+function getDefaultStorageBackedActionId(
+  sourceType: StorageBackedDocumentVersionSourceType
+): NonNullable<CreateStorageBackedDocumentVersionInput["actionId"]> {
+  if (sourceType === "connector") {
+    return "documents.version.create"
+  }
+
+  return "documents.version.upload.text.create"
 }

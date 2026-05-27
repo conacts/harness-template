@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import type { DocumentSourceType } from "../documents.js"
 import { DocumentsInputError } from "../errors.js"
 import type { DocumentParseSourceSpan } from "../parser.js"
 import type {
@@ -13,6 +14,7 @@ import type {
   CreateDocumentInput,
   CreateDocumentVersionInput,
   ListDocumentChunksInput,
+  StorageBackedDocumentVersionSourceType,
 } from "./types.js"
 
 type RequiredDocumentParseSourceSpan = {
@@ -66,7 +68,7 @@ export const normalizeCreateDocumentInputEffect = Effect.fn(
 export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
   "documents.service.normalizeCreateVersion"
 )(function* (args: {
-  readonly allowUploadSourceType?: boolean
+  readonly allowStorageBackedSourceTypes?: readonly StorageBackedDocumentVersionSourceType[]
   readonly createVersionId: () => string
   readonly input: CreateDocumentVersionInput
   readonly now: () => Date
@@ -94,11 +96,14 @@ export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
     args.input.byteSize ?? 0
   )
 
-  if (args.input.sourceType === "upload" && args.allowUploadSourceType !== true) {
+  if (
+    isStorageBackedDocumentVersionSourceType(args.input.sourceType) &&
+    !args.allowStorageBackedSourceTypes?.includes(args.input.sourceType)
+  ) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "sourceType",
-        message: "Upload-backed document versions must use createUploadDocumentVersionEffect.",
+        message: `${formatDocumentSourceType(args.input.sourceType)} document versions must use a storage-backed document version helper.`,
       })
     )
   }
@@ -117,6 +122,20 @@ export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
     storageObjectId,
   } satisfies CreateNextDocumentVersionRecordInput
 })
+
+function isStorageBackedDocumentVersionSourceType(
+  sourceType: DocumentSourceType
+): sourceType is StorageBackedDocumentVersionSourceType {
+  return sourceType === "connector" || sourceType === "upload"
+}
+
+function formatDocumentSourceType(sourceType: StorageBackedDocumentVersionSourceType): string {
+  if (sourceType === "upload") {
+    return "Upload-backed"
+  }
+
+  return "Connector-backed"
+}
 
 export const normalizeListDocumentChunksInputEffect = Effect.fn(
   "documents.service.normalizeListChunks"

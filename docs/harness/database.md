@@ -139,6 +139,15 @@ allowed tool ids, approval policy, budgets, tool invocations, run steps, and
 artifacts should explain what delegated work was allowed and what happened
 without storing raw provider bodies, secrets, or large customer payloads.
 
+`connector_connection`, `connector_sync_job`, `connector_sync_cursor`,
+`connector_external_resource`, and `connector_external_artifact` are the durable
+external-ingestion ledger. `packages/db` owns the schema and migration, while
+`packages/connectors` owns repositories, services, audit, and transaction
+semantics. Connector records store provider-safe metadata and stable credential
+references only; raw OAuth tokens, API keys, provider secrets, fetched bytes,
+storage object state, document parsing, and evidence citations belong outside
+these tables.
+
 `billing_customer`, `billing_checkout_session`, and `billing_subscription` are
 the durable billing foundation. `packages/db` owns the schema and migration,
 while `packages/payments` owns future repositories and services. Billing records

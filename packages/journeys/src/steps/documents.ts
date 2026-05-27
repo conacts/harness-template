@@ -6,6 +6,7 @@ import type {
   CreateUploadedTextDocumentVersionRequest,
   DocumentChunkListQuery,
   FinalizeUploadedTextDocumentVersionRequest,
+  ParseStorageBackedTextDocumentVersionRequest,
   JourneyApiClient,
   ParseUploadedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
@@ -198,6 +199,23 @@ export async function parseUploadedTextDocumentVersionStep(
   }
 ): Promise<ParsedTextDocumentJourneyStep> {
   const parsed = await api.parseUploadedTextDocumentVersion(
+    {
+      documentVersionId: input.documentVersionId,
+    },
+    input.values
+  )
+
+  return Effect.runPromise(parseTextDocumentVersionEffect(parsed))
+}
+
+export async function parseStorageBackedTextDocumentVersionStep(
+  api: JourneyApiClient,
+  input: {
+    readonly documentVersionId: string
+    readonly values: ParseStorageBackedTextDocumentVersionRequest
+  }
+): Promise<ParsedTextDocumentJourneyStep> {
+  const parsed = await api.parseStorageBackedTextDocumentVersion(
     {
       documentVersionId: input.documentVersionId,
     },

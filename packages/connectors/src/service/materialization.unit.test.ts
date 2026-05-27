@@ -1,0 +1,177 @@
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { createDocumentsService } from "@repo/documents"
+import { createMemoryDocumentsRepository } from "@repo/documents/testing"
+import { Effect } from "effect"
+import { describe, expect, it } from "vitest"
+
+import { ConnectorsMaterializationError } from "../errors.js"
+import {
+  connectorsTestDate,
+  createConnection,
+  createDocumentAuthorization,
+  createMemoryStorageService,
+  createSequenceIdFactory,
+  createTestConnectorsService,
+} from "../testing/index.js"
+
+describe("connectors service materialization", () => {
+  it("materializes fetched artifacts into storage and connector-backed document versions", async () => {
+    const storage = createMemoryStorageService({
+      createId: createSequenceIdFactory("obj_test"),
+    })
+    const documentsRepository = createMemoryDocumentsRepository()
+    const auditService = createAuditService({
+      getRepository: () => createMemoryAuditEventRepository(),
+      now: () => connectorsTestDate,
+    })
+    const documents = createDocumentsService({
+      audit: auditService,
+      createDocumentId: createSequenceIdFactory("doc_test"),
+      createVersionId: createSequenceIdFactory("docver_test"),
+      getRepository: () => documentsRepository,
+      now: () => connectorsTestDate,
+      storage: storage.service,
+    })
+    const { service } = createTestConnectorsService({
+      audit: auditService,
+      documents,
+      storage: storage.service,
+    })
+    const connection = await createConnection(service, { status: "active" })
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+    const document = await Effect.runPromise(
+      documents.createDocumentEffect({
+        authorization: createDocumentAuthorization(connection.organizationId),
+        organizationId: connection.organizationId,
+        sourceType: "connector",
+        title: "Imported policy",
+      })
+    )
+
+    const result = await Effect.runPromise(
+      service.materializeArtifactEffect({
+        documentAuthorization: createDocumentAuthorization(connection.organizationId),
+        documentId: document.id,
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    const rematerialized = await Effect.runPromise(
+      service.materializeArtifactEffect({
+        documentAuthorization: createDocumentAuthorization(connection.organizationId),
+        documentId: document.id,
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+        rematerializationPolicy: "create_new_version",
+      })
+    )
+
+    expect(result.artifact.externalResourceId).toBe(resource.id)
+    expect(result.storageObject).toMatchObject({
+      contentType: resource.mimeType,
+      id: "obj_test_1",
+      originalFilename: resource.displayName,
+      organizationId: connection.organizationId,
+      status: "available",
+    })
+    expect(result.storageObject.checksumSha256).toMatch(/^[a-f0-9]{64}$/)
+    expect(storage.getContentText(result.storageObject.id)).toContain("# Security Policy")
+    expect(result.documentVersion).toMatchObject({
+      documentId: document.id,
+      sourceType: "connector",
+      storageObjectId: result.storageObject.id,
+    })
+    expect(rematerialized.documentVersion).toMatchObject({
+      documentId: document.id,
+      sourceType: "connector",
+      storageObjectId: "obj_test_2",
+    })
+    expect(rematerialized.documentVersion.id).not.toBe(result.documentVersion.id)
+  })
+
+  it("deletes uploaded storage when connector document version creation fails", async () => {
+    const storage = createMemoryStorageService({
+      createId: createSequenceIdFactory("obj_test"),
+    })
+    const documentsRepository = createMemoryDocumentsRepository()
+    const auditService = createAuditService({
+      getRepository: () => createMemoryAuditEventRepository(),
+      now: () => connectorsTestDate,
+    })
+    const documents = createDocumentsService({
+      audit: auditService,
+      createDocumentId: createSequenceIdFactory("doc_test"),
+      createVersionId: createSequenceIdFactory("docver_test"),
+      getRepository: () => documentsRepository,
+      now: () => connectorsTestDate,
+      storage: storage.service,
+    })
+    const { service } = createTestConnectorsService({
+      audit: auditService,
+      documents,
+      storage: storage.service,
+    })
+    const connection = await createConnection(service, { status: "active" })
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.materializeArtifactEffect({
+          documentAuthorization: createDocumentAuthorization(connection.organizationId),
+          documentId: "doc_missing",
+          externalResourceId: resource.id,
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const storageObjects = await Effect.runPromise(
+      storage.service.listStorageObjectsEffect({
+        owner: {
+          organizationId: connection.organizationId,
+          type: "organization",
+        },
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsMaterializationError)
+    expect(error).toMatchObject({
+      operation: "createDocumentVersion",
+    })
+    expect(storageObjects).toHaveLength(1)
+    expect(storageObjects[0]).toMatchObject({
+      id: "obj_test_1",
+      status: "deleted",
+    })
+  })
+})
