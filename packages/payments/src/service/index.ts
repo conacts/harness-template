@@ -7,6 +7,7 @@ export type {
   FindBillingCustomerByOrganizationInput,
   GetBillingStatusInput,
   MarkCheckoutSessionCompletedInput,
+  PaymentsAccessAuthorizationInput,
   PaymentsHealth,
   PaymentsService,
   PaymentsServiceEffect,

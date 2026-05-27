@@ -20,6 +20,7 @@ import {
 } from "../ids.js"
 import { createStripeCheckoutSessionIdempotencyKey } from "../providers/stripe/index.js"
 import { createDefaultPaymentsRepositoryEffect } from "../repository/index.js"
+import { requirePaymentsActionAccessEffect } from "./access.js"
 import type {
   CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
@@ -132,11 +133,17 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const getBillingStatusEffect = Effect.fn("payments.service.getBillingStatus")(function* (
     input: GetBillingStatusInput
   ) {
-    const repository = yield* resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
+    yield* requirePaymentsActionAccessEffect({
+      actionId: "payments.status.get",
+      authorization: input.authorization,
+      organizationId,
+    })
+
+    const repository = yield* resolveRepositoryEffect()
     const provider = input.provider ?? "stripe"
     const customer = yield* repository.findBillingCustomerByOrganizationEffect({
       organizationId,
@@ -164,6 +171,11 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         "organizationId",
         input.organizationId
       )
+      yield* requirePaymentsActionAccessEffect({
+        actionId: "payments.checkout_session.create",
+        authorization: input.authorization,
+        organizationId,
+      })
       const billingCustomerId = yield* normalizeRequiredTextEffect(
         "billingCustomerId",
         input.billingCustomerId

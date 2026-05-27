@@ -59,6 +59,7 @@ export {
   type BillingStatus,
   type GetBillingStatusInput,
   type MarkCheckoutSessionCompletedInput,
+  type PaymentsAccessAuthorizationInput,
   type PaymentsHealth,
   type PaymentsService,
   type PaymentsServiceEffect,

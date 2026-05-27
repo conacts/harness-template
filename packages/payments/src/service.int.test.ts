@@ -15,7 +15,7 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { paymentsAuditActions } from "./audit/index.js"
 import { PaymentsAuditRecordError, PaymentsLinkMismatchError } from "./errors.js"
 import { createDrizzlePaymentsRepository } from "./repository.js"
-import { createPaymentsService } from "./service.js"
+import { createPaymentsService, type PaymentsAccessAuthorizationInput } from "./service.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -99,6 +99,7 @@ describe("payments service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createCheckoutSessionRecordEffect({
+          authorization: createPaymentsAuthorization(organizationRecord.id),
           billingCustomerId: customer.id,
           cancelUrl: "https://example.com/cancel",
           context: {
@@ -133,6 +134,7 @@ describe("payments service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createCheckoutSessionRecordEffect({
+          authorization: createPaymentsAuthorization(organizationB.id),
           billingCustomerId: customer.id,
           cancelUrl: "https://example.com/cancel",
           mode: "subscription",
@@ -355,4 +357,17 @@ function listBillingAuditEvents(resourceId: string, organizationId: string) {
 
 function listOrganizationAuditEvents(organizationId: string) {
   return dbClient.db.select().from(auditEvent).where(eq(auditEvent.organizationId, organizationId))
+}
+
+function createPaymentsAuthorization(organizationId: string): PaymentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: "key_payments_int",
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [{ permissions: ["create"], resource: "billing_checkout_session" }],
+  }
 }
