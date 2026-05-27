@@ -363,6 +363,78 @@ describe("CLI entrypoint", () => {
     expect(process.exitCode).toBe(0)
   })
 
+  it("parses explicit false approval-required for agent tool invocations", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env,
+        fetch: async (input, init) => {
+          const headers = init?.headers as Headers
+
+          expect(input.toString()).toBe(
+            "https://api.example.test/agents/runs/agent_run_123/tool-invocations"
+          )
+          expect(headers.get("x-api-key")).toBe("test-key")
+          expect(init?.method).toBe("POST")
+          expect(JSON.parse(init?.body?.toString() ?? "{}")).toMatchObject({
+            approvalRequired: false,
+            status: "completed",
+            toolId: "documents.parse",
+          })
+
+          return Response.json(
+            {
+              agentRunId: "agent_run_123",
+              approvalRequired: false,
+              createdAt: "2026-05-21T00:00:00.000Z",
+              id: "agent_tool_123",
+              organizationId: "org_123",
+              status: "completed",
+              toolId: "documents.parse",
+              updatedAt: "2026-05-21T00:00:00.000Z",
+              workspaceId: null,
+            },
+            {
+              status: 201,
+            }
+          )
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      [
+        "agents",
+        "record-tool-invocation",
+        "--api-key",
+        "test-key",
+        "--agent-run-id",
+        "agent_run_123",
+        "--tool-id",
+        "documents.parse",
+        "--status",
+        "completed",
+        "--approval-required",
+        "false",
+      ],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "agents record-tool-invocation",
+      data: {
+        approvalRequired: false,
+        id: "agent_tool_123",
+      },
+      ok: true,
+      status: 201,
+    })
+    expect(process.exitCode).toBe(0)
+  })
+
   it("parses workspace update clear-description options", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({

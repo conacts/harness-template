@@ -79,7 +79,7 @@ pnpm cli agents start-run --api-key org_test_... --objective "Draft questionnair
 pnpm cli agents list-runs --api-key org_test_... --status running --workspace-id workspace_123
 pnpm cli agents get-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli agents record-step --api-key org_test_... --agent-run-id agent_run_123 --sequence 1 --kind tool_call --status completed --title "Fetch evidence"
-pnpm cli agents record-tool-invocation --api-key org_test_... --agent-run-id agent_run_123 --tool-id documents.parse --status completed
+pnpm cli agents record-tool-invocation --api-key org_test_... --agent-run-id agent_run_123 --tool-id documents.parse --status completed --approval-required false
 pnpm cli agents request-approval --api-key org_test_... --agent-run-id agent_run_123 --reason "Tool modifies external state."
 pnpm cli agents request-tool-approval --api-key org_test_... --agent-run-id agent_run_123 --tool-call-id call_123 --tool-id documents.parse --reason "Tool modifies external state."
 pnpm cli agents resolve-approval --api-key org_test_... --approval-request-id agent_approval_123 --status approved
@@ -356,4 +356,6 @@ Commands:
 
 Use repeated `--allowed-tool-id` and `--permission` flags when starting a run to
 snapshot tool and permission policy. JSON option flags accept API-shaped values
-and preserve API validation errors in the default JSON failure output.
+and preserve API validation errors in the default JSON failure output. Use
+`--approval-required true` or `--approval-required false` when recording dynamic
+tool invocations that need an explicit approval decision.

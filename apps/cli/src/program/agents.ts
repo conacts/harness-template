@@ -192,7 +192,11 @@ export function registerAgentCommands(context: CommandRegistrationContext): void
     .option("--tool-name <name>", "AI SDK tool name.")
     .option("--tool-call-id <id>", "Provider tool call id.")
     .option("--status <status>", "Tool invocation status.", parseToolInvocationStatus)
-    .option("--approval-required", "Mark the invocation as approval-required.")
+    .option(
+      "--approval-required [value]",
+      "Set whether the invocation requires approval. Pass true or false.",
+      parseOptionalBoolean
+    )
     .option("--started-at <timestamp>", "Invocation start timestamp.")
     .option("--completed-at <timestamp>", "Invocation completion timestamp.")
     .option("--failed-at <timestamp>", "Invocation failure timestamp.")
@@ -547,6 +551,17 @@ function parseResolvedApprovalStatus(value: string): AgentApprovalResolveOptions
 
 function parseJsonValue(value: string): JsonValue {
   return parseJson(value)
+}
+
+function parseOptionalBoolean(value?: string): boolean {
+  if (value === undefined) {
+    return true
+  }
+
+  return (
+    parseEnum(value, ["true", "false"], "Expected approval-required to be true or false.") ===
+    "true"
+  )
 }
 
 function parseJsonObject(value: string): JsonObject {
