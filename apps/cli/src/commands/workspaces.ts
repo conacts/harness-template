@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import { failure, type CliResult } from "../output.js"
-import { type CommandOptions, runApiCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
 
 export type WorkspaceResponse = OperationResponse<"getWorkspace", 200>
 
@@ -61,39 +61,42 @@ export function runWorkspaceDelete(
 const runWorkspaceListEffect = Effect.fn("cli.commands.workspaces.list")(function* (
   options: WorkspaceListOptions = {}
 ) {
-  return yield* runApiCommandEffect<WorkspaceListResponse>(
+  return yield* runApiOperationCommandEffect<WorkspaceListResponse>(
     "workspaces list",
-    buildWorkspacesPath(options),
-    options
+    options,
+    (client) =>
+      client.workspaces.listEffect({
+        organizationId: options.organizationId,
+      })
   )
 })
 
 const runWorkspaceCreateEffect = Effect.fn("cli.commands.workspaces.create")(function* (
   options: WorkspaceCreateOptions
 ) {
-  return yield* runApiCommandEffect<WorkspaceResponse>(
+  return yield* runApiOperationCommandEffect<WorkspaceResponse>(
     "workspaces create",
-    "/workspaces",
     options,
-    {
-      body: {
+    (client) =>
+      client.workspaces.createEffect({
         description: options.description,
         name: options.name,
         organizationId: options.organizationId,
         slug: options.slug,
-      },
-      method: "POST",
-    }
+      })
   )
 })
 
 const runWorkspaceGetEffect = Effect.fn("cli.commands.workspaces.get")(function* (
   options: WorkspaceGetOptions
 ) {
-  return yield* runApiCommandEffect<WorkspaceResponse>(
+  return yield* runApiOperationCommandEffect<WorkspaceResponse>(
     "workspaces get",
-    buildWorkspacePath(options.workspaceId),
-    options
+    options,
+    (client) =>
+      client.workspaces.getEffect({
+        workspaceId: options.workspaceId,
+      })
   )
 })
 
@@ -111,45 +114,29 @@ const runWorkspaceUpdateEffect = Effect.fn("cli.commands.workspaces.update")(fun
     })
   }
 
-  return yield* runApiCommandEffect<WorkspaceResponse>(
+  return yield* runApiOperationCommandEffect<WorkspaceResponse>(
     "workspaces update",
-    buildWorkspacePath(options.workspaceId),
     options,
-    {
-      body: values.body,
-      method: "PATCH",
-    }
+    (client) =>
+      client.workspaces.updateEffect({
+        workspaceId: options.workspaceId,
+        ...values.body,
+      })
   )
 })
 
 const runWorkspaceDeleteEffect = Effect.fn("cli.commands.workspaces.delete")(function* (
   options: WorkspaceDeleteOptions
 ) {
-  return yield* runApiCommandEffect<DeleteWorkspaceResponse>(
+  return yield* runApiOperationCommandEffect<DeleteWorkspaceResponse>(
     "workspaces delete",
-    buildWorkspacePath(options.workspaceId),
     options,
-    {
-      method: "DELETE",
-    }
+    (client) =>
+      client.workspaces.deleteEffect({
+        workspaceId: options.workspaceId,
+      })
   )
 })
-
-function buildWorkspacePath(workspaceId: string): string {
-  return `/workspaces/${encodeURIComponent(workspaceId)}`
-}
-
-function buildWorkspacesPath(options: WorkspaceListOptions): string {
-  const query = new URLSearchParams()
-
-  if (options.organizationId) {
-    query.set("organizationId", options.organizationId)
-  }
-
-  const suffix = query.toString()
-
-  return suffix ? `/workspaces?${suffix}` : "/workspaces"
-}
 
 function buildWorkspaceUpdateBody(options: WorkspaceUpdateOptions):
   | {

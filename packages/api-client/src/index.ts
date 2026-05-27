@@ -1,5 +1,6 @@
 import type { operations } from "./openapi.generated.js"
 
+export * from "./client.js"
 export type { components, operations, paths } from "./openapi.generated.js"
 
 export type JsonContent<T> = T extends {

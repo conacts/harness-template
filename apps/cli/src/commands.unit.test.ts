@@ -246,6 +246,46 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("returns JSON failures for workspace API client configuration errors", async () => {
+    const result = await runWorkspaceList({
+      env: {},
+      fetch: async () => {
+        throw new Error("fetch should not run")
+      },
+    })
+
+    expect(result).toMatchObject({
+      command: "workspaces list",
+      error: {
+        message: expect.stringContaining("Invalid CLI environment."),
+      },
+      ok: false,
+    })
+  })
+
+  it("preserves operation client error messages without API error bodies", async () => {
+    const result = await runWorkspaceList({
+      env,
+      fetch: async () =>
+        new Response("{", {
+          headers: {
+            "content-type": "application/json",
+          },
+          status: 200,
+        }),
+    })
+
+    expect(result).toMatchObject({
+      command: "workspaces list",
+      error: {
+        message: "Invalid JSON response.",
+      },
+      ok: false,
+      status: 200,
+      target: "https://api.example.test/workspaces",
+    })
+  })
+
   it("creates, updates, and deletes workspaces through the running API", async () => {
     const requests: Array<{
       body?: unknown
