@@ -9,6 +9,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 2. `docs/harness/fresh-developer-setup.md` for first-checkout setup.
 3. `docs/harness/vision.md` for the product direction.
 4. `docs/harness/harness-quality.md` for the agent-readiness standard.
+   Read `docs/harness/threat-model.md` before security-sensitive changes or
+   package security reviews.
 5. `docs/harness/artifact-workflow-kernel.md` before adding audit, documents,
    AI, evals, evidence, connector, or export primitives.
 6. `docs/harness/audit.md` before adding audit events or changing audit
