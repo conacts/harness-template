@@ -10,6 +10,10 @@
     "format:check": "oxfmt --check .",
     "openapi:check": "tsx scripts/generate-openapi.ts --check",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
+    "test": "vitest run --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
   "exports": {
@@ -28,6 +32,14 @@
       },
       "types": "./src/runtime.ts",
       "default": "./src/runtime.ts"
+    },
+    "./client": {
+      "production": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      },
+      "types": "./src/client.ts",
+      "default": "./src/client.ts"
     }
   },
   "dependencies": {
@@ -36,8 +48,10 @@
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
     "openapi-typescript": "^7.10.1",
     "tsx": "^4.22.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
   }
 }

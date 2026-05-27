@@ -93,6 +93,20 @@ Generated API documentation is available at `/openapi.json`.
   contract from `openapi-typescript`.
 - `packages/api-client/src/index.ts`: small type helpers for operation
   responses, request bodies, query params, and path params.
+- `packages/api-client/src/client.ts`: explicit first-party operation helpers
+  for stable client slices such as workspaces and documents.
+
+Use `createApiOperationsClient` from `@repo/api-client/client` when a CLI,
+agent, or small local tool repeatedly calls a stable first-party operation. The
+helper should own the HTTP method, path construction, auth header wiring, and
+request/response typing while returning a predictable `{ ok, data | error }`
+result that preserves API error bodies.
+
+Use direct OpenAPI operation types from `@repo/api-client` when adding a new API
+route, writing route tests, or prototyping a single call that does not yet
+justify a named helper. Promote repeated path, method, or body assembly into
+`@repo/api-client/client` before copying it across CLI commands, agents, or
+scripts.
 
 Regenerate the contract after API route/schema changes:
 

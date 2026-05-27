@@ -1,5 +1,10 @@
 import type { ApiPermissionSet } from "@repo/auth"
 import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
+import {
+  createApiOperationsClient,
+  type ApiClientOperationResult,
+  type ApiOperationsClient,
+} from "@repo/api-client/client"
 import { Effect } from "effect"
 
 import { createApiClient, type FetchLike } from "../api-client.js"
@@ -87,6 +92,28 @@ export const runApiCommandEffect = Effect.fn("cli.commands.runApiCommand")(funct
   })
 })
 
+export const runApiOperationCommandEffect = Effect.fn("cli.commands.runApiOperationCommand")(
+  function* <T>(
+    command: string,
+    options: CommandOptions,
+    request: (client: ApiOperationsClient) => Effect.Effect<ApiClientOperationResult<T>>
+  ) {
+    const client = yield* createApiOperationsClientEffect(options)
+    const result = yield* request(client)
+
+    if (!result.ok) {
+      return commandFailure<T>(command, result.error)
+    }
+
+    return success({
+      command,
+      data: result.data,
+      status: result.status,
+      target: result.target,
+    })
+  }
+)
+
 export const runApiProbeEffect = Effect.fn("cli.commands.runApiProbe")(function* <T>(
   path: string,
   options: CommandOptions
@@ -125,6 +152,32 @@ export function commandFailure<T>(command: string, error: unknown): CliFailure<T
     target: readErrorTarget(error),
   })
 }
+
+const createApiOperationsClientEffect = Effect.fn("cli.commands.createApiOperationsClient")(
+  function* (options: CommandOptions) {
+    return yield* Effect.try({
+      try: () => {
+        const env = createCliEnv(options.env)
+        const baseUrl = resolveApiBaseUrl({
+          apiUrl: options.apiUrl,
+          direct: options.direct,
+          env,
+        })
+
+        return createApiOperationsClient({
+          apiKey: options.apiKey,
+          baseUrl,
+          fetch: options.fetch,
+        })
+      },
+      catch: (cause) =>
+        new ApiRequestConfigError({
+          cause,
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    })
+  }
+)
 
 const requestApiEffect = Effect.fn("cli.commands.requestApi")(function* <T>(
   path: string,
