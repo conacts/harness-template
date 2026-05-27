@@ -14,6 +14,7 @@ describe("workspace queue publishers", () => {
     await expect(
       publishWorkspaceCreatedQueueEvent(
         {
+          idempotencyKey: "workspace.created:workspace_123",
           workspaceId: "workspace_123",
         },
         {
@@ -43,7 +44,9 @@ describe("workspace queue publishers", () => {
         },
         version: 1,
       },
-      undefined
+      {
+        idempotencyKey: "workspace.created:workspace_123",
+      }
     )
   })
 
@@ -57,6 +60,7 @@ describe("workspace queue publishers", () => {
 
     await Effect.runPromise(
       queuePublisher.publishWorkspaceCreatedEffect({
+        idempotencyKey: "workspace.created:workspace_123",
         workspaceId: "workspace_123",
       })
     )

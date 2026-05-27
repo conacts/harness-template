@@ -9,6 +9,9 @@ import {
   WorkspaceNotFoundError,
   WorkspaceOrganizationForbiddenError,
   WorkspaceOrganizationRequiredError,
+  WorkspaceOutboxEventNotFoundError,
+  WorkspaceOutboxPayloadError,
+  WorkspaceOutboxRepositoryError,
   WorkspaceQueuePublishError,
   WorkspaceRepositoryError,
   WorkspaceSlugConflictError,
@@ -66,6 +69,39 @@ describe("workspace route errors", () => {
         status: 500,
       },
       tag: "WorkspaceAuditRecordError",
+    },
+    {
+      domainError: new WorkspaceOutboxEventNotFoundError({ outboxEventId: "workspace_outbox_123" }),
+      expected: {
+        code: "WORKSPACE_OUTBOX_EVENT_NOT_FOUND",
+        message: "Workspace outbox event not found.",
+        status: 500,
+      },
+      tag: "WorkspaceOutboxEventNotFoundError",
+    },
+    {
+      domainError: new WorkspaceOutboxPayloadError({
+        cause: new Error("invalid payload"),
+        outboxEventId: "workspace_outbox_123",
+      }),
+      expected: {
+        code: "WORKSPACE_OUTBOX_PAYLOAD_INVALID",
+        message: "Workspace outbox event payload is invalid.",
+        status: 500,
+      },
+      tag: "WorkspaceOutboxPayloadError",
+    },
+    {
+      domainError: new WorkspaceOutboxRepositoryError({
+        cause: new Error("database unavailable"),
+        operation: "createWorkspaceOutboxEvent",
+      }),
+      expected: {
+        code: "WORKSPACE_OUTBOX_REPOSITORY_FAILED",
+        message: "Workspace outbox repository operation failed: createWorkspaceOutboxEvent.",
+        status: 500,
+      },
+      tag: "WorkspaceOutboxRepositoryError",
     },
     {
       domainError: new WorkspaceQueuePublishError({ cause: new Error("queue unavailable") }),

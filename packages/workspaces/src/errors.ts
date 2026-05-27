@@ -125,9 +125,62 @@ export class WorkspaceQueuePublishError extends Schema.TaggedErrorClass<Workspac
   }
 }
 
+export class WorkspaceOutboxEventNotFoundError extends Schema.TaggedErrorClass<WorkspaceOutboxEventNotFoundError>()(
+  "WorkspaceOutboxEventNotFoundError",
+  {
+    message: Schema.String,
+    outboxEventId: Schema.String,
+  }
+) {
+  constructor(args: { readonly outboxEventId: string }) {
+    super({
+      ...args,
+      message: "Workspace outbox event not found.",
+    })
+  }
+}
+
+export class WorkspaceOutboxPayloadError extends Schema.TaggedErrorClass<WorkspaceOutboxPayloadError>()(
+  "WorkspaceOutboxPayloadError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    outboxEventId: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly outboxEventId: string }) {
+    super({
+      ...args,
+      message: "Workspace outbox event payload is invalid.",
+    })
+  }
+}
+
+export class WorkspaceOutboxRepositoryError extends Schema.TaggedErrorClass<WorkspaceOutboxRepositoryError>()(
+  "WorkspaceOutboxRepositoryError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Workspace outbox repository operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export type WorkspaceOutboxError =
+  | WorkspaceOutboxEventNotFoundError
+  | WorkspaceOutboxPayloadError
+  | WorkspaceOutboxRepositoryError
+
 export type WorkspaceServiceError =
   | AccessError
   | WorkspaceAuditRecordError
+  | WorkspaceOutboxError
   | WorkspaceQueuePublishError
   | WorkspaceNotFoundError
   | WorkspaceOrganizationForbiddenError

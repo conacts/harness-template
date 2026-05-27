@@ -10,10 +10,12 @@ export function createDirectWorkspacesLifecycleTransactionRunner(
 ): RunWorkspacesLifecycleTransactionEffect {
   return (run) =>
     Effect.gen(function* () {
+      const outboxRepository = yield* input.resolveOutboxRepositoryEffect()
       const repository = yield* input.resolveRepositoryEffect()
 
       return yield* run({
         auditService: input.auditService,
+        outboxRepository,
         repository,
       })
     })

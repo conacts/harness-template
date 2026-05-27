@@ -8,9 +8,13 @@ import {
   WorkspaceAuditService,
   WorkspaceQueuePublisherService,
   WorkspacesLifecycleTransactionRunnerService,
+  WorkspacesOutboxRepositoryProvider,
   WorkspacesRepositoryProvider,
 } from "./dependencies.js"
-import { createNoopWorkspaceQueuePublisher } from "./queues/index.js"
+import {
+  createInMemoryWorkspaceOutboxRepository,
+  createNoopWorkspaceQueuePublisher,
+} from "./queues/index.js"
 import type { RunWorkspacesLifecycleTransactionEffect } from "./service/transactions/index.js"
 import { createInMemoryWorkspaceRepository } from "./testing/index.js"
 
@@ -21,26 +25,31 @@ describe("workspace dependencies", () => {
         getRepository: () => createMemoryAuditEventRepository(),
       })
       const { repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const queuePublisher = createNoopWorkspaceQueuePublisher()
       const dependenciesLayer = createWorkspacesDependenciesLayer({
         audit,
         queuePublisher,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
       })
 
       const resolved = yield* Effect.gen(function* () {
         const auditService = yield* WorkspaceAuditService
+        const outboxRepositoryProvider = yield* WorkspacesOutboxRepositoryProvider
         const repositoryProvider = yield* WorkspacesRepositoryProvider
         const queuePublisherService = yield* WorkspaceQueuePublisherService
 
         return {
           auditService,
+          outboxRepository: yield* outboxRepositoryProvider.getOutboxRepositoryEffect(),
           queuePublisherService,
           repository: yield* repositoryProvider.getRepositoryEffect(),
         }
       }).pipe(Effect.provide(dependenciesLayer))
 
       assert.strictEqual(resolved.auditService, audit)
+      assert.strictEqual(resolved.outboxRepository, outboxRepository)
       assert.strictEqual(resolved.repository, repository)
       assert.strictEqual(resolved.queuePublisherService, queuePublisher)
     })
@@ -52,13 +61,16 @@ describe("workspace dependencies", () => {
         getRepository: () => createMemoryAuditEventRepository(),
       })
       const { repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect = (run) =>
         run({
           auditService: audit,
+          outboxRepository,
           repository,
         })
       const dependenciesLayer = createWorkspacesDependenciesLayer({
         audit,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
         runLifecycleTransactionEffect,
       })
@@ -68,6 +80,55 @@ describe("workspace dependencies", () => {
       }).pipe(Effect.provide(dependenciesLayer))
 
       assert.strictEqual(resolved, runLifecycleTransactionEffect)
+    })
+  )
+
+  it.effect("shares generated outbox repository with injected lifecycle transaction runners", () =>
+    Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const { repository } = createInMemoryWorkspaceRepository()
+      const runnerOutboxRepository = createInMemoryWorkspaceOutboxRepository()
+      const runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect = (run) =>
+        run({
+          auditService: audit,
+          outboxRepository: runnerOutboxRepository,
+          repository,
+        })
+      const dependenciesLayer = createWorkspacesDependenciesLayer({
+        audit,
+        getRepository: () => repository,
+        runLifecycleTransactionEffect,
+      })
+
+      const result = yield* Effect.gen(function* () {
+        const outboxRepositoryProvider = yield* WorkspacesOutboxRepositoryProvider
+        const runner = yield* WorkspacesLifecycleTransactionRunnerService
+        const created = yield* runner(({ outboxRepository }) =>
+          outboxRepository.createWorkspaceOutboxEventEffect({
+            eventName: "workspace.created",
+            id: "workspace_outbox_1",
+            idempotencyKey: "workspace.created:workspace_1",
+            organizationId: "org_123",
+            payloadJson: {
+              workspaceId: "workspace_1",
+            },
+            workspaceId: "workspace_1",
+          })
+        )
+        const dispatchOutboxRepository = yield* outboxRepositoryProvider.getOutboxRepositoryEffect()
+        const found = yield* dispatchOutboxRepository.findWorkspaceOutboxEventByIdEffect({
+          outboxEventId: created.id,
+        })
+
+        return {
+          found,
+        }
+      }).pipe(Effect.provide(dependenciesLayer))
+
+      assert.strictEqual(result.found?.id, "workspace_outbox_1")
+      assert.deepStrictEqual(runnerOutboxRepository.records(), [])
     })
   )
 

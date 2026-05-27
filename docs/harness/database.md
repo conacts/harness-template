@@ -83,6 +83,11 @@ Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.
 
+`workspace_outbox_event` stores the first package-owned durable fan-out slice
+for workspace creation. `packages/db` owns the table and migration, while
+`packages/workspaces` owns enqueueing, dispatch, retry state, and queue
+idempotency behavior for `workspace.created`.
+
 Use `@repo/db/postgres-errors` when repository code needs to classify expected
 Postgres SQLSTATE failures. Domain repositories should translate expected
 constraint failures, such as unique conflicts, into typed domain errors instead

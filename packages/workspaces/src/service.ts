@@ -17,10 +17,16 @@ import {
 import {
   createWorkspacesDependenciesLayer,
   WorkspacesLifecycleTransactionRunnerService,
+  WorkspacesOutboxRepositoryProvider,
   WorkspaceQueuePublisherService,
   WorkspacesRepositoryProvider,
   type CreateWorkspacesDependenciesLayerOptions,
 } from "./dependencies.js"
+import {
+  createWorkspaceCreatedOutboxIdempotencyKey,
+  createWorkspaceOutboxEventId,
+  dispatchWorkspaceOutboxEventEffect,
+} from "./queues/index.js"
 import type {
   CreateWorkspaceRecordInput,
   WorkspaceRecord,
@@ -116,29 +122,49 @@ const createWorkspaceEffect = Effect.fn("workspaces.service.create")(function* (
   })
 
   const queuePublisher = yield* WorkspaceQueuePublisherService
+  const outboxRepositoryProvider = yield* WorkspacesOutboxRepositoryProvider
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
   const workspaceId = createWorkspaceId()
-  const record = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
-    Effect.gen(function* () {
-      const workspace = yield* repository.createWorkspaceEffect({
-        description: input.description ?? null,
-        id: workspaceId,
-        name: input.name,
-        organizationId: input.organizationId,
-        slug: input.slug,
-      } satisfies CreateWorkspaceRecordInput)
+  const { outboxEventId, record } = yield* runLifecycleTransactionEffect(
+    ({ auditService, outboxRepository, repository }) =>
+      Effect.gen(function* () {
+        const workspace = yield* repository.createWorkspaceEffect({
+          description: input.description ?? null,
+          id: workspaceId,
+          name: input.name,
+          organizationId: input.organizationId,
+          slug: input.slug,
+        } satisfies CreateWorkspaceRecordInput)
 
-      yield* recordWorkspaceCreatedAuditEffect(auditService, {
-        actor,
-        workspace,
+        yield* recordWorkspaceCreatedAuditEffect(auditService, {
+          actor,
+          workspace,
+        })
+
+        const outboxEvent = yield* outboxRepository.createWorkspaceOutboxEventEffect({
+          eventName: "workspace.created",
+          id: createWorkspaceOutboxEventId(),
+          idempotencyKey: createWorkspaceCreatedOutboxIdempotencyKey(workspace.id),
+          organizationId: workspace.organizationId,
+          payloadJson: {
+            workspaceId: workspace.id,
+          },
+          workspaceId: workspace.id,
+        })
+
+        return {
+          outboxEventId: outboxEvent.id,
+          record: workspace,
+        }
       })
-
-      return workspace
-    })
   )
 
-  yield* queuePublisher.publishWorkspaceCreatedEffect({
-    workspaceId: record.id,
+  const outboxRepository = yield* outboxRepositoryProvider.getOutboxRepositoryEffect()
+
+  yield* dispatchWorkspaceOutboxEventEffect({
+    outboxEventId,
+    queuePublisher,
+    repository: outboxRepository,
   })
 
   return record

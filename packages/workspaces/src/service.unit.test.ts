@@ -5,7 +5,10 @@ import { Effect } from "effect"
 import { vi } from "vitest"
 
 import { WorkspaceQueuePublishError, type WorkspaceServiceError } from "./errors.js"
-import type { WorkspaceQueuePublisher } from "./queues/index.js"
+import {
+  createInMemoryWorkspaceOutboxRepository,
+  type WorkspaceQueuePublisher,
+} from "./queues/index.js"
 import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
 import {
   buildWorkspaceActorContext,
@@ -57,6 +60,7 @@ describe("workspaces service", () => {
       })
       expect(workspace.updatedAt).toEqual(now)
       expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+        idempotencyKey: `workspace.created:${workspace.id}`,
         workspaceId: workspace.id,
       })
       const auditEvents = yield* audit.getResourceTimelineEffect({
@@ -160,10 +164,11 @@ describe("workspaces service", () => {
     })
   )
 
-  it.effect("fails loudly when workspace.created publishing fails after persistence", () =>
+  it.effect("leaves workspace.created retryable when publishing fails after persistence", () =>
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService()
       const { calls, repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
         audit,
         queuePublisher: createWorkspaceQueuePublisherStub({
@@ -173,24 +178,31 @@ describe("workspaces service", () => {
             Effect.fail(new WorkspaceQueuePublishError({ cause: new Error("queue unavailable") }))
           ),
         }),
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
       })
 
-      yield* expectWorkspaceError(
-        service.createWorkspaceEffect(organizationActor, {
-          name: "Control Plane",
-          organizationId: "org_123",
-          slug: "control-plane",
-        }),
-        "WorkspaceQueuePublishError"
-      )
+      const workspace = yield* service.createWorkspaceEffect(organizationActor, {
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      })
+      const outboxEvent = outboxRepository.records()[0]
+
       expect(calls.createWorkspace).toHaveLength(1)
+      expect(outboxEvent).toMatchObject({
+        attemptCount: 1,
+        idempotencyKey: `workspace.created:${workspace.id}`,
+        lastErrorMessage: "Workspace queue event publishing failed.",
+        status: "retryable",
+      })
     })
   )
 
   it.effect("fails loudly when workspace.created audit recording fails after persistence", () =>
     Effect.gen(function* () {
       const { calls, repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
         audit: createAuditServiceStub({
@@ -204,6 +216,7 @@ describe("workspaces service", () => {
           ),
         }),
         queuePublisher,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
       })
 
@@ -216,6 +229,7 @@ describe("workspaces service", () => {
         "WorkspaceAuditRecordError"
       )
       expect(calls.createWorkspace).toHaveLength(1)
+      expect(outboxRepository.records()).toEqual([])
       expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
     })
   )

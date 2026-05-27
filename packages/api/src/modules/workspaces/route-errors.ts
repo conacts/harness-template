@@ -18,6 +18,12 @@ export function toWorkspaceApiError(error: WorkspaceServiceError): ApiError {
       return new ApiError(500, "WORKSPACE_ACCESS_READER_FAILED", error.message)
     case "WorkspaceAuditRecordError":
       return new ApiError(500, "WORKSPACE_AUDIT_RECORD_FAILED", error.message)
+    case "WorkspaceOutboxEventNotFoundError":
+      return new ApiError(500, "WORKSPACE_OUTBOX_EVENT_NOT_FOUND", error.message)
+    case "WorkspaceOutboxPayloadError":
+      return new ApiError(500, "WORKSPACE_OUTBOX_PAYLOAD_INVALID", error.message)
+    case "WorkspaceOutboxRepositoryError":
+      return new ApiError(500, "WORKSPACE_OUTBOX_REPOSITORY_FAILED", error.message)
     case "WorkspaceQueuePublishError":
       return new ApiError(500, "WORKSPACE_QUEUE_PUBLISH_FAILED", error.message)
     case "WorkspaceNotFoundError":
