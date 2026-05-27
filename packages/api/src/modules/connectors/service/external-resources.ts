@@ -7,7 +7,7 @@ import type {
   ConnectorExternalResourceListResponse,
 } from "../schemas.js"
 
-import { assertOrganizationAccessEffect } from "./context.js"
+import { assertOrganizationAccessEffect, createConnectorAccessAuthorization } from "./context.js"
 import { serializeConnectorExternalResource } from "./serializers.js"
 
 export const listExternalResourcesEffect = Effect.fn(
@@ -20,6 +20,7 @@ export const listExternalResourcesEffect = Effect.fn(
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
 
   const resources = yield* connectors.listExternalResourcesEffect({
+    authorization: createConnectorAccessAuthorization(actor),
     connectionId: query.connectionId,
     limit: query.limit,
     organizationId: query.organizationId,

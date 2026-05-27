@@ -19,6 +19,7 @@ import { Effect } from "effect"
 import { ConnectorsProviderError } from "../errors.js"
 import type { ConnectorProviderDefinition } from "../providers/index.js"
 import { createConnectorsService, type CreateConnectorsServiceOptions } from "../service/index.js"
+import type { ConnectorAccessAuthorizationInput } from "../service/types.js"
 import { createMemoryConnectorsRepository } from "./repository.js"
 import { connectorsTestDate } from "./types.js"
 import type { CreateMemoryConnectorsRepositoryOptions } from "./repository.js"
@@ -122,14 +123,17 @@ export async function createConnection(
   service: ReturnType<typeof createConnectorsService>,
   overrides: Partial<Parameters<typeof service.createConnectionEffect>[0]> = {}
 ) {
+  const organizationId = overrides.organizationId ?? "org_connectors"
+
   return Effect.runPromise(
     service.createConnectionEffect({
+      authorization: createConnectorAuthorization(organizationId),
       credentialRef: {
         id: "fixture_account_123",
         type: "test_fixture",
       },
       displayName: "Security Drive",
-      organizationId: "org_connectors",
+      organizationId,
       providerId: "mock",
       ...overrides,
     })
@@ -157,6 +161,29 @@ export function createDocumentAuthorization(
       { permissions: ["create"], resource: "document" },
       { permissions: ["create", "parse"], resource: "document_version" },
     ],
+  }
+}
+
+export function createConnectorAuthorization(
+  organizationId: string,
+  permissionGrants: ConnectorAccessAuthorizationInput["permissionGrants"] = [
+    { permissions: ["create", "read", "update"], resource: "connector_connection" },
+    { permissions: ["create"], resource: "connector_external_artifact" },
+    { permissions: ["create", "read"], resource: "connector_external_resource" },
+    { permissions: ["create"], resource: "connector_sync_job" },
+    { permissions: ["create"], resource: "document_version" },
+    { permissions: ["create"], resource: "storage_object" },
+  ]
+): ConnectorAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: "key_connectors_test",
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants,
   }
 }
 

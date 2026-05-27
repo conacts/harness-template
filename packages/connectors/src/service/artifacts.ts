@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { recordConnectorArtifactFetchedAuditEffect } from "../audit/index.js"
 import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
 import type { ConnectorExternalResourceRecord, ConnectorsRepository } from "../repository/index.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
@@ -61,6 +62,13 @@ export function createConnectorArtifactOperations(
           : yield* normalizeExternalResourceStatusEffect(input.status)
       const limit = yield* normalizeLimitEffect(input.limit)
 
+      yield* requireConnectorActionAccessEffect({
+        actionId: "connectors.resources.list",
+        authorization: input.authorization,
+        organizationId,
+        resourceType: "connector_external_resource",
+      })
+
       return yield* repository.listConnectorExternalResourcesEffect({
         connectionId: connectionId ?? undefined,
         limit,
@@ -112,6 +120,12 @@ export function createConnectorArtifactOperations(
       const kind = yield* normalizeExternalArtifactKindEffect(input.kind)
       const byteSize = yield* normalizeRequiredByteSizeEffect("byteSize", input.byteSize)
       const metadataJson = yield* normalizeMetadataJsonEffect("metadata", input.metadata)
+      yield* requireConnectorActionAccessEffect({
+        actionId: "connectors.artifact.fetch",
+        authorization: input.authorization,
+        organizationId,
+        resourceType: "connector_external_artifact",
+      })
 
       return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {

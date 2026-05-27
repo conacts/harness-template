@@ -12,6 +12,7 @@ import type {
 import {
   assertOrganizationAccessEffect,
   createAuditActor,
+  createConnectorAccessAuthorization,
   createDocumentAccessAuthorization,
 } from "./context.js"
 import {
@@ -32,6 +33,7 @@ export const fetchArtifactEffect = Effect.fn("api.connectors.service.fetchArtifa
 
   const result = yield* connectors.fetchArtifactEffect({
     actor: createAuditActor(actor),
+    authorization: createConnectorAccessAuthorization(actor),
     externalResourceId: input.externalResourceId,
     kind: input.values.kind,
     organizationId: input.values.organizationId,
@@ -58,6 +60,7 @@ export const materializeArtifactEffect = Effect.fn("api.connectors.service.mater
 
     const result = yield* connectors.materializeArtifactEffect({
       actor: createAuditActor(actor),
+      authorization: createConnectorAccessAuthorization(actor),
       documentAuthorization: createDocumentAccessAuthorization(actor),
       documentId: input.values.documentId,
       externalResourceId: input.externalResourceId,

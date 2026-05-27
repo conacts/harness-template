@@ -5,6 +5,7 @@ import { connectorAuditActions } from "../audit/index.js"
 import { ConnectorsProviderError, ConnectorsStateError } from "../errors.js"
 import {
   createConnection,
+  createConnectorAuthorization,
   createOversizedArtifactProvider,
   createTestConnectorsService,
 } from "../testing/index.js"
@@ -15,6 +16,7 @@ describe("connectors service artifacts", () => {
     const connection = await createConnection(service, { status: "active" })
     const resourceSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -37,6 +39,7 @@ describe("connectors service artifacts", () => {
     )
     const artifactSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "incremental",
         organizationId: connection.organizationId,
@@ -44,6 +47,7 @@ describe("connectors service artifacts", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -53,6 +57,7 @@ describe("connectors service artifacts", () => {
     }
     const artifact = await Effect.runPromise(
       service.recordFetchedArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         byteSize: 128,
         checksumSha256: "sha256_evidence",
         contentType: "text/plain",
@@ -90,6 +95,7 @@ describe("connectors service artifacts", () => {
     const connection = await createConnection(service, { status: "active" })
     const syncJob = await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -97,6 +103,7 @@ describe("connectors service artifacts", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -107,6 +114,7 @@ describe("connectors service artifacts", () => {
 
     const result = await Effect.runPromise(
       service.fetchArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         externalResourceId: resource.id,
         organizationId: connection.organizationId,
       })
@@ -129,6 +137,7 @@ describe("connectors service artifacts", () => {
     const connection = await createConnection(service, { status: "active" })
     const syncJob = await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -136,6 +145,7 @@ describe("connectors service artifacts", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -147,6 +157,7 @@ describe("connectors service artifacts", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.fetchArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           externalResourceId: resource.id,
           organizationId: connection.organizationId,
           syncJobId: syncJob.id,
@@ -178,6 +189,7 @@ describe("connectors service artifacts", () => {
     const connection = await createConnection(service, { status: "active" })
     const syncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -199,6 +211,7 @@ describe("connectors service artifacts", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -210,6 +223,7 @@ describe("connectors service artifacts", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.fetchArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           externalResourceId: resource.id,
           organizationId: connection.organizationId,
         })

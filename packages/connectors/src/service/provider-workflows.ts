@@ -12,6 +12,7 @@ import type {
   ConnectorProviderSyncResult,
 } from "../providers/index.js"
 import type { ConnectorSyncCursorRecord } from "../repository/index.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   CheckConnectorConnectionHealthInput,
@@ -52,6 +53,13 @@ export function createConnectorProviderWorkflowOperations(
 > {
   const checkConnectionHealthEffect = Effect.fn("connectors.service.checkConnectionHealth")(
     function* (input: CheckConnectorConnectionHealthInput) {
+      yield* requireConnectorActionAccessEffect({
+        actionId: "connectors.connection.health_check",
+        authorization: input.authorization,
+        organizationId: input.organizationId,
+        resourceType: "connector_connection",
+      })
+
       const repository = yield* dependencies.resolveRepositoryEffect()
       const connection = yield* getConnectionRecordEffect(repository, input)
       const provider = yield* dependencies.resolveProviderEffect(connection.providerId)
@@ -69,6 +77,7 @@ export function createConnectorProviderWorkflowOperations(
 
       return yield* operations.recordConnectionHealthCheckEffect({
         actor: input.actor,
+        authorization: input.authorization,
         connectionId: connection.id,
         context: input.context,
         healthMessage: health.healthMessage,
@@ -81,6 +90,13 @@ export function createConnectorProviderWorkflowOperations(
   const syncConnectionEffect = Effect.fn("connectors.service.syncConnection")(function* (
     input: SyncConnectorConnectionInput
   ) {
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.sync.start",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_sync_job",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const connection = yield* getConnectionRecordEffect(repository, input)
     yield* requireConnectionSyncableEffect(connection)
@@ -93,6 +109,7 @@ export function createConnectorProviderWorkflowOperations(
       null
     const syncJob = yield* operations.startSyncJobEffect({
       actor: input.actor,
+      authorization: input.authorization,
       connectionId: connection.id,
       context: input.context,
       cursorKey,
@@ -167,6 +184,13 @@ export function createConnectorProviderWorkflowOperations(
     )
     const syncJobId = yield* normalizeOptionalTextEffect("syncJobId", input.syncJobId)
     const kind = yield* normalizeExternalArtifactKindEffect(input.kind ?? "source")
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.artifact.fetch",
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "connector_external_artifact",
+    })
+
     const externalResource = yield* getExternalResourceRecordEffect(repository, {
       externalResourceId,
       organizationId,
@@ -284,6 +308,7 @@ function recordUnhealthyProviderResultEffect(
 ) {
   return operations.recordConnectionHealthCheckEffect({
     actor: input.actor,
+    authorization: input.authorization,
     connectionId: input.connectionId,
     context: input.context,
     healthMessage: error.message,
@@ -305,6 +330,7 @@ function recordFailedFetchedArtifactEffect(
 ) {
   return operations.recordFetchedArtifactEffect({
     actor: input.actor,
+    authorization: input.authorization,
     byteSize: 0,
     contentType: defaults.contentType,
     context: input.context,
@@ -381,6 +407,7 @@ function toRecordFetchedArtifactInput(
 ): RecordFetchedConnectorArtifactInput {
   return {
     actor: input.actor,
+    authorization: input.authorization,
     byteSize: fetched.byteSize,
     checksumSha256: fetched.checksumSha256,
     contentType: fetched.contentType,

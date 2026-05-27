@@ -1,3 +1,4 @@
+import type { AccessError } from "@repo/access"
 import { Schema } from "effect"
 
 export class ConnectorsAuditRecordError extends Schema.TaggedErrorClass<ConnectorsAuditRecordError>()(
@@ -138,6 +139,7 @@ export class ConnectorsStateError extends Schema.TaggedErrorClass<ConnectorsStat
 }
 
 export type ConnectorsServiceError =
+  | AccessError
   | ConnectorsAuditRecordError
   | ConnectorsConflictError
   | ConnectorsInputError

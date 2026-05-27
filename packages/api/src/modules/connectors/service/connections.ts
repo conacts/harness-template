@@ -14,6 +14,7 @@ import {
   assertApiCredentialRefSupportedEffect,
   assertOrganizationAccessEffect,
   createAuditActor,
+  createConnectorAccessAuthorization,
 } from "./context.js"
 import { serializeConnectorConnection } from "./serializers.js"
 
@@ -28,6 +29,7 @@ export const createConnectionEffect = Effect.fn("api.connectors.service.createCo
 
     const connection = yield* connectors.createConnectionEffect({
       actor: createAuditActor(actor),
+      authorization: createConnectorAccessAuthorization(actor),
       credentialRef: input.credentialRef,
       displayName: input.displayName,
       externalAccountId: input.externalAccountId,
@@ -48,6 +50,7 @@ export const listConnectionsEffect = Effect.fn("api.connectors.service.listConne
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
 
   const connections = yield* connectors.listConnectionsEffect({
+    authorization: createConnectorAccessAuthorization(actor),
     limit: query.limit,
     organizationId: query.organizationId,
     providerId: query.providerId,
@@ -71,6 +74,7 @@ export const getConnectionEffect = Effect.fn("api.connectors.service.getConnecti
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const connection = yield* connectors.getConnectionEffect({
+    authorization: createConnectorAccessAuthorization(actor),
     connectionId: input.connectionId,
     organizationId: input.query.organizationId,
   })
@@ -91,6 +95,7 @@ export const checkConnectionHealthEffect = Effect.fn("api.connectors.service.che
 
     const connection = yield* connectors.checkConnectionHealthEffect({
       actor: createAuditActor(actor),
+      authorization: createConnectorAccessAuthorization(actor),
       connectionId: input.connectionId,
       organizationId: input.values.organizationId,
     })

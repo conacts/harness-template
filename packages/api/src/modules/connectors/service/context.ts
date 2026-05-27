@@ -1,6 +1,6 @@
 import type { AuditActor } from "@repo/audit"
 import type { ApiActorContext } from "@repo/auth"
-import { ConnectorsInputError } from "@repo/connectors"
+import { ConnectorsInputError, type ConnectorAccessAuthorizationInput } from "@repo/connectors"
 import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
 import { Effect } from "effect"
 
@@ -44,6 +44,18 @@ export function createAuditActor(actor: ApiActorContext): AuditActor {
 export function createDocumentAccessAuthorization(
   actor: ApiActorContext
 ): DocumentsAccessAuthorizationInput {
+  return createApiKeyActionAuthorization(actor)
+}
+
+export function createConnectorAccessAuthorization(
+  actor: ApiActorContext
+): ConnectorAccessAuthorizationInput {
+  return createApiKeyActionAuthorization(actor)
+}
+
+function createApiKeyActionAuthorization(
+  actor: ApiActorContext
+): DocumentsAccessAuthorizationInput & ConnectorAccessAuthorizationInput {
   return {
     actor: {
       apiKeyId: actor.apiKeyId,

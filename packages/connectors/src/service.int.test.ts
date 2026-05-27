@@ -15,6 +15,7 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { connectorAuditActions } from "./audit/index.js"
 import { ConnectorsAuditRecordError } from "./errors.js"
 import { createConnectorsService } from "./service/index.js"
+import { createConnectorAuthorization } from "./testing/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -43,6 +44,7 @@ describe("connectors service transaction integration", () => {
     const service = createDeterministicConnectorsService("connection_commit")
     const connection = await Effect.runPromise(
       service.createConnectionEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
         context: {
           requestId: "request_connector_connection_commit",
         },
@@ -80,6 +82,7 @@ describe("connectors service transaction integration", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createConnectionEffect({
+          authorization: createConnectorAuthorization(organizationRecord.id),
           context: {
             requestId: " ",
           },
@@ -111,6 +114,7 @@ describe("connectors service transaction integration", () => {
     const service = createDeterministicConnectorsService("sync_rollback")
     const connection = await Effect.runPromise(
       service.createConnectionEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
         credentialRef: {
           id: "fixture_account_sync_rollback",
           type: "test_fixture",
@@ -123,6 +127,7 @@ describe("connectors service transaction integration", () => {
     )
     const syncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
         connectionId: connection.id,
         mode: "incremental",
         organizationId: organizationRecord.id,

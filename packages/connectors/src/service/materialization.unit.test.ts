@@ -9,6 +9,7 @@ import { ConnectorsMaterializationError } from "../errors.js"
 import {
   connectorsTestDate,
   createConnection,
+  createConnectorAuthorization,
   createDocumentAuthorization,
   createMemoryStorageService,
   createSequenceIdFactory,
@@ -41,6 +42,7 @@ describe("connectors service materialization", () => {
     const connection = await createConnection(service, { status: "active" })
     await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -48,6 +50,7 @@ describe("connectors service materialization", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -66,6 +69,7 @@ describe("connectors service materialization", () => {
 
     const result = await Effect.runPromise(
       service.materializeArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         documentAuthorization: createDocumentAuthorization(connection.organizationId),
         documentId: document.id,
         externalResourceId: resource.id,
@@ -74,6 +78,7 @@ describe("connectors service materialization", () => {
     )
     const rematerialized = await Effect.runPromise(
       service.materializeArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         documentAuthorization: createDocumentAuthorization(connection.organizationId),
         documentId: document.id,
         externalResourceId: resource.id,
@@ -130,6 +135,7 @@ describe("connectors service materialization", () => {
     const connection = await createConnection(service, { status: "active" })
     await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -137,6 +143,7 @@ describe("connectors service materialization", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -148,6 +155,7 @@ describe("connectors service materialization", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.materializeArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           documentAuthorization: createDocumentAuthorization(connection.organizationId),
           documentId: "doc_missing",
           externalResourceId: resource.id,

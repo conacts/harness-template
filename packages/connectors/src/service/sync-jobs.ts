@@ -8,6 +8,7 @@ import {
 import { ConnectorsNotFoundError } from "../errors.js"
 import type { ConnectorJsonObject, ConnectorProviderId, ConnectorSyncMode } from "../connectors.js"
 import type { ConnectorsRepository } from "../repository/index.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   CompleteConnectorSyncJobInput,
@@ -52,6 +53,12 @@ export function createConnectorSyncJobOperations(
     const cursorKey = yield* normalizeOptionalTextEffect("cursorKey", input.cursorKey)
     const metadataJson = yield* normalizeMetadataJsonEffect("metadata", input.metadata)
     const startedAt = dependencies.now()
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.sync.start",
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "connector_sync_job",
+    })
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {

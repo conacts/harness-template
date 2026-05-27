@@ -1,4 +1,5 @@
 import type { AuditActor, AuditContext, AuditService } from "@repo/audit"
+import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type {
   DocumentVersionRecord,
   DocumentsAccessAuthorizationInput,
@@ -44,7 +45,14 @@ export type ConnectorAuditInput = {
   readonly context?: AuditContext
 }
 
+export type ConnectorAccessAuthorizationInput = {
+  readonly actor: AccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
+}
+
 export type CreateConnectorConnectionInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly createdByUserId?: string | null
   readonly credentialRef: ConnectorCredentialRefInput
   readonly displayName: string
@@ -56,11 +64,13 @@ export type CreateConnectorConnectionInput = ConnectorAuditInput & {
 }
 
 export type GetConnectorConnectionInput = {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId: string
   readonly organizationId: string
 }
 
 export type ListConnectorConnectionsInput = {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly limit?: number
   readonly organizationId: string
   readonly providerId?: ConnectorProviderId
@@ -68,6 +78,7 @@ export type ListConnectorConnectionsInput = {
 }
 
 export type RecordConnectorConnectionHealthCheckInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId: string
   readonly healthMessage?: string | null
   readonly healthStatus: ConnectorConnectionHealthStatus
@@ -75,6 +86,7 @@ export type RecordConnectorConnectionHealthCheckInput = ConnectorAuditInput & {
 }
 
 export type StartConnectorSyncJobInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId: string
   readonly cursorKey?: string | null
   readonly metadata?: ConnectorJsonObject | null
@@ -129,6 +141,7 @@ export type GetConnectorExternalResourceInput = {
 }
 
 export type ListConnectorExternalResourcesInput = {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId?: string
   readonly limit?: number
   readonly organizationId: string
@@ -137,6 +150,7 @@ export type ListConnectorExternalResourcesInput = {
 }
 
 export type RecordFetchedConnectorArtifactInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly byteSize: number
   readonly checksumSha256?: string | null
   readonly contentType: string
@@ -166,11 +180,13 @@ export type ListConnectorExternalArtifactsInput = {
 }
 
 export type CheckConnectorConnectionHealthInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId: string
   readonly organizationId: string
 }
 
 export type SyncConnectorConnectionInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly connectionId: string
   readonly cursorKey?: string | null
   readonly metadata?: ConnectorJsonObject | null
@@ -179,6 +195,7 @@ export type SyncConnectorConnectionInput = ConnectorAuditInput & {
 }
 
 export type FetchConnectorArtifactInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly externalResourceId: string
   readonly kind?: ConnectorExternalArtifactKind
   readonly organizationId: string
@@ -192,6 +209,7 @@ export type FetchConnectorArtifactResult = {
 }
 
 export type MaterializeConnectorArtifactInput = ConnectorAuditInput & {
+  readonly authorization: ConnectorAccessAuthorizationInput
   readonly documentAuthorization?: DocumentsAccessAuthorizationInput
   readonly documentId: string
   readonly externalResourceId: string

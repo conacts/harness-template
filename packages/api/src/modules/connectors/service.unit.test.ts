@@ -1,5 +1,5 @@
 import type { ApiActorContext } from "@repo/auth"
-import { createTestConnectorsService } from "@repo/connectors/testing"
+import { createConnectorAuthorization, createTestConnectorsService } from "@repo/connectors/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
@@ -37,6 +37,7 @@ describe("createConnectorsApiService", () => {
         })
       )
       const persistedConnections = yield* connectors.service.listConnectionsEffect({
+        authorization: createConnectorAuthorization("org_123"),
         organizationId: "org_123",
       })
 

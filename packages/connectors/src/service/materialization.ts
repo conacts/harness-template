@@ -4,6 +4,7 @@ import type { StorageObjectOwner, StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
 import { ConnectorsInputError, ConnectorsMaterializationError } from "../errors.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
@@ -29,8 +30,15 @@ export function createConnectorMaterializationOperations(
     input: MaterializeConnectorArtifactInput
   ) {
     yield* normalizeRematerializationPolicyEffect(input.rematerializationPolicy)
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.artifact.materialize",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_external_artifact",
+    })
     const fetched = yield* operations.fetchArtifactEffect({
       actor: input.actor,
+      authorization: input.authorization,
       context: input.context,
       externalResourceId: input.externalResourceId,
       kind: input.kind,

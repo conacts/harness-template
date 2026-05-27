@@ -23,7 +23,9 @@ and fake-client tests. Live Google Drive diagnostics are opt-in only.
 Stage 6 hardens the loop with idempotent sync replay, full-sync tombstones,
 credential health states, provider retry/backoff taxonomy, Drive rate-limit and
 cursor-invalid error codes, artifact size caps, and an explicit
-create-new-version re-materialization policy.
+create-new-version re-materialization policy. Public service entrypoints also
+enforce connector action authorization in `@repo/connectors`, so API, CLI,
+tool, workflow, and direct package callers share the same action contract.
 
 Read `docs/harness/connectors.md` before changing connector behavior.
 
@@ -165,6 +167,13 @@ Implemented service methods:
 - materialize a fetched artifact into storage and a connector-backed document
   version.
 
+Public service calls for connection create/list/get/health-check,
+provider-backed sync, external-resource list, artifact fetch, and artifact
+materialization require an `authorization` input carrying the caller's real
+`@repo/access` actor and permission grants. Route middleware remains a coarse
+API-key transport gate; the package service is the durable authorization
+boundary for connector actions.
+
 Implemented transport surfaces:
 
 - API routes under `/connectors` for connection, health, sync, resource, and
@@ -196,6 +205,10 @@ explicit opt-in diagnostics.
   tests through `CreateConnectorsServiceOptions.maxArtifactBytes`.
 - Re-materialization currently uses `create_new_version`: each materialization
   creates a fresh storage object and connector-backed document version.
+- Connector action authorization runs in the package service before connector
+  reads, lifecycle writes, provider calls, storage uploads, or document-version
+  creation. Internal sync completion/failure helpers remain authorization-free
+  to avoid double-authorizing provider-owned lifecycle transitions.
 - Queue/workflow-backed sync remains optional wrapper behavior around the
   package service; do not add `src/queues/` until a real async runner exists.
 

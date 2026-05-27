@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
 import { ConnectorsProviderError } from "@repo/connectors"
 import { Effect } from "effect"
@@ -306,6 +307,40 @@ describe("connector routes", () => {
     })
     expect(response.status).toBe(403)
     expect(service.createConnectionEffect).not.toHaveBeenCalled()
+  })
+
+  it("maps service-layer connector access denials to the existing API-key forbidden body", async () => {
+    const service = createConnectorsServiceStub({
+      listConnectionsEffect: vi.fn<ConnectorsApiService["listConnectionsEffect"]>(() =>
+        Effect.fail(
+          new AccessDeniedError({
+            actionId: "connectors.connection.list",
+            actorType: "api_key",
+            organizationId: "org_123",
+            reasonCode: "api_key_scope_denied",
+            resourceType: "connector_connection",
+            safeSummary: "API key is missing required permission.",
+          })
+        )
+      ),
+    })
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/connections?organizationId=org_123", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(response.status).toBe(403)
+    expect(service.listConnectionsEffect).toHaveBeenCalled()
   })
 })
 

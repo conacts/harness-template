@@ -12,6 +12,12 @@ export function runConnectorsRouteEffect<T>(effect: ConnectorsApiServiceEffect<T
 
 export function toConnectorsApiError(error: ConnectorsApiServiceError): ApiError {
   switch (error._tag) {
+    case "AccessDeniedError":
+      return new ApiError(403, "API_KEY_FORBIDDEN", "API key is missing required permissions.")
+    case "AccessInputError":
+      return new ApiError(400, "CONNECTOR_VALIDATION_FAILED", error.message)
+    case "AccessReaderError":
+      return new ApiError(500, "CONNECTOR_REPOSITORY_FAILED", error.message)
     case "ConnectorsAuditRecordError":
       return new ApiError(500, "CONNECTOR_AUDIT_RECORD_FAILED", error.message)
     case "ConnectorsConflictError":

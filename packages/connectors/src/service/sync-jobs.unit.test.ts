@@ -6,6 +6,7 @@ import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
 import type { ConnectorProviderDefinition } from "../providers/index.js"
 import {
   createConnection,
+  createConnectorAuthorization,
   createCursorInvalidProvider,
   createTestConnectorsService,
 } from "../testing/index.js"
@@ -16,6 +17,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const syncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         cursorKey: "drive_changes",
         mode: "incremental",
@@ -47,6 +49,7 @@ describe("connectors service sync jobs", () => {
     )
     const resources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -90,6 +93,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const firstSync = await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "incremental",
         organizationId: connection.organizationId,
@@ -97,6 +101,7 @@ describe("connectors service sync jobs", () => {
     )
     const firstResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -110,6 +115,7 @@ describe("connectors service sync jobs", () => {
     )
     const secondSync = await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "incremental",
         organizationId: connection.organizationId,
@@ -117,6 +123,7 @@ describe("connectors service sync jobs", () => {
     )
     const secondResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -153,6 +160,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const firstSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -185,6 +193,7 @@ describe("connectors service sync jobs", () => {
     )
     const initialResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -194,6 +203,7 @@ describe("connectors service sync jobs", () => {
     )
     const secondSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -224,6 +234,7 @@ describe("connectors service sync jobs", () => {
     )
     const replaySyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -251,6 +262,7 @@ describe("connectors service sync jobs", () => {
     )
     const activeResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "active",
@@ -258,6 +270,7 @@ describe("connectors service sync jobs", () => {
     )
     const deletedResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "deleted",
@@ -270,6 +283,7 @@ describe("connectors service sync jobs", () => {
     const fetchDeletedError = await Effect.runPromise(
       Effect.flip(
         service.fetchArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           externalResourceId: deletedResource.id,
           organizationId: connection.organizationId,
         })
@@ -299,6 +313,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const initialSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -337,6 +352,7 @@ describe("connectors service sync jobs", () => {
     )
     const firstPageSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -365,6 +381,7 @@ describe("connectors service sync jobs", () => {
     )
     const secondPageSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -394,6 +411,7 @@ describe("connectors service sync jobs", () => {
     )
     const activeResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "active",
@@ -401,6 +419,7 @@ describe("connectors service sync jobs", () => {
     )
     const deletedResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "deleted",
@@ -437,6 +456,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const initialSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -475,6 +495,7 @@ describe("connectors service sync jobs", () => {
     )
     const firstPageSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -502,6 +523,7 @@ describe("connectors service sync jobs", () => {
     )
     const secondPageSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -530,6 +552,7 @@ describe("connectors service sync jobs", () => {
     )
     const activeResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "active",
@@ -537,6 +560,7 @@ describe("connectors service sync jobs", () => {
     )
     const deletedResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
         status: "deleted",
@@ -578,6 +602,7 @@ describe("connectors service sync jobs", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.syncConnectionEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           connectionId: connection.id,
           mode: "full",
           organizationId: connection.organizationId,
@@ -618,6 +643,7 @@ describe("connectors service sync jobs", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.syncConnectionEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           connectionId: connection.id,
           mode: "incremental",
           organizationId: connection.organizationId,
@@ -655,6 +681,7 @@ describe("connectors service sync jobs", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.syncConnectionEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           connectionId: connection.id,
           mode: "full",
           organizationId: connection.organizationId,
@@ -685,6 +712,7 @@ describe("connectors service sync jobs", () => {
     const connection = await createConnection(service, { status: "active" })
     const syncJob = await Effect.runPromise(
       service.startSyncJobEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "incremental",
         organizationId: connection.organizationId,
@@ -708,6 +736,7 @@ describe("connectors service sync jobs", () => {
     const inputError = await Effect.runPromise(
       Effect.flip(
         service.createConnectionEffect({
+          authorization: createConnectorAuthorization("org_connectors"),
           credentialRef: {
             id: "fixture_account_secret",
             type: "test_fixture",

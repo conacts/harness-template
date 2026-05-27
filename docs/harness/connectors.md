@@ -52,6 +52,9 @@ Implemented now:
   error mapping;
 - connector-owned fetched artifact size caps;
 - explicit `create_new_version` re-materialization policy;
+- connector action authorization in the package service before connector reads,
+  lifecycle writes, provider calls, storage uploads, or connector-backed
+  document version creation;
 - required connector audit actions and recorders;
 - transaction runner coverage for audited lifecycle writes;
 - unit tests, vocabulary drift tests, import-boundary tests, and DB-backed
@@ -92,6 +95,11 @@ Stage 6 keeps hardening package-owned and deterministic:
   with `CreateConnectorsServiceOptions.maxArtifactBytes`. Oversized fetches
   record a failed connector artifact and do not write storage objects or
   document versions.
+- Public connector service entrypoints require connector action authorization
+  carrying the caller's real access actor and permission grants. API route
+  middleware remains a coarse transport gate, but service methods enforce
+  stable connector action ids before durable reads, connector writes, provider
+  calls, storage uploads, or connector-backed document version creation.
 - Re-materialization policy is explicit and currently limited to
   `create_new_version`, which creates a fresh storage object and connector
   document version for each materialization.
@@ -261,6 +269,13 @@ Implemented service methods for the first real slice:
 - list external resources;
 - record fetched external artifact;
 - fetch external artifact through the configured provider.
+
+Public service calls for connection create/list/get/health-check,
+provider-backed sync, external-resource list, artifact fetch, and artifact
+materialization must include `authorization` with a normalized `@repo/access`
+actor plus permission grants. Internal lifecycle completion/failure helpers stay
+authorization-free so provider workflows do not double-authorize terminal state
+updates they own.
 
 Materialization into storage and documents remains a separate staged boundary so
 provider bytes and document creation do not run inside connector lifecycle
