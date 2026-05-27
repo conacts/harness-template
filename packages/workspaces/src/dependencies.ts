@@ -154,13 +154,19 @@ export function createWorkspacesDependenciesLayer(
   options: CreateWorkspacesDependenciesLayerOptions = {}
 ) {
   const outboxRepository =
-    !options.getOutboxRepository && options.getRepository
+    !options.getOutboxRepository && (options.getRepository || options.runLifecycleTransactionEffect)
       ? createInMemoryWorkspaceOutboxRepository()
       : null
   const resolvedOptions = outboxRepository
     ? {
         ...options,
         getOutboxRepository: () => outboxRepository,
+        runLifecycleTransactionEffect: options.runLifecycleTransactionEffect
+          ? createSharedOutboxLifecycleTransactionRunner({
+              outboxRepository,
+              runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+            })
+          : options.runLifecycleTransactionEffect,
       }
     : options
 
@@ -171,6 +177,19 @@ export function createWorkspacesDependenciesLayer(
     createWorkspaceAuditLayer(resolvedOptions),
     createWorkspacesLifecycleTransactionRunnerLayer(resolvedOptions)
   )
+}
+
+function createSharedOutboxLifecycleTransactionRunner(args: {
+  readonly outboxRepository: WorkspaceOutboxRepository
+  readonly runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect
+}): RunWorkspacesLifecycleTransactionEffect {
+  return (run) =>
+    args.runLifecycleTransactionEffect((repositories) =>
+      run({
+        ...repositories,
+        outboxRepository: args.outboxRepository,
+      })
+    )
 }
 
 function createResolveWorkspaceOutboxRepositoryEffect(args: {

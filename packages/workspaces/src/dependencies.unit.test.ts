@@ -70,6 +70,7 @@ describe("workspace dependencies", () => {
         })
       const dependenciesLayer = createWorkspacesDependenciesLayer({
         audit,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
         runLifecycleTransactionEffect,
       })
@@ -79,6 +80,55 @@ describe("workspace dependencies", () => {
       }).pipe(Effect.provide(dependenciesLayer))
 
       assert.strictEqual(resolved, runLifecycleTransactionEffect)
+    })
+  )
+
+  it.effect("shares generated outbox repository with injected lifecycle transaction runners", () =>
+    Effect.gen(function* () {
+      const audit = createAuditService({
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const { repository } = createInMemoryWorkspaceRepository()
+      const runnerOutboxRepository = createInMemoryWorkspaceOutboxRepository()
+      const runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect = (run) =>
+        run({
+          auditService: audit,
+          outboxRepository: runnerOutboxRepository,
+          repository,
+        })
+      const dependenciesLayer = createWorkspacesDependenciesLayer({
+        audit,
+        getRepository: () => repository,
+        runLifecycleTransactionEffect,
+      })
+
+      const result = yield* Effect.gen(function* () {
+        const outboxRepositoryProvider = yield* WorkspacesOutboxRepositoryProvider
+        const runner = yield* WorkspacesLifecycleTransactionRunnerService
+        const created = yield* runner(({ outboxRepository }) =>
+          outboxRepository.createWorkspaceOutboxEventEffect({
+            eventName: "workspace.created",
+            id: "workspace_outbox_1",
+            idempotencyKey: "workspace.created:workspace_1",
+            organizationId: "org_123",
+            payloadJson: {
+              workspaceId: "workspace_1",
+            },
+            workspaceId: "workspace_1",
+          })
+        )
+        const dispatchOutboxRepository = yield* outboxRepositoryProvider.getOutboxRepositoryEffect()
+        const found = yield* dispatchOutboxRepository.findWorkspaceOutboxEventByIdEffect({
+          outboxEventId: created.id,
+        })
+
+        return {
+          found,
+        }
+      }).pipe(Effect.provide(dependenciesLayer))
+
+      assert.strictEqual(result.found?.id, "workspace_outbox_1")
+      assert.deepStrictEqual(runnerOutboxRepository.records(), [])
     })
   )
 
