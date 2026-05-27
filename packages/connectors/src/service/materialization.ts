@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 
+import type { StorageObjectOwner, StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
 import { ConnectorsInputError, ConnectorsMaterializationError } from "../errors.js"
@@ -83,7 +84,16 @@ export function createConnectorMaterializationOperations(
         sourceType: "connector",
         storageObjectId: uploaded.storageObject.id,
       })
-      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "createDocumentVersion")))
+      .pipe(
+        Effect.mapError((cause) => createMaterializationError(cause, "createDocumentVersion")),
+        Effect.catch((error) =>
+          deleteUploadedStorageObjectAfterDocumentFailureEffect(storage, {
+            error,
+            owner,
+            storageObjectId: uploaded.storageObject.id,
+          })
+        )
+      )
 
     return {
       artifact: fetched.artifact,
@@ -145,6 +155,34 @@ function createMaterializationError(
     cause,
     operation,
   })
+}
+
+function deleteUploadedStorageObjectAfterDocumentFailureEffect(
+  storage: StorageService,
+  input: {
+    readonly error: ConnectorsMaterializationError
+    readonly owner: StorageObjectOwner
+    readonly storageObjectId: string
+  }
+) {
+  return storage
+    .deleteStorageObjectEffect({
+      owner: input.owner,
+      storageObjectId: input.storageObjectId,
+    })
+    .pipe(
+      Effect.mapError((cleanupCause) =>
+        createMaterializationError(
+          {
+            cleanupCause,
+            materializationCause: input.error.cause,
+            storageObjectId: input.storageObjectId,
+          },
+          "cleanupStorageObjectAfterDocumentVersionFailure"
+        )
+      ),
+      Effect.flatMap(() => Effect.fail(input.error))
+    )
 }
 
 function createSha256(bytes: Uint8Array): string {
