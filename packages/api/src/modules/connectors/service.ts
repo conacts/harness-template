@@ -2,6 +2,7 @@ import type { AuditActor } from "@repo/audit"
 import type { ApiActorContext } from "@repo/auth"
 import {
   createConnectorsService,
+  ConnectorsInputError,
   type ConnectorConnectionRecord,
   type ConnectorExternalArtifactRecord,
   type ConnectorExternalResourceRecord,
@@ -114,6 +115,7 @@ const createConnectionEffect = Effect.fn("api.connectors.service.createConnectio
   input: CreateConnectorConnectionRequest
 ) {
   yield* assertOrganizationAccessEffect(actor, input.organizationId)
+  yield* assertApiCredentialRefSupportedEffect(input.credentialRef)
 
   const connection = yield* connectors.createConnectionEffect({
     actor: createAuditActor(actor),
@@ -296,6 +298,20 @@ const assertOrganizationAccessEffect = Effect.fn("api.connectors.service.assertO
     }
   }
 )
+
+const assertApiCredentialRefSupportedEffect = Effect.fn(
+  "api.connectors.service.assertApiCredentialRefSupported"
+)(function* (credentialRef: CreateConnectorConnectionRequest["credentialRef"]) {
+  if (credentialRef.type === "better_auth_account") {
+    return yield* Effect.fail(
+      new ConnectorsInputError({
+        field: "credentialRef.type",
+        message:
+          "Organization API connector creation cannot use better_auth_account credential references because they require an explicit user-owned credential grant.",
+      })
+    )
+  }
+})
 
 function createAuditActor(actor: ApiActorContext): AuditActor {
   return {

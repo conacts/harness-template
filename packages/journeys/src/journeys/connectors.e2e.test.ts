@@ -6,16 +6,7 @@ import {
 } from "../flows/index.js"
 import { withOrganizationAdminWorkspaceJourneyEffect } from "../scenario.js"
 import { describe, expect, test } from "../test.js"
-
-const connectorJourneyPermissions = {
-  document: ["create"],
-  document_chunk: ["read"],
-  document_version: ["create", "parse"],
-  evidence_citation: ["create"],
-  evidence_claim: ["create"],
-  organization: ["read", "write"],
-  workspace: ["create"],
-}
+import { connectorJourneyPermissions } from "./connectors-permissions.js"
 
 describe("connectors API journey", () => {
   test("materializes a mock connector artifact, parses it, and attaches evidence", async () => {
