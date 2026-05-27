@@ -3,13 +3,18 @@ import { describe, expect, it } from "vitest"
 
 import { connectorAuditActions } from "../audit/index.js"
 import { ConnectorsInputError } from "../errors.js"
-import { createConnection, createTestConnectorsService } from "../testing/index.js"
+import {
+  createConnection,
+  createConnectorAuthorization,
+  createTestConnectorsService,
+} from "../testing/index.js"
 
 describe("connectors service connections", () => {
   it("creates connections with credential references and required audit", async () => {
     const { auditService, service } = createTestConnectorsService()
     const connection = await Effect.runPromise(
       service.createConnectionEffect({
+        authorization: createConnectorAuthorization("org_connectors"),
         context: {
           requestId: "request_connection_create",
         },
@@ -58,6 +63,7 @@ describe("connectors service connections", () => {
     const connection = await createConnection(service)
     const updated = await Effect.runPromise(
       service.recordConnectionHealthCheckEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         healthMessage: "Provider reachable.",
         healthStatus: "healthy",
@@ -88,6 +94,7 @@ describe("connectors service connections", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createConnectionEffect({
+          authorization: createConnectorAuthorization("org_connectors"),
           credentialRef: {
             id: "fixture_account_123",
             type: "test_fixture",
@@ -115,6 +122,7 @@ describe("connectors service connections", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.createConnectionEffect({
+          authorization: createConnectorAuthorization("org_connectors"),
           credentialRef: {
             id: "fixture_account_123",
             type: "test_fixture",
@@ -144,6 +152,7 @@ describe("connectors service connections", () => {
     const connection = await createConnection(service)
     const updated = await Effect.runPromise(
       service.checkConnectionHealthEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })

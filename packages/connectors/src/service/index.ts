@@ -8,6 +8,7 @@ export {
 } from "./ids.js"
 export type {
   CheckConnectorConnectionHealthInput,
+  ConnectorAccessAuthorizationInput,
   ConnectorAuditInput,
   ConnectorCredentialRefInput,
   CompleteConnectorSyncJobInput,

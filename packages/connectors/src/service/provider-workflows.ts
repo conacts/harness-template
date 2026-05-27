@@ -12,11 +12,13 @@ import type {
   ConnectorProviderSyncResult,
 } from "../providers/index.js"
 import type { ConnectorSyncCursorRecord } from "../repository/index.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   CheckConnectorConnectionHealthInput,
   CompleteConnectorSyncJobInput,
   ConnectorsService,
+  ConnectorsServiceEffect,
   FetchConnectorArtifactInput,
   FetchConnectorArtifactResult,
   RecordConnectorConnectionHealthCheckInput,
@@ -39,19 +41,35 @@ type ConnectorProviderWorkflowOperations = Pick<
   | "completeSyncJobEffect"
   | "failSyncJobEffect"
   | "recordConnectionHealthCheckEffect"
-  | "recordFetchedArtifactEffect"
   | "startSyncJobEffect"
->
+> & {
+  readonly recordFetchedArtifactAfterAccessEffect: (
+    input: RecordFetchedConnectorArtifactInput
+  ) => ConnectorsServiceEffect<FetchConnectorArtifactResult["artifact"]>
+}
+
+export type ConnectorProviderWorkflowOperationsResult = Pick<
+  ConnectorsService,
+  "checkConnectionHealthEffect" | "fetchArtifactEffect" | "syncConnectionEffect"
+> & {
+  readonly fetchArtifactAfterAccessEffect: (
+    input: FetchConnectorArtifactInput
+  ) => ConnectorsServiceEffect<FetchConnectorArtifactResult>
+}
 
 export function createConnectorProviderWorkflowOperations(
   dependencies: ConnectorsServiceDependencies,
   operations: ConnectorProviderWorkflowOperations
-): Pick<
-  ConnectorsService,
-  "checkConnectionHealthEffect" | "fetchArtifactEffect" | "syncConnectionEffect"
-> {
+): ConnectorProviderWorkflowOperationsResult {
   const checkConnectionHealthEffect = Effect.fn("connectors.service.checkConnectionHealth")(
     function* (input: CheckConnectorConnectionHealthInput) {
+      yield* requireConnectorActionAccessEffect({
+        actionId: "connectors.connection.health_check",
+        authorization: input.authorization,
+        organizationId: input.organizationId,
+        resourceType: "connector_connection",
+      })
+
       const repository = yield* dependencies.resolveRepositoryEffect()
       const connection = yield* getConnectionRecordEffect(repository, input)
       const provider = yield* dependencies.resolveProviderEffect(connection.providerId)
@@ -69,6 +87,7 @@ export function createConnectorProviderWorkflowOperations(
 
       return yield* operations.recordConnectionHealthCheckEffect({
         actor: input.actor,
+        authorization: input.authorization,
         connectionId: connection.id,
         context: input.context,
         healthMessage: health.healthMessage,
@@ -81,6 +100,13 @@ export function createConnectorProviderWorkflowOperations(
   const syncConnectionEffect = Effect.fn("connectors.service.syncConnection")(function* (
     input: SyncConnectorConnectionInput
   ) {
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.sync.start",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_sync_job",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
     const connection = yield* getConnectionRecordEffect(repository, input)
     yield* requireConnectionSyncableEffect(connection)
@@ -93,6 +119,7 @@ export function createConnectorProviderWorkflowOperations(
       null
     const syncJob = yield* operations.startSyncJobEffect({
       actor: input.actor,
+      authorization: input.authorization,
       connectionId: connection.id,
       context: input.context,
       cursorKey,
@@ -156,92 +183,111 @@ export function createConnectorProviderWorkflowOperations(
   const fetchArtifactEffect = Effect.fn("connectors.service.fetchArtifact")(function* (
     input: FetchConnectorArtifactInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
-    const externalResourceId = yield* normalizeRequiredTextEffect(
-      "externalResourceId",
-      input.externalResourceId
-    )
-    const syncJobId = yield* normalizeOptionalTextEffect("syncJobId", input.syncJobId)
-    const kind = yield* normalizeExternalArtifactKindEffect(input.kind ?? "source")
-    const externalResource = yield* getExternalResourceRecordEffect(repository, {
-      externalResourceId,
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.artifact.fetch",
+      authorization: input.authorization,
       organizationId,
+      resourceType: "connector_external_artifact",
     })
-    const connection = yield* getConnectionRecordEffect(repository, {
-      connectionId: externalResource.connectionId,
-      organizationId: externalResource.organizationId,
-    })
-    yield* requireConnectionSyncableEffect(connection)
-    if (externalResource.status === "deleted") {
-      return yield* Effect.fail(
-        new ConnectorsStateError({
-          message: `Connector external resource ${externalResource.id} cannot be fetched while deleted.`,
-          resourceId: externalResource.id,
-          resourceType: "connector_external_resource",
-          state: externalResource.status,
+
+    return yield* fetchArtifactAfterAccessEffect(input)
+  })
+
+  const fetchArtifactAfterAccessEffect = Effect.fn("connectors.service.fetchArtifactAfterAccess")(
+    function* (input: FetchConnectorArtifactInput) {
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      const externalResourceId = yield* normalizeRequiredTextEffect(
+        "externalResourceId",
+        input.externalResourceId
+      )
+      const syncJobId = yield* normalizeOptionalTextEffect("syncJobId", input.syncJobId)
+      const kind = yield* normalizeExternalArtifactKindEffect(input.kind ?? "source")
+
+      const externalResource = yield* getExternalResourceRecordEffect(repository, {
+        externalResourceId,
+        organizationId,
+      })
+      const connection = yield* getConnectionRecordEffect(repository, {
+        connectionId: externalResource.connectionId,
+        organizationId: externalResource.organizationId,
+      })
+      yield* requireConnectionSyncableEffect(connection)
+      if (externalResource.status === "deleted") {
+        return yield* Effect.fail(
+          new ConnectorsStateError({
+            message: `Connector external resource ${externalResource.id} cannot be fetched while deleted.`,
+            resourceId: externalResource.id,
+            resourceType: "connector_external_resource",
+            state: externalResource.status,
+          })
+        )
+      }
+
+      const provider = yield* dependencies.resolveProviderEffect(connection.providerId)
+      const fetched = yield* provider
+        .fetchArtifactEffect({
+          connection,
+          externalResource,
+          kind,
+        })
+        .pipe(
+          Effect.catch((error) =>
+            recordFailedFetchedArtifactEffect(operations, input, error, {
+              contentType: externalResource.mimeType ?? "application/octet-stream",
+              externalResourceId: externalResource.id,
+              originalFilename: externalResource.displayName,
+              syncJobId,
+            }).pipe(Effect.flatMap(() => Effect.fail(error)))
+          )
+        )
+      if (fetched.byteSize > dependencies.maxArtifactBytes) {
+        const error = new ConnectorsProviderError({
+          code: "CONNECTOR_ARTIFACT_TOO_LARGE",
+          message: `Connector artifact ${externalResource.providerResourceId} is ${fetched.byteSize} bytes, exceeding the ${dependencies.maxArtifactBytes} byte limit.`,
+          operation: "fetch_artifact",
+          providerId: connection.providerId,
+          resourceId: externalResource.providerResourceId,
+          retryable: false,
+        })
+
+        yield* recordFailedFetchedArtifactEffect(operations, input, error, {
+          contentType: fetched.contentType,
+          externalResourceId: externalResource.id,
+          originalFilename: fetched.originalFilename ?? externalResource.displayName,
+          syncJobId,
+        })
+
+        return yield* Effect.fail(error)
+      }
+
+      const artifact = yield* operations.recordFetchedArtifactAfterAccessEffect(
+        toRecordFetchedArtifactInput(input, fetched, {
+          externalResourceId: externalResource.id,
+          kind,
+          organizationId: externalResource.organizationId,
+          syncJobId,
         })
       )
+
+      return {
+        artifact,
+        contentBase64: fetched.contentBase64 ?? null,
+        contentText: fetched.contentText ?? null,
+      } satisfies FetchConnectorArtifactResult
     }
-
-    const provider = yield* dependencies.resolveProviderEffect(connection.providerId)
-    const fetched = yield* provider
-      .fetchArtifactEffect({
-        connection,
-        externalResource,
-        kind,
-      })
-      .pipe(
-        Effect.catch((error) =>
-          recordFailedFetchedArtifactEffect(operations, input, error, {
-            contentType: externalResource.mimeType ?? "application/octet-stream",
-            externalResourceId: externalResource.id,
-            originalFilename: externalResource.displayName,
-            syncJobId,
-          }).pipe(Effect.flatMap(() => Effect.fail(error)))
-        )
-      )
-    if (fetched.byteSize > dependencies.maxArtifactBytes) {
-      const error = new ConnectorsProviderError({
-        code: "CONNECTOR_ARTIFACT_TOO_LARGE",
-        message: `Connector artifact ${externalResource.providerResourceId} is ${fetched.byteSize} bytes, exceeding the ${dependencies.maxArtifactBytes} byte limit.`,
-        operation: "fetch_artifact",
-        providerId: connection.providerId,
-        resourceId: externalResource.providerResourceId,
-        retryable: false,
-      })
-
-      yield* recordFailedFetchedArtifactEffect(operations, input, error, {
-        contentType: fetched.contentType,
-        externalResourceId: externalResource.id,
-        originalFilename: fetched.originalFilename ?? externalResource.displayName,
-        syncJobId,
-      })
-
-      return yield* Effect.fail(error)
-    }
-
-    const artifact = yield* operations.recordFetchedArtifactEffect(
-      toRecordFetchedArtifactInput(input, fetched, {
-        externalResourceId: externalResource.id,
-        kind,
-        organizationId: externalResource.organizationId,
-        syncJobId,
-      })
-    )
-
-    return {
-      artifact,
-      contentBase64: fetched.contentBase64 ?? null,
-      contentText: fetched.contentText ?? null,
-    } satisfies FetchConnectorArtifactResult
-  })
+  )
 
   return {
     checkConnectionHealthEffect,
+    fetchArtifactAfterAccessEffect,
     fetchArtifactEffect,
     syncConnectionEffect,
   }
@@ -284,6 +330,7 @@ function recordUnhealthyProviderResultEffect(
 ) {
   return operations.recordConnectionHealthCheckEffect({
     actor: input.actor,
+    authorization: input.authorization,
     connectionId: input.connectionId,
     context: input.context,
     healthMessage: error.message,
@@ -303,8 +350,9 @@ function recordFailedFetchedArtifactEffect(
     readonly syncJobId: string | null
   }
 ) {
-  return operations.recordFetchedArtifactEffect({
+  return operations.recordFetchedArtifactAfterAccessEffect({
     actor: input.actor,
+    authorization: input.authorization,
     byteSize: 0,
     contentType: defaults.contentType,
     context: input.context,
@@ -381,6 +429,7 @@ function toRecordFetchedArtifactInput(
 ): RecordFetchedConnectorArtifactInput {
   return {
     actor: input.actor,
+    authorization: input.authorization,
     byteSize: fetched.byteSize,
     checksumSha256: fetched.checksumSha256,
     contentType: fetched.contentType,

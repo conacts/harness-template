@@ -791,6 +791,9 @@ importers:
 
   packages/connectors:
     dependencies:
+      '@repo/access':
+        specifier: workspace:*
+        version: link:../access
       '@repo/actions':
         specifier: workspace:*
         version: link:../actions

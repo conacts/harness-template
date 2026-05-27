@@ -5,6 +5,7 @@ import {
   recordConnectorConnectionHealthCheckedAuditEffect,
 } from "../audit/index.js"
 import { ConnectorsNotFoundError, ConnectorsStateError } from "../errors.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
@@ -61,6 +62,13 @@ export function createConnectorConnectionOperations(
     const status =
       input.status === undefined ? "pending" : yield* normalizeConnectionStatusEffect(input.status)
 
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.connection.create",
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "connector_connection",
+    })
+
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const connection = yield* repository.createConnectorConnectionEffect({
@@ -91,6 +99,13 @@ export function createConnectorConnectionOperations(
   })
 
   const getConnectionEffect = Effect.fn("connectors.service.getConnection")(function* (input) {
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.connection.get",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_connection",
+    })
+
     const repository = yield* dependencies.resolveRepositoryEffect()
 
     return yield* getConnectionRecordEffect(repository, input)
@@ -112,6 +127,13 @@ export function createConnectorConnectionOperations(
       input.status === undefined ? undefined : yield* normalizeConnectionStatusEffect(input.status)
     const limit = yield* normalizeLimitEffect(input.limit)
 
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.connection.list",
+      authorization: input.authorization,
+      organizationId,
+      resourceType: "connector_connection",
+    })
+
     return yield* repository.listConnectorConnectionsEffect({
       limit,
       organizationId,
@@ -126,6 +148,12 @@ export function createConnectorConnectionOperations(
     const healthStatus = yield* normalizeConnectionHealthStatusEffect(input.healthStatus)
     const healthMessage = yield* normalizeOptionalTextEffect("healthMessage", input.healthMessage)
     const checkedAt = dependencies.now()
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.connection.health_check",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_connection",
+    })
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {

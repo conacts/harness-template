@@ -1,7 +1,8 @@
 import { defineAction, type ActionDefinition } from "@repo/actions"
-import { documentAuditActions } from "@repo/documents"
 
 import { connectorAuditActions } from "./audit/actions.js"
+
+const documentVersionCreatedAuditAction = "document.version.created"
 
 const connectorJourneyRequirement = {
   journeyId: "connectors.mock-materialization-evidence",
@@ -101,7 +102,7 @@ export const connectorActionManifest = [
   defineAction({
     auditExpectations: [
       { action: connectorAuditActions.artifactFetched, outcomes: ["success", "failure"] },
-      { action: documentAuditActions.versionCreated, outcomes: ["success"] },
+      { action: documentVersionCreatedAuditAction, outcomes: ["success"] },
     ],
     id: "connectors.artifact.materialize",
     journeyRequirements: [connectorJourneyRequirement],

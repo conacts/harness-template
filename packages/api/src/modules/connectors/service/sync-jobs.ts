@@ -4,7 +4,11 @@ import { Effect } from "effect"
 
 import type { StartConnectorSyncRequest } from "../schemas.js"
 
-import { assertOrganizationAccessEffect, createAuditActor } from "./context.js"
+import {
+  assertOrganizationAccessEffect,
+  createAuditActor,
+  createConnectorAccessAuthorization,
+} from "./context.js"
 import { serializeConnectorSyncJob } from "./serializers.js"
 
 export const startSyncEffect = Effect.fn("api.connectors.service.startSync")(function* (
@@ -19,6 +23,7 @@ export const startSyncEffect = Effect.fn("api.connectors.service.startSync")(fun
 
   const syncJob = yield* connectors.syncConnectionEffect({
     actor: createAuditActor(actor),
+    authorization: createConnectorAccessAuthorization(actor),
     connectionId: input.connectionId,
     cursorKey: input.values.cursorKey,
     metadata: input.values.metadata,

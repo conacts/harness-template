@@ -1,19 +1,27 @@
 import { createHash } from "node:crypto"
 
+import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
 import type { StorageObjectOwner, StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
 import { ConnectorsInputError, ConnectorsMaterializationError } from "../errors.js"
+import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
+  ConnectorsServiceEffect,
+  FetchConnectorArtifactInput,
   FetchConnectorArtifactResult,
   MaterializeConnectorArtifactInput,
   MaterializeConnectorArtifactResult,
 } from "./types.js"
 import { normalizeRematerializationPolicyEffect } from "./validation.js"
 
-type ConnectorMaterializationOperations = Pick<ConnectorsService, "fetchArtifactEffect">
+type ConnectorMaterializationOperations = {
+  readonly fetchArtifactAfterAccessEffect: (
+    input: FetchConnectorArtifactInput
+  ) => ConnectorsServiceEffect<FetchConnectorArtifactResult>
+}
 
 type ArtifactBody = {
   readonly body: string | Uint8Array
@@ -29,8 +37,15 @@ export function createConnectorMaterializationOperations(
     input: MaterializeConnectorArtifactInput
   ) {
     yield* normalizeRematerializationPolicyEffect(input.rematerializationPolicy)
-    const fetched = yield* operations.fetchArtifactEffect({
+    yield* requireConnectorActionAccessEffect({
+      actionId: "connectors.artifact.materialize",
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+      resourceType: "connector_external_artifact",
+    })
+    const fetched = yield* operations.fetchArtifactAfterAccessEffect({
       actor: input.actor,
+      authorization: input.authorization,
       context: input.context,
       externalResourceId: input.externalResourceId,
       kind: input.kind,
@@ -77,7 +92,7 @@ export function createConnectorMaterializationOperations(
       .createStorageBackedDocumentVersionEffect({
         actionId: "documents.version.create",
         actor: input.actor,
-        authorization: input.documentAuthorization,
+        authorization: createDocumentVersionAuthorization(input),
         context: input.context,
         documentId: input.documentId,
         organizationId: fetched.artifact.organizationId,
@@ -104,6 +119,20 @@ export function createConnectorMaterializationOperations(
 
   return {
     materializeArtifactEffect,
+  }
+}
+
+function createDocumentVersionAuthorization(
+  input: MaterializeConnectorArtifactInput
+): DocumentsAccessAuthorizationInput {
+  if (input.authorization.actor.type !== "agent") {
+    return input.documentAuthorization ?? input.authorization
+  }
+
+  return {
+    actor: input.authorization.actor,
+    allowedActionIds: ["documents.version.create"],
+    permissionGrants: input.authorization.permissionGrants,
   }
 }
 

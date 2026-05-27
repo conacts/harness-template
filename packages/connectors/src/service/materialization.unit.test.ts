@@ -1,3 +1,4 @@
+import { AccessDeniedError } from "@repo/access"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { createDocumentsService } from "@repo/documents"
@@ -9,11 +10,13 @@ import { ConnectorsMaterializationError } from "../errors.js"
 import {
   connectorsTestDate,
   createConnection,
+  createConnectorAuthorization,
   createDocumentAuthorization,
   createMemoryStorageService,
   createSequenceIdFactory,
   createTestConnectorsService,
 } from "../testing/index.js"
+import type { ConnectorAccessAuthorizationInput } from "./types.js"
 
 describe("connectors service materialization", () => {
   it("materializes fetched artifacts into storage and connector-backed document versions", async () => {
@@ -41,6 +44,7 @@ describe("connectors service materialization", () => {
     const connection = await createConnection(service, { status: "active" })
     await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -48,6 +52,7 @@ describe("connectors service materialization", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -66,6 +71,7 @@ describe("connectors service materialization", () => {
 
     const result = await Effect.runPromise(
       service.materializeArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         documentAuthorization: createDocumentAuthorization(connection.organizationId),
         documentId: document.id,
         externalResourceId: resource.id,
@@ -74,6 +80,7 @@ describe("connectors service materialization", () => {
     )
     const rematerialized = await Effect.runPromise(
       service.materializeArtifactEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         documentAuthorization: createDocumentAuthorization(connection.organizationId),
         documentId: document.id,
         externalResourceId: resource.id,
@@ -105,6 +112,92 @@ describe("connectors service materialization", () => {
     expect(rematerialized.documentVersion.id).not.toBe(result.documentVersion.id)
   })
 
+  it("materializes with only the connector materialize action delegated to an agent", async () => {
+    const storage = createMemoryStorageService({
+      createId: createSequenceIdFactory("obj_test"),
+    })
+    const documentsRepository = createMemoryDocumentsRepository()
+    const auditService = createAuditService({
+      getRepository: () => createMemoryAuditEventRepository(),
+      now: () => connectorsTestDate,
+    })
+    const documents = createDocumentsService({
+      audit: auditService,
+      createDocumentId: createSequenceIdFactory("doc_test"),
+      createVersionId: createSequenceIdFactory("docver_test"),
+      getRepository: () => documentsRepository,
+      now: () => connectorsTestDate,
+      storage: storage.service,
+    })
+    const { service } = createTestConnectorsService({
+      audit: auditService,
+      documents,
+      storage: storage.service,
+    })
+    const connection = await createConnection(service, { status: "active" })
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+    const document = await Effect.runPromise(
+      documents.createDocumentEffect({
+        authorization: createDocumentAuthorization(connection.organizationId),
+        organizationId: connection.organizationId,
+        sourceType: "connector",
+        title: "Agent imported policy",
+      })
+    )
+    const materializeOnlyAuthorization = createAgentConnectorAuthorization(
+      connection.organizationId,
+      ["connectors.artifact.materialize"]
+    )
+
+    const directFetchError = await Effect.runPromise(
+      Effect.flip(
+        service.fetchArtifactEffect({
+          authorization: materializeOnlyAuthorization,
+          externalResourceId: resource.id,
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const result = await Effect.runPromise(
+      service.materializeArtifactEffect({
+        authorization: materializeOnlyAuthorization,
+        documentAuthorization: materializeOnlyAuthorization,
+        documentId: document.id,
+        externalResourceId: resource.id,
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(directFetchError).toBeInstanceOf(AccessDeniedError)
+    expect(result.artifact.externalResourceId).toBe(resource.id)
+    expect(result.storageObject).toMatchObject({
+      id: "obj_test_1",
+      status: "available",
+    })
+    expect(result.documentVersion).toMatchObject({
+      documentId: document.id,
+      sourceType: "connector",
+      storageObjectId: result.storageObject.id,
+    })
+  })
+
   it("deletes uploaded storage when connector document version creation fails", async () => {
     const storage = createMemoryStorageService({
       createId: createSequenceIdFactory("obj_test"),
@@ -130,6 +223,7 @@ describe("connectors service materialization", () => {
     const connection = await createConnection(service, { status: "active" })
     await Effect.runPromise(
       service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
@@ -137,6 +231,7 @@ describe("connectors service materialization", () => {
     )
     const [resource] = await Effect.runPromise(
       service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
@@ -148,6 +243,7 @@ describe("connectors service materialization", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         service.materializeArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
           documentAuthorization: createDocumentAuthorization(connection.organizationId),
           documentId: "doc_missing",
           externalResourceId: resource.id,
@@ -175,3 +271,24 @@ describe("connectors service materialization", () => {
     })
   })
 })
+
+function createAgentConnectorAuthorization(
+  organizationId: string,
+  allowedActionIds: readonly string[]
+): ConnectorAccessAuthorizationInput {
+  return {
+    actor: {
+      agentProfileId: "agent_profile_connectors_test",
+      agentRunId: "agent_run_connectors_test",
+      organizationId,
+      type: "agent",
+      workspaceId: null,
+    },
+    allowedActionIds,
+    permissionGrants: [
+      { permissions: ["create"], resource: "connector_external_artifact" },
+      { permissions: ["create"], resource: "document_version" },
+      { permissions: ["create"], resource: "storage_object" },
+    ],
+  }
+}
