@@ -65,6 +65,7 @@
     "vitest": "^4.1.6"
   },
   "dependencies": {
+    "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",

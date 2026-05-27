@@ -1,6 +1,7 @@
 import { AuditRepositoryError, type AuditService, type RecordAuditEventInput } from "@repo/audit"
+import { AccessDeniedError, type AccessPermissionGrant } from "@repo/access"
 import { Cause, Effect, Exit } from "effect"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   PaymentsAuditRecordError,
@@ -10,7 +11,7 @@ import {
   PaymentsStateError,
 } from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
-import { createPaymentsService } from "./service.js"
+import { createPaymentsService, type PaymentsAccessAuthorizationInput } from "./service.js"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
@@ -79,6 +80,9 @@ describe("PaymentsService", () => {
     )
     const checkout = await Effect.runPromise(
       service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization(customer.organizationId, [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
         billingCustomerId: customer.id,
         cancelUrl: "https://example.com/cancel",
         mode: "subscription",
@@ -159,6 +163,9 @@ describe("PaymentsService", () => {
 
     const exit = await Effect.runPromiseExit(
       service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_b", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
         billingCustomerId: customer.id,
         cancelUrl: "https://example.com/cancel",
         mode: "subscription",
@@ -168,6 +175,74 @@ describe("PaymentsService", () => {
     )
 
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsLinkMismatchError)
+  })
+
+  it("rejects checkout session creation without package action permission before writes", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_denied",
+      getRepository: () => repository,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        organizationId: "org_123",
+        providerCustomerId: "cus_123",
+      })
+    )
+
+    audit.events.length = 0
+
+    const exit = await Effect.runPromiseExit(
+      service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", []),
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const persistedCheckout = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_denied",
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(AccessDeniedError)
+    expect(findFailedError(exit)).toMatchObject({
+      actionId: "payments.checkout_session.create",
+      reasonCode: "api_key_scope_denied",
+    })
+    expect(persistedCheckout).toBeNull()
+    expect(audit.events).toEqual([])
+  })
+
+  it("rejects billing status reads without package action permission before repository reads", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const findCustomer = vi.spyOn(repository, "findBillingCustomerByOrganizationEffect")
+    const findSubscription = vi.spyOn(repository, "findBillingSubscriptionByOrganizationEffect")
+    const service = createPaymentsService({
+      audit: createMemoryAuditService(),
+      getRepository: () => repository,
+    })
+
+    const exit = await Effect.runPromiseExit(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", []),
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(AccessDeniedError)
+    expect(findFailedError(exit)).toMatchObject({
+      actionId: "payments.status.get",
+      reasonCode: "api_key_scope_denied",
+    })
+    expect(findCustomer).not.toHaveBeenCalled()
+    expect(findSubscription).not.toHaveBeenCalled()
   })
 
   it("preserves subscription tenant and omitted cancellation snapshots", async () => {
@@ -232,6 +307,9 @@ describe("PaymentsService", () => {
     )
     const checkout = await Effect.runPromise(
       service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
         billingCustomerId: customer.id,
         cancelUrl: "https://example.com/cancel",
         mode: "subscription",
@@ -327,6 +405,9 @@ describe("PaymentsService", () => {
 
     const status = await Effect.runPromise(
       service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
         organizationId: "org_123",
       })
     )
@@ -361,6 +442,9 @@ describe("PaymentsService", () => {
     })
     const invalidUrlExit = await Effect.runPromiseExit(
       service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
         billingCustomerId: "billing_customer_1",
         cancelUrl: "not-a-url",
         mode: "subscription",
@@ -618,4 +702,20 @@ function findFailedError(exit: Exit.Exit<unknown, unknown>): unknown {
   }
 
   return exit.cause.reasons.find(Cause.isFailReason)?.error
+}
+
+function createPaymentsAuthorization(
+  organizationId: string,
+  permissionGrants: readonly AccessPermissionGrant[]
+): PaymentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: "key_payments_test",
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants,
+  }
 }
