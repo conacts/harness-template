@@ -98,19 +98,28 @@ export const runApiOperationCommandEffect = Effect.fn("cli.commands.runApiOperat
     options: CommandOptions,
     request: (client: ApiOperationsClient) => Effect.Effect<ApiClientOperationResult<T>>
   ) {
-    const client = yield* createApiOperationsClientEffect(options)
-    const result = yield* request(client)
+    return yield* Effect.match(
+      Effect.gen(function* () {
+        const client = yield* createApiOperationsClientEffect(options)
 
-    if (!result.ok) {
-      return commandFailure<T>(command, result.error)
-    }
+        return yield* request(client)
+      }),
+      {
+        onFailure: (error): CliResult<T> => commandFailure(command, error),
+        onSuccess: (result): CliResult<T> => {
+          if (!result.ok) {
+            return commandFailure<T>(command, result.error)
+          }
 
-    return success({
-      command,
-      data: result.data,
-      status: result.status,
-      target: result.target,
-    })
+          return success({
+            command,
+            data: result.data,
+            status: result.status,
+            target: result.target,
+          })
+        },
+      }
+    )
   }
 )
 

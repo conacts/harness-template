@@ -246,6 +246,23 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("returns JSON failures for workspace API client configuration errors", async () => {
+    const result = await runWorkspaceList({
+      env: {},
+      fetch: async () => {
+        throw new Error("fetch should not run")
+      },
+    })
+
+    expect(result).toMatchObject({
+      command: "workspaces list",
+      error: {
+        message: expect.stringContaining("Invalid CLI environment."),
+      },
+      ok: false,
+    })
+  })
+
   it("creates, updates, and deletes workspaces through the running API", async () => {
     const requests: Array<{
       body?: unknown
