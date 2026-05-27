@@ -12,6 +12,7 @@ export const exportActionManifest = [
     id: "exports.create",
     journeyRequirements: [
       { journeyId: "exports.markdown", mode: "api-live" },
+      { journeyId: "exports.markdown-access-denied", mode: "api-live" },
       { journeyId: "exports.agent-tool", mode: "api-live" },
     ],
     kind: "mutation",

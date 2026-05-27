@@ -277,6 +277,14 @@ Do not skip the API by importing package services in journeys. If a journey
 needs data that has no API surface yet, read it directly only as a verification
 or fixture concern and keep that access inside a step or flow helper.
 
+Deny-path journeys belong here when a caller can pass transport middleware but
+must fail service-layer action authorization. Use an API key, session, agent, or
+workflow actor that has the coarse route permission but lacks the product action
+permission, assert the stable HTTP error shape, and verify no durable side
+effect occurred where practical. Register stable deny journey ids in the action
+coverage catalog only after the target package already owns service-layer access
+checks.
+
 The product-domain generator creates a starter journey for every generated
 domain. Keep that journey as the first cross-package proof path, then expand it
 only when the domain owns real lifecycle behavior. Product-domain journeys
