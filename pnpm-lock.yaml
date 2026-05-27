@@ -776,12 +776,21 @@ importers:
 
   packages/connectors:
     dependencies:
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/audit':
         specifier: workspace:*
         version: link:../audit
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(kysely@0.28.17)(pg@8.21.0)

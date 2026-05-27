@@ -48,6 +48,7 @@ pnpm cli connectors connections health-check --api-key org_test_... --organizati
 pnpm cli connectors sync start --api-key org_test_... --organization-id org_123 --connection-id conn_123 --mode incremental
 pnpm cli connectors resources list --api-key org_test_... --organization-id org_123 --connection-id conn_123
 pnpm cli connectors artifacts fetch --api-key org_test_... --organization-id org_123 --external-resource-id connres_123
+pnpm cli connectors artifacts materialize --api-key org_test_... --organization-id org_123 --external-resource-id connres_123 --document-id doc_123
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -207,8 +208,11 @@ source content.
 `connectors` exposes the package-backed connector API lifecycle through the same
 API-first CLI boundary. These commands intentionally use the deterministic
 `mock` provider first so agents can prove connection creation, health, cursor
-sync, resource listing, and artifact fetches without browser automation or live
-provider credentials.
+sync, resource listing, artifact fetches, and storage/document materialization
+without browser automation or live provider credentials. The same commands can
+target `google_drive` once a connection references a valid Better Auth Google
+account; live Drive checks remain opt-in and are not part of default smoke
+coverage.
 
 Core mock-provider lifecycle:
 
@@ -219,7 +223,9 @@ Core mock-provider lifecycle:
 - `connectors sync start`
 - `connectors resources list`
 - `connectors artifacts fetch`
+- `connectors artifacts materialize`
 
 Fetched mock artifacts return metadata plus fixture text in the API response.
-Storage materialization and connector-backed document versions remain later
-commands.
+Materialization writes the fetched artifact to organization storage and creates
+a connector-backed document version. Evidence citation attachment remains a
+separate `@repo/evidence` composition step.

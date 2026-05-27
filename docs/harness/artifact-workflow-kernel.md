@@ -213,19 +213,14 @@ Product packages create product-specific claims and compose evidence. See
 
 ### Phase 6: Connectors
 
-`packages/connectors` now owns the stage-2 connector loop: connections, sync
-jobs, cursors, external resources, fetched artifacts, audit, repositories,
-transactions, DB schema, deterministic mock provider, provider-backed service
-workflows, and thin API/CLI surfaces. See `docs/harness/connectors.md` for the
-connector boundary, target package shape, lifecycle vocabulary, and staged
-implementation plan.
-
-Continue building the connector lifecycle in small slices:
-
-- storage and connector-backed document materialization after the mock provider
-  proves the fetch boundary;
-- Google Drive provider after the generic provider contract is exercised by the
-  mock path.
+`packages/connectors` now owns the stage-6 connector loop: connections, sync
+jobs, cursors, external resources, fetched artifacts, storage/document
+materialization, audit, repositories, transactions, DB schema, deterministic
+mock provider, Google Drive provider alpha, provider-backed service workflows,
+thin API/CLI surfaces, action manifest entries, selective hardening, and the
+`connectors.mock-materialization-evidence` journey. See
+`docs/harness/connectors.md` for the connector boundary, target package shape,
+lifecycle vocabulary, and staged implementation plan.
 
 Provider adapters must not mutate documents or evidence directly. The first
 full proof path should use the mock provider before any opt-in live Google

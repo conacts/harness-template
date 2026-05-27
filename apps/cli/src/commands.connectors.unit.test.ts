@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   runConnectorArtifactFetch,
+  runConnectorArtifactMaterialize,
   runConnectorConnectionCreate,
   runConnectorConnectionGet,
   runConnectorConnectionHealthCheck,
@@ -109,6 +110,36 @@ const artifactResponse = {
   },
   contentBase64: null,
   contentText: "# Security Policy\n\nAll customer data is encrypted.",
+}
+
+const materializeResponse = {
+  artifact: artifactResponse.artifact,
+  documentVersion: {
+    byteSize: 128,
+    checksumSha256: "fixture",
+    contentType: "text/markdown",
+    createdAt: "2026-05-26T00:00:00.000Z",
+    documentId: "doc_123",
+    id: "docver_123",
+    organizationId: "org_123",
+    originalFilename: "Security Policy.md",
+    sourceType: "connector",
+    status: "available",
+    storageObjectId: "obj_123",
+    versionNumber: 1,
+  },
+  storageObject: {
+    byteSize: 128,
+    checksumSha256: "fixture",
+    contentType: "text/markdown",
+    createdAt: "2026-05-26T00:00:00.000Z",
+    id: "obj_123",
+    objectKey: "orgs/org_123/documents/obj_123/Security-Policy.md",
+    organizationId: "org_123",
+    originalFilename: "Security Policy.md",
+    status: "available",
+    updatedAt: "2026-05-26T00:00:00.000Z",
+  },
 }
 
 describe("connector CLI command handlers", () => {
@@ -248,6 +279,11 @@ describe("connector CLI command handlers", () => {
           status: 201,
         })
       }
+      if (input.toString().endsWith("/materialize")) {
+        return Response.json(materializeResponse, {
+          status: 201,
+        })
+      }
 
       return Response.json({
         resources: [resourceResponse],
@@ -318,6 +354,26 @@ describe("connector CLI command handlers", () => {
       ok: true,
       status: 201,
     })
+    await expect(
+      runConnectorArtifactMaterialize({
+        apiKey: "test-key",
+        documentId: "doc_123",
+        env,
+        externalResourceId: "connres_123",
+        fetch,
+        organizationId: "org_123",
+        syncJobId: "connsync_123",
+      })
+    ).resolves.toMatchObject({
+      command: "connectors artifacts materialize",
+      data: {
+        documentVersion: {
+          sourceType: "connector",
+        },
+      },
+      ok: true,
+      status: 201,
+    })
 
     expect(requests).toEqual([
       {
@@ -348,6 +404,15 @@ describe("connector CLI command handlers", () => {
         },
         method: "POST",
         target: "https://api.example.test/connectors/resources/connres_123/artifact",
+      },
+      {
+        body: {
+          documentId: "doc_123",
+          organizationId: "org_123",
+          syncJobId: "connsync_123",
+        },
+        method: "POST",
+        target: "https://api.example.test/connectors/resources/connres_123/materialize",
       },
     ])
   })

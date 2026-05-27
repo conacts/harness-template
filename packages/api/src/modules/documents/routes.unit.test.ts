@@ -194,6 +194,20 @@ describe("document routes", () => {
       },
       method: "POST",
     })
+    const parseStorageResponse = await app.request(
+      "/versions/docver_123/parse/storage-backed-text",
+      {
+        body: JSON.stringify({
+          maxChunkCharacters: 100,
+          organizationId: "org_123",
+        }),
+        headers: {
+          [apiKeyHeaderName]: "valid-key",
+          "content-type": "application/json",
+        },
+        method: "POST",
+      }
+    )
 
     await expect(reserveResponse.json()).resolves.toEqual(buildReserveUploadResponse())
     expect(reserveResponse.status).toBe(201)
@@ -232,6 +246,16 @@ describe("document routes", () => {
     await expect(parseResponse.json()).resolves.toEqual(buildParseResponse())
     expect(parseResponse.status).toBe(200)
     expect(service.parseUploadedTextVersionEffect).toHaveBeenCalledWith(validActor, {
+      documentVersionId: "docver_123",
+      values: {
+        maxChunkCharacters: 100,
+        organizationId: "org_123",
+      },
+    })
+
+    await expect(parseStorageResponse.json()).resolves.toEqual(buildParseResponse())
+    expect(parseStorageResponse.status).toBe(200)
+    expect(service.parseStorageBackedTextVersionEffect).toHaveBeenCalledWith(validActor, {
       documentVersionId: "docver_123",
       values: {
         maxChunkCharacters: 100,
@@ -405,6 +429,11 @@ function createDocumentsServiceStub(
     parseUploadedTextVersionEffect:
       overrides.parseUploadedTextVersionEffect ??
       vi.fn<DocumentsApiService["parseUploadedTextVersionEffect"]>(() =>
+        Effect.succeed(buildParseResponse())
+      ),
+    parseStorageBackedTextVersionEffect:
+      overrides.parseStorageBackedTextVersionEffect ??
+      vi.fn<DocumentsApiService["parseStorageBackedTextVersionEffect"]>(() =>
         Effect.succeed(buildParseResponse())
       ),
     parseTextVersionEffect:

@@ -8,6 +8,7 @@ import {
   connectorExternalArtifactStatusValues,
   connectorExternalResourceStatusValues,
   connectorProviderIdValues,
+  connectorRematerializationPolicyValues,
   connectorSyncModeValues,
   type ConnectorConnectionHealthStatus,
   type ConnectorConnectionStatus,
@@ -17,6 +18,7 @@ import {
   type ConnectorExternalResourceStatus,
   type ConnectorJsonObject,
   type ConnectorProviderId,
+  type ConnectorRematerializationPolicy,
   type ConnectorSyncMode,
 } from "../connectors.js"
 import { ConnectorsInputError, ConnectorsNotFoundError, ConnectorsStateError } from "../errors.js"
@@ -228,6 +230,16 @@ export const normalizeExternalArtifactStatusEffect = Effect.fn(
   )
 })
 
+export const normalizeRematerializationPolicyEffect = Effect.fn(
+  "connectors.service.normalizeRematerializationPolicy"
+)(function* (value: ConnectorRematerializationPolicy | undefined) {
+  return yield* normalizeEnumEffect(
+    "rematerializationPolicy",
+    value ?? "create_new_version",
+    connectorRematerializationPolicyValues
+  )
+})
+
 export function statusForHealthStatus(
   healthStatus: ConnectorConnectionHealthStatus
 ): ConnectorConnectionStatus {
@@ -436,6 +448,21 @@ function rejectCredentialLikeMetadataEffect(
   field: string,
   value: ConnectorJsonObject
 ): Effect.Effect<void, ConnectorsInputError> {
+  const path = findCredentialLikeMetadataPath(value)
+
+  if (path) {
+    return Effect.fail(
+      new ConnectorsInputError({
+        field: `${field}.${path}`,
+        message: `Connector ${field} must not contain credential secret metadata.`,
+      })
+    )
+  }
+
+  return Effect.void
+}
+
+function findCredentialLikeMetadataPath(value: unknown): string | null {
   const sensitiveKeys = new Set([
     "accesstoken",
     "apikey",
@@ -445,16 +472,33 @@ function rejectCredentialLikeMetadataEffect(
     "secret",
   ])
 
-  for (const key of Object.keys(value)) {
+  if (Array.isArray(value)) {
+    for (const [index, entry] of value.entries()) {
+      const path = findCredentialLikeMetadataPath(entry)
+
+      if (path) {
+        return `${index}.${path}`
+      }
+    }
+
+    return null
+  }
+
+  if (typeof value !== "object" || value === null) {
+    return null
+  }
+
+  for (const [key, entry] of Object.entries(value)) {
     if (sensitiveKeys.has(key.toLowerCase().replaceAll(/[^a-z0-9]/g, ""))) {
-      return Effect.fail(
-        new ConnectorsInputError({
-          field,
-          message: `Connector ${field} must not contain credential secret metadata.`,
-        })
-      )
+      return key
+    }
+
+    const path = findCredentialLikeMetadataPath(entry)
+
+    if (path) {
+      return `${key}.${path}`
     }
   }
 
-  return Effect.void
+  return null
 }

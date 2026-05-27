@@ -136,6 +136,18 @@ export function createConnectorSyncJobOperations(
           })
         }
 
+        const shouldTombstoneMissingResources =
+          syncJob.mode === "full" && input.tombstoneMissingResources === true
+        const tombstonedResourceCount = shouldTombstoneMissingResources
+          ? yield* repository.markMissingConnectorExternalResourcesDeletedEffect({
+              connectionId: syncJob.connectionId,
+              organizationId: syncJob.organizationId,
+              providerId: syncJob.providerId,
+              seenProviderResourceIds: resources.map((resource) => resource.providerResourceId),
+              updatedAt: completedAt,
+            })
+          : 0
+
         if (cursor) {
           yield* repository.upsertConnectorSyncCursorEffect({
             connectionId: syncJob.connectionId,
@@ -155,7 +167,12 @@ export function createConnectorSyncJobOperations(
           values: {
             artifactCount,
             completedAt,
-            metadataJson,
+            metadataJson: shouldTombstoneMissingResources
+              ? {
+                  ...metadataJson,
+                  tombstonedResourceCount,
+                }
+              : metadataJson,
             resourceCount: resources.length,
             status: "completed",
             updatedAt: completedAt,

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, inArray, ne, not } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
@@ -26,6 +26,7 @@ import type {
   ListConnectorConnectionRecordsInput,
   ListConnectorExternalArtifactRecordsInput,
   ListConnectorExternalResourceRecordsInput,
+  MarkMissingConnectorExternalResourcesDeletedRecordInput,
   UpdateConnectorConnectionHealthRecordInput,
   UpdateConnectorSyncJobCompletedRecordInput,
   UpdateConnectorSyncJobFailedRecordInput,
@@ -375,6 +376,43 @@ export function createDrizzleConnectorsRepository(
     })
   })
 
+  const markMissingConnectorExternalResourcesDeletedEffect = Effect.fn(
+    "connectors.repository.markMissingExternalResourcesDeleted"
+  )(function* (input: MarkMissingConnectorExternalResourcesDeletedRecordInput) {
+    const seenProviderResourceIds = [...new Set(input.seenProviderResourceIds)]
+    const conditions = [
+      eq(connectorExternalResource.connectionId, input.connectionId),
+      eq(connectorExternalResource.organizationId, input.organizationId),
+      eq(connectorExternalResource.providerId, input.providerId),
+      ne(connectorExternalResource.status, "deleted"),
+    ]
+
+    if (seenProviderResourceIds.length > 0) {
+      conditions.push(
+        not(inArray(connectorExternalResource.providerResourceId, seenProviderResourceIds))
+      )
+    }
+
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(connectorExternalResource)
+          .set({
+            status: "deleted",
+            updatedAt: input.updatedAt,
+          })
+          .where(and(...conditions))
+          .returning({ id: connectorExternalResource.id }),
+      catch: (cause) =>
+        new ConnectorsRepositoryError({
+          cause,
+          operation: "markMissingConnectorExternalResourcesDeleted",
+        }),
+    })
+
+    return rows.length
+  })
+
   const createConnectorExternalArtifactEffect = Effect.fn(
     "connectors.repository.createExternalArtifact"
   )(function* (input: CreateConnectorExternalArtifactRecordInput) {
@@ -452,6 +490,7 @@ export function createDrizzleConnectorsRepository(
     listConnectorConnectionsEffect,
     listConnectorExternalArtifactsEffect,
     listConnectorExternalResourcesEffect,
+    markMissingConnectorExternalResourcesDeletedEffect,
     updateConnectorConnectionHealthEffect,
     updateConnectorSyncJobCompletedEffect,
     updateConnectorSyncJobFailedEffect,

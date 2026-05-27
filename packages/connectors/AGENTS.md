@@ -3,7 +3,7 @@
 `packages/connectors` owns shared ingestion primitives for customer-owned
 external systems.
 
-Package status: stage 2 mock provider and API/CLI smoke loop.
+Package status: stage 6 hardening with Google Drive provider alpha.
 
 ## Read First
 
@@ -26,32 +26,39 @@ Package status: stage 2 mock provider and API/CLI smoke loop.
 Implemented now:
 
 - `src/connectors.ts`;
+- `src/actions.ts`;
 - `src/audit/`;
 - `src/providers/types.ts`;
 - `src/providers/registry.ts`;
+- `src/providers/retry.ts`;
+- `src/providers/google-drive/`;
 - `src/providers/mock/`;
 - `src/service/` lifecycle operations;
+- `src/service/materialization.ts`;
 - `src/service/transactions/`;
 - `src/repository/` Drizzle/default repository;
 - `src/testing/builders/`;
 - `src/testing/factories/`;
 - `src/testing/repository.ts`;
+- `src/testing/service-fixtures.ts`;
 - `src/testing/types.ts`;
 - `src/testing/index.ts`;
 - DB schema, migration, and repository integration tests.
 
 Intentionally absent until real behavior exists:
 
-- `src/actions.ts`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- storage/document materialization behavior.
 
-The Stage 2 service runs provider health, sync, and fetch work outside
-connector lifecycle transactions, then records durable state through audited
-service methods. Storage byte operations, document creation, and evidence
-citation work still belong to later stages or composing packages.
+The Stage 6 service runs provider health, sync, fetch, and materialization work
+outside connector lifecycle transactions, then records connector lifecycle state
+through audited service methods. It also owns idempotent sync replay,
+complete-full-sync tombstones, provider retry/backoff taxonomy, Google Drive
+credential health states, artifact size caps, and explicit
+`create_new_version` re-materialization. Materialization composes
+`@repo/storage` and `@repo/documents`; evidence citation work still belongs to
+product code or journeys that compose `@repo/evidence`.
 
 ## Do
 
@@ -61,7 +68,12 @@ citation work still belong to later stages or composing packages.
   generic connector records.
 - Keep provider-specific SDK behavior under `src/providers/<provider>/` once
   providers exist.
-- Add the mock provider before the real Google Drive provider.
+- Keep mock-provider flows deterministic and keep Google Drive live tests
+  opt-in only.
+- Tombstone resources by omission only from complete full syncs, never from
+  incremental or partial paginated sync results.
+- Preserve the explicit `create_new_version` re-materialization policy until a
+  durable materialization index supports another policy.
 - Use Effect for service behavior, dependency access, provider IO, and typed
   failures.
 - Keep package-owned audit action names and recorders under `src/audit/` once
@@ -92,9 +104,10 @@ citation work still belong to later stages or composing packages.
 
 ## First Slice
 
-The first real slice should model organization-scoped connections, external
-resources, sync jobs, sync cursors, and fetched artifacts. It should prove the
-mock-provider lifecycle before any Google Drive SDK code lands.
+The first real slice models organization-scoped connections, external
+resources, sync jobs, sync cursors, fetched artifacts, and connector-owned
+materialization. It proves the lifecycle with the mock provider and keeps the
+Google Drive alpha behind the same provider contract.
 
 Target loop:
 

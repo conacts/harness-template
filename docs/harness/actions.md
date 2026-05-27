@@ -248,9 +248,9 @@ data:
 - API operation ids from the generated OpenAPI snapshot;
 - required API operation ids for these OpenAPI tags and owners:
   `Agents` -> `@repo/agents`, `Chats` -> `@repo/chat`,
-  `Documents` -> `@repo/documents`, `Evidence` -> `@repo/evidence`,
-  `Exports` -> `@repo/exports`, `Payments` -> `@repo/payments`, and
-  `Workspaces` -> `@repo/workspaces`;
+  `Connectors` -> `@repo/connectors`, `Documents` -> `@repo/documents`,
+  `Evidence` -> `@repo/evidence`, `Exports` -> `@repo/exports`,
+  `Payments` -> `@repo/payments`, and `Workspaces` -> `@repo/workspaces`;
 - workspace CLI commands;
 - journey ids for package-level durable flows;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
@@ -300,10 +300,15 @@ Document upload-native behavior is intentionally represented as document
 actions, not storage actions. `packages/storage` reserves metadata, writes
 bytes, reads text, and manages provider lifecycle. `packages/documents` owns the
 product capabilities users and agents invoke: create a document, create or
-finalize upload-backed text versions, parse uploaded text, and list chunks.
+finalize upload-backed text versions, create connector-backed storage versions,
+parse storage-backed text, and list chunks.
 
 `documents.version.upload.text.reserve` remains a product action because it is a
 public mutation that reserves storage metadata for a document version workflow.
 It explicitly opts out of audit because the product-visible lifecycle event is
 `document.version.created`, emitted only once bytes are available and a durable
 document version exists.
+Connector materialization invokes the document-version create action through
+`@repo/documents` after a fetched artifact has been written to
+organization-owned storage; the connector API route is the public operation
+that exposes that import workflow.

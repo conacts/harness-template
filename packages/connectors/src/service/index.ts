@@ -26,6 +26,8 @@ export type {
   ListConnectorConnectionsInput,
   ListConnectorExternalArtifactsInput,
   ListConnectorExternalResourcesInput,
+  MaterializeConnectorArtifactInput,
+  MaterializeConnectorArtifactResult,
   RecordConnectorConnectionHealthCheckInput,
   RecordFetchedConnectorArtifactInput,
   StartConnectorSyncJobInput,

@@ -74,19 +74,21 @@ For that path, the version row stores byte size and SHA-256 checksum only. The
 parse adapter must receive the source text again and verify the checksum before
 writing parse runs, chunks, or source spans.
 
-Upload-backed document versions are created through
-`createUploadDocumentVersionEffect`. That method validates the storage object
-through `packages/storage`, requires organization ownership for the same
+Storage-backed document versions are created through
+`createStorageBackedDocumentVersionEffect`. That method validates the storage
+object through `packages/storage`, requires organization ownership for the same
 organization as the document, requires the object to be `available`, and copies
 content type, byte size, checksum, filename, and storage object id into an
-immutable document version.
+immutable document version. It allows `sourceType: "upload"` and
+`sourceType: "connector"`; upload-specific helpers delegate to it.
 
-The uploaded parse path is text-family only. Use
-`parseUploadedTextDocumentVersionEffect` to parse an upload-backed version whose
-content type resolves to `text/plain`, Markdown, or CSV. The method selects the
-parser from the version content type, starts a parse run, reads text through the
-owner-scoped storage service, persists chunks and source spans, and marks the
-run failed if storage read or parser execution fails after the run starts.
+The storage-backed parse path is text-family only. Use
+`parseStorageBackedTextDocumentVersionEffect` to parse an upload- or
+connector-backed version whose content type resolves to `text/plain`, Markdown,
+or CSV. The method selects the parser from the version content type, starts a
+parse run, reads text through the owner-scoped storage service, persists chunks
+and source spans, and marks the run failed if storage read or parser execution
+fails after the run starts. Upload-specific parsing delegates to the same path.
 
 Provider read/download helpers should stay provider-owned in
 `packages/storage`, remain scoped by storage object ownership, and return typed
@@ -167,9 +169,11 @@ Use `createDocumentsService` for document lifecycle behavior:
 - `createDocumentEffect`: create an organization-scoped document.
 - `createDocumentVersionEffect`: append immutable non-upload source-version
   metadata.
-- `createUploadDocumentVersionEffect`: append immutable upload source-version
-  metadata after validating the storage object belongs to the document
-  organization.
+- `createStorageBackedDocumentVersionEffect`: append immutable upload or
+  connector source-version metadata after validating the storage object belongs
+  to the document organization.
+- `createUploadDocumentVersionEffect`: upload-specific wrapper around the
+  storage-backed version helper.
 - `getDocumentEffect`: read one document by organization and id.
 - `getDocumentVersionEffect`: read one version by organization and id.
 - `listDocumentsEffect`: list documents for an organization.
@@ -179,8 +183,11 @@ Use `createDocumentsService` for document lifecycle behavior:
   completed.
 - `failParseRunEffect`: mark the run failed and record the failure audit event.
 - `listDocumentChunksEffect`: list normalized chunks by version or parse run.
-- `parseUploadedTextDocumentVersionEffect`: parse a storage-backed `text/plain`,
-  Markdown, or CSV upload version through the matching deterministic parser.
+- `parseStorageBackedTextDocumentVersionEffect`: parse a storage-backed
+  `text/plain`, Markdown, or CSV upload or connector version through the
+  matching deterministic parser.
+- `parseUploadedTextDocumentVersionEffect`: upload-specific wrapper around the
+  storage-backed text parser.
 
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
@@ -291,13 +298,17 @@ workflows:
 - `POST /documents/versions/{documentVersionId}/parse/uploaded-text` reads
   `text/plain`, Markdown, or CSV content through `packages/storage` and parses
   it into chunks and source spans.
+- `POST /documents/versions/{documentVersionId}/parse/storage-backed-text`
+  reads upload- or connector-backed `text/plain`, Markdown, or CSV content
+  through `packages/storage` and parses it into chunks and source spans.
 - `GET /documents/versions/{documentVersionId}/chunks` lists parsed chunks.
 
 This path is intentionally text-family-only. It proves the lifecycle without
-browser upload UX, connectors, OCR, or binary parsing. Because document versions do not
+browser upload UX, OCR, or binary parsing. Because document versions do not
 store raw content, the pasted-text parse route requires the source text again
-and verifies it against the version checksum before writing chunks. Uploaded
-text-family versions read content from the owner-scoped storage service instead.
+and verifies it against the version checksum before writing chunks.
+Storage-backed upload and connector text-family versions read content from the
+owner-scoped storage service instead.
 
 The route sequence is:
 
@@ -371,8 +382,9 @@ manifest permissions such as `document:create`, `document_version:create`,
 work.
 
 The API routes are not a full upload product. Do not add browser upload UX,
-connector imports, OCR, or AI parsing to the HTTP adapter until the package
-service has a durable source-input boundary for that behavior.
+OCR, or AI parsing to the HTTP adapter until the package service has a durable
+source-input boundary for that behavior. Connector imports should enter through
+`@repo/connectors` materialization, then use the storage-backed parser route.
 
 ## Testing Expectations
 
@@ -413,9 +425,9 @@ start, completion, and failure writes through the package-local transaction
 runner on the DB-backed path.
 
 The API visibility slice exposes document creation, pasted text versions,
-upload-backed text-family versions, pasted/uploaded text parsing, and chunk
-listing through organization-scoped API key routes. `packages/journeys` now
-proves upload-backed plain text and Markdown paths through the running API and
-verifies chunks plus audit events. The next larger slice should add browser
-upload UX, connector-backed source registration, or binary parser support only
-after the storage and document contracts stay stable.
+upload- and connector-backed text-family versions, pasted/storage-backed text
+parsing, and chunk listing through organization-scoped API key routes.
+`packages/journeys` now proves upload-backed plain text and Markdown paths plus
+connector materialization through the running API and verifies chunks plus audit
+events. The next larger slice should add browser upload UX or binary parser
+support only after the storage and document contracts stay stable.

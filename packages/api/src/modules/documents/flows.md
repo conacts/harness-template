@@ -114,6 +114,36 @@ sequenceDiagram
   Route-->>Client: "200 parse response"
 ```
 
+## Storage-Backed Text Parse
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Route as "documents route"
+  participant Service as "documents API service"
+  participant Docs as "packages/documents"
+  participant Storage as "packages/storage"
+  participant Parser as "selected text parser"
+  participant DB as "Postgres"
+  participant Audit as "packages/audit"
+
+  Client->>Route: "POST /documents/versions/{versionId}/parse/storage-backed-text"
+  Route->>Route: "require x-api-key with organization:write"
+  Route->>Service: "parseStorageBackedTextVersionEffect(actor, body)"
+  Service->>Service: "assert organization access"
+  Service->>Docs: "parseStorageBackedTextDocumentVersionEffect"
+  Docs->>DB: "select upload or connector document_version"
+  Docs->>DB: "insert document_parse_run"
+  Docs->>Audit: "record document.parse.started"
+  Docs->>Storage: "readStorageObjectTextEffect"
+  Storage-->>Docs: "text content"
+  Docs->>Docs: "select parser from version content type"
+  Docs->>Parser: "parseEffect(contentText)"
+  Docs->>DB: "insert chunks/source spans and complete run"
+  Docs->>Audit: "record document.parse.completed"
+  Route-->>Client: "200 parse response"
+```
+
 ## Parser Failure
 
 ```mermaid

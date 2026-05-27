@@ -45,8 +45,11 @@ The documents API has two source paths:
   bytes through storage, creates an immutable document version that references
   the storage object, and parses by reading text back through storage.
 
-Connector imports, generated files, and large parser artifacts should follow
-the upload-backed model once those flows exist.
+Connector imports now use the same storage-backed model through
+`@repo/connectors`: fetch the artifact, write bytes through storage, create a
+connector-backed document version, and parse by reading text back through
+storage. Generated files and large parser artifacts should follow the
+storage-backed model when those flows exist.
 
 ## Ownership
 
@@ -187,8 +190,9 @@ user-facing product capabilities. Do not add storage actions just to satisfy
 document upload coverage; document routes should be covered by
 `@repo/documents` actions.
 
-The current upload-native proof path is
-`packages/journeys/src/journeys/documents.e2e.test.ts`: create an organization
-and workspace, create a document, write text-family artifacts through the
-storage path, create upload-backed versions, parse them, verify chunks, and
-verify document audit events.
+The current storage-backed proof paths are
+`packages/journeys/src/journeys/documents.e2e.test.ts` for upload-backed text
+and `packages/journeys/src/journeys/connectors.e2e.test.ts` for
+connector-backed text: create an organization and workspace, create a document,
+write text-family artifacts through storage, create storage-backed versions,
+parse them, verify chunks, and verify audit events.

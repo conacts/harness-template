@@ -158,6 +158,14 @@ export type UpsertConnectorExternalResourceRecordInput = {
   readonly webUrl?: string | null
 }
 
+export type MarkMissingConnectorExternalResourcesDeletedRecordInput = {
+  readonly connectionId: string
+  readonly organizationId: string
+  readonly providerId: ConnectorProviderId
+  readonly seenProviderResourceIds: readonly string[]
+  readonly updatedAt: Date
+}
+
 export type GetConnectorExternalResourceRecordInput = {
   readonly externalResourceId: string
   readonly organizationId: string
@@ -242,6 +250,9 @@ export type ConnectorsRepository = {
   readonly listConnectorExternalResourcesEffect: (
     input: ListConnectorExternalResourceRecordsInput
   ) => Effect.Effect<ConnectorExternalResourceRecord[], ConnectorsRepositoryError>
+  readonly markMissingConnectorExternalResourcesDeletedEffect: (
+    input: MarkMissingConnectorExternalResourcesDeletedRecordInput
+  ) => Effect.Effect<number, ConnectorsRepositoryError>
   readonly updateConnectorConnectionHealthEffect: (
     input: UpdateConnectorConnectionHealthRecordInput
   ) => Effect.Effect<ConnectorConnectionRecord | null, ConnectorsRepositoryError>

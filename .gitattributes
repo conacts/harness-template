@@ -1,1 +1,3 @@
 packages/db/migrations/meta/*.json linguist-generated=true -diff
+packages/api-client/src/openapi.generated.ts linguist-generated=true -diff
+packages/api-client/src/openapi.json linguist-generated=true -diff

@@ -20,6 +20,7 @@ export type {
   ListConnectorConnectionRecordsInput,
   ListConnectorExternalArtifactRecordsInput,
   ListConnectorExternalResourceRecordsInput,
+  MarkMissingConnectorExternalResourcesDeletedRecordInput,
   UpdateConnectorConnectionHealthRecordInput,
   UpdateConnectorSyncJobCompletedRecordInput,
   UpdateConnectorSyncJobFailedRecordInput,

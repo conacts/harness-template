@@ -1,0 +1,152 @@
+import { createHash } from "node:crypto"
+
+import { Effect } from "effect"
+
+import { ConnectorsInputError, ConnectorsMaterializationError } from "../errors.js"
+import type { ConnectorsServiceDependencies } from "./dependencies.js"
+import type {
+  ConnectorsService,
+  FetchConnectorArtifactResult,
+  MaterializeConnectorArtifactInput,
+  MaterializeConnectorArtifactResult,
+} from "./types.js"
+import { normalizeRematerializationPolicyEffect } from "./validation.js"
+
+type ConnectorMaterializationOperations = Pick<ConnectorsService, "fetchArtifactEffect">
+
+type ArtifactBody = {
+  readonly body: string | Uint8Array
+  readonly byteSize: number
+  readonly checksumSha256: string
+}
+
+export function createConnectorMaterializationOperations(
+  dependencies: ConnectorsServiceDependencies,
+  operations: ConnectorMaterializationOperations
+): Pick<ConnectorsService, "materializeArtifactEffect"> {
+  const materializeArtifactEffect = Effect.fn("connectors.service.materializeArtifact")(function* (
+    input: MaterializeConnectorArtifactInput
+  ) {
+    yield* normalizeRematerializationPolicyEffect(input.rematerializationPolicy)
+    const fetched = yield* operations.fetchArtifactEffect({
+      actor: input.actor,
+      context: input.context,
+      externalResourceId: input.externalResourceId,
+      kind: input.kind,
+      organizationId: input.organizationId,
+      syncJobId: input.syncJobId,
+    })
+    const artifactBody = yield* createArtifactBodyEffect(fetched)
+    if (artifactBody.byteSize > dependencies.maxArtifactBytes) {
+      return yield* Effect.fail(
+        new ConnectorsInputError({
+          field: "externalResourceId",
+          message: `Connector artifact body is ${artifactBody.byteSize} bytes, exceeding the ${dependencies.maxArtifactBytes} byte limit.`,
+        })
+      )
+    }
+
+    const storage = yield* dependencies.resolveStorageServiceEffect()
+    const documents = yield* dependencies.resolveDocumentsServiceEffect()
+    const owner = {
+      organizationId: fetched.artifact.organizationId,
+      type: "organization",
+    } as const
+    const reserved = yield* storage
+      .reserveStorageObjectEffect({
+        byteSize: artifactBody.byteSize,
+        checksumSha256: artifactBody.checksumSha256,
+        contentType: fetched.artifact.contentType,
+        createdByUserId: input.actor?.type === "user" ? (input.actor.id ?? null) : null,
+        originalFilename: fetched.artifact.originalFilename,
+        owner,
+        purpose: "document",
+        visibility: "organization",
+      })
+      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "reserveStorageObject")))
+    const uploaded = yield* storage
+      .uploadReservedStorageObjectEffect({
+        body: artifactBody.body,
+        checksumSha256: artifactBody.checksumSha256,
+        owner,
+        storageObjectId: reserved.id,
+      })
+      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "uploadStorageObject")))
+    const documentVersion = yield* documents
+      .createStorageBackedDocumentVersionEffect({
+        actionId: "documents.version.create",
+        actor: input.actor,
+        authorization: input.documentAuthorization,
+        context: input.context,
+        documentId: input.documentId,
+        organizationId: fetched.artifact.organizationId,
+        sourceType: "connector",
+        storageObjectId: uploaded.storageObject.id,
+      })
+      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "createDocumentVersion")))
+
+    return {
+      artifact: fetched.artifact,
+      documentVersion,
+      storageObject: uploaded.storageObject,
+    } satisfies MaterializeConnectorArtifactResult
+  })
+
+  return {
+    materializeArtifactEffect,
+  }
+}
+
+const createArtifactBodyEffect = Effect.fn("connectors.service.createArtifactBody")(function* (
+  fetched: FetchConnectorArtifactResult
+) {
+  if (fetched.artifact.status !== "available") {
+    return yield* Effect.fail(
+      new ConnectorsInputError({
+        field: "externalResourceId",
+        message: "Only available connector artifacts can be materialized.",
+      })
+    )
+  }
+
+  if (fetched.contentText !== null && fetched.contentText !== undefined) {
+    const bytes = new TextEncoder().encode(fetched.contentText)
+
+    return {
+      body: fetched.contentText,
+      byteSize: bytes.byteLength,
+      checksumSha256: createSha256(bytes),
+    } satisfies ArtifactBody
+  }
+
+  if (fetched.contentBase64 !== null && fetched.contentBase64 !== undefined) {
+    const bytes = Buffer.from(fetched.contentBase64, "base64")
+
+    return {
+      body: bytes,
+      byteSize: bytes.byteLength,
+      checksumSha256: createSha256(bytes),
+    } satisfies ArtifactBody
+  }
+
+  return yield* Effect.fail(
+    new ConnectorsInputError({
+      field: "externalResourceId",
+      message: "Fetched connector artifact content is required for materialization.",
+    })
+  )
+})
+
+function createMaterializationError(
+  cause: unknown,
+  operation: string
+): ConnectorsMaterializationError {
+  return new ConnectorsMaterializationError({
+    cause,
+    operation,
+  })
+}
+
+function createSha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex")
+}

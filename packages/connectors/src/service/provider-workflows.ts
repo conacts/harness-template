@@ -1,7 +1,15 @@
 import { Effect } from "effect"
 
-import { ConnectorsProviderError, type ConnectorsRepositoryError } from "../errors.js"
-import type { ConnectorProviderFetchedArtifact } from "../providers/index.js"
+import {
+  ConnectorsProviderError,
+  ConnectorsStateError,
+  type ConnectorsRepositoryError,
+} from "../errors.js"
+import { createConnectorProviderRetryMetadata } from "../providers/retry.js"
+import type {
+  ConnectorProviderFetchedArtifact,
+  ConnectorProviderSyncResult,
+} from "../providers/index.js"
 import type { ConnectorSyncCursorRecord } from "../repository/index.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
@@ -113,10 +121,7 @@ export function createConnectorProviderWorkflowOperations(
               context: input.context,
               errorCode: error.code,
               errorMessage: error.message,
-              metadata: {
-                providerOperation: error.operation,
-                providerRetryable: error.retryable,
-              },
+              metadata: createConnectorProviderRetryMetadata(error),
               organizationId: connection.organizationId,
               syncJobId: syncJob.id,
             })
@@ -133,6 +138,7 @@ export function createConnectorProviderWorkflowOperations(
       organizationId: connection.organizationId,
       resources: syncResult.resources,
       syncJobId: syncJob.id,
+      tombstoneMissingResources: shouldTombstoneMissingResources(mode, syncResult),
     } satisfies CompleteConnectorSyncJobInput)
   })
 
@@ -159,6 +165,16 @@ export function createConnectorProviderWorkflowOperations(
       organizationId: externalResource.organizationId,
     })
     yield* requireConnectionSyncableEffect(connection)
+    if (externalResource.status === "deleted") {
+      return yield* Effect.fail(
+        new ConnectorsStateError({
+          message: `Connector external resource ${externalResource.id} cannot be fetched while deleted.`,
+          resourceId: externalResource.id,
+          resourceType: "connector_external_resource",
+          state: externalResource.status,
+        })
+      )
+    }
 
     const provider = yield* dependencies.resolveProviderEffect(connection.providerId)
     const fetched = yield* provider
@@ -177,6 +193,26 @@ export function createConnectorProviderWorkflowOperations(
           }).pipe(Effect.flatMap(() => Effect.fail(error)))
         )
       )
+    if (fetched.byteSize > dependencies.maxArtifactBytes) {
+      const error = new ConnectorsProviderError({
+        code: "CONNECTOR_ARTIFACT_TOO_LARGE",
+        message: `Connector artifact ${externalResource.providerResourceId} is ${fetched.byteSize} bytes, exceeding the ${dependencies.maxArtifactBytes} byte limit.`,
+        operation: "fetch_artifact",
+        providerId: connection.providerId,
+        resourceId: externalResource.providerResourceId,
+        retryable: false,
+      })
+
+      yield* recordFailedFetchedArtifactEffect(operations, input, error, {
+        contentType: fetched.contentType,
+        externalResourceId: externalResource.id,
+        originalFilename: fetched.originalFilename ?? externalResource.displayName,
+        syncJobId,
+      })
+
+      return yield* Effect.fail(error)
+    }
+
     const artifact = yield* operations.recordFetchedArtifactEffect(
       toRecordFetchedArtifactInput(input, fetched, {
         externalResourceId: externalResource.id,
@@ -215,6 +251,21 @@ function readConnectorSyncCursorEffect(
   })
 }
 
+function shouldTombstoneMissingResources(
+  mode: SyncConnectorConnectionInput["mode"],
+  syncResult: ConnectorProviderSyncResult
+): boolean {
+  if (mode !== "full") {
+    return false
+  }
+
+  return readCompleteFlag(syncResult.cursor?.value) || readCompleteFlag(syncResult.metadata)
+}
+
+function readCompleteFlag(value: Readonly<Record<string, unknown>> | null | undefined): boolean {
+  return value?.complete === true
+}
+
 function recordUnhealthyProviderResultEffect(
   operations: ConnectorProviderWorkflowOperations,
   input: CheckConnectorConnectionHealthInput,
@@ -250,10 +301,7 @@ function recordFailedFetchedArtifactEffect(
     errorMessage: error.message,
     externalResourceId: defaults.externalResourceId,
     kind: input.kind ?? "source",
-    metadata: {
-      providerOperation: error.operation,
-      providerRetryable: error.retryable,
-    },
+    metadata: createConnectorProviderRetryMetadata(error),
     organizationId: input.organizationId,
     originalFilename: defaults.originalFilename,
     status: "failed",

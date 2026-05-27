@@ -8,6 +8,8 @@ import {
   type ConnectorSyncJobRecord,
   type ConnectorsService,
 } from "@repo/connectors"
+import type { DocumentsAccessAuthorizationInput, DocumentVersionRecord } from "@repo/documents"
+import { STORAGE_OBJECT_STATUSES, type StorageObjectRecord } from "@repo/storage"
 import { Effect } from "effect"
 
 import { ConnectorsOrganizationForbiddenError, type ConnectorsApiServiceError } from "./errors.js"
@@ -25,6 +27,8 @@ import type {
   CreateConnectorConnectionRequest,
   FetchConnectorArtifactRequest,
   FetchConnectorArtifactResponse,
+  MaterializeConnectorArtifactRequest,
+  MaterializeConnectorArtifactResponse,
   StartConnectorSyncRequest,
 } from "./schemas.js"
 
@@ -49,6 +53,13 @@ export type ConnectorsApiService = {
       readonly values: FetchConnectorArtifactRequest
     }
   ) => ConnectorsApiServiceEffect<FetchConnectorArtifactResponse>
+  readonly materializeArtifactEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly externalResourceId: string
+      readonly values: MaterializeConnectorArtifactRequest
+    }
+  ) => ConnectorsApiServiceEffect<MaterializeConnectorArtifactResponse>
   readonly getConnectionEffect: (
     actor: ApiActorContext,
     input: {
@@ -87,6 +98,8 @@ export function createConnectorsApiService(
       checkConnectionHealthEffect(connectors, actor, input),
     createConnectionEffect: (actor, input) => createConnectionEffect(connectors, actor, input),
     fetchArtifactEffect: (actor, input) => fetchArtifactEffect(connectors, actor, input),
+    materializeArtifactEffect: (actor, input) =>
+      materializeArtifactEffect(connectors, actor, input),
     getConnectionEffect: (actor, input) => getConnectionEffect(connectors, actor, input),
     listConnectionsEffect: (actor, query) => listConnectionsEffect(connectors, actor, query),
     listExternalResourcesEffect: (actor, query) =>
@@ -242,6 +255,35 @@ const fetchArtifactEffect = Effect.fn("api.connectors.service.fetchArtifact")(fu
   } satisfies FetchConnectorArtifactResponse
 })
 
+const materializeArtifactEffect = Effect.fn("api.connectors.service.materializeArtifact")(
+  function* (
+    connectors: ConnectorsService,
+    actor: ApiActorContext,
+    input: {
+      readonly externalResourceId: string
+      readonly values: MaterializeConnectorArtifactRequest
+    }
+  ) {
+    yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+
+    const result = yield* connectors.materializeArtifactEffect({
+      actor: createAuditActor(actor),
+      documentAuthorization: createDocumentAccessAuthorization(actor),
+      documentId: input.values.documentId,
+      externalResourceId: input.externalResourceId,
+      kind: input.values.kind,
+      organizationId: input.values.organizationId,
+      syncJobId: input.values.syncJobId,
+    })
+
+    return {
+      artifact: serializeConnectorExternalArtifact(result.artifact),
+      documentVersion: serializeDocumentVersion(result.documentVersion),
+      storageObject: serializeStorageObject(result.storageObject),
+    } satisfies MaterializeConnectorArtifactResponse
+  }
+)
+
 const assertOrganizationAccessEffect = Effect.fn("api.connectors.service.assertOrganizationAccess")(
   function* (actor: ApiActorContext, organizationId: string) {
     if (actor.organizationId !== organizationId) {
@@ -259,6 +301,26 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
   return {
     id: actor.apiKeyId,
     type: actor.actorType,
+  }
+}
+
+function createDocumentAccessAuthorization(
+  actor: ApiActorContext
+): DocumentsAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: actor.apiKeyId,
+      configId: actor.configId,
+      environment: actor.environment,
+      organizationId: actor.organizationId,
+      type: "api_key",
+    },
+    permissionGrants: Object.entries(actor.permissions)
+      .map(([resource, actions]) => ({
+        permissions: [...new Set(actions)].sort(),
+        resource,
+      }))
+      .sort((left, right) => left.resource.localeCompare(right.resource)),
   }
 }
 
@@ -360,5 +422,47 @@ export function serializeConnectorExternalArtifact(
     status: artifact.status,
     syncJobId: artifact.syncJobId,
     updatedAt: artifact.updatedAt.toISOString(),
+  }
+}
+
+function serializeStorageObject(storageObject: StorageObjectRecord) {
+  return {
+    byteSize: storageObject.byteSize,
+    checksumSha256: storageObject.checksumSha256,
+    contentType: storageObject.contentType,
+    createdAt: storageObject.createdAt.toISOString(),
+    id: storageObject.id,
+    objectKey: storageObject.objectKey,
+    organizationId: storageObject.organizationId,
+    originalFilename: storageObject.originalFilename,
+    status: serializeStorageObjectStatus(storageObject.status),
+    updatedAt: storageObject.updatedAt.toISOString(),
+  }
+}
+
+function serializeStorageObjectStatus(status: string) {
+  for (const storageStatus of STORAGE_OBJECT_STATUSES) {
+    if (storageStatus === status) {
+      return storageStatus
+    }
+  }
+
+  throw new Error(`Unknown storage object status: ${status}`)
+}
+
+function serializeDocumentVersion(version: DocumentVersionRecord) {
+  return {
+    byteSize: version.byteSize,
+    checksumSha256: version.checksumSha256,
+    contentType: version.contentType,
+    createdAt: version.createdAt.toISOString(),
+    documentId: version.documentId,
+    id: version.id,
+    organizationId: version.organizationId,
+    originalFilename: version.originalFilename,
+    sourceType: version.sourceType,
+    status: version.status,
+    storageObjectId: version.storageObjectId,
+    versionNumber: version.versionNumber,
   }
 }

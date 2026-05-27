@@ -719,6 +719,11 @@ function createDocumentsServiceStub(
       vi.fn<DocumentsApiService["parseUploadedTextVersionEffect"]>(() =>
         Effect.die("Unexpected uploaded document parsing call.")
       ),
+    parseStorageBackedTextVersionEffect:
+      overrides.parseStorageBackedTextVersionEffect ??
+      vi.fn<DocumentsApiService["parseStorageBackedTextVersionEffect"]>(() =>
+        Effect.die("Unexpected storage-backed document parsing call.")
+      ),
     parseTextVersionEffect:
       overrides.parseTextVersionEffect ??
       vi.fn<DocumentsApiService["parseTextVersionEffect"]>(() =>

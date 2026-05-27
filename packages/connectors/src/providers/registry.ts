@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import type { ConnectorProviderId } from "../connectors.js"
 import { ConnectorsProviderError } from "../errors.js"
+import { googleDriveProviderDefinition } from "./google-drive/index.js"
 import { mockConnectorProviderDefinition } from "./mock/index.js"
 import type { ConnectorProviderDefinition } from "./types.js"
 
@@ -48,4 +49,7 @@ export function createConnectorProviderRegistry(
   }
 }
 
-export const defaultConnectorProviderDefinitions = [mockConnectorProviderDefinition] as const
+export const defaultConnectorProviderDefinitions = [
+  mockConnectorProviderDefinition,
+  googleDriveProviderDefinition,
+] as const

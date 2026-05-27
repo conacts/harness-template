@@ -21,6 +21,7 @@ import {
   documentVersionParamsSchema,
   documentVersionResponseSchema,
   finalizeUploadedTextDocumentVersionRequestSchema,
+  parseStorageBackedTextDocumentVersionRequestSchema,
   parseUploadedTextDocumentVersionRequestSchema,
   parseTextDocumentVersionRequestSchema,
   parseTextDocumentVersionResponseSchema,
@@ -282,6 +283,38 @@ const parseUploadedTextVersionRoute = createRoute({
   tags: ["Documents"],
 })
 
+const parseStorageBackedTextVersionRoute = createRoute({
+  method: "post",
+  operationId: "parseStorageBackedTextDocumentVersion",
+  path: "/versions/{documentVersionId}/parse/storage-backed-text",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: parseStorageBackedTextDocumentVersionRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: documentVersionParamsSchema,
+  },
+  responses: {
+    200: jsonResponse(
+      "The completed storage-backed text-family parse run and chunks.",
+      parseTextDocumentVersionResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: documentForbiddenResponse,
+    404: documentNotFoundResponse,
+    409: documentStateConflictResponse,
+    500: documentUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Parse a storage-backed upload or connector text, Markdown, or CSV document version.",
+  tags: ["Documents"],
+})
+
 const listVersionChunksRoute = createRoute({
   method: "get",
   operationId: "listDocumentVersionChunks",
@@ -455,6 +488,29 @@ export function createDocumentRoutes(options: CreateDocumentRoutesOptions) {
       return c.json(
         await runDocumentsRouteEffect(
           service.parseUploadedTextVersionEffect(getApiActor(c), {
+            documentVersionId,
+            values: c.req.valid("json"),
+          })
+        ),
+        200
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...parseStorageBackedTextVersionRoute,
+      middleware: requireApiKey({
+        permissions: writeDocumentPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { documentVersionId } = c.req.valid("param")
+
+      return c.json(
+        await runDocumentsRouteEffect(
+          service.parseStorageBackedTextVersionEffect(getApiActor(c), {
             documentVersionId,
             values: c.req.valid("json"),
           })

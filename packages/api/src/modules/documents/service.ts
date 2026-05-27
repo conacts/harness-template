@@ -50,6 +50,7 @@ import type {
   DocumentStorageObjectResponse,
   DocumentVersionResponse,
   FinalizeUploadedTextDocumentVersionRequest,
+  ParseStorageBackedTextDocumentVersionRequest,
   ParseUploadedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
   ParseTextDocumentVersionResponse,
@@ -107,6 +108,13 @@ export type DocumentsApiService = {
       readonly values: ParseUploadedTextDocumentVersionRequest
     }
   ) => DocumentsApiServiceEffect<ParseTextDocumentVersionResponse>
+  readonly parseStorageBackedTextVersionEffect: (
+    actor: ApiActorContext,
+    input: {
+      readonly documentVersionId: string
+      readonly values: ParseStorageBackedTextDocumentVersionRequest
+    }
+  ) => DocumentsApiServiceEffect<ParseTextDocumentVersionResponse>
   readonly reserveTextUploadEffect: (
     actor: ApiActorContext,
     input: {
@@ -138,6 +146,8 @@ export function createDocumentsApiService(
     parseTextVersionEffect: (actor, input) => parseTextVersionEffect(documents, actor, input),
     parseUploadedTextVersionEffect: (actor, input) =>
       parseUploadedTextVersionEffect(documents, actor, input),
+    parseStorageBackedTextVersionEffect: (actor, input) =>
+      parseStorageBackedTextVersionEffect(documents, actor, input),
     reserveTextUploadEffect: (actor, input) =>
       reserveTextUploadEffect(documents, storage, actor, input),
   }
@@ -474,6 +484,41 @@ const parseUploadedTextVersionEffect = Effect.fn("api.documents.service.parseUpl
     } satisfies ParseTextDocumentVersionResponse
   }
 )
+
+const parseStorageBackedTextVersionEffect = Effect.fn(
+  "api.documents.service.parseStorageBackedTextVersion"
+)(function* (
+  documents: DocumentsService,
+  actor: ApiActorContext,
+  input: {
+    readonly documentVersionId: string
+    readonly values: ParseStorageBackedTextDocumentVersionRequest
+  }
+) {
+  yield* assertOrganizationAccessEffect(actor, input.values.organizationId)
+  const authorization = createAccessAuthorization(actor)
+  yield* requireDocumentAccessEffect({
+    actionId: "documents.version.storage.text.parse",
+    authorization,
+    organizationId: input.values.organizationId,
+    resourceType: "document_version",
+  })
+
+  const completed = yield* documents.parseStorageBackedTextDocumentVersionEffect({
+    actionId: "documents.version.storage.text.parse",
+    actor: createAuditActor(actor),
+    authorization,
+    documentVersionId: input.documentVersionId,
+    maxChunkCharacters: input.values.maxChunkCharacters,
+    organizationId: input.values.organizationId,
+  })
+
+  return {
+    chunks: completed.chunks.map(serializeDocumentChunk),
+    parseRun: serializeDocumentParseRun(completed.parseRun),
+    sourceSpans: completed.sourceSpans.map(serializeDocumentSourceSpan),
+  } satisfies ParseTextDocumentVersionResponse
+})
 
 const listChunksEffect = Effect.fn("api.documents.service.listChunks")(function* (
   documents: DocumentsService,

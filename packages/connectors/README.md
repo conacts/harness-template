@@ -10,13 +10,20 @@ pnpm gen package --args name=connectors,kind=durable-primitive
 
 ## Package Status
 
-`durable-primitive` (stage 2 mock provider and API/CLI smoke loop)
+`durable-primitive` (stage 6 hardening)
 
 This package currently owns the durable connector connection, sync job, sync
 cursor, external resource, fetched artifact, repository, service, audit, and DB
 schema lifecycle. It also owns the generic provider contract and deterministic
-mock provider used by API/CLI smoke flows. Storage materialization, connector
-document creation, and live Google Drive remain staged work.
+mock provider used by API/CLI smoke flows. Materialization now composes
+`@repo/storage` and `@repo/documents` to turn fetched artifacts into
+connector-backed document versions. The Google Drive alpha provider uses the
+same provider contract for health checks, file sync, text-family export/fetch,
+and fake-client tests. Live Google Drive diagnostics are opt-in only.
+Stage 6 hardens the loop with idempotent sync replay, full-sync tombstones,
+credential health states, provider retry/backoff taxonomy, Drive rate-limit and
+cursor-invalid error codes, artifact size caps, and an explicit
+create-new-version re-materialization policy.
 
 Read `docs/harness/connectors.md` before changing connector behavior.
 
@@ -30,7 +37,7 @@ This package should own:
 - health checks, sync jobs, sync cursors, and provider error normalization;
 - external resource identity and fetched artifact metadata;
 - materialization orchestration into `@repo/storage` and connector-backed
-  `@repo/documents` versions once the lifecycle exists;
+  `@repo/documents` versions;
 - connector audit actions and recorders once connector writes are durable;
 - package-local testing builders, factories, fakes, and later scenarios.
 
@@ -44,6 +51,7 @@ Implemented now:
 
 ```txt
 packages/connectors/src/
+  actions.ts
   audit/
   connectors.ts
   errors.ts
@@ -51,7 +59,18 @@ packages/connectors/src/
   providers/
     index.ts
     registry.ts
+    retry.ts
     types.ts
+    google-drive/
+      auth.ts
+      client.ts
+      definition.ts
+      errors.ts
+      export.ts
+      index.ts
+      mapper.ts
+      sync.ts
+      testing.ts
     mock/
       client.ts
       definition.ts
@@ -71,6 +90,7 @@ packages/connectors/src/
     factory.ts
     ids.ts
     index.ts
+    materialization.ts
     sync-jobs.ts
     transactions/
     types.ts
@@ -84,16 +104,15 @@ packages/connectors/src/
       connectors.ts
     index.ts
     repository.ts
+    service-fixtures.ts
     types.ts
 ```
 
 Intentionally absent:
 
-- `src/actions.ts`;
 - `src/testing/scenarios/`;
 - `src/queues/`;
 - `src/tools/`;
-- storage/document materialization behavior.
 
 Add each absent folder only in the same change that adds real behavior, tests,
 and docs for that capability. Do not add empty capability folders.
@@ -142,20 +161,43 @@ Implemented service methods:
 - run provider-backed sync;
 - list external resources;
 - record fetched external artifact;
-- fetch external artifact through the configured provider.
+- fetch external artifact through the configured provider;
+- materialize a fetched artifact into storage and a connector-backed document
+  version.
 
 Implemented transport surfaces:
 
 - API routes under `/connectors` for connection, health, sync, resource, and
-  artifact operations;
+  artifact operations, including materialization;
 - CLI commands under `pnpm cli connectors ...`.
 
 Materializing fetched artifacts into storage and connector-backed documents is
-deferred to Stage 3 so provider fetches and storage bytes do not get hidden
-inside the Stage 1 lifecycle transactions.
+kept at a named connector service boundary so provider fetches, storage bytes,
+and document creation do not get hidden inside connector lifecycle
+transactions.
 
-Use the mock provider before Google Drive so tests and API smoke flows are
-deterministic.
+Use the mock provider for deterministic API smoke flows. Use the Google Drive
+provider with fake clients in normal tests and live credentials only through
+explicit opt-in diagnostics.
+
+## Hardening Contract
+
+- Sync resource upserts are idempotent by `(connectionId, providerResourceId)`.
+- A complete full sync may tombstone previously seen resources that are missing
+  from the provider result; incremental syncs never tombstone by omission.
+  Tombstoned resources are retained but are not fetchable.
+- Provider failures are classified into retry/backoff categories for audit and
+  failed artifact metadata.
+- Google Drive maps revoked credentials to unhealthy connection health, rate
+  limits to retryable provider errors, and invalid page tokens to cursor-invalid
+  sync failures.
+- Fetched artifact bytes are capped by the connector service before storage or
+  document materialization. The default cap is 25 MiB and can be overridden in
+  tests through `CreateConnectorsServiceOptions.maxArtifactBytes`.
+- Re-materialization currently uses `create_new_version`: each materialization
+  creates a fresh storage object and connector-backed document version.
+- Queue/workflow-backed sync remains optional wrapper behavior around the
+  package service; do not add `src/queues/` until a real async runner exists.
 
 ## Target Product Loop
 
@@ -180,14 +222,14 @@ authoritative connector state transition.
 
 | State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
 | --- | --- | --- | --- | --- | --- |
-| Create connection | `createConnectionEffect` | transactional | connection row, audit event | credential resolution | `service.unit.test.ts`, `service.int.test.ts` |
-| Record health check | `recordConnectionHealthCheckEffect` | transactional | connection health state, audit event | provider health call | `service.unit.test.ts` |
-| Start sync job | `startSyncJobEffect` | transactional | sync job running row, audit event | none | `service.unit.test.ts` |
-| Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service.unit.test.ts`, `service.int.test.ts` |
-| Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service.unit.test.ts` |
-| Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service.unit.test.ts` |
-| Materialize artifact | deferred | split transaction | connector materialization state, audit event | storage upload, document version creation | Stage 3 |
-| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service.unit.test.ts`, `repository.int.test.ts` |
+| Create connection | `createConnectionEffect` | transactional | connection row, audit event | credential resolution | `service/connections.unit.test.ts`, `service.int.test.ts` |
+| Record health check | `recordConnectionHealthCheckEffect` | transactional | connection health state, audit event | provider health call | `service/connections.unit.test.ts` |
+| Start sync job | `startSyncJobEffect` | transactional | sync job running row, audit event | none | `service/sync-jobs.unit.test.ts` |
+| Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
+| Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
+| Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
+| Materialize artifact | `materializeArtifactEffect` | split transaction | fetched artifact row, document version audit | provider fetch/export call, storage upload, document version creation | `service/materialization.unit.test.ts`, `connectors.e2e.test.ts` |
+| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
 
 Mode values: `transactional`, `fail-loud/non-atomic`,
 `external-work-only`, or `read-only`.
@@ -214,7 +256,22 @@ mock external file
   -> evidence citation
 ```
 
-Live Google Drive tests should be opt-in and skipped by default.
+Live Google Drive tests should be opt-in and skipped by default. Run them with
+`GOOGLE_DRIVE_CONNECTOR_LIVE=1 GOOGLE_DRIVE_CONNECTOR_ACCESS_TOKEN=... pnpm --filter @repo/connectors test:live`.
+
+The default cross-package journey is
+`connectors.mock-materialization-evidence`. It exercises the mock provider
+through the API:
+
+```txt
+mock Drive file
+  -> connector resource
+  -> fetched artifact
+  -> storage object
+  -> connector document version
+  -> parsed chunks
+  -> evidence citation
+```
 
 ## Stage Plan
 
@@ -225,6 +282,7 @@ Live Google Drive tests should be opt-in and skipped by default.
 4. Stage 3: storage and connector-backed document materialization.
 5. Stage 4: real Google Drive provider with fake client tests and opt-in live
    diagnostics.
-6. Stage 5: action manifest and journey closure.
+6. Stage 5: connector action manifest and expanded journey/action closure.
 7. Stage 6: hardening for idempotency, deletion, credential expiration, rate
-   limits, retries, large files, and async execution.
+   limits, retries, large files, re-materialization policy, and optional async
+   execution wrappers.

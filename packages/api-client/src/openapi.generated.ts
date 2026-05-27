@@ -249,6 +249,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/documents/versions/{documentVersionId}/parse/storage-backed-text": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Parse a storage-backed upload or connector text, Markdown, or CSV document version. */
+    post: operations["parseStorageBackedTextDocumentVersion"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/documents/versions/{documentVersionId}/chunks": {
     parameters: {
       query?: never
@@ -936,6 +953,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/connectors/resources/{externalResourceId}/materialize": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fetch a connector artifact and materialize it as a connector-backed document version. */
+    post: operations["materializeConnectorArtifact"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/payments/checkout-sessions": {
     parameters: {
       query?: never
@@ -1064,6 +1098,9 @@ export interface components {
       | "CONNECTOR_AUDIT_RECORD_FAILED"
       | "CONNECTOR_CONFLICT"
       | "CONNECTOR_INVALID_STATE"
+      | "CONNECTOR_MATERIALIZATION_FAILED"
+      | "CONNECTOR_MATERIALIZATION_FORBIDDEN"
+      | "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND"
       | "CONNECTOR_ORGANIZATION_FORBIDDEN"
       | "CONNECTOR_PROVIDER_FAILED"
       | "CONNECTOR_REPOSITORY_FAILED"
@@ -1547,6 +1584,12 @@ export interface components {
       organizationId: string
     }
     ParseUploadedTextDocumentVersionRequest: {
+      /** @example 2000 */
+      maxChunkCharacters?: number
+      /** @example org_123 */
+      organizationId: string
+    }
+    ParseStorageBackedTextDocumentVersionRequest: {
       /** @example 2000 */
       maxChunkCharacters?: number
       /** @example org_123 */
@@ -3508,6 +3551,24 @@ export interface components {
       /** @example connsync_123 */
       syncJobId?: string | null
     }
+    MaterializeConnectorArtifactResponse: {
+      artifact: components["schemas"]["ConnectorExternalArtifact"]
+      documentVersion: components["schemas"]["DocumentVersion"]
+      storageObject: components["schemas"]["DocumentStorageObject"]
+    }
+    MaterializeConnectorArtifactRequest: {
+      /** @example doc_123 */
+      documentId: string
+      /**
+       * @example source
+       * @enum {string}
+       */
+      kind?: "source" | "export" | "metadata"
+      /** @example org_123 */
+      organizationId: string
+      /** @example connsync_123 */
+      syncJobId?: string | null
+    }
     BillingCheckoutSession: {
       /** @example billing_customer_123 */
       billingCustomerId: string
@@ -4528,6 +4589,86 @@ export interface operations {
     }
     responses: {
       /** @description The completed uploaded text-family parse run and chunks. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ParseTextDocumentVersionResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document or storage resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested document transition conflicts with current document state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The document operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  parseStorageBackedTextDocumentVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        documentVersionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ParseStorageBackedTextDocumentVersionRequest"]
+      }
+    }
+    responses: {
+      /** @description The completed storage-backed text-family parse run and chunks. */
       200: {
         headers: {
           [name: string]: unknown
@@ -7905,6 +8046,95 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["FetchConnectorArtifactResponse"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The request is missing a valid API key. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key cannot access the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested connector resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The connector provider operation failed. */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  materializeConnectorArtifact: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        externalResourceId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MaterializeConnectorArtifactRequest"]
+      }
+    }
+    responses: {
+      /** @description The materialized connector artifact. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["MaterializeConnectorArtifactResponse"]
         }
       }
       /** @description The request body is invalid. */

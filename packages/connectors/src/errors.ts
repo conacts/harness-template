@@ -102,6 +102,22 @@ export class ConnectorsProviderError extends Schema.TaggedErrorClass<ConnectorsP
   }
 }
 
+export class ConnectorsMaterializationError extends Schema.TaggedErrorClass<ConnectorsMaterializationError>()(
+  "ConnectorsMaterializationError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `Connector materialization failed: ${args.operation}.`,
+    })
+  }
+}
+
 export class ConnectorsStateError extends Schema.TaggedErrorClass<ConnectorsStateError>()(
   "ConnectorsStateError",
   {
@@ -125,6 +141,7 @@ export type ConnectorsServiceError =
   | ConnectorsAuditRecordError
   | ConnectorsConflictError
   | ConnectorsInputError
+  | ConnectorsMaterializationError
   | ConnectorsNotFoundError
   | ConnectorsProviderError
   | ConnectorsRepositoryError

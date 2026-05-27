@@ -80,4 +80,65 @@ describe("connectors memory repository", () => {
       pageToken: "second",
     })
   })
+
+  it("marks resources missing from a complete full sync as deleted", async () => {
+    const repository = createMemoryConnectorsRepository()
+
+    await Effect.runPromise(
+      repository.upsertConnectorExternalResourceEffect({
+        connectionId: "conn_repo",
+        displayName: "Policy.pdf",
+        id: "connres_repo_policy",
+        organizationId: "org_repo",
+        providerId: "mock",
+        providerResourceId: "drive_file_policy",
+        resourceType: "file",
+      })
+    )
+    await Effect.runPromise(
+      repository.upsertConnectorExternalResourceEffect({
+        connectionId: "conn_repo",
+        displayName: "Evidence.pdf",
+        id: "connres_repo_evidence",
+        organizationId: "org_repo",
+        providerId: "mock",
+        providerResourceId: "drive_file_evidence",
+        resourceType: "file",
+      })
+    )
+
+    const deletedCount = await Effect.runPromise(
+      repository.markMissingConnectorExternalResourcesDeletedEffect({
+        connectionId: "conn_repo",
+        organizationId: "org_repo",
+        providerId: "mock",
+        seenProviderResourceIds: ["drive_file_policy"],
+        updatedAt: connectorsTestDate,
+      })
+    )
+    const activeResources = await Effect.runPromise(
+      repository.listConnectorExternalResourcesEffect({
+        connectionId: "conn_repo",
+        limit: 10,
+        organizationId: "org_repo",
+        status: "active",
+      })
+    )
+    const deletedResources = await Effect.runPromise(
+      repository.listConnectorExternalResourcesEffect({
+        connectionId: "conn_repo",
+        limit: 10,
+        organizationId: "org_repo",
+        status: "deleted",
+      })
+    )
+
+    expect(deletedCount).toBe(1)
+    expect(activeResources.map((resource) => resource.providerResourceId)).toEqual([
+      "drive_file_policy",
+    ])
+    expect(deletedResources.map((resource) => resource.providerResourceId)).toEqual([
+      "drive_file_evidence",
+    ])
+  })
 })

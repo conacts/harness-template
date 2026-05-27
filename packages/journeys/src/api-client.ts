@@ -56,9 +56,17 @@ export type FinalizeUploadedTextDocumentVersionRequest =
   OperationRequestBody<"finalizeUploadedTextDocumentVersion">
 export type ParseUploadedTextDocumentVersionRequest =
   OperationRequestBody<"parseUploadedTextDocumentVersion">
+export type ParseStorageBackedTextDocumentVersionRequest =
+  OperationRequestBody<"parseStorageBackedTextDocumentVersion">
 export type ParseTextDocumentVersionRequest = OperationRequestBody<"parseTextDocumentVersion">
 export type ReserveTextDocumentUploadRequest = OperationRequestBody<"reserveTextDocumentUpload">
 export type DocumentChunkListQuery = OperationQuery<"listDocumentVersionChunks">
+export type CreateConnectorConnectionRequest = OperationRequestBody<"createConnectorConnection">
+export type StartConnectorSyncRequest = OperationRequestBody<"startConnectorSync">
+export type ConnectorExternalResourceListQuery = OperationQuery<"listConnectorExternalResources">
+export type FetchConnectorArtifactRequest = OperationRequestBody<"fetchConnectorArtifact">
+export type MaterializeConnectorArtifactRequest =
+  OperationRequestBody<"materializeConnectorArtifact">
 export type CreateEvidenceClaimRequest = OperationRequestBody<"createEvidenceClaim">
 export type EvidenceClaimListQuery = OperationQuery<"listEvidenceClaims">
 export type EvidenceClaimBundleQuery = OperationQuery<"getEvidenceClaimBundle">
@@ -192,6 +200,13 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: "/documents",
+      })
+    },
+    createConnectorConnection(body: CreateConnectorConnectionRequest) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: "/connectors/connections",
       })
     },
     createEvidenceClaim(body: CreateEvidenceClaimRequest) {
@@ -411,6 +426,39 @@ function createJourneyApiClientWithRequester<Result>(
         },
       })
     },
+    listConnectorExternalResources(query: ConnectorExternalResourceListQuery) {
+      return request(options, {
+        method: "GET",
+        path: "/connectors/resources",
+        query: {
+          connectionId: query.connectionId,
+          limit: query.limit,
+          organizationId: query.organizationId,
+          providerId: query.providerId,
+          status: query.status,
+        },
+      })
+    },
+    fetchConnectorArtifact(
+      params: OperationPathParams<"fetchConnectorArtifact">,
+      body: FetchConnectorArtifactRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/connectors/resources/${encodeURIComponent(params.externalResourceId)}/artifact`,
+      })
+    },
+    materializeConnectorArtifact(
+      params: OperationPathParams<"materializeConnectorArtifact">,
+      body: MaterializeConnectorArtifactRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/connectors/resources/${encodeURIComponent(params.externalResourceId)}/materialize`,
+      })
+    },
     parseTextDocumentVersion(
       params: OperationPathParams<"parseTextDocumentVersion">,
       body: ParseTextDocumentVersionRequest
@@ -429,6 +477,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/parse/uploaded-text`,
+      })
+    },
+    parseStorageBackedTextDocumentVersion(
+      params: OperationPathParams<"parseStorageBackedTextDocumentVersion">,
+      body: ParseStorageBackedTextDocumentVersionRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/documents/versions/${encodeURIComponent(params.documentVersionId)}/parse/storage-backed-text`,
       })
     },
     ready() {
@@ -526,6 +584,16 @@ function createJourneyApiClientWithRequester<Result>(
         body,
         method: "POST",
         path: "/agents/runs",
+      })
+    },
+    startConnectorSync(
+      params: OperationPathParams<"startConnectorSync">,
+      body: StartConnectorSyncRequest
+    ) {
+      return request(options, {
+        body,
+        method: "POST",
+        path: `/connectors/connections/${encodeURIComponent(params.connectionId)}/sync`,
       })
     },
     startChatStream(params: OperationPathParams<"startChatStream">, body: StartChatStreamRequest) {

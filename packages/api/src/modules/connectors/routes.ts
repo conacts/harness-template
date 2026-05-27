@@ -25,6 +25,8 @@ import {
   createConnectorConnectionRequestSchema,
   fetchConnectorArtifactRequestSchema,
   fetchConnectorArtifactResponseSchema,
+  materializeConnectorArtifactRequestSchema,
+  materializeConnectorArtifactResponseSchema,
   startConnectorSyncRequestSchema,
 } from "./schemas.js"
 import { createConnectorsApiService, type ConnectorsApiService } from "./service.js"
@@ -43,6 +45,10 @@ const readConnectorPermissions = {
   organization: ["read"],
 }
 const writeConnectorPermissions = {
+  organization: ["write"],
+}
+const materializeConnectorPermissions = {
+  document_version: ["create"],
   organization: ["write"],
 }
 
@@ -253,6 +259,39 @@ const fetchArtifactRoute = createRoute({
   tags: ["Connectors"],
 })
 
+const materializeArtifactRoute = createRoute({
+  method: "post",
+  operationId: "materializeConnectorArtifact",
+  path: "/resources/{externalResourceId}/materialize",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: materializeConnectorArtifactRequestSchema,
+        },
+      },
+      required: true,
+    },
+    params: connectorExternalResourceParamsSchema,
+  },
+  responses: {
+    201: jsonResponse(
+      "The materialized connector artifact.",
+      materializeConnectorArtifactResponseSchema
+    ),
+    400: invalidBodyResponse,
+    401: missingApiKeyResponse,
+    403: connectorForbiddenResponse,
+    404: connectorNotFoundResponse,
+    409: connectorConflictResponse,
+    502: connectorProviderFailureResponse,
+    500: connectorUnexpectedFailureResponse,
+  },
+  security: apiKeySecurity,
+  summary: "Fetch a connector artifact and materialize it as a connector-backed document version.",
+  tags: ["Connectors"],
+})
+
 export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
   const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
     defaultHook: validationErrorHook,
@@ -396,6 +435,29 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
       return c.json(
         await runConnectorsRouteEffect(
           service.fetchArtifactEffect(getApiActor(c), {
+            externalResourceId,
+            values: c.req.valid("json"),
+          })
+        ),
+        201
+      )
+    }
+  )
+
+  app.openapi(
+    {
+      ...materializeArtifactRoute,
+      middleware: requireApiKey({
+        permissions: materializeConnectorPermissions,
+        verifyApiKey: options.verifyApiKey,
+      }),
+    },
+    async (c) => {
+      const { externalResourceId } = c.req.valid("param")
+
+      return c.json(
+        await runConnectorsRouteEffect(
+          service.materializeArtifactEffect(getApiActor(c), {
             externalResourceId,
             values: c.req.valid("json"),
           })

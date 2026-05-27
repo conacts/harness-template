@@ -38,6 +38,7 @@ export function syncMockConnectorEffect(
         },
       },
       metadata: {
+        complete,
         fixtureVersion: mockConnectorFixtureVersion,
         pageSize: input.mode === "full" ? fixtures.length : mockConnectorPageSize,
       },

@@ -21,6 +21,7 @@ export type DocumentActionId =
   | "documents.create"
   | "documents.version.create"
   | "documents.version.parse"
+  | "documents.version.storage.text.parse"
   | "documents.version.upload.text.create"
   | "documents.version.upload.text.finalize"
   | "documents.version.upload.text.parse"

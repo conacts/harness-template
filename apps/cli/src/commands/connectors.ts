@@ -18,6 +18,10 @@ export type ConnectorExternalResourceListResponse = OperationResponse<
   200
 >
 export type FetchConnectorArtifactResponse = OperationResponse<"fetchConnectorArtifact", 201>
+export type MaterializeConnectorArtifactResponse = OperationResponse<
+  "materializeConnectorArtifact",
+  201
+>
 
 export type ConnectorConnectionCreateOptions = CommandOptions &
   OperationRequestBody<"createConnectorConnection">
@@ -43,6 +47,10 @@ export type ConnectorExternalResourceListOptions = CommandOptions &
 export type ConnectorArtifactFetchOptions = CommandOptions &
   OperationPathParams<"fetchConnectorArtifact"> &
   OperationRequestBody<"fetchConnectorArtifact">
+
+export type ConnectorArtifactMaterializeOptions = CommandOptions &
+  OperationPathParams<"materializeConnectorArtifact"> &
+  OperationRequestBody<"materializeConnectorArtifact">
 
 export function runConnectorConnectionCreate(
   options: ConnectorConnectionCreateOptions
@@ -84,6 +92,12 @@ export function runConnectorArtifactFetch(
   options: ConnectorArtifactFetchOptions
 ): Promise<CliResult<FetchConnectorArtifactResponse>> {
   return Effect.runPromise(runConnectorArtifactFetchEffect(options))
+}
+
+export function runConnectorArtifactMaterialize(
+  options: ConnectorArtifactMaterializeOptions
+): Promise<CliResult<MaterializeConnectorArtifactResponse>> {
+  return Effect.runPromise(runConnectorArtifactMaterializeEffect(options))
 }
 
 const runConnectorConnectionCreateEffect = Effect.fn("cli.commands.connectors.createConnection")(
@@ -190,6 +204,25 @@ const runConnectorArtifactFetchEffect = Effect.fn("cli.commands.connectors.fetch
   }
 )
 
+const runConnectorArtifactMaterializeEffect = Effect.fn(
+  "cli.commands.connectors.materializeArtifact"
+)(function* (options: ConnectorArtifactMaterializeOptions) {
+  return yield* runApiCommandEffect<MaterializeConnectorArtifactResponse>(
+    "connectors artifacts materialize",
+    buildConnectorArtifactMaterializePath(options.externalResourceId),
+    options,
+    {
+      body: {
+        documentId: options.documentId,
+        kind: options.kind,
+        organizationId: options.organizationId,
+        syncJobId: options.syncJobId,
+      },
+      method: "POST",
+    }
+  )
+})
+
 function buildConnectorConnectionListPath(options: ConnectorConnectionListOptions): string {
   const query = new URLSearchParams({
     organizationId: options.organizationId,
@@ -247,4 +280,8 @@ function buildConnectorResourceListPath(options: ConnectorExternalResourceListOp
 
 function buildConnectorArtifactFetchPath(externalResourceId: string): string {
   return `/connectors/resources/${encodeURIComponent(externalResourceId)}/artifact`
+}
+
+function buildConnectorArtifactMaterializePath(externalResourceId: string): string {
+  return `/connectors/resources/${encodeURIComponent(externalResourceId)}/materialize`
 }

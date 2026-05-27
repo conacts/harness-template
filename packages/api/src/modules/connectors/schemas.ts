@@ -11,6 +11,11 @@ import {
   connectorSyncModeValues,
 } from "@repo/connectors"
 
+import {
+  documentStorageObjectResponseSchema,
+  documentVersionResponseSchema,
+} from "../documents/schemas.js"
+
 const nonBlankStringSchema = z
   .string()
   .min(1)
@@ -434,6 +439,23 @@ export const fetchConnectorArtifactRequestSchema = z
   })
   .openapi("FetchConnectorArtifactRequest")
 
+export const materializeConnectorArtifactRequestSchema = z
+  .object({
+    documentId: nonBlankStringSchema.openapi({
+      example: "doc_123",
+    }),
+    kind: z.enum(connectorExternalArtifactKindValues).optional().openapi({
+      example: "source",
+    }),
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+    syncJobId: nonBlankStringSchema.nullable().optional().openapi({
+      example: "connsync_123",
+    }),
+  })
+  .openapi("MaterializeConnectorArtifactRequest")
+
 export const connectorConnectionListResponseSchema = z
   .object({
     connections: z.array(connectorConnectionResponseSchema),
@@ -464,6 +486,14 @@ export const fetchConnectorArtifactResponseSchema = z
   })
   .openapi("FetchConnectorArtifactResponse")
 
+export const materializeConnectorArtifactResponseSchema = z
+  .object({
+    artifact: connectorExternalArtifactResponseSchema,
+    documentVersion: documentVersionResponseSchema,
+    storageObject: documentStorageObjectResponseSchema,
+  })
+  .openapi("MaterializeConnectorArtifactResponse")
+
 export type CheckConnectorConnectionHealthRequest = z.infer<
   typeof checkConnectorConnectionHealthRequestSchema
 >
@@ -489,4 +519,10 @@ export type CreateConnectorConnectionRequest = z.infer<
 >
 export type FetchConnectorArtifactRequest = z.infer<typeof fetchConnectorArtifactRequestSchema>
 export type FetchConnectorArtifactResponse = z.infer<typeof fetchConnectorArtifactResponseSchema>
+export type MaterializeConnectorArtifactRequest = z.infer<
+  typeof materializeConnectorArtifactRequestSchema
+>
+export type MaterializeConnectorArtifactResponse = z.infer<
+  typeof materializeConnectorArtifactResponseSchema
+>
 export type StartConnectorSyncRequest = z.infer<typeof startConnectorSyncRequestSchema>

@@ -14,6 +14,7 @@ import type {
   ListConnectorConnectionRecordsInput,
   ListConnectorExternalArtifactRecordsInput,
   ListConnectorExternalResourceRecordsInput,
+  MarkMissingConnectorExternalResourcesDeletedRecordInput,
   UpsertConnectorExternalResourceRecordInput,
   UpsertConnectorSyncCursorRecordInput,
 } from "../repository.js"
@@ -145,6 +146,8 @@ export function createMemoryConnectorsRepository(
           .sort((left, right) => right.lastSeenAt.getTime() - left.lastSeenAt.getTime())
           .slice(0, input.limit)
       ),
+    markMissingConnectorExternalResourcesDeletedEffect: (input) =>
+      Effect.sync(() => markMissingExternalResourcesDeleted(resources, input, now())),
     updateConnectorConnectionHealthEffect: (input) =>
       Effect.sync(() => {
         const existing = connections.get(input.connectionId)
@@ -237,6 +240,36 @@ export function createMemoryConnectorsRepository(
         return record
       }),
   }
+}
+
+function markMissingExternalResourcesDeleted(
+  resources: Map<string, ConnectorExternalResourceRecord>,
+  input: MarkMissingConnectorExternalResourcesDeletedRecordInput,
+  updatedAt: Date
+): number {
+  const seenProviderResourceIds = new Set(input.seenProviderResourceIds)
+  let tombstonedCount = 0
+
+  for (const existing of resources.values()) {
+    if (
+      existing.connectionId !== input.connectionId ||
+      existing.organizationId !== input.organizationId ||
+      existing.providerId !== input.providerId ||
+      existing.status === "deleted" ||
+      seenProviderResourceIds.has(existing.providerResourceId)
+    ) {
+      continue
+    }
+
+    resources.set(existing.id, {
+      ...existing,
+      status: "deleted",
+      updatedAt: input.updatedAt ?? updatedAt,
+    })
+    tombstonedCount++
+  }
+
+  return tombstonedCount
 }
 
 function createConnectionRecord(

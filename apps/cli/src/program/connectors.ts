@@ -1,5 +1,6 @@
 import {
   runConnectorArtifactFetch,
+  runConnectorArtifactMaterialize,
   runConnectorConnectionCreate,
   runConnectorConnectionGet,
   runConnectorConnectionHealthCheck,
@@ -7,6 +8,7 @@ import {
   runConnectorExternalResourceList,
   runConnectorSyncStart,
   type ConnectorArtifactFetchOptions,
+  type ConnectorArtifactMaterializeOptions,
   type ConnectorConnectionCreateOptions,
   type ConnectorConnectionGetOptions,
   type ConnectorConnectionHealthCheckOptions,
@@ -170,6 +172,27 @@ export function registerConnectorCommands(context: CommandRegistrationContext): 
         stdout
       )
     })
+
+  addApiOptions(artifacts.command("materialize"))
+    .description("Materialize a connector artifact into storage and a document version.")
+    .requiredOption("--external-resource-id <id>", "Connector external resource id.")
+    .requiredOption("--organization-id <id>", "Organization id.")
+    .requiredOption("--document-id <id>", "Target document id.")
+    .option("--kind <kind>", "Artifact kind.")
+    .option("--sync-job-id <id>", "Connector sync job id.")
+    .action(async (options: ConnectorArtifactMaterializeCommandOptions) => {
+      await writeResult(
+        runConnectorArtifactMaterialize({
+          ...resolveCommandOptions(commandOptions, program, options),
+          documentId: options.documentId,
+          externalResourceId: options.externalResourceId,
+          kind: options.kind,
+          organizationId: options.organizationId,
+          syncJobId: options.syncJobId,
+        }),
+        stdout
+      )
+    })
 }
 
 type ConnectorJsonObject = Readonly<Record<string, unknown>>
@@ -208,4 +231,10 @@ type ConnectorArtifactFetchCommandOptions = ApiOptionValues &
   Pick<
     ConnectorArtifactFetchOptions,
     "externalResourceId" | "kind" | "organizationId" | "syncJobId"
+  >
+
+type ConnectorArtifactMaterializeCommandOptions = ApiOptionValues &
+  Pick<
+    ConnectorArtifactMaterializeOptions,
+    "documentId" | "externalResourceId" | "kind" | "organizationId" | "syncJobId"
   >

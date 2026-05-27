@@ -35,7 +35,8 @@ describe("connectors import boundaries", () => {
   })
 
   it("keeps provider adapters free of materialization and app runtimes", () => {
-    const offenders = collectBoundaryCheckedFiles(connectorsSourceDirectory)
+    const providerDirectory = join(connectorsSourceDirectory, "providers")
+    const offenders = collectBoundaryCheckedFiles(providerDirectory)
       .filter((file) =>
         collectImportSpecifiers(readFileSync(file, "utf8")).some(isForbiddenCoreImport)
       )

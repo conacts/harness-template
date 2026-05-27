@@ -14,6 +14,7 @@ import type {
   ConnectorExternalResourceResponse,
   ConnectorSyncJobResponse,
   FetchConnectorArtifactResponse,
+  MaterializeConnectorArtifactResponse,
 } from "./schemas.js"
 import type { ConnectorsApiService } from "./service.js"
 
@@ -24,6 +25,7 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    document_version: ["create"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -178,6 +180,37 @@ describe("connector routes", () => {
     })
   })
 
+  it("materializes artifacts through the service", async () => {
+    const service = createConnectorsServiceStub()
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/resources/connres_123/materialize", {
+      body: JSON.stringify({
+        documentId: "doc_123",
+        organizationId: "org_123",
+        syncJobId: "connsync_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual(buildMaterializeArtifactResponse())
+    expect(response.status).toBe(201)
+    expect(service.materializeArtifactEffect).toHaveBeenCalledWith(validActor, {
+      externalResourceId: "connres_123",
+      values: {
+        documentId: "doc_123",
+        organizationId: "org_123",
+        syncJobId: "connsync_123",
+      },
+    })
+  })
+
   it("maps provider failures to JSON responses", async () => {
     const service = createConnectorsServiceStub({
       startSyncEffect: vi.fn<ConnectorsApiService["startSyncEffect"]>(() =>
@@ -249,6 +282,7 @@ function createConnectorsServiceStub(
   const syncJob = buildSyncJobResponse()
   const resource = buildResourceResponse()
   const fetchedArtifact = buildFetchArtifactResponse()
+  const materializedArtifact = buildMaterializeArtifactResponse()
 
   return {
     checkConnectionHealthEffect:
@@ -279,9 +313,49 @@ function createConnectorsServiceStub(
           total: 1,
         })
       ),
+    materializeArtifactEffect:
+      overrides.materializeArtifactEffect ??
+      vi.fn<ConnectorsApiService["materializeArtifactEffect"]>(() =>
+        Effect.succeed(materializedArtifact)
+      ),
     startSyncEffect:
       overrides.startSyncEffect ??
       vi.fn<ConnectorsApiService["startSyncEffect"]>(() => Effect.succeed(syncJob)),
+  }
+}
+
+function buildMaterializeArtifactResponse(
+  overrides: Partial<MaterializeConnectorArtifactResponse> = {}
+): MaterializeConnectorArtifactResponse {
+  return {
+    artifact: buildArtifactResponse(),
+    documentVersion: {
+      byteSize: 128,
+      checksumSha256: "fixture",
+      contentType: "text/markdown",
+      createdAt: "2026-05-26T00:00:00.000Z",
+      documentId: "doc_123",
+      id: "docver_123",
+      organizationId: "org_123",
+      originalFilename: "Security Policy.md",
+      sourceType: "connector",
+      status: "available",
+      storageObjectId: "obj_123",
+      versionNumber: 1,
+    },
+    storageObject: {
+      byteSize: 128,
+      checksumSha256: "fixture",
+      contentType: "text/markdown",
+      createdAt: "2026-05-26T00:00:00.000Z",
+      id: "obj_123",
+      objectKey: "orgs/org_123/documents/obj_123/Security-Policy.md",
+      organizationId: "org_123",
+      originalFilename: "Security Policy.md",
+      status: "available",
+      updatedAt: "2026-05-26T00:00:00.000Z",
+    },
+    ...overrides,
   }
 }
 

@@ -13,8 +13,10 @@ export {
   documentParseRunResponseSchema,
   documentResponseSchema,
   documentSourceSpanResponseSchema,
+  documentStorageObjectResponseSchema,
   documentVersionParamsSchema,
   documentVersionResponseSchema,
+  parseStorageBackedTextDocumentVersionRequestSchema,
   parseTextDocumentVersionRequestSchema,
   parseTextDocumentVersionResponseSchema,
 } from "./schemas.js"
@@ -27,7 +29,9 @@ export type {
   DocumentParseRunResponse,
   DocumentResponse,
   DocumentSourceSpanResponse,
+  DocumentStorageObjectResponse,
   DocumentVersionResponse,
+  ParseStorageBackedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
   ParseTextDocumentVersionResponse,
 } from "./schemas.js"

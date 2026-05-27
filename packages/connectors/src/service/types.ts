@@ -1,4 +1,10 @@
 import type { AuditActor, AuditContext, AuditService } from "@repo/audit"
+import type {
+  DocumentVersionRecord,
+  DocumentsAccessAuthorizationInput,
+  DocumentsService,
+} from "@repo/documents"
+import type { StorageObjectRecord, StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type {
@@ -10,6 +16,7 @@ import type {
   ConnectorExternalResourceStatus,
   ConnectorJsonObject,
   ConnectorProviderId,
+  ConnectorRematerializationPolicy,
   ConnectorSyncMode,
 } from "../connectors.js"
 import type { ConnectorsServiceError } from "../errors.js"
@@ -85,6 +92,7 @@ export type CompleteConnectorSyncJobInput = ConnectorAuditInput & {
   readonly organizationId: string
   readonly resources?: readonly SyncConnectorExternalResourceInput[]
   readonly syncJobId: string
+  readonly tombstoneMissingResources?: boolean
 }
 
 export type FailConnectorSyncJobInput = ConnectorAuditInput & {
@@ -183,6 +191,22 @@ export type FetchConnectorArtifactResult = {
   readonly contentText?: string | null
 }
 
+export type MaterializeConnectorArtifactInput = ConnectorAuditInput & {
+  readonly documentAuthorization?: DocumentsAccessAuthorizationInput
+  readonly documentId: string
+  readonly externalResourceId: string
+  readonly kind?: ConnectorExternalArtifactKind
+  readonly organizationId: string
+  readonly rematerializationPolicy?: ConnectorRematerializationPolicy
+  readonly syncJobId?: string | null
+}
+
+export type MaterializeConnectorArtifactResult = {
+  readonly artifact: ConnectorExternalArtifactRecord
+  readonly documentVersion: DocumentVersionRecord
+  readonly storageObject: StorageObjectRecord
+}
+
 export type ConnectorsServiceEffect<T> = Effect.Effect<T, ConnectorsServiceError>
 
 export type ConnectorsService = {
@@ -223,6 +247,9 @@ export type ConnectorsService = {
   readonly listExternalResourcesEffect: (
     input: ListConnectorExternalResourcesInput
   ) => ConnectorsServiceEffect<ConnectorExternalResourceRecord[]>
+  readonly materializeArtifactEffect: (
+    input: MaterializeConnectorArtifactInput
+  ) => ConnectorsServiceEffect<MaterializeConnectorArtifactResult>
   readonly recordConnectionHealthCheckEffect: (
     input: RecordConnectorConnectionHealthCheckInput
   ) => ConnectorsServiceEffect<ConnectorConnectionRecord>
@@ -244,8 +271,11 @@ export type CreateConnectorsServiceOptions = {
   readonly createCursorId?: () => string
   readonly createExternalResourceId?: () => string
   readonly createSyncJobId?: () => string
+  readonly documents?: DocumentsService
   readonly getRepository?: () => ConnectorsRepository | Promise<ConnectorsRepository>
+  readonly maxArtifactBytes?: number
   readonly now?: () => Date
   readonly packageName?: string
   readonly providers?: readonly ConnectorProviderDefinition[]
+  readonly storage?: StorageService
 }

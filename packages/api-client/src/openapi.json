@@ -148,6 +148,9 @@
           "CONNECTOR_AUDIT_RECORD_FAILED",
           "CONNECTOR_CONFLICT",
           "CONNECTOR_INVALID_STATE",
+          "CONNECTOR_MATERIALIZATION_FAILED",
+          "CONNECTOR_MATERIALIZATION_FORBIDDEN",
+          "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
           "CONNECTOR_ORGANIZATION_FORBIDDEN",
           "CONNECTOR_PROVIDER_FAILED",
           "CONNECTOR_REPOSITORY_FAILED",
@@ -1081,6 +1084,23 @@
         "required": ["contentText", "organizationId"]
       },
       "ParseUploadedTextDocumentVersionRequest": {
+        "type": "object",
+        "properties": {
+          "maxChunkCharacters": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 2000
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          }
+        },
+        "required": ["organizationId"]
+      },
+      "ParseStorageBackedTextDocumentVersionRequest": {
         "type": "object",
         "properties": {
           "maxChunkCharacters": {
@@ -5002,6 +5022,48 @@
         },
         "required": ["organizationId"]
       },
+      "MaterializeConnectorArtifactResponse": {
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ConnectorExternalArtifact"
+          },
+          "documentVersion": {
+            "$ref": "#/components/schemas/DocumentVersion"
+          },
+          "storageObject": {
+            "$ref": "#/components/schemas/DocumentStorageObject"
+          }
+        },
+        "required": ["artifact", "documentVersion", "storageObject"]
+      },
+      "MaterializeConnectorArtifactRequest": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "doc_123"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["source", "export", "metadata"],
+            "example": "source"
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "org_123"
+          },
+          "syncJobId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "example": "connsync_123"
+          }
+        },
+        "required": ["documentId", "organizationId"]
+      },
       "BillingCheckoutSession": {
         "type": "object",
         "properties": {
@@ -6384,6 +6446,112 @@
         "responses": {
           "200": {
             "description": "The completed uploaded text-family parse run and chunks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseTextDocumentVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested document or storage resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The requested document transition conflicts with current document state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The document operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/versions/{documentVersionId}/parse/storage-backed-text": {
+      "post": {
+        "operationId": "parseStorageBackedTextDocumentVersion",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Parse a storage-backed upload or connector text, Markdown, or CSV document version.",
+        "tags": ["Documents"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "docver_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "documentVersionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseStorageBackedTextDocumentVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The completed storage-backed text-family parse run and chunks.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11041,6 +11209,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FetchConnectorArtifactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request is missing a valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested connector resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connector operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connector operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The connector provider operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors/resources/{externalResourceId}/materialize": {
+      "post": {
+        "operationId": "materializeConnectorArtifact",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Fetch a connector artifact and materialize it as a connector-backed document version.",
+        "tags": ["Connectors"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "connres_123"
+            },
+            "required": true,
+            "in": "path",
+            "name": "externalResourceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterializeConnectorArtifactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The materialized connector artifact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializeConnectorArtifactResponse"
                 }
               }
             }

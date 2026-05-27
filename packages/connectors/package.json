@@ -10,6 +10,7 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
+    "test:live": "vitest run --config vitest.live.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
@@ -33,8 +34,11 @@
     }
   },
   "dependencies": {
+    "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/documents": "workspace:*",
+    "@repo/storage": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69"
   },

@@ -208,7 +208,7 @@ export const documentSourceSpanResponseSchema = z
   })
   .openapi("DocumentSourceSpan")
 
-const documentStorageObjectResponseSchema = z
+export const documentStorageObjectResponseSchema = z
   .object({
     byteSize: z.number().int().nonnegative().openapi({
       example: 1024,
@@ -340,6 +340,17 @@ export const parseUploadedTextDocumentVersionRequestSchema = z
   })
   .openapi("ParseUploadedTextDocumentVersionRequest")
 
+export const parseStorageBackedTextDocumentVersionRequestSchema = z
+  .object({
+    maxChunkCharacters: z.number().int().positive().optional().openapi({
+      example: 2000,
+    }),
+    organizationId: nonBlankStringSchema.openapi({
+      example: "org_123",
+    }),
+  })
+  .openapi("ParseStorageBackedTextDocumentVersionRequest")
+
 export const documentParamsSchema = z.object({
   documentId: nonBlankStringSchema.openapi({
     example: "doc_123",
@@ -434,6 +445,9 @@ export type FinalizeUploadedTextDocumentVersionRequest = z.infer<
 export type ParseTextDocumentVersionRequest = z.infer<typeof parseTextDocumentVersionRequestSchema>
 export type ParseUploadedTextDocumentVersionRequest = z.infer<
   typeof parseUploadedTextDocumentVersionRequestSchema
+>
+export type ParseStorageBackedTextDocumentVersionRequest = z.infer<
+  typeof parseStorageBackedTextDocumentVersionRequestSchema
 >
 export type ParseTextDocumentVersionResponse = z.infer<
   typeof parseTextDocumentVersionResponseSchema

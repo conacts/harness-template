@@ -1,6 +1,7 @@
 import { createConnectorArtifactOperations } from "./artifacts.js"
 import { createConnectorConnectionOperations } from "./connections.js"
 import { createCheckHealthEffect, createConnectorsServiceDependencies } from "./dependencies.js"
+import { createConnectorMaterializationOperations } from "./materialization.js"
 import { createConnectorProviderWorkflowOperations } from "./provider-workflows.js"
 import { createConnectorSyncJobOperations } from "./sync-jobs.js"
 import type { ConnectorsService, CreateConnectorsServiceOptions } from "./types.js"
@@ -19,10 +20,14 @@ export function createConnectorsService(
     recordFetchedArtifactEffect: artifactOperations.recordFetchedArtifactEffect,
     startSyncJobEffect: syncJobOperations.startSyncJobEffect,
   })
+  const materializationOperations = createConnectorMaterializationOperations(dependencies, {
+    fetchArtifactEffect: providerWorkflowOperations.fetchArtifactEffect,
+  })
 
   return {
     ...artifactOperations,
     ...connectionOperations,
+    ...materializationOperations,
     ...providerWorkflowOperations,
     ...syncJobOperations,
     checkHealthEffect: createCheckHealthEffect(dependencies),

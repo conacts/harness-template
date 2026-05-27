@@ -1,112 +1,15 @@
-import { createAuditService } from "@repo/audit"
-import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { connectorAuditActions } from "./audit/index.js"
-import { ConnectorsInputError, ConnectorsStateError } from "./errors.js"
-import { createConnectorsService } from "./service/index.js"
+import { connectorAuditActions } from "../audit/index.js"
+import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
 import {
-  createMemoryConnectorsRepository,
-  connectorsTestDate,
-  type CreateMemoryConnectorsRepositoryOptions,
-} from "./testing/index.js"
+  createConnection,
+  createCursorInvalidProvider,
+  createTestConnectorsService,
+} from "../testing/index.js"
 
-describe("connectors service", () => {
-  it("creates connections with credential references and required audit", async () => {
-    const { auditService, service } = createTestConnectorsService()
-    const connection = await Effect.runPromise(
-      service.createConnectionEffect({
-        context: {
-          requestId: "request_connection_create",
-        },
-        credentialRef: {
-          id: "fixture_account_123",
-          type: "test_fixture",
-        },
-        displayName: "Security Drive",
-        externalAccountId: "drive_account_123",
-        organizationId: "org_connectors",
-        providerId: "mock",
-      })
-    )
-    const auditEvents = await Effect.runPromise(
-      auditService.listAuditEventsEffect({
-        action: connectorAuditActions.connectionCreated,
-        organizationId: "org_connectors",
-        resource: {
-          id: connection.id,
-          type: "connector_connection",
-        },
-      })
-    )
-
-    expect(connection).toMatchObject({
-      credentialRefId: "fixture_account_123",
-      credentialRefType: "test_fixture",
-      displayName: "Security Drive",
-      externalAccountId: "drive_account_123",
-      organizationId: "org_connectors",
-      providerId: "mock",
-      status: "pending",
-    })
-    expect(Object.keys(connection)).not.toContain("accessToken")
-    expect(auditEvents).toHaveLength(1)
-    expect(auditEvents[0]).toMatchObject({
-      action: connectorAuditActions.connectionCreated,
-      requestId: "request_connection_create",
-      resourceId: connection.id,
-      resourceType: "connector_connection",
-    })
-  })
-
-  it("records health checks as connector lifecycle audit", async () => {
-    const { auditService, service } = createTestConnectorsService()
-    const connection = await createConnection(service)
-    const updated = await Effect.runPromise(
-      service.recordConnectionHealthCheckEffect({
-        connectionId: connection.id,
-        healthMessage: "Provider reachable.",
-        healthStatus: "healthy",
-        organizationId: connection.organizationId,
-      })
-    )
-    const auditEvents = await Effect.runPromise(
-      auditService.listAuditEventsEffect({
-        action: connectorAuditActions.connectionHealthChecked,
-        organizationId: connection.organizationId,
-        resource: {
-          id: connection.id,
-          type: "connector_connection",
-        },
-      })
-    )
-
-    expect(updated).toMatchObject({
-      healthMessage: "Provider reachable.",
-      healthStatus: "healthy",
-      status: "active",
-    })
-    expect(auditEvents).toHaveLength(1)
-  })
-
-  it("runs provider health checks and records the result", async () => {
-    const { service } = createTestConnectorsService()
-    const connection = await createConnection(service)
-    const updated = await Effect.runPromise(
-      service.checkConnectionHealthEffect({
-        connectionId: connection.id,
-        organizationId: connection.organizationId,
-      })
-    )
-
-    expect(updated).toMatchObject({
-      healthMessage: "Mock connector fixture provider is reachable.",
-      healthStatus: "healthy",
-      status: "active",
-    })
-  })
-
+describe("connectors service sync jobs", () => {
   it("starts and completes sync jobs with resources and cursors", async () => {
     const { auditService, repository, service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
@@ -244,10 +147,10 @@ describe("connectors service", () => {
     ])
   })
 
-  it("records fetched artifacts against connector resources", async () => {
-    const { auditService, service } = createTestConnectorsService()
+  it("replays complete full syncs idempotently and tombstones missing resources", async () => {
+    const { service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
+    const firstSyncJob = await Effect.runPromise(
       service.startSyncJobEffect({
         connectionId: connection.id,
         mode: "full",
@@ -256,99 +159,138 @@ describe("connectors service", () => {
     )
     await Effect.runPromise(
       service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: true,
+          },
+        },
         organizationId: connection.organizationId,
         resources: [
           {
-            byteSize: 128,
-            displayName: "Evidence.txt",
-            mimeType: "text/plain",
+            displayName: "Policy.pdf",
+            providerResourceId: "drive_file_policy",
+            resourceType: "file",
+          },
+          {
+            displayName: "Evidence.pdf",
             providerResourceId: "drive_file_evidence",
             resourceType: "file",
           },
         ],
-        syncJobId: syncJob.id,
+        syncJobId: firstSyncJob.id,
+        tombstoneMissingResources: true,
       })
     )
-    const [resource] = await Effect.runPromise(
+    const initialResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
     )
-    if (!resource) {
-      throw new Error("Expected connector resource to be created.")
-    }
-    const artifact = await Effect.runPromise(
-      service.recordFetchedArtifactEffect({
-        byteSize: 128,
-        checksumSha256: "sha256_evidence",
-        contentType: "text/plain",
-        externalResourceId: resource.id,
-        kind: "source",
-        organizationId: connection.organizationId,
-        originalFilename: "Evidence.txt",
-        syncJobId: syncJob.id,
-      })
+    const policyResource = initialResources.find(
+      (resource) => resource.providerResourceId === "drive_file_policy"
     )
-    const auditEvents = await Effect.runPromise(
-      auditService.listAuditEventsEffect({
-        action: connectorAuditActions.artifactFetched,
-        organizationId: connection.organizationId,
-        resource: {
-          id: artifact.id,
-          type: "connector_external_artifact",
-        },
-      })
-    )
-
-    expect(artifact).toMatchObject({
-      byteSize: 128,
-      checksumSha256: "sha256_evidence",
-      contentType: "text/plain",
-      externalResourceId: resource.id,
-      status: "available",
-    })
-    expect(auditEvents).toHaveLength(1)
-  })
-
-  it("fetches mock provider artifacts and records fetched artifact metadata", async () => {
-    const { service } = createTestConnectorsService()
-    const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
-      service.syncConnectionEffect({
+    const secondSyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
         connectionId: connection.id,
         mode: "full",
         organizationId: connection.organizationId,
       })
     )
-    const [resource] = await Effect.runPromise(
+    const completed = await Effect.runPromise(
+      service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: true,
+          },
+        },
+        metadata: {
+          complete: true,
+        },
+        organizationId: connection.organizationId,
+        resources: [
+          {
+            displayName: "Policy.pdf",
+            providerResourceId: "drive_file_policy",
+            resourceType: "file",
+          },
+        ],
+        syncJobId: secondSyncJob.id,
+        tombstoneMissingResources: true,
+      })
+    )
+    const replaySyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const replayed = await Effect.runPromise(
+      service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: true,
+          },
+        },
+        organizationId: connection.organizationId,
+        resources: [
+          {
+            displayName: "Policy.pdf",
+            providerResourceId: "drive_file_policy",
+            resourceType: "file",
+          },
+        ],
+        syncJobId: replaySyncJob.id,
+        tombstoneMissingResources: true,
+      })
+    )
+    const activeResources = await Effect.runPromise(
       service.listExternalResourcesEffect({
         connectionId: connection.id,
         organizationId: connection.organizationId,
+        status: "active",
       })
     )
-    if (!resource) {
-      throw new Error("Expected mock resource to be created.")
-    }
-
-    const result = await Effect.runPromise(
-      service.fetchArtifactEffect({
-        externalResourceId: resource.id,
+    const deletedResources = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
         organizationId: connection.organizationId,
-        syncJobId: syncJob.id,
+        status: "deleted",
       })
     )
+    const deletedResource = deletedResources[0]
+    if (!deletedResource) {
+      throw new Error("Expected missing resource to be tombstoned.")
+    }
+    const fetchDeletedError = await Effect.runPromise(
+      Effect.flip(
+        service.fetchArtifactEffect({
+          externalResourceId: deletedResource.id,
+          organizationId: connection.organizationId,
+        })
+      )
+    )
 
-    expect(result.artifact).toMatchObject({
-      contentType: resource.mimeType,
-      externalResourceId: resource.id,
-      originalFilename: resource.displayName,
-      providerId: "mock",
-      status: "available",
-      syncJobId: syncJob.id,
+    expect(policyResource).toBeDefined()
+    expect(completed.metadataJson).toMatchObject({
+      tombstonedResourceCount: 1,
     })
-    expect(result.contentText).toEqual(expect.any(String))
-    expect(result.contentText?.length).toBeGreaterThan(0)
+    expect(replayed.metadataJson).toMatchObject({
+      tombstonedResourceCount: 0,
+    })
+    expect(activeResources).toHaveLength(1)
+    expect(activeResources[0]).toMatchObject({
+      id: policyResource?.id,
+      providerResourceId: "drive_file_policy",
+    })
+    expect(deletedResources.map((resource) => resource.providerResourceId)).toEqual([
+      "drive_file_evidence",
+    ])
+    expect(fetchDeletedError).toBeInstanceOf(ConnectorsStateError)
   })
 
   it("fails sync jobs when provider sync fails", async () => {
@@ -391,6 +333,43 @@ describe("connectors service", () => {
     expect(failedJob).toMatchObject({
       errorCode: "MOCK_SYNC_ERROR",
       status: "failed",
+    })
+  })
+
+  it("records cursor invalidation failures with non-retryable metadata", async () => {
+    const { service } = createTestConnectorsService({
+      providers: [createCursorInvalidProvider()],
+    })
+    const connection = await createConnection(service, { status: "active" })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.syncConnectionEffect({
+          connectionId: connection.id,
+          mode: "incremental",
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const failedJob = await Effect.runPromise(
+      service.getSyncJobEffect({
+        organizationId: connection.organizationId,
+        syncJobId: "connsync_test_1",
+      })
+    )
+
+    expect(error).toMatchObject({
+      code: "CONNECTOR_CURSOR_INVALID",
+      retryable: false,
+    })
+    expect(failedJob).toMatchObject({
+      errorCode: "CONNECTOR_CURSOR_INVALID",
+      status: "failed",
+    })
+    expect(failedJob.metadataJson).toMatchObject({
+      providerBackoffStrategy: "none",
+      providerErrorCategory: "cursor_invalid",
+      providerRetryable: false,
     })
   })
 
@@ -440,51 +419,3 @@ describe("connectors service", () => {
     expect(inputError).toBeInstanceOf(ConnectorsInputError)
   })
 })
-
-function createTestConnectorsService(options: CreateMemoryConnectorsRepositoryOptions = {}) {
-  const repository = createMemoryConnectorsRepository(options)
-  const auditRepository = createMemoryAuditEventRepository()
-  const auditService = createAuditService({
-    getRepository: () => auditRepository,
-    now: () => connectorsTestDate,
-  })
-
-  return {
-    auditService,
-    repository,
-    service: createConnectorsService({
-      audit: auditService,
-      createArtifactId: createSequenceIdFactory("connart_test"),
-      createConnectionId: createSequenceIdFactory("conn_test"),
-      createCursorId: createSequenceIdFactory("conncursor_test"),
-      createExternalResourceId: createSequenceIdFactory("connres_test"),
-      createSyncJobId: createSequenceIdFactory("connsync_test"),
-      getRepository: () => repository,
-      now: () => connectorsTestDate,
-    }),
-  }
-}
-
-async function createConnection(
-  service: ReturnType<typeof createConnectorsService>,
-  overrides: Partial<Parameters<typeof service.createConnectionEffect>[0]> = {}
-) {
-  return Effect.runPromise(
-    service.createConnectionEffect({
-      credentialRef: {
-        id: "fixture_account_123",
-        type: "test_fixture",
-      },
-      displayName: "Security Drive",
-      organizationId: "org_connectors",
-      providerId: "mock",
-      ...overrides,
-    })
-  )
-}
-
-function createSequenceIdFactory(prefix: string): () => string {
-  let index = 0
-
-  return () => `${prefix}_${++index}`
-}

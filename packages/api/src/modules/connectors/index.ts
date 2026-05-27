@@ -25,6 +25,8 @@ export {
   createConnectorConnectionRequestSchema,
   fetchConnectorArtifactRequestSchema,
   fetchConnectorArtifactResponseSchema,
+  materializeConnectorArtifactRequestSchema,
+  materializeConnectorArtifactResponseSchema,
   startConnectorSyncRequestSchema,
 } from "./schemas.js"
 export type { ConnectorsApiServiceError } from "./errors.js"
@@ -42,6 +44,8 @@ export type {
   CreateConnectorConnectionRequest,
   FetchConnectorArtifactRequest,
   FetchConnectorArtifactResponse,
+  MaterializeConnectorArtifactRequest,
+  MaterializeConnectorArtifactResponse,
   StartConnectorSyncRequest,
 } from "./schemas.js"
 export type {

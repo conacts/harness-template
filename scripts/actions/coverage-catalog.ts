@@ -6,6 +6,14 @@ import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
 
 const repositoryCliCommands = [
+  "connectors artifacts fetch",
+  "connectors artifacts materialize",
+  "connectors connections create",
+  "connectors connections get",
+  "connectors connections health-check",
+  "connectors connections list",
+  "connectors resources list",
+  "connectors sync start",
   "workspaces create",
   "workspaces delete",
   "workspaces get",
@@ -14,6 +22,7 @@ const repositoryCliCommands = [
 ] as const
 
 const repositoryJourneyIds = [
+  "connectors.mock-materialization-evidence",
   "exports.agent-tool",
   "documents.uploaded-text",
   "exports.markdown",
@@ -23,6 +32,7 @@ const repositoryJourneyIds = [
 const repositoryRequiredApiCoverageTags = [
   { owner: "@repo/agents", tag: "Agents" },
   { owner: "@repo/chat", tag: "Chats" },
+  { owner: "@repo/connectors", tag: "Connectors" },
   { owner: "@repo/documents", tag: "Documents" },
   { owner: "@repo/evidence", tag: "Evidence" },
   { owner: "@repo/exports", tag: "Exports" },

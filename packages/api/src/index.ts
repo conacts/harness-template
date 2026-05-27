@@ -70,6 +70,8 @@ export type {
   CreateConnectorsApiServiceOptions,
   FetchConnectorArtifactRequest,
   FetchConnectorArtifactResponse,
+  MaterializeConnectorArtifactRequest,
+  MaterializeConnectorArtifactResponse,
   StartConnectorSyncRequest,
 } from "./modules/connectors/index.js"
 export type {
@@ -87,10 +89,12 @@ export type {
   DocumentChunkResponse,
   DocumentParseRunResponse,
   DocumentResponse,
+  DocumentStorageObjectResponse,
   DocumentsApiService,
   DocumentsApiServiceEffect,
   DocumentSourceSpanResponse,
   DocumentVersionResponse,
+  ParseStorageBackedTextDocumentVersionRequest,
   ParseTextDocumentVersionRequest,
   ParseTextDocumentVersionResponse,
 } from "./modules/documents/index.js"
