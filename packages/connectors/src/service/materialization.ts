@@ -8,13 +8,19 @@ import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
+  ConnectorsServiceEffect,
+  FetchConnectorArtifactInput,
   FetchConnectorArtifactResult,
   MaterializeConnectorArtifactInput,
   MaterializeConnectorArtifactResult,
 } from "./types.js"
 import { normalizeRematerializationPolicyEffect } from "./validation.js"
 
-type ConnectorMaterializationOperations = Pick<ConnectorsService, "fetchArtifactEffect">
+type ConnectorMaterializationOperations = {
+  readonly fetchArtifactAfterAccessEffect: (
+    input: FetchConnectorArtifactInput
+  ) => ConnectorsServiceEffect<FetchConnectorArtifactResult>
+}
 
 type ArtifactBody = {
   readonly body: string | Uint8Array
@@ -36,7 +42,7 @@ export function createConnectorMaterializationOperations(
       organizationId: input.organizationId,
       resourceType: "connector_external_artifact",
     })
-    const fetched = yield* operations.fetchArtifactEffect({
+    const fetched = yield* operations.fetchArtifactAfterAccessEffect({
       actor: input.actor,
       authorization: input.authorization,
       context: input.context,

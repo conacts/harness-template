@@ -17,18 +17,27 @@ export function createConnectorsService(
     completeSyncJobEffect: syncJobOperations.completeSyncJobEffect,
     failSyncJobEffect: syncJobOperations.failSyncJobEffect,
     recordConnectionHealthCheckEffect: connectionOperations.recordConnectionHealthCheckEffect,
-    recordFetchedArtifactEffect: artifactOperations.recordFetchedArtifactEffect,
+    recordFetchedArtifactAfterAccessEffect:
+      artifactOperations.recordFetchedArtifactAfterAccessEffect,
     startSyncJobEffect: syncJobOperations.startSyncJobEffect,
   })
   const materializationOperations = createConnectorMaterializationOperations(dependencies, {
-    fetchArtifactEffect: providerWorkflowOperations.fetchArtifactEffect,
+    fetchArtifactAfterAccessEffect: providerWorkflowOperations.fetchArtifactAfterAccessEffect,
   })
+  const {
+    recordFetchedArtifactAfterAccessEffect: _recordFetchedArtifactAfterAccessEffect,
+    ...publicArtifactOperations
+  } = artifactOperations
+  const {
+    fetchArtifactAfterAccessEffect: _fetchArtifactAfterAccessEffect,
+    ...publicProviderWorkflowOperations
+  } = providerWorkflowOperations
 
   return {
-    ...artifactOperations,
+    ...publicArtifactOperations,
     ...connectionOperations,
     ...materializationOperations,
-    ...providerWorkflowOperations,
+    ...publicProviderWorkflowOperations,
     ...syncJobOperations,
     checkHealthEffect: createCheckHealthEffect(dependencies),
   }

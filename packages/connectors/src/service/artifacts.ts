@@ -2,11 +2,16 @@ import { Effect } from "effect"
 
 import { recordConnectorArtifactFetchedAuditEffect } from "../audit/index.js"
 import { ConnectorsInputError, ConnectorsStateError } from "../errors.js"
-import type { ConnectorExternalResourceRecord, ConnectorsRepository } from "../repository/index.js"
+import type {
+  ConnectorExternalArtifactRecord,
+  ConnectorExternalResourceRecord,
+  ConnectorsRepository,
+} from "../repository/index.js"
 import { requireConnectorActionAccessEffect } from "./access.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
+  ConnectorsServiceEffect,
   ListConnectorExternalArtifactsInput,
   ListConnectorExternalResourcesInput,
   RecordFetchedConnectorArtifactInput,
@@ -26,16 +31,24 @@ import {
   normalizeRequiredTextEffect,
 } from "./validation.js"
 
-export function createConnectorArtifactOperations(
-  dependencies: ConnectorsServiceDependencies
-): Pick<
+type ConnectorArtifactPublicOperations = Pick<
   ConnectorsService,
   | "getExternalArtifactEffect"
   | "getExternalResourceEffect"
   | "listExternalArtifactsEffect"
   | "listExternalResourcesEffect"
   | "recordFetchedArtifactEffect"
-> {
+>
+
+export type ConnectorArtifactOperations = ConnectorArtifactPublicOperations & {
+  readonly recordFetchedArtifactAfterAccessEffect: (
+    input: RecordFetchedConnectorArtifactInput
+  ) => ConnectorsServiceEffect<ConnectorExternalArtifactRecord>
+}
+
+export function createConnectorArtifactOperations(
+  dependencies: ConnectorsServiceDependencies
+): ConnectorArtifactOperations {
   const getExternalResourceEffect = Effect.fn("connectors.service.getExternalResource")(
     function* (input) {
       const repository = yield* dependencies.resolveRepositoryEffect()
@@ -79,101 +92,19 @@ export function createConnectorArtifactOperations(
     }
   )
 
+  const recordFetchedArtifactAfterAccessEffect = Effect.fn(
+    "connectors.service.recordFetchedArtifactAfterAccess"
+  )((input: RecordFetchedConnectorArtifactInput) =>
+    recordFetchedArtifactWithAccessPolicyEffect(dependencies, input, {
+      authorizeFetchAction: false,
+    })
+  )
+
   const recordFetchedArtifactEffect = Effect.fn("connectors.service.recordFetchedArtifact")(
-    function* (input: RecordFetchedConnectorArtifactInput) {
-      const fetchedAt = dependencies.now()
-      const organizationId = yield* normalizeRequiredTextEffect(
-        "organizationId",
-        input.organizationId
-      )
-      const externalResourceId = yield* normalizeRequiredTextEffect(
-        "externalResourceId",
-        input.externalResourceId
-      )
-      const syncJobId = yield* normalizeOptionalTextEffect("syncJobId", input.syncJobId)
-      const status = yield* normalizeExternalArtifactStatusEffect(input.status)
-      const errorMessage = yield* normalizeOptionalTextEffect("errorMessage", input.errorMessage)
-      const errorCode = yield* normalizeOptionalTextEffect("errorCode", input.errorCode)
-
-      if (status === "failed" && !errorMessage) {
-        return yield* Effect.fail(
-          new ConnectorsInputError({
-            field: "errorMessage",
-            message: "Connector errorMessage is required when artifact status is failed.",
-          })
-        )
-      }
-
-      const contentType = yield* normalizeRequiredTextEffect("contentType", input.contentType)
-      const originalFilename = yield* normalizeOptionalTextEffect(
-        "originalFilename",
-        input.originalFilename
-      )
-      const checksumSha256 = yield* normalizeOptionalTextEffect(
-        "checksumSha256",
-        input.checksumSha256
-      )
-      const providerVersion = yield* normalizeOptionalTextEffect(
-        "providerVersion",
-        input.providerVersion
-      )
-      const kind = yield* normalizeExternalArtifactKindEffect(input.kind)
-      const byteSize = yield* normalizeRequiredByteSizeEffect("byteSize", input.byteSize)
-      const metadataJson = yield* normalizeMetadataJsonEffect("metadata", input.metadata)
-      yield* requireConnectorActionAccessEffect({
-        actionId: "connectors.artifact.fetch",
-        authorization: input.authorization,
-        organizationId,
-        resourceType: "connector_external_artifact",
+    (input: RecordFetchedConnectorArtifactInput) =>
+      recordFetchedArtifactWithAccessPolicyEffect(dependencies, input, {
+        authorizeFetchAction: true,
       })
-
-      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-        Effect.gen(function* () {
-          const resource = yield* getExternalResourceRecordEffect(repository, {
-            externalResourceId,
-            organizationId,
-          })
-
-          if (syncJobId) {
-            yield* assertSyncJobCanRecordArtifactEffect(repository, {
-              resource,
-              organizationId,
-              syncJobId,
-            })
-          }
-
-          const artifact = yield* repository.createConnectorExternalArtifactEffect({
-            byteSize,
-            checksumSha256,
-            connectionId: resource.connectionId,
-            contentType,
-            createdAt: fetchedAt,
-            errorCode,
-            errorMessage,
-            externalResourceId: resource.id,
-            fetchedAt,
-            id: yield* normalizeRequiredTextEffect("artifactId", dependencies.createArtifactId()),
-            kind,
-            metadataJson,
-            organizationId: resource.organizationId,
-            originalFilename,
-            providerId: resource.providerId,
-            providerVersion,
-            status,
-            syncJobId,
-            updatedAt: fetchedAt,
-          })
-
-          yield* recordConnectorArtifactFetchedAuditEffect(auditService, {
-            actor: input.actor,
-            artifact,
-            context: input.context,
-          })
-
-          return artifact
-        })
-      )
-    }
   )
 
   const getExternalArtifactEffect = Effect.fn("connectors.service.getExternalArtifact")(
@@ -214,8 +145,115 @@ export function createConnectorArtifactOperations(
     getExternalResourceEffect,
     listExternalArtifactsEffect,
     listExternalResourcesEffect,
+    recordFetchedArtifactAfterAccessEffect,
     recordFetchedArtifactEffect,
   }
+}
+
+function recordFetchedArtifactWithAccessPolicyEffect(
+  dependencies: ConnectorsServiceDependencies,
+  input: RecordFetchedConnectorArtifactInput,
+  options: {
+    readonly authorizeFetchAction: boolean
+  }
+) {
+  return Effect.gen(function* () {
+    const fetchedAt = dependencies.now()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const externalResourceId = yield* normalizeRequiredTextEffect(
+      "externalResourceId",
+      input.externalResourceId
+    )
+    const syncJobId = yield* normalizeOptionalTextEffect("syncJobId", input.syncJobId)
+    const status = yield* normalizeExternalArtifactStatusEffect(input.status)
+    const errorMessage = yield* normalizeOptionalTextEffect("errorMessage", input.errorMessage)
+    const errorCode = yield* normalizeOptionalTextEffect("errorCode", input.errorCode)
+
+    if (status === "failed" && !errorMessage) {
+      return yield* Effect.fail(
+        new ConnectorsInputError({
+          field: "errorMessage",
+          message: "Connector errorMessage is required when artifact status is failed.",
+        })
+      )
+    }
+
+    const contentType = yield* normalizeRequiredTextEffect("contentType", input.contentType)
+    const originalFilename = yield* normalizeOptionalTextEffect(
+      "originalFilename",
+      input.originalFilename
+    )
+    const checksumSha256 = yield* normalizeOptionalTextEffect(
+      "checksumSha256",
+      input.checksumSha256
+    )
+    const providerVersion = yield* normalizeOptionalTextEffect(
+      "providerVersion",
+      input.providerVersion
+    )
+    const kind = yield* normalizeExternalArtifactKindEffect(input.kind)
+    const byteSize = yield* normalizeRequiredByteSizeEffect("byteSize", input.byteSize)
+    const metadataJson = yield* normalizeMetadataJsonEffect("metadata", input.metadata)
+
+    if (options.authorizeFetchAction) {
+      yield* requireConnectorActionAccessEffect({
+        actionId: "connectors.artifact.fetch",
+        authorization: input.authorization,
+        organizationId,
+        resourceType: "connector_external_artifact",
+      })
+    }
+
+    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        const resource = yield* getExternalResourceRecordEffect(repository, {
+          externalResourceId,
+          organizationId,
+        })
+
+        if (syncJobId) {
+          yield* assertSyncJobCanRecordArtifactEffect(repository, {
+            resource,
+            organizationId,
+            syncJobId,
+          })
+        }
+
+        const artifact = yield* repository.createConnectorExternalArtifactEffect({
+          byteSize,
+          checksumSha256,
+          connectionId: resource.connectionId,
+          contentType,
+          createdAt: fetchedAt,
+          errorCode,
+          errorMessage,
+          externalResourceId: resource.id,
+          fetchedAt,
+          id: yield* normalizeRequiredTextEffect("artifactId", dependencies.createArtifactId()),
+          kind,
+          metadataJson,
+          organizationId: resource.organizationId,
+          originalFilename,
+          providerId: resource.providerId,
+          providerVersion,
+          status,
+          syncJobId,
+          updatedAt: fetchedAt,
+        })
+
+        yield* recordConnectorArtifactFetchedAuditEffect(auditService, {
+          actor: input.actor,
+          artifact,
+          context: input.context,
+        })
+
+        return artifact
+      })
+    )
+  })
 }
 
 const assertSyncJobCanRecordArtifactEffect = Effect.fn(
