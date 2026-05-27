@@ -106,9 +106,34 @@ describe("connectors repository integration", () => {
         organizationId: organizationRecord.id,
       })
     )
+    const completedSyncJob = await Effect.runPromise(
+      repository.updateConnectorSyncJobCompletedEffect({
+        organizationId: organizationRecord.id,
+        syncJobId: syncJob.id,
+        values: {
+          artifactCount: 1,
+          completedAt: new Date(),
+          resourceCount: 1,
+          status: "completed",
+        },
+      })
+    )
+    const staleFailedUpdate = await Effect.runPromise(
+      repository.updateConnectorSyncJobFailedEffect({
+        organizationId: organizationRecord.id,
+        syncJobId: syncJob.id,
+        values: {
+          errorMessage: "Late provider failure.",
+          failedAt: new Date(),
+          status: "failed",
+        },
+      })
+    )
 
     expect(connection.organizationId).toBe(organizationRecord.id)
     expect(syncJob.status).toBe("running")
+    expect(completedSyncJob?.status).toBe("completed")
+    expect(staleFailedUpdate).toBeNull()
     expect(cursor.cursorValueJson).toEqual({
       nextPageToken: "repo_page",
     })

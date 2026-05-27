@@ -1,7 +1,11 @@
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { createMemoryConnectorsRepository, connectorsTestDate } from "./testing/index.js"
+import {
+  buildConnectorSyncJobRecord,
+  createMemoryConnectorsRepository,
+  connectorsTestDate,
+} from "./testing/index.js"
 
 describe("connectors memory repository", () => {
   it("upserts external resources by connection and provider resource id", async () => {
@@ -140,5 +144,52 @@ describe("connectors memory repository", () => {
     expect(deletedResources.map((resource) => resource.providerResourceId)).toEqual([
       "drive_file_evidence",
     ])
+  })
+
+  it("does not apply terminal sync job updates to stale jobs", async () => {
+    const repository = createMemoryConnectorsRepository({
+      syncJobs: [
+        buildConnectorSyncJobRecord({
+          completedAt: connectorsTestDate,
+          id: "connsync_completed",
+          organizationId: "org_repo",
+          status: "completed",
+        }),
+        buildConnectorSyncJobRecord({
+          errorMessage: "Provider failed.",
+          failedAt: connectorsTestDate,
+          id: "connsync_failed",
+          organizationId: "org_repo",
+          status: "failed",
+        }),
+      ],
+    })
+
+    const staleFailedUpdate = await Effect.runPromise(
+      repository.updateConnectorSyncJobFailedEffect({
+        organizationId: "org_repo",
+        syncJobId: "connsync_completed",
+        values: {
+          errorMessage: "Late provider failure.",
+          failedAt: connectorsTestDate,
+          status: "failed",
+        },
+      })
+    )
+    const staleCompletedUpdate = await Effect.runPromise(
+      repository.updateConnectorSyncJobCompletedEffect({
+        organizationId: "org_repo",
+        syncJobId: "connsync_failed",
+        values: {
+          artifactCount: 0,
+          completedAt: connectorsTestDate,
+          resourceCount: 0,
+          status: "completed",
+        },
+      })
+    )
+
+    expect(staleFailedUpdate).toBeNull()
+    expect(staleCompletedUpdate).toBeNull()
   })
 })

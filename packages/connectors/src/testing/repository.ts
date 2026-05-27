@@ -170,7 +170,7 @@ export function createMemoryConnectorsRepository(
       Effect.sync(() => {
         const existing = syncJobs.get(input.syncJobId)
 
-        if (existing?.organizationId !== input.organizationId) {
+        if (existing?.organizationId !== input.organizationId || existing.status !== "running") {
           return null
         }
 
@@ -192,7 +192,7 @@ export function createMemoryConnectorsRepository(
       Effect.sync(() => {
         const existing = syncJobs.get(input.syncJobId)
 
-        if (existing?.organizationId !== input.organizationId) {
+        if (existing?.organizationId !== input.organizationId || existing.status !== "running") {
           return null
         }
 

@@ -114,7 +114,7 @@ describe("google drive credential resolvers", () => {
           },
         },
       ]),
-      where: vi.fn(() => query),
+      where: vi.fn((_condition: unknown) => query),
     }
     const db = {
       select: vi.fn(() => query),

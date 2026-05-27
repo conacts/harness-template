@@ -181,7 +181,8 @@ export function createDrizzleConnectorsRepository(
           .where(
             and(
               eq(connectorSyncJob.id, input.syncJobId),
-              eq(connectorSyncJob.organizationId, input.organizationId)
+              eq(connectorSyncJob.organizationId, input.organizationId),
+              eq(connectorSyncJob.status, "running")
             )
           )
           .returning(),
@@ -212,7 +213,8 @@ export function createDrizzleConnectorsRepository(
             .where(
               and(
                 eq(connectorSyncJob.id, input.syncJobId),
-                eq(connectorSyncJob.organizationId, input.organizationId)
+                eq(connectorSyncJob.organizationId, input.organizationId),
+                eq(connectorSyncJob.status, "running")
               )
             )
             .returning(),
