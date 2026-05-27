@@ -1,13 +1,10 @@
 import {
   actionDefinitionToAccessActionMetadata,
-  createAccessReadersLayer,
   AccessReaderError,
+  createAuthorizationAccessReaders,
+  createAccessReadersLayer,
   requireAuthorizedEffect,
   type AccessActionMetadataRecord,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
-  type AccessPermissionGrant,
   type AccessPermissionRequirement,
   type AccessReaders,
 } from "@repo/access"
@@ -77,7 +74,11 @@ const agentActionMetadata = agentActionManifest.map(actionDefinitionToAccessActi
 
 export const requireAgentActionAccessEffect = Effect.fn("agents.service.requireActionAccess")(
   function* (input: RequireAgentActionAccessInput) {
-    const readers = createAgentsAccessReaders(input.context.authorization, input.repository)
+    const readers = createAgentsAccessReaders({
+      authorization: input.context.authorization,
+      organizationId: input.context.organizationId,
+      repository: input.repository,
+    })
 
     return yield* requireAuthorizedEffect({
       actionId: input.actionId,
@@ -101,7 +102,11 @@ export const requireAgentPermissionDelegationEffect = Effect.fn(
     return
   }
 
-  const readers = createAgentsAccessReaders(input.context.authorization, input.repository)
+  const readers = createAgentsAccessReaders({
+    authorization: input.context.authorization,
+    organizationId: input.context.organizationId,
+    repository: input.repository,
+  })
 
   return yield* requireAuthorizedEffect({
     actor: input.context.authorization.actor,
@@ -226,83 +231,22 @@ export const permissionKeysToAccessRequirementsEffect = Effect.fn(
     .sort((left, right) => left.resource.localeCompare(right.resource))
 })
 
-function createAgentsAccessReaders(
-  authorization: AgentAccessAuthorizationInput,
-  repository: AgentsRepository
-): AccessReaders {
-  const actor = authorization.actor
-  const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
-
-  return {
-    actions: {
+function createAgentsAccessReaders(input: {
+  readonly authorization: AgentAccessAuthorizationInput
+  readonly organizationId: string
+  readonly repository: AgentsRepository
+}): AccessReaders {
+  return createAuthorizationAccessReaders({
+    actionMetadata: {
       getActionMetadataEffect: (query) =>
         Effect.sync(() => findAgentActionMetadata(query.actionId)),
     },
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `agents_access_snapshot_${query.agentRunId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `agents_access_membership_${query.userId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
+    authorization: input.authorization,
+    organizationId: input.organizationId,
+    recordIdPrefix: "agents_access",
     resources: {
       findResourceEffect: (query) =>
-        findAgentResourceEffect(repository, query).pipe(
+        findAgentResourceEffect(input.repository, query).pipe(
           Effect.mapError(
             (cause) =>
               new AccessReaderError({
@@ -321,7 +265,7 @@ function createAgentsAccessReaders(
           slug: null,
         }),
     },
-  }
+  })
 }
 
 function findAgentActionMetadata(actionId: string): AccessActionMetadataRecord | null {
@@ -401,12 +345,3 @@ const findAgentResourceEffect = Effect.fn("agents.service.findAccessResource")(f
       return null
   }
 })
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
-}
