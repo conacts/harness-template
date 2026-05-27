@@ -41,15 +41,29 @@ const apiKeySecurity = [
     ApiKeyAuth: [],
   },
 ]
-const readConnectorPermissions = {
-  organization: ["read"],
+const createConnectionPermissions = {
+  connector_connection: ["create"],
 }
-const writeConnectorPermissions = {
-  organization: ["write"],
+const readConnectionPermissions = {
+  connector_connection: ["read"],
+}
+const updateConnectionPermissions = {
+  connector_connection: ["update"],
+}
+const startSyncPermissions = {
+  connector_external_resource: ["create"],
+  connector_sync_job: ["create"],
+}
+const readExternalResourcePermissions = {
+  connector_external_resource: ["read"],
+}
+const fetchArtifactPermissions = {
+  connector_external_artifact: ["create"],
 }
 const materializeConnectorPermissions = {
+  connector_external_artifact: ["create"],
   document_version: ["create"],
-  organization: ["write"],
+  storage_object: ["create"],
 }
 
 const missingApiKeyResponse = jsonResponse(
@@ -302,7 +316,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...createConnectionRoute,
       middleware: requireApiKey({
-        permissions: writeConnectorPermissions,
+        permissions: createConnectionPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -320,7 +334,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...listConnectionsRoute,
       middleware: requireApiKey({
-        permissions: readConnectorPermissions,
+        permissions: readConnectionPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -338,7 +352,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...getConnectionRoute,
       middleware: requireApiKey({
-        permissions: readConnectorPermissions,
+        permissions: readConnectionPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -361,7 +375,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...checkConnectionHealthRoute,
       middleware: requireApiKey({
-        permissions: writeConnectorPermissions,
+        permissions: updateConnectionPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -384,7 +398,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...startSyncRoute,
       middleware: requireApiKey({
-        permissions: writeConnectorPermissions,
+        permissions: startSyncPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -407,7 +421,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...listExternalResourcesRoute,
       middleware: requireApiKey({
-        permissions: readConnectorPermissions,
+        permissions: readExternalResourcePermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -425,7 +439,7 @@ export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {
     {
       ...fetchArtifactRoute,
       middleware: requireApiKey({
-        permissions: writeConnectorPermissions,
+        permissions: fetchArtifactPermissions,
         verifyApiKey: options.verifyApiKey,
       }),
     },

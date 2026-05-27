@@ -6,7 +6,8 @@ import {
   recordConnectorSyncStartedAuditEffect,
 } from "../audit/index.js"
 import { ConnectorsNotFoundError } from "../errors.js"
-import type { ConnectorJsonObject, ConnectorProviderId } from "../connectors.js"
+import type { ConnectorJsonObject, ConnectorProviderId, ConnectorSyncMode } from "../connectors.js"
+import type { ConnectorsRepository } from "../repository/index.js"
 import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   CompleteConnectorSyncJobInput,
@@ -30,6 +31,8 @@ import {
   requireConnectionSyncableEffect,
   requireRunningSyncJobEffect,
 } from "./validation.js"
+
+const fullSyncSeenProviderResourceIdsKey = "fullSyncSeenProviderResourceIds"
 
 export function createConnectorSyncJobOperations(
   dependencies: ConnectorsServiceDependencies
@@ -136,6 +139,17 @@ export function createConnectorSyncJobOperations(
           })
         }
 
+        const seenProviderResourceIds = cursor
+          ? yield* readFullSyncSeenProviderResourceIdsEffect({
+              connectionId: syncJob.connectionId,
+              cursorKey: cursor.key,
+              currentCursorValue: cursor.value,
+              currentProviderResourceIds: resources.map((resource) => resource.providerResourceId),
+              organizationId: syncJob.organizationId,
+              repository,
+              syncMode: syncJob.mode,
+            })
+          : resources.map((resource) => resource.providerResourceId)
         const shouldTombstoneMissingResources =
           syncJob.mode === "full" && input.tombstoneMissingResources === true
         const tombstonedResourceCount = shouldTombstoneMissingResources
@@ -143,7 +157,7 @@ export function createConnectorSyncJobOperations(
               connectionId: syncJob.connectionId,
               organizationId: syncJob.organizationId,
               providerId: syncJob.providerId,
-              seenProviderResourceIds: resources.map((resource) => resource.providerResourceId),
+              seenProviderResourceIds,
               updatedAt: completedAt,
             })
           : 0
@@ -153,7 +167,10 @@ export function createConnectorSyncJobOperations(
             connectionId: syncJob.connectionId,
             createdAt: completedAt,
             cursorKey: cursor.key,
-            cursorValueJson: cursor.value,
+            cursorValueJson:
+              syncJob.mode === "full"
+                ? writeFullSyncSeenProviderResourceIds(cursor.value, seenProviderResourceIds)
+                : cursor.value,
             id: yield* normalizeRequiredTextEffect("cursorId", dependencies.createCursorId()),
             organizationId: syncJob.organizationId,
             providerId: syncJob.providerId,
@@ -259,6 +276,76 @@ export function createConnectorSyncJobOperations(
     getSyncJobEffect,
     startSyncJobEffect,
   }
+}
+
+function readFullSyncSeenProviderResourceIdsEffect(input: {
+  readonly connectionId: string
+  readonly currentCursorValue: ConnectorJsonObject | null
+  readonly currentProviderResourceIds: readonly string[]
+  readonly cursorKey: string
+  readonly organizationId: string
+  readonly repository: ConnectorsRepository
+  readonly syncMode: ConnectorSyncMode
+}) {
+  return Effect.gen(function* () {
+    if (input.syncMode !== "full") {
+      return [...input.currentProviderResourceIds]
+    }
+
+    const previousCursor = yield* input.repository.getConnectorSyncCursorEffect({
+      connectionId: input.connectionId,
+      cursorKey: input.cursorKey,
+      organizationId: input.organizationId,
+    })
+    const previousProviderResourceIds = shouldResetFullSyncSeenProviderResourceIds(
+      input.currentCursorValue
+    )
+      ? []
+      : readFullSyncSeenProviderResourceIds(previousCursor?.cursorValueJson)
+
+    return mergeProviderResourceIds(previousProviderResourceIds, input.currentProviderResourceIds)
+  })
+}
+
+function readFullSyncSeenProviderResourceIds(
+  value: ConnectorJsonObject | null | undefined
+): readonly string[] {
+  const seenProviderResourceIds = value?.[fullSyncSeenProviderResourceIdsKey]
+
+  return Array.isArray(seenProviderResourceIds)
+    ? seenProviderResourceIds.filter((providerResourceId) => typeof providerResourceId === "string")
+    : []
+}
+
+function writeFullSyncSeenProviderResourceIds(
+  value: ConnectorJsonObject | null,
+  providerResourceIds: readonly string[]
+): ConnectorJsonObject | null {
+  if (!value) {
+    return value
+  }
+
+  return {
+    ...value,
+    [fullSyncSeenProviderResourceIdsKey]: [...providerResourceIds],
+  }
+}
+
+function shouldResetFullSyncSeenProviderResourceIds(
+  value: ConnectorJsonObject | null | undefined
+): boolean {
+  if (!value) {
+    return true
+  }
+
+  return value.pageToken === null || !("pageToken" in value)
+}
+
+function mergeProviderResourceIds(
+  previousProviderResourceIds: readonly string[],
+  currentProviderResourceIds: readonly string[]
+): readonly string[] {
+  return [...new Set([...previousProviderResourceIds, ...currentProviderResourceIds])]
 }
 
 function normalizeSyncResourceInputEffect(args: {

@@ -15,6 +15,8 @@ import {
   createGoogleDriveTextContent,
   googleDriveDefaultCursorKey,
   googleDriveMimeTypes,
+  type GoogleDriveClient,
+  type GoogleDriveListFilesInput,
 } from "./index.js"
 
 describe("google drive connector provider", () => {
@@ -70,8 +72,9 @@ describe("google drive connector provider", () => {
   })
 
   it("maps Drive file list responses into external resources with cursor state", async () => {
-    const provider = createGoogleDriveProviderDefinition({
-      client: createFakeGoogleDriveClient({
+    const listInputs: GoogleDriveListFilesInput[] = []
+    const fakeClient = createRecordingGoogleDriveClient(
+      createFakeGoogleDriveClient({
         listFiles: [
           {
             files: [
@@ -92,6 +95,11 @@ describe("google drive connector provider", () => {
                 trashed: false,
                 version: "12",
               },
+            ],
+            nextPageToken: "page_2",
+          },
+          {
+            files: [
               {
                 id: "drive_deleted_1",
                 mimeType: "text/plain",
@@ -101,12 +109,16 @@ describe("google drive connector provider", () => {
                 version: "13",
               },
             ],
-            nextPageToken: "page_2",
+            nextPageToken: null,
           },
         ],
       }),
+      listInputs
+    )
+    const provider = createGoogleDriveProviderDefinition({
+      client: fakeClient,
       credentialResolver: createFakeGoogleDriveCredentialResolver(),
-      pageSize: 3,
+      pageSize: 2,
     })
 
     const result = await Effect.runPromise(
@@ -145,11 +157,27 @@ describe("google drive connector provider", () => {
     expect(result.cursor).toEqual({
       key: googleDriveDefaultCursorKey,
       value: {
-        complete: false,
-        nextPageToken: "page_2",
+        complete: true,
+        nextPageToken: null,
         pageToken: null,
       },
     })
+    expect(result.metadata).toMatchObject({
+      complete: true,
+      pageCount: 2,
+      pageSize: 2,
+      resourceCount: 3,
+    })
+    expect(listInputs).toEqual([
+      {
+        pageSize: 2,
+        pageToken: null,
+      },
+      {
+        pageSize: 2,
+        pageToken: "page_2",
+      },
+    ])
   })
 
   it("uses the cursor next page token for incremental sync", async () => {
@@ -199,10 +227,22 @@ describe("google drive connector provider", () => {
     })
   })
 
-  it("continues incomplete full sync cursors before restarting full scans", async () => {
-    const provider = createGoogleDriveProviderDefinition({
-      client: createFakeGoogleDriveClient({
+  it("starts full syncs from the first page even when the stored cursor is incomplete", async () => {
+    const listInputs: GoogleDriveListFilesInput[] = []
+    const fakeClient = createRecordingGoogleDriveClient(
+      createFakeGoogleDriveClient({
         listFiles: [
+          {
+            files: [
+              {
+                id: "drive_text_1",
+                mimeType: "text/plain",
+                name: "First Full Sync Page.txt",
+                trashed: false,
+              },
+            ],
+            nextPageToken: "page_2",
+          },
           {
             files: [
               {
@@ -216,6 +256,10 @@ describe("google drive connector provider", () => {
           },
         ],
       }),
+      listInputs
+    )
+    const provider = createGoogleDriveProviderDefinition({
+      client: fakeClient,
       credentialResolver: createFakeGoogleDriveCredentialResolver(),
     })
     const connection = buildGoogleDriveConnection()
@@ -238,12 +282,25 @@ describe("google drive connector provider", () => {
       })
     )
 
-    expect(result.resources).toHaveLength(1)
+    expect(result.resources.map((resource) => resource.providerResourceId)).toEqual([
+      "drive_text_1",
+      "drive_text_3",
+    ])
     expect(result.cursor?.value).toEqual({
       complete: true,
       nextPageToken: null,
-      pageToken: "page_2",
+      pageToken: null,
     })
+    expect(listInputs).toEqual([
+      {
+        pageSize: 100,
+        pageToken: null,
+      },
+      {
+        pageSize: 100,
+        pageToken: "page_2",
+      },
+    ])
   })
 
   it("exports Google Docs and Sheets into text-family artifacts", async () => {
@@ -394,6 +451,20 @@ function buildGoogleDriveConnection() {
     providerId: "google_drive",
     status: "active",
   })
+}
+
+function createRecordingGoogleDriveClient(
+  client: GoogleDriveClient,
+  listInputs: GoogleDriveListFilesInput[]
+): GoogleDriveClient {
+  return {
+    ...client,
+    listFilesEffect: (credential, input) => {
+      listInputs.push(input)
+
+      return client.listFilesEffect(credential, input)
+    },
+  }
 }
 
 function buildGoogleDriveResource(

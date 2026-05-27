@@ -25,8 +25,13 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    connector_connection: ["create", "read", "update"],
+    connector_external_artifact: ["create"],
+    connector_external_resource: ["create", "read"],
+    connector_sync_job: ["create"],
     document_version: ["create"],
     organization: ["read", "write"],
+    storage_object: ["create"],
   },
 } satisfies ApiActorContext
 
@@ -263,6 +268,44 @@ describe("connector routes", () => {
     expect(response.status).toBe(401)
     expect(verifyApiKey).not.toHaveBeenCalled()
     expect(service.listConnectionsEffect).not.toHaveBeenCalled()
+  })
+
+  it("rejects organization-only API keys without connector action permissions", async () => {
+    const service = createConnectorsServiceStub()
+    const organizationOnlyActor = {
+      ...validActor,
+      permissions: {
+        organization: ["read", "write"],
+      },
+    } satisfies ApiActorContext
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => organizationOnlyActor,
+    })
+
+    const response = await app.request("/connections", {
+      body: JSON.stringify({
+        credentialRef: {
+          id: "mock_fixture",
+          type: "test_fixture",
+        },
+        displayName: "Security Drive",
+        organizationId: "org_123",
+        providerId: "mock",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(response.status).toBe(403)
+    expect(service.createConnectionEffect).not.toHaveBeenCalled()
   })
 })
 

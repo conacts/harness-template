@@ -294,6 +294,141 @@ describe("connectors service sync jobs", () => {
     expect(fetchDeletedError).toBeInstanceOf(ConnectorsStateError)
   })
 
+  it("preserves resources seen on earlier full-sync pages before tombstoning", async () => {
+    const { repository, service } = createTestConnectorsService()
+    const connection = await createConnection(service, { status: "active" })
+    const initialSyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    await Effect.runPromise(
+      service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: true,
+            pageToken: null,
+          },
+        },
+        organizationId: connection.organizationId,
+        resources: [
+          {
+            displayName: "Policy.pdf",
+            providerResourceId: "drive_file_policy",
+            resourceType: "file",
+          },
+          {
+            displayName: "Evidence.pdf",
+            providerResourceId: "drive_file_evidence",
+            resourceType: "file",
+          },
+          {
+            displayName: "Questionnaire.pdf",
+            providerResourceId: "drive_file_questionnaire",
+            resourceType: "file",
+          },
+        ],
+        syncJobId: initialSyncJob.id,
+        tombstoneMissingResources: true,
+      })
+    )
+    const firstPageSyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    await Effect.runPromise(
+      service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: false,
+            nextPageToken: "page_2",
+            pageToken: null,
+          },
+        },
+        organizationId: connection.organizationId,
+        resources: [
+          {
+            displayName: "Policy.pdf",
+            providerResourceId: "drive_file_policy",
+            resourceType: "file",
+          },
+        ],
+        syncJobId: firstPageSyncJob.id,
+      })
+    )
+    const secondPageSyncJob = await Effect.runPromise(
+      service.startSyncJobEffect({
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const completed = await Effect.runPromise(
+      service.completeSyncJobEffect({
+        cursor: {
+          key: "full",
+          value: {
+            complete: true,
+            nextPageToken: null,
+            pageToken: "page_2",
+          },
+        },
+        organizationId: connection.organizationId,
+        resources: [
+          {
+            displayName: "Evidence.pdf",
+            providerResourceId: "drive_file_evidence",
+            resourceType: "file",
+          },
+        ],
+        syncJobId: secondPageSyncJob.id,
+        tombstoneMissingResources: true,
+      })
+    )
+    const activeResources = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+        status: "active",
+      })
+    )
+    const deletedResources = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+        status: "deleted",
+      })
+    )
+    const cursor = await Effect.runPromise(
+      repository.getConnectorSyncCursorEffect({
+        connectionId: connection.id,
+        cursorKey: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+
+    expect(completed.metadataJson).toMatchObject({
+      tombstonedResourceCount: 1,
+    })
+    expect(activeResources.map((resource) => resource.providerResourceId).sort()).toEqual([
+      "drive_file_evidence",
+      "drive_file_policy",
+    ])
+    expect(deletedResources.map((resource) => resource.providerResourceId)).toEqual([
+      "drive_file_questionnaire",
+    ])
+    expect(cursor?.cursorValueJson).toMatchObject({
+      fullSyncSeenProviderResourceIds: ["drive_file_policy", "drive_file_evidence"],
+    })
+  })
+
   it("fails sync jobs when provider sync fails", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service, {
