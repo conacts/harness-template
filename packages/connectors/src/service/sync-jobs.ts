@@ -143,7 +143,6 @@ export function createConnectorSyncJobOperations(
           ? yield* readFullSyncSeenProviderResourceIdsEffect({
               connectionId: syncJob.connectionId,
               cursorKey: cursor.key,
-              currentCursorValue: cursor.value,
               currentProviderResourceIds: resources.map((resource) => resource.providerResourceId),
               organizationId: syncJob.organizationId,
               repository,
@@ -169,7 +168,9 @@ export function createConnectorSyncJobOperations(
             cursorKey: cursor.key,
             cursorValueJson:
               syncJob.mode === "full"
-                ? writeFullSyncSeenProviderResourceIds(cursor.value, seenProviderResourceIds)
+                ? writeFullSyncSeenProviderResourceIds(cursor.value, seenProviderResourceIds, {
+                    complete: shouldTombstoneMissingResources,
+                  })
                 : cursor.value,
             id: yield* normalizeRequiredTextEffect("cursorId", dependencies.createCursorId()),
             organizationId: syncJob.organizationId,
@@ -280,7 +281,6 @@ export function createConnectorSyncJobOperations(
 
 function readFullSyncSeenProviderResourceIdsEffect(input: {
   readonly connectionId: string
-  readonly currentCursorValue: ConnectorJsonObject | null
   readonly currentProviderResourceIds: readonly string[]
   readonly cursorKey: string
   readonly organizationId: string
@@ -297,11 +297,9 @@ function readFullSyncSeenProviderResourceIdsEffect(input: {
       cursorKey: input.cursorKey,
       organizationId: input.organizationId,
     })
-    const previousProviderResourceIds = shouldResetFullSyncSeenProviderResourceIds(
-      input.currentCursorValue
+    const previousProviderResourceIds = readFullSyncSeenProviderResourceIds(
+      previousCursor?.cursorValueJson
     )
-      ? []
-      : readFullSyncSeenProviderResourceIds(previousCursor?.cursorValueJson)
 
     return mergeProviderResourceIds(previousProviderResourceIds, input.currentProviderResourceIds)
   })
@@ -319,26 +317,26 @@ function readFullSyncSeenProviderResourceIds(
 
 function writeFullSyncSeenProviderResourceIds(
   value: ConnectorJsonObject | null,
-  providerResourceIds: readonly string[]
+  providerResourceIds: readonly string[],
+  options: {
+    readonly complete: boolean
+  }
 ): ConnectorJsonObject | null {
   if (!value) {
     return value
+  }
+
+  if (options.complete) {
+    const cursorValue = { ...value }
+    delete cursorValue[fullSyncSeenProviderResourceIdsKey]
+
+    return cursorValue
   }
 
   return {
     ...value,
     [fullSyncSeenProviderResourceIdsKey]: [...providerResourceIds],
   }
-}
-
-function shouldResetFullSyncSeenProviderResourceIds(
-  value: ConnectorJsonObject | null | undefined
-): boolean {
-  if (!value) {
-    return true
-  }
-
-  return value.pageToken === null || !("pageToken" in value)
 }
 
 function mergeProviderResourceIds(
