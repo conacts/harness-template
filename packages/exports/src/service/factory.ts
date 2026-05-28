@@ -31,6 +31,8 @@ import {
   requireCompleteExportAccessEffect,
   requireCreateExportAccessEffect,
   requireFailExportAccessEffect,
+  requireGetExportAccessEffect,
+  requireListExportsAccessEffect,
 } from "./access.js"
 import {
   createDefaultFileName,
@@ -355,8 +357,44 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
 
   const getExportEffect = Effect.fn("exports.service.getExport")(function* (input: GetExportInput) {
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const exportArtifactId = yield* normalizeRequiredTextEffect(
+      "exportArtifactId",
+      input.exportArtifactId
+    )
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const actorWorkspaceId = yield* normalizeOptionalTextEffect(
+      "authorization.actor.workspaceId",
+      input.authorization.actor.workspaceId
+    )
 
-    return yield* getExportArtifactRecordEffect(repository, input)
+    yield* requireGetExportAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      workspaceId: actorWorkspaceId,
+    })
+
+    const exportArtifact = yield* getExportArtifactRecordEffect(repository, {
+      exportArtifactId,
+      organizationId,
+    })
+
+    if (actorWorkspaceId && exportArtifact.workspaceId !== actorWorkspaceId) {
+      return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
+    }
+
+    yield* requireGetExportAccessEffect({
+      authorization: input.authorization,
+      exportArtifact,
+      organizationId,
+      repository,
+      workspaceId: exportArtifact.workspaceId ?? null,
+    })
+
+    return exportArtifact
   })
 
   const listExportsEffect = Effect.fn("exports.service.listExports")(function* (
@@ -372,11 +410,25 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       input.workspaceId === undefined
         ? undefined
         : yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
+    const actorWorkspaceId = yield* normalizeOptionalTextEffect(
+      "authorization.actor.workspaceId",
+      input.authorization.actor.workspaceId
+    )
+    const accessWorkspaceId = workspaceId === undefined ? actorWorkspaceId : workspaceId
+    const repositoryWorkspaceId =
+      workspaceId === undefined && actorWorkspaceId ? actorWorkspaceId : workspaceId
+
+    yield* requireListExportsAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      workspaceId: accessWorkspaceId ?? null,
+    })
 
     return yield* repository.listExportArtifactsEffect({
       limit,
       organizationId,
-      workspaceId,
+      workspaceId: repositoryWorkspaceId,
     })
   })
 

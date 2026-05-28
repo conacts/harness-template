@@ -14,7 +14,12 @@ import { exportActionManifest } from "../actions.js"
 import type { ExportArtifactRecord, ExportsRepository } from "../repository/index.js"
 import type { ExportAccessAuthorizationInput } from "./types.js"
 
-type ExportLifecycleActionId = "exports.complete" | "exports.create" | "exports.fail"
+type ExportLifecycleActionId =
+  | "exports.complete"
+  | "exports.create"
+  | "exports.fail"
+  | "exports.get"
+  | "exports.list"
 
 type RequireExportAccessInput = {
   readonly actionId: ExportLifecycleActionId
@@ -74,6 +79,24 @@ export const requireFailExportAccessEffect = Effect.fn("exports.service.requireF
   function* (input: RequireExportActionAccessInput) {
     return yield* requireExportAccessEffect({
       actionId: "exports.fail",
+      ...input,
+    })
+  }
+)
+
+export const requireGetExportAccessEffect = Effect.fn("exports.service.requireGetAccess")(
+  function* (input: RequireExportActionAccessInput) {
+    return yield* requireExportAccessEffect({
+      actionId: "exports.get",
+      ...input,
+    })
+  }
+)
+
+export const requireListExportsAccessEffect = Effect.fn("exports.service.requireListAccess")(
+  function* (input: RequireExportActionAccessInput) {
+    return yield* requireExportAccessEffect({
+      actionId: "exports.list",
       ...input,
     })
   }

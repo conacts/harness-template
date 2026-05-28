@@ -13,7 +13,7 @@ import type {
 import { createEvidenceService } from "@repo/evidence"
 import type { EvidenceAccessAuthorizationInput, EvidenceClaimBundle } from "@repo/evidence"
 import { createExportsService, createRegisteredMarkdownExportTool } from "@repo/exports"
-import type { ExportArtifactRecord } from "@repo/exports"
+import type { ExportAccessAuthorizationInput, ExportArtifactRecord } from "@repo/exports"
 import { createStorageService } from "@repo/storage"
 import type { StorageObjectRecord } from "@repo/storage"
 import { createToolsService } from "@repo/tools"
@@ -82,6 +82,7 @@ export function readMaterializedArtifactWorkflowEffect(
       organizationId: input.organization.id,
     })
     const exportArtifact = yield* exportsService.getExportEffect({
+      authorization: createExportAuthorization(input.organization.id),
       exportArtifactId: input.exportArtifact.id,
       organizationId: input.organization.id,
     })
@@ -153,6 +154,19 @@ function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuth
       { permissions: ["read"], resource: "evidence_claim" },
       { permissions: ["read"], resource: "evidence_citation" },
     ],
+  }
+}
+
+function createExportAuthorization(organizationId: string): ExportAccessAuthorizationInput {
+  return {
+    actor: {
+      apiKeyId: `artifact_workflow_exports_${organizationId}`,
+      configId: "org_test",
+      environment: "test",
+      organizationId,
+      type: "api_key",
+    },
+    permissionGrants: [{ permissions: ["read"], resource: "export_artifact" }],
   }
 }
 
