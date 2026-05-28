@@ -176,12 +176,23 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
 ) {
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+
+  const targetWorkspace = yield* repository.findWorkspaceByIdEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (!targetWorkspace) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
 
   yield* requireWorkspaceActionAccessEffect({
     actionId: "workspaces.delete",
     authorization: actor.authorization,
     getRepositoryEffect: repositoryProvider.getRepositoryEffect,
     organizationId,
+    workspaceId: targetWorkspace.id,
   })
 
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
@@ -228,13 +239,6 @@ const getWorkspaceEffect = Effect.fn("workspaces.service.get")(function* (
   const repositoryProvider = yield* WorkspacesRepositoryProvider
   const repository = yield* repositoryProvider.getRepositoryEffect()
 
-  yield* requireWorkspaceActionAccessEffect({
-    actionId: "workspaces.get",
-    authorization: actor.authorization,
-    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
-    organizationId,
-  })
-
   const record = yield* repository.findWorkspaceByIdEffect({
     organizationId,
     workspaceId: input.workspaceId,
@@ -244,6 +248,14 @@ const getWorkspaceEffect = Effect.fn("workspaces.service.get")(function* (
     return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
   }
 
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.get",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+    workspaceId: record.id,
+  })
+
   return record
 })
 
@@ -252,6 +264,7 @@ const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
   input: ListWorkspacesInput
 ) {
   const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
+  const scopedWorkspaceId = getActorWorkspaceScope(actor)
 
   yield* assertOrganizationAccessEffect(actor, organizationId)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
@@ -262,7 +275,21 @@ const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
     authorization: actor.authorization,
     getRepositoryEffect: repositoryProvider.getRepositoryEffect,
     organizationId,
+    workspaceId: scopedWorkspaceId,
   })
+
+  if (scopedWorkspaceId) {
+    const workspace = yield* repository.findWorkspaceByIdEffect({
+      organizationId,
+      workspaceId: scopedWorkspaceId,
+    })
+    const workspaces = workspace ? [workspace] : []
+
+    return {
+      workspaces,
+      total: workspaces.length,
+    } satisfies ListWorkspacesResult
+  }
 
   const workspaces = yield* repository.listWorkspacesEffect({
     organizationId,
@@ -282,12 +309,23 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
 
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+
+  const targetWorkspace = yield* repository.findWorkspaceByIdEffect({
+    organizationId,
+    workspaceId: input.workspaceId,
+  })
+
+  if (!targetWorkspace) {
+    return yield* Effect.fail(new WorkspaceNotFoundError({ workspaceId: input.workspaceId }))
+  }
 
   yield* requireWorkspaceActionAccessEffect({
     actionId: "workspaces.update",
     authorization: actor.authorization,
     getRepositoryEffect: repositoryProvider.getRepositoryEffect,
     organizationId,
+    workspaceId: targetWorkspace.id,
   })
 
   const runLifecycleTransactionEffect = yield* WorkspacesLifecycleTransactionRunnerService
@@ -356,3 +394,9 @@ const requireOrganizationActorEffect = Effect.fn("workspaces.service.requireOrga
     return actor.organizationId
   }
 )
+
+function getActorWorkspaceScope(actor: WorkspaceActorContext): string | null {
+  const workspaceId = actor.authorization.actor.workspaceId?.trim()
+
+  return workspaceId ? workspaceId : null
+}
