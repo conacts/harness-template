@@ -1,115 +1,28 @@
-import {
-  isVercelRuntime,
-  resolveRelatedProjectUrl,
-  resolveVercelSelfUrl,
-} from "@repo/deployment/vercel"
-import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
-import { createEnv } from "@t3-oss/env-core"
-import { z } from "zod"
+import { createApiEnv } from "./env-core.js"
 
-const portSchema = z.string().refine(
-  (value) => {
-    const port = Number(value)
-
-    return Number.isInteger(port) && port > 0 && port <= 65535
-  },
-  {
-    message: "Expected a TCP port between 1 and 65535.",
-  }
-)
-
-const postgresUrlSchema = z
-  .url()
-  .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
-    message: "Expected a Postgres connection string.",
-  })
-
-const isDeploymentRuntime = isVercelRuntime()
-const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
-  isDeploymentRuntime ? schema.optional() : schema
-const setupHint = isDeploymentRuntime
-  ? "Check the harness-template-api Vercel project env vars and related project settings for this deployment target."
-  : "Run `pnpm runtime:setup` before API build or dev commands."
-
-const apiUrl = resolveVercelSelfUrl({
-  env: process.env,
-  fallbackUrl: process.env.NEXT_PUBLIC_API_URL ?? process.env.BETTER_AUTH_URL,
+export const env = createApiEnv({
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+  CRON_SECRET: process.env.CRON_SECRET,
+  DATABASE_URL: process.env.DATABASE_URL,
+  FLAGS_SECRET: process.env.FLAGS_SECRET,
+  HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
+  HARNESS_API_HOST: process.env.HARNESS_API_HOST,
+  HARNESS_API_PORT: process.env.HARNESS_API_PORT,
+  HARNESS_API_SERVICE_NAME: process.env.HARNESS_API_SERVICE_NAME,
+  HARNESS_API_URL: process.env.HARNESS_API_URL,
+  HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
+  HOST: process.env.HOST,
+  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  NEXT_PUBLIC_WEB_URL: process.env.NEXT_PUBLIC_WEB_URL,
+  NODE_ENV: process.env.NODE_ENV,
+  PORT: process.env.PORT,
+  VERCEL: process.env.VERCEL,
+  VERCEL_APP_PROJECT_NAME: process.env.VERCEL_APP_PROJECT_NAME,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  VERCEL_RELATED_PROJECTS: process.env.VERCEL_RELATED_PROJECTS,
+  VERCEL_URL: process.env.VERCEL_URL,
+  VERCEL_WEB_PROJECT_NAME: process.env.VERCEL_WEB_PROJECT_NAME,
+  WORKFLOW_RUNTIME_ENABLED: process.env.WORKFLOW_RUNTIME_ENABLED,
 })
-const appUrl = resolveRelatedProjectUrl({
-  fallbackUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_WEB_URL,
-  projectName: process.env.VERCEL_APP_PROJECT_NAME ?? "harness-template-app",
-})
-const webUrl = resolveRelatedProjectUrl({
-  fallbackUrl: process.env.NEXT_PUBLIC_WEB_URL,
-  projectName: process.env.VERCEL_WEB_PROJECT_NAME ?? "harness-template-web",
-})
-
-export const env = createEnv({
-  extends: [createFeatureFlagsEnv()],
-  server: {
-    BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.url(),
-    CRON_SECRET: z.string().min(32).optional(),
-    DATABASE_URL: postgresUrlSchema,
-    HARNESS_API_DIRECT_URL: localOnly(z.url()),
-    HARNESS_API_HOST: localOnly(z.string().min(1)),
-    HARNESS_API_PORT: localOnly(portSchema),
-    HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_API_URL: localOnly(z.url()),
-    HARNESS_WORKSPACE: localOnly(z.string().min(1)),
-    HOST: z.string().min(1).optional(),
-    NEXT_PUBLIC_API_URL: z.url(),
-    NEXT_PUBLIC_APP_URL: z.url(),
-    NEXT_PUBLIC_WEB_URL: z.url(),
-    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: portSchema.optional(),
-    WORKFLOW_RUNTIME_ENABLED: z.enum(["1"]).optional(),
-  },
-  runtimeEnvStrict: {
-    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? apiUrl,
-    CRON_SECRET: process.env.CRON_SECRET,
-    DATABASE_URL: process.env.DATABASE_URL,
-    HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
-    HARNESS_API_HOST: process.env.HARNESS_API_HOST,
-    HARNESS_API_PORT: process.env.HARNESS_API_PORT,
-    HARNESS_API_SERVICE_NAME: process.env.HARNESS_API_SERVICE_NAME,
-    HARNESS_API_URL: process.env.HARNESS_API_URL,
-    HARNESS_WORKSPACE: process.env.HARNESS_WORKSPACE,
-    HOST: process.env.HOST,
-    NEXT_PUBLIC_API_URL: apiUrl,
-    NEXT_PUBLIC_APP_URL: appUrl,
-    NEXT_PUBLIC_WEB_URL: webUrl,
-    NODE_ENV: process.env.NODE_ENV,
-    PORT: process.env.PORT,
-    WORKFLOW_RUNTIME_ENABLED: process.env.WORKFLOW_RUNTIME_ENABLED,
-  },
-  emptyStringAsUndefined: true,
-  onValidationError: (issues) => {
-    throw new Error(
-      [
-        "Invalid API environment.",
-        setupHint,
-        ...issues.map((issue) => {
-          const path = issue.path?.join(".") || "environment"
-
-          return `- ${path}: ${issue.message}`
-        }),
-      ].join("\n")
-    )
-  },
-})
-
-if (env.BETTER_AUTH_URL !== env.NEXT_PUBLIC_API_URL) {
-  throw new Error(
-    [
-      "Invalid API environment.",
-      "BETTER_AUTH_URL must match NEXT_PUBLIC_API_URL.",
-      `BETTER_AUTH_URL=${env.BETTER_AUTH_URL}`,
-      `NEXT_PUBLIC_API_URL=${env.NEXT_PUBLIC_API_URL}`,
-      isDeploymentRuntime
-        ? "In the API Vercel project, keep both values on the same origin or omit both so the app uses VERCEL_URL."
-        : "Regenerate local harness env with `pnpm runtime:setup`.",
-    ].join("\n")
-  )
-}

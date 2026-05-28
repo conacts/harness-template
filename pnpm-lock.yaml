@@ -99,6 +99,9 @@ importers:
       '@repo/harness':
         specifier: workspace:*
         version: link:../../packages/harness
+      '@repo/queues':
+        specifier: workspace:*
+        version: link:../../packages/queues
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
