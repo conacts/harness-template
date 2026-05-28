@@ -382,6 +382,10 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       organizationId,
     })
 
+    if (actorWorkspaceId && exportArtifact.workspaceId !== actorWorkspaceId) {
+      return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
+    }
+
     yield* requireGetExportAccessEffect({
       authorization: input.authorization,
       exportArtifact,

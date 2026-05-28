@@ -718,6 +718,53 @@ describe("createExportsService", () => {
     })
   )
 
+  it.effect("hides sibling workspace exports from workspace-scoped reads", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryExportsRepository({
+        workspaceOrganizationIds: new Map([
+          ["workspace_1", "org_1"],
+          ["workspace_2", "org_1"],
+        ]),
+      })
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: () => "export_workspace_2",
+        getRepository: () => repository,
+      })
+
+      yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_2",
+          type: "evidence.claim",
+        },
+        title: "Workspace 2 Packet",
+        workspaceId: "workspace_2",
+      })
+
+      const error = yield* Effect.flip(
+        service.getExportEffect({
+          authorization: createExportAuthorization({
+            actor: {
+              apiKeyId: "key_1",
+              configId: "org_test",
+              environment: "test",
+              organizationId: "org_1",
+              type: "api_key",
+              workspaceId: "workspace_1",
+            },
+          }),
+          exportArtifactId: "export_workspace_2",
+          organizationId: "org_1",
+        })
+      )
+
+      expect(error).toBeInstanceOf(ExportNotFoundError)
+    })
+  )
+
   it.effect("cleans up uploaded storage when finalization fails", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()
