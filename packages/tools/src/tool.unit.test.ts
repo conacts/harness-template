@@ -147,6 +147,32 @@ describe("tools", () => {
     })
   )
 
+  it("keeps verified authorization handoff data on tool execution contexts", () => {
+    const context = buildToolExecutionContext({
+      authorization: {
+        actor: {
+          agentRunId: "agent_run_1",
+          organizationId: "org_123",
+          type: "agent",
+          workspaceId: "workspace_123",
+        },
+        allowedActionIds: ["exports.create"],
+        permissionGrants: [{ permissions: ["create"], resource: "export_artifact" }],
+      },
+    })
+
+    assert.deepStrictEqual(context.authorization, {
+      actor: {
+        agentRunId: "agent_run_1",
+        organizationId: "org_123",
+        type: "agent",
+        workspaceId: "workspace_123",
+      },
+      allowedActionIds: ["exports.create"],
+      permissionGrants: [{ permissions: ["create"], resource: "export_artifact" }],
+    })
+  })
+
   it.effect("supports AI SDK tool metadata", () =>
     Effect.sync(() => {
       const tool = defineTool({

@@ -35,7 +35,10 @@ describe("api queue event dispatcher", () => {
       messageId: "msg_123",
       topicName: "workspace-events",
     })
-    expect(handler).toHaveBeenCalledWith(input)
+    expect(handler).toHaveBeenCalledWith({
+      ...input,
+      accessHandoff: null,
+    })
   })
 
   it.effect("dispatches matching events through the Effect API", () =>
@@ -56,7 +59,10 @@ describe("api queue event dispatcher", () => {
         messageId: "msg_123",
         topicName: "workspace-events",
       })
-      expect(handler).toHaveBeenCalledWith(input)
+      expect(handler).toHaveBeenCalledWith({
+        ...input,
+        accessHandoff: null,
+      })
     })
   )
 
