@@ -129,6 +129,7 @@ describe("CLI command handlers", () => {
     const sourceResolvedExample = buildResolvedExample("resolved_source")
     const materializedResolvedExample = buildResolvedExample("resolved_materialized")
     let receivedSourceResolvedExample: ResolvedExample | null = null
+    let receivedTargetSafety: string | null = null
     const result = await runExamplesMaterializeArtifactWorkflow({
       env,
       examplesMaterializer: {
@@ -139,6 +140,7 @@ describe("CLI command handlers", () => {
         loadDbClientEffect: () => Effect.succeed({}),
         materializeEffect: (input) => {
           receivedSourceResolvedExample = input.sourceResolvedExample
+          receivedTargetSafety = input.target.safety
 
           return Effect.succeed({
             agentRun: { id: "agent_run_123" },
@@ -160,6 +162,7 @@ describe("CLI command handlers", () => {
     })
 
     expect(receivedSourceResolvedExample).toBe(sourceResolvedExample)
+    expect(receivedTargetSafety).toBe("local-development-only")
     expect(result).toMatchObject({
       command: "examples materialize-artifact-workflow",
       data: {
@@ -195,7 +198,7 @@ describe("CLI command handlers", () => {
 
     expect(result).toMatchObject({
       error: {
-        code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
+        code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
       },
       ok: false,
     })
@@ -218,7 +221,7 @@ describe("CLI command handlers", () => {
 
     expect(result).toMatchObject({
       error: {
-        code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
+        code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
       },
       ok: false,
     })
