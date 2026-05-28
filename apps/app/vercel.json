@@ -1,5 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "root=$(git rev-parse --show-toplevel) && git diff --quiet HEAD^ HEAD -- \"$root/apps/app\" \"$root/packages\" \"$root/package.json\" \"$root/pnpm-lock.yaml\" \"$root/pnpm-workspace.yaml\" \"$root/turbo.json\" \"$root/.vercelignore\"",
   "relatedProjects": ["prj_Zqc66MH5YrcjdZZvNv78zJ1jpoXu", "prj_oSS9xZt9iAOkg2z8Zy5jnuxMIwUn"]
 }
