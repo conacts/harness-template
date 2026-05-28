@@ -84,6 +84,12 @@ export type ListEvidenceCitationsInput = {
   readonly organizationId: string
 }
 
+export type GetEvidenceCitationInput = {
+  readonly authorization: EvidenceAccessAuthorizationInput
+  readonly evidenceCitationId: string
+  readonly organizationId: string
+}
+
 export type UpdateEvidenceClaimSupportStatusInput = {
   readonly authorization: EvidenceAccessAuthorizationInput
   readonly confidenceScore?: number | null
@@ -108,6 +114,9 @@ export type EvidenceService = {
   readonly getClaimBundleEffect: (
     input: GetEvidenceClaimInput
   ) => EvidenceServiceEffect<EvidenceClaimBundle>
+  readonly getCitationEffect: (
+    input: GetEvidenceCitationInput
+  ) => EvidenceServiceEffect<EvidenceCitationRecord>
   readonly listCitationsEffect: (
     input: ListEvidenceCitationsInput
   ) => EvidenceServiceEffect<EvidenceCitationRecord[]>

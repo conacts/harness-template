@@ -135,6 +135,11 @@ export type ListDocumentChunkRecordsInput = {
   readonly parseRunId?: string
 }
 
+export type GetDocumentChunkRecordInput = {
+  readonly documentChunkId: string
+  readonly organizationId: string
+}
+
 export type CreateDocumentSourceSpanRecordInput = {
   readonly createdAt?: Date
   readonly documentChunkId: string
@@ -152,6 +157,11 @@ export type ListDocumentSourceSpanRecordsInput = {
   readonly chunkId?: string
   readonly documentVersionId?: string
   readonly limit: number
+  readonly organizationId: string
+}
+
+export type GetDocumentSourceSpanRecordInput = {
+  readonly documentSourceSpanId: string
   readonly organizationId: string
 }
 
@@ -183,6 +193,12 @@ export type DocumentsRepository = {
   readonly getDocumentVersionEffect: (
     input: GetDocumentVersionRecordInput
   ) => Effect.Effect<DocumentVersionRecord | null, DocumentsRepositoryError>
+  readonly getDocumentChunkEffect: (
+    input: GetDocumentChunkRecordInput
+  ) => Effect.Effect<DocumentChunkRecord | null, DocumentsRepositoryError>
+  readonly getDocumentSourceSpanEffect: (
+    input: GetDocumentSourceSpanRecordInput
+  ) => Effect.Effect<DocumentSourceSpanRecord | null, DocumentsRepositoryError>
   readonly listDocumentChunksEffect: (
     input: ListDocumentChunkRecordsInput
   ) => Effect.Effect<DocumentChunkRecord[], DocumentsRepositoryError>
@@ -435,6 +451,30 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
         }),
     })
   })
+  const getDocumentChunkEffect = Effect.fn("documents.repository.getChunk")(function* (
+    input: GetDocumentChunkRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentChunk)
+          .where(
+            and(
+              eq(documentChunk.id, input.documentChunkId),
+              eq(documentChunk.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "getDocumentChunk",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
   const createDocumentSourceSpanEffect = Effect.fn("documents.repository.createSourceSpan")(
     function* (input: CreateDocumentSourceSpanRecordInput) {
       const rows = yield* Effect.tryPromise({
@@ -470,6 +510,30 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
       })
     }
   )
+  const getDocumentSourceSpanEffect = Effect.fn("documents.repository.getSourceSpan")(function* (
+    input: GetDocumentSourceSpanRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(documentSourceSpan)
+          .where(
+            and(
+              eq(documentSourceSpan.id, input.documentSourceSpanId),
+              eq(documentSourceSpan.organizationId, input.organizationId)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new DocumentsRepositoryError({
+          cause,
+          operation: "getDocumentSourceSpan",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
 
   return {
     createDocumentChunkEffect,
@@ -479,7 +543,9 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
     createDocumentVersionEffect,
     createNextDocumentVersionEffect,
     getDocumentEffect,
+    getDocumentChunkEffect,
     getDocumentParseRunEffect,
+    getDocumentSourceSpanEffect,
     getDocumentVersionEffect,
     listDocumentChunksEffect,
     listDocumentSourceSpansEffect,

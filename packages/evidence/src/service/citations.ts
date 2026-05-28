@@ -11,6 +11,7 @@ import {
 import type {
   AttachEvidenceCitationInput,
   EvidenceService,
+  GetEvidenceCitationInput,
   ListEvidenceCitationsInput,
 } from "./types.js"
 import {
@@ -25,7 +26,7 @@ import {
 
 export function createEvidenceCitationOperations(
   dependencies: EvidenceServiceDependencies
-): Pick<EvidenceService, "attachCitationEffect" | "listCitationsEffect"> {
+): Pick<EvidenceService, "attachCitationEffect" | "getCitationEffect" | "listCitationsEffect"> {
   const attachCitationEffect = Effect.fn("evidence.service.attachCitation")(function* (
     input: AttachEvidenceCitationInput
   ) {
@@ -172,8 +173,58 @@ export function createEvidenceCitationOperations(
     })
   })
 
+  const getCitationEffect = Effect.fn("evidence.service.getCitation")(function* (
+    input: GetEvidenceCitationInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const evidenceCitationId = yield* normalizeRequiredTextEffect(
+      "evidenceCitationId",
+      input.evidenceCitationId
+    )
+
+    const accessDecision = yield* requireListCitationsAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({ organizationId }),
+      workspaceId: null,
+    })
+    const citation = yield* repository.getEvidenceCitationEffect({
+      evidenceCitationId,
+      organizationId,
+      workspaceId: accessDecision.workspaceId ?? undefined,
+    })
+
+    if (!citation) {
+      return yield* Effect.fail(
+        new EvidenceNotFoundError({
+          resourceId: evidenceCitationId,
+          resourceType: "evidence_citation",
+        })
+      )
+    }
+
+    yield* requireListCitationsAccessEffect({
+      authorization: input.authorization,
+      organizationId: citation.organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({
+        organizationId: citation.organizationId,
+        workspaceId: citation.workspaceId,
+      }),
+      workspaceId: citation.workspaceId ?? null,
+    })
+
+    return citation
+  })
+
   return {
     attachCitationEffect,
+    getCitationEffect,
     listCitationsEffect,
   }
 }

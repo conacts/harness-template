@@ -26,6 +26,10 @@ export function toChatsApiError(error: ChatsApiServiceError): ApiError {
       return new ApiError(400, "CHAT_VALIDATION_FAILED", error.message)
     case "ChatInvalidStateError":
       return new ApiError(409, "CHAT_INVALID_STATE", error.message)
+    case "ChatLinkedResourceNotFoundError":
+      return new ApiError(404, "CHAT_LINKED_RESOURCE_NOT_FOUND", error.message)
+    case "ChatLinkedResourceValidationError":
+      return new ApiError(500, "CHAT_LINKED_RESOURCE_VALIDATION_FAILED", error.message)
     case "ChatNotFoundError":
       return new ApiError(404, "CHAT_RESOURCE_NOT_FOUND", error.message)
     case "ChatRepositoryError":
