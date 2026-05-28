@@ -192,6 +192,91 @@ describe("createApiOperationsClient", () => {
     ])
   })
 
+  it("runs agent, chat, connector, and export helpers without callers rebuilding paths", async () => {
+    const requests: Array<{
+      body?: unknown
+      method?: string
+      target: string
+    }> = []
+    const client = createApiOperationsClient({
+      baseUrl: "https://api.example.test",
+      fetch: async (input, init) => {
+        requests.push({
+          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+          method: init?.method,
+          target: input.toString(),
+        })
+
+        return Response.json({})
+      },
+    })
+
+    await client.agents.recordToolInvocation({
+      agentRunId: "agent_run_123",
+      approvalRequired: false,
+      input: {
+        documentId: "doc_123",
+      },
+      status: "completed",
+      toolCallId: "call_123",
+      toolId: "documents.parse",
+    })
+    await client.chats.completeStream({
+      chatId: "chat_123",
+      responseMessageId: "chatmsg_123",
+      streamId: "chatstream_123",
+    })
+    await client.connectors.getConnection({
+      connectionId: "conn_123",
+      organizationId: "org_123",
+    })
+    await client.exports.complete({
+      byteSize: 4096,
+      checksumSha256: "sha256:abc",
+      exportId: "export_123",
+      organizationId: "org_123",
+      storageObjectId: "obj_123",
+    })
+
+    expect(requests).toEqual([
+      {
+        body: {
+          approvalRequired: false,
+          input: {
+            documentId: "doc_123",
+          },
+          status: "completed",
+          toolCallId: "call_123",
+          toolId: "documents.parse",
+        },
+        method: "POST",
+        target: "https://api.example.test/agents/runs/agent_run_123/tool-invocations",
+      },
+      {
+        body: {
+          responseMessageId: "chatmsg_123",
+        },
+        method: "POST",
+        target: "https://api.example.test/chats/chat_123/streams/chatstream_123/complete",
+      },
+      {
+        body: undefined,
+        method: "GET",
+        target: "https://api.example.test/connectors/connections/conn_123?organizationId=org_123",
+      },
+      {
+        body: {
+          byteSize: 4096,
+          checksumSha256: "sha256:abc",
+          organizationId: "org_123",
+          storageObjectId: "obj_123",
+        },
+        method: "POST",
+        target: "https://api.example.test/exports/export_123/complete",
+      },
+    ])
+  })
+
   it("returns non-2xx API bodies as a stable result error", async () => {
     const client = createApiOperationsClient({
       baseUrl: "https://api.example.test",
