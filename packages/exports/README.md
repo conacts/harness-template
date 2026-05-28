@@ -25,6 +25,8 @@ packet templates are intentionally deferred.
 - export status and format vocabulary;
 - generic source-resource pointers;
 - storage object linkage for completed artifacts;
+- storage cleanup requests for uploaded bytes that need compensation after
+  completion failure;
 - pure JSON and Markdown renderer contracts;
 - package-specific typed errors;
 - Effect-backed service behavior;
@@ -60,7 +62,8 @@ The package now exposes the core lifecycle:
 
 - `createExportEffect` creates a pending export artifact record.
 - `renderAndStoreExportEffect` creates a pending export, renders bytes, stores
-  them through `packages/storage`, and completes the export.
+  them through `packages/storage`, completes the export, and records durable
+  cleanup requests when completion fails after upload.
 - `completeExportEffect` marks a pending export completed and links the stored
   artifact object.
 - `failExportEffect` marks a pending export failed with a sanitized error
@@ -89,6 +92,7 @@ Keep each row focused on one authoritative product state transition.
 | Render and store export | `renderAndStoreExportEffect` | orchestration | create/complete/fail rows through lifecycle transactions | rendering, storage reserve, storage upload | unit |
 | Complete export artifact | `completeExportEffect` | transactional | `export_artifact`, `audit_event` | rendering and storage upload already completed | unit + integration |
 | Fail export artifact | `failExportEffect` | transactional | `export_artifact`, `audit_event` | failed render/storage/provider work already happened | unit |
+| Request uploaded storage cleanup | `renderAndStoreExportEffect` completion-failure compensation | fail-loud/non-atomic | `export_storage_cleanup_request` | storage byte delete dispatch happens after the cleanup request is persisted | unit + integration |
 | Read export artifact | `getExportEffect` | read-only | none | none | unit |
 | List export artifacts | `listExportsEffect` | read-only | none | none | unit + integration |
 
@@ -146,6 +150,12 @@ create pending export
 If rendering or storage fails after creation, the helper marks the export failed
 and returns the original render/storage failure. The failed transition is also
 audited transactionally.
+
+If storage upload succeeds but the completion transaction fails, the helper
+persists an `export_storage_cleanup_request` with a deterministic idempotency
+key before attempting provider byte deletion. Successful cleanup marks the
+request completed; delete failures leave a retryable request for a later
+dispatcher without downgrading the original completion failure.
 
 ## API Adapter
 

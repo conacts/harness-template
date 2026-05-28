@@ -16,6 +16,7 @@ import type { CreateExportsServiceOptions, ExportsHealth, ExportsService } from 
 export type ExportsServiceDependencies = {
   readonly auditService: AuditService
   readonly createId: () => string
+  readonly createStorageCleanupRequestId: () => string
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<ExportsRepository, ExportRepositoryError>
@@ -46,6 +47,9 @@ export function createExportsServiceDependencies(
   return {
     auditService,
     createId: options.createId ?? (() => "export_artifact_" + crypto.randomUUID()),
+    createStorageCleanupRequestId:
+      options.createStorageCleanupRequestId ??
+      (() => "export_storage_cleanup_" + crypto.randomUUID()),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/exports",
     resolveRepositoryEffect,

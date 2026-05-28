@@ -19,6 +19,7 @@ let dbClient: DbClientModule
 let repository: ExportsRepository
 
 const createdExportArtifactIds: string[] = []
+const createdExportStorageCleanupRequestIds: string[] = []
 const createdOrganizationIds: string[] = []
 const createdStorageObjectIds: string[] = []
 const createdWorkspaceIds: string[] = []
@@ -34,12 +35,14 @@ beforeAll(async () => {
 afterEach(async () => {
   await cleanupTestDatabaseResources(dbClient.pool, {
     exportArtifactIds: createdExportArtifactIds,
+    exportStorageCleanupRequestIds: createdExportStorageCleanupRequestIds,
     organizationIds: createdOrganizationIds,
     storageObjectIds: createdStorageObjectIds,
     workspaceIds: createdWorkspaceIds,
   })
 
   createdExportArtifactIds.length = 0
+  createdExportStorageCleanupRequestIds.length = 0
   createdOrganizationIds.length = 0
   createdStorageObjectIds.length = 0
   createdWorkspaceIds.length = 0
@@ -218,6 +221,101 @@ describe("Drizzle exports repository", () => {
     )
 
     expect(getErrorMessage(error)).toContain("export_artifact_format_check")
+  })
+
+  it("persists retryable export storage cleanup requests", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_exports_cleanup_${runId}`,
+      slug: `exports-cleanup-${runId}`,
+    })
+    const exportInput = createExportArtifactInput(testOrganization.id, {
+      id: `export_artifact_cleanup_${runId}`,
+    })
+    const exportStorageObject = buildStorageObject({
+      availableAt: new Date("2026-01-01T00:01:00.000Z"),
+      checksumSha256: "sha256:cleanup-export",
+      contentType: "text/markdown",
+      id: `obj_exports_cleanup_${runId}`,
+      organizationId: testOrganization.id,
+      ownerId: testOrganization.id,
+      ownerType: "organization",
+      purpose: "export",
+      status: "available",
+    })
+    const cleanupRequestId = `export_storage_cleanup_${runId}`
+
+    createdExportArtifactIds.push(exportInput.id)
+    createdExportStorageCleanupRequestIds.push(cleanupRequestId)
+    createdOrganizationIds.push(testOrganization.id)
+    createdStorageObjectIds.push(exportStorageObject.id)
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    await dbClient.db.insert(storageObject).values(exportStorageObject)
+    await Effect.runPromise(repository.createExportArtifactEffect(exportInput))
+
+    const created = await Effect.runPromise(
+      repository.createExportStorageCleanupRequestEffect({
+        createdAt: new Date("2026-01-01T00:02:00.000Z"),
+        exportArtifactId: exportInput.id,
+        id: cleanupRequestId,
+        idempotencyKey: `export.storage.cleanup:completion_failed:${exportInput.id}:${exportStorageObject.id}`,
+        organizationId: testOrganization.id,
+        reason: "completion_failed",
+        storageObjectId: exportStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:00.000Z"),
+      })
+    )
+    const duplicate = await Effect.runPromise(
+      repository.createExportStorageCleanupRequestEffect({
+        createdAt: new Date("2026-01-01T00:03:00.000Z"),
+        exportArtifactId: exportInput.id,
+        id: `${cleanupRequestId}_duplicate`,
+        idempotencyKey: created.idempotencyKey,
+        organizationId: testOrganization.id,
+        reason: "completion_failed",
+        storageObjectId: exportStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:03:00.000Z"),
+      })
+    )
+    const retryable = await Effect.runPromise(
+      repository.markExportStorageCleanupRequestRetryableEffect({
+        cleanupRequestId,
+        errorMessage: "Blob delete failed.",
+        nextAttemptAt: new Date("2026-01-01T00:04:00.000Z"),
+      })
+    )
+    const readyBeforeRetry = await Effect.runPromise(
+      repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:03:30.000Z"),
+      })
+    )
+    const readyAfterRetry = await Effect.runPromise(
+      repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:04:30.000Z"),
+      })
+    )
+    const completed = await Effect.runPromise(
+      repository.markExportStorageCleanupRequestCompletedEffect({
+        cleanupRequestId,
+        completedAt: new Date("2026-01-01T00:05:00.000Z"),
+      })
+    )
+    const readyAfterCompletion = await Effect.runPromise(
+      repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:06:00.000Z"),
+      })
+    )
+
+    expect(created.id).toBe(cleanupRequestId)
+    expect(duplicate.id).toBe(cleanupRequestId)
+    expect(retryable?.status).toBe("retryable")
+    expect(retryable?.attemptCount).toBe(1)
+    expect(readyBeforeRetry.map((request) => request.id)).not.toContain(cleanupRequestId)
+    expect(readyAfterRetry.map((request) => request.id)).toContain(cleanupRequestId)
+    expect(completed?.status).toBe("completed")
+    expect(completed?.completedAt).toEqual(new Date("2026-01-01T00:05:00.000Z"))
+    expect(readyAfterCompletion.map((request) => request.id)).not.toContain(cleanupRequestId)
   })
 
   it("rejects workspace references outside the export organization", async () => {

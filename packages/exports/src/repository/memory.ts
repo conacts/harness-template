@@ -3,14 +3,21 @@ import { Effect } from "effect"
 import { ExportRepositoryError } from "../errors.js"
 import type {
   CompleteExportArtifactRecordInput,
+  CreateExportStorageCleanupRequestInput,
   ExportArtifactRecord,
+  ExportStorageCleanupRequestRecord,
   FailExportArtifactRecordInput,
+  GetExportStorageCleanupRequestInput,
   GetExportArtifactRecordInput,
+  ListReadyExportStorageCleanupRequestsInput,
   ListExportArtifactRecordsInput,
+  MarkExportStorageCleanupRequestCompletedInput,
+  MarkExportStorageCleanupRequestRetryableInput,
   ExportsRepository,
 } from "./types.js"
 
 type CreateMemoryExportsRepositoryOptions = {
+  readonly cleanupRequests?: readonly ExportStorageCleanupRequestRecord[]
   readonly records?: readonly ExportArtifactRecord[]
   readonly workspaceOrganizationIds?: ReadonlyMap<string, string>
 }
@@ -21,6 +28,7 @@ export function createMemoryExportsRepository(
   const records = new Map<string, ExportArtifactRecord>(
     (options.records ?? []).map((record) => [record.id, record])
   )
+  let cleanupRequests = [...(options.cleanupRequests ?? [])]
   const workspaceOrganizationIds = options.workspaceOrganizationIds
 
   return {
@@ -185,6 +193,156 @@ export function createMemoryExportsRepository(
           new ExportRepositoryError({
             cause,
             operation: "listExportArtifacts",
+          }),
+      }),
+    createExportStorageCleanupRequestEffect: (input: CreateExportStorageCleanupRequestInput) =>
+      Effect.try({
+        try: () => {
+          const existing = cleanupRequests.find(
+            (request) => request.idempotencyKey === input.idempotencyKey
+          )
+
+          if (existing) {
+            return existing
+          }
+
+          const record = {
+            attemptCount: 0,
+            completedAt: null,
+            createdAt: input.createdAt,
+            exportArtifactId: input.exportArtifactId,
+            id: input.id,
+            idempotencyKey: input.idempotencyKey,
+            lastErrorMessage: null,
+            nextAttemptAt: null,
+            organizationId: input.organizationId,
+            reason: input.reason,
+            status: "pending",
+            storageObjectId: input.storageObjectId,
+            updatedAt: input.updatedAt,
+          } satisfies ExportStorageCleanupRequestRecord
+
+          cleanupRequests = [record, ...cleanupRequests]
+
+          return record
+        },
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "createExportStorageCleanupRequest",
+          }),
+      }),
+    getExportStorageCleanupRequestEffect: (input: GetExportStorageCleanupRequestInput) =>
+      Effect.try({
+        try: () => cleanupRequests.find((request) => request.id === input.cleanupRequestId) ?? null,
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "getExportStorageCleanupRequest",
+          }),
+      }),
+    listReadyExportStorageCleanupRequestsEffect: (
+      input: ListReadyExportStorageCleanupRequestsInput = {}
+    ) =>
+      Effect.try({
+        try: () => {
+          const now = input.now ?? new Date()
+
+          return cleanupRequests
+            .filter(
+              (request) =>
+                (request.status === "pending" || request.status === "retryable") &&
+                (!request.nextAttemptAt || request.nextAttemptAt <= now)
+            )
+            .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+            .slice(0, input.limit ?? 25)
+        },
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "listReadyExportStorageCleanupRequests",
+          }),
+      }),
+    markExportStorageCleanupRequestCompletedEffect: (
+      input: MarkExportStorageCleanupRequestCompletedInput
+    ) =>
+      Effect.try({
+        try: () => {
+          const index = cleanupRequests.findIndex(
+            (request) => request.id === input.cleanupRequestId
+          )
+
+          if (index === -1) {
+            return null
+          }
+
+          const current = cleanupRequests[index]
+          if (!current) {
+            return null
+          }
+
+          const updated = {
+            ...current,
+            completedAt: input.completedAt,
+            lastErrorMessage: null,
+            nextAttemptAt: null,
+            status: "completed",
+            updatedAt: input.completedAt,
+          } satisfies ExportStorageCleanupRequestRecord
+
+          cleanupRequests = [
+            ...cleanupRequests.slice(0, index),
+            updated,
+            ...cleanupRequests.slice(index + 1),
+          ]
+
+          return updated
+        },
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "markExportStorageCleanupRequestCompleted",
+          }),
+      }),
+    markExportStorageCleanupRequestRetryableEffect: (
+      input: MarkExportStorageCleanupRequestRetryableInput
+    ) =>
+      Effect.try({
+        try: () => {
+          const index = cleanupRequests.findIndex(
+            (request) => request.id === input.cleanupRequestId
+          )
+
+          if (index === -1) {
+            return null
+          }
+
+          const current = cleanupRequests[index]
+          if (!current) {
+            return null
+          }
+
+          const updated = {
+            ...current,
+            attemptCount: current.attemptCount + 1,
+            lastErrorMessage: input.errorMessage,
+            nextAttemptAt: input.nextAttemptAt,
+            status: "retryable",
+            updatedAt: input.nextAttemptAt,
+          } satisfies ExportStorageCleanupRequestRecord
+
+          cleanupRequests = [
+            ...cleanupRequests.slice(0, index),
+            updated,
+            ...cleanupRequests.slice(index + 1),
+          ]
+
+          return updated
+        },
+        catch: (cause) =>
+          new ExportRepositoryError({
+            cause,
+            operation: "markExportStorageCleanupRequestRetryable",
           }),
       }),
   }

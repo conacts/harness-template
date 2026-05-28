@@ -30,6 +30,7 @@ export type CleanupTestDatabaseResourcesInput = {
   evidenceCitationIds?: string[]
   evidenceClaimIds?: string[]
   exportArtifactIds?: string[]
+  exportStorageCleanupRequestIds?: string[]
   organizationIds?: string[]
   workspaceIds?: string[]
   storageObjectIds?: string[]
@@ -67,6 +68,7 @@ export async function cleanupTestDatabaseResources(
   const evidenceCitationIds = unique(input.evidenceCitationIds)
   const evidenceClaimIds = unique(input.evidenceClaimIds)
   const exportArtifactIds = unique(input.exportArtifactIds)
+  const exportStorageCleanupRequestIds = unique(input.exportStorageCleanupRequestIds)
   const organizationIds = unique(input.organizationIds)
   const workspaceIds = unique(input.workspaceIds)
   const storageObjectIds = unique(input.storageObjectIds)
@@ -308,6 +310,26 @@ export async function cleanupTestDatabaseResources(
     database,
     'delete from "billing_customer" where "organization_id" = any($1::text[])',
     organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "export_storage_cleanup_request" where "id" = any($1::text[])',
+    exportStorageCleanupRequestIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "export_storage_cleanup_request" where "export_artifact_id" = any($1::text[])',
+    exportArtifactIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "export_storage_cleanup_request" where "organization_id" = any($1::text[])',
+    organizationIds
+  )
+  await deleteWhereAny(
+    database,
+    'delete from "export_storage_cleanup_request" where "storage_object_id" = any($1::text[])',
+    storageObjectIds
   )
   await deleteWhereAny(
     database,

@@ -333,6 +333,158 @@ describe("createExportsService", () => {
     })
   )
 
+  it.effect("records a retryable storage cleanup request when completion fails after upload", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const memoryRepository = createMemoryExportsRepository()
+      const repository = {
+        ...memoryRepository,
+        completeExportArtifactEffect: () => Effect.succeed(null),
+      } satisfies ExportsRepository
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_1",
+        createStorageCleanupRequestId: () => "export_storage_cleanup_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+        storage: createFakeExportStorageService({
+          failDelete: true,
+        }),
+      })
+
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
+          organizationId: "org_1",
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: "## Claim\n\nSupported.\n",
+            title: "Evidence Packet",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const cleanupRequests = yield* repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:02:00.000Z"),
+      })
+      const pendingExport = yield* service.getExportEffect({
+        authorization: createExportAuthorization(),
+        exportArtifactId: "export_artifact_1",
+        organizationId: "org_1",
+      })
+
+      expect(error).toBeInstanceOf(ExportInputError)
+      assert.strictEqual(pendingExport.status, "pending")
+      assert.deepStrictEqual(cleanupRequests, [
+        {
+          attemptCount: 1,
+          completedAt: null,
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          exportArtifactId: "export_artifact_1",
+          id: "export_storage_cleanup_1",
+          idempotencyKey: "export.storage.cleanup:completion_failed:export_artifact_1:obj_export_1",
+          lastErrorMessage: "Fake storage delete failed.",
+          nextAttemptAt: new Date("2026-01-01T00:01:00.000Z"),
+          organizationId: "org_1",
+          reason: "completion_failed",
+          status: "retryable",
+          storageObjectId: "obj_export_1",
+          updatedAt: new Date("2026-01-01T00:01:00.000Z"),
+        },
+      ])
+    })
+  )
+
+  it.effect("does not create storage cleanup requests for completed exports", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryExportsRepository()
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: () => "export_artifact_1",
+        createStorageCleanupRequestId: () => "export_storage_cleanup_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+        storage: createFakeExportStorageService(),
+      })
+
+      yield* service.renderAndStoreExportEffect({
+        authorization: createExportAuthorization(),
+        organizationId: "org_1",
+        renderer: createMarkdownExportRenderer(),
+        rendererInput: {
+          body: "## Claim\n\nSupported.\n",
+          title: "Evidence Packet",
+        },
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+      })
+      const cleanupRequests = yield* repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:02:00.000Z"),
+      })
+
+      assert.deepStrictEqual(cleanupRequests, [])
+    })
+  )
+
+  it.effect("does not delete storage that became linked to a completed export", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryExportsRepository()
+      const repository = {
+        ...memoryRepository,
+        completeExportArtifactEffect: (input) =>
+          memoryRepository
+            .completeExportArtifactEffect(input)
+            .pipe(Effect.flatMap(() => Effect.succeed(null))),
+      } satisfies ExportsRepository
+      const storage = createFakeExportStorageService()
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: () => "export_artifact_1",
+        createStorageCleanupRequestId: () => "export_storage_cleanup_1",
+        getRepository: () => repository,
+        now: () => new Date("2026-01-01T00:00:00.000Z"),
+        storage,
+      })
+
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
+          organizationId: "org_1",
+          renderer: createMarkdownExportRenderer(),
+          rendererInput: {
+            body: "## Claim\n\nSupported.\n",
+            title: "Evidence Packet",
+          },
+          sourceResource: {
+            id: "claim_1",
+            type: "evidence.claim",
+          },
+          title: "Evidence Packet",
+        })
+      )
+      const cleanupRequests = yield* repository.listReadyExportStorageCleanupRequestsEffect({
+        now: new Date("2026-01-01T00:02:00.000Z"),
+      })
+      const storageObjects = yield* storage.listStorageObjectsEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+      })
+
+      expect(error).toBeInstanceOf(ExportInvalidStateError)
+      assert.deepStrictEqual(cleanupRequests, [])
+      assert.strictEqual(storageObjects[0]?.status, "available")
+    })
+  )
+
   it.effect("denies export creation before product state or audit writes", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()

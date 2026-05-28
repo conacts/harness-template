@@ -108,6 +108,13 @@ dispatches it with a deterministic queue idempotency key, marks successful
 publishes delivered, and leaves publish failures retryable for a later
 dispatcher run.
 
+`packages/exports` owns a non-queue cleanup outbox for uploaded storage bytes
+that need compensation after export completion fails. The
+`export_storage_cleanup_request` row is written before provider byte deletion is
+attempted, then marked `completed` or `retryable`. This is deliberately not a
+Vercel Queues event because storage cleanup can be retried directly from durable
+export/storage state without publishing a product event.
+
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
 queue credentials or publish remote queue messages. Use package/API unit tests
