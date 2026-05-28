@@ -32,6 +32,11 @@ const turboScriptTasks = [
   "test:watch",
   "typecheck",
 ]
+const deployableAppBuilds = new Map([
+  ["apps/api", "api"],
+  ["apps/app", "app"],
+  ["apps/web", "web"],
+])
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(path.join(root, relativePath), "utf8"))
@@ -157,6 +162,27 @@ function checkWorkspacePackage(relativePackagePath) {
       reason: "vitest.e2e.config.ts",
       requiredScripts: ["test:e2e"],
     })
+  }
+
+  const deployableAppName = deployableAppBuilds.get(relativeDir)
+  if (deployableAppName) {
+    const dependencies = Object.keys({
+      ...(pkg.dependencies ?? {}),
+      ...(pkg.devDependencies ?? {}),
+    })
+    const hasWorkspaceDependencies = dependencies.some((dependency) =>
+      dependency.startsWith("@repo/")
+    )
+    const expectedDependencyBuild = `pnpm --dir ../.. exec turbo build --filter=${deployableAppName}^... &&`
+
+    if (
+      hasWorkspaceDependencies &&
+      !scripts.build?.trimStart().startsWith(expectedDependencyBuild)
+    ) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) build script must start with "${expectedDependencyBuild}" before its app-local build.`
+      )
+    }
   }
 
   return { failures, pkg, relativeDir, scripts }
