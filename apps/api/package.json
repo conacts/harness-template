@@ -28,6 +28,7 @@
     "@repo/deployment": "workspace:*",
     "@repo/exports": "workspace:*",
     "@repo/feature-flags": "workspace:*",
+    "@repo/storage": "workspace:*",
     "@repo/tools": "workspace:*",
     "@repo/workflows": "workspace:*",
     "@repo/workspaces": "workspace:*",

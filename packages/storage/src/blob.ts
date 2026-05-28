@@ -17,6 +17,7 @@ export {
 } from "./providers/vercel/blob.js"
 export {
   assertStorageProviderObjectKeyEffect,
+  createInMemoryStorageBlobService,
   type DeleteStorageProviderObjectInput,
   type ReadStorageProviderObjectTextInput,
   type StorageProviderAccess,

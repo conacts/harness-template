@@ -37,6 +37,11 @@ export type CreateApiE2eScenarioOptions = {
   permissions?: ApiPermissionSet
 }
 
+const defaultApiE2ePermissions = {
+  organization: ["read", "write"],
+  workspace: ["create", "delete", "read", "update"],
+} satisfies ApiPermissionSet
+
 type ScenarioResourceIds = {
   apiKeyId?: string
   organizationIds: string[]
@@ -84,9 +89,7 @@ export async function createApiE2eScenario(
       configId: apiKeyConfigIds.orgTest,
       name: "API e2e key",
       organizationId: testOrganization.id,
-      permissions: options.permissions ?? {
-        organization: ["read", "write"],
-      },
+      permissions: options.permissions ?? defaultApiE2ePermissions,
       userId: testUser.id,
     })
     resourceIds.apiKeyId = createdKey.id

@@ -132,8 +132,8 @@ export type CreateDocumentsApiServiceOptions = {
 export function createDocumentsApiService(
   options: CreateDocumentsApiServiceOptions = {}
 ): DocumentsApiService {
-  const documents = options.documents ?? createDocumentsService()
   const storage = options.storage ?? createStorageService()
+  const documents = options.documents ?? createDocumentsService({ storage })
 
   return {
     createDocumentEffect: (actor, input) => createDocumentEffect(documents, actor, input),

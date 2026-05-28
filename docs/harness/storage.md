@@ -133,6 +133,13 @@ Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
 product-facing storage behavior at the package root; the provider directory is
 the adapter boundary to external SDKs.
 
+Local API dev and e2e runs may use the storage package's in-memory Blob adapter
+when the process is not running on Vercel and `BLOB_READ_WRITE_TOKEN` is absent.
+That adapter is process-local and exists only to make repo-local commands such
+as `pnpm test:e2e` prove storage-backed document, connector, and export flows
+without hosted credentials. Vercel deployments and local runs with a real Blob
+token continue to use the Vercel Blob adapter.
+
 Blob writes must be boring and deterministic:
 
 - object keys must come from reserved storage object metadata or an equivalent

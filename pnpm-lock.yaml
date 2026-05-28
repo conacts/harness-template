@@ -68,6 +68,9 @@ importers:
       '@repo/feature-flags':
         specifier: workspace:*
         version: link:../../packages/feature-flags
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@repo/tools':
         specifier: workspace:*
         version: link:../../packages/tools

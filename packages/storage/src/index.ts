@@ -13,6 +13,7 @@ export {
 export {
   assertStorageObjectBlobKeyEffect,
   assertStorageProviderObjectKeyEffect,
+  createInMemoryStorageBlobService,
   createStorageBlobService,
   createVercelBlobClient,
   createVercelBlobProvider,

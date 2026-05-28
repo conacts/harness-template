@@ -52,6 +52,9 @@ Use T3 Env for typed environment variable contracts.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration
   before queue publishing, polling, or callback workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
+  It also validates optional `BLOB_READ_WRITE_TOKEN`; local non-Vercel API runs
+  without that token use a process-local in-memory Blob adapter for storage
+  e2e coverage.
 - `apps/app/env.ts` validates the product app runtime env and is imported by
   `apps/app/next.config.ts`.
 - `apps/web/env.ts` validates the marketing/docs web runtime env and is imported
