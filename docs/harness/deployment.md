@@ -88,6 +88,12 @@ gate for database setup, build, typecheck, lint, and standard tests when broad
 coverage is needed. Do not add CI-only database setup that bypasses the harness
 contract.
 
+Each deployable app's `vercel.json` should keep an `ignoreCommand` that skips
+Preview deployments when the commit does not touch that app, shared workspace
+packages, or root package-manager/build inputs. This prevents CLI-only,
+docs-only, and other unaffected pull requests from creating empty app
+deployments.
+
 Git deployments are the source of truth for Preview and Production app
 deployments. They give Vercel the full monorepo checkout, apply each project's
 configured root directory, and provide related-project metadata for sibling

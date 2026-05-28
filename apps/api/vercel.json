@@ -18,5 +18,6 @@
       ]
     }
   },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD ./ ../../packages ../../package.json ../../pnpm-lock.yaml ../../pnpm-workspace.yaml ../../turbo.json ../../.vercelignore",
   "relatedProjects": ["prj_oSS9xZt9iAOkg2z8Zy5jnuxMIwUn", "prj_NOQWXfhWLCqZ3AlELqeZPRyvhuNI"]
 }
