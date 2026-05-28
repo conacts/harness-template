@@ -106,14 +106,16 @@ Use `createExportsService` for package behavior:
 - `completeExportEffect`: link a stored object, checksum, byte size, and record
   `export.completed`.
 - `failExportEffect`: mark a pending export failed and record `export.failed`.
-- `getExportEffect`: read one export by organization.
-- `listExportsEffect`: list exports by organization and optional workspace.
+- `getExportEffect`: authorize `exports.get`, then read one export by
+  organization.
+- `listExportsEffect`: authorize `exports.list`, then list exports by
+  organization and optional workspace.
 
-`createExportEffect` must authorize the `exports.create` action before opening
-the lifecycle transaction. Pass an explicit access authorization context with an
-access actor and permission facts derived from the authenticated caller. Do not
-reuse `AuditActor` for this; audit actors intentionally omit authorization
-scope and permission facts.
+Package services must authorize their matching action before durable reads,
+writes, audit, storage, or lifecycle transactions. Pass an explicit access
+authorization context with an access actor and permission facts derived from
+the authenticated caller. Do not reuse `AuditActor` for this; audit actors
+intentionally omit authorization scope and permission facts.
 
 Repository calls are implementation details. API adapters, product packages,
 workflows, and journeys should call the service unless they are testing

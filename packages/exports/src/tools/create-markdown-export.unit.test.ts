@@ -70,6 +70,7 @@ describe("createMarkdownExportToolDefinition", () => {
         input: markdownToolInput,
       })
       const exportArtifact = yield* service.getExportEffect({
+        authorization: createTestReadAuthorization(),
         exportArtifactId: output.exportArtifactId,
         organizationId: "org_1",
       })
@@ -140,6 +141,7 @@ describe("createMarkdownExportToolDefinition", () => {
         })
       )
       const exports = yield* service.listExportsEffect({
+        authorization: createTestReadAuthorization(),
         organizationId: "org_1",
       })
       const auditEvents = yield* audit.listAuditEventsEffect({
@@ -243,6 +245,24 @@ function createTestExportsService() {
     audit,
     service,
   }
+}
+
+function createTestReadAuthorization() {
+  return {
+    actor: {
+      apiKeyId: "key_1",
+      configId: "org_test",
+      environment: "test",
+      organizationId: "org_1",
+      type: "api_key",
+    },
+    permissionGrants: [
+      {
+        permissions: ["read"],
+        resource: "export_artifact",
+      },
+    ],
+  } as const
 }
 
 function createIdSequence(values: readonly string[]): () => string {

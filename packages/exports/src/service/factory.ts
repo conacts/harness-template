@@ -31,6 +31,8 @@ import {
   requireCompleteExportAccessEffect,
   requireCreateExportAccessEffect,
   requireFailExportAccessEffect,
+  requireGetExportAccessEffect,
+  requireListExportsAccessEffect,
 } from "./access.js"
 import {
   createDefaultFileName,
@@ -355,8 +357,28 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
 
   const getExportEffect = Effect.fn("exports.service.getExport")(function* (input: GetExportInput) {
     const repository = yield* dependencies.resolveRepositoryEffect()
+    const exportArtifactId = yield* normalizeRequiredTextEffect(
+      "exportArtifactId",
+      input.exportArtifactId
+    )
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    const exportArtifact = yield* getExportArtifactRecordEffect(repository, {
+      exportArtifactId,
+      organizationId,
+    })
 
-    return yield* getExportArtifactRecordEffect(repository, input)
+    yield* requireGetExportAccessEffect({
+      authorization: input.authorization,
+      exportArtifact,
+      organizationId,
+      repository,
+      workspaceId: exportArtifact.workspaceId ?? null,
+    })
+
+    return exportArtifact
   })
 
   const listExportsEffect = Effect.fn("exports.service.listExports")(function* (
@@ -372,6 +394,13 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       input.workspaceId === undefined
         ? undefined
         : yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
+
+    yield* requireListExportsAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      workspaceId: workspaceId ?? null,
+    })
 
     return yield* repository.listExportArtifactsEffect({
       limit,

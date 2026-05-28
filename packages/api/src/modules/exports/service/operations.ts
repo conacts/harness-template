@@ -69,6 +69,7 @@ export const listExportsEffect = Effect.fn("api.exports.service.listExports")(fu
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
 
   const exportArtifacts = yield* exportsService.listExportsEffect({
+    authorization: createAccessAuthorization(actor),
     limit: query.limit,
     organizationId: query.organizationId,
     workspaceId: query.workspaceId,
@@ -88,6 +89,7 @@ export const getExportEffect = Effect.fn("api.exports.service.getExport")(functi
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const exportArtifact = yield* exportsService.getExportEffect({
+    authorization: createAccessAuthorization(actor),
     exportArtifactId: input.exportArtifactId,
     organizationId: input.query.organizationId,
   })
