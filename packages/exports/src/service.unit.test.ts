@@ -617,6 +617,13 @@ describe("createExportsService", () => {
           organizationId: "org_1",
         })
       )
+      const missingGetError = yield* Effect.flip(
+        service.getExportEffect({
+          authorization: deniedAuthorization,
+          exportArtifactId: "export_artifact_missing",
+          organizationId: "org_1",
+        })
+      )
       const listError = yield* Effect.flip(
         service.listExportsEffect({
           authorization: deniedAuthorization,
@@ -629,12 +636,18 @@ describe("createExportsService", () => {
       })
 
       expect(getError).toBeInstanceOf(AccessDeniedError)
+      expect(missingGetError).toBeInstanceOf(AccessDeniedError)
       expect(listError).toBeInstanceOf(AccessDeniedError)
-      if (!(getError instanceof AccessDeniedError) || !(listError instanceof AccessDeniedError)) {
+      if (
+        !(getError instanceof AccessDeniedError) ||
+        !(missingGetError instanceof AccessDeniedError) ||
+        !(listError instanceof AccessDeniedError)
+      ) {
         throw new Error("Expected export read operations to fail with access denials.")
       }
 
       assert.strictEqual(getError.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(missingGetError.reasonCode, "api_key_scope_denied")
       assert.strictEqual(listError.reasonCode, "api_key_scope_denied")
       assert.strictEqual(
         getError.safeSummary,
@@ -643,6 +656,64 @@ describe("createExportsService", () => {
       assert.deepStrictEqual(
         records.map((record) => record.id),
         [created.id]
+      )
+    })
+  )
+
+  it.effect("filters omitted export lists to workspace-scoped actors", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryExportsRepository({
+        workspaceOrganizationIds: new Map([
+          ["workspace_1", "org_1"],
+          ["workspace_2", "org_1"],
+        ]),
+      })
+      const service = createExportsService({
+        audit: createTestAuditService(),
+        createId: createIdSequence(["export_workspace_1", "export_workspace_2"]),
+        getRepository: () => repository,
+      })
+
+      yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_1",
+          type: "evidence.claim",
+        },
+        title: "Workspace 1 Packet",
+        workspaceId: "workspace_1",
+      })
+      yield* service.createExportEffect({
+        authorization: createExportAuthorization(),
+        format: "json",
+        organizationId: "org_1",
+        sourceResource: {
+          id: "claim_2",
+          type: "evidence.claim",
+        },
+        title: "Workspace 2 Packet",
+        workspaceId: "workspace_2",
+      })
+
+      const records = yield* service.listExportsEffect({
+        authorization: createExportAuthorization({
+          actor: {
+            apiKeyId: "key_1",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_1",
+            type: "api_key",
+            workspaceId: "workspace_1",
+          },
+        }),
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["export_workspace_1"]
       )
     })
   )
@@ -723,7 +794,15 @@ describe("createExportsService", () => {
 
       const error = yield* Effect.flip(
         service.getExportEffect({
-          authorization: createExportAuthorization(),
+          authorization: createExportAuthorization({
+            actor: {
+              apiKeyId: "key_other",
+              configId: "org_test",
+              environment: "test",
+              organizationId: "org_other",
+              type: "api_key",
+            },
+          }),
           exportArtifactId: "export_artifact_1",
           organizationId: "org_other",
         })

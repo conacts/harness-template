@@ -214,15 +214,29 @@ describe("createExportsApiService", () => {
           },
         })
       )
+      const missingGetError = yield* Effect.flip(
+        service.getExportEffect(deniedActor, {
+          exportArtifactId: "export_missing",
+          query: {
+            organizationId: "org_123",
+          },
+        })
+      )
 
       assert.strictEqual(listError._tag, "AccessDeniedError")
       assert.strictEqual(getError._tag, "AccessDeniedError")
-      if (listError._tag !== "AccessDeniedError" || getError._tag !== "AccessDeniedError") {
+      assert.strictEqual(missingGetError._tag, "AccessDeniedError")
+      if (
+        listError._tag !== "AccessDeniedError" ||
+        getError._tag !== "AccessDeniedError" ||
+        missingGetError._tag !== "AccessDeniedError"
+      ) {
         throw new Error("Expected access denials.")
       }
 
       assert.strictEqual(listError.reasonCode, "api_key_scope_denied")
       assert.strictEqual(getError.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(missingGetError.reasonCode, "api_key_scope_denied")
     })
   )
 

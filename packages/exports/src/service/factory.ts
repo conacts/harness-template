@@ -365,6 +365,18 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       "organizationId",
       input.organizationId
     )
+    const actorWorkspaceId = yield* normalizeOptionalTextEffect(
+      "authorization.actor.workspaceId",
+      input.authorization.actor.workspaceId
+    )
+
+    yield* requireGetExportAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      workspaceId: actorWorkspaceId,
+    })
+
     const exportArtifact = yield* getExportArtifactRecordEffect(repository, {
       exportArtifactId,
       organizationId,
@@ -394,18 +406,25 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       input.workspaceId === undefined
         ? undefined
         : yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
+    const actorWorkspaceId = yield* normalizeOptionalTextEffect(
+      "authorization.actor.workspaceId",
+      input.authorization.actor.workspaceId
+    )
+    const accessWorkspaceId = workspaceId === undefined ? actorWorkspaceId : workspaceId
+    const repositoryWorkspaceId =
+      workspaceId === undefined && actorWorkspaceId ? actorWorkspaceId : workspaceId
 
     yield* requireListExportsAccessEffect({
       authorization: input.authorization,
       organizationId,
       repository,
-      workspaceId: workspaceId ?? null,
+      workspaceId: accessWorkspaceId ?? null,
     })
 
     return yield* repository.listExportArtifactsEffect({
       limit,
       organizationId,
-      workspaceId,
+      workspaceId: repositoryWorkspaceId,
     })
   })
 
