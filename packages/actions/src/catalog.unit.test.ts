@@ -20,6 +20,26 @@ describe("action coverage catalog helpers", () => {
               owner: "@repo/documents",
             },
           ],
+          requiredCliCommandsByOwner: [
+            {
+              commands: ["documents parse-text-version", "documents create"],
+              owner: "@repo/documents",
+            },
+            {
+              commands: ["documents create"],
+              owner: "@repo/documents",
+            },
+          ],
+          requiredJourneyIdsByOwner: [
+            {
+              journeyIds: ["exports.markdown", "exports.agent-tool"],
+              owner: "@repo/exports",
+            },
+            {
+              journeyIds: ["exports.markdown"],
+              owner: "@repo/exports",
+            },
+          ],
           tools: [
             { id: "exports.create_markdown", toolName: "exports_create_markdown" },
             { id: "documents.parse_text", toolName: "documents_parse_text" },
@@ -33,6 +53,18 @@ describe("action coverage catalog helpers", () => {
             {
               operationIds: ["createDocument", "parseUploadedTextDocumentVersion"],
               owner: "@repo/documents",
+            },
+          ],
+          requiredCliCommandsByOwner: [
+            {
+              commands: ["documents create", "documents parse-text-version"],
+              owner: "@repo/documents",
+            },
+          ],
+          requiredJourneyIdsByOwner: [
+            {
+              journeyIds: ["exports.agent-tool", "exports.markdown"],
+              owner: "@repo/exports",
             },
           ],
           tools: [

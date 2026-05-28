@@ -20,6 +20,7 @@ export const exportActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
     surfaces: [
       { operationId: "createExport", type: "api" },
+      { command: "exports create", type: "cli" },
       {
         id: exportToolSurfaceIds.createMarkdownExport,
         toolName: exportToolSurfaceNames.createMarkdownExport,
@@ -37,7 +38,10 @@ export const exportActionManifest = [
     kind: "mutation",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["update"], resource: "export_artifact" }],
-    surfaces: [{ operationId: "completeExport", type: "api" }],
+    surfaces: [
+      { operationId: "completeExport", type: "api" },
+      { command: "exports complete", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: exportAuditActions.failed, outcomes: ["failure"] }],
@@ -45,7 +49,10 @@ export const exportActionManifest = [
     kind: "mutation",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["update"], resource: "export_artifact" }],
-    surfaces: [{ operationId: "failExport", type: "api" }],
+    surfaces: [
+      { operationId: "failExport", type: "api" },
+      { command: "exports fail", type: "cli" },
+    ],
   }),
   defineAction({
     id: "exports.get",
@@ -53,7 +60,10 @@ export const exportActionManifest = [
     kind: "query",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["read"], resource: "export_artifact" }],
-    surfaces: [{ operationId: "getExport", type: "api" }],
+    surfaces: [
+      { operationId: "getExport", type: "api" },
+      { command: "exports get", type: "cli" },
+    ],
   }),
   defineAction({
     id: "exports.list",
@@ -61,6 +71,9 @@ export const exportActionManifest = [
     kind: "query",
     owner: "@repo/exports",
     requiredPermissions: [{ permissions: ["read"], resource: "export_artifact" }],
-    surfaces: [{ operationId: "listExports", type: "api" }],
+    surfaces: [
+      { operationId: "listExports", type: "api" },
+      { command: "exports list", type: "cli" },
+    ],
   }),
 ] satisfies readonly ActionDefinition[]
