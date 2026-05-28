@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
 import { describe, expect, it } from "vitest"
 
 import {
@@ -25,6 +30,32 @@ const relatedProjects = [
     },
   },
 ]
+
+const packageDirectory = dirname(fileURLToPath(import.meta.url))
+const repoRoot = resolve(packageDirectory, "../../..")
+
+function readVercelIgnoreCommand(app: "api" | "app") {
+  const config = JSON.parse(readFileSync(resolve(repoRoot, `apps/${app}/vercel.json`), "utf8")) as {
+    ignoreCommand?: string
+  }
+
+  if (!config.ignoreCommand) {
+    throw new Error(`apps/${app}/vercel.json is missing ignoreCommand`)
+  }
+
+  return config.ignoreCommand.replace("HEAD^ HEAD", "HEAD HEAD")
+}
+
+function expectIgnoreCommandSucceeds(command: string, cwd: string) {
+  const result = spawnSync("sh", ["-c", command], {
+    cwd,
+    encoding: "utf8",
+  })
+
+  expect(result, `${cwd}\nstderr: ${result.stderr}\nstdout: ${result.stdout}`).toMatchObject({
+    status: 0,
+  })
+}
 
 describe("toVercelHttpsUrl", () => {
   it("normalizes Vercel host values into origins", () => {
@@ -114,5 +145,16 @@ describe("resolveVercelSelfUrl", () => {
         },
       })
     ).toBe("https://api-git-feature.vercel.app")
+  })
+})
+
+describe("deployable app Vercel ignore commands", () => {
+  it("can run from the repository root or app roots", () => {
+    for (const app of ["api", "app"] as const) {
+      const command = readVercelIgnoreCommand(app)
+
+      expectIgnoreCommandSucceeds(command, repoRoot)
+      expectIgnoreCommandSucceeds(command, resolve(repoRoot, `apps/${app}`))
+    }
   })
 })

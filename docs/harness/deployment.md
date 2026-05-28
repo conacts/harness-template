@@ -92,7 +92,9 @@ Each deployable app's `vercel.json` should keep an `ignoreCommand` that skips
 Preview deployments when the commit does not touch that app, shared workspace
 packages, or root package-manager/build inputs. This prevents CLI-only,
 docs-only, and other unaffected pull requests from creating empty app
-deployments.
+deployments. Keep these commands safe from either the repository root or the
+app root because Vercel project-level ignore commands may not run with the same
+working directory as app-local `vercel.json` commands.
 
 Git deployments are the source of truth for Preview and Production app
 deployments. They give Vercel the full monorepo checkout, apply each project's
