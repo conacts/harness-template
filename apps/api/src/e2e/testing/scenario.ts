@@ -86,6 +86,7 @@ export async function createApiE2eScenario(
       organizationId: testOrganization.id,
       permissions: options.permissions ?? {
         organization: ["read", "write"],
+        workspace: ["create", "delete", "read", "update"],
       },
       userId: testUser.id,
     })
