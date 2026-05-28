@@ -218,6 +218,24 @@ Use `workspaces update --clear-description` to set `description` to `null`. The
 update command fails before the HTTP request when no fields are provided or when
 both `--description` and `--clear-description` are passed.
 
+## Integration Tests
+
+`pnpm --filter cli test:int` runs the CLI integration smoke path against the
+running harness API. The test uses the harness-generated direct API URL through
+the CLI `--direct` flag so Node does not depend on local portless certificate
+trust. Prepare the current worktree first:
+
+```bash
+pnpm runtime:setup
+pnpm db:setup
+pnpm dev
+pnpm --filter cli test:int
+```
+
+The test uses harness-managed API URLs and creates local test credentials
+through the auth package during setup. Runtime CLI commands still exercise the
+HTTP API boundary and return JSON.
+
 ## Document Smoke Commands
 
 `documents` exposes the package-backed document API lifecycle through the same
