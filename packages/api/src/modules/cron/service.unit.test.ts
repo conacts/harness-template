@@ -1,17 +1,8 @@
 import { assert, describe, expect, it, vi } from "@effect/vitest"
 import { Effect } from "effect"
 
-import {
-  CronWorkflowStartError,
-  CronWorkflowStarterMissingError,
-  CronWorkspaceOutboxPublisherMissingError,
-} from "./errors.js"
+import { CronWorkflowStartError, CronWorkflowStarterMissingError } from "./errors.js"
 import { createCronService, type OrganizationDigestWorkflowStarter } from "./service.js"
-import {
-  createInMemoryWorkspaceOutboxRepository,
-  createWorkspaceCreatedOutboxIdempotencyKey,
-  type WorkspaceQueuePublisher,
-} from "@repo/workspaces"
 
 const requestedAt = new Date("2026-05-19T00:00:00.000Z")
 
@@ -67,57 +58,6 @@ describe("cron service", () => {
       assert.instanceOf(error, CronWorkflowStartError)
     })
   )
-
-  it.effect("drains ready workspace outbox events", () =>
-    Effect.gen(function* () {
-      const repository = createInMemoryWorkspaceOutboxRepository()
-      const queuePublisher = createWorkspaceQueuePublisherStub()
-      yield* repository.createWorkspaceOutboxEventEffect({
-        eventName: "workspace.created",
-        id: "workspace_outbox_1",
-        idempotencyKey: createWorkspaceCreatedOutboxIdempotencyKey("workspace_123"),
-        organizationId: "org_123",
-        payloadJson: {
-          workspaceId: "workspace_123",
-        },
-        workspaceId: "workspace_123",
-      })
-      const service = createCronService({
-        now: () => requestedAt,
-        workspaceOutboxRepository: repository,
-        workspaceQueuePublisher: queuePublisher,
-      })
-
-      const result = yield* service.triggerWorkspaceOutboxDrainEffect()
-
-      assert.deepStrictEqual(result, {
-        alreadyDelivered: 0,
-        delivered: 1,
-        job: "workspace-outbox-drain",
-        ok: true,
-        retryable: 0,
-        status: "drained",
-        total: 1,
-      })
-      expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
-        idempotencyKey: "workspace.created:workspace_123",
-        workspaceId: "workspace_123",
-      })
-    })
-  )
-
-  it.effect("fails loudly when workspace outbox drain has no queue publisher", () =>
-    Effect.gen(function* () {
-      const service = createCronService({
-        now: () => requestedAt,
-        workspaceOutboxRepository: createInMemoryWorkspaceOutboxRepository(),
-      })
-
-      const error = yield* Effect.flip(service.triggerWorkspaceOutboxDrainEffect())
-
-      assert.instanceOf(error, CronWorkspaceOutboxPublisherMissingError)
-    })
-  )
 })
 
 function createWorkflowStarterStub(
@@ -136,15 +76,5 @@ function createWorkflowStarterStub(
       vi.fn<NonNullable<OrganizationDigestWorkflowStarter["startOrganizationDigestEffect"]>>(
         (input) => Effect.promise(() => startOrganizationDigest(input))
       ),
-  }
-}
-
-function createWorkspaceQueuePublisherStub(
-  overrides: Partial<WorkspaceQueuePublisher> = {}
-): WorkspaceQueuePublisher {
-  return {
-    publishWorkspaceCreatedEffect:
-      overrides.publishWorkspaceCreatedEffect ??
-      vi.fn<WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]>(() => Effect.void),
   }
 }

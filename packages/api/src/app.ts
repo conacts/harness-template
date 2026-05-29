@@ -96,7 +96,6 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     createCronRoutes({
       cronSecret: options.cronSecret,
       service: options.cronService,
-      workspaceQueuePublisher: options.workspaceQueuePublisher,
       workflows: options.workflows,
     })
   )

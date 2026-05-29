@@ -122,22 +122,19 @@ attempted, then marked `completed` or `retryable`. This is deliberately not a
 Vercel Queues event because storage cleanup can be retried directly from durable
 export/storage state without publishing a product event.
 
+Outbox rows are durable product intent, not cron jobs. Dispatchers are runtime
+adapters for that intent. A package may make an immediate post-commit dispatch
+attempt, expose a bounded operator command, run through a workflow step, or add a
+platform cron when scheduling is truly required. Do not add a cron route or
+`packages/cron` metadata for an outbox drain unless the job is intentionally
+platform-scheduled and mirrored in `apps/api/vercel.json`. The template should
+not ship dormant outbox cron jobs as a default feature.
+
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
 queue credentials or publish remote queue messages. Use package/API unit tests
 for the contract, and use Vercel Development env only when explicitly testing
 hosted queue behavior.
-
-Retryable workspace outbox rows are drained by the protected cron route
-`/api/cron/workspace-outbox-drain`, whose cron metadata is defined in
-`packages/cron` but is not added to `apps/api/vercel.json` until the deployment
-project can safely allocate another platform cron. The protected route is the
-operator path for an explicit drain when a deployment needs faster recovery. The
-route verifies `CRON_SECRET`, resolves the default workspace outbox repository,
-publishes through the deployment queue publisher, and returns machine-readable
-counts for delivered, retryable, and already delivered rows. Local development
-does not require a queue publisher; invoking the drain route without one fails
-loudly.
 
 The API app builds through Nitro for Workflow DevKit. In Vercel builds, Nitro
 emits Build Output API artifacts, so source `vercel.json` queue triggers are
@@ -156,10 +153,10 @@ durable retry should replace the current behavior.
 
 | Area | Side-effect path | Classification | Reason |
 | --- | --- | --- | --- |
-| Workspaces | `workspace.created` queue fan-out after workspace/audit commit | `outbox-backed` | Workspace creation must durably request downstream queue work; `workspace_outbox_event` rows are retried by the workspace outbox drain cron. |
+| Workspaces | `workspace.created` queue fan-out after workspace/audit commit | `outbox-backed` | Workspace creation must durably request downstream queue work; immediate post-commit dispatch is the first attempt, and retryable rows remain durable for a future explicit package-owned dispatcher or operator path. |
 | Workspaces | Immediate post-commit dispatch during create | `outbox-backed` | The immediate publish is only the first attempt for the durable outbox row; failures leave the row retryable. |
 | Documents | Storage validation, storage reads, parser execution, AI extraction, parse-run completion | `recomputable/direct` | Parse operations are explicit service calls with durable parse-run state; failed runs can be started again from document/version state. |
-| Exports | Render, storage reserve/upload, and final export completion | `best-effort/compensated` | Provider bytes cannot be rolled back by Postgres; the service marks failed exports and attempts cleanup if finalization fails. Reliable retryable cleanup is tracked in #89. |
+| Exports | Render, storage reserve/upload, and final export completion | `outbox-backed` cleanup compensation | Provider bytes cannot be rolled back by Postgres; when final completion fails after upload, exports writes `export_storage_cleanup_request` before provider deletion and leaves failed deletes retryable. |
 | Connectors | Provider health, sync, artifact fetch, storage upload, and document materialization | `recomputable/direct` | Provider operations are explicit foreground sync/fetch/materialization calls with persisted connection/job/resource state and provider health guards. |
 | Agents | Agent run, step, tool invocation, approval, and artifact state writes | `recomputable/direct` | Agent-facing operations are explicit API/service transitions; workflow-backed orchestration should own retries when a run needs durable scheduling. |
 | Workflows | Durable workflow starts and step execution | `recomputable/direct` | Workflow runtime owns durable orchestration, retries, sleeps, and run state rather than package-local queue outbox rows. |
