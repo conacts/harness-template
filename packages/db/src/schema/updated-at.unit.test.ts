@@ -38,6 +38,7 @@ describe("database-managed updated_at triggers", () => {
       "document_parse_run",
       "evidence_claim",
       "export_artifact",
+      "export_storage_cleanup_request",
       "organization",
       "session",
       "storage_object",

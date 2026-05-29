@@ -39,6 +39,9 @@ describe("workspaces API e2e", () => {
       expect(actor.permissions.organization ?? []).toEqual(
         expect.arrayContaining(["read", "write"])
       )
+      expect(actor.permissions.workspace ?? []).toEqual(
+        expect.arrayContaining(["create", "delete", "read", "update"])
+      )
 
       const created = await api.createWorkspace({
         description: "Created by the API e2e workspace lifecycle.",

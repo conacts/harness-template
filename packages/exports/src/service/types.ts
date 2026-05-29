@@ -66,11 +66,13 @@ export type RenderAndStoreExportInput<TInput> = Omit<CreateExportInput, "format"
 }
 
 export type GetExportInput = {
+  readonly authorization: ExportAccessAuthorizationInput
   readonly exportArtifactId: string
   readonly organizationId: string
 }
 
 export type ListExportsInput = {
+  readonly authorization: ExportAccessAuthorizationInput
   readonly limit?: number
   readonly organizationId: string
   readonly workspaceId?: string | null
@@ -99,6 +101,7 @@ export type ExportsService = {
 export type CreateExportsServiceOptions = {
   readonly audit?: AuditService
   readonly createId?: () => string
+  readonly createStorageCleanupRequestId?: () => string
   readonly getRepository?: () => ExportsRepository | Promise<ExportsRepository>
   readonly now?: () => Date
   readonly packageName?: string

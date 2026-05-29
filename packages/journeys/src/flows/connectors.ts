@@ -5,6 +5,7 @@ import { JourneyAssertionError, type JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
   attachEvidenceCitationStep,
+  checkConnectorConnectionHealthStep,
   createConnectorConnectionStep,
   createDocumentStep,
   createEvidenceClaimStep,
@@ -65,7 +66,7 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         title: "Connector imported policy",
       })
     )
-    const connection = yield* runJourneyStepEffect("create mock connector connection", () =>
+    const createdConnection = yield* runJourneyStepEffect("create mock connector connection", () =>
       createConnectorConnectionStep(scenario.api, {
         credentialRef: {
           id: "mock_fixture",
@@ -74,6 +75,14 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         displayName: "Mock policy drive",
         organizationId: scenario.organizationId,
         providerId: "mock",
+      })
+    )
+    const connection = yield* runJourneyStepEffect("check mock connector health", () =>
+      checkConnectorConnectionHealthStep(scenario.api, {
+        connectionId: createdConnection.id,
+        values: {
+          organizationId: scenario.organizationId,
+        },
       })
     )
     const syncJob = yield* runJourneyStepEffect("sync mock connector resources", () =>
@@ -99,7 +108,6 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         externalResourceId: resource.id,
         values: {
           organizationId: scenario.organizationId,
-          syncJobId: syncJob.id,
         },
       })
     )
@@ -112,7 +120,6 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         values: {
           documentId: document.id,
           organizationId: scenario.organizationId,
-          syncJobId: syncJob.id,
         },
       })
     )

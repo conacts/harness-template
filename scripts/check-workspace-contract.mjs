@@ -32,6 +32,11 @@ const turboScriptTasks = [
   "test:watch",
   "typecheck",
 ]
+const deployableAppBuilds = new Map([
+  ["apps/api", "api"],
+  ["apps/app", "app"],
+  ["apps/web", "web"],
+])
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(path.join(root, relativePath), "utf8"))
@@ -159,6 +164,27 @@ function checkWorkspacePackage(relativePackagePath) {
     })
   }
 
+  const deployableAppName = deployableAppBuilds.get(relativeDir)
+  if (deployableAppName) {
+    const dependencies = Object.keys({
+      ...(pkg.dependencies ?? {}),
+      ...(pkg.devDependencies ?? {}),
+    })
+    const hasWorkspaceDependencies = dependencies.some((dependency) =>
+      dependency.startsWith("@repo/")
+    )
+    const expectedDependencyBuild = `pnpm --dir ../.. exec turbo build --filter=${deployableAppName}^... &&`
+
+    if (
+      hasWorkspaceDependencies &&
+      !scripts.build?.trimStart().startsWith(expectedDependencyBuild)
+    ) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) build script must start with "${expectedDependencyBuild}" before its app-local build.`
+      )
+    }
+  }
+
   return { failures, pkg, relativeDir, scripts }
 }
 
@@ -176,9 +202,28 @@ function checkTurboTasks(workspaces) {
     .map((script) => `turbo.json is missing task "${script}" used by one or more workspaces.`)
 }
 
+function checkRootDevScripts() {
+  const pkg = readJson("package.json")
+  const scripts = pkg.scripts ?? {}
+  const d3kScripts = ["dev", "dev:d3k:servers"]
+
+  return d3kScripts.flatMap((scriptName) => {
+    const script = scripts[scriptName]
+
+    if (typeof script !== "string" || !script.includes("d3k") || !script.includes("--portless")) {
+      return []
+    }
+
+    return [
+      `root package script "${scriptName}" must not pass "--portless" to d3k; package dev:services scripts own canonical portless routes.`,
+    ]
+  })
+}
+
 const workspaces = listWorkspacePackageFiles().map(checkWorkspacePackage)
 const failures = [
   ...workspaces.flatMap((workspace) => workspace.failures),
+  ...checkRootDevScripts(),
   ...checkTurboTasks(workspaces),
 ]
 

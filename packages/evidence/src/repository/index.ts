@@ -11,6 +11,7 @@ export type {
   EvidenceOrganizationLinkRecordInput,
   EvidenceRepository,
   GetEvidenceCitationBySourceRecordInput,
+  GetEvidenceCitationRecordInput,
   GetEvidenceCitationSourceRecordInput,
   GetEvidenceClaimRecordInput,
   ListEvidenceCitationRecordsInput,

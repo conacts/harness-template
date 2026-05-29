@@ -2,6 +2,7 @@ import {
   type DispatchQueueEventInput,
   type DispatchQueueEventResult,
   type DispatchQueueEventError,
+  type QueueAccessHandoff,
   dispatchQueueEventEffect,
   type QueueEventDispatcher,
   type QueueEventHandlers,
@@ -27,6 +28,11 @@ export type ApiQueueEventDispatcher = QueueEventDispatcher & {
 }
 
 export type CreateApiQueueEventDispatcherOptions = {
+  accessHandoff?:
+    | QueueAccessHandoff
+    | ((
+        input: Omit<DispatchQueueEventInput, "accessHandoff">
+      ) => QueueAccessHandoff | null | undefined)
   handlers?: QueueEventHandlers
   unknownEventPolicy?: UnknownQueueEventPolicy
 }

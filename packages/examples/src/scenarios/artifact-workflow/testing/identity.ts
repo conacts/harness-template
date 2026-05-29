@@ -5,6 +5,7 @@ import {
   buildMember,
   buildOrganization,
   buildUser,
+  cleanupTestDatabaseResources,
   type MemberInsert,
   type OrganizationInsert,
   type UserInsert,
@@ -122,6 +123,11 @@ async function seedAuthRecords(input: {
   readonly organizationRecord: OrganizationInsert
   readonly userRecord: UserInsert
 }): Promise<void> {
+  await cleanupTestDatabaseResources(input.dbClient.pool, {
+    organizationIds: [input.organizationRecord.id],
+    userIds: [input.userRecord.id],
+  })
+
   input.onCreatedOrganizationId?.(input.organizationRecord.id)
   input.onCreatedUserId?.(input.userRecord.id)
 

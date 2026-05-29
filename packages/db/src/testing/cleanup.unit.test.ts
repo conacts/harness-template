@@ -45,6 +45,7 @@ describe("database cleanup helpers", () => {
       evidenceCitationIds: ["evidence_citation_1", "evidence_citation_1"],
       evidenceClaimIds: ["evidence_claim_1", "evidence_claim_1"],
       exportArtifactIds: ["export_artifact_1", "export_artifact_1"],
+      exportStorageCleanupRequestIds: ["export_cleanup_1", "export_cleanup_1"],
       organizationIds: ["org_1", "org_1"],
       workspaceIds: ["workspace_1"],
       storageObjectIds: ["obj_1", "obj_1"],
@@ -135,6 +136,21 @@ describe("database cleanup helpers", () => {
       ]),
       query('delete from "billing_customer" where "id" = any($1::text[])', ["billing_customer_1"]),
       query('delete from "billing_customer" where "organization_id" = any($1::text[])', ["org_1"]),
+      query('delete from "export_storage_cleanup_request" where "id" = any($1::text[])', [
+        "export_cleanup_1",
+      ]),
+      query(
+        'delete from "export_storage_cleanup_request" where "export_artifact_id" = any($1::text[])',
+        ["export_artifact_1"]
+      ),
+      query(
+        'delete from "export_storage_cleanup_request" where "organization_id" = any($1::text[])',
+        ["org_1"]
+      ),
+      query(
+        'delete from "export_storage_cleanup_request" where "storage_object_id" = any($1::text[])',
+        ["obj_1"]
+      ),
       query('delete from "export_artifact" where "id" = any($1::text[])', ["export_artifact_1"]),
       query('delete from "export_artifact" where "organization_id" = any($1::text[])', ["org_1"]),
       query('delete from "export_artifact" where "workspace_id" = any($1::text[])', [

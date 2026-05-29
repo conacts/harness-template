@@ -176,6 +176,70 @@ describe("createExportsApiService", () => {
     })
   )
 
+  it.effect("fails export reads before returning rows when read permission is missing", () =>
+    Effect.gen(function* () {
+      const exportsRepository = createMemoryExportsRepository()
+      const audit = createAuditService({
+        createId: createIdSequence(["audit_1"]),
+        getRepository: () => createMemoryAuditEventRepository(),
+      })
+      const exportsService = createExportsService({
+        audit,
+        createId: () => "export_pending",
+        getRepository: () => exportsRepository,
+      })
+      const service = createExportsApiService({
+        exports: exportsService,
+      })
+
+      yield* createPendingExportEffect(exportsService)
+
+      const deniedActor = {
+        ...validActor,
+        permissions: {
+          export_artifact: ["create"],
+          organization: ["read", "write"],
+        },
+      } satisfies ApiActorContext
+      const listError = yield* Effect.flip(
+        service.listExportsEffect(deniedActor, {
+          organizationId: "org_123",
+        })
+      )
+      const getError = yield* Effect.flip(
+        service.getExportEffect(deniedActor, {
+          exportArtifactId: "export_pending",
+          query: {
+            organizationId: "org_123",
+          },
+        })
+      )
+      const missingGetError = yield* Effect.flip(
+        service.getExportEffect(deniedActor, {
+          exportArtifactId: "export_missing",
+          query: {
+            organizationId: "org_123",
+          },
+        })
+      )
+
+      assert.strictEqual(listError._tag, "AccessDeniedError")
+      assert.strictEqual(getError._tag, "AccessDeniedError")
+      assert.strictEqual(missingGetError._tag, "AccessDeniedError")
+      if (
+        listError._tag !== "AccessDeniedError" ||
+        getError._tag !== "AccessDeniedError" ||
+        missingGetError._tag !== "AccessDeniedError"
+      ) {
+        throw new Error("Expected access denials.")
+      }
+
+      assert.strictEqual(listError.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(getError.reasonCode, "api_key_scope_denied")
+      assert.strictEqual(missingGetError.reasonCode, "api_key_scope_denied")
+    })
+  )
+
   it.effect("fails export completion before state changes when update permission is missing", () =>
     Effect.gen(function* () {
       const exportsRepository = createMemoryExportsRepository()

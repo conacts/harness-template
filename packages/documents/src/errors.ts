@@ -30,12 +30,23 @@ export class DocumentsNotFoundError extends Schema.TaggedErrorClass<DocumentsNot
   {
     message: Schema.String,
     resourceId: Schema.String,
-    resourceType: Schema.Literals(["document", "document_version", "document_parse_run"]),
+    resourceType: Schema.Literals([
+      "document",
+      "document_chunk",
+      "document_parse_run",
+      "document_source_span",
+      "document_version",
+    ]),
   }
 ) {
   constructor(args: {
     readonly resourceId: string
-    readonly resourceType: "document" | "document_version" | "document_parse_run"
+    readonly resourceType:
+      | "document"
+      | "document_chunk"
+      | "document_parse_run"
+      | "document_source_span"
+      | "document_version"
   }) {
     super({
       ...args,

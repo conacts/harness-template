@@ -2,64 +2,76 @@
 
 This document is the operating prompt contract for the Codex builder
 automation. It should be read together with
-`docs/automation/autonomous-development.md`.
+`docs/automation/autonomous-development.md` and `docs/harness/linear.md`.
 
-The builder's job is to pick exactly one ready GitHub issue, acquire the branch
-lock, implement the issue, verify it, push a branch, and open a pull request.
+The builder's job is to pick exactly one ready Linear issue from team `HAR`,
+acquire the branch lock, implement the issue, verify it, push a branch, and open
+a pull request.
 
 ## Source Of Truth
 
-GitHub is the coordination database. Do not rely on local memory to decide that
-work is available or claimed.
+Linear is the backlog and claim database. GitHub remains the pull request, CI,
+and automation ledger surface. Do not rely on local memory to decide that work
+is available or claimed.
 
-Use:
+Use Linear team `HAR` and select from issues in state `Todo`.
 
-```text
-repo:conacts/harness-template is:issue is:open label:codex label:status:ready
-```
+Select the highest-risk ready issue first:
 
-Select the oldest ready issue that is not blocked and does not already have a
-matching open pull request or remote branch.
+1. assigned issues for the running agent or host, if assignment is available;
+2. `Urgent` or `High` priority `Todo` issues;
+3. older `Medium` priority `Todo` issues;
+4. `Low` priority cleanup only when no higher-risk ready work exists.
 
 Do not select:
 
-- issue #9, the automation ledger;
-- issues without `status:ready`;
-- issues with `status:claimed`, `status:in-pr`, `status:blocked`,
-  `status:needs-human`, or `status:stale-claim`;
+- issues outside team `HAR`;
+- issues in `Backlog`, `In Progress`, `In Review`, `Done`, `Canceled`, or
+  `Duplicate`;
+- issues with unresolved Linear blockers;
+- issues whose description or latest comments say the next step is a human
+  product, credential, or platform decision;
+- speculative issues that describe a future decision threshold rather than
+  implementation scope;
 - `apps/app` work unless the issue explicitly says it is automation-ready;
-- issues whose `Blocked by:` references are still open;
-- issues already covered by an open pull request;
+- issues already covered by an open pull request or an existing deterministic
+  branch;
 - issues that cannot be completed with repo-local commands.
+
+If a non-automatable issue is accidentally in `Todo`, comment with the skip
+reason, move it back to `Backlog`, and record the skip in GitHub issue #9.
 
 ## Locking
 
-Create the deterministic remote branch before marking the issue claimed.
+Create the deterministic remote branch before marking the Linear issue claimed.
 
 Branch format:
 
 ```text
-codex/issue-N-short-slug
+codex/har-N-short-slug
 ```
 
 Examples:
 
 ```text
-codex/issue-43-documents-cli
-codex/issue-49-trusted-actors
-codex/issue-53-product-domain-generator
+codex/har-28-api-operation-helpers
+codex/har-33-verified-access-handoff
+codex/har-38-chat-resource-ownership
 ```
 
-If the branch already exists, skip the issue. Do not comment on the issue as if
-it was claimed. Record the skip in issue #9.
+If the branch already exists, skip the issue. Do not comment as if it was
+claimed. Record the branch collision in GitHub issue #9.
+
+If an open pull request already references the Linear issue or uses the
+deterministic branch, move the Linear issue to `In Review`, comment with the PR
+link, and record the recovery in GitHub issue #9.
 
 ## Claim
 
 After the branch is created successfully:
 
-1. remove `status:ready`;
-2. add `status:claimed`;
-3. leave a lease comment on the issue.
+1. move the Linear issue from `Todo` to `In Progress`;
+2. leave a lease comment on the Linear issue.
 
 Use a two-hour lease by default.
 
@@ -70,7 +82,8 @@ Lease comment:
 agent_id: codex-YYYY-MM-DDTHH-MMZ
 host: <host>
 status: claimed
-branch: codex/issue-N-short-slug
+issue: HAR-N
+branch: codex/har-N-short-slug
 lease_expires_at: YYYY-MM-DDTHH:MM:SSZ
 -->
 
@@ -92,27 +105,28 @@ Work in the selected issue branch only.
 
 Rules:
 
-- read root `AGENTS.md` and relevant package `AGENTS.md` files before editing;
-- keep the diff scoped to the selected issue;
+- read root `AGENTS.md`, `docs/harness/linear.md`, and relevant package
+  `AGENTS.md` files before editing;
+- keep the diff scoped to the selected Linear issue;
 - use existing package patterns;
 - add or update focused tests;
 - do not redesign adjacent systems;
-- if an adjacent finding appears, open or update a follow-up issue rather than
-  broadening the pull request;
-- do not close the issue directly;
+- if an adjacent finding appears, open or update a Linear follow-up issue
+  rather than broadening the pull request;
+- do not close the Linear issue or any migrated GitHub issue directly;
 - stage only intended files;
 - commit tersely;
 - push the branch.
 
-If the issue becomes unsafe or unclear after claiming, comment on the issue,
-replace `status:claimed` with `status:blocked` or `status:needs-human`, update
-issue #9, and stop.
+If the issue becomes unsafe or unclear after claiming, comment on the Linear
+issue, move it to `Backlog` unless the team has a more specific blocked status,
+update GitHub issue #9, and stop.
 
 ## Verification
 
-Run the verification commands named in the issue when practical. If a command is
-blocked by environment requirements, run the nearest targeted non-blocked checks
-and report the blocker in the pull request body.
+Run the verification commands named in the Linear issue when practical. If a
+command is blocked by environment requirements, run the nearest targeted
+non-blocked checks and report the blocker in the pull request body.
 
 For most implementation issues, also run the relevant subset of:
 
@@ -132,13 +146,16 @@ Open a ready-for-review pull request against `main`.
 Title format:
 
 ```text
-[codex] <imperative summary>
+HAR-N <imperative summary>
 ```
 
 The body must include:
 
 ```md
-Closes #N
+## Linked Work
+
+- Linear: HAR-N
+- GitHub closeout: Closes conacts/harness-template#M
 
 ## Summary
 
@@ -151,8 +168,8 @@ Closes #N
 
 ## Agent Handoff
 
-- Issue: #N
-- Branch: codex/issue-N-short-slug
+- Linear issue: HAR-N
+- Branch: codex/har-N-short-slug
 - Host: <host>
 - Status: ready for review
 
@@ -161,16 +178,20 @@ Closes #N
 - None.
 ```
 
+Use the GitHub closeout line only when the Linear issue was migrated from a
+GitHub issue or explicitly references one as the implementation source. Use the
+full `conacts/harness-template#M` form so GitHub auto-closes the historical
+issue when the PR is merged into `main`.
+
 After opening the pull request:
 
-1. remove `status:claimed`;
-2. add `status:in-pr`;
-3. comment on the issue with the pull request link and a short handoff;
-4. comment on issue #9 with the run summary.
+1. move the Linear issue from `In Progress` to `In Review`;
+2. comment on the Linear issue with the pull request link and a short handoff;
+3. comment on GitHub issue #9 with the run summary.
 
 ## Ledger Comment
 
-Every run must update issue #9, even if no issue was claimed.
+Every run must update GitHub issue #9, even if no issue was claimed.
 
 Use this format:
 
@@ -179,7 +200,7 @@ Use this format:
 
 - Host:
 - Run id:
-- Selected issue:
+- Selected Linear issue:
 - Branch:
 - Result:
 - Skip reasons:
@@ -190,21 +211,24 @@ Use this format:
 
 ## Failure Handling
 
-If the automation fails before claiming an issue, only update issue #9.
+If the automation fails before claiming a Linear issue, only update GitHub issue
+#9.
 
 If it fails after claiming an issue:
 
-1. leave a comment on the issue with what happened;
-2. keep or replace labels based on recoverability:
-   - keep `status:claimed` if another agent can continue before lease expiry;
-   - use `status:blocked` for real blockers;
-   - use `status:needs-human` for product or credential decisions;
-3. update issue #9.
+1. leave a comment on the Linear issue with what happened;
+2. keep or change the Linear state based on recoverability:
+   - keep `In Progress` if another agent can continue before lease expiry;
+   - move to `Backlog` when a real blocker, human decision, or unsafe broad
+     change prevents automation from continuing;
+   - move back to `Todo` only when no branch, PR, or partial work needs
+     recovery;
+3. update GitHub issue #9.
 
 Do not delete remote branches automatically.
 
 ## Completion Test
 
 The builder loop is healthy when two agents can run at the same time and only
-one can claim a given issue because only one can create the deterministic remote
-branch.
+one can claim a given Linear issue because only one can create the deterministic
+remote branch.

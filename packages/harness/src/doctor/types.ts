@@ -90,6 +90,9 @@ export type HarnessDoctorReport = {
     emailPort: number
     emailServiceName: string
     emailUrl: string
+    studioBridgeDirectUrl: string
+    studioBridgePort: number
+    studioDrizzleUrl: string
     studioDirectUrl: string
     studioHost: string
     studioPort: number

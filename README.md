@@ -103,6 +103,7 @@ pnpm cli documents create --api-key org_test_... --organization-id org_123 --tit
 pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm cli exports create --api-key org_test_... --organization-id org_123 --source-resource-type evidence_claim --source-resource-id eclaim_123 --title "Evidence Packet" --format markdown --body "## Summary"
 pnpm cli exports get --api-key org_test_... --organization-id org_123 --export-id export_123
+pnpm examples:materialize -- --run-id local-demo
 pnpm dev
 pnpm dev:services
 pnpm dev:cleanup
@@ -168,7 +169,11 @@ The target local lifecycle is:
 4. `pnpm dev`: start one d3k supervisor that launches the API, product app,
    marketing web app, React Email preview, and Drizzle Studio behind
    harness-named portless URLs such as `https://app.<workspace>.localhost` and
-   `https://web.<workspace>.localhost`.
+   `https://web.<workspace>.localhost`. Package service scripts own these
+   portless registrations so project-level aliases such as
+   `https://harness-template-<hash>.localhost` do not appear in the route list.
+   Open `https://localhost/` manually when you want portless' built-in picker
+   for all active local apps, including apps from other running worktrees.
 5. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.
 6. `pnpm dev:cleanup`: stop current-worktree portless service processes after

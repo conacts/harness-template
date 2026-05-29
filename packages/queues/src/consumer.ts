@@ -7,6 +7,7 @@ import { runPromiseEffectOrThrow } from "./effect.js"
 import { env, type QueuesEnv } from "./env.js"
 import { parseQueueEventEnvelope, type QueueEventEnvelope } from "./events.js"
 import { QueueEventInvalidError, QueueEventUnhandledError, QueueHandlerError } from "./errors.js"
+import type { QueueAccessHandoff } from "./access.js"
 
 export type QueueMessageMetadata = {
   readonly consumerGroup: string
@@ -19,6 +20,7 @@ export type QueueMessageMetadata = {
 }
 
 export type DispatchQueueEventInput = {
+  readonly accessHandoff?: QueueAccessHandoff | null
   readonly envelope: QueueEventEnvelope
   readonly metadata: QueueMessageMetadata
   readonly receivedAt: Date
@@ -46,6 +48,11 @@ export type DispatchQueueEventError = QueueEventUnhandledError | QueueHandlerErr
 export type DispatchVercelQueueMessageError = DispatchQueueEventError | QueueEventInvalidError
 
 export type CreateQueueEventDispatcherOptions = {
+  readonly accessHandoff?:
+    | QueueAccessHandoff
+    | ((
+        input: Omit<DispatchQueueEventInput, "accessHandoff">
+      ) => QueueAccessHandoff | null | undefined)
   readonly handlers?: QueueEventHandlers
   readonly unknownEventPolicy?: UnknownQueueEventPolicy
 }
@@ -110,6 +117,10 @@ export const dispatchQueueEventEffect: (
 )(function* (input: DispatchQueueEventInput, options: CreateQueueEventDispatcherOptions = {}) {
   const unknownEventPolicy = options.unknownEventPolicy ?? "accept"
   const handler = options.handlers?.[input.envelope.event]
+  const inputWithAccess = {
+    ...input,
+    accessHandoff: resolveQueueAccessHandoff(input, options),
+  }
 
   if (!handler && unknownEventPolicy === "reject") {
     return yield* Effect.fail(new QueueEventUnhandledError({ event: input.envelope.event }))
@@ -117,7 +128,7 @@ export const dispatchQueueEventEffect: (
 
   if (handler) {
     yield* Effect.tryPromise({
-      try: async () => handler(input),
+      try: async () => handler(inputWithAccess),
       catch: (cause) =>
         new QueueHandlerError({
           cause,
@@ -137,6 +148,27 @@ export const dispatchQueueEventEffect: (
 
   return result
 })
+
+function resolveQueueAccessHandoff(
+  input: DispatchQueueEventInput,
+  options: CreateQueueEventDispatcherOptions
+): QueueAccessHandoff | null {
+  if (input.accessHandoff !== undefined) {
+    return input.accessHandoff
+  }
+
+  if (typeof options.accessHandoff === "function") {
+    return (
+      options.accessHandoff({
+        envelope: input.envelope,
+        metadata: input.metadata,
+        receivedAt: input.receivedAt,
+      }) ?? null
+    )
+  }
+
+  return options.accessHandoff ?? null
+}
 
 export function createVercelQueueHandler(
   options: CreateVercelQueueHandlerOptions = {}

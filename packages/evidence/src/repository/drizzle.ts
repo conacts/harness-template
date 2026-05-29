@@ -21,6 +21,7 @@ import type {
 } from "./types.js"
 import type {
   CreateEvidenceCitationRecordInput,
+  GetEvidenceCitationRecordInput,
   CreateEvidenceClaimRecordInput,
   GetEvidenceCitationBySourceRecordInput,
   GetEvidenceCitationSourceRecordInput,
@@ -216,6 +217,32 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
     }
   )
 
+  const getEvidenceCitationEffect = Effect.fn("evidence.repository.getCitation")(function* (
+    input: GetEvidenceCitationRecordInput
+  ) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(evidenceCitation)
+          .where(
+            and(
+              eq(evidenceCitation.id, input.evidenceCitationId),
+              eq(evidenceCitation.organizationId, input.organizationId),
+              ...createOptionalEvidenceCitationWorkspaceCondition(input)
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new EvidenceRepositoryError({
+          cause,
+          operation: "getEvidenceCitation",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   const listEvidenceCitationsEffect = Effect.fn("evidence.repository.listCitations")(function* (
     input: ListEvidenceCitationRecordsInput
   ) {
@@ -328,6 +355,7 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
     evidenceAiGenerationBelongsToOrganizationEffect,
     evidenceWorkspaceBelongsToOrganizationEffect,
     getEvidenceCitationBySourceEffect,
+    getEvidenceCitationEffect,
     getEvidenceCitationSourceEffect,
     getEvidenceClaimEffect,
     listEvidenceCitationsEffect,
@@ -398,6 +426,16 @@ function createOptionalEvidenceClaimWorkspaceCondition(input: { readonly workspa
   }
 
   return [eq(evidenceClaim.workspaceId, input.workspaceId)]
+}
+
+function createOptionalEvidenceCitationWorkspaceCondition(input: {
+  readonly workspaceId?: string
+}) {
+  if (!input.workspaceId) {
+    return []
+  }
+
+  return [eq(evidenceCitation.workspaceId, input.workspaceId)]
 }
 
 function requireSingleRecord<T>(

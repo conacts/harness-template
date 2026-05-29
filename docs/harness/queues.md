@@ -52,6 +52,13 @@ Vercel Queues transports a shared event envelope:
 The package validates this shape before publishing and before dispatching
 callbacks. Keep event names dot-delimited, lowercase, and action-oriented.
 
+Queue consumers that call protected product services must receive an explicit
+access handoff through the handler context, not infer permissions from the event
+payload or queue topic. Use `DispatchQueueEventInput.accessHandoff` for the
+verified actor, allowed action ids, and permission grants that the handler will
+pass to package services. If no verified actor exists, the handler should fail
+before durable product state changes.
+
 ## Topics
 
 The package defines stable topic names:
@@ -107,6 +114,13 @@ workspace creation writes a `workspace_outbox_event` row for `workspace.created`
 dispatches it with a deterministic queue idempotency key, marks successful
 publishes delivered, and leaves publish failures retryable for a later
 dispatcher run.
+
+`packages/exports` owns a non-queue cleanup outbox for uploaded storage bytes
+that need compensation after export completion fails. The
+`export_storage_cleanup_request` row is written before provider byte deletion is
+attempted, then marked `completed` or `retryable`. This is deliberately not a
+Vercel Queues event because storage cleanup can be retried directly from durable
+export/storage state without publishing a product event.
 
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted

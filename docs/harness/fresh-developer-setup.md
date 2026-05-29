@@ -124,6 +124,12 @@ https://email.<workspace>.localhost
 https://studio.<workspace>.localhost
 ```
 
+Drizzle Studio is split between a hosted UI and a local bridge. The
+`studio.<workspace>.localhost` route is a local launcher that redirects to the
+hosted `https://local.drizzle.studio?port=<bridge-port>` UI. The direct bridge
+URL is available in `HARNESS_STUDIO_BRIDGE_DIRECT_URL` for diagnostics, but its
+root route returning `404 Not Found` is expected.
+
 If the portless HTTPS proxy has not been trusted or cannot bind port `443`, run
 the proxy start command from an interactive terminal so the machine can prompt
 for approval:
@@ -185,7 +191,15 @@ pnpm dev
 
 `pnpm dev` starts one d3k supervisor. d3k starts `pnpm dev:services`, which
 runs the API, product app, marketing web app, React Email preview, and Drizzle
-Studio behind worktree-specific portless URLs.
+Studio behind worktree-specific portless URLs. Studio's portless URL redirects
+to the hosted Drizzle Studio UI while the local bridge stays on an isolated
+worktree port. The package service scripts own the portless registrations, so
+the route list should contain only canonical service hosts such as
+`app.<workspace>.localhost`, `web.<workspace>.localhost`,
+`api.<workspace>.localhost`, `email.<workspace>.localhost`, and
+`studio.<workspace>.localhost` for this repo. Open `https://localhost/` manually
+when you want portless' built-in active-app picker; that picker may include apps
+from other running worktrees.
 
 Useful follow-up commands:
 

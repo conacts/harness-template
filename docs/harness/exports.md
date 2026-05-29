@@ -106,14 +106,16 @@ Use `createExportsService` for package behavior:
 - `completeExportEffect`: link a stored object, checksum, byte size, and record
   `export.completed`.
 - `failExportEffect`: mark a pending export failed and record `export.failed`.
-- `getExportEffect`: read one export by organization.
-- `listExportsEffect`: list exports by organization and optional workspace.
+- `getExportEffect`: authorize `exports.get`, then read one export by
+  organization.
+- `listExportsEffect`: authorize `exports.list`, then list exports by
+  organization and optional workspace.
 
-`createExportEffect` must authorize the `exports.create` action before opening
-the lifecycle transaction. Pass an explicit access authorization context with an
-access actor and permission facts derived from the authenticated caller. Do not
-reuse `AuditActor` for this; audit actors intentionally omit authorization
-scope and permission facts.
+Package services must authorize their matching action before durable reads,
+writes, audit, storage, or lifecycle transactions. Pass an explicit access
+authorization context with an access actor and permission facts derived from
+the authenticated caller. Do not reuse `AuditActor` for this; audit actors
+intentionally omit authorization scope and permission facts.
 
 Repository calls are implementation details. API adapters, product packages,
 workflows, and journeys should call the service unless they are testing
@@ -142,9 +144,13 @@ Storage writes are not inside database transactions. This is deliberate:
 provider calls cannot be rolled back by Postgres. The authoritative DB state and
 required audit writes are transactional. If storage upload succeeds but the
 final export completion transaction fails, the service must attempt a
-compensating storage cleanup so available bytes do not remain orphaned without a
-linked completed export. This cleanup is best-effort process-local
-compensation; reliable retry/outbox fan-out is still future work.
+compensating storage cleanup so available bytes do not remain orphaned without
+a linked completed export. Exports owns the durable
+`export_storage_cleanup_request` table for this compensation. The completion
+failure still fails loudly, but the cleanup request is persisted with an
+idempotency key before provider byte deletion is attempted. Successful deletion
+marks the request `completed`; delete failures mark it `retryable` with a next
+attempt time so a later dispatcher can resume from product state.
 
 ## Audit Integration
 
@@ -171,6 +177,7 @@ responses, or secrets in audit metadata.
 | Render and store export | `renderAndStoreExportEffect` | orchestration | create/complete/fail rows through lifecycle transactions | rendering, storage reserve, storage upload | unit |
 | Complete export artifact | `completeExportEffect` | transactional | `export_artifact`, `audit_event` | rendering and storage upload already completed | unit + integration |
 | Fail export artifact | `failExportEffect` | transactional | `export_artifact`, `audit_event` | failed render/storage/provider work already happened | unit |
+| Request uploaded storage cleanup | `renderAndStoreExportEffect` completion-failure compensation | fail-loud/non-atomic | `export_storage_cleanup_request` | storage byte delete dispatch happens after the cleanup request is persisted | unit + integration |
 | Read export artifact | `getExportEffect` | read-only | none | none | unit |
 | List export artifacts | `listExportsEffect` | read-only | none | none | unit + integration |
 
@@ -239,7 +246,10 @@ Exports tests should cover:
 - typed renderer failures;
 - service behavior using memory repositories and fake storage;
 - required audit writes and fail-loud audit behavior;
+- durable cleanup request creation when completion fails after storage upload;
+- no cleanup request for completed exports;
 - DB-backed transaction guardrails for create, complete, and fail;
+- DB-backed cleanup request persistence, retry, and completion transitions;
 - repository integration tests for status transitions and list/get behavior;
 - vocabulary drift tests for format and status constants;
 - API route tests for create, get, list, complete, fail, authorization, and

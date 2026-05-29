@@ -20,6 +20,17 @@ const toolContext = {
     type: "agent",
   },
   agentRunId: "agent_run_1",
+  authorization: {
+    actor: {
+      agentProfileId: "agent_1",
+      agentRunId: "agent_run_1",
+      organizationId: "org_1",
+      type: "agent",
+      workspaceId: null,
+    },
+    allowedActionIds: ["exports.create"],
+    permissionGrants: [{ permissions: ["create"], resource: "export_artifact" }],
+  },
   chatId: "chat_1",
   correlationId: "corr_export_tool",
   idempotencyKey: "idem_export_tool",
@@ -70,6 +81,7 @@ describe("createMarkdownExportToolDefinition", () => {
         input: markdownToolInput,
       })
       const exportArtifact = yield* service.getExportEffect({
+        authorization: createTestReadAuthorization(),
         exportArtifactId: output.exportArtifactId,
         organizationId: "org_1",
       })
@@ -135,11 +147,40 @@ describe("createMarkdownExportToolDefinition", () => {
           context: {
             ...toolContext,
             actor: undefined,
+            authorization: null,
           },
           input: markdownToolInput,
         })
       )
       const exports = yield* service.listExportsEffect({
+        authorization: createTestReadAuthorization(),
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        organizationId: "org_1",
+      })
+
+      assert.strictEqual(error._tag, "AccessDeniedError")
+      assert.deepStrictEqual(exports, [])
+      assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
+  it.effect("denies agent tool execution without a verified authorization handoff", () =>
+    Effect.gen(function* () {
+      const { audit, service } = createTestExportsService()
+      const tool = createMarkdownExportToolDefinition(service)
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: {
+            ...toolContext,
+            authorization: null,
+          },
+          input: markdownToolInput,
+        })
+      )
+      const exports = yield* service.listExportsEffect({
+        authorization: createTestReadAuthorization(),
         organizationId: "org_1",
       })
       const auditEvents = yield* audit.listAuditEventsEffect({
@@ -243,6 +284,24 @@ function createTestExportsService() {
     audit,
     service,
   }
+}
+
+function createTestReadAuthorization() {
+  return {
+    actor: {
+      apiKeyId: "key_1",
+      configId: "org_test",
+      environment: "test",
+      organizationId: "org_1",
+      type: "api_key",
+    },
+    permissionGrants: [
+      {
+        permissions: ["read"],
+        resource: "export_artifact",
+      },
+    ],
+  } as const
 }
 
 function createIdSequence(values: readonly string[]): () => string {

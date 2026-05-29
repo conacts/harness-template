@@ -45,6 +45,14 @@ const paymentsForbiddenResponse = jsonResponse(
   "The API key cannot access the requested organization.",
   errorResponseSchema
 )
+const paymentsNotFoundResponse = jsonResponse(
+  "The requested billing resource does not exist for the current organization.",
+  errorResponseSchema
+)
+const paymentsConflictResponse = jsonResponse(
+  "The payments operation conflicts with the current billing resource state.",
+  errorResponseSchema
+)
 const paymentsUnexpectedFailureResponse = jsonResponse(
   "The payments operation failed unexpectedly.",
   errorResponseSchema
@@ -72,6 +80,8 @@ const createCheckoutSessionRoute = createRoute({
     400: invalidBodyResponse,
     401: missingApiKeyResponse,
     403: paymentsForbiddenResponse,
+    404: paymentsNotFoundResponse,
+    409: paymentsConflictResponse,
     500: paymentsUnexpectedFailureResponse,
   },
   security: apiKeySecurity,

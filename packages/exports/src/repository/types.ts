@@ -3,6 +3,8 @@ import type { Effect } from "effect"
 import type {
   ExportArtifact,
   ExportArtifactMetadata as DatabaseExportArtifactMetadata,
+  ExportStorageCleanupRequest,
+  ExportStorageCleanupRequestReason,
 } from "@repo/db/schema"
 
 import type { ExportRepositoryError } from "../errors.js"
@@ -11,6 +13,7 @@ import type { ExportArtifactFormat, ExportArtifactStatus } from "../exports.js"
 export type ExportArtifactMetadata = DatabaseExportArtifactMetadata
 
 export type ExportArtifactRecord = ExportArtifact
+export type ExportStorageCleanupRequestRecord = ExportStorageCleanupRequest
 
 export type CreateExportArtifactRecordInput = {
   readonly byteSize?: number | null
@@ -71,6 +74,37 @@ export type ListExportArtifactRecordsInput = {
   readonly workspaceId?: string | null
 }
 
+export type CreateExportStorageCleanupRequestInput = {
+  readonly createdAt: Date
+  readonly exportArtifactId: string
+  readonly id: string
+  readonly idempotencyKey: string
+  readonly organizationId: string
+  readonly reason: ExportStorageCleanupRequestReason
+  readonly storageObjectId: string
+  readonly updatedAt: Date
+}
+
+export type GetExportStorageCleanupRequestInput = {
+  readonly cleanupRequestId: string
+}
+
+export type ListReadyExportStorageCleanupRequestsInput = {
+  readonly limit?: number
+  readonly now?: Date
+}
+
+export type MarkExportStorageCleanupRequestCompletedInput = {
+  readonly cleanupRequestId: string
+  readonly completedAt: Date
+}
+
+export type MarkExportStorageCleanupRequestRetryableInput = {
+  readonly cleanupRequestId: string
+  readonly errorMessage: string
+  readonly nextAttemptAt: Date
+}
+
 export type ExportsRepository = {
   readonly createExportArtifactEffect: (
     input: CreateExportArtifactRecordInput
@@ -90,4 +124,19 @@ export type ExportsRepository = {
   readonly listExportArtifactsEffect: (
     input: ListExportArtifactRecordsInput
   ) => Effect.Effect<readonly ExportArtifactRecord[], ExportRepositoryError>
+  readonly createExportStorageCleanupRequestEffect: (
+    input: CreateExportStorageCleanupRequestInput
+  ) => Effect.Effect<ExportStorageCleanupRequestRecord, ExportRepositoryError>
+  readonly getExportStorageCleanupRequestEffect: (
+    input: GetExportStorageCleanupRequestInput
+  ) => Effect.Effect<ExportStorageCleanupRequestRecord | null, ExportRepositoryError>
+  readonly listReadyExportStorageCleanupRequestsEffect: (
+    input?: ListReadyExportStorageCleanupRequestsInput
+  ) => Effect.Effect<readonly ExportStorageCleanupRequestRecord[], ExportRepositoryError>
+  readonly markExportStorageCleanupRequestCompletedEffect: (
+    input: MarkExportStorageCleanupRequestCompletedInput
+  ) => Effect.Effect<ExportStorageCleanupRequestRecord | null, ExportRepositoryError>
+  readonly markExportStorageCleanupRequestRetryableEffect: (
+    input: MarkExportStorageCleanupRequestRetryableInput
+  ) => Effect.Effect<ExportStorageCleanupRequestRecord | null, ExportRepositoryError>
 }

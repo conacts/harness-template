@@ -43,9 +43,13 @@ describe("action surface coverage", () => {
       assert.deepStrictEqual(summary, {
         checkedJourneyRequirementCount: 1,
         checkedRequiredApiOperationCount: 0,
+        checkedRequiredCliCommandCount: 0,
+        checkedRequiredJourneyCount: 0,
         checkedSurfaceReferenceCount: 7,
         journeyRequirementCount: 1,
         requiredApiOperationCount: 0,
+        requiredCliCommandCount: 0,
+        requiredJourneyCount: 0,
         surfaceReferenceCount: 7,
         uncheckedJourneyRequirementCount: 0,
         uncheckedSurfaceReferenceCount: 0,
@@ -73,9 +77,13 @@ describe("action surface coverage", () => {
       assert.deepStrictEqual(summary, {
         checkedJourneyRequirementCount: 0,
         checkedRequiredApiOperationCount: 0,
+        checkedRequiredCliCommandCount: 0,
+        checkedRequiredJourneyCount: 0,
         checkedSurfaceReferenceCount: 0,
         journeyRequirementCount: 1,
         requiredApiOperationCount: 0,
+        requiredCliCommandCount: 0,
+        requiredJourneyCount: 0,
         surfaceReferenceCount: 2,
         uncheckedJourneyRequirementCount: 1,
         uncheckedSurfaceReferenceCount: 2,
@@ -193,6 +201,63 @@ describe("action surface coverage", () => {
     })
   )
 
+  it.effect("requires selected CLI commands to be declared by the owning package", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["create"], resource: "document" }],
+        surfaces: [{ command: "documents create", type: "cli" }],
+      })
+
+      const summary = yield* checkActionCoverageEffect({
+        actions: [action],
+        catalog: {
+          requiredCliCommandsByOwner: [
+            {
+              commands: ["documents create"],
+              owner: "@repo/documents",
+            },
+          ],
+        },
+      })
+
+      assert.strictEqual(summary.checkedRequiredCliCommandCount, 1)
+      assert.strictEqual(summary.requiredCliCommandCount, 1)
+    })
+  )
+
+  it.effect("requires selected journeys to be declared by the owning package", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        auditExpectations: [{ action: "document.created", outcomes: ["success"] }],
+        id: "documents.create",
+        journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
+        kind: "mutation",
+        owner: "@repo/documents",
+        requiredPermissions: [{ permissions: ["create"], resource: "document" }],
+        surfaces: ["api"],
+      })
+
+      const summary = yield* checkActionCoverageEffect({
+        actions: [action],
+        catalog: {
+          requiredJourneyIdsByOwner: [
+            {
+              journeyIds: ["documents.uploaded-text"],
+              owner: "@repo/documents",
+            },
+          ],
+        },
+      })
+
+      assert.strictEqual(summary.checkedRequiredJourneyCount, 1)
+      assert.strictEqual(summary.requiredJourneyCount, 1)
+    })
+  )
+
   it.effect("does not let internal actions satisfy required public API coverage", () =>
     Effect.gen(function* () {
       const action = defineAction({
@@ -222,6 +287,38 @@ describe("action surface coverage", () => {
       assert.strictEqual(error.reference, "createDocument")
       assert.strictEqual(error.referenceType, "api operation")
       assert.match(error.message, /api operation: createDocument/)
+    })
+  )
+
+  it.effect("does not let internal actions satisfy required CLI coverage", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "documents.create.internal",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: [{ command: "documents create", type: "cli" }],
+        visibility: "internal",
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            requiredCliCommandsByOwner: [
+              {
+                commands: ["documents create"],
+                owner: "@repo/documents",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/documents")
+      assert.strictEqual(error.reference, "documents create")
+      assert.strictEqual(error.referenceType, "cli command")
+      assert.match(error.message, /cli command: documents create/)
     })
   )
 
@@ -255,6 +352,69 @@ describe("action surface coverage", () => {
       assert.strictEqual(error.reference, "createTextDocumentVersion")
       assert.strictEqual(error.referenceType, "api operation")
       assert.match(error.message, /api operation: createTextDocumentVersion/)
+    })
+  )
+
+  it.effect("rejects missing required CLI commands with typed failures", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "documents.create",
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: [{ command: "documents create", type: "cli" }],
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            requiredCliCommandsByOwner: [
+              {
+                commands: ["documents create", "documents parse-text-version"],
+                owner: "@repo/documents",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/documents")
+      assert.strictEqual(error.reference, "documents parse-text-version")
+      assert.strictEqual(error.referenceType, "cli command")
+      assert.match(error.message, /cli command: documents parse-text-version/)
+    })
+  )
+
+  it.effect("rejects missing required journeys with typed failures", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "documents.create",
+        journeyRequirements: [{ journeyId: "documents.uploaded-text", mode: "api-live" }],
+        kind: "query",
+        owner: "@repo/documents",
+        surfaces: ["api"],
+      })
+
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            requiredJourneyIdsByOwner: [
+              {
+                journeyIds: ["documents.uploaded-text", "documents.pdf-import"],
+                owner: "@repo/documents",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/documents")
+      assert.strictEqual(error.reference, "documents.pdf-import")
+      assert.strictEqual(error.referenceType, "journey")
+      assert.match(error.message, /journey: documents.pdf-import/)
     })
   )
 })

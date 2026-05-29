@@ -85,6 +85,16 @@ export type GetDocumentVersionInput = {
   readonly organizationId: string
 }
 
+export type GetDocumentChunkInput = {
+  readonly documentChunkId: string
+  readonly organizationId: string
+}
+
+export type GetDocumentSourceSpanInput = {
+  readonly documentSourceSpanId: string
+  readonly organizationId: string
+}
+
 export type ListDocumentsInput = {
   readonly limit?: number
   readonly organizationId: string
@@ -160,6 +170,19 @@ export type ListDocumentChunksInput = {
   readonly parseRunId?: string
 }
 
+export type ValidateDocumentCitationSourceInput = {
+  readonly documentChunkId?: string | null
+  readonly documentId: string
+  readonly documentSourceSpanId?: string | null
+  readonly organizationId: string
+}
+
+export type ValidateDocumentCitationSourceResult = {
+  readonly chunk: DocumentChunkRecord | null
+  readonly document: DocumentRecord
+  readonly sourceSpan: DocumentSourceSpanRecord | null
+}
+
 export type DocumentsServiceEffect<T> = Effect.Effect<T, DocumentsServiceError>
 
 export type DocumentsService = {
@@ -186,12 +209,21 @@ export type DocumentsService = {
   readonly getDocumentVersionEffect: (
     input: GetDocumentVersionInput
   ) => DocumentsServiceEffect<DocumentVersionRecord>
+  readonly getDocumentChunkEffect: (
+    input: GetDocumentChunkInput
+  ) => DocumentsServiceEffect<DocumentChunkRecord>
+  readonly getDocumentSourceSpanEffect: (
+    input: GetDocumentSourceSpanInput
+  ) => DocumentsServiceEffect<DocumentSourceSpanRecord>
   readonly listDocumentChunksEffect: (
     input: ListDocumentChunksInput
   ) => DocumentsServiceEffect<DocumentChunkRecord[]>
   readonly listDocumentsEffect: (
     input: ListDocumentsInput
   ) => DocumentsServiceEffect<DocumentRecord[]>
+  readonly validateDocumentCitationSourceEffect: (
+    input: ValidateDocumentCitationSourceInput
+  ) => DocumentsServiceEffect<ValidateDocumentCitationSourceResult>
   readonly parseUploadedTextDocumentVersionEffect: (
     input: ParseUploadedTextDocumentVersionInput
   ) => DocumentsServiceEffect<CompleteParseRunResult>

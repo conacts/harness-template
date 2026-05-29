@@ -20,6 +20,8 @@
   "dependencies": {
     "@repo/api-client": "workspace:*",
     "@repo/auth": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/examples": "workspace:*",
     "@repo/harness": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "commander": "^14.0.2",

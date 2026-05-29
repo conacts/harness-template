@@ -63,6 +63,14 @@ const workspaceNotFoundResponse = jsonResponse(
   "The workspace does not exist for the current organization.",
   errorResponseSchema
 )
+const workspaceConflictResponse = jsonResponse(
+  "The workspace operation conflicts with the current resource state.",
+  errorResponseSchema
+)
+const workspaceUnexpectedFailureResponse = jsonResponse(
+  "The workspace operation failed unexpectedly.",
+  errorResponseSchema
+)
 
 function forbiddenResponse(description: string) {
   return jsonResponse(description, errorResponseSchema)
@@ -79,6 +87,7 @@ const listWorkspacesRoute = createRoute({
     200: jsonResponse("Workspaces for the current organization.", workspaceListResponseSchema),
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot access the requested organization."),
+    500: workspaceUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
   summary: "List workspaces for an organization.",
@@ -104,6 +113,8 @@ const createWorkspaceRoute = createRoute({
     400: invalidBodyResponse,
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot create workspaces for the organization."),
+    409: workspaceConflictResponse,
+    500: workspaceUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
   summary: "Create a workspace for an organization.",
@@ -122,6 +133,7 @@ const getWorkspaceRoute = createRoute({
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot access the requested organization."),
     404: workspaceNotFoundResponse,
+    500: workspaceUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
   summary: "Get a workspace by id.",
@@ -149,6 +161,8 @@ const updateWorkspaceRoute = createRoute({
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot update workspaces for the organization."),
     404: workspaceNotFoundResponse,
+    409: workspaceConflictResponse,
+    500: workspaceUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
   summary: "Update a workspace.",
@@ -167,6 +181,7 @@ const deleteWorkspaceRoute = createRoute({
     401: missingApiKeyResponse,
     403: forbiddenResponse("The API key cannot delete workspaces for the organization."),
     404: workspaceNotFoundResponse,
+    500: workspaceUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
   summary: "Delete a workspace.",

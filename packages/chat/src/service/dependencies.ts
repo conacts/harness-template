@@ -12,6 +12,10 @@ import {
 import { ChatRepositoryError } from "../errors.js"
 import { createDefaultChatRepositoryEffect, type ChatRepository } from "../repository/index.js"
 import {
+  createOwnerPackageChatLinkedResourceValidator,
+  type ChatLinkedResourceValidator,
+} from "./resource-validation.js"
+import {
   createChatLifecycleTransactionRunner,
   type RunChatLifecycleTransactionEffect,
 } from "./transactions/index.js"
@@ -25,6 +29,7 @@ export type ChatServiceDependencies = {
   readonly createMessageId: () => string
   readonly createParticipantId: () => string
   readonly createStreamId: () => string
+  readonly linkedResources: ChatLinkedResourceValidator
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<ChatRepository, ChatRepositoryError>
@@ -59,6 +64,7 @@ export function createChatServiceDependencies(
     createMessageId: options.createMessageId ?? createChatMessageId,
     createParticipantId: options.createParticipantId ?? createChatParticipantId,
     createStreamId: options.createStreamId ?? createChatStreamId,
+    linkedResources: options.linkedResources ?? createOwnerPackageChatLinkedResourceValidator(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",
     resolveRepositoryEffect,

@@ -34,6 +34,8 @@ Package status: `incubating`.
 - Keep any DB materialization helpers under scenario-local `testing/` folders.
   They exist only to prove example graphs can be created through real package
   services, not as reusable seed commands.
+- Require a validated local/development materializer target before any
+  scenario-local testing helper writes durable state.
 
 ## Do Not
 
@@ -48,3 +50,5 @@ Package status: `incubating`.
 - Do not bypass audited lifecycle services for product-visible state unless the
   README documents why the example setup is intentionally direct.
 - Do not silently target production resources.
+- Do not let a write-capable materializer accept only a raw DB client as its
+  safety boundary.

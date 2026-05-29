@@ -2,6 +2,11 @@
 
 -
 
+## Linked Work
+
+- Linear:
+- GitHub closeout: `Closes conacts/harness-template#<issue>` when this PR implements a Linear issue migrated from GitHub
+
 ## Verification
 
 - [ ] `pnpm ci:pr`

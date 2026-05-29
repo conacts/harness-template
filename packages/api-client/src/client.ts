@@ -6,6 +6,7 @@ import type {
   OperationRequestBody,
   OperationResponse,
 } from "./index.js"
+import type { operations } from "./openapi.generated.js"
 import {
   requestApiClientJsonEffect,
   type ApiClientFetchLike,
@@ -54,9 +55,39 @@ export type ApiClientOperationError = {
 export type ApiOperationEffect<T> = Effect.Effect<ApiClientOperationResult<T>>
 
 export type ApiOperationsClient = {
+  readonly agents: AgentsApiOperations
+  readonly chats: ChatsApiOperations
+  readonly connectors: ConnectorsApiOperations
   readonly documents: DocumentsApiOperations
+  readonly evidence: EvidenceApiOperations
+  readonly exports: ExportsApiOperations
   readonly workspaces: WorkspacesApiOperations
 }
+
+type OperationStatus<OperationId extends keyof operations> =
+  keyof operations[OperationId]["responses"]
+
+type OperationPromise<
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = Promise<ApiClientOperationResult<OperationResponse<OperationId, Status>>>
+
+type OperationEffect<
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = ApiOperationEffect<OperationResponse<OperationId, Status>>
+
+type OperationCall<
+  Input,
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = (input: Input) => OperationPromise<OperationId, Status>
+
+type OperationEffectCall<
+  Input,
+  OperationId extends keyof operations,
+  Status extends OperationStatus<OperationId>,
+> = (input: Input) => OperationEffect<OperationId, Status>
 
 export type WorkspacesApiOperations = {
   readonly create: (
@@ -160,6 +191,435 @@ export type DocumentsApiOperations = {
   ) => ApiOperationEffect<OperationResponse<"reserveTextDocumentUpload", 201>>
 }
 
+export type EvidenceApiOperations = {
+  readonly attachCitation: OperationCall<
+    OperationPathParams<"attachEvidenceCitation"> & OperationRequestBody<"attachEvidenceCitation">,
+    "attachEvidenceCitation",
+    201
+  >
+  readonly attachCitationEffect: OperationEffectCall<
+    OperationPathParams<"attachEvidenceCitation"> & OperationRequestBody<"attachEvidenceCitation">,
+    "attachEvidenceCitation",
+    201
+  >
+  readonly createClaim: OperationCall<
+    OperationRequestBody<"createEvidenceClaim">,
+    "createEvidenceClaim",
+    201
+  >
+  readonly createClaimEffect: OperationEffectCall<
+    OperationRequestBody<"createEvidenceClaim">,
+    "createEvidenceClaim",
+    201
+  >
+  readonly getClaim: OperationCall<
+    OperationPathParams<"getEvidenceClaim"> & OperationQuery<"getEvidenceClaim">,
+    "getEvidenceClaim",
+    200
+  >
+  readonly getClaimBundle: OperationCall<
+    OperationPathParams<"getEvidenceClaimBundle"> & OperationQuery<"getEvidenceClaimBundle">,
+    "getEvidenceClaimBundle",
+    200
+  >
+  readonly getClaimBundleEffect: OperationEffectCall<
+    OperationPathParams<"getEvidenceClaimBundle"> & OperationQuery<"getEvidenceClaimBundle">,
+    "getEvidenceClaimBundle",
+    200
+  >
+  readonly getClaimEffect: OperationEffectCall<
+    OperationPathParams<"getEvidenceClaim"> & OperationQuery<"getEvidenceClaim">,
+    "getEvidenceClaim",
+    200
+  >
+  readonly listCitations: OperationCall<
+    OperationPathParams<"listEvidenceCitations"> & OperationQuery<"listEvidenceCitations">,
+    "listEvidenceCitations",
+    200
+  >
+  readonly listCitationsEffect: OperationEffectCall<
+    OperationPathParams<"listEvidenceCitations"> & OperationQuery<"listEvidenceCitations">,
+    "listEvidenceCitations",
+    200
+  >
+  readonly listClaims: OperationCall<
+    OperationQuery<"listEvidenceClaims">,
+    "listEvidenceClaims",
+    200
+  >
+  readonly listClaimsEffect: OperationEffectCall<
+    OperationQuery<"listEvidenceClaims">,
+    "listEvidenceClaims",
+    200
+  >
+  readonly updateSupportStatus: OperationCall<
+    OperationPathParams<"updateEvidenceSupportStatus"> &
+      OperationRequestBody<"updateEvidenceSupportStatus">,
+    "updateEvidenceSupportStatus",
+    200
+  >
+  readonly updateSupportStatusEffect: OperationEffectCall<
+    OperationPathParams<"updateEvidenceSupportStatus"> &
+      OperationRequestBody<"updateEvidenceSupportStatus">,
+    "updateEvidenceSupportStatus",
+    200
+  >
+}
+
+export type AgentsApiOperations = {
+  readonly createProfile: OperationCall<
+    OperationRequestBody<"createAgentProfile">,
+    "createAgentProfile",
+    201
+  >
+  readonly createProfileEffect: OperationEffectCall<
+    OperationRequestBody<"createAgentProfile">,
+    "createAgentProfile",
+    201
+  >
+  readonly startRun: OperationCall<OperationRequestBody<"startAgentRun">, "startAgentRun", 201>
+  readonly startRunEffect: OperationEffectCall<
+    OperationRequestBody<"startAgentRun">,
+    "startAgentRun",
+    201
+  >
+  readonly listRuns: OperationCall<OperationQuery<"listAgentRuns">, "listAgentRuns", 200>
+  readonly listRunsEffect: OperationEffectCall<
+    OperationQuery<"listAgentRuns">,
+    "listAgentRuns",
+    200
+  >
+  readonly getRun: OperationCall<OperationPathParams<"getAgentRun">, "getAgentRun", 200>
+  readonly getRunEffect: OperationEffectCall<OperationPathParams<"getAgentRun">, "getAgentRun", 200>
+  readonly completeRun: OperationCall<
+    OperationPathParams<"completeAgentRun">,
+    "completeAgentRun",
+    200
+  >
+  readonly completeRunEffect: OperationEffectCall<
+    OperationPathParams<"completeAgentRun">,
+    "completeAgentRun",
+    200
+  >
+  readonly failRun: OperationCall<
+    OperationPathParams<"failAgentRun"> & OperationRequestBody<"failAgentRun">,
+    "failAgentRun",
+    200
+  >
+  readonly failRunEffect: OperationEffectCall<
+    OperationPathParams<"failAgentRun"> & OperationRequestBody<"failAgentRun">,
+    "failAgentRun",
+    200
+  >
+  readonly cancelRun: OperationCall<
+    OperationPathParams<"cancelAgentRun"> & OperationRequestBody<"cancelAgentRun">,
+    "cancelAgentRun",
+    200
+  >
+  readonly cancelRunEffect: OperationEffectCall<
+    OperationPathParams<"cancelAgentRun"> & OperationRequestBody<"cancelAgentRun">,
+    "cancelAgentRun",
+    200
+  >
+  readonly recordStep: OperationCall<
+    OperationPathParams<"recordAgentStep"> & OperationRequestBody<"recordAgentStep">,
+    "recordAgentStep",
+    201
+  >
+  readonly recordStepEffect: OperationEffectCall<
+    OperationPathParams<"recordAgentStep"> & OperationRequestBody<"recordAgentStep">,
+    "recordAgentStep",
+    201
+  >
+  readonly recordToolInvocation: OperationCall<
+    OperationPathParams<"recordAgentToolInvocation"> &
+      OperationRequestBody<"recordAgentToolInvocation">,
+    "recordAgentToolInvocation",
+    201
+  >
+  readonly recordToolInvocationEffect: OperationEffectCall<
+    OperationPathParams<"recordAgentToolInvocation"> &
+      OperationRequestBody<"recordAgentToolInvocation">,
+    "recordAgentToolInvocation",
+    201
+  >
+  readonly requestApproval: OperationCall<
+    OperationPathParams<"requestAgentApproval"> & OperationRequestBody<"requestAgentApproval">,
+    "requestAgentApproval",
+    201
+  >
+  readonly requestApprovalEffect: OperationEffectCall<
+    OperationPathParams<"requestAgentApproval"> & OperationRequestBody<"requestAgentApproval">,
+    "requestAgentApproval",
+    201
+  >
+  readonly requestToolApproval: OperationCall<
+    OperationPathParams<"requestAgentToolApproval"> &
+      OperationRequestBody<"requestAgentToolApproval">,
+    "requestAgentToolApproval",
+    201
+  >
+  readonly requestToolApprovalEffect: OperationEffectCall<
+    OperationPathParams<"requestAgentToolApproval"> &
+      OperationRequestBody<"requestAgentToolApproval">,
+    "requestAgentToolApproval",
+    201
+  >
+  readonly resolveApproval: OperationCall<
+    OperationPathParams<"resolveAgentApproval"> & OperationRequestBody<"resolveAgentApproval">,
+    "resolveAgentApproval",
+    200
+  >
+  readonly resolveApprovalEffect: OperationEffectCall<
+    OperationPathParams<"resolveAgentApproval"> & OperationRequestBody<"resolveAgentApproval">,
+    "resolveAgentApproval",
+    200
+  >
+  readonly recordArtifact: OperationCall<
+    OperationPathParams<"recordAgentArtifact"> & OperationRequestBody<"recordAgentArtifact">,
+    "recordAgentArtifact",
+    201
+  >
+  readonly recordArtifactEffect: OperationEffectCall<
+    OperationPathParams<"recordAgentArtifact"> & OperationRequestBody<"recordAgentArtifact">,
+    "recordAgentArtifact",
+    201
+  >
+}
+
+export type ChatsApiOperations = {
+  readonly create: OperationCall<OperationRequestBody<"createChat">, "createChat", 201>
+  readonly createEffect: OperationEffectCall<OperationRequestBody<"createChat">, "createChat", 201>
+  readonly list: OperationCall<OperationQuery<"listChats">, "listChats", 200>
+  readonly listEffect: OperationEffectCall<OperationQuery<"listChats">, "listChats", 200>
+  readonly get: OperationCall<OperationPathParams<"getChat">, "getChat", 200>
+  readonly getEffect: OperationEffectCall<OperationPathParams<"getChat">, "getChat", 200>
+  readonly archive: OperationCall<OperationPathParams<"archiveChat">, "archiveChat", 200>
+  readonly archiveEffect: OperationEffectCall<
+    OperationPathParams<"archiveChat">,
+    "archiveChat",
+    200
+  >
+  readonly addParticipant: OperationCall<
+    OperationPathParams<"addChatParticipant"> & OperationRequestBody<"addChatParticipant">,
+    "addChatParticipant",
+    201
+  >
+  readonly addParticipantEffect: OperationEffectCall<
+    OperationPathParams<"addChatParticipant"> & OperationRequestBody<"addChatParticipant">,
+    "addChatParticipant",
+    201
+  >
+  readonly postMessage: OperationCall<
+    OperationPathParams<"postChatMessage"> & OperationRequestBody<"postChatMessage">,
+    "postChatMessage",
+    201
+  >
+  readonly postMessageEffect: OperationEffectCall<
+    OperationPathParams<"postChatMessage"> & OperationRequestBody<"postChatMessage">,
+    "postChatMessage",
+    201
+  >
+  readonly listMessages: OperationCall<
+    OperationPathParams<"listChatMessages">,
+    "listChatMessages",
+    200
+  >
+  readonly listMessagesEffect: OperationEffectCall<
+    OperationPathParams<"listChatMessages">,
+    "listChatMessages",
+    200
+  >
+  readonly attachResource: OperationCall<
+    OperationPathParams<"attachChatResource"> & OperationRequestBody<"attachChatResource">,
+    "attachChatResource",
+    201
+  >
+  readonly attachResourceEffect: OperationEffectCall<
+    OperationPathParams<"attachChatResource"> & OperationRequestBody<"attachChatResource">,
+    "attachChatResource",
+    201
+  >
+  readonly recordCitation: OperationCall<
+    OperationPathParams<"recordChatCitation"> & OperationRequestBody<"recordChatCitation">,
+    "recordChatCitation",
+    201
+  >
+  readonly recordCitationEffect: OperationEffectCall<
+    OperationPathParams<"recordChatCitation"> & OperationRequestBody<"recordChatCitation">,
+    "recordChatCitation",
+    201
+  >
+  readonly startStream: OperationCall<
+    OperationPathParams<"startChatStream"> & OperationRequestBody<"startChatStream">,
+    "startChatStream",
+    201
+  >
+  readonly startStreamEffect: OperationEffectCall<
+    OperationPathParams<"startChatStream"> & OperationRequestBody<"startChatStream">,
+    "startChatStream",
+    201
+  >
+  readonly completeStream: OperationCall<
+    OperationPathParams<"completeChatStream"> & OperationRequestBody<"completeChatStream">,
+    "completeChatStream",
+    200
+  >
+  readonly completeStreamEffect: OperationEffectCall<
+    OperationPathParams<"completeChatStream"> & OperationRequestBody<"completeChatStream">,
+    "completeChatStream",
+    200
+  >
+  readonly failStream: OperationCall<
+    OperationPathParams<"failChatStream"> & OperationRequestBody<"failChatStream">,
+    "failChatStream",
+    200
+  >
+  readonly failStreamEffect: OperationEffectCall<
+    OperationPathParams<"failChatStream"> & OperationRequestBody<"failChatStream">,
+    "failChatStream",
+    200
+  >
+  readonly cancelStream: OperationCall<
+    OperationPathParams<"cancelChatStream">,
+    "cancelChatStream",
+    200
+  >
+  readonly cancelStreamEffect: OperationEffectCall<
+    OperationPathParams<"cancelChatStream">,
+    "cancelChatStream",
+    200
+  >
+}
+
+export type ConnectorsApiOperations = {
+  readonly createConnection: OperationCall<
+    OperationRequestBody<"createConnectorConnection">,
+    "createConnectorConnection",
+    201
+  >
+  readonly createConnectionEffect: OperationEffectCall<
+    OperationRequestBody<"createConnectorConnection">,
+    "createConnectorConnection",
+    201
+  >
+  readonly listConnections: OperationCall<
+    OperationQuery<"listConnectorConnections">,
+    "listConnectorConnections",
+    200
+  >
+  readonly listConnectionsEffect: OperationEffectCall<
+    OperationQuery<"listConnectorConnections">,
+    "listConnectorConnections",
+    200
+  >
+  readonly getConnection: OperationCall<
+    OperationPathParams<"getConnectorConnection"> & OperationQuery<"getConnectorConnection">,
+    "getConnectorConnection",
+    200
+  >
+  readonly getConnectionEffect: OperationEffectCall<
+    OperationPathParams<"getConnectorConnection"> & OperationQuery<"getConnectorConnection">,
+    "getConnectorConnection",
+    200
+  >
+  readonly checkConnectionHealth: OperationCall<
+    OperationPathParams<"checkConnectorConnectionHealth"> &
+      OperationRequestBody<"checkConnectorConnectionHealth">,
+    "checkConnectorConnectionHealth",
+    200
+  >
+  readonly checkConnectionHealthEffect: OperationEffectCall<
+    OperationPathParams<"checkConnectorConnectionHealth"> &
+      OperationRequestBody<"checkConnectorConnectionHealth">,
+    "checkConnectorConnectionHealth",
+    200
+  >
+  readonly startSync: OperationCall<
+    OperationPathParams<"startConnectorSync"> & OperationRequestBody<"startConnectorSync">,
+    "startConnectorSync",
+    201
+  >
+  readonly startSyncEffect: OperationEffectCall<
+    OperationPathParams<"startConnectorSync"> & OperationRequestBody<"startConnectorSync">,
+    "startConnectorSync",
+    201
+  >
+  readonly listExternalResources: OperationCall<
+    OperationQuery<"listConnectorExternalResources">,
+    "listConnectorExternalResources",
+    200
+  >
+  readonly listExternalResourcesEffect: OperationEffectCall<
+    OperationQuery<"listConnectorExternalResources">,
+    "listConnectorExternalResources",
+    200
+  >
+  readonly fetchArtifact: OperationCall<
+    OperationPathParams<"fetchConnectorArtifact"> & OperationRequestBody<"fetchConnectorArtifact">,
+    "fetchConnectorArtifact",
+    201
+  >
+  readonly fetchArtifactEffect: OperationEffectCall<
+    OperationPathParams<"fetchConnectorArtifact"> & OperationRequestBody<"fetchConnectorArtifact">,
+    "fetchConnectorArtifact",
+    201
+  >
+  readonly materializeArtifact: OperationCall<
+    OperationPathParams<"materializeConnectorArtifact"> &
+      OperationRequestBody<"materializeConnectorArtifact">,
+    "materializeConnectorArtifact",
+    201
+  >
+  readonly materializeArtifactEffect: OperationEffectCall<
+    OperationPathParams<"materializeConnectorArtifact"> &
+      OperationRequestBody<"materializeConnectorArtifact">,
+    "materializeConnectorArtifact",
+    201
+  >
+}
+
+export type ExportsApiOperations = {
+  readonly create: OperationCall<OperationRequestBody<"createExport">, "createExport", 201>
+  readonly createEffect: OperationEffectCall<
+    OperationRequestBody<"createExport">,
+    "createExport",
+    201
+  >
+  readonly list: OperationCall<OperationQuery<"listExports">, "listExports", 200>
+  readonly listEffect: OperationEffectCall<OperationQuery<"listExports">, "listExports", 200>
+  readonly get: OperationCall<
+    OperationPathParams<"getExport"> & OperationQuery<"getExport">,
+    "getExport",
+    200
+  >
+  readonly getEffect: OperationEffectCall<
+    OperationPathParams<"getExport"> & OperationQuery<"getExport">,
+    "getExport",
+    200
+  >
+  readonly complete: OperationCall<
+    OperationPathParams<"completeExport"> & OperationRequestBody<"completeExport">,
+    "completeExport",
+    200
+  >
+  readonly completeEffect: OperationEffectCall<
+    OperationPathParams<"completeExport"> & OperationRequestBody<"completeExport">,
+    "completeExport",
+    200
+  >
+  readonly fail: OperationCall<
+    OperationPathParams<"failExport"> & OperationRequestBody<"failExport">,
+    "failExport",
+    200
+  >
+  readonly failEffect: OperationEffectCall<
+    OperationPathParams<"failExport"> & OperationRequestBody<"failExport">,
+    "failExport",
+    200
+  >
+}
+
 type ApiOperationRequest = {
   readonly body?: unknown
   readonly method: ApiClientRequestMethod
@@ -261,7 +721,268 @@ export function createApiOperationsClient(options: ApiClientOptions): ApiOperati
       query: withoutKeys(input, ["documentVersionId"]),
     })
 
+  const createEvidenceClaimEffect: EvidenceApiOperations["createClaimEffect"] = (body) =>
+    requestEffect({
+      body,
+      method: "POST",
+      path: "/evidence/claims",
+    })
+  const listEvidenceClaimsEffect: EvidenceApiOperations["listClaimsEffect"] = (query) =>
+    requestEffect({
+      method: "GET",
+      path: "/evidence/claims",
+      query,
+    })
+  const getEvidenceClaimEffect: EvidenceApiOperations["getClaimEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: evidenceClaimPath(input.evidenceClaimId),
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const getEvidenceClaimBundleEffect: EvidenceApiOperations["getClaimBundleEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/bundle`,
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const attachEvidenceCitationEffect: EvidenceApiOperations["attachCitationEffect"] = (input) =>
+    requestEffect({
+      body: withoutKeys(input, ["evidenceClaimId"]),
+      method: "POST",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/citations`,
+    })
+  const listEvidenceCitationsEffect: EvidenceApiOperations["listCitationsEffect"] = (input) =>
+    requestEffect({
+      method: "GET",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/citations`,
+      query: withoutKeys(input, ["evidenceClaimId"]),
+    })
+  const updateEvidenceSupportStatusEffect: EvidenceApiOperations["updateSupportStatusEffect"] = (
+    input
+  ) =>
+    requestEffect({
+      body: withoutKeys(input, ["evidenceClaimId"]),
+      method: "PATCH",
+      path: `${evidenceClaimPath(input.evidenceClaimId)}/support-status`,
+    })
+  const agentRunActionEffect = <T>(
+    input: {
+      readonly agentRunId: string
+    } & Record<string, unknown>,
+    action: "cancel" | "complete" | "fail"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: action === "complete" ? undefined : withoutKeys(input, ["agentRunId"]),
+      method: "POST",
+      path: `${agentRunPath(input.agentRunId)}/${action}`,
+    })
+  const agentRunNestedEffect = <T>(
+    input: {
+      readonly agentRunId: string
+    } & Record<string, unknown>,
+    segment: "approvals" | "artifacts" | "steps" | "tool-approvals" | "tool-invocations"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: withoutKeys(input, ["agentRunId"]),
+      method: "POST",
+      path: `${agentRunPath(input.agentRunId)}/${segment}`,
+    })
+  const chatActionEffect = <T>(
+    input: {
+      readonly chatId: string
+    },
+    action: "archive"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      method: "POST",
+      path: `${chatPath(input.chatId)}/${action}`,
+    })
+  const chatNestedEffect = <T>(
+    input: {
+      readonly chatId: string
+    } & Record<string, unknown>,
+    segment: "attachments" | "citations" | "messages" | "participants" | "streams"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: withoutKeys(input, ["chatId"]),
+      method: "POST",
+      path: `${chatPath(input.chatId)}/${segment}`,
+    })
+  const chatStreamActionEffect = <T>(
+    input: {
+      readonly chatId: string
+      readonly streamId: string
+    } & Record<string, unknown>,
+    action: "cancel" | "complete" | "fail"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: action === "cancel" ? undefined : withoutKeys(input, ["chatId", "streamId"]),
+      method: "POST",
+      path: `${chatPath(input.chatId)}/streams/${encodeURIComponent(input.streamId)}/${action}`,
+    })
+  const connectorConnectionActionEffect = <T, TInput extends Record<string, unknown>>(
+    input: TInput & {
+      readonly connectionId: string
+    },
+    segment: "health-check" | "sync",
+    keys: readonly (keyof TInput | "connectionId")[]
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: withoutKeys(input, keys),
+      method: "POST",
+      path: `${connectorConnectionPath(input.connectionId)}/${segment}`,
+    })
+  const connectorResourceActionEffect = <T, TInput extends Record<string, unknown>>(
+    input: TInput & {
+      readonly externalResourceId: string
+    },
+    segment: "artifact" | "materialize",
+    keys: readonly (keyof TInput | "externalResourceId")[]
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: withoutKeys(input, keys),
+      method: "POST",
+      path: `${connectorResourcePath(input.externalResourceId)}/${segment}`,
+    })
+  const exportActionEffect = <T>(
+    input: {
+      readonly exportId: string
+    } & Record<string, unknown>,
+    action: "complete" | "fail"
+  ): ApiOperationEffect<T> =>
+    requestEffect<T>({
+      body: withoutKeys(input, ["exportId"]),
+      method: "POST",
+      path: `${exportPath(input.exportId)}/${action}`,
+    })
+
   return {
+    agents: {
+      cancelRun: (input) => Effect.runPromise(agentRunActionEffect(input, "cancel")),
+      cancelRunEffect: (input) => agentRunActionEffect(input, "cancel"),
+      completeRun: (params) => Effect.runPromise(agentRunActionEffect(params, "complete")),
+      completeRunEffect: (params) => agentRunActionEffect(params, "complete"),
+      createProfile: (body) =>
+        Effect.runPromise(requestEffect({ body, method: "POST", path: "/agents/profiles" })),
+      createProfileEffect: (body) =>
+        requestEffect({ body, method: "POST", path: "/agents/profiles" }),
+      failRun: (input) => Effect.runPromise(agentRunActionEffect(input, "fail")),
+      failRunEffect: (input) => agentRunActionEffect(input, "fail"),
+      getRun: (params) =>
+        Effect.runPromise(requestEffect({ method: "GET", path: agentRunPath(params.agentRunId) })),
+      getRunEffect: (params) =>
+        requestEffect({ method: "GET", path: agentRunPath(params.agentRunId) }),
+      listRuns: (query) =>
+        Effect.runPromise(requestEffect({ method: "GET", path: "/agents/runs", query })),
+      listRunsEffect: (query) => requestEffect({ method: "GET", path: "/agents/runs", query }),
+      recordArtifact: (input) => Effect.runPromise(agentRunNestedEffect(input, "artifacts")),
+      recordArtifactEffect: (input) => agentRunNestedEffect(input, "artifacts"),
+      recordStep: (input) => Effect.runPromise(agentRunNestedEffect(input, "steps")),
+      recordStepEffect: (input) => agentRunNestedEffect(input, "steps"),
+      recordToolInvocation: (input) =>
+        Effect.runPromise(agentRunNestedEffect(input, "tool-invocations")),
+      recordToolInvocationEffect: (input) => agentRunNestedEffect(input, "tool-invocations"),
+      requestApproval: (input) => Effect.runPromise(agentRunNestedEffect(input, "approvals")),
+      requestApprovalEffect: (input) => agentRunNestedEffect(input, "approvals"),
+      requestToolApproval: (input) =>
+        Effect.runPromise(agentRunNestedEffect(input, "tool-approvals")),
+      requestToolApprovalEffect: (input) => agentRunNestedEffect(input, "tool-approvals"),
+      resolveApproval: (input) =>
+        Effect.runPromise(
+          requestEffect({
+            body: withoutKeys(input, ["approvalRequestId"]),
+            method: "POST",
+            path: `/agents/approvals/${encodeURIComponent(input.approvalRequestId)}/resolve`,
+          })
+        ),
+      resolveApprovalEffect: (input) =>
+        requestEffect({
+          body: withoutKeys(input, ["approvalRequestId"]),
+          method: "POST",
+          path: `/agents/approvals/${encodeURIComponent(input.approvalRequestId)}/resolve`,
+        }),
+      startRun: (body) =>
+        Effect.runPromise(requestEffect({ body, method: "POST", path: "/agents/runs" })),
+      startRunEffect: (body) => requestEffect({ body, method: "POST", path: "/agents/runs" }),
+    },
+    chats: {
+      addParticipant: (input) => Effect.runPromise(chatNestedEffect(input, "participants")),
+      addParticipantEffect: (input) => chatNestedEffect(input, "participants"),
+      archive: (params) => Effect.runPromise(chatActionEffect(params, "archive")),
+      archiveEffect: (params) => chatActionEffect(params, "archive"),
+      attachResource: (input) => Effect.runPromise(chatNestedEffect(input, "attachments")),
+      attachResourceEffect: (input) => chatNestedEffect(input, "attachments"),
+      cancelStream: (params) => Effect.runPromise(chatStreamActionEffect(params, "cancel")),
+      cancelStreamEffect: (params) => chatStreamActionEffect(params, "cancel"),
+      completeStream: (input) => Effect.runPromise(chatStreamActionEffect(input, "complete")),
+      completeStreamEffect: (input) => chatStreamActionEffect(input, "complete"),
+      create: (body) => Effect.runPromise(requestEffect({ body, method: "POST", path: "/chats" })),
+      createEffect: (body) => requestEffect({ body, method: "POST", path: "/chats" }),
+      failStream: (input) => Effect.runPromise(chatStreamActionEffect(input, "fail")),
+      failStreamEffect: (input) => chatStreamActionEffect(input, "fail"),
+      get: (params) =>
+        Effect.runPromise(requestEffect({ method: "GET", path: chatPath(params.chatId) })),
+      getEffect: (params) => requestEffect({ method: "GET", path: chatPath(params.chatId) }),
+      list: (query) => Effect.runPromise(requestEffect({ method: "GET", path: "/chats", query })),
+      listEffect: (query) => requestEffect({ method: "GET", path: "/chats", query }),
+      listMessages: (params) =>
+        Effect.runPromise(
+          requestEffect({ method: "GET", path: `${chatPath(params.chatId)}/messages` })
+        ),
+      listMessagesEffect: (params) =>
+        requestEffect({ method: "GET", path: `${chatPath(params.chatId)}/messages` }),
+      postMessage: (input) => Effect.runPromise(chatNestedEffect(input, "messages")),
+      postMessageEffect: (input) => chatNestedEffect(input, "messages"),
+      recordCitation: (input) => Effect.runPromise(chatNestedEffect(input, "citations")),
+      recordCitationEffect: (input) => chatNestedEffect(input, "citations"),
+      startStream: (input) => Effect.runPromise(chatNestedEffect(input, "streams")),
+      startStreamEffect: (input) => chatNestedEffect(input, "streams"),
+    },
+    connectors: {
+      checkConnectionHealth: (input) =>
+        Effect.runPromise(connectorConnectionActionEffect(input, "health-check", ["connectionId"])),
+      checkConnectionHealthEffect: (input) =>
+        connectorConnectionActionEffect(input, "health-check", ["connectionId"]),
+      createConnection: (body) =>
+        Effect.runPromise(requestEffect({ body, method: "POST", path: "/connectors/connections" })),
+      createConnectionEffect: (body) =>
+        requestEffect({ body, method: "POST", path: "/connectors/connections" }),
+      fetchArtifact: (input) =>
+        Effect.runPromise(connectorResourceActionEffect(input, "artifact", ["externalResourceId"])),
+      fetchArtifactEffect: (input) =>
+        connectorResourceActionEffect(input, "artifact", ["externalResourceId"]),
+      getConnection: (input) =>
+        Effect.runPromise(
+          requestEffect({
+            method: "GET",
+            path: connectorConnectionPath(input.connectionId),
+            query: withoutKeys(input, ["connectionId"]),
+          })
+        ),
+      getConnectionEffect: (input) =>
+        requestEffect({
+          method: "GET",
+          path: connectorConnectionPath(input.connectionId),
+          query: withoutKeys(input, ["connectionId"]),
+        }),
+      listConnections: (query) =>
+        Effect.runPromise(requestEffect({ method: "GET", path: "/connectors/connections", query })),
+      listConnectionsEffect: (query) =>
+        requestEffect({ method: "GET", path: "/connectors/connections", query }),
+      listExternalResources: (query) =>
+        Effect.runPromise(requestEffect({ method: "GET", path: "/connectors/resources", query })),
+      listExternalResourcesEffect: (query) =>
+        requestEffect({ method: "GET", path: "/connectors/resources", query }),
+      materializeArtifact: (input) =>
+        Effect.runPromise(
+          connectorResourceActionEffect(input, "materialize", ["externalResourceId"])
+        ),
+      materializeArtifactEffect: (input) =>
+        connectorResourceActionEffect(input, "materialize", ["externalResourceId"]),
+      startSync: (input) =>
+        Effect.runPromise(connectorConnectionActionEffect(input, "sync", ["connectionId"])),
+      startSyncEffect: (input) => connectorConnectionActionEffect(input, "sync", ["connectionId"]),
+    },
     documents: {
       create: (body) => Effect.runPromise(createDocumentEffect(body)),
       createEffect: createDocumentEffect,
@@ -281,6 +1002,47 @@ export function createApiOperationsClient(options: ApiClientOptions): ApiOperati
       parseUploadedTextVersionEffect,
       reserveTextUpload: (input) => Effect.runPromise(reserveTextUploadEffect(input)),
       reserveTextUploadEffect,
+    },
+    evidence: {
+      attachCitation: (input) => Effect.runPromise(attachEvidenceCitationEffect(input)),
+      attachCitationEffect: attachEvidenceCitationEffect,
+      createClaim: (body) => Effect.runPromise(createEvidenceClaimEffect(body)),
+      createClaimEffect: createEvidenceClaimEffect,
+      getClaim: (input) => Effect.runPromise(getEvidenceClaimEffect(input)),
+      getClaimBundle: (input) => Effect.runPromise(getEvidenceClaimBundleEffect(input)),
+      getClaimBundleEffect: getEvidenceClaimBundleEffect,
+      getClaimEffect: getEvidenceClaimEffect,
+      listCitations: (input) => Effect.runPromise(listEvidenceCitationsEffect(input)),
+      listCitationsEffect: listEvidenceCitationsEffect,
+      listClaims: (query) => Effect.runPromise(listEvidenceClaimsEffect(query)),
+      listClaimsEffect: listEvidenceClaimsEffect,
+      updateSupportStatus: (input) => Effect.runPromise(updateEvidenceSupportStatusEffect(input)),
+      updateSupportStatusEffect: updateEvidenceSupportStatusEffect,
+    },
+    exports: {
+      complete: (input) => Effect.runPromise(exportActionEffect(input, "complete")),
+      completeEffect: (input) => exportActionEffect(input, "complete"),
+      create: (body) =>
+        Effect.runPromise(requestEffect({ body, method: "POST", path: "/exports" })),
+      createEffect: (body) => requestEffect({ body, method: "POST", path: "/exports" }),
+      fail: (input) => Effect.runPromise(exportActionEffect(input, "fail")),
+      failEffect: (input) => exportActionEffect(input, "fail"),
+      get: (input) =>
+        Effect.runPromise(
+          requestEffect({
+            method: "GET",
+            path: exportPath(input.exportId),
+            query: withoutKeys(input, ["exportId"]),
+          })
+        ),
+      getEffect: (input) =>
+        requestEffect({
+          method: "GET",
+          path: exportPath(input.exportId),
+          query: withoutKeys(input, ["exportId"]),
+        }),
+      list: (query) => Effect.runPromise(requestEffect({ method: "GET", path: "/exports", query })),
+      listEffect: (query) => requestEffect({ method: "GET", path: "/exports", query }),
     },
     workspaces: {
       create: (body) => Effect.runPromise(createWorkspaceEffect(body)),
@@ -463,4 +1225,28 @@ function uploadedTextVersionParsePath(documentVersionId: string): string {
 
 function documentChunksPath(documentVersionId: string): string {
   return `/documents/versions/${encodeURIComponent(documentVersionId)}/chunks`
+}
+
+function evidenceClaimPath(evidenceClaimId: string): string {
+  return `/evidence/claims/${encodeURIComponent(evidenceClaimId)}`
+}
+
+function agentRunPath(agentRunId: string): string {
+  return `/agents/runs/${encodeURIComponent(agentRunId)}`
+}
+
+function chatPath(chatId: string): string {
+  return `/chats/${encodeURIComponent(chatId)}`
+}
+
+function connectorConnectionPath(connectionId: string): string {
+  return `/connectors/connections/${encodeURIComponent(connectionId)}`
+}
+
+function connectorResourcePath(externalResourceId: string): string {
+  return `/connectors/resources/${encodeURIComponent(externalResourceId)}`
+}
+
+function exportPath(exportId: string): string {
+  return `/exports/${encodeURIComponent(exportId)}`
 }

@@ -1,13 +1,10 @@
 import { defineActionRegistry } from "@repo/actions"
 import {
+  createAuthorizationAccessReaders,
   createAccessReadersLayer,
   createActionRegistryAccessReader,
   requireAuthorizedEffect,
   type AccessActionMetadataReader,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
-  type AccessPermissionGrant,
   AccessReaderError,
   type AccessReaders,
 } from "@repo/access"
@@ -159,73 +156,11 @@ function createEvidenceAccessReaders(
     readonly actionMetadata: AccessActionMetadataReader
   }
 ): AccessReaders {
-  const permissionGrants = normalizePermissionGrants(input.authorization.permissionGrants ?? [])
-  const actor = input.authorization.actor
-
-  return {
-    actions: input.actionMetadata,
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            query.organizationId !== input.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(input.authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `evidence_access_snapshot_${query.agentRunId}`,
-            organizationId: input.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            query.organizationId !== input.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId: input.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            query.organizationId !== input.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `evidence_access_membership_${query.userId}`,
-            organizationId: input.organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
+  return createAuthorizationAccessReaders({
+    actionMetadata: input.actionMetadata,
+    authorization: input.authorization,
+    organizationId: input.organizationId,
+    recordIdPrefix: "evidence_access",
     resources: {
       findResourceEffect: (query) =>
         input.repository
@@ -282,14 +217,5 @@ function createEvidenceAccessReaders(
             )
           ),
     },
-  }
-}
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
+  })
 }

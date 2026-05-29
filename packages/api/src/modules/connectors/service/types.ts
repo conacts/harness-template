@@ -1,5 +1,6 @@
 import type { ApiActorContext } from "@repo/auth"
 import type { ConnectorsService } from "@repo/connectors"
+import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type { ConnectorsApiServiceError } from "../errors.js"
@@ -74,4 +75,5 @@ export type ConnectorsApiService = {
 
 export type CreateConnectorsApiServiceOptions = {
   readonly connectors?: ConnectorsService
+  readonly storage?: StorageService
 }

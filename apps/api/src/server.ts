@@ -1,5 +1,15 @@
-import { createApiApp } from "@repo/api"
+import {
+  createApiApp,
+  createConnectorsApiService,
+  createDocumentsApiService,
+  createExportsApiService,
+} from "@repo/api"
 import { isVercelRuntime } from "@repo/deployment/vercel"
+import {
+  createInMemoryStorageBlobService,
+  createStorageService,
+  type StorageService,
+} from "@repo/storage"
 import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 
 import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
@@ -13,10 +23,23 @@ const agentsService = await createApiAgentsService({
     nodeEnv: env.NODE_ENV,
   }),
 })
+const localStorageService = createLocalStorageService({
+  blobReadWriteToken: env.BLOB_READ_WRITE_TOKEN,
+  isDeploymentRuntime,
+})
 
 const app = createApiApp({
   agentsService,
+  connectorsService: localStorageService
+    ? createConnectorsApiService({ storage: localStorageService })
+    : undefined,
   cronSecret: env.CRON_SECRET,
+  documentsService: localStorageService
+    ? createDocumentsApiService({ storage: localStorageService })
+    : undefined,
+  exportsService: localStorageService
+    ? createExportsApiService({ storage: localStorageService })
+    : undefined,
   workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
   workflows,
 })
@@ -31,4 +54,19 @@ async function createApiWorkflowStarter() {
   const { createWorkflowStarter } = await import("@repo/workflows")
 
   return createWorkflowStarter()
+}
+
+function createLocalStorageService(input: {
+  readonly blobReadWriteToken?: string
+  readonly isDeploymentRuntime: boolean
+}): StorageService | undefined {
+  if (input.isDeploymentRuntime || input.blobReadWriteToken) {
+    return undefined
+  }
+
+  const blobService = createInMemoryStorageBlobService()
+
+  return createStorageService({
+    getBlobService: () => blobService,
+  })
 }

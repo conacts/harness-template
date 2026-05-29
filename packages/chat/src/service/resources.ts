@@ -48,6 +48,27 @@ export function createResourceOperations(
         chatMessageId: input.chatMessageId,
         organizationId: normalizedContext.organizationId,
       })
+      const resourceId = yield* normalizeRequiredTextEffect("resourceId", input.resourceId)
+      const resourceType = yield* normalizeRequiredTextEffect("resourceType", input.resourceType)
+      const storageObjectId = yield* normalizeOptionalTextEffect(
+        "storageObjectId",
+        input.storageObjectId
+      )
+      const workspaceId = yield* resolveWorkspaceIdEffect(
+        normalizedContext,
+        input.workspaceId,
+        message
+      )
+
+      yield* dependencies.linkedResources.validateAttachmentEffect({
+        authorization: normalizedContext.authorization,
+        organizationId: message.organizationId,
+        resourceId,
+        resourceType,
+        storageObjectId,
+        workspaceId,
+      })
+
       const attachment = yield* repository.attachChatMessageResourceEffect({
         chatId: message.chatId,
         chatMessageId: message.id,
@@ -56,13 +77,10 @@ export function createResourceOperations(
         label: yield* normalizeOptionalTextEffect("label", input.label),
         metadata: yield* normalizeMetadataEffect(input.metadata),
         organizationId: message.organizationId,
-        resourceId: yield* normalizeRequiredTextEffect("resourceId", input.resourceId),
-        resourceType: yield* normalizeRequiredTextEffect("resourceType", input.resourceType),
-        storageObjectId: yield* normalizeOptionalTextEffect(
-          "storageObjectId",
-          input.storageObjectId
-        ),
-        workspaceId: yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, message),
+        resourceId,
+        resourceType,
+        storageObjectId,
+        workspaceId,
       })
 
       return attachment
@@ -125,6 +143,17 @@ export function createResourceOperations(
               input.workspaceId,
               message
             )
+            yield* dependencies.linkedResources.validateCitationEffect({
+              authorization: normalizedContext.authorization,
+              documentChunkId,
+              documentId,
+              documentSourceSpanId,
+              organizationId: message.organizationId,
+              resourceId,
+              resourceType,
+              workspaceId,
+            })
+
             const record = yield* repository.recordChatMessageCitationEffect({
               chatId: message.chatId,
               chatMessageId: message.id,

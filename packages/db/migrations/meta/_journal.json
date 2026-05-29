@@ -78,6 +78,13 @@
       "when": 1779866271932,
       "tag": "0010_dizzy_peter_quill",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1779942939993,
+      "tag": "0011_minor_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import {
   resolveVercelSelfUrl,
 } from "@repo/deployment/vercel"
 import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
+import { blobReadWriteTokenSchema } from "@repo/storage"
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
@@ -49,6 +50,7 @@ export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
+    BLOB_READ_WRITE_TOKEN: blobReadWriteTokenSchema.optional(),
     CRON_SECRET: z.string().min(32).optional(),
     DATABASE_URL: postgresUrlSchema,
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
@@ -68,6 +70,7 @@ export const env = createEnv({
   runtimeEnvStrict: {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? apiUrl,
+    BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     CRON_SECRET: process.env.CRON_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,

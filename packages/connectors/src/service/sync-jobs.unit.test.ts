@@ -155,6 +155,61 @@ describe("connectors service sync jobs", () => {
     ])
   })
 
+  it("rejects provider sync for pending and unhealthy connections", async () => {
+    const { service } = createTestConnectorsService()
+    const pendingConnection = await createConnection(service)
+    const pendingError = await Effect.runPromise(
+      Effect.flip(
+        service.syncConnectionEffect({
+          authorization: createConnectorAuthorization(pendingConnection.organizationId),
+          connectionId: pendingConnection.id,
+          mode: "full",
+          organizationId: pendingConnection.organizationId,
+        })
+      )
+    )
+    const connection = await createConnection(service, {
+      credentialRef: {
+        id: "fixture_account_unhealthy",
+        type: "test_fixture",
+      },
+      status: "active",
+    })
+    await Effect.runPromise(
+      service.recordConnectionHealthCheckEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        healthMessage: "Provider credentials were revoked.",
+        healthStatus: "unhealthy",
+        organizationId: connection.organizationId,
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.syncConnectionEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
+          connectionId: connection.id,
+          mode: "full",
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+
+    expect(pendingError).toBeInstanceOf(ConnectorsStateError)
+    expect(pendingError).toMatchObject({
+      resourceId: pendingConnection.id,
+      resourceType: "connector_connection",
+      state: "pending",
+    })
+    expect(error).toBeInstanceOf(ConnectorsStateError)
+    expect(error).toMatchObject({
+      resourceId: connection.id,
+      resourceType: "connector_connection",
+      state: "unhealthy",
+    })
+  })
+
   it("replays complete full syncs idempotently and tombstones missing resources", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })

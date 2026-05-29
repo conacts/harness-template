@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import { failure, type CliResult } from "../output.js"
-import { type CommandOptions, runApiCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
 
 export type EvidenceClaimResponse = OperationResponse<"createEvidenceClaim", 201>
 
@@ -103,12 +103,11 @@ const runEvidenceClaimCreateEffect = Effect.fn("cli.commands.evidence.createClai
     })
   }
 
-  return yield* runApiCommandEffect<EvidenceClaimResponse>(
+  return yield* runApiOperationCommandEffect<EvidenceClaimResponse>(
     "evidence create-claim",
-    "/evidence/claims",
     options,
-    {
-      body: {
+    (client) =>
+      client.evidence.createClaimEffect({
         aiGenerationId: options.aiGenerationId,
         claimKey: options.claimKey,
         claimText: options.claimText,
@@ -117,9 +116,7 @@ const runEvidenceClaimCreateEffect = Effect.fn("cli.commands.evidence.createClai
         sourceResource: sourceResource.value,
         supportStatus: options.supportStatus,
         workspaceId: options.workspaceId,
-      },
-      method: "POST",
-    }
+      })
   )
 })
 
@@ -137,29 +134,45 @@ const runEvidenceClaimListEffect = Effect.fn("cli.commands.evidence.listClaims")
     })
   }
 
-  return yield* runApiCommandEffect<EvidenceClaimListResponse>(
+  return yield* runApiOperationCommandEffect<EvidenceClaimListResponse>(
     "evidence list-claims",
-    buildEvidenceClaimsPath(options),
-    options
+    options,
+    (client) =>
+      client.evidence.listClaimsEffect({
+        organizationId: options.organizationId,
+        limit: options.limit,
+        sourceResourceId: options.sourceResourceId,
+        sourceResourceType: options.sourceResourceType,
+        supportStatus: options.supportStatus,
+        workspaceId: options.workspaceId,
+      })
   )
 })
 
 const runEvidenceClaimGetEffect = Effect.fn("cli.commands.evidence.getClaim")(function* (
   options: EvidenceClaimGetOptions
 ) {
-  return yield* runApiCommandEffect<EvidenceClaimResponse>(
+  return yield* runApiOperationCommandEffect<EvidenceClaimResponse>(
     "evidence get-claim",
-    buildEvidenceClaimPath(options.evidenceClaimId, options),
-    options
+    options,
+    (client) =>
+      client.evidence.getClaimEffect({
+        evidenceClaimId: options.evidenceClaimId,
+        organizationId: options.organizationId,
+      })
   )
 })
 
 const runEvidenceClaimBundleGetEffect = Effect.fn("cli.commands.evidence.getClaimBundle")(
   function* (options: EvidenceClaimBundleGetOptions) {
-    return yield* runApiCommandEffect<EvidenceClaimBundleResponse>(
+    return yield* runApiOperationCommandEffect<EvidenceClaimBundleResponse>(
       "evidence get-claim-bundle",
-      buildEvidenceClaimBundlePath(options.evidenceClaimId, options),
-      options
+      options,
+      (client) =>
+        client.evidence.getClaimBundleEffect({
+          evidenceClaimId: options.evidenceClaimId,
+          organizationId: options.organizationId,
+        })
     )
   }
 )
@@ -177,13 +190,13 @@ const runEvidenceCitationAttachEffect = Effect.fn("cli.commands.evidence.attachC
       })
     }
 
-    return yield* runApiCommandEffect<EvidenceCitationResponse>(
+    return yield* runApiOperationCommandEffect<EvidenceCitationResponse>(
       "evidence attach-citation",
-      buildEvidenceCitationsPath(options.evidenceClaimId),
       options,
-      {
-        body: {
+      (client) =>
+        client.evidence.attachCitationEffect({
           aiGenerationId: options.aiGenerationId,
+          evidenceClaimId: options.evidenceClaimId,
           organizationId: options.organizationId,
           quoteHash: options.quoteHash,
           quoteText: options.quoteText,
@@ -194,9 +207,7 @@ const runEvidenceCitationAttachEffect = Effect.fn("cli.commands.evidence.attachC
             documentSourceSpanId: options.source.documentSourceSpanId ?? null,
             documentVersionId: options.source.documentVersionId,
           },
-        },
-        method: "POST",
-      }
+        })
     )
   }
 )
@@ -204,10 +215,15 @@ const runEvidenceCitationAttachEffect = Effect.fn("cli.commands.evidence.attachC
 const runEvidenceCitationListEffect = Effect.fn("cli.commands.evidence.listCitations")(function* (
   options: EvidenceCitationListOptions
 ) {
-  return yield* runApiCommandEffect<EvidenceCitationListResponse>(
+  return yield* runApiOperationCommandEffect<EvidenceCitationListResponse>(
     "evidence list-citations",
-    `${buildEvidenceCitationsPath(options.evidenceClaimId)}?${buildEvidenceCitationListQuery(options)}`,
-    options
+    options,
+    (client) =>
+      client.evidence.listCitationsEffect({
+        evidenceClaimId: options.evidenceClaimId,
+        organizationId: options.organizationId,
+        limit: options.limit,
+      })
   )
 })
 
@@ -224,93 +240,19 @@ const runEvidenceSupportStatusUpdateEffect = Effect.fn("cli.commands.evidence.up
       })
     }
 
-    return yield* runApiCommandEffect<EvidenceClaimResponse>(
+    return yield* runApiOperationCommandEffect<EvidenceClaimResponse>(
       "evidence update-support-status",
-      buildEvidenceSupportStatusPath(options.evidenceClaimId),
       options,
-      {
-        body: {
+      (client) =>
+        client.evidence.updateSupportStatusEffect({
           confidenceScore: confidenceScore.value,
+          evidenceClaimId: options.evidenceClaimId,
           organizationId: options.organizationId,
           supportStatus: options.supportStatus,
-        },
-        method: "PATCH",
-      }
+        })
     )
   }
 )
-
-function buildEvidenceClaimPath(
-  evidenceClaimId: string,
-  options: Pick<EvidenceClaimGetOptions, "organizationId">
-): string {
-  return `${buildEvidenceClaimBasePath(evidenceClaimId)}?${buildOrganizationQuery(options)}`
-}
-
-function buildEvidenceClaimBundlePath(
-  evidenceClaimId: string,
-  options: Pick<EvidenceClaimBundleGetOptions, "organizationId">
-): string {
-  return `${buildEvidenceClaimBasePath(evidenceClaimId)}/bundle?${buildOrganizationQuery(options)}`
-}
-
-function buildEvidenceSupportStatusPath(evidenceClaimId: string): string {
-  return `${buildEvidenceClaimBasePath(evidenceClaimId)}/support-status`
-}
-
-function buildEvidenceClaimBasePath(evidenceClaimId: string): string {
-  return `/evidence/claims/${encodeURIComponent(evidenceClaimId)}`
-}
-
-function buildEvidenceCitationsPath(evidenceClaimId: string): string {
-  return `/evidence/claims/${encodeURIComponent(evidenceClaimId)}/citations`
-}
-
-function buildEvidenceClaimsPath(options: EvidenceClaimListOptions): string {
-  const query = new URLSearchParams({
-    organizationId: options.organizationId,
-  })
-
-  if (options.limit !== undefined) {
-    query.set("limit", String(options.limit))
-  }
-
-  if (options.sourceResourceId !== undefined) {
-    query.set("sourceResourceId", options.sourceResourceId)
-  }
-
-  if (options.sourceResourceType !== undefined) {
-    query.set("sourceResourceType", options.sourceResourceType)
-  }
-
-  if (options.supportStatus !== undefined) {
-    query.set("supportStatus", options.supportStatus)
-  }
-
-  if (options.workspaceId !== undefined) {
-    query.set("workspaceId", options.workspaceId)
-  }
-
-  return `/evidence/claims?${query}`
-}
-
-function buildEvidenceCitationListQuery(options: EvidenceCitationListOptions): string {
-  const query = new URLSearchParams({
-    organizationId: options.organizationId,
-  })
-
-  if (options.limit !== undefined) {
-    query.set("limit", String(options.limit))
-  }
-
-  return query.toString()
-}
-
-function buildOrganizationQuery(options: Pick<EvidenceClaimGetOptions, "organizationId">): string {
-  return new URLSearchParams({
-    organizationId: options.organizationId,
-  }).toString()
-}
 
 function buildEvidenceSourceResource(options: EvidenceClaimCreateOptions):
   | {
@@ -391,7 +333,11 @@ function validateEvidenceCitationQuote(options: EvidenceCitationAttachOptions):
       error: string
       ok: false
     } {
-  if (options.quoteText !== undefined && options.quoteText !== null && options.quoteHash == null) {
+  if (
+    options.quoteText !== undefined &&
+    options.quoteText !== null &&
+    (options.quoteHash === undefined || options.quoteHash === null)
+  ) {
     return {
       error: "Pass --quote-hash when --quote-text is provided.",
       ok: false,

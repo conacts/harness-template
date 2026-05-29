@@ -1,6 +1,47 @@
 import { describe, expect, it } from "vitest"
 
-import { findHarnessPortListenerProcesses, findPortlessDevProcesses } from "./dev-cleanup.js"
+import {
+  findHarnessPortListenerProcesses,
+  findPortlessDevProcesses,
+  findStaleProjectPortlessAliases,
+  getHarnessDevCleanupPorts,
+} from "./dev-cleanup.js"
+
+describe("getHarnessDevCleanupPorts", () => {
+  it("includes the Studio bridge port with the canonical service ports", () => {
+    const ports = getHarnessDevCleanupPorts({
+      resources: {
+        services: {
+          api: { port: 4231 },
+          app: { port: 3733 },
+          web: { port: 7271 },
+          email: { port: 6070 },
+          studio: { port: 5494 },
+        },
+        studioBridgePort: 55284,
+      },
+    })
+
+    expect(ports).toEqual([4231, 3733, 7271, 6070, 5494, 55284])
+  })
+
+  it("does not scan the same port twice when ports collide", () => {
+    const ports = getHarnessDevCleanupPorts({
+      resources: {
+        services: {
+          api: { port: 4231 },
+          app: { port: 3733 },
+          web: { port: 7271 },
+          email: { port: 6070 },
+          studio: { port: 55284 },
+        },
+        studioBridgePort: 55284,
+      },
+    })
+
+    expect(ports).toEqual([4231, 3733, 7271, 6070, 55284])
+  })
+})
 
 describe("findPortlessDevProcesses", () => {
   it("matches only current repo portless service processes", () => {
@@ -62,6 +103,25 @@ describe("findHarnessPortListenerProcesses", () => {
     ])
   })
 
+  it("matches the Drizzle Studio bridge listener", () => {
+    const matches = findHarnessPortListenerProcesses({
+      currentPid: 10,
+      listenersByPort: new Map([[55284, [14]]]),
+      psOutput:
+        " 14 node /repo/node_modules/.pnpm/drizzle-kit/bin.cjs studio --config drizzle.config.ts --port 55284",
+      repoRoot: "/repo",
+    })
+
+    expect(matches).toEqual([
+      {
+        command:
+          "node /repo/node_modules/.pnpm/drizzle-kit/bin.cjs studio --config drizzle.config.ts --port 55284",
+        pid: 14,
+        port: 55284,
+      },
+    ])
+  })
+
   it("skips port listeners that are not current-repo harness services", () => {
     const matches = findHarnessPortListenerProcesses({
       currentPid: 10,
@@ -81,5 +141,57 @@ describe("findHarnessPortListenerProcesses", () => {
         port: 4231,
       },
     ])
+  })
+})
+
+describe("findStaleProjectPortlessAliases", () => {
+  it("matches d3k project aliases on current worktree service ports", () => {
+    const aliases = findStaleProjectPortlessAliases({
+      hostnameSuffixes: ["localhost"],
+      projectName: "harness-template",
+      routesJson: JSON.stringify([
+        {
+          hostname: "web.4eab-harness-template.localhost",
+          pid: 123,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-801cc4.localhost",
+          pid: 0,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-801cc4.localhost",
+          pid: 0,
+          port: 7271,
+        },
+        {
+          hostname: "harness-template-7b4fa1.localhost",
+          pid: 0,
+          port: 7940,
+        },
+        {
+          hostname: "custom-debug.localhost",
+          pid: 0,
+          port: 7271,
+        },
+      ]),
+      serviceHosts: ["app.4eab-harness-template.localhost", "web.4eab-harness-template.localhost"],
+      servicePorts: [3733, 7271],
+    })
+
+    expect(aliases).toEqual(["harness-template-801cc4"])
+  })
+
+  it("ignores invalid route state", () => {
+    expect(
+      findStaleProjectPortlessAliases({
+        hostnameSuffixes: ["localhost"],
+        projectName: "harness-template",
+        routesJson: "{",
+        serviceHosts: ["web.4eab-harness-template.localhost"],
+        servicePorts: [7271],
+      })
+    ).toEqual([])
   })
 })

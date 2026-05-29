@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
+import { createAuthorizationAccessReaders } from "./authorization-readers.js"
 import { AccessReaderError } from "./errors.js"
 import {
   AccessResourcesReaderService,
@@ -204,6 +205,65 @@ describe("access reader ports", () => {
       )
       assert.strictEqual(facts.snapshot.allowedActionIds.includes("workspaces.get"), true)
       assert.strictEqual(facts.snapshot.allowedActionIds.includes("workspaces.update"), false)
+    })
+  )
+
+  it.effect("creates authorization-backed actor fact readers with normalized grants", () =>
+    Effect.gen(function* () {
+      const action = buildAccessActionMetadataRecord({
+        id: "documents.create",
+        requiredPermissions: [
+          buildAccessPermissionGrant({
+            permissions: ["create", "read"],
+            resource: "document",
+          }),
+        ],
+      })
+      const readers = createAuthorizationAccessReaders({
+        actionMetadata: {
+          getActionMetadataEffect: () => Effect.succeed(action),
+        },
+        authorization: {
+          actor: {
+            apiKeyId: "key_123",
+            configId: "org_test",
+            environment: "test",
+            organizationId: "org_123",
+            type: "api_key",
+          },
+          permissionGrants: [
+            buildAccessPermissionGrant({
+              permissions: ["read", "create", "create"],
+              resource: "document",
+            }),
+          ],
+        },
+        organizationId: "org_123",
+        recordIdPrefix: "test_access",
+      })
+
+      const scope = yield* readers.apiKeyScopes.getApiKeyScopeEffect({
+        apiKeyId: "key_123",
+        organizationId: "org_123",
+      })
+      const missingScope = yield* readers.apiKeyScopes.getApiKeyScopeEffect({
+        apiKeyId: "key_other",
+        organizationId: "org_123",
+      })
+      const resource = yield* readers.resources.findResourceEffect({
+        organizationId: "org_123",
+        resourceId: "document_123",
+        resourceType: "document",
+      })
+
+      assert.deepStrictEqual(scope?.permissions, [
+        {
+          permissions: ["create", "read"],
+          resource: "document",
+        },
+      ])
+      assert.strictEqual(missingScope, null)
+      assert.strictEqual(resource, null)
     })
   )
 

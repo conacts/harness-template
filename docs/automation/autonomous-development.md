@@ -1,21 +1,22 @@
 # Autonomous Development Automation
 
 This document defines the coordination protocol for Codex automations that pick
-up GitHub issues, open pull requests, respond to review feedback, and recover
+up Linear issues, open pull requests, respond to review feedback, and recover
 stale work across multiple hosts.
 
 The system is intentionally simple:
 
 ```text
-issues define work
+Linear issues define work
 branches lock work
 pull requests transfer work
 comments preserve context
-issue #9 records automation runs
+GitHub issue #9 records automation runs
 ```
 
-GitHub is the shared coordination plane. Local host memory may help a runner,
-but it is never the source of truth.
+Linear is the shared backlog and issue-status plane. GitHub is the shared pull
+request, CI, branch, and ledger plane. Local host memory may help a runner, but
+it is never the source of truth.
 
 ## Hosts
 
@@ -23,81 +24,111 @@ but it is never the source of truth.
 run as secondary workers, but they must obey the same lock and lease protocol as
 `cs-box`.
 
-The protocol must tolerate multiple agents on multiple boxes running at the same
-time. A host may only work on an issue after it successfully creates the
-deterministic remote branch for that issue.
+The protocol must tolerate multiple agents on multiple boxes running at the
+same time. A host may only work on a Linear issue after it successfully creates
+the deterministic remote branch for that issue.
 
-## Labels
+## Linear Statuses
 
-Automation-ready issues use the `codex` label plus one status label.
+Automation-ready work lives in Linear team `HAR`.
 
-Status labels:
+Use the team statuses this way:
 
-- `status:ready`: ready for an automation agent to claim.
-- `status:claimed`: claimed by an automation agent lease.
-- `status:in-pr`: implementation work has an open pull request.
-- `status:needs-review-response`: an open PR needs CI, review, or comment work.
-- `status:blocked`: blocked by another issue, external state, or missing
-  context.
-- `status:needs-human`: needs human product or operational judgment.
-- `status:stale-claim`: previous automation claim expired or needs recovery.
+- `Backlog`: not automation-ready yet; use for blocked, speculative,
+  human-decision, or future work.
+- `Todo`: ready for a builder automation to claim.
+- `In Progress`: claimed by a builder automation lease or actively being
+  implemented.
+- `In Review`: implementation has an open pull request.
+- `Done`: merged or otherwise completed.
+- `Canceled` and `Duplicate`: terminal states that automations skip.
+
+If the team adds a dedicated `Blocked` state later, use it for blocked work.
+Until then, keep blocked work in `Backlog` and encode dependencies with Linear
+relations.
+
+GitHub issue status labels are historical for migrated issues. Builders should
+not use them as the queue. Responders may use GitHub PR labels, such as
+`status:needs-review-response`, when those labels describe PR state.
+
+## Queue
 
 The builder queue is:
 
 ```text
-repo:conacts/harness-template is:issue is:open label:codex label:status:ready
+Linear team HAR, state Todo
 ```
 
-Do not add broad area labels until the issue volume makes them necessary.
+Builders should prefer assigned issues first, then higher priority issues, then
+older issues within the same priority.
+
+Before enabling unattended builders, humans should move non-automatable issues
+to `Backlog`. Product decisions, credential work, platform decisions, and
+speculative "evaluate later" issues should not sit in `Todo`.
 
 ## Branch Locks
 
-Branch creation is the hard lock for issue implementation work.
+Branch creation is the hard lock for implementation work.
 
 Use deterministic branches:
 
 ```text
-codex/issue-N-short-slug
+codex/har-N-short-slug
 ```
 
 Examples:
 
 ```text
-codex/issue-43-documents-cli
-codex/issue-49-trusted-actors
-codex/issue-53-product-domain-generator
+codex/har-28-api-operation-helpers
+codex/har-33-verified-access-handoff
+codex/har-38-chat-resource-ownership
 ```
 
-An agent may only mark an issue as claimed after it creates the remote branch.
-If the branch already exists, the agent must skip the issue and record the skip
-reason in issue #9.
+An agent may only mark a Linear issue as claimed after it creates the remote
+branch. If the branch already exists, the agent must skip the issue and record
+the skip reason in GitHub issue #9.
 
 ## Issue Protocol
 
 Issues intended for autonomous implementation should include enough information
 for a new agent to complete the work without hidden context.
 
-Recommended fields:
+Use the issue shape from `docs/harness/linear.md`:
 
-```text
-Parent:
-Blocked by:
-Unblocks:
-Verification:
+```md
+## Context
+
+## Scope
+
+## Acceptance Criteria
+
+- [ ] TODO
+
+## Verification
+
+- [ ] TODO
+
+## References
 ```
 
-`Blocked by:` should use GitHub issue references:
+Use Linear `blockedBy` and `blocks` relations for dependencies. The builder
+automation must skip an issue whose blockers are not done.
 
-```text
-Blocked by: #49, #36
+For migrated GitHub issues, keep the original GitHub issue link in
+`## References`. Implementation PRs must include the migrated GitHub closeout
+token, for example:
+
+```md
+Closes conacts/harness-template#74
 ```
 
-The builder automation must skip an issue whose blockers are still open.
+GitHub will close the historical issue when the PR is merged into `main`.
+Automations must not close migrated GitHub issues by hand.
 
 ## Lease Comments
 
-When a builder claims an issue, it must leave a comment with a parseable lease
-block and a short human-readable plan.
+When a builder claims a Linear issue, it must leave a comment with a parseable
+lease block and a short human-readable plan.
 
 Example:
 
@@ -106,17 +137,18 @@ Example:
 agent_id: codex-2026-05-26T20-00Z
 host: cs-box
 status: claimed
-branch: codex/issue-43-documents-cli
+issue: HAR-28
+branch: codex/har-28-api-operation-helpers
 lease_expires_at: 2026-05-26T22:00:00Z
 -->
 
 Picked up by Codex.
 
 Plan:
-- Add API-backed document CLI commands.
-- Keep command output JSON-only.
-- Run `pnpm --filter cli test:unit`, `pnpm openapi:check`, and
-  `pnpm actions:check`.
+- Extend API operation helpers for the remaining CLI domains.
+- Preserve JSON output and API error body behavior.
+- Run `pnpm --filter @repo/api-client test:unit`, `pnpm --filter cli test:unit`,
+  and `pnpm openapi:check`.
 ```
 
 Lease comments are append-only handoff records. Later agents should read the
@@ -124,42 +156,45 @@ latest lease and the latest handoff before continuing.
 
 ## Pull Request Protocol
 
-Every Codex implementation PR should include the source issue, verification, and
-handoff state.
+Every Codex implementation PR should include the Linear issue, verification,
+and handoff state.
 
 Example PR body section:
 
 ```md
-Closes #43
+## Linked Work
+
+- Linear: HAR-28
+- GitHub closeout: Closes conacts/harness-template#74
 
 ## Agent Handoff
 
-- Issue: #43
-- Branch: codex/issue-43-documents-cli
+- Linear issue: HAR-28
+- Branch: codex/har-28-api-operation-helpers
 - Host: cs-box
 - Status: ready for review
 
 ## Verification
 
+- [ ] `pnpm --filter @repo/api-client test:unit`
 - [ ] `pnpm --filter cli test:unit`
 - [ ] `pnpm openapi:check`
-- [ ] `pnpm actions:check`
 
 ## Notes
 
-- Keep follow-up work as linked GitHub issues.
+- Keep follow-up work as linked Linear issues.
 ```
 
 When a responder automation updates a PR, it should comment with:
 
 - what it changed;
-- which review, CI, or issue signal it responded to;
+- which review, CI, PR, or Linear issue signal it responded to;
 - which commands it ran;
 - whether more work remains.
 
 ## Automation Ledger
 
-Issue #9 is the shared durable automation ledger. It should receive run
+GitHub issue #9 is the shared durable automation ledger. It should receive run
 summaries, not detailed implementation discussion.
 
 Each run should comment with:
@@ -167,7 +202,7 @@ Each run should comment with:
 - host;
 - run id;
 - automation kind: builder, responder, janitor, scout, fixer, or planner;
-- selected issue or PR, if any;
+- selected Linear issue or PR, if any;
 - skip reasons for close candidates;
 - branch or PR lock observed or created;
 - files or docs checked;
@@ -175,28 +210,28 @@ Each run should comment with:
 - result;
 - next action.
 
-Detailed work notes belong on the claimed issue or PR.
+Detailed work notes belong on the Linear issue or PR.
 
 ## Builder Loop
 
-Builder automations pick one ready issue and try to turn it into one PR.
+Builder automations pick one ready Linear issue and try to turn it into one PR.
 The full builder prompt contract lives in
 `docs/automation/builder-automation.md`.
 
 Steps:
 
-1. Query ready issues.
-2. Skip issues with open blockers.
+1. Query Linear `HAR` issues in `Todo`.
+2. Skip issues with open blockers or human-decision signals.
 3. Skip issues that already have a matching branch or open PR.
 4. Create the deterministic remote branch.
-5. After branch creation succeeds, add `status:claimed`.
-6. Leave an issue lease comment.
+5. After branch creation succeeds, move the Linear issue to `In Progress`.
+6. Leave a Linear issue lease comment.
 7. Implement the issue.
 8. Run the issue's verification commands.
 9. Push the branch and open a PR.
-10. Replace `status:claimed` with `status:in-pr`.
-11. Comment on the issue with the PR link and handoff.
-12. Comment on issue #9 with the run summary.
+10. Move the Linear issue to `In Review`.
+11. Comment on the Linear issue with the PR link and handoff.
+12. Comment on GitHub issue #9 with the run summary.
 
 Builder automations should implement one issue per run.
 
@@ -209,14 +244,15 @@ The full responder prompt contract lives in
 Steps:
 
 1. Query open Codex PRs.
-2. Detect failed checks, requested changes, review comments, or issue comments
-   requiring action.
-3. Claim the PR with a lease comment.
-4. Apply focused fixes.
-5. Run relevant verification commands.
-6. Push updates to the existing branch.
-7. Leave a PR handoff comment.
-8. Update issue #9.
+2. Resolve the linked Linear issue from the PR title, body, branch, or comments.
+3. Detect failed checks, requested changes, review comments, PR comments, or
+   Linear issue comments requiring action.
+4. Claim the PR with a GitHub PR lease comment.
+5. Apply focused fixes.
+6. Run relevant verification commands.
+7. Push updates to the existing branch.
+8. Leave a PR handoff comment and a Linear comment when status or scope changed.
+9. Update GitHub issue #9.
 
 Responder automations should fix one PR per run.
 
@@ -228,12 +264,14 @@ The full janitor prompt contract lives in
 
 Steps:
 
-1. Scan `status:claimed` issues and Codex PR lease comments.
+1. Scan Linear `In Progress` issues and Codex PR lease comments.
 2. Parse lease expiry timestamps.
-3. Check for active branches and PRs.
-4. Mark expired abandoned work as `status:stale-claim`.
-5. Leave recovery instructions on the issue or PR.
-6. Update issue #9.
+3. Check for active `codex/har-*` branches and PRs.
+4. Move expired claims with no branch or PR back to `Todo`.
+5. Move expired claims with an open PR to `In Review`.
+6. Move issues with merged PRs to `Done`.
+7. Comment with recovery instructions when a stale branch needs human handling.
+8. Update GitHub issue #9.
 
 At first, janitors should not delete remote branches automatically. A future
 hardening pass can allow deletion only when the branch is equal to `main` or has
@@ -241,8 +279,8 @@ no meaningful commits.
 
 ## Sequential Work
 
-Use parent issues for sequences. Do not require GitHub Projects before the issue
-volume justifies it.
+Use Linear parent issues and issue relations for sequences. Do not require
+GitHub Projects before the issue volume justifies it.
 
 Parent issue example:
 
@@ -253,11 +291,9 @@ Build the autonomous development access foundation.
 
 ## Sequence
 
-- [ ] #49 trusted actor metadata
-- [ ] #36 shared access readers
-- [ ] #48 workspace access enforcement
-- [ ] #50 deny-path journeys
-- [ ] #37 verified access handoff
+- [ ] HAR-33 verified access handoff
+- [ ] HAR-38 chat resource ownership
+- [ ] HAR-39 cron and workflow durable behavior
 
 ## Done When
 
@@ -265,16 +301,16 @@ Agents can pick access-related issues without inventing policy wiring from
 scratch.
 ```
 
-Child issue example:
+Child issue relationship example:
 
 ```md
-Parent: #60
-Blocked by: #49
-Unblocks: #36, #48
+Parent: HAR-9
+Blocked by: HAR-33
+Blocks: HAR-39
 ```
 
-The builder automation should parse `Blocked by:` references and skip the issue
-until all blockers are closed.
+The builder automation should read Linear relations and skip the issue until all
+blockers are done.
 
 ## Flow
 
@@ -285,22 +321,28 @@ flowchart TD
     LAP["Laptop optional runner"]
   end
 
+  subgraph Linear
+    ISSUES["HAR issues in Todo"]
+    STATES["Issue states"]
+    LCOMMENTS["Issue comments and leases"]
+    RELATIONS["Issue relations"]
+  end
+
   subgraph GitHub
-    ISSUES["Issues: codex + status:ready"]
-    BRANCHES["Remote branches: codex/issue-N-slug"]
-    COMMENTS["Issue and PR comments"]
+    BRANCHES["Remote branches: codex/har-N-slug"]
     PRS["Pull requests"]
+    PCOMMENTS["PR comments and leases"]
     LEDGER["Issue #9 automation ledger"]
   end
 
   subgraph Builder
-    B1["Query ready issues"]
-    B2{"Blockers closed?"}
+    B1["Query Todo issues"]
+    B2{"Blockers done and automatable?"}
     B3{"Create remote branch lock"}
-    B4["Claim issue and leave lease"]
+    B4["Move issue to In Progress and leave lease"]
     B5["Implement and verify"]
     B6["Push and open PR"]
-    B7["Move issue to status:in-pr"]
+    B7["Move issue to In Review"]
   end
 
   subgraph Responder
@@ -312,9 +354,9 @@ flowchart TD
   end
 
   subgraph Janitor
-    J1["Scan claimed work"]
+    J1["Scan Linear and PR leases"]
     J2{"Lease expired?"}
-    J3["Mark stale and comment recovery"]
+    J3["Recover state and comment"]
   end
 
   CS --> B1
@@ -324,35 +366,43 @@ flowchart TD
   CS --> J1
 
   B1 --> ISSUES
-  ISSUES --> B2
+  ISSUES --> RELATIONS
+  RELATIONS --> B2
   B2 -- "no" --> LEDGER
   B2 -- "yes" --> B3
   B3 --> BRANCHES
   B3 -- "exists" --> LEDGER
   B3 -- "created" --> B4
-  B4 --> COMMENTS
+  B4 --> STATES
+  B4 --> LCOMMENTS
   B4 --> B5
   B5 --> B6
   B6 --> PRS
   B6 --> B7
-  B7 --> COMMENTS
+  B7 --> STATES
+  B7 --> LCOMMENTS
   B7 --> LEDGER
 
   R1 --> PRS
   PRS --> R2
   R2 -- "no" --> LEDGER
   R2 -- "yes" --> R3
-  R3 --> COMMENTS
+  R3 --> PCOMMENTS
   R3 --> R4
   R4 --> R5
   R5 --> PRS
+  R5 --> LCOMMENTS
   R5 --> LEDGER
 
   J1 --> ISSUES
+  J1 --> PRS
   ISSUES --> J2
+  PRS --> J2
   J2 -- "no" --> LEDGER
   J2 -- "yes" --> J3
-  J3 --> COMMENTS
+  J3 --> STATES
+  J3 --> LCOMMENTS
+  J3 --> PCOMMENTS
   J3 --> LEDGER
 ```
 
@@ -360,9 +410,10 @@ flowchart TD
 
 This system is complete when:
 
-- a builder can claim one issue and open one PR without duplicate claims;
+- a builder can claim one Linear issue and open one PR without duplicate claims;
 - a responder can continue a PR after the builder agent terminates;
-- stale claims are detected and marked recoverable;
-- issue #9 records automation runs from `cs-box`;
-- blocked issues are skipped correctly;
-- two agents running at the same time cannot claim the same issue.
+- stale Linear claims are detected and marked recoverable;
+- merged PRs move their Linear issues to `Done`;
+- GitHub issue #9 records automation runs from `cs-box`;
+- blocked Linear issues are skipped correctly;
+- two agents running at the same time cannot claim the same Linear issue.

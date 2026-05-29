@@ -131,6 +131,7 @@ export function createAgentToolExecutionContext(
   return {
     actor,
     agentRunId: context.agentRunId,
+    authorization: context.authorization,
     chatId: context.chatId ?? null,
     correlationId: context.correlationId ?? null,
     messageId: context.triggerMessageId ?? null,

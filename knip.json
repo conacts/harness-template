@@ -27,7 +27,7 @@
       "ignoreDependencies": ["workflow"]
     },
     "apps/cli": {
-      "entry": ["src/index.ts", "src/**/*.unit.test.ts"],
+      "entry": ["src/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"],
       "ignoreDependencies": ["tsx"]
     },
@@ -35,6 +35,8 @@
       "ignoreDependencies": ["@repo/email", "next"]
     },
     "apps/studio": {
+      "entry": ["dev-server.mjs"],
+      "project": ["*.mjs"],
       "ignoreDependencies": ["@repo/db"]
     },
     "apps/web": {

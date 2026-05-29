@@ -43,6 +43,22 @@ contributors, or workflows that must stay close to repository-hosted
 discussion. If an item is tracked in Linear, link it from the PR rather than
 duplicating the same backlog item in GitHub.
 
+## Migrated GitHub Issues
+
+GitHub issues migrated into Linear remain open until the implementation PR
+lands. Do not close migrated GitHub issues by hand as part of migration cleanup.
+
+When a Linear issue references an original GitHub issue, the implementation PR
+body must include both:
+
+- the Linear issue link or id;
+- a GitHub closing keyword for the original issue, such as `Closes #123` or
+  `Closes conacts/harness-template#123`.
+
+Use the full `owner/repo#number` form when the PR might be opened from a fork or
+when the reference could be ambiguous. GitHub closes the issue when the PR is
+merged into the default branch; closing an unmerged PR does not close the issue.
+
 ## Issue Shape
 
 Every issue should be small enough for one branch and one reviewable PR.
@@ -122,11 +138,12 @@ Use priority to reflect risk, not preference:
 Use the team's normal Linear statuses, but keep this semantic flow:
 
 ```txt
-Triage -> Backlog -> Ready -> In Progress -> In Review -> Done
+Triage -> Backlog -> Ready/Todo -> In Progress -> In Review -> Done
 ```
 
-Use `Blocked` when the next step depends on external access, a missing team,
-or an unresolved design decision.
+For the current `HAR` team, `Todo` is the automation-ready state. Keep work in
+`Backlog` when it still needs triage, a human decision, external access, or a
+blocker relation to finish. Use `Blocked` only if the team adds that state.
 
 ## Branches And Commits
 
@@ -135,7 +152,8 @@ When working from a Linear issue:
 - branch: `codex/har-123-short-slug`;
 - commits: include `HAR-123` when useful, especially for multi-commit branches;
 - PR title: start with the issue id when the PR maps to one issue;
-- PR body: link the Linear issue and list verification.
+- PR body: link the Linear issue, list verification, and include the GitHub
+  closing keyword when the Linear issue was migrated from GitHub.
 
 Do not bundle unrelated Linear issues into one branch unless the issues are
 explicitly linked and the PR description explains why they land together.
@@ -155,16 +173,17 @@ The automation issue should include:
 - suggested fix direction;
 - whether the finding is speculative or confirmed.
 
-Automation-created issues should start in `Triage` with `source:automation`.
-They become implementation work only after a human or agent marks them `Ready`
-or explicitly asks an agent to fix them.
+Automation-created issues should start in `Backlog` with `source:automation`
+unless a human explicitly marks them ready. They become implementation work only
+after a human or agent moves them to `Todo` or explicitly asks an agent to fix
+them.
 
 ## Picking Work
 
 Agents should choose work in this order unless directed otherwise:
 
 1. assigned issues;
-2. `Ready` high-priority issues in `HAR`;
+2. `Todo` high-priority issues in `HAR`;
 3. issues that unblock active PRs;
 4. recently created automation findings with clear reproduction;
 5. backlog cleanup that improves the generator, test, action, or journey

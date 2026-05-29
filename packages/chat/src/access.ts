@@ -2,11 +2,9 @@ import {
   actionDefinitionToAccessActionMetadata,
   type AccessActorInput,
   type AccessActionMetadataRecord,
-  type AccessAgentPermissionSnapshotRecord,
-  type AccessApiKeyScopeRecord,
-  type AccessMembershipRecord,
   type AccessPermissionGrant,
   type AccessReaders,
+  createAuthorizationAccessReaders,
   createAccessReadersLayer,
   requireAuthorizedEffect,
 } from "@repo/access"
@@ -46,7 +44,10 @@ const chatActionMetadata = chatActionManifest.map(actionDefinitionToAccessAction
 
 export const requireChatActionAccessEffect = Effect.fn("chat.service.requireActionAccess")(
   function* (input: RequireChatActionAccessInput) {
-    const readers = createChatAccessReaders(input.authorization)
+    const readers = createChatAccessReaders({
+      authorization: input.authorization,
+      organizationId: input.organizationId,
+    })
 
     return yield* requireAuthorizedEffect({
       actionId: input.actionId,
@@ -63,79 +64,17 @@ export const requireChatActionAccessEffect = Effect.fn("chat.service.requireActi
   }
 )
 
-function createChatAccessReaders(authorization: ChatAccessAuthorizationInput): AccessReaders {
-  const actor = authorization.actor
-  const permissionGrants = normalizePermissionGrants(authorization.permissionGrants ?? [])
-
-  return {
-    actions: {
+function createChatAccessReaders(input: {
+  readonly authorization: ChatAccessAuthorizationInput
+  readonly organizationId: string
+}): AccessReaders {
+  return createAuthorizationAccessReaders({
+    actionMetadata: {
       getActionMetadataEffect: (query) => Effect.sync(() => findChatActionMetadata(query.actionId)),
     },
-    agentPermissionSnapshots: {
-      findAgentPermissionSnapshotEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "agent" ||
-            actor.agentRunId !== query.agentRunId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            allowedActionIds: [...(authorization.allowedActionIds ?? [])],
-            agentRunId: query.agentRunId,
-            id: `chat_access_snapshot_${query.agentRunId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessAgentPermissionSnapshotRecord
-        }),
-    },
-    apiKeyScopes: {
-      getApiKeyScopeEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "api_key" ||
-            actor.apiKeyId !== query.apiKeyId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            apiKeyId: query.apiKeyId,
-            configId: actor.configId ?? null,
-            environment: actor.environment ?? null,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            workspaceId: actor.workspaceId ?? null,
-          } satisfies AccessApiKeyScopeRecord
-        }),
-    },
-    memberships: {
-      findMembershipEffect: (query) =>
-        Effect.sync(() => {
-          if (
-            actor.type !== "user" ||
-            actor.userId !== query.userId ||
-            actor.organizationId !== query.organizationId
-          ) {
-            return null
-          }
-
-          return {
-            id: `chat_access_membership_${query.userId}`,
-            organizationId: query.organizationId,
-            permissions: permissionGrants,
-            role: "member",
-            userId: query.userId,
-          } satisfies AccessMembershipRecord
-        }),
-    },
-    resources: {
-      findResourceEffect: () => Effect.sync(() => null),
-    },
+    authorization: input.authorization,
+    organizationId: input.organizationId,
+    recordIdPrefix: "chat_access",
     workspaces: {
       findWorkspaceEffect: (query) =>
         Effect.sync(() => ({
@@ -145,18 +84,9 @@ function createChatAccessReaders(authorization: ChatAccessAuthorizationInput): A
           slug: null,
         })),
     },
-  }
+  })
 }
 
 function findChatActionMetadata(actionId: string): AccessActionMetadataRecord | null {
   return chatActionMetadata.find((action) => action.id === actionId) ?? null
-}
-
-function normalizePermissionGrants(
-  grants: readonly AccessPermissionGrant[]
-): readonly AccessPermissionGrant[] {
-  return grants.map((grant) => ({
-    permissions: [...new Set(grant.permissions)].sort(),
-    resource: grant.resource,
-  }))
 }
