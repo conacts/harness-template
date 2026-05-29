@@ -49,6 +49,28 @@ describe("API key authorization e2e", () => {
     }
   })
 
+  test("rejects workspace writes when the API key lacks product action permission", async () => {
+    const scenario = await createApiE2eScenario({
+      permissions: {
+        organization: ["read", "write"],
+      },
+    })
+    const organizationOnlyApi = createE2eApiClient({
+      apiKey: scenario.apiKey,
+      baseUrl: scenario.apiUrl,
+    })
+
+    try {
+      await expectWorkspaceCreateRejected(organizationOnlyApi, scenario.organizationId, {
+        code: "WORKSPACE_ACCESS_DENIED",
+        error: "API key is missing required permission workspace:create.",
+        status: 403,
+      })
+    } finally {
+      await scenario.cleanup()
+    }
+  })
+
   test("rejects access to another organization", async ({ api, scenario }) => {
     const otherOrganization = await scenario.createOrganization()
 
