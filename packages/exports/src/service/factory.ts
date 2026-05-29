@@ -346,8 +346,9 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       storageObjectId: storageObject.id,
     }).pipe(
       Effect.catch((error: ExportsServiceError) =>
-        cleanupUploadedExportStorageEffect({
+        requestUploadedExportStorageCleanupEffect({
           error,
+          exportArtifactId: exportArtifact.id,
           organizationId: exportArtifact.organizationId,
           storageObjectId: storageObject.id,
         })
@@ -515,31 +516,130 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
     }).pipe(Effect.flatMap(() => Effect.fail(input.error)))
   }
 
-  function cleanupUploadedExportStorageEffect(input: {
+  function requestUploadedExportStorageCleanupEffect(input: {
     readonly error: ExportsServiceError
+    readonly exportArtifactId: string
     readonly organizationId: string
     readonly storageObjectId: string
   }): Effect.Effect<never, ExportsServiceError> {
-    return dependencies.storageService
-      .deleteStorageObjectEffect({
-        owner: {
-          organizationId: input.organizationId,
-          type: "organization",
-        },
-        storageObjectId: input.storageObjectId,
+    return Effect.gen(function* () {
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const currentExport = yield* repository.getExportArtifactEffect({
+        exportArtifactId: input.exportArtifactId,
+        organizationId: input.organizationId,
       })
-      .pipe(
-        Effect.mapError(
-          (cause: StorageError) =>
-            new ExportStorageError({
-              cause,
-              operation: "cleanupExportStorageObject",
-              storageObjectId: input.storageObjectId,
-            })
+
+      if (
+        currentExport?.status === "completed" &&
+        currentExport.storageObjectId === input.storageObjectId
+      ) {
+        return yield* Effect.fail(input.error)
+      }
+
+      const requestedAt = dependencies.now()
+      const cleanupRequest = yield* repository.createExportStorageCleanupRequestEffect({
+        createdAt: requestedAt,
+        exportArtifactId: input.exportArtifactId,
+        id: yield* normalizeRequiredTextEffect(
+          "storageCleanupRequestId",
+          dependencies.createStorageCleanupRequestId()
         ),
-        Effect.flatMap(() => Effect.fail(input.error))
-      )
+        idempotencyKey: createExportStorageCleanupIdempotencyKey({
+          exportArtifactId: input.exportArtifactId,
+          storageObjectId: input.storageObjectId,
+        }),
+        organizationId: input.organizationId,
+        reason: "completion_failed",
+        storageObjectId: input.storageObjectId,
+        updatedAt: requestedAt,
+      })
+
+      yield* dispatchExportStorageCleanupRequestEffect({
+        cleanupRequestId: cleanupRequest.id,
+        repository,
+      })
+
+      return yield* Effect.fail(input.error)
+    })
   }
+
+  function dispatchExportStorageCleanupRequestEffect(input: {
+    readonly cleanupRequestId: string
+    readonly repository: ExportsRepository
+  }): Effect.Effect<void, ExportsServiceError> {
+    return Effect.gen(function* () {
+      const cleanupRequest = yield* input.repository.getExportStorageCleanupRequestEffect({
+        cleanupRequestId: input.cleanupRequestId,
+      })
+
+      if (!cleanupRequest || cleanupRequest.status === "completed") {
+        return
+      }
+
+      yield* dependencies.storageService
+        .deleteStorageObjectEffect({
+          owner: {
+            organizationId: cleanupRequest.organizationId,
+            type: "organization",
+          },
+          storageObjectId: cleanupRequest.storageObjectId,
+        })
+        .pipe(
+          Effect.matchEffect({
+            onFailure: (cause: StorageError) =>
+              markStorageCleanupRequestRetryableEffect(input.repository, {
+                cause,
+                cleanupRequestId: cleanupRequest.id,
+              }),
+            onSuccess: () =>
+              markStorageCleanupRequestCompletedEffect(input.repository, {
+                cleanupRequestId: cleanupRequest.id,
+              }),
+          })
+        )
+    })
+  }
+
+  function markStorageCleanupRequestCompletedEffect(
+    repository: ExportsRepository,
+    input: {
+      readonly cleanupRequestId: string
+    }
+  ): Effect.Effect<void, ExportsServiceError> {
+    const completedAt = dependencies.now()
+
+    return repository
+      .markExportStorageCleanupRequestCompletedEffect({
+        cleanupRequestId: input.cleanupRequestId,
+        completedAt,
+      })
+      .pipe(Effect.asVoid)
+  }
+
+  function markStorageCleanupRequestRetryableEffect(
+    repository: ExportsRepository,
+    input: {
+      readonly cause: StorageError
+      readonly cleanupRequestId: string
+    }
+  ): Effect.Effect<void, ExportsServiceError> {
+    const now = dependencies.now()
+
+    return repository
+      .markExportStorageCleanupRequestRetryableEffect({
+        cleanupRequestId: input.cleanupRequestId,
+        errorMessage: truncateExportFailureMessage(input.cause.message),
+        nextAttemptAt: new Date(now.getTime() + 60_000),
+      })
+      .pipe(Effect.asVoid)
+  }
+}
+
+function createExportStorageCleanupIdempotencyKey(input: {
+  readonly exportArtifactId: string
+  readonly storageObjectId: string
+}): string {
+  return `export.storage.cleanup:completion_failed:${input.exportArtifactId}:${input.storageObjectId}`
 }
 
 function createExportFailureSummary(error: ExportsServiceError): {

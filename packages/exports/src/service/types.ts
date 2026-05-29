@@ -101,6 +101,7 @@ export type ExportsService = {
 export type CreateExportsServiceOptions = {
   readonly audit?: AuditService
   readonly createId?: () => string
+  readonly createStorageCleanupRequestId?: () => string
   readonly getRepository?: () => ExportsRepository | Promise<ExportsRepository>
   readonly now?: () => Date
   readonly packageName?: string

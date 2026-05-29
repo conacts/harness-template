@@ -1,17 +1,27 @@
-import { and, desc, eq, exists, isNull, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, exists, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { exportArtifact, storageObject, workspace } from "@repo/db/schema"
+import {
+  exportArtifact,
+  exportStorageCleanupRequest,
+  storageObject,
+  workspace,
+} from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { ExportRepositoryError } from "../errors.js"
 import type {
   CompleteExportArtifactRecordInput,
+  CreateExportStorageCleanupRequestInput,
   CreateExportArtifactRecordInput,
   ExportsRepository,
   FailExportArtifactRecordInput,
+  GetExportStorageCleanupRequestInput,
   GetExportArtifactRecordInput,
+  ListReadyExportStorageCleanupRequestsInput,
   ListExportArtifactRecordsInput,
+  MarkExportStorageCleanupRequestCompletedInput,
+  MarkExportStorageCleanupRequestRetryableInput,
 } from "./types.js"
 
 export type ExportsDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
@@ -217,13 +227,162 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
     })
   })
 
+  const createExportStorageCleanupRequestEffect = Effect.fn(
+    "exports.repository.createStorageCleanupRequest"
+  )(function* (input: CreateExportStorageCleanupRequestInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .insert(exportStorageCleanupRequest)
+          .values(input)
+          .onConflictDoNothing({
+            target: exportStorageCleanupRequest.idempotencyKey,
+          })
+          .returning(),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "createExportStorageCleanupRequest",
+        }),
+    })
+
+    if (rows[0]) {
+      return rows[0]
+    }
+
+    const existingRows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(exportStorageCleanupRequest)
+          .where(eq(exportStorageCleanupRequest.idempotencyKey, input.idempotencyKey))
+          .limit(1),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "findExportStorageCleanupRequestByIdempotencyKey",
+        }),
+    })
+
+    return yield* requireSingleRecord(existingRows, {
+      message: "Export storage cleanup request insert did not return a row.",
+      operation: "createExportStorageCleanupRequest",
+    })
+  })
+
+  const getExportStorageCleanupRequestEffect = Effect.fn(
+    "exports.repository.getStorageCleanupRequest"
+  )(function* (input: GetExportStorageCleanupRequestInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(exportStorageCleanupRequest)
+          .where(eq(exportStorageCleanupRequest.id, input.cleanupRequestId))
+          .limit(1),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "getExportStorageCleanupRequest",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
+  const listReadyExportStorageCleanupRequestsEffect = Effect.fn(
+    "exports.repository.listReadyStorageCleanupRequests"
+  )(function* (input: ListReadyExportStorageCleanupRequestsInput = {}) {
+    const now = input.now ?? new Date()
+
+    return yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(exportStorageCleanupRequest)
+          .where(
+            and(
+              inArray(exportStorageCleanupRequest.status, ["pending", "retryable"]),
+              or(
+                isNull(exportStorageCleanupRequest.nextAttemptAt),
+                lte(exportStorageCleanupRequest.nextAttemptAt, now)
+              )
+            )
+          )
+          .orderBy(asc(exportStorageCleanupRequest.createdAt))
+          .limit(input.limit ?? 25),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "listReadyExportStorageCleanupRequests",
+        }),
+    })
+  })
+
+  const markExportStorageCleanupRequestCompletedEffect = Effect.fn(
+    "exports.repository.markStorageCleanupRequestCompleted"
+  )(function* (input: MarkExportStorageCleanupRequestCompletedInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(exportStorageCleanupRequest)
+          .set({
+            completedAt: input.completedAt,
+            lastErrorMessage: null,
+            nextAttemptAt: null,
+            status: "completed",
+            updatedAt: input.completedAt,
+          })
+          .where(eq(exportStorageCleanupRequest.id, input.cleanupRequestId))
+          .returning(),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "markExportStorageCleanupRequestCompleted",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
+  const markExportStorageCleanupRequestRetryableEffect = Effect.fn(
+    "exports.repository.markStorageCleanupRequestRetryable"
+  )(function* (input: MarkExportStorageCleanupRequestRetryableInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(exportStorageCleanupRequest)
+          .set({
+            attemptCount: sql`${exportStorageCleanupRequest.attemptCount} + 1`,
+            lastErrorMessage: input.errorMessage,
+            nextAttemptAt: input.nextAttemptAt,
+            status: "retryable",
+            updatedAt: input.nextAttemptAt,
+          })
+          .where(eq(exportStorageCleanupRequest.id, input.cleanupRequestId))
+          .returning(),
+      catch: (cause) =>
+        new ExportRepositoryError({
+          cause,
+          operation: "markExportStorageCleanupRequestRetryable",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   return {
     completeExportArtifactEffect,
     createExportArtifactEffect,
+    createExportStorageCleanupRequestEffect,
     exportWorkspaceBelongsToOrganizationEffect,
     failExportArtifactEffect,
     getExportArtifactEffect,
+    getExportStorageCleanupRequestEffect,
+    listReadyExportStorageCleanupRequestsEffect,
     listExportArtifactsEffect,
+    markExportStorageCleanupRequestCompletedEffect,
+    markExportStorageCleanupRequestRetryableEffect,
   }
 }
 

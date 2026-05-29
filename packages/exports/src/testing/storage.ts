@@ -9,6 +9,7 @@ import {
 import { exportsTestDate } from "./types.js"
 
 export type CreateFakeExportStorageServiceOptions = {
+  readonly failDelete?: boolean
   readonly failUpload?: boolean
 }
 
@@ -20,19 +21,26 @@ export function createFakeExportStorageService(
 
   return {
     deleteStorageObjectEffect: (input) =>
-      Effect.sync(() => {
-        const existing = records.get(input.storageObjectId)
-        const deleted = {
-          ...(existing ?? createStorageObjectRecord()),
-          deletedAt: now,
-          status: "deleted",
-          updatedAt: now,
-        } satisfies StorageObjectRecord
+      options.failDelete
+        ? Effect.fail(
+            new StorageObjectInputError({
+              field: "storageObjectId",
+              message: "Fake storage delete failed.",
+            })
+          )
+        : Effect.sync(() => {
+            const existing = records.get(input.storageObjectId)
+            const deleted = {
+              ...(existing ?? createStorageObjectRecord()),
+              deletedAt: now,
+              status: "deleted",
+              updatedAt: now,
+            } satisfies StorageObjectRecord
 
-        records.set(deleted.id, deleted)
+            records.set(deleted.id, deleted)
 
-        return deleted
-      }),
+            return deleted
+          }),
     getStorageObjectEffect: (input) =>
       Effect.sync(() => records.get(input.storageObjectId) ?? createStorageObjectRecord()),
     listStorageObjectsEffect: () => Effect.sync(() => [...records.values()]),
