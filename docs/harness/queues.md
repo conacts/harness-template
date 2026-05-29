@@ -52,6 +52,13 @@ Vercel Queues transports a shared event envelope:
 The package validates this shape before publishing and before dispatching
 callbacks. Keep event names dot-delimited, lowercase, and action-oriented.
 
+Queue consumers that call protected product services must receive an explicit
+access handoff through the handler context, not infer permissions from the event
+payload or queue topic. Use `DispatchQueueEventInput.accessHandoff` for the
+verified actor, allowed action ids, and permission grants that the handler will
+pass to package services. If no verified actor exists, the handler should fail
+before durable product state changes.
+
 ## Topics
 
 The package defines stable topic names:

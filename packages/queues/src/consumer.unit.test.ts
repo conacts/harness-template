@@ -55,8 +55,92 @@ describe("createQueueEventDispatcher", () => {
       messageId: "msg_123",
       topicName: "workspace-events",
     })
-    expect(handler).toHaveBeenCalledWith(input)
+    expect(handler).toHaveBeenCalledWith({
+      ...input,
+      accessHandoff: null,
+    })
   })
+
+  it("threads verified access handoff metadata into protected handlers", async () => {
+    const handler = vi.fn<QueueEventHandler>()
+    const accessHandoff = {
+      authorization: {
+        actor: {
+          organizationId: "org_123",
+          systemId: "workspace-events-consumer",
+          type: "system",
+          workspaceId: "workspace_123",
+        },
+        allowedActionIds: ["workspaces.update"],
+        permissionGrants: [{ permissions: ["update"], resource: "workspace" }],
+      },
+      organizationId: "org_123",
+      workspaceId: "workspace_123",
+    }
+    const service = createQueueEventDispatcher({
+      accessHandoff,
+      handlers: {
+        [queueEventNames.workspace.created]: handler,
+      },
+    })
+    const input = {
+      envelope: {
+        id: "evt_00000000-0000-4000-8000-000000000000" as const,
+        event: queueEventNames.workspace.created,
+        version: 1,
+        occurredAt: "2026-05-19T00:00:00.000Z",
+        payload: {
+          workspaceId: "workspace_123",
+        },
+      },
+      metadata,
+      receivedAt,
+    }
+
+    await service.dispatchQueueEvent(input)
+
+    expect(handler).toHaveBeenCalledWith({
+      ...input,
+      accessHandoff,
+    })
+  })
+
+  it.effect("lets protected handlers fail before mutation when access handoff is missing", () =>
+    Effect.gen(function* () {
+      let mutationAttempted = false
+      const error = yield* Effect.flip(
+        dispatchQueueEventEffect(
+          {
+            envelope: {
+              id: "evt_00000000-0000-4000-8000-000000000000",
+              event: queueEventNames.workspace.created,
+              version: 1,
+              occurredAt: "2026-05-19T00:00:00.000Z",
+              payload: {
+                workspaceId: "workspace_123",
+              },
+            },
+            metadata,
+            receivedAt,
+          },
+          {
+            handlers: {
+              [queueEventNames.workspace.created]: (input) => {
+                if (!input.accessHandoff) {
+                  throw new Error("Verified queue access handoff is required.")
+                }
+
+                mutationAttempted = true
+              },
+            },
+          }
+        )
+      )
+
+      assert.instanceOf(error, QueueHandlerError)
+      assert.strictEqual(mutationAttempted, false)
+    })
+  )
 
   it("accepts unknown events by default", async () => {
     const service = createQueueEventDispatcher()

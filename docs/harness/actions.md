@@ -162,6 +162,13 @@ Tool-linked actions must declare a `tool` surface and a tool reference in the
 action manifest. This keeps agent-callable behavior visible to coverage checks
 without making `packages/actions` execute tools directly.
 
+Tool execution contexts that call protected product services must carry a
+verified authorization handoff. For agent-backed tools, `packages/agents`
+derives that handoff from the persisted run permission snapshot and passes it as
+`ToolExecutionContext.authorization`. Product tools must pass that authorization
+through to their owning service and must not treat descriptor
+`requiredPermissions` as runtime grants.
+
 New tool-linked actions may put the tool metadata directly on the structured
 surface:
 

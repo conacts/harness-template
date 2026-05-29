@@ -33,6 +33,12 @@ do not boot workflow workers. Set `WORKFLOW_RUNTIME_ENABLED=1` only when
 intentionally debugging workflow runtime routes locally; otherwise cron routes
 should fail loudly with the configured "workflow starter missing" API error.
 
+Workflow starters that invoke protected product services must pass a verified
+access actor through their serializable input or module-local dependency
+context. First-party workflow and system actors are trusted only when the target
+action manifest declares the matching `trustedActorTypes` value; otherwise the
+service-layer `@repo/access` check must deny the call.
+
 Use this split:
 
 - Starting a workflow run is real IO. Keep that dependency in

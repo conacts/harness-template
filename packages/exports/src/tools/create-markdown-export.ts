@@ -164,6 +164,10 @@ function createToolAuditActor(actor: ToolExecutionContext["actor"]): AuditActor 
 function createToolAccessAuthorization(
   context: ToolExecutionContext
 ): ExportAccessAuthorizationInput {
+  if (context.authorization) {
+    return context.authorization
+  }
+
   const actor = context.actor
 
   if (!actor) {
@@ -178,8 +182,8 @@ function createToolAccessAuthorization(
 
   return {
     actor: createToolAccessActor(actor, context),
-    allowedActionIds: ["exports.create"],
-    permissionGrants: createMarkdownExportToolContract.requiredPermissions,
+    allowedActionIds: [],
+    permissionGrants: [],
   }
 }
 
