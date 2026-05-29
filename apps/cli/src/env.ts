@@ -32,6 +32,43 @@ export function createCliEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
 
 export type CliEnv = ReturnType<typeof createCliEnv>
 
+export function createCliIntegrationTestEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
+  return createEnv({
+    server: {
+      BETTER_AUTH_SECRET: z.string().min(32),
+      BETTER_AUTH_URL: z.url(),
+      DATABASE_URL: z.string().min(1),
+      HARNESS_API_DIRECT_URL: z.url(),
+      HARNESS_API_URL: z.url(),
+      HARNESS_WORKSPACE: z.string().min(1),
+    },
+    runtimeEnvStrict: {
+      BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
+      BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
+      DATABASE_URL: runtimeEnv.DATABASE_URL,
+      HARNESS_API_DIRECT_URL: runtimeEnv.HARNESS_API_DIRECT_URL,
+      HARNESS_API_URL: runtimeEnv.HARNESS_API_URL,
+      HARNESS_WORKSPACE: runtimeEnv.HARNESS_WORKSPACE,
+    },
+    emptyStringAsUndefined: true,
+    onValidationError: (issues) => {
+      throw new Error(
+        [
+          "Missing CLI integration environment.",
+          "Run `pnpm runtime:setup` and `pnpm db:setup` before `pnpm --filter cli test:int`.",
+          ...issues.map((issue) => {
+            const path = issue.path?.join(".") || "environment"
+
+            return `- ${path}: ${issue.message}`
+          }),
+        ].join("\n")
+      )
+    },
+  })
+}
+
+export type CliIntegrationTestEnv = ReturnType<typeof createCliIntegrationTestEnv>
+
 export function createCliMaterializerEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
   return createEnv({
     server: {
