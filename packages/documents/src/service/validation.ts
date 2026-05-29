@@ -314,27 +314,26 @@ export const normalizeRequiredTextEffect = Effect.fn("documents.service.normaliz
   }
 )
 
-const normalizeOptionalTextEffect = Effect.fn("documents.service.normalizeOptionalText")(function* (
-  field: string,
-  value: string | null | undefined
-) {
-  if (value === null || value === undefined) {
-    return null
+export const normalizeOptionalTextEffect = Effect.fn("documents.service.normalizeOptionalText")(
+  function* (field: string, value: string | null | undefined) {
+    if (value === null || value === undefined) {
+      return null
+    }
+
+    const normalized = value.trim()
+
+    if (!normalized) {
+      return yield* Effect.fail(
+        new DocumentsInputError({
+          field,
+          message: `Documents ${field} must be omitted or a non-empty string.`,
+        })
+      )
+    }
+
+    return normalized
   }
-
-  const normalized = value.trim()
-
-  if (!normalized) {
-    return yield* Effect.fail(
-      new DocumentsInputError({
-        field,
-        message: `Documents ${field} must be omitted or a non-empty string.`,
-      })
-    )
-  }
-
-  return normalized
-})
+)
 
 const normalizeNonNegativeSafeIntegerEffect = Effect.fn(
   "documents.service.normalizeNonNegativeInteger"

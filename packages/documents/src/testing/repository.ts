@@ -121,9 +121,29 @@ export function createMemoryDocumentsRepository(
 
         return record
       }),
+    getDocumentChunkEffect: (input) =>
+      Effect.sync(() => {
+        const record = chunks.get(input.documentChunkId)
+
+        if (record?.organizationId !== input.organizationId) {
+          return null
+        }
+
+        return record
+      }),
     getDocumentParseRunEffect: (input) =>
       Effect.sync(() => {
         const record = parseRuns.get(input.parseRunId)
+
+        if (record?.organizationId !== input.organizationId) {
+          return null
+        }
+
+        return record
+      }),
+    getDocumentSourceSpanEffect: (input) =>
+      Effect.sync(() => {
+        const record = sourceSpans.get(input.documentSourceSpanId)
 
         if (record?.organizationId !== input.organizationId) {
           return null

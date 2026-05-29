@@ -14,7 +14,11 @@ import {
 } from "./errors.js"
 import type { ChatAccessAuthorizationInput } from "./access.js"
 import type { ChatActor } from "./chat.js"
-import { createChatService, type ChatOrganizationContext } from "./service/index.js"
+import {
+  createChatService,
+  type ChatLinkedResourceValidator,
+  type ChatOrganizationContext,
+} from "./service/index.js"
 import { chatTestDate, createMemoryChatRepository } from "./testing/index.js"
 
 describe("chat service lifecycle package tests", () => {
@@ -945,6 +949,7 @@ function createTestChatService() {
     createParticipantId: createSequenceId("chatpart_test"),
     createStreamId: createSequenceId("chatstream_test"),
     getRepository: () => repository,
+    linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,
   })
 
@@ -952,6 +957,13 @@ function createTestChatService() {
     auditRepository,
     repository,
     service,
+  }
+}
+
+function createAllowAllLinkedResourceValidator(): ChatLinkedResourceValidator {
+  return {
+    validateAttachmentEffect: () => Effect.void,
+    validateCitationEffect: () => Effect.void,
   }
 }
 

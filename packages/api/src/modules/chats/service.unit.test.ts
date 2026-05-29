@@ -1,7 +1,7 @@
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
-import { createChatService } from "@repo/chat"
+import { createChatService, type ChatLinkedResourceValidator } from "@repo/chat"
 import { chatTestDate, createMemoryChatRepository } from "@repo/chat/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
@@ -45,6 +45,7 @@ describe("createChatsApiService", () => {
         createChatId: () => "chat_1",
         createMessageId: () => "chatmsg_1",
         getRepository: () => repository,
+        linkedResources: createAllowAllLinkedResourceValidator(),
         now: () => chatTestDate,
       })
       const service = createChatsApiService({
@@ -169,6 +170,13 @@ describe("createChatsApiService", () => {
     })
   )
 })
+
+function createAllowAllLinkedResourceValidator(): ChatLinkedResourceValidator {
+  return {
+    validateAttachmentEffect: () => Effect.void,
+    validateCitationEffect: () => Effect.void,
+  }
+}
 
 function createIdSequence(values: readonly string[]): () => string {
   const remaining = [...values]

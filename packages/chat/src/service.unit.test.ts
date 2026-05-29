@@ -3,12 +3,36 @@ import { Effect } from "effect"
 
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { createDocumentsService } from "@repo/documents"
+import {
+  buildCreateDocumentChunkRecordInput,
+  buildCreateDocumentRecordInput,
+  buildCreateDocumentSourceSpanRecordInput,
+  buildCreateDocumentVersionRecordInput,
+  createMemoryDocumentsRepository,
+} from "@repo/documents/testing"
+import { createEvidenceService } from "@repo/evidence"
+import {
+  buildEvidenceCitationRecord,
+  buildEvidenceClaimRecord,
+  createMemoryEvidenceRepository,
+} from "@repo/evidence/testing"
 
 import { chatAuditActions } from "./audit/index.js"
-import { ChatAuditRecordError, ChatInputError, ChatNotFoundError } from "./errors.js"
+import {
+  ChatAuditRecordError,
+  ChatInputError,
+  ChatLinkedResourceNotFoundError,
+  ChatNotFoundError,
+} from "./errors.js"
 import type { ChatAccessAuthorizationInput } from "./access.js"
 import type { ChatActor } from "./chat.js"
-import { createChatService, type ChatOrganizationContext } from "./service/index.js"
+import {
+  createChatService,
+  createOwnerPackageChatLinkedResourceValidator,
+  type ChatLinkedResourceValidator,
+  type ChatOrganizationContext,
+} from "./service/index.js"
 import { chatTestDate, createMemoryChatRepository } from "./testing/index.js"
 
 describe("createChatService", () => {
@@ -211,6 +235,174 @@ describe("createChatService", () => {
     })
   )
 
+  it.effect("validates chat document attachments and citation sources through documents", () =>
+    Effect.gen(function* () {
+      const { documents, service } = createTestChatServiceWithOwnerResources()
+      const context = createTestContext()
+      const chat = yield* service.createChatEffect(context, {
+        ownerUserId: "user_1",
+        title: "Evidence review",
+      })
+      const message = yield* service.postChatMessageEffect(context, {
+        chatId: chat.id,
+        parts: [{ text: "Review this document.", type: "text" }],
+        role: "user",
+        source: "human",
+      })
+      yield* documents.createDocumentEffect(
+        buildCreateDocumentRecordInput({
+          id: "doc_1",
+          organizationId: context.organizationId,
+        })
+      )
+      yield* documents.createDocumentVersionEffect(
+        buildCreateDocumentVersionRecordInput({
+          documentId: "doc_1",
+          id: "docver_1",
+          organizationId: context.organizationId,
+        })
+      )
+      yield* documents.createDocumentParseRunEffect({
+        documentId: "doc_1",
+        documentVersionId: "docver_1",
+        id: "docparse_1",
+        organizationId: context.organizationId,
+        parserType: "plain_text",
+      })
+      yield* documents.createDocumentChunkEffect(
+        buildCreateDocumentChunkRecordInput({
+          documentId: "doc_1",
+          documentParseRunId: "docparse_1",
+          documentVersionId: "docver_1",
+          id: "docchunk_1",
+          organizationId: context.organizationId,
+        })
+      )
+      yield* documents.createDocumentSourceSpanEffect(
+        buildCreateDocumentSourceSpanRecordInput({
+          documentChunkId: "docchunk_1",
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          id: "docspan_1",
+          organizationId: context.organizationId,
+        })
+      )
+
+      const attachment = yield* service.attachChatMessageResourceEffect(context, {
+        chatId: chat.id,
+        chatMessageId: message.id,
+        resourceId: "doc_1",
+        resourceType: "document",
+      })
+      const chunkAttachment = yield* service.attachChatMessageResourceEffect(context, {
+        chatId: chat.id,
+        chatMessageId: message.id,
+        resourceId: "docchunk_1",
+        resourceType: "document_chunk",
+      })
+      const citation = yield* service.recordChatMessageCitationEffect(context, {
+        chatId: chat.id,
+        chatMessageId: message.id,
+        documentChunkId: "docchunk_1",
+        documentId: "doc_1",
+        documentSourceSpanId: "docspan_1",
+        resourceId: "doc_1",
+        resourceType: "document",
+      })
+      const crossOrganizationError = yield* Effect.flip(
+        service.attachChatMessageResourceEffect(context, {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          resourceId: "doc_other_org",
+          resourceType: "document",
+        })
+      )
+
+      assert.strictEqual(attachment.resourceId, "doc_1")
+      assert.strictEqual(chunkAttachment.resourceType, "document_chunk")
+      assert.strictEqual(citation.documentChunkId, "docchunk_1")
+      assert.ok(crossOrganizationError instanceof ChatLinkedResourceNotFoundError)
+      assert.strictEqual(crossOrganizationError.resourceType, "document")
+    })
+  )
+
+  it.effect("denies sibling-workspace evidence resources through evidence access", () =>
+    Effect.gen(function* () {
+      const { service } = createTestChatServiceWithOwnerResources({
+        evidence: createEvidenceService({
+          getRepository: () =>
+            createMemoryEvidenceRepository({
+              citations: [
+                buildEvidenceCitationRecord({
+                  evidenceClaimId: "eclaim_1",
+                  id: "ecite_sibling",
+                  organizationId: "org_1",
+                  workspaceId: "workspace_2",
+                }),
+              ],
+              claims: [
+                buildEvidenceClaimRecord({
+                  id: "eclaim_1",
+                  organizationId: "org_1",
+                  workspaceId: "workspace_2",
+                }),
+              ],
+              workspaceLinks: [
+                { id: "workspace_1", organizationId: "org_1" },
+                { id: "workspace_2", organizationId: "org_1" },
+              ],
+            }),
+        }),
+      })
+      const context = createTestContext({
+        authorization: createTestAuthorization({ id: "user_1", type: "user" }, "org_1", {
+          extraGrants: [
+            { permissions: ["read"], resource: "evidence_claim" },
+            { permissions: ["read"], resource: "evidence_citation" },
+          ],
+          workspaceId: "workspace_1",
+        }),
+        workspaceId: "workspace_1",
+      })
+      const chat = yield* service.createChatEffect(context, {
+        ownerUserId: "user_1",
+        title: "Evidence review",
+        workspaceId: "workspace_1",
+      })
+      const message = yield* service.postChatMessageEffect(context, {
+        chatId: chat.id,
+        parts: [{ text: "Review this evidence.", type: "text" }],
+        role: "user",
+        source: "human",
+        workspaceId: "workspace_1",
+      })
+
+      const claimError = yield* Effect.flip(
+        service.attachChatMessageResourceEffect(context, {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          resourceId: "eclaim_1",
+          resourceType: "evidence_claim",
+          workspaceId: "workspace_1",
+        })
+      )
+      const citationError = yield* Effect.flip(
+        service.recordChatMessageCitationEffect(context, {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          resourceId: "ecite_sibling",
+          resourceType: "evidence_citation",
+          workspaceId: "workspace_1",
+        })
+      )
+
+      assert.ok(claimError instanceof ChatLinkedResourceNotFoundError)
+      assert.strictEqual(claimError.resourceType, "evidence_claim")
+      assert.ok(citationError instanceof ChatLinkedResourceNotFoundError)
+      assert.strictEqual(citationError.resourceType, "evidence_citation")
+    })
+  )
+
   it.effect("requires chat action permissions before durable work", () =>
     Effect.gen(function* () {
       const organizationOnlyContext = createTestContext({
@@ -371,6 +563,7 @@ function createTestChatService() {
     createParticipantId: createSequenceId("chatpart_test"),
     createStreamId: createSequenceId("chatstream_test"),
     getRepository: () => repository,
+    linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,
   })
 
@@ -378,6 +571,58 @@ function createTestChatService() {
     auditRepository,
     repository,
     service,
+  }
+}
+
+function createTestChatServiceWithOwnerResources(
+  overrides: {
+    readonly evidence?: ReturnType<typeof createEvidenceService>
+  } = {}
+) {
+  const documents = createMemoryDocumentsRepository()
+  const documentsService = createDocumentsService({
+    getRepository: () => documents,
+    now: () => chatTestDate,
+  })
+  const evidence =
+    overrides.evidence ??
+    createEvidenceService({
+      getRepository: () => createMemoryEvidenceRepository(),
+      now: () => chatTestDate,
+    })
+  const { auditRepository, repository } = createTestChatService()
+  const guardedService = createChatService({
+    audit: createAuditService({
+      createId: createSequenceId("audit_chat_test"),
+      getRepository: () => auditRepository,
+      now: () => chatTestDate,
+    }),
+    createAttachmentId: createSequenceId("chatatt_test"),
+    createCitationId: createSequenceId("chatcite_test"),
+    createChatId: createSequenceId("chat_test"),
+    createMessageId: createSequenceId("chatmsg_test"),
+    createParticipantId: createSequenceId("chatpart_test"),
+    createStreamId: createSequenceId("chatstream_test"),
+    getRepository: () => repository,
+    linkedResources: createOwnerPackageChatLinkedResourceValidator({
+      documents: documentsService,
+      evidence,
+    }),
+    now: () => chatTestDate,
+  })
+
+  return {
+    auditRepository,
+    documents,
+    repository,
+    service: guardedService,
+  }
+}
+
+function createAllowAllLinkedResourceValidator(): ChatLinkedResourceValidator {
+  return {
+    validateAttachmentEffect: () => Effect.void,
+    validateCitationEffect: () => Effect.void,
   }
 }
 
@@ -411,24 +656,33 @@ function createTestContext(
 
 function createTestAuthorization(
   actor: ChatActor,
-  organizationId: string
+  organizationId: string,
+  options: {
+    readonly extraGrants?: NonNullable<ChatAccessAuthorizationInput["permissionGrants"]>
+    readonly workspaceId?: string | null
+  } = {}
 ): ChatAccessAuthorizationInput {
   return {
     actor: {
       organizationId,
       type: "user",
       userId: actor.id ?? "user_1",
+      workspaceId: options.workspaceId ?? null,
     },
-    permissionGrants: [
-      { permissions: ["create", "read", "update"], resource: "chat" },
-      { permissions: ["create"], resource: "chat_message" },
-      { permissions: ["read"], resource: "chat_message" },
-      { permissions: ["create"], resource: "chat_message_attachment" },
-      { permissions: ["create"], resource: "chat_message_citation" },
-      { permissions: ["create"], resource: "chat_participant" },
-      { permissions: ["create", "update"], resource: "chat_stream" },
-    ],
+    permissionGrants: [...createTestPermissionGrants(), ...(options.extraGrants ?? [])],
   }
+}
+
+function createTestPermissionGrants() {
+  return [
+    { permissions: ["create", "read", "update"], resource: "chat" },
+    { permissions: ["create"], resource: "chat_message" },
+    { permissions: ["read"], resource: "chat_message" },
+    { permissions: ["create"], resource: "chat_message_attachment" },
+    { permissions: ["create"], resource: "chat_message_citation" },
+    { permissions: ["create"], resource: "chat_participant" },
+    { permissions: ["create", "update"], resource: "chat_stream" },
+  ]
 }
 
 function createSequenceId(prefix: string): () => string {
