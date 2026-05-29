@@ -18,7 +18,7 @@ export type {
 export function createExportsApiService(
   options: CreateExportsApiServiceOptions = {}
 ): ExportsApiService {
-  const exportsService = options.exports ?? createExportsService()
+  const exportsService = options.exports ?? createExportsService({ storage: options.storage })
 
   return {
     completeExportEffect: (actor, input) => completeExportEffect(exportsService, actor, input),

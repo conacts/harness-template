@@ -1,5 +1,6 @@
 import type { ApiActorContext } from "@repo/auth"
 import type { ExportsService } from "@repo/exports"
+import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type { ExportsApiServiceError } from "../errors.js"
@@ -56,4 +57,5 @@ export type ExportsApiService = {
 
 export type CreateExportsApiServiceOptions = {
   readonly exports?: ExportsService
+  readonly storage?: StorageService
 }

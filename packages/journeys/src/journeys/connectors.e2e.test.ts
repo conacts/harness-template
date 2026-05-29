@@ -62,7 +62,7 @@ describe("connectors API journey", () => {
     expect(result.parsed.parseRun.status).toBe("completed")
     expect(result.parsed.chunks.map((chunk) => chunk.contentText)).toEqual([
       "Security Policy",
-      "All customer data is encrypted at rest and in transit. Access reviews are completed every quarter.",
+      "All customer data is encrypted at rest and in transit.\nAccess reviews are completed every quarter.",
     ])
     expect(result.chunk.contentText).toContain("All customer data is encrypted at rest")
     expect(result.chunks.chunks.map((chunk) => chunk.id)).toContain(result.chunk.id)

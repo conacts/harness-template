@@ -108,7 +108,6 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         externalResourceId: resource.id,
         values: {
           organizationId: scenario.organizationId,
-          syncJobId: syncJob.id,
         },
       })
     )
@@ -121,7 +120,6 @@ export const createConnectorMaterializationEvidenceFlow: CreateConnectorMaterial
         values: {
           documentId: document.id,
           organizationId: scenario.organizationId,
-          syncJobId: syncJob.id,
         },
       })
     )

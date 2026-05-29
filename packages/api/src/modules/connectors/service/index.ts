@@ -20,7 +20,7 @@ import type { ConnectorsApiService, CreateConnectorsApiServiceOptions } from "./
 export function createConnectorsApiService(
   options: CreateConnectorsApiServiceOptions = {}
 ): ConnectorsApiService {
-  const connectors = options.connectors ?? createConnectorsService()
+  const connectors = options.connectors ?? createConnectorsService({ storage: options.storage })
 
   return {
     checkConnectionHealthEffect: (actor, input) =>

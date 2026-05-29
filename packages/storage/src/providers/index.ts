@@ -15,6 +15,7 @@ export {
   type VercelBlobClient,
   type VercelBlobProvider,
 } from "./vercel/blob.js"
+export { createInMemoryStorageBlobService } from "./memory/blob.js"
 export type {
   DeleteStorageProviderObjectInput,
   ReadStorageProviderObjectTextInput,
