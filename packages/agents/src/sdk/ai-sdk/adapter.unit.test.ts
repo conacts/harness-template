@@ -85,6 +85,7 @@ describe("AI SDK v7 agents adapter", () => {
           type: "agent",
         },
         agentRunId: run.id,
+        authorization: runtimeContext.authorization,
         chatId: null,
         correlationId: "corr_1",
         messageId: null,

@@ -14,9 +14,31 @@ export type ToolActor = {
   readonly type: "agent" | "api_key" | "system" | "user" | "workflow"
 }
 
+export type ToolAccessActorInput = {
+  readonly agentProfileId?: string | null
+  readonly agentRunId?: string | null
+  readonly apiKeyId?: string | null
+  readonly configId?: string | null
+  readonly environment?: string | null
+  readonly organizationId?: string | null
+  readonly systemId?: string | null
+  readonly type: string
+  readonly userId?: string | null
+  readonly workflowId?: string | null
+  readonly workflowRunId?: string | null
+  readonly workspaceId?: string | null
+}
+
+export type ToolAccessAuthorization = {
+  readonly actor: ToolAccessActorInput
+  readonly allowedActionIds?: readonly string[]
+  readonly permissionGrants?: readonly ToolPermissionRequirement[]
+}
+
 export type ToolExecutionContext = {
   readonly actor?: ToolActor
   readonly agentRunId?: string | null
+  readonly authorization?: ToolAccessAuthorization | null
   readonly chatId?: string | null
   readonly correlationId?: string | null
   readonly idempotencyKey?: string | null

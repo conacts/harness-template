@@ -333,7 +333,11 @@ function validateEvidenceCitationQuote(options: EvidenceCitationAttachOptions):
       error: string
       ok: false
     } {
-  if (options.quoteText !== undefined && options.quoteText !== null && options.quoteHash == null) {
+  if (
+    options.quoteText !== undefined &&
+    options.quoteText !== null &&
+    (options.quoteHash === undefined || options.quoteHash === null)
+  ) {
     return {
       error: "Pass --quote-hash when --quote-text is provided.",
       ok: false,

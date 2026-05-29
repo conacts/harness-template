@@ -95,6 +95,45 @@ export class ChatNotFoundError extends Schema.TaggedErrorClass<ChatNotFoundError
   }
 }
 
+export class ChatLinkedResourceNotFoundError extends Schema.TaggedErrorClass<ChatLinkedResourceNotFoundError>()(
+  "ChatLinkedResourceNotFoundError",
+  {
+    message: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly resourceId: string; readonly resourceType: string }) {
+    super({
+      ...args,
+      message: `Linked chat resource ${args.resourceType} was not found.`,
+    })
+  }
+}
+
+export class ChatLinkedResourceValidationError extends Schema.TaggedErrorClass<ChatLinkedResourceValidationError>()(
+  "ChatLinkedResourceValidationError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.String,
+    resourceId: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly resourceId: string
+    readonly resourceType: string
+  }) {
+    super({
+      ...args,
+      message: `Linked chat resource validation failed for ${args.resourceType}.`,
+    })
+  }
+}
+
 export class ChatRepositoryError extends Schema.TaggedErrorClass<ChatRepositoryError>()(
   "ChatRepositoryError",
   {
@@ -117,6 +156,8 @@ export type ChatServiceError =
   | ChatConfigurationError
   | ChatInputError
   | ChatInvalidStateError
+  | ChatLinkedResourceNotFoundError
+  | ChatLinkedResourceValidationError
   | ChatNotFoundError
   | ChatRepositoryError
   | ChatSdkError

@@ -7,7 +7,7 @@ import type {
 import { Effect } from "effect"
 
 import type { CliResult } from "../output.js"
-import { type CommandOptions, runApiCommandEffect } from "./shared.js"
+import { type CommandOptions, runApiOperationCommandEffect } from "./shared.js"
 
 export type DocumentResponse = OperationResponse<"createDocument", 201>
 
@@ -105,50 +105,48 @@ export function runDocumentChunkList(
 const runDocumentCreateEffect = Effect.fn("cli.commands.documents.create")(function* (
   options: DocumentCreateOptions
 ) {
-  return yield* runApiCommandEffect<DocumentResponse>("documents create", "/documents", options, {
-    body: {
-      description: options.description,
-      organizationId: options.organizationId,
-      title: options.title,
-    },
-    method: "POST",
-  })
+  return yield* runApiOperationCommandEffect<DocumentResponse>(
+    "documents create",
+    options,
+    (client) =>
+      client.documents.createEffect({
+        description: options.description,
+        organizationId: options.organizationId,
+        title: options.title,
+      })
+  )
 })
 
 const runTextDocumentVersionCreateEffect = Effect.fn("cli.commands.documents.createTextVersion")(
   function* (options: TextDocumentVersionCreateOptions) {
-    return yield* runApiCommandEffect<DocumentVersionResponse>(
+    return yield* runApiOperationCommandEffect<DocumentVersionResponse>(
       "documents create-text-version",
-      buildDocumentTextVersionPath(options.documentId),
       options,
-      {
-        body: {
+      (client) =>
+        client.documents.createTextVersionEffect({
+          documentId: options.documentId,
           contentText: options.contentText,
           organizationId: options.organizationId,
           originalFilename: options.originalFilename,
-        },
-        method: "POST",
-      }
+        })
     )
   }
 )
 
 const runTextDocumentUploadReserveEffect = Effect.fn("cli.commands.documents.reserveTextUpload")(
   function* (options: TextDocumentUploadReserveOptions) {
-    return yield* runApiCommandEffect<ReserveTextDocumentUploadResponse>(
+    return yield* runApiOperationCommandEffect<ReserveTextDocumentUploadResponse>(
       "documents reserve-text-upload",
-      buildDocumentTextUploadReservePath(options.documentId),
       options,
-      {
-        body: {
+      (client) =>
+        client.documents.reserveTextUploadEffect({
+          documentId: options.documentId,
           byteSize: options.byteSize,
           checksumSha256: options.checksumSha256,
           contentType: options.contentType,
           organizationId: options.organizationId,
           originalFilename: options.originalFilename,
-        },
-        method: "POST",
-      }
+        })
     )
   }
 )
@@ -156,53 +154,47 @@ const runTextDocumentUploadReserveEffect = Effect.fn("cli.commands.documents.res
 const runUploadedTextDocumentVersionCreateEffect = Effect.fn(
   "cli.commands.documents.createUploadedTextVersion"
 )(function* (options: UploadedTextDocumentVersionCreateOptions) {
-  return yield* runApiCommandEffect<UploadedTextDocumentVersionResponse>(
+  return yield* runApiOperationCommandEffect<UploadedTextDocumentVersionResponse>(
     "documents create-uploaded-text-version",
-    buildDocumentTextUploadPath(options.documentId),
     options,
-    {
-      body: {
+    (client) =>
+      client.documents.createUploadedTextVersionEffect({
+        documentId: options.documentId,
         contentText: options.contentText,
         contentType: options.contentType,
         organizationId: options.organizationId,
         originalFilename: options.originalFilename,
-      },
-      method: "POST",
-    }
+      })
   )
 })
 
 const runUploadedTextDocumentVersionFinalizeEffect = Effect.fn(
   "cli.commands.documents.finalizeUploadedTextVersion"
 )(function* (options: UploadedTextDocumentVersionFinalizeOptions) {
-  return yield* runApiCommandEffect<UploadedTextDocumentVersionResponse>(
+  return yield* runApiOperationCommandEffect<UploadedTextDocumentVersionResponse>(
     "documents finalize-uploaded-text-version",
-    buildDocumentTextUploadFinalizePath(options.documentId),
     options,
-    {
-      body: {
+    (client) =>
+      client.documents.finalizeUploadedTextVersionEffect({
+        documentId: options.documentId,
         organizationId: options.organizationId,
         storageObjectId: options.storageObjectId,
-      },
-      method: "POST",
-    }
+      })
   )
 })
 
 const runTextDocumentVersionParseEffect = Effect.fn("cli.commands.documents.parseTextVersion")(
   function* (options: TextDocumentVersionParseOptions) {
-    return yield* runApiCommandEffect<ParseTextDocumentVersionResponse>(
+    return yield* runApiOperationCommandEffect<ParseTextDocumentVersionResponse>(
       "documents parse-text-version",
-      buildTextVersionParsePath(options.documentVersionId),
       options,
-      {
-        body: {
+      (client) =>
+        client.documents.parseTextVersionEffect({
+          documentVersionId: options.documentVersionId,
           contentText: options.contentText,
           maxChunkCharacters: options.maxChunkCharacters,
           organizationId: options.organizationId,
-        },
-        method: "POST",
-      }
+        })
     )
   }
 )
@@ -210,62 +202,29 @@ const runTextDocumentVersionParseEffect = Effect.fn("cli.commands.documents.pars
 const runUploadedTextDocumentVersionParseEffect = Effect.fn(
   "cli.commands.documents.parseUploadedTextVersion"
 )(function* (options: UploadedTextDocumentVersionParseOptions) {
-  return yield* runApiCommandEffect<ParseTextDocumentVersionResponse>(
+  return yield* runApiOperationCommandEffect<ParseTextDocumentVersionResponse>(
     "documents parse-uploaded-text-version",
-    buildUploadedTextVersionParsePath(options.documentVersionId),
     options,
-    {
-      body: {
+    (client) =>
+      client.documents.parseUploadedTextVersionEffect({
+        documentVersionId: options.documentVersionId,
         maxChunkCharacters: options.maxChunkCharacters,
         organizationId: options.organizationId,
-      },
-      method: "POST",
-    }
+      })
   )
 })
 
 const runDocumentChunkListEffect = Effect.fn("cli.commands.documents.listChunks")(function* (
   options: DocumentChunkListOptions
 ) {
-  return yield* runApiCommandEffect<DocumentChunkListResponse>(
+  return yield* runApiOperationCommandEffect<DocumentChunkListResponse>(
     "documents list-chunks",
-    buildDocumentChunksPath(options),
-    options
+    options,
+    (client) =>
+      client.documents.listChunksEffect({
+        documentVersionId: options.documentVersionId,
+        organizationId: options.organizationId,
+        limit: options.limit,
+      })
   )
 })
-
-function buildDocumentTextVersionPath(documentId: string): string {
-  return `/documents/${encodeURIComponent(documentId)}/versions/text`
-}
-
-function buildDocumentTextUploadReservePath(documentId: string): string {
-  return `/documents/${encodeURIComponent(documentId)}/versions/uploads/text/reserve`
-}
-
-function buildDocumentTextUploadPath(documentId: string): string {
-  return `/documents/${encodeURIComponent(documentId)}/versions/uploads/text`
-}
-
-function buildDocumentTextUploadFinalizePath(documentId: string): string {
-  return `/documents/${encodeURIComponent(documentId)}/versions/uploads/text/finalize`
-}
-
-function buildTextVersionParsePath(documentVersionId: string): string {
-  return `/documents/versions/${encodeURIComponent(documentVersionId)}/parse/text`
-}
-
-function buildUploadedTextVersionParsePath(documentVersionId: string): string {
-  return `/documents/versions/${encodeURIComponent(documentVersionId)}/parse/uploaded-text`
-}
-
-function buildDocumentChunksPath(options: DocumentChunkListOptions): string {
-  const query = new URLSearchParams({
-    organizationId: options.organizationId,
-  })
-
-  if (options.limit !== undefined) {
-    query.set("limit", String(options.limit))
-  }
-
-  return `/documents/versions/${encodeURIComponent(options.documentVersionId)}/chunks?${query}`
-}

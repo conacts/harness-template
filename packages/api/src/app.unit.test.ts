@@ -534,11 +534,22 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(Object.keys(workspacesPath.post.responses).sort()).toEqual([
+      "201",
+      "400",
+      "401",
+      "403",
+      "409",
+      "500",
+    ])
     expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
+    expect(Object.keys(document.paths["/workspaces/{workspaceId}"].patch.responses).sort()).toEqual(
+      ["200", "400", "401", "403", "404", "409", "500"]
+    )
     const documentsPath = document.paths["/documents"] ?? document.paths["/documents/"]
 
     expect(documentsPath).toBeDefined()
@@ -574,6 +585,9 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(
+      Object.keys(document.paths["/payments/checkout-sessions"].post.responses).sort()
+    ).toEqual(["201", "400", "401", "403", "404", "409", "500"])
     expect(document.paths["/payments/status"].get.security).toEqual([
       {
         ApiKeyAuth: [],

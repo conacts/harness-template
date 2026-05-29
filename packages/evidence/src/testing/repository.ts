@@ -8,6 +8,7 @@ import type {
   EvidenceClaimRecord,
   EvidenceOrganizationLinkRecordInput,
   EvidenceRepository,
+  GetEvidenceCitationRecordInput,
   GetEvidenceCitationSourceRecordInput,
   ListEvidenceCitationRecordsInput,
   ListEvidenceClaimRecordsInput,
@@ -88,6 +89,8 @@ export function createMemoryEvidenceRepository(
       Effect.sync(() => sources.get(createSourceLookupKey(input)) ?? null),
     getEvidenceCitationBySourceEffect: (input) =>
       Effect.sync(() => findCitationBySource([...citations.values()], input)),
+    getEvidenceCitationEffect: (input) =>
+      Effect.sync(() => findCitationById([...citations.values()], input)),
     getEvidenceClaimEffect: (input) =>
       Effect.sync(() => {
         const record = claims.get(input.evidenceClaimId)
@@ -136,6 +139,20 @@ export function createMemoryEvidenceRepository(
         return updated
       }),
   }
+}
+
+function findCitationById(
+  records: readonly EvidenceCitationRecord[],
+  input: GetEvidenceCitationRecordInput
+): EvidenceCitationRecord | null {
+  return (
+    records.find(
+      (record) =>
+        record.id === input.evidenceCitationId &&
+        record.organizationId === input.organizationId &&
+        (!input.workspaceId || record.workspaceId === input.workspaceId)
+    ) ?? null
+  )
 }
 
 function findCitationBySource(

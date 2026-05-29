@@ -26,6 +26,7 @@ type RequireWorkspaceActionAccessInput = {
   readonly authorization: WorkspaceAccessAuthorizationInput
   readonly getRepositoryEffect: () => Effect.Effect<WorkspaceRepository, WorkspaceServiceError>
   readonly organizationId: string
+  readonly workspaceId?: string | null
 }
 
 const workspaceActionMetadata = workspaceActionManifest.map(actionDefinitionToAccessActionMetadata)
@@ -44,11 +45,12 @@ export const requireWorkspaceActionAccessEffect = Effect.fn(
     actor: input.authorization.actor,
     organizationId: input.organizationId,
     resource: {
-      id: null,
+      id: input.workspaceId ?? null,
       organizationId: input.organizationId,
       type: "workspace",
-      workspaceId: null,
+      workspaceId: input.workspaceId ?? null,
     },
+    workspaceId: input.workspaceId ?? null,
   }).pipe(Effect.provide(createAccessReadersLayer(readers)))
 })
 
@@ -76,7 +78,7 @@ function createWorkspaceAccessReaders(input: {
             id: query.resourceId,
             organizationId: query.organizationId,
             type: "workspace",
-            workspaceId: null,
+            workspaceId: query.resourceId,
           }
         }),
     },

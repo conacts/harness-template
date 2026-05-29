@@ -146,6 +146,8 @@
           "CHAT_AUDIT_FAILED",
           "CHAT_CONFIGURATION_FAILED",
           "CHAT_INVALID_STATE",
+          "CHAT_LINKED_RESOURCE_NOT_FOUND",
+          "CHAT_LINKED_RESOURCE_VALIDATION_FAILED",
           "CHAT_ORGANIZATION_REQUIRED",
           "CHAT_REPOSITORY_FAILED",
           "CHAT_RESOURCE_NOT_FOUND",
@@ -5576,6 +5578,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "The workspace operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -5631,6 +5643,26 @@
           },
           "403": {
             "description": "The API key cannot create workspaces for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The workspace operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The workspace operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5697,6 +5729,16 @@
           },
           "404": {
             "description": "The workspace does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The workspace operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5788,6 +5830,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The workspace operation conflicts with the current resource state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The workspace operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -5845,6 +5907,16 @@
           },
           "404": {
             "description": "The workspace does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The workspace operation failed unexpectedly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11464,6 +11536,26 @@
           },
           "403": {
             "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested billing resource does not exist for the current organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payments operation conflicts with the current billing resource state.",
             "content": {
               "application/json": {
                 "schema": {

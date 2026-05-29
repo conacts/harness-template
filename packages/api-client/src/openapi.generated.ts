@@ -1096,6 +1096,8 @@ export interface components {
       | "CHAT_AUDIT_FAILED"
       | "CHAT_CONFIGURATION_FAILED"
       | "CHAT_INVALID_STATE"
+      | "CHAT_LINKED_RESOURCE_NOT_FOUND"
+      | "CHAT_LINKED_RESOURCE_VALIDATION_FAILED"
       | "CHAT_ORGANIZATION_REQUIRED"
       | "CHAT_REPOSITORY_FAILED"
       | "CHAT_RESOURCE_NOT_FOUND"
@@ -3945,6 +3947,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The workspace operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   createWorkspace: {
@@ -3989,6 +4000,24 @@ export interface operations {
       }
       /** @description The API key cannot create workspaces for the organization. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The workspace operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The workspace operation failed unexpectedly. */
+      500: {
         headers: {
           [name: string]: unknown
         }
@@ -4045,6 +4074,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The workspace operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   deleteWorkspace: {
@@ -4087,6 +4125,15 @@ export interface operations {
       }
       /** @description The workspace does not exist for the current organization. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The workspace operation failed unexpectedly. */
+      500: {
         headers: {
           [name: string]: unknown
         }
@@ -4149,6 +4196,24 @@ export interface operations {
       }
       /** @description The workspace does not exist for the current organization. */
       404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The workspace operation conflicts with the current resource state. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The workspace operation failed unexpectedly. */
+      500: {
         headers: {
           [name: string]: unknown
         }
@@ -8253,6 +8318,24 @@ export interface operations {
       }
       /** @description The API key cannot access the requested organization. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested billing resource does not exist for the current organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The payments operation conflicts with the current billing resource state. */
+      409: {
         headers: {
           [name: string]: unknown
         }

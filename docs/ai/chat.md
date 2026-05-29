@@ -181,6 +181,20 @@ belongs to the same organization and that list/get operations apply the same
 workspace boundary consistently. Attachments and citations must not link a
 message to resources from another organization.
 
+Chat attachment and citation writes must validate supported linked resources
+through their owning packages before persisting transcript links:
+
+- `document` and document chunk/source-span citation fields through
+  `packages/documents`;
+- `storage_object` and attachment `storage_object_id` through
+  `packages/storage`;
+- `evidence_claim` and `evidence_citation` through `packages/evidence`, using
+  the caller's authorization context so workspace-scoped actors cannot link
+  sibling-workspace evidence.
+
+Chat stores the transcript link after those owner checks succeed. It should not
+clone document, storage, or evidence ownership policy locally.
+
 Product code should not insert chat child rows directly. The tables
 duplicate `organization_id` and `workspace_id` for cleanup, audit, and
 debugging, but package service/repository methods are the source of truth for

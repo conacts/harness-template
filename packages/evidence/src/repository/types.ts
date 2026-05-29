@@ -88,6 +88,12 @@ export type ListEvidenceCitationRecordsInput = {
   readonly organizationId: string
 }
 
+export type GetEvidenceCitationRecordInput = {
+  readonly evidenceCitationId: string
+  readonly organizationId: string
+  readonly workspaceId?: string
+}
+
 export type GetEvidenceCitationSourceRecordInput = {
   readonly documentChunkId: string
   readonly documentId: string
@@ -121,6 +127,9 @@ export type EvidenceRepository = {
   ) => Effect.Effect<boolean, EvidenceRepositoryError>
   readonly getEvidenceCitationBySourceEffect: (
     input: GetEvidenceCitationBySourceRecordInput
+  ) => Effect.Effect<EvidenceCitationRecord | null, EvidenceRepositoryError>
+  readonly getEvidenceCitationEffect: (
+    input: GetEvidenceCitationRecordInput
   ) => Effect.Effect<EvidenceCitationRecord | null, EvidenceRepositoryError>
   readonly getEvidenceCitationSourceEffect: (
     input: GetEvidenceCitationSourceRecordInput

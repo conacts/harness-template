@@ -18,6 +18,15 @@ export function buildToolExecutionContext(
   return {
     actor: buildToolActor(),
     agentRunId: null,
+    authorization: {
+      actor: {
+        organizationId: "org_123",
+        type: "user",
+        userId: "user_123",
+        workspaceId: "workspace_123",
+      },
+      permissionGrants: [],
+    },
     chatId: null,
     correlationId: "corr_tools_test",
     idempotencyKey: "idem_tools_test",

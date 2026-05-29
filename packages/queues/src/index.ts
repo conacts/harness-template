@@ -1,4 +1,10 @@
 export {
+  type QueueAccessActorInput,
+  type QueueAccessAuthorization,
+  type QueueAccessHandoff,
+  type QueueAccessPermissionGrant,
+} from "./access.js"
+export {
   createVercelPollingQueueClient,
   createVercelPollingQueueClientEffect,
   createVercelQueueClient,

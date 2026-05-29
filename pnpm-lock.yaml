@@ -763,6 +763,15 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@repo/evidence':
+        specifier: workspace:*
+        version: link:../evidence
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../storage
       ai:
         specifier: 6.0.190
         version: 6.0.190(zod@4.4.3)

@@ -6,13 +6,22 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { createArtifactWorkflowExampleEffect } from "../example.js"
 import { assertMaterializedArtifactWorkflow } from "./assertions.js"
-import { materializeArtifactWorkflowExampleEffect, type DbClientModule } from "./materialize.js"
+import {
+  createArtifactWorkflowMaterializerTarget,
+  materializeArtifactWorkflowExampleEffect,
+  type DbClientModule,
+} from "./materialize.js"
 import {
   listArtifactWorkflowAuditActionsEffect,
   readMaterializedArtifactWorkflowEffect,
 } from "./readback.js"
 
 let dbClient: DbClientModule
+const target = createArtifactWorkflowMaterializerTarget({
+  databaseUrl: "postgres://local:test@127.0.0.1:5432/harness_examples_test",
+  harnessWorkspace: "examples-test-workspace",
+  nodeEnv: "test",
+})
 
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
@@ -51,6 +60,7 @@ describe("artifact workflow example DB composition", () => {
         },
         runId,
         sourceResolvedExample: sourceExample.resolvedExample,
+        target,
       }).pipe(Effect.orDie)
     )
     const persisted = await Effect.runPromise(
@@ -87,6 +97,7 @@ describe("artifact workflow example DB composition", () => {
         },
         runId,
         sourceResolvedExample: sourceExample.resolvedExample,
+        target,
       }).pipe(Effect.orDie)
     )
 
@@ -101,6 +112,7 @@ describe("artifact workflow example DB composition", () => {
         },
         runId,
         sourceResolvedExample: sourceExample.resolvedExample,
+        target,
       }).pipe(Effect.orDie)
     )
     const persisted = await Effect.runPromise(
