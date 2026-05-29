@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { ExampleMaterializerTargetError } from "../../../errors.js"
 import { artifactWorkflowExampleName } from "../definition.js"
 import { materializeArtifactWorkflowAgentChatEffect } from "./agent-chat.js"
 import { materializeArtifactWorkflowDocumentEvidenceEffect } from "./document-evidence.js"
@@ -7,20 +8,62 @@ import { materializeArtifactWorkflowExportEffect } from "./export-artifact.js"
 import { materializeArtifactWorkflowIdentityEffect } from "./identity.js"
 import { createMaterializedArtifactWorkflowResolvedExample } from "./resolved.js"
 import { createArtifactWorkflowStorageService } from "./storage.js"
+import { artifactWorkflowMaterializerTargetBrand } from "./types.js"
 import type {
+  ArtifactWorkflowMaterializerTarget,
+  ArtifactWorkflowMaterializerTargetInput,
   MaterializedArtifactWorkflow,
   MaterializeArtifactWorkflowExampleInput,
 } from "./types.js"
 
 export type {
+  ArtifactWorkflowMaterializerTarget,
+  ArtifactWorkflowMaterializerTargetInput,
   DbClientModule,
   MaterializedArtifactWorkflow,
   MaterializeArtifactWorkflowExampleInput,
 } from "./types.js"
 
+export function createArtifactWorkflowMaterializerTarget(
+  input: ArtifactWorkflowMaterializerTargetInput
+): ArtifactWorkflowMaterializerTarget {
+  const target = {
+    [artifactWorkflowMaterializerTargetBrand]: true,
+    databaseUrl: input.databaseUrl,
+    harnessWorkspace: input.harnessWorkspace,
+    nodeEnv: input.nodeEnv ?? null,
+    safety: "local-development-only",
+    vercelEnv: input.vercelEnv ?? null,
+  } satisfies ArtifactWorkflowMaterializerTarget
+
+  const error = validateArtifactWorkflowMaterializerTarget(target)
+
+  if (error) {
+    throw error
+  }
+
+  return target
+}
+
+export function createArtifactWorkflowMaterializerTargetEffect(
+  input: ArtifactWorkflowMaterializerTargetInput
+): Effect.Effect<ArtifactWorkflowMaterializerTarget, ExampleMaterializerTargetError> {
+  return Effect.try({
+    try: () => createArtifactWorkflowMaterializerTarget(input),
+    catch: (cause) =>
+      cause instanceof ExampleMaterializerTargetError
+        ? cause
+        : new ExampleMaterializerTargetError({
+            code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+  })
+}
+
 export const materializeArtifactWorkflowExampleEffect = Effect.fn(
   "examples.testing.materializeArtifactWorkflow"
 )(function* (input: MaterializeArtifactWorkflowExampleInput) {
+  yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
   yield* validateSourceResolvedExampleEffect(input.sourceResolvedExample)
 
   const identity = yield* materializeArtifactWorkflowIdentityEffect(input)
@@ -89,6 +132,57 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
     workspace: identity.workspace,
   } satisfies MaterializedArtifactWorkflow
 })
+
+function validateArtifactWorkflowMaterializerTargetEffect(
+  target: ArtifactWorkflowMaterializerTarget
+): Effect.Effect<void, ExampleMaterializerTargetError> {
+  const error = validateArtifactWorkflowMaterializerTarget(target)
+
+  return error ? Effect.fail(error) : Effect.void
+}
+
+function validateArtifactWorkflowMaterializerTarget(
+  target: ArtifactWorkflowMaterializerTarget
+): ExampleMaterializerTargetError | null {
+  if (
+    typeof target !== "object" ||
+    target === null ||
+    target[artifactWorkflowMaterializerTargetBrand] !== true
+  ) {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_UNVALIDATED",
+      message: "Examples materialization requires a validated local/development target.",
+    })
+  }
+
+  if (target.databaseUrl.trim() === "") {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target requires a database URL.",
+    })
+  }
+
+  if (target.harnessWorkspace.trim() === "") {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target requires a harness workspace.",
+    })
+  }
+
+  if (
+    target.nodeEnv === "production" ||
+    target.vercelEnv === "preview" ||
+    target.vercelEnv === "production"
+  ) {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
+      message:
+        "Refusing to materialize examples in a shared deployment environment. Use local, test, or development configuration.",
+    })
+  }
+
+  return null
+}
 
 const requiredSourceResourceTypes = [
   "agent_run",

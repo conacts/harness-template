@@ -60,8 +60,21 @@ export class ResolvedExampleError extends Schema.TaggedErrorClass<ResolvedExampl
   }
 }
 
+export class ExampleMaterializerTargetError extends Schema.TaggedErrorClass<ExampleMaterializerTargetError>()(
+  "ExampleMaterializerTargetError",
+  {
+    code: Schema.String,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly code: string; readonly message: string }) {
+    super(args)
+  }
+}
+
 export type ExampleError =
   | ExampleInputError
+  | ExampleMaterializerTargetError
   | ResolvedExampleError
   | ExampleExecutionError
   | ExampleNotFoundError

@@ -1,6 +1,8 @@
 import { createExampleEffect, type ResolvedExample } from "@repo/examples"
 import {
+  createArtifactWorkflowMaterializerTargetEffect,
   materializeArtifactWorkflowExampleEffect,
+  type ArtifactWorkflowMaterializerTarget,
   type DbClientModule,
 } from "@repo/examples/testing"
 import { Data, Effect } from "effect"
@@ -28,6 +30,7 @@ type ExamplesMaterializerInput = {
   readonly onCreatedUserId?: (userId: string) => void
   readonly runId: string
   readonly sourceResolvedExample: ResolvedExample
+  readonly target: ArtifactWorkflowMaterializerTarget
 }
 
 export type ExampleMaterializationReceipt = {
@@ -109,7 +112,12 @@ const materializeArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.materializeArtifactWorkflow.run"
 )(function* (options: ExamplesMaterializeArtifactWorkflowOptions) {
   const env = yield* resolveMaterializerEnvEffect(options.env)
-  yield* requireSafeMaterializerEnvironmentEffect(env)
+  const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+    databaseUrl: env.DATABASE_URL,
+    harnessWorkspace: env.HARNESS_WORKSPACE,
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  })
 
   const runId = yield* resolveRunIdEffect(options.runId)
   const sourceExample = yield* (
@@ -126,11 +134,13 @@ const materializeArtifactWorkflowEffect = Effect.fn(
         ),
         runId,
         sourceResolvedExample: sourceExample.resolvedExample,
+        target,
       })
     : yield* materializeArtifactWorkflowExampleEffect({
         dbClient: yield* loadDbClientEffect(),
         runId,
         sourceResolvedExample: sourceExample.resolvedExample,
+        target,
       })
 
   return createReceipt({
@@ -153,26 +163,6 @@ function resolveMaterializerEnvEffect(
         message: cause instanceof Error ? cause.message : String(cause),
       }),
   })
-}
-
-function requireSafeMaterializerEnvironmentEffect(
-  env: CliMaterializerEnv
-): Effect.Effect<void, ExamplesMaterializerCommandError> {
-  if (
-    env.NODE_ENV === "production" ||
-    env.VERCEL_ENV === "preview" ||
-    env.VERCEL_ENV === "production"
-  ) {
-    return Effect.fail(
-      new ExamplesMaterializerCommandError({
-        code: "EXAMPLES_MATERIALIZER_ENV_UNSAFE",
-        message:
-          "Refusing to materialize examples in a shared deployment environment. Use local, test, or development configuration.",
-      })
-    )
-  }
-
-  return Effect.void
 }
 
 function resolveRunIdEffect(

@@ -151,6 +151,10 @@ Rules:
 - Scenario-local `testing/` helpers may materialize an example through real
   package services for integration tests. Keep those helpers out of package
   runtime exports; they are proof fixtures, not seed/materializer commands.
+- Write-capable scenario-local materializers must require a validated
+  local/development target before accepting a DB client. CLI or harness
+  commands own environment parsing, then pass the validated target into the
+  materializer so direct imports cannot bypass shared-deployment safety policy.
 
 Implemented example scenarios:
 

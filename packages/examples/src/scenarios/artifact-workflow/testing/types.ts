@@ -65,10 +65,31 @@ export type MaterializedArtifactWorkflow = {
   readonly workspace: WorkspaceRecord
 }
 
+export const artifactWorkflowMaterializerTargetBrand = Symbol(
+  "examples.artifactWorkflowMaterializerTarget"
+)
+
+export type ArtifactWorkflowMaterializerTargetInput = {
+  readonly databaseUrl: string
+  readonly harnessWorkspace: string
+  readonly nodeEnv?: "development" | "production" | "test"
+  readonly vercelEnv?: "development" | "preview" | "production"
+}
+
+export type ArtifactWorkflowMaterializerTarget = {
+  readonly [artifactWorkflowMaterializerTargetBrand]: true
+  readonly databaseUrl: string
+  readonly harnessWorkspace: string
+  readonly nodeEnv: "development" | "production" | "test" | null
+  readonly safety: "local-development-only"
+  readonly vercelEnv: "development" | "preview" | "production" | null
+}
+
 export type MaterializeArtifactWorkflowExampleInput = {
   readonly dbClient: DbClientModule
   readonly onCreatedOrganizationId?: (organizationId: string) => void
   readonly onCreatedUserId?: (userId: string) => void
   readonly runId: string
   readonly sourceResolvedExample: ResolvedExample
+  readonly target: ArtifactWorkflowMaterializerTarget
 }

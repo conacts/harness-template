@@ -91,6 +91,11 @@ Scenario-local `testing/` helpers may materialize an example through real
 package services for integration tests and local/development command consumers.
 Those helpers are proof fixtures and approved testing surfaces, not package
 runtime seed commands or cleanup executors.
+Write-capable testing materializers require a validated local/development target
+created by the testing adapter before any durable state is written. Command
+surfaces such as `apps/cli` own environment parsing and then pass the validated
+target into the materializer; direct imports cannot call the write path with
+only a raw DB client.
 
 The first intended scenario is `artifact-workflow`:
 
