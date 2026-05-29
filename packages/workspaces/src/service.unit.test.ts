@@ -565,6 +565,11 @@ describe("workspaces service", () => {
           organizationId: "org_123",
         }),
         buildWorkspaceRecord({
+          id: "workspace_2",
+          organizationId: "org_123",
+          slug: "sibling-workspace",
+        }),
+        buildWorkspaceRecord({
           id: "workspace_other",
           organizationId: "org_other",
         }),
@@ -600,8 +605,33 @@ describe("workspaces service", () => {
         }),
         "AccessDeniedError"
       )
+      yield* expectWorkspaceError(
+        service.getWorkspaceEffect(scopedActor, {
+          workspaceId: "workspace_2",
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.updateWorkspaceEffect(scopedActor, {
+          workspaceId: "workspace_2",
+          values: {
+            name: "Updated Workspace",
+          },
+        }),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.deleteWorkspaceEffect(scopedActor, {
+          workspaceId: "workspace_2",
+        }),
+        "AccessDeniedError"
+      )
 
       assert.deepStrictEqual(calls.findWorkspaceById, [
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_1",
+        },
         {
           organizationId: "org_123",
           workspaceId: "workspace_1",
@@ -614,8 +644,21 @@ describe("workspaces service", () => {
           organizationId: "org_123",
           workspaceId: "workspace_other",
         },
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_2",
+        },
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_2",
+        },
+        {
+          organizationId: "org_123",
+          workspaceId: "workspace_2",
+        },
       ])
       expect(calls.createWorkspace).toHaveLength(0)
+      expect(calls.updateWorkspace).toHaveLength(0)
     })
   )
 })
