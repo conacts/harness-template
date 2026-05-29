@@ -35,6 +35,8 @@
       "ignoreDependencies": ["@repo/email", "next"]
     },
     "apps/studio": {
+      "entry": ["dev-server.mjs"],
+      "project": ["*.mjs"],
       "ignoreDependencies": ["@repo/db"]
     },
     "apps/web": {

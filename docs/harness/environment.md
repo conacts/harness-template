@@ -111,9 +111,14 @@ loopback URLs:
   service URLs.
 - `HARNESS_WEB_URL` is the canonical marketing/docs web service URL.
 - `HARNESS_EMAIL_URL` and `HARNESS_STUDIO_URL` are canonical local tooling URLs.
+  `HARNESS_STUDIO_URL` is a portless launcher that redirects to the hosted
+  Drizzle Studio UI in `HARNESS_STUDIO_DRIZZLE_URL`.
 - `HARNESS_APP_DIRECT_URL`, `HARNESS_API_DIRECT_URL`, `HARNESS_WEB_DIRECT_URL`,
   `HARNESS_EMAIL_DIRECT_URL`, and `HARNESS_STUDIO_DIRECT_URL` point at direct
   `127.0.0.1:<port>` fallback targets.
+- `HARNESS_STUDIO_BRIDGE_DIRECT_URL` and `HARNESS_STUDIO_BRIDGE_PORT` identify
+  the local Drizzle bridge process that the hosted Studio UI talks to. The
+  bridge is a diagnostic target; its `/` route returns Drizzle's own `404`.
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.

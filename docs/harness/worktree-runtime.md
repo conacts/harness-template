@@ -109,9 +109,15 @@ overrides.
 
 `pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
 `pnpm dev:services` starts the API, product app, marketing web app, React Email
-preview, and Studio through portless without the d3k wrapper. Local dev commands enable the evlog
-filesystem drain and write structured events to the repository root
-`.evlog/logs` directory for agent analysis.
+preview, and Studio through portless without the d3k wrapper. The service
+scripts own all portless registrations; d3k should not run with its own
+`--portless` flag because that creates an extra project-level alias such as
+`https://harness-template-<hash>.localhost` outside the canonical service map.
+Open `https://localhost/` manually when you want portless' built-in app picker.
+The picker is global to the local portless proxy, so it can show active apps
+from sibling worktrees as well as the current one.
+Local dev commands enable the evlog filesystem drain and write structured
+events to the repository root `.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same services on deterministic direct loopback
 ports for fallback diagnostics.
 
@@ -159,6 +165,8 @@ The harness supports an existing Postgres host and derives:
 - Studio service name
 - Studio URL
 - Studio direct URL
+- Studio Drizzle URL
+- Studio bridge direct URL
 
 The canonical service names are service-first subdomains:
 
@@ -175,6 +183,12 @@ For example, `HARNESS_APP_URL` resolves to
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
+
+Drizzle Studio is different from the app services: `HARNESS_STUDIO_URL` points
+at the portless launcher URL, which redirects to `HARNESS_STUDIO_DRIZZLE_URL`.
+The hosted Drizzle UI then talks to the isolated local bridge at
+`HARNESS_STUDIO_BRIDGE_DIRECT_URL`. The bridge root route returning `404 Not
+Found` is expected and should not be treated as a missing portless registration.
 
 Provider-backed local services should follow
 [`provider-services.md`](./provider-services.md) so local process ownership,
