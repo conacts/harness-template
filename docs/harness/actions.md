@@ -260,12 +260,13 @@ references are checked when the corresponding catalog field exists. Legacy
 shorthand surfaces and omitted catalog fields are counted as unchecked so
 migration can happen package by package.
 
-Catalogs can also mark selected API operations as required for a package owner.
-That reverse check protects package-by-package adoption: if a public document
-route appears in OpenAPI with the `Documents` tag, root `pnpm actions:check`
-fails until a `@repo/documents` action declares the matching structured API
-surface. Add reverse checks only for domains whose manifests are ready to be
-treated as complete.
+Catalogs can also mark selected API operations, CLI commands, and journey ids as
+required for a package owner. That reverse check protects package-by-package
+adoption: if a public document route appears in OpenAPI with the `Documents`
+tag, or a stable product CLI command appears in the required CLI catalog, root
+`pnpm actions:check` fails until an action owned by that package declares the
+matching structured API surface, CLI surface, or journey requirement. Add reverse
+checks only for domains whose manifests are ready to be treated as complete.
 
 Root `pnpm actions:check` now wires the catalogs that have stable source-of-truth
 data:
@@ -276,8 +277,12 @@ data:
   `Connectors` -> `@repo/connectors`, `Documents` -> `@repo/documents`,
   `Evidence` -> `@repo/evidence`, `Exports` -> `@repo/exports`,
   `Payments` -> `@repo/payments`, and `Workspaces` -> `@repo/workspaces`;
-- workspace CLI commands;
+- product CLI command ids for agents, chats, connectors, documents, evidence,
+  exports, and workspaces;
 - journey ids for package-level durable flows;
+- required product CLI command coverage for agents, chats, connectors,
+  documents, evidence, exports, and workspaces;
+- required journey coverage for connectors, documents, and exports;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
 - concrete tool descriptors for stable product-owned tools such as
   `exports.create_markdown`.
@@ -289,6 +294,15 @@ structured references show up as unchecked coverage rather than false precision.
 When concrete tools are provided, catalog normalization also exposes their
 stable tool ids and AI SDK tool names for compatibility with older checker
 callers.
+
+The CLI reverse check intentionally excludes operator and credential commands
+that are not product-owned action surfaces yet:
+
+- `health`, `ready`, `identity`, and `doctor` are system diagnostics.
+- `api-keys *` commands stay local to auth/server credential management until a
+  properly authenticated product route owns that behavior.
+- `examples materialize-artifact-workflow` is local materialization tooling that
+  consumes examples; it is not a product capability.
 
 To add another package to reverse-required API coverage:
 
@@ -302,6 +316,17 @@ To add another package to reverse-required API coverage:
 5. Run `pnpm actions:check`; the failure should name the missing owner and
    operation id if coverage is incomplete.
 6. Update this doc when the owner becomes part of the stable checker contract.
+
+To add reverse-required CLI or journey coverage:
+
+1. Confirm the CLI command or journey id is a stable product surface, not a
+   diagnostic, credential, local materializer, or other operator-only command.
+2. Add a structured `{ command: "...", type: "cli" }` surface or
+   `journeyRequirements` entry to the owning public action.
+3. Add the command or journey id to the owner group in
+   `scripts/actions/coverage-catalog.ts`.
+4. Run `pnpm actions:check`; the failure should name the missing owner and
+   command or journey id if coverage is incomplete.
 
 The desired sequence for each surface type is:
 

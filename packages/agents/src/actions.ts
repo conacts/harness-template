@@ -10,7 +10,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["create"], resource: "agent_profile" }],
-    surfaces: [{ operationId: "createAgentProfile", type: "api" }],
+    surfaces: [
+      { operationId: "createAgentProfile", type: "api" },
+      { command: "agents create-profile", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runStarted, outcomes: ["success"] }],
@@ -20,6 +23,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_run" }],
     surfaces: [
       { operationId: "startAgentRun", type: "api" },
+      { command: "agents start-run", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.run },
     ],
   }),
@@ -28,14 +32,20 @@ export const agentActionManifest = [
     kind: "query",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["read"], resource: "agent_run" }],
-    surfaces: [{ operationId: "listAgentRuns", type: "api" }],
+    surfaces: [
+      { operationId: "listAgentRuns", type: "api" },
+      { command: "agents list-runs", type: "cli" },
+    ],
   }),
   defineAction({
     id: "agents.run.get",
     kind: "query",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["read"], resource: "agent_run" }],
-    surfaces: [{ operationId: "getAgentRun", type: "api" }],
+    surfaces: [
+      { operationId: "getAgentRun", type: "api" },
+      { command: "agents get-run", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.runStepRecorded, outcomes: ["success"] }],
@@ -43,7 +53,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: [{ operationId: "recordAgentStep", type: "api" }],
+    surfaces: [
+      { operationId: "recordAgentStep", type: "api" },
+      { command: "agents record-step", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [
@@ -55,6 +68,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["invoke"], resource: "agent_tool" }],
     surfaces: [
       { operationId: "recordAgentToolInvocation", type: "api" },
+      { command: "agents record-tool-invocation", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.toolInvocation },
     ],
   }),
@@ -66,6 +80,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_approval" }],
     surfaces: [
       { operationId: "requestAgentApproval", type: "api" },
+      { command: "agents request-approval", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.approval },
     ],
   }),
@@ -81,7 +96,10 @@ export const agentActionManifest = [
       { permissions: ["invoke"], resource: "agent_tool" },
       { permissions: ["create"], resource: "agent_approval" },
     ],
-    surfaces: [{ operationId: "requestAgentToolApproval", type: "api" }],
+    surfaces: [
+      { operationId: "requestAgentToolApproval", type: "api" },
+      { command: "agents request-tool-approval", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [
@@ -91,7 +109,10 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_approval" }],
-    surfaces: [{ operationId: "resolveAgentApproval", type: "api" }],
+    surfaces: [
+      { operationId: "resolveAgentApproval", type: "api" },
+      { command: "agents resolve-approval", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: agentAuditActions.artifactRecorded, outcomes: ["success"] }],
@@ -101,6 +122,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["create"], resource: "agent_artifact" }],
     surfaces: [
       { operationId: "recordAgentArtifact", type: "api" },
+      { command: "agents record-artifact", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.artifact },
     ],
   }),
@@ -112,6 +134,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
     surfaces: [
       { operationId: "completeAgentRun", type: "api" },
+      { command: "agents complete-run", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.complete },
     ],
   }),
@@ -123,6 +146,7 @@ export const agentActionManifest = [
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
     surfaces: [
       { operationId: "failAgentRun", type: "api" },
+      { command: "agents fail-run", type: "cli" },
       { type: "workflow", workflowId: agentWorkflowSurfaceIds.fail },
     ],
   }),
@@ -132,6 +156,9 @@ export const agentActionManifest = [
     kind: "mutation",
     owner: "@repo/agents",
     requiredPermissions: [{ permissions: ["update"], resource: "agent_run" }],
-    surfaces: [{ operationId: "cancelAgentRun", type: "api" }],
+    surfaces: [
+      { operationId: "cancelAgentRun", type: "api" },
+      { command: "agents cancel-run", type: "cli" },
+    ],
   }),
 ] satisfies readonly ActionDefinition[]

@@ -10,7 +10,10 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document" }],
-    surfaces: [{ operationId: "createDocument", type: "api" }],
+    surfaces: [
+      { operationId: "createDocument", type: "api" },
+      { command: "documents create", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -18,7 +21,10 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: [{ operationId: "createTextDocumentVersion", type: "api" }],
+    surfaces: [
+      { operationId: "createTextDocumentVersion", type: "api" },
+      { command: "documents create-text-version", type: "cli" },
+    ],
   }),
   defineAction({
     auditOptOutReason:
@@ -27,7 +33,10 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: [{ operationId: "reserveTextDocumentUpload", type: "api" }],
+    surfaces: [
+      { operationId: "reserveTextDocumentUpload", type: "api" },
+      { command: "documents reserve-text-upload", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -36,7 +45,10 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: [{ operationId: "createUploadedTextDocumentVersion", type: "api" }],
+    surfaces: [
+      { operationId: "createUploadedTextDocumentVersion", type: "api" },
+      { command: "documents create-uploaded-text-version", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [{ action: documentAuditActions.versionCreated, outcomes: ["success"] }],
@@ -44,7 +56,10 @@ export const documentActionManifest = [
     kind: "mutation",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["create"], resource: "document_version" }],
-    surfaces: [{ operationId: "finalizeUploadedTextDocumentVersion", type: "api" }],
+    surfaces: [
+      { operationId: "finalizeUploadedTextDocumentVersion", type: "api" },
+      { command: "documents finalize-uploaded-text-version", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [
@@ -56,7 +71,10 @@ export const documentActionManifest = [
     kind: "workflow",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["parse"], resource: "document_version" }],
-    surfaces: [{ operationId: "parseTextDocumentVersion", type: "api" }],
+    surfaces: [
+      { operationId: "parseTextDocumentVersion", type: "api" },
+      { command: "documents parse-text-version", type: "cli" },
+    ],
   }),
   defineAction({
     auditExpectations: [
@@ -81,7 +99,10 @@ export const documentActionManifest = [
     kind: "workflow",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["parse"], resource: "document_version" }],
-    surfaces: [{ operationId: "parseUploadedTextDocumentVersion", type: "api" }],
+    surfaces: [
+      { operationId: "parseUploadedTextDocumentVersion", type: "api" },
+      { command: "documents parse-uploaded-text-version", type: "cli" },
+    ],
   }),
   defineAction({
     id: "documents.chunks.list",
@@ -89,6 +110,9 @@ export const documentActionManifest = [
     kind: "query",
     owner: "@repo/documents",
     requiredPermissions: [{ permissions: ["read"], resource: "document_chunk" }],
-    surfaces: [{ operationId: "listDocumentVersionChunks", type: "api" }],
+    surfaces: [
+      { operationId: "listDocumentVersionChunks", type: "api" },
+      { command: "documents list-chunks", type: "cli" },
+    ],
   }),
 ] satisfies readonly ActionDefinition[]

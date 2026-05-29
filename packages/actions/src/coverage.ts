@@ -13,6 +13,16 @@ export type ActionRequiredApiOperationCoverage = {
   readonly owner: string
 }
 
+export type ActionRequiredCliCommandCoverage = {
+  readonly commands: readonly string[]
+  readonly owner: string
+}
+
+export type ActionRequiredJourneyCoverage = {
+  readonly journeyIds: readonly string[]
+  readonly owner: string
+}
+
 export type ActionCoverageCatalog = {
   readonly apiOperationIds?: readonly string[]
   readonly cliCommands?: readonly string[]
@@ -20,6 +30,8 @@ export type ActionCoverageCatalog = {
   readonly harnessCommands?: readonly string[]
   readonly journeyIds?: readonly string[]
   readonly requiredApiOperationIdsByOwner?: readonly ActionRequiredApiOperationCoverage[]
+  readonly requiredCliCommandsByOwner?: readonly ActionRequiredCliCommandCoverage[]
+  readonly requiredJourneyIdsByOwner?: readonly ActionRequiredJourneyCoverage[]
   readonly sdkMethods?: readonly string[]
   readonly tools?: readonly ActionToolLink[]
   readonly toolIds?: readonly string[]
@@ -30,9 +42,13 @@ export type ActionCoverageCatalog = {
 export type ActionCoverageSummary = {
   readonly checkedJourneyRequirementCount: number
   readonly checkedRequiredApiOperationCount: number
+  readonly checkedRequiredCliCommandCount: number
+  readonly checkedRequiredJourneyCount: number
   readonly checkedSurfaceReferenceCount: number
   readonly journeyRequirementCount: number
   readonly requiredApiOperationCount: number
+  readonly requiredCliCommandCount: number
+  readonly requiredJourneyCount: number
   readonly surfaceReferenceCount: number
   readonly uncheckedJourneyRequirementCount: number
   readonly uncheckedSurfaceReferenceCount: number
@@ -76,6 +92,16 @@ export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(fun
   }
 
   yield* checkRequiredApiOperationCoverageEffect({
+    actions: input.actions,
+    catalog: input.catalog,
+    summary,
+  })
+  yield* checkRequiredCliCommandCoverageEffect({
+    actions: input.actions,
+    catalog: input.catalog,
+    summary,
+  })
+  yield* checkRequiredJourneyCoverageEffect({
     actions: input.actions,
     catalog: input.catalog,
     summary,
@@ -301,6 +327,82 @@ const checkRequiredApiOperationCoverageEffect = Effect.fn(
   }
 })
 
+const checkRequiredCliCommandCoverageEffect = Effect.fn(
+  "actions.coverage.checkRequiredCliCommandCoverage"
+)(function* (input: {
+  readonly actions: readonly ActionDefinition[]
+  readonly catalog: ActionCoverageCatalog
+  readonly summary: MutableActionCoverageSummary
+}) {
+  const requirements = input.catalog.requiredCliCommandsByOwner ?? []
+
+  if (requirements.length === 0) {
+    return
+  }
+
+  const commandsByOwner = createPublicCliCommandsByOwner(input.actions)
+
+  for (const requirement of requirements) {
+    const declaredCommands = commandsByOwner.get(requirement.owner) ?? new Set<string>()
+
+    for (const command of requirement.commands) {
+      input.summary.requiredCliCommandCount += 1
+
+      if (declaredCommands.has(command)) {
+        input.summary.checkedRequiredCliCommandCount += 1
+        continue
+      }
+
+      return yield* Effect.fail(
+        new ActionRequiredCoverageError({
+          owner: requirement.owner,
+          reason: "required cli command is not declared by an action owned by this package",
+          reference: command,
+          referenceType: "cli command",
+        })
+      )
+    }
+  }
+})
+
+const checkRequiredJourneyCoverageEffect = Effect.fn(
+  "actions.coverage.checkRequiredJourneyCoverage"
+)(function* (input: {
+  readonly actions: readonly ActionDefinition[]
+  readonly catalog: ActionCoverageCatalog
+  readonly summary: MutableActionCoverageSummary
+}) {
+  const requirements = input.catalog.requiredJourneyIdsByOwner ?? []
+
+  if (requirements.length === 0) {
+    return
+  }
+
+  const journeyIdsByOwner = createPublicJourneyIdsByOwner(input.actions)
+
+  for (const requirement of requirements) {
+    const declaredJourneyIds = journeyIdsByOwner.get(requirement.owner) ?? new Set<string>()
+
+    for (const journeyId of requirement.journeyIds) {
+      input.summary.requiredJourneyCount += 1
+
+      if (declaredJourneyIds.has(journeyId)) {
+        input.summary.checkedRequiredJourneyCount += 1
+        continue
+      }
+
+      return yield* Effect.fail(
+        new ActionRequiredCoverageError({
+          owner: requirement.owner,
+          reason: "required journey is not declared by an action owned by this package",
+          reference: journeyId,
+          referenceType: "journey",
+        })
+      )
+    }
+  }
+})
+
 function createPublicApiOperationIdsByOwner(
   actions: readonly ActionDefinition[]
 ): Map<string, Set<string>> {
@@ -323,28 +425,81 @@ function createPublicApiOperationIdsByOwner(
   return operationIdsByOwner
 }
 
+function createPublicCliCommandsByOwner(
+  actions: readonly ActionDefinition[]
+): Map<string, Set<string>> {
+  const commandsByOwner = new Map<string, Set<string>>()
+
+  for (const action of actions) {
+    if (action.visibility !== "public") {
+      continue
+    }
+
+    const commands = getOrCreateReferenceSet(commandsByOwner, action.owner)
+
+    for (const surface of action.surfaces) {
+      if (typeof surface !== "string" && surface.type === "cli") {
+        commands.add(surface.command)
+      }
+    }
+  }
+
+  return commandsByOwner
+}
+
+function createPublicJourneyIdsByOwner(
+  actions: readonly ActionDefinition[]
+): Map<string, Set<string>> {
+  const journeyIdsByOwner = new Map<string, Set<string>>()
+
+  for (const action of actions) {
+    if (action.visibility !== "public") {
+      continue
+    }
+
+    const journeyIds = getOrCreateReferenceSet(journeyIdsByOwner, action.owner)
+
+    for (const requirement of action.journeyRequirements) {
+      journeyIds.add(requirement.journeyId)
+    }
+  }
+
+  return journeyIdsByOwner
+}
+
 function getOrCreateOperationIdSet(
   operationIdsByOwner: Map<string, Set<string>>,
   owner: string
 ): Set<string> {
-  const existing = operationIdsByOwner.get(owner)
+  return getOrCreateReferenceSet(operationIdsByOwner, owner)
+}
+
+function getOrCreateReferenceSet(
+  referencesByOwner: Map<string, Set<string>>,
+  owner: string
+): Set<string> {
+  const existing = referencesByOwner.get(owner)
 
   if (existing !== undefined) {
     return existing
   }
 
-  const operationIds = new Set<string>()
-  operationIdsByOwner.set(owner, operationIds)
-  return operationIds
+  const references = new Set<string>()
+  referencesByOwner.set(owner, references)
+  return references
 }
 
 function createEmptyCoverageSummary(): MutableActionCoverageSummary {
   return {
     checkedJourneyRequirementCount: 0,
     checkedRequiredApiOperationCount: 0,
+    checkedRequiredCliCommandCount: 0,
+    checkedRequiredJourneyCount: 0,
     checkedSurfaceReferenceCount: 0,
     journeyRequirementCount: 0,
     requiredApiOperationCount: 0,
+    requiredCliCommandCount: 0,
+    requiredJourneyCount: 0,
     surfaceReferenceCount: 0,
     uncheckedJourneyRequirementCount: 0,
     uncheckedSurfaceReferenceCount: 0,
@@ -384,9 +539,13 @@ function assertUnhandledStructuredSurface(surface: never): never {
 type MutableActionCoverageSummary = {
   checkedJourneyRequirementCount: number
   checkedRequiredApiOperationCount: number
+  checkedRequiredCliCommandCount: number
+  checkedRequiredJourneyCount: number
   checkedSurfaceReferenceCount: number
   journeyRequirementCount: number
   requiredApiOperationCount: number
+  requiredCliCommandCount: number
+  requiredJourneyCount: number
   surfaceReferenceCount: number
   uncheckedJourneyRequirementCount: number
   uncheckedSurfaceReferenceCount: number

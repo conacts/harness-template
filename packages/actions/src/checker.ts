@@ -70,6 +70,8 @@ function formatOptionalCoverageSummary(coverage: ActionCoverageSummary | undefin
     `Surface coverage: ${coverage.checkedSurfaceReferenceCount}/${coverage.surfaceReferenceCount} checked; ${coverage.uncheckedSurfaceReferenceCount} unchecked.`,
     `Journey coverage: ${coverage.checkedJourneyRequirementCount}/${coverage.journeyRequirementCount} checked; ${coverage.uncheckedJourneyRequirementCount} unchecked.`,
     `Required API coverage: ${coverage.checkedRequiredApiOperationCount}/${coverage.requiredApiOperationCount} checked.`,
+    `Required CLI coverage: ${coverage.checkedRequiredCliCommandCount}/${coverage.requiredCliCommandCount} checked.`,
+    `Required journey coverage: ${coverage.checkedRequiredJourneyCount}/${coverage.requiredJourneyCount} checked.`,
   ]
     .join("\n")
     .concat("\n")

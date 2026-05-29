@@ -22,6 +22,8 @@ export function normalizeActionCoverageCatalog(
     ...normalizeOptionalCatalogValues("harnessCommands", catalog.harnessCommands),
     ...normalizeOptionalCatalogValues("journeyIds", catalog.journeyIds),
     ...normalizeRequiredApiOperationCoverage(catalog.requiredApiOperationIdsByOwner),
+    ...normalizeRequiredCliCommandCoverage(catalog.requiredCliCommandsByOwner),
+    ...normalizeRequiredJourneyCoverage(catalog.requiredJourneyIdsByOwner),
     ...normalizeOptionalCatalogValues("sdkMethods", catalog.sdkMethods),
     ...normalizeToolCoverage(catalog),
     ...normalizeOptionalCatalogValues("workflowIds", catalog.workflowIds),
@@ -111,6 +113,60 @@ function normalizeRequiredApiOperationCoverage(
     requiredApiOperationIdsByOwner: [...operationIdsByOwner.entries()]
       .map(([owner, operationIds]) => ({
         operationIds: [...operationIds].sort(),
+        owner,
+      }))
+      .sort((left, right) => left.owner.localeCompare(right.owner)),
+  }
+}
+
+function normalizeRequiredCliCommandCoverage(
+  values: ActionCoverageCatalog["requiredCliCommandsByOwner"]
+): Pick<ActionCoverageCatalog, "requiredCliCommandsByOwner"> | object {
+  if (values === undefined) {
+    return {}
+  }
+
+  const commandsByOwner = new Map<string, Set<string>>()
+
+  for (const value of values) {
+    const commands = getOrCreateOperationIds(commandsByOwner, value.owner)
+
+    for (const command of value.commands) {
+      commands.add(command)
+    }
+  }
+
+  return {
+    requiredCliCommandsByOwner: [...commandsByOwner.entries()]
+      .map(([owner, commands]) => ({
+        commands: [...commands].sort(),
+        owner,
+      }))
+      .sort((left, right) => left.owner.localeCompare(right.owner)),
+  }
+}
+
+function normalizeRequiredJourneyCoverage(
+  values: ActionCoverageCatalog["requiredJourneyIdsByOwner"]
+): Pick<ActionCoverageCatalog, "requiredJourneyIdsByOwner"> | object {
+  if (values === undefined) {
+    return {}
+  }
+
+  const journeyIdsByOwner = new Map<string, Set<string>>()
+
+  for (const value of values) {
+    const journeyIds = getOrCreateOperationIds(journeyIdsByOwner, value.owner)
+
+    for (const journeyId of value.journeyIds) {
+      journeyIds.add(journeyId)
+    }
+  }
+
+  return {
+    requiredJourneyIdsByOwner: [...journeyIdsByOwner.entries()]
+      .map(([owner, journeyIds]) => ({
+        journeyIds: [...journeyIds].sort(),
         owner,
       }))
       .sort((left, right) => left.owner.localeCompare(right.owner)),
