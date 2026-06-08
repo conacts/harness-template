@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
   FilesError,
-  type DownloadOptions,
   type OperationOptions,
   type StoredFile,
   type UploadOptions,
@@ -112,14 +111,59 @@ describe("createVercelBlobProvider", () => {
       assert.strictEqual(createClientCall.token, "vercel_blob_rw_test")
       assert.strictEqual(downloadCall.objectKey, "orgs/org_1/uploads/obj_1/file.txt")
       assert.strictEqual(downloadCall.options?.as, "stream")
+      assert.strictEqual(downloadCall.options?.useCache, false)
       assert.strictEqual(result.contentText, "hello\nworld")
       assert.strictEqual(result.contentType, "text/plain")
+    })
+  )
+
+  it.effect("passes explicit Blob cache preferences when reading text", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClientFactory({
+        textByObjectKey: new Map([["orgs/org_1/uploads/obj_1/file.txt", "hello"]]),
+      })
+      const service = createVercelBlobProvider({
+        createClient: fakeBlob.createClient,
+        getToken: () => "vercel_blob_rw_test",
+      })
+
+      yield* service.readStorageObjectBlobTextEffect({
+        objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+        useCache: true,
+      })
+      const downloadCall = getOnlyDownloadCall(fakeBlob.downloadCalls)
+
+      assert.strictEqual(downloadCall.options?.useCache, true)
     })
   )
 
   it.effect("returns a typed error when Blob text is missing", () =>
     Effect.gen(function* () {
       const fakeBlob = createFakeStorageBlobClientFactory()
+      const service = createVercelBlobProvider({
+        createClient: fakeBlob.createClient,
+        getToken: () => "vercel_blob_rw_test",
+      })
+
+      const error = yield* Effect.flip(
+        service.readStorageObjectBlobTextEffect({
+          objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+        })
+      )
+
+      assert.instanceOf(error, StorageBlobNotFoundError)
+    })
+  )
+
+  it.effect("returns a typed not-found error when Files SDK wraps adapter errors", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClientFactory({
+        downloadError: new FilesError(
+          "Provider",
+          "Files SDK wrapped provider failure",
+          new FilesError("NotFound", "Missing adapter object")
+        ),
+      })
       const service = createVercelBlobProvider({
         createClient: fakeBlob.createClient,
         getToken: () => "vercel_blob_rw_test",
@@ -176,6 +220,27 @@ describe("createVercelBlobProvider", () => {
     })
   )
 
+  it.effect("rejects unknown-size bodies when a maximum upload size is required", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClientFactory()
+      const service = createVercelBlobProvider({
+        createClient: fakeBlob.createClient,
+        getToken: () => "vercel_blob_rw_test",
+      })
+      const error = yield* Effect.flip(
+        service.uploadStorageObjectBlobEffect({
+          body: createTextStream("hello"),
+          maximumSizeInBytes: 1024,
+          objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+        })
+      )
+
+      assert.instanceOf(error, StorageBlobProviderError)
+      assert.strictEqual(fakeBlob.createClientCalls.length, 0)
+      assert.strictEqual(fakeBlob.uploadCalls.length, 0)
+    })
+  )
+
   it.effect("wraps provider failures as typed errors", () =>
     Effect.gen(function* () {
       const fakeBlob = createFakeStorageBlobClientFactory({
@@ -210,9 +275,11 @@ type DeleteCall = {
   readonly options?: OperationOptions
 }
 
+type FakeDownloadOptions = NonNullable<Parameters<VercelBlobClient["download"]>[1]>
+
 type DownloadCall = {
   readonly objectKey: string
-  readonly options?: DownloadOptions
+  readonly options?: FakeDownloadOptions
 }
 
 type FakeStorageBlobClientFactory = {

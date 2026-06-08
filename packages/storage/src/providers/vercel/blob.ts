@@ -1,6 +1,7 @@
 import {
   Files,
   FilesError,
+  createStoredFile,
   type Body,
   type DownloadOptions,
   type OperationOptions,
@@ -9,6 +10,7 @@ import {
   type UploadResult,
 } from "files-sdk"
 import { vercelBlob } from "files-sdk/vercel-blob"
+import type { GetBlobResult } from "@vercel/blob"
 import { Effect } from "effect"
 
 import {
@@ -43,9 +45,13 @@ export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<
   StorageProviderAccess
 >
 
+type VercelBlobDownloadOptions = DownloadOptions & {
+  readonly useCache?: boolean
+}
+
 export type VercelBlobClient = {
   readonly delete: (objectKey: string, options?: OperationOptions) => Promise<void>
-  readonly download: (objectKey: string, options?: DownloadOptions) => Promise<StoredFile>
+  readonly download: (objectKey: string, options?: VercelBlobDownloadOptions) => Promise<StoredFile>
   readonly upload: (
     objectKey: string,
     body: StorageBlobBody,
@@ -99,18 +105,33 @@ type StorageBlobOperation =
 export function createVercelBlobClient(
   options: CreateVercelBlobClientOptions = {}
 ): VercelBlobClient {
+  const access = options.access ?? "private"
+  const adapter = vercelBlob({
+    access,
+    addRandomSuffix: options.addRandomSuffix ?? false,
+    allowOverwrite: options.allowOverwrite ?? false,
+    token: options.token,
+  })
   const files = new Files({
-    adapter: vercelBlob({
-      access: options.access ?? "private",
-      addRandomSuffix: options.addRandomSuffix ?? false,
-      allowOverwrite: options.allowOverwrite ?? false,
-      token: options.token,
-    }),
+    adapter,
   })
 
   return {
     delete: (objectKey, operationOptions) => files.delete(objectKey, operationOptions),
-    download: (objectKey, downloadOptions) => files.download(objectKey, downloadOptions),
+    download: (objectKey, downloadOptions) => {
+      if (downloadOptions?.useCache === undefined) {
+        return files.download(objectKey, downloadOptions)
+      }
+
+      // Files SDK does not expose Vercel Blob's private-read cache option yet.
+      return downloadVercelBlobWithCacheOption({
+        access,
+        objectKey,
+        options: downloadOptions,
+        rawGet: adapter.raw.get,
+        token: options.token,
+      })
+    },
     upload: (objectKey, body, uploadOptions) => files.upload(objectKey, body, uploadOptions),
   }
 }
@@ -230,6 +251,7 @@ export function createVercelBlobProvider(
           client.download(input.objectKey, {
             as: "stream",
             signal: input.abortSignal,
+            useCache: input.useCache ?? false,
           }),
         catch: (cause) =>
           createStorageBlobProviderError({
@@ -315,7 +337,19 @@ const assertStorageBlobMaximumSizeEffect = Effect.fn(
 
   const byteSize = getKnownStorageBlobBodyByteSize(input.body)
 
-  if (byteSize === null || byteSize <= input.maximumSizeInBytes) {
+  if (byteSize === null) {
+    return yield* Effect.fail(
+      new StorageBlobProviderError({
+        cause: new Error(
+          "Storage provider body must have a known byte size when a maximum upload size is required."
+        ),
+        objectKey: input.objectKey,
+        operation: input.operation,
+      })
+    )
+  }
+
+  if (byteSize <= input.maximumSizeInBytes) {
     return
   }
 
@@ -390,7 +424,7 @@ function createStorageBlobProviderError(input: {
   readonly objectKey: string
   readonly operation: StorageBlobOperation
 }): StorageBlobError {
-  if (getFilesErrorCode(input.cause) === "NotFound") {
+  if (hasFilesErrorCode(input.cause, "NotFound")) {
     return new StorageBlobNotFoundError({
       objectKey: input.objectKey,
     })
@@ -401,6 +435,67 @@ function createStorageBlobProviderError(input: {
     objectKey: input.objectKey,
     operation: input.operation,
   })
+}
+
+async function downloadVercelBlobWithCacheOption(input: {
+  readonly access: StorageProviderAccess
+  readonly objectKey: string
+  readonly options: VercelBlobDownloadOptions
+  readonly rawGet: (
+    objectKey: string,
+    options: {
+      readonly abortSignal?: AbortSignal
+      readonly access: StorageProviderAccess
+      readonly token?: BlobReadWriteToken
+      readonly useCache?: boolean
+    }
+  ) => Promise<GetBlobResult | null>
+  readonly token?: BlobReadWriteToken
+}): Promise<StoredFile> {
+  const result = await input.rawGet(input.objectKey, {
+    access: input.access,
+    token: input.token,
+    useCache: input.options.useCache,
+    ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
+  })
+
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    throw new FilesError("NotFound", `Storage Blob object ${input.objectKey} was not found.`)
+  }
+
+  return createStoredFile(
+    {
+      etag: result.blob.etag,
+      key: result.blob.pathname,
+      lastModified: result.blob.uploadedAt.getTime(),
+      size: result.blob.size,
+      type: result.blob.contentType,
+    },
+    {
+      factory: () => result.stream,
+      kind: "stream",
+    }
+  )
+}
+
+function hasFilesErrorCode(cause: unknown, expectedCode: string): boolean {
+  let current: unknown = cause
+
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (getFilesErrorCode(current) === expectedCode) {
+      return true
+    }
+
+    const nestedCause = getErrorCause(current)
+
+    if (nestedCause === null) {
+      return false
+    }
+
+    current = nestedCause
+  }
+
+  return false
 }
 
 function getFilesErrorCode(cause: unknown): string | null {
@@ -419,4 +514,14 @@ function getFilesErrorCode(cause: unknown): string | null {
   }
 
   return code
+}
+
+function getErrorCause(cause: unknown): unknown | null {
+  if (typeof cause !== "object" || cause === null || !("cause" in cause)) {
+    return null
+  }
+
+  const nestedCause = cause.cause
+
+  return nestedCause === undefined ? null : nestedCause
 }
