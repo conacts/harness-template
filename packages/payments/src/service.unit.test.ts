@@ -15,6 +15,7 @@ import {
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
   PaymentsProviderError,
+  PaymentsRepositoryError,
   PaymentsStateError,
 } from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
@@ -262,6 +263,78 @@ describe("PaymentsService", () => {
     )
   })
 
+  it("reuses the active customer row after a concurrent Stripe customer insert", async () => {
+    const memoryRepository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const existingCustomer = await Effect.runPromise(
+      memoryRepository.createBillingCustomerRecordEffect({
+        id: "billing_customer_existing",
+        organizationId: "org_123",
+        provider: "stripe",
+        providerCustomerId: "cus_test_123",
+      })
+    )
+    let organizationLookupCount = 0
+    const repository = {
+      ...memoryRepository,
+      createBillingCustomerRecordEffect: vi.fn<
+        PaymentsRepository["createBillingCustomerRecordEffect"]
+      >(() =>
+        Effect.fail(
+          new PaymentsRepositoryError({
+            cause: new Error("duplicate billing_customer"),
+            operation: "createBillingCustomerRecord",
+          })
+        )
+      ),
+      findBillingCustomerByOrganizationEffect: vi.fn<
+        PaymentsRepository["findBillingCustomerByOrganizationEffect"]
+      >((input) => {
+        organizationLookupCount += 1
+
+        if (organizationLookupCount === 1) {
+          return Effect.succeed(null)
+        }
+
+        return memoryRepository.findBillingCustomerByOrganizationEffect(input)
+      }),
+    } satisfies PaymentsRepository
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_after_customer_race",
+      createCustomerId: () => "billing_customer_losing_race",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    const result = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(result.checkoutSession.billingCustomerId).toBe(existingCustomer.id)
+    expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledWith({
+      billingCheckoutSessionId: "billing_checkout_after_customer_race",
+      billingCustomerId: existingCustomer.id,
+      cancelUrl: "https://example.com/cancel",
+      idempotencyKey:
+        "harness:billing.checkout_session.create:org_123:billing_checkout_after_customer_race",
+      organizationId: "org_123",
+      providerCustomerId: existingCustomer.providerCustomerId,
+      successUrl: "https://example.com/success",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.checkoutStarted,
+    ])
+  })
+
   it("keeps a local pending checkout row when Stripe session creation fails", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
@@ -479,6 +552,96 @@ describe("PaymentsService", () => {
       idempotencyKey: "evt_subscription_replay",
       requestId: "evt_subscription_replay",
     })
+  })
+
+  it("ignores older Stripe subscription webhook snapshots", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const upsertSubscription = vi.spyOn(repository, "upsertSubscriptionSnapshotEffect")
+    const newerEvent = {
+      eventCreatedAt: new Date("2026-05-22T12:05:00.000Z"),
+      eventId: "evt_subscription_newer",
+      eventType: "customer.subscription.paused",
+      kind: "subscription_updated",
+      subscription: {
+        ...createStripeSubscriptionSnapshot({
+          providerSubscriptionId: "sub_ordered",
+        }),
+        status: "paused",
+      },
+    } satisfies StripeBillingWebhookEvent
+    const olderEvent = {
+      eventCreatedAt: new Date("2026-05-22T12:00:00.000Z"),
+      eventId: "evt_subscription_older",
+      eventType: "customer.subscription.updated",
+      kind: "subscription_updated",
+      subscription: createStripeSubscriptionSnapshot({
+        providerSubscriptionId: "sub_ordered",
+      }),
+    } satisfies StripeBillingWebhookEvent
+    const stripe = createStripeBillingProviderStub({
+      constructWebhookEventEffect: vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(
+        (input) => Effect.succeed(input.payload.includes("older") ? olderEvent : newerEvent)
+      ),
+    })
+    const service = createPaymentsService({
+      audit,
+      createSubscriptionId: () => "billing_subscription_ordered",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    const firstSync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_newer"}',
+        signature: "stripe-signature",
+      })
+    )
+    const olderSync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_older"}',
+        signature: "stripe-signature",
+      })
+    )
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
+        organizationId: "org_123",
+      })
+    )
+
+    expect(firstSync).toEqual({
+      eventId: "evt_subscription_newer",
+      eventType: "customer.subscription.paused",
+      handled: true,
+      received: true,
+    })
+    expect(olderSync).toEqual({
+      eventId: "evt_subscription_older",
+      eventType: "customer.subscription.updated",
+      handled: true,
+      received: true,
+    })
+    expect(upsertSubscription).toHaveBeenCalledTimes(1)
+    expect(status.access).toEqual({
+      active: false,
+      reason: "inactive_subscription",
+    })
+    expect(status.subscription).toMatchObject({
+      id: "billing_subscription_ordered",
+      metadataJson: {
+        stripeWebhookEventCreatedAt: "2026-05-22T12:05:00.000Z",
+        stripeWebhookEventId: "evt_subscription_newer",
+        stripeWebhookEventType: "customer.subscription.paused",
+      },
+      providerSubscriptionId: "sub_ordered",
+      status: "paused",
+    })
+    expect(
+      audit.events.filter((event) => event.action === paymentsAuditActions.subscriptionUpdated)
+    ).toHaveLength(1)
   })
 
   it("rejects checkout sessions linked to another organization's customer", async () => {
@@ -883,6 +1046,15 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           (customer) =>
             customer.organizationId === input.organizationId &&
             customer.provider === input.provider &&
+            customer.status === (input.status ?? "active")
+        ) ?? null
+      ),
+    findBillingCustomerByProviderEffect: (input) =>
+      Effect.succeed(
+        customers.find(
+          (customer) =>
+            customer.provider === input.provider &&
+            customer.providerCustomerId === input.providerCustomerId &&
             customer.status === (input.status ?? "active")
         ) ?? null
       ),

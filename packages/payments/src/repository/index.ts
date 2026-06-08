@@ -10,6 +10,7 @@ export type {
   FindBillingCheckoutSessionByIdRecordInput,
   FindBillingCustomerByIdRecordInput,
   FindBillingCustomerByOrganizationRecordInput,
+  FindBillingCustomerByProviderRecordInput,
   FindBillingSubscriptionByOrganizationRecordInput,
   FindBillingSubscriptionByProviderRecordInput,
   MarkCheckoutSessionCompletedRecordInput,

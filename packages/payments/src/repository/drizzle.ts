@@ -19,6 +19,7 @@ import type {
   FindBillingCheckoutSessionByIdRecordInput,
   FindBillingCustomerByIdRecordInput,
   FindBillingCustomerByOrganizationRecordInput,
+  FindBillingCustomerByProviderRecordInput,
   FindBillingSubscriptionByOrganizationRecordInput,
   FindBillingSubscriptionByProviderRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
@@ -93,6 +94,32 @@ export function createDrizzlePaymentsRepository(
       return rows[0] ?? null
     }
   )
+
+  const findBillingCustomerByProviderEffect = Effect.fn(
+    "payments.repository.findCustomerByProvider"
+  )(function* (input: FindBillingCustomerByProviderRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(billingCustomer)
+          .where(
+            and(
+              eq(billingCustomer.provider, input.provider),
+              eq(billingCustomer.providerCustomerId, input.providerCustomerId),
+              eq(billingCustomer.status, input.status ?? "active")
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "findBillingCustomerByProvider",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
 
   const findCheckoutSessionByIdEffect = Effect.fn("payments.repository.findCheckoutSessionById")(
     function* (input: FindBillingCheckoutSessionByIdRecordInput) {
@@ -275,6 +302,7 @@ export function createDrizzlePaymentsRepository(
     createCheckoutSessionRecordEffect,
     findBillingCustomerByIdEffect,
     findBillingCustomerByOrganizationEffect,
+    findBillingCustomerByProviderEffect,
     findBillingSubscriptionByProviderEffect,
     findBillingSubscriptionByOrganizationEffect,
     findCheckoutSessionByIdEffect,

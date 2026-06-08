@@ -151,7 +151,16 @@ non-pending terminal sessions fails loudly with a typed state error.
 Subscription webhook processing is idempotent for replayed provider event IDs:
 Stripe event IDs are recorded as audit `idempotencyKey` context, and a replayed
 event returns the current subscription snapshot without another subscription
-upsert or `billing.subscription.updated` audit event.
+upsert or `billing.subscription.updated` audit event. Subscription snapshots
+created from Stripe webhook delivery also record the provider event creation
+time in safe billing metadata and skip older `customer.subscription.*` events
+that arrive after a newer subscription snapshot.
+
+Hosted checkout creation is resilient to concurrent first checkout requests for
+the same organization. If Stripe returns the same customer for the shared
+organization idempotency key but the local customer insert loses the race to a
+unique billing-customer row, the service refetches the active organization or
+provider customer and continues with that row.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit

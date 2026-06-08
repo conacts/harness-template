@@ -69,6 +69,12 @@ describe("Drizzle payments repository", () => {
         provider: "stripe",
       })
     )
+    const foundProviderCustomer = await Effect.runPromise(
+      repository.findBillingCustomerByProviderEffect({
+        provider: "stripe",
+        providerCustomerId: `cus_${runId}`,
+      })
+    )
 
     createdBillingCustomerIds.push(customer.id)
 
@@ -133,6 +139,7 @@ describe("Drizzle payments repository", () => {
     createdBillingSubscriptionIds.push(subscription.id)
 
     expect(foundCustomer?.id).toBe(customer.id)
+    expect(foundProviderCustomer?.id).toBe(customer.id)
     expect(attachedCheckoutSession?.providerCheckoutSessionId).toBe(`cs_${runId}`)
     expect(attachedCheckoutSession?.expiresAt).toEqual(new Date("2026-05-22T14:30:00.000Z"))
     expect(completedCheckoutSession?.status).toBe("completed")
