@@ -1,4 +1,10 @@
-import { AuditRepositoryError, type AuditService, type RecordAuditEventInput } from "@repo/audit"
+import {
+  AuditRepositoryError,
+  type AuditEventRecord,
+  type AuditService,
+  type ListAuditEventsInput,
+  type RecordAuditEventInput,
+} from "@repo/audit"
 import { AccessDeniedError, type AccessPermissionGrant } from "@repo/access"
 import { Cause, Effect, Exit } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -415,6 +421,64 @@ describe("PaymentsService", () => {
       paymentsAuditActions.checkoutCompleted,
       paymentsAuditActions.subscriptionUpdated,
     ])
+    expect(audit.events.at(-1)?.context).toEqual({
+      idempotencyKey: "evt_test_webhook",
+      requestId: "evt_test_webhook",
+    })
+  })
+
+  it("treats replayed Stripe subscription webhooks as audit-idempotent", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const upsertSubscription = vi.spyOn(repository, "upsertSubscriptionSnapshotEffect")
+    const stripe = createStripeBillingProviderStub({
+      constructWebhookEventEffect: vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(() =>
+        Effect.succeed({
+          eventCreatedAt: new Date("2026-05-22T12:00:00.000Z"),
+          eventId: "evt_subscription_replay",
+          eventType: "customer.subscription.updated",
+          kind: "subscription_updated",
+          subscription: createStripeSubscriptionSnapshot({
+            providerSubscriptionId: "sub_replayed",
+          }),
+        })
+      ),
+    })
+    const service = createPaymentsService({
+      audit,
+      createSubscriptionId: () => "billing_subscription_replayed",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    const firstSync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_replay"}',
+        signature: "stripe-signature",
+      })
+    )
+    const replayedSync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_replay"}',
+        signature: "stripe-signature",
+      })
+    )
+
+    expect(firstSync).toEqual({
+      eventId: "evt_subscription_replay",
+      eventType: "customer.subscription.updated",
+      handled: true,
+      received: true,
+    })
+    expect(replayedSync).toEqual(firstSync)
+    expect(upsertSubscription).toHaveBeenCalledTimes(1)
+    expect(
+      audit.events.filter((event) => event.action === paymentsAuditActions.subscriptionUpdated)
+    ).toHaveLength(1)
+    expect(audit.events.at(-1)?.context).toEqual({
+      idempotencyKey: "evt_subscription_replay",
+      requestId: "evt_subscription_replay",
+    })
   })
 
   it("rejects checkout sessions linked to another organization's customer", async () => {
@@ -936,6 +1000,7 @@ function createMemoryAuditService(): AuditService & {
   readonly events: RecordAuditEventInput[]
 } {
   const events: RecordAuditEventInput[] = []
+  const records: AuditEventRecord[] = []
 
   return {
     events,
@@ -944,12 +1009,29 @@ function createMemoryAuditService(): AuditService & {
         ok: true,
         packageName: "@repo/audit",
       }),
-    getResourceTimelineEffect: () => Effect.succeed([]),
-    listAuditEventsEffect: () => Effect.succeed([]),
+    getResourceTimelineEffect: (input) =>
+      Effect.succeed(
+        records
+          .filter((record) =>
+            matchesAuditEventListInput(record, {
+              limit: input.limit,
+              organizationId: input.organizationId,
+              resource: input.resource,
+            })
+          )
+          .sort(sortAuditEventsDescending)
+          .slice(0, input.limit ?? 100)
+      ),
+    listAuditEventsEffect: (input) =>
+      Effect.succeed(
+        records
+          .filter((record) => matchesAuditEventListInput(record, input))
+          .sort(sortAuditEventsDescending)
+          .slice(0, input.limit ?? 100)
+      ),
     recordAuditEventEffect: (input) => {
       events.push(input)
-
-      return Effect.succeed({
+      const record = {
         action: input.action,
         actorId: input.actor.id ?? null,
         actorType: input.actor.type,
@@ -967,11 +1049,47 @@ function createMemoryAuditService(): AuditService & {
         resourceType: input.resource.type,
         targetId: input.target?.id ?? null,
         targetType: input.target?.type ?? null,
-        updatedAt: new Date("2026-05-22T00:00:00.000Z"),
         workflowRunId: input.context?.workflowRunId ?? null,
-      })
+      } satisfies AuditEventRecord
+
+      records.push(record)
+
+      return Effect.succeed(record)
     },
   }
+}
+
+function matchesAuditEventListInput(
+  record: AuditEventRecord,
+  input: ListAuditEventsInput
+): boolean {
+  if (record.organizationId !== input.organizationId) {
+    return false
+  }
+
+  if (input.action && record.action !== input.action) {
+    return false
+  }
+
+  if (input.idempotencyKey && record.idempotencyKey !== input.idempotencyKey) {
+    return false
+  }
+
+  if (input.resource) {
+    return record.resourceType === input.resource.type && record.resourceId === input.resource.id
+  }
+
+  return true
+}
+
+function sortAuditEventsDescending(left: AuditEventRecord, right: AuditEventRecord): number {
+  const occurredAtDifference = right.occurredAt.getTime() - left.occurredAt.getTime()
+
+  if (occurredAtDifference !== 0) {
+    return occurredAtDifference
+  }
+
+  return right.createdAt.getTime() - left.createdAt.getTime()
 }
 
 function createFailingAuditService(): AuditService {

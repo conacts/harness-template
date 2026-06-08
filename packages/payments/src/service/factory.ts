@@ -2,6 +2,7 @@ import { createAuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
+  findBillingSubscriptionUpdatedAuditByIdempotencyKeyEffect,
   recordBillingCheckoutCompletedAuditEffect,
   recordBillingCheckoutStartedAuditEffect,
   recordBillingCustomerCreatedAuditEffect,
@@ -432,11 +433,28 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
             })
           }
 
-          yield* ensureProviderSubscriptionBelongsToOrganizationEffect(repository, {
-            expectedOrganizationId: organizationId,
-            provider,
-            providerSubscriptionId,
-          })
+          const existingSubscription = yield* ensureProviderSubscriptionBelongsToOrganizationEffect(
+            repository,
+            {
+              expectedOrganizationId: organizationId,
+              provider,
+              providerSubscriptionId,
+            }
+          )
+
+          if (existingSubscription) {
+            const existingAudit = yield* findBillingSubscriptionUpdatedAuditByIdempotencyKeyEffect(
+              auditService,
+              {
+                context: input.context,
+                subscription: existingSubscription,
+              }
+            )
+
+            if (existingAudit) {
+              return existingSubscription
+            }
+          }
 
           const record = yield* repository.upsertSubscriptionSnapshotEffect(upsertInput)
 
@@ -541,6 +559,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         checkoutSessionId: checkoutSession.billingCheckoutSessionId,
         completedAt: checkoutSession.completedAt,
         context: {
+          idempotencyKey: event.eventId,
           requestId: event.eventId,
         },
         metadataJson: checkoutSession.metadataJson,
@@ -565,6 +584,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
           canceledAt: subscription.canceledAt,
           context: {
+            idempotencyKey: event.eventId,
             requestId: event.eventId,
           },
           currentPeriodEnd: subscription.currentPeriodEnd,
@@ -601,6 +621,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
         canceledAt: subscription.canceledAt,
         context: {
+          idempotencyKey: event.eventId,
           requestId: event.eventId,
         },
         currentPeriodEnd: subscription.currentPeriodEnd,
@@ -761,4 +782,6 @@ const ensureProviderSubscriptionBelongsToOrganizationEffect = Effect.fn(
       })
     )
   }
+
+  return existing ?? null
 })

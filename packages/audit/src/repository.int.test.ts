@@ -60,6 +60,7 @@ describe("Drizzle audit event repository", () => {
     const laterEvent = createAuditEventInput(primaryOrganization.id, {
       action: "workspace.updated",
       id: `audit_repo_${runId}_later`,
+      idempotencyKey: `audit-idempotency-${runId}`,
       occurredAt: new Date("2026-05-20T00:00:02.000Z"),
       resourceId: primaryEvent.resourceId,
     })
@@ -97,6 +98,13 @@ describe("Drizzle audit event repository", () => {
         },
       })
     )
+    const idempotentEvents = await Effect.runPromise(
+      repository.listAuditEventsEffect({
+        idempotencyKey: `audit-idempotency-${runId}`,
+        limit: 10,
+        organizationId: primaryOrganization.id,
+      })
+    )
 
     expect(primaryEvents.map((event) => event.id)).toEqual([laterEvent.id, primaryEvent.id])
     expect(primaryTimeline.map((event) => event.id)).toEqual([laterEvent.id, primaryEvent.id])
@@ -104,6 +112,7 @@ describe("Drizzle audit event repository", () => {
       primaryOrganization.id,
       primaryOrganization.id,
     ])
+    expect(idempotentEvents.map((event) => event.id)).toEqual([laterEvent.id])
   })
 })
 

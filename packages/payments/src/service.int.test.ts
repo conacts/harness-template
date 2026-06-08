@@ -253,6 +253,51 @@ describe("payments service transaction integration", () => {
     expect(persistedSubscription).toBeNull()
     expect(auditEvents).toEqual([])
   })
+
+  it("treats replayed subscription webhook snapshots as audit-idempotent", async () => {
+    const organizationRecord = await createTestOrganization("subscription_replay")
+    const subscriptionId = `billing_subscription_tx_${crypto.randomUUID().slice(0, 8)}`
+    const providerSubscriptionId = `sub_${crypto.randomUUID().slice(0, 8)}`
+    const eventId = `evt_${crypto.randomUUID().slice(0, 8)}`
+    const service = createPaymentsService({
+      createSubscriptionId: () => subscriptionId,
+    })
+
+    const first = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        context: {
+          idempotencyKey: eventId,
+          requestId: eventId,
+        },
+        currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
+        currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
+        organizationId: organizationRecord.id,
+        providerSubscriptionId,
+        status: "active",
+      })
+    )
+    const replay = await Effect.runPromise(
+      service.upsertSubscriptionSnapshotEffect({
+        context: {
+          idempotencyKey: eventId,
+          requestId: eventId,
+        },
+        currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
+        currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
+        organizationId: organizationRecord.id,
+        providerSubscriptionId,
+        status: "active",
+      })
+    )
+    const auditEvents = await listBillingAuditEvents(first.id, organizationRecord.id)
+
+    expect(replay.id).toBe(first.id)
+    expect(auditEvents.map((event) => event.action)).toEqual([
+      paymentsAuditActions.subscriptionUpdated,
+    ])
+    expect(auditEvents[0]?.idempotencyKey).toBe(eventId)
+    expect(auditEvents[0]?.requestId).toBe(eventId)
+  })
 })
 
 async function createTestOrganization(label: string) {

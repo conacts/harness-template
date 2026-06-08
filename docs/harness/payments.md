@@ -148,6 +148,11 @@ session is already `completed`, the service returns the existing row and does
 not emit another `billing.checkout.completed` audit event. Completing
 non-pending terminal sessions fails loudly with a typed state error.
 
+Subscription webhook processing is idempotent for replayed provider event IDs:
+Stripe event IDs are recorded as audit `idempotencyKey` context, and a replayed
+event returns the current subscription snapshot without another subscription
+upsert or `billing.subscription.updated` audit event.
+
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
 errors, but it does not open a database transaction.

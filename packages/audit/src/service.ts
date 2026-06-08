@@ -182,10 +182,15 @@ const normalizeListAuditEventsInputEffect = Effect.fn("audit.service.normalizeLi
       input.action === undefined
         ? undefined
         : yield* normalizeRequiredTextEffect("action", input.action)
+    const idempotencyKey = yield* normalizeOptionalTextEffect(
+      "idempotencyKey",
+      input.idempotencyKey
+    )
     const limit = yield* normalizeAuditEventLimitEffect(input.limit)
 
     return {
       action,
+      idempotencyKey,
       limit,
       organizationId,
       resource,

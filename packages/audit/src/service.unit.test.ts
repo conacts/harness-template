@@ -167,6 +167,58 @@ describe("createAuditService", () => {
     })
   )
 
+  it.effect("lists audit events by idempotency key", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository()
+      const service = createAuditService({
+        createId: createIdSequence(["audit_1", "audit_2", "audit_3"]),
+        getRepository: () => repository,
+        now: () => auditTestDate,
+      })
+
+      yield* service.recordAuditEventEffect(
+        auditEventInputBuilder()
+          .forOrganization("org_1")
+          .with({
+            context: {
+              idempotencyKey: " event_1 ",
+            },
+          })
+          .build()
+      )
+      yield* service.recordAuditEventEffect(
+        auditEventInputBuilder()
+          .forOrganization("org_1")
+          .with({
+            context: {
+              idempotencyKey: "event_2",
+            },
+          })
+          .build()
+      )
+      yield* service.recordAuditEventEffect(
+        auditEventInputBuilder()
+          .forOrganization("org_2")
+          .with({
+            context: {
+              idempotencyKey: "event_1",
+            },
+          })
+          .build()
+      )
+
+      const events = yield* service.listAuditEventsEffect({
+        idempotencyKey: " event_1 ",
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        events.map((event) => event.id),
+        ["audit_1"]
+      )
+    })
+  )
+
   it.effect("fails loudly for invalid event input", () =>
     Effect.gen(function* () {
       let repositoryResolved = false
