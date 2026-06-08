@@ -644,6 +644,148 @@ describe("PaymentsService", () => {
     ).toHaveLength(1)
   })
 
+  it("preserves subscription event ordering metadata after delayed checkout webhooks", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const upsertSubscription = vi.spyOn(repository, "upsertSubscriptionSnapshotEffect")
+    const checkoutCompletedAt = new Date("2026-05-22T12:00:00.000Z")
+    const newerSubscriptionEvent = {
+      eventCreatedAt: new Date("2026-05-22T12:10:00.000Z"),
+      eventId: "evt_subscription_paused",
+      eventType: "customer.subscription.paused",
+      kind: "subscription_updated",
+      subscription: createStripeSubscriptionSnapshot({
+        providerSubscriptionId: "sub_checkout_ordered",
+        status: "paused",
+      }),
+    } satisfies StripeBillingWebhookEvent
+    const delayedCheckoutEvent = {
+      checkoutSession: {
+        billingCheckoutSessionId: "billing_checkout_ordering",
+        billingCustomerId: "billing_customer_ordering",
+        completedAt: checkoutCompletedAt,
+        metadataJson: { source: "delayed_checkout" },
+        organizationId: "org_123",
+        providerCheckoutSessionId: "cs_checkout_ordering",
+        providerCustomerId: "cus_checkout_ordering",
+        providerSubscriptionId: "sub_checkout_ordered",
+      },
+      eventCreatedAt: checkoutCompletedAt,
+      eventId: "evt_checkout_delayed",
+      eventType: "checkout.session.completed",
+      kind: "checkout_session_completed",
+    } satisfies StripeBillingWebhookEvent
+    const olderSubscriptionEvent = {
+      eventCreatedAt: new Date("2026-05-22T12:05:00.000Z"),
+      eventId: "evt_subscription_active",
+      eventType: "customer.subscription.updated",
+      kind: "subscription_updated",
+      subscription: createStripeSubscriptionSnapshot({
+        providerSubscriptionId: "sub_checkout_ordered",
+      }),
+    } satisfies StripeBillingWebhookEvent
+    const stripe = createStripeBillingProviderStub({
+      constructWebhookEventEffect: vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(
+        (input) => {
+          if (input.payload.includes("checkout")) {
+            return Effect.succeed(delayedCheckoutEvent)
+          }
+
+          if (input.payload.includes("older")) {
+            return Effect.succeed(olderSubscriptionEvent)
+          }
+
+          return Effect.succeed(newerSubscriptionEvent)
+        }
+      ),
+      retrieveSubscriptionEffect: vi.fn<StripeBillingProvider["retrieveSubscriptionEffect"]>(() =>
+        Effect.succeed(
+          createStripeSubscriptionSnapshot({
+            providerSubscriptionId: "sub_checkout_ordered",
+            status: "paused",
+          })
+        )
+      ),
+    })
+    const service = createPaymentsService({
+      audit,
+      createSubscriptionId: () => "billing_subscription_checkout_ordered",
+      getRepository: () => repository,
+      stripe,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        id: "billing_customer_ordering",
+        organizationId: "org_123",
+        providerCustomerId: "cus_checkout_ordering",
+      })
+    )
+    await Effect.runPromise(
+      service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        id: "billing_checkout_ordering",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_paused"}',
+        signature: "stripe-signature",
+      })
+    )
+    await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_checkout_delayed"}',
+        signature: "stripe-signature",
+      })
+    )
+    const olderSync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_subscription_active_older"}',
+        signature: "stripe-signature",
+      })
+    )
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
+        organizationId: "org_123",
+      })
+    )
+
+    expect(olderSync).toEqual({
+      eventId: "evt_subscription_active",
+      eventType: "customer.subscription.updated",
+      handled: true,
+      received: true,
+    })
+    expect(upsertSubscription).toHaveBeenCalledTimes(2)
+    expect(status.access).toEqual({
+      active: false,
+      reason: "inactive_subscription",
+    })
+    expect(status.subscription).toMatchObject({
+      metadataJson: {
+        stripeWebhookEventCreatedAt: "2026-05-22T12:10:00.000Z",
+        stripeWebhookEventId: "evt_subscription_paused",
+        stripeWebhookEventType: "customer.subscription.paused",
+      },
+      providerSubscriptionId: "sub_checkout_ordered",
+      status: "paused",
+    })
+    expect(
+      audit.events.filter((event) => event.action === paymentsAuditActions.subscriptionUpdated)
+    ).toHaveLength(2)
+  })
+
   it("rejects checkout sessions linked to another organization's customer", async () => {
     const repository = createMemoryPaymentsRepository()
     const service = createPaymentsService({
@@ -1352,20 +1494,32 @@ function createStripeBillingProviderStub(
 
 function createStripeSubscriptionSnapshot(input: {
   readonly providerSubscriptionId: string
+  readonly billingCustomerId?: StripeSubscriptionSnapshot["billingCustomerId"]
+  readonly cancelAtPeriodEnd?: StripeSubscriptionSnapshot["cancelAtPeriodEnd"]
+  readonly canceledAt?: StripeSubscriptionSnapshot["canceledAt"]
+  readonly currentPeriodEnd?: StripeSubscriptionSnapshot["currentPeriodEnd"]
+  readonly currentPeriodStart?: StripeSubscriptionSnapshot["currentPeriodStart"]
+  readonly metadataJson?: StripeSubscriptionSnapshot["metadataJson"]
+  readonly organizationId?: StripeSubscriptionSnapshot["organizationId"]
+  readonly providerCustomerId?: StripeSubscriptionSnapshot["providerCustomerId"]
+  readonly providerPriceId?: StripeSubscriptionSnapshot["providerPriceId"]
+  readonly status?: StripeSubscriptionSnapshot["status"]
+  readonly trialEnd?: StripeSubscriptionSnapshot["trialEnd"]
+  readonly trialStart?: StripeSubscriptionSnapshot["trialStart"]
 }): StripeSubscriptionSnapshot {
   return {
-    billingCustomerId: null,
-    cancelAtPeriodEnd: false,
-    canceledAt: null,
-    currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
-    currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
-    metadataJson: null,
-    organizationId: "org_123",
-    providerCustomerId: null,
-    providerPriceId: "price_test_123",
+    billingCustomerId: input.billingCustomerId ?? null,
+    cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? false,
+    canceledAt: input.canceledAt ?? null,
+    currentPeriodEnd: input.currentPeriodEnd ?? new Date("2026-07-01T00:00:00.000Z"),
+    currentPeriodStart: input.currentPeriodStart ?? new Date("2026-06-01T00:00:00.000Z"),
+    metadataJson: input.metadataJson ?? null,
+    organizationId: input.organizationId ?? "org_123",
+    providerCustomerId: input.providerCustomerId ?? null,
+    providerPriceId: input.providerPriceId ?? "price_test_123",
     providerSubscriptionId: input.providerSubscriptionId,
-    status: "active",
-    trialEnd: null,
-    trialStart: null,
+    status: input.status ?? "active",
+    trialEnd: input.trialEnd ?? null,
+    trialStart: input.trialStart ?? null,
   }
 }

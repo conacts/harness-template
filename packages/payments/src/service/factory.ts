@@ -629,6 +629,9 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         const subscription = yield* stripeProvider.retrieveSubscriptionEffect({
           providerSubscriptionId: checkoutSession.providerSubscriptionId,
         })
+        const existingSubscription = yield* findStripeBillingSubscriptionByProviderEffect(
+          subscription.providerSubscriptionId
+        )
 
         yield* upsertSubscriptionSnapshotEffect({
           actor: {
@@ -647,7 +650,9 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           },
           currentPeriodEnd: subscription.currentPeriodEnd,
           currentPeriodStart: subscription.currentPeriodStart,
-          metadataJson: createStripeWebhookSubscriptionMetadata(subscription.metadataJson, event),
+          metadataJson: createStripeWebhookSubscriptionMetadata(subscription.metadataJson, event, {
+            existingMetadata: existingSubscription?.metadataJson,
+          }),
           organizationId: subscription.organizationId ?? checkoutSession.organizationId,
           providerPriceId: subscription.providerPriceId,
           providerSubscriptionId: subscription.providerSubscriptionId,
@@ -711,11 +716,9 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     readonly providerSubscriptionId: string
   }) {
     return Effect.gen(function* () {
-      const repository = yield* resolveRepositoryEffect()
-      const existing = yield* repository.findBillingSubscriptionByProviderEffect({
-        provider: "stripe",
-        providerSubscriptionId: input.providerSubscriptionId,
-      })
+      const existing = yield* findStripeBillingSubscriptionByProviderEffect(
+        input.providerSubscriptionId
+      )
       const existingEventCreatedAt = readStripeWebhookEventCreatedAt(existing?.metadataJson)
 
       return (
@@ -738,11 +741,9 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         }
       }
 
-      const repository = yield* resolveRepositoryEffect()
-      const existing = yield* repository.findBillingSubscriptionByProviderEffect({
-        provider: "stripe",
-        providerSubscriptionId: input.providerSubscriptionId,
-      })
+      const existing = yield* findStripeBillingSubscriptionByProviderEffect(
+        input.providerSubscriptionId
+      )
 
       if (!existing) {
         return null
@@ -752,6 +753,17 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         billingCustomerId: input.billingCustomerId ?? existing.billingCustomerId,
         organizationId: existing.organizationId,
       }
+    })
+  }
+
+  function findStripeBillingSubscriptionByProviderEffect(providerSubscriptionId: string) {
+    return Effect.gen(function* () {
+      const repository = yield* resolveRepositoryEffect()
+
+      return yield* repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId,
+      })
     })
   }
 }
