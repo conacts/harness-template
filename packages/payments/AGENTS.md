@@ -11,6 +11,8 @@ helpers, and durable billing record services.
   Stripe values in this package.
 - Validate Stripe key prefixes and fail loudly when a payment workflow needs a
   missing key.
+- Keep the fixed monthly Stripe Checkout and webhook sync path small,
+  idempotent, and documented in `docs/harness/payments.md`.
 - Keep Stripe SDK calls and Stripe mutation helpers under
   `src/providers/stripe/`.
 - Keep durable billing customer, checkout-session, and subscription writes
@@ -20,8 +22,9 @@ helpers, and durable billing record services.
 
 ## Do Not
 
-- Do not add webhook secrets or webhook handling until a real Stripe webhook
-  flow exists.
+- Do not add invoice persistence, customer-portal behavior, subscription
+  mutation APIs, seat-based billing, or product plan policy unless a product
+  flow needs them and `docs/harness/payments.md` is updated first.
 - Do not put product plan policy, entitlement rules, or pricing-page behavior in
   this package.
 - Do not log card data, raw webhook bodies, Stripe secrets, or full provider

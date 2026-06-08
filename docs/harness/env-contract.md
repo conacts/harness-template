@@ -67,7 +67,7 @@ worktree.
 | `FLAGS_SECRET`                          | App/web/API apps       | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
 | `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |
 | `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
-| `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`   | API app                | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values.                         |
+| `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`, `STRIPE_FIXED_MONTHLY_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | API app | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values, the fixed monthly Price, and webhook signing. |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | App/web apps           | app `.env.example`      | Browser-safe Stripe publishable key.                                          |
 | `QUEUE_TOPIC_PREFIX`, `VERCEL_REGION`   | API app                | `apps/api/.env.example` | Optional Vercel Queues overrides for explicit hosted-queue tests.             |
 

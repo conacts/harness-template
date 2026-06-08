@@ -12,6 +12,11 @@ import type {
   BillingSubscriptionRecord,
   PaymentsRepository,
 } from "../repository/index.js"
+import type {
+  StripeBillingProvider,
+  StripeCheckoutSessionResult,
+  StripeWebhookEventInput,
+} from "../providers/stripe/billing.js"
 
 export type PaymentsHealth = {
   readonly ok: true
@@ -85,7 +90,36 @@ export type GetBillingStatusInput = {
   readonly provider?: BillingProvider
 }
 
+export type CreateHostedCheckoutSessionInput = {
+  readonly authorization: PaymentsAccessAuthorizationInput
+  readonly cancelUrl: string
+  readonly customerEmail?: string | null
+  readonly customerName?: string | null
+  readonly organizationId: string
+  readonly successUrl: string
+} & PaymentsAuditContext
+
+export type HostedCheckoutSessionResult = {
+  readonly checkoutSession: BillingCheckoutSessionRecord
+  readonly provider: StripeCheckoutSessionResult
+}
+
+export type SyncStripeWebhookEventInput = StripeWebhookEventInput
+
+export type StripeWebhookSyncResult = {
+  readonly eventId: string
+  readonly eventType: string
+  readonly handled: boolean
+  readonly received: true
+}
+
+export type BillingAccessStatus = {
+  readonly active: boolean
+  readonly reason: "active_subscription" | "inactive_subscription" | "no_subscription"
+}
+
 export type BillingStatus = {
+  readonly access: BillingAccessStatus
   readonly customer: BillingCustomerRecord | null
   readonly subscription: BillingSubscriptionRecord | null
 }
@@ -100,6 +134,9 @@ export type PaymentsService = {
   readonly createCheckoutSessionRecordEffect: (
     input: CreateCheckoutSessionRecordInput
   ) => PaymentsServiceEffect<BillingCheckoutSessionRecord>
+  readonly createHostedCheckoutSessionEffect: (
+    input: CreateHostedCheckoutSessionInput
+  ) => PaymentsServiceEffect<HostedCheckoutSessionResult>
   readonly findBillingCustomerByOrganizationEffect: (
     input: FindBillingCustomerByOrganizationInput
   ) => PaymentsServiceEffect<BillingCustomerRecord | null>
@@ -109,6 +146,9 @@ export type PaymentsService = {
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedInput
   ) => PaymentsServiceEffect<BillingCheckoutSessionRecord>
+  readonly syncStripeWebhookEventEffect: (
+    input: SyncStripeWebhookEventInput
+  ) => PaymentsServiceEffect<StripeWebhookSyncResult>
   readonly upsertSubscriptionSnapshotEffect: (
     input: UpsertSubscriptionSnapshotInput
   ) => PaymentsServiceEffect<BillingSubscriptionRecord>
@@ -122,4 +162,5 @@ export type CreatePaymentsServiceOptions = {
   readonly getRepository?: () => PaymentsRepository | Promise<PaymentsRepository>
   readonly now?: () => Date
   readonly packageName?: string
+  readonly stripe?: StripeBillingProvider
 }

@@ -41,7 +41,20 @@ Stream Stripe API request logs while developing payment flows:
 stripe logs tail
 ```
 
-Once the API owns a Stripe webhook endpoint, forward sandbox events locally:
+Create or reuse the template's fixed monthly subscription Product/Price:
+
+```bash
+pnpm payments:setup:stripe
+```
+
+The script prints `STRIPE_FIXED_MONTHLY_PRICE_ID=price_...`. Add that value to
+`apps/api/.env.local` or the API project's Vercel Development env. Optional
+script inputs are `STRIPE_FIXED_MONTHLY_PRODUCT_NAME`,
+`STRIPE_FIXED_MONTHLY_AMOUNT_CENTS`, `STRIPE_FIXED_MONTHLY_CURRENCY`,
+`STRIPE_FIXED_MONTHLY_PRICE_LOOKUP_KEY`, and
+`STRIPE_FIXED_MONTHLY_PRODUCT_ID`.
+
+Forward sandbox events to the local API webhook endpoint:
 
 ```bash
 stripe listen --forward-to "$HARNESS_API_URL/webhooks/stripe"
@@ -50,15 +63,14 @@ stripe listen --forward-to "$HARNESS_API_URL/webhooks/stripe"
 Use `--skip-verify` only when forwarding to a local HTTPS endpoint whose
 certificate Stripe CLI cannot verify.
 
-Trigger webhook events after a webhook handler exists:
+The `stripe listen` command prints the endpoint signing secret. Store it in
+`apps/api/.env.local` as `STRIPE_WEBHOOK_SECRET=whsec_...`.
+
+Trigger webhook events:
 
 ```bash
 stripe trigger checkout.session.completed
 ```
-
-Do not add `STRIPE_WEBHOOK_SECRET` to the repo env contract until the API has a
-real webhook route. Webhook signing secrets are endpoint-specific and separate
-from Stripe API keys.
 
 ## Emulator Direction
 

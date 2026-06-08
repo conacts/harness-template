@@ -14,7 +14,11 @@ export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
 export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
 export { createExportsApiService, createExportRoutes } from "./modules/exports/index.js"
-export { createPaymentRoutes, createPaymentsApiService } from "./modules/payments/index.js"
+export {
+  createPaymentRoutes,
+  createPaymentWebhookRoutes,
+  createPaymentsApiService,
+} from "./modules/payments/index.js"
 export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module exports.
 export {
@@ -132,6 +136,7 @@ export type {
   BillingSubscriptionResponse,
   CreateBillingCheckoutSessionRequest,
   PaymentsApiService,
+  StripeWebhookSyncResponse,
 } from "./modules/payments/index.js"
 export type {
   CreateWorkspaceRequest,

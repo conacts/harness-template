@@ -74,7 +74,7 @@ const createCheckoutSessionRoute = createRoute({
   },
   responses: {
     201: jsonResponse(
-      "The created billing checkout-session record.",
+      "The created Stripe-hosted billing checkout-session.",
       billingCheckoutSessionResponseSchema
     ),
     400: invalidBodyResponse,
@@ -85,7 +85,7 @@ const createCheckoutSessionRoute = createRoute({
     500: paymentsUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Create a billing checkout-session record.",
+  summary: "Create a Stripe-hosted subscription checkout session.",
   tags: ["Payments"],
 })
 
@@ -149,6 +149,27 @@ export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
       )
     }
   )
+
+  return app
+}
+
+export function createPaymentWebhookRoutes(
+  options: Pick<CreatePaymentRoutesOptions, "service"> = {}
+) {
+  const app = new OpenAPIHono()
+  const service = options.service ?? createPaymentsApiService()
+
+  app.post("/stripe", async (c) => {
+    return c.json(
+      await runPaymentsRouteEffect(
+        service.syncStripeWebhookEffect({
+          payload: await c.req.text(),
+          signature: c.req.header("stripe-signature") ?? "",
+        })
+      ),
+      200
+    )
+  })
 
   return app
 }

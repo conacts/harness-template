@@ -1,4 +1,4 @@
-export { createPaymentRoutes } from "./routes.js"
+export { createPaymentRoutes, createPaymentWebhookRoutes } from "./routes.js"
 export { createPaymentsApiService, type PaymentsApiService } from "./service.js"
 export type {
   BillingCheckoutSessionResponse,
@@ -7,4 +7,5 @@ export type {
   BillingStatusResponse,
   BillingSubscriptionResponse,
   CreateBillingCheckoutSessionRequest,
+  StripeWebhookSyncResponse,
 } from "./schemas.js"

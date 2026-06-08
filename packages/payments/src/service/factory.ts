@@ -18,7 +18,16 @@ import {
   createBillingCustomerId,
   createBillingSubscriptionId,
 } from "../ids.js"
-import { createStripeCheckoutSessionIdempotencyKey } from "../providers/stripe/index.js"
+import {
+  createStripeBillingProvider,
+  type StripeCheckoutSessionCompletedWebhookEvent,
+  type StripeSubscriptionWebhookEvent,
+  type StripeUnhandledWebhookEvent,
+} from "../providers/stripe/billing.js"
+import {
+  createStripeCheckoutSessionIdempotencyKey,
+  createStripeCustomerIdempotencyKey,
+} from "../providers/stripe/idempotency.js"
 import { createDefaultPaymentsRepositoryEffect } from "../repository/index.js"
 import { requirePaymentsActionAccessEffect } from "./access.js"
 import type {
@@ -31,14 +40,18 @@ import type {
 import { createPaymentsLifecycleTransactionRunner } from "./transactions/index.js"
 import type {
   BillingStatus,
+  CreateHostedCheckoutSessionInput,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   CreatePaymentsServiceOptions,
   FindBillingCustomerByOrganizationInput,
   GetBillingStatusInput,
+  HostedCheckoutSessionResult,
   MarkCheckoutSessionCompletedInput,
   PaymentsHealth,
   PaymentsService,
+  StripeWebhookSyncResult,
+  SyncStripeWebhookEventInput,
   UpsertSubscriptionSnapshotInput,
 } from "./types.js"
 import {
@@ -56,6 +69,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
   const getRepository = options.getRepository
   const now = options.now ?? (() => new Date())
   const packageName = options.packageName ?? "@repo/payments"
+  const stripeProvider = options.stripe ?? createStripeBillingProvider()
 
   const resolveRepositoryEffect = Effect.fn("payments.service.resolveRepository")(function* () {
     if (!getRepository) {
@@ -156,9 +170,71 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     })
 
     return {
+      access: createBillingAccessStatus(subscription),
       customer,
       subscription,
     } satisfies BillingStatus
+  })
+
+  const createHostedCheckoutSessionEffect = Effect.fn(
+    "payments.service.createHostedCheckoutSession"
+  )(function* (input: CreateHostedCheckoutSessionInput) {
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+    yield* requirePaymentsActionAccessEffect({
+      actionId: "payments.checkout_session.create",
+      authorization: input.authorization,
+      organizationId,
+    })
+
+    const customer = yield* findOrCreateStripeBillingCustomerEffect({
+      actor: input.actor,
+      context: input.context,
+      customerEmail: input.customerEmail,
+      customerName: input.customerName,
+      organizationId,
+    })
+    const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
+      "billingCheckoutSessionId",
+      createCheckoutSessionId()
+    )
+    const idempotencyKey = createStripeCheckoutSessionIdempotencyKey({
+      billingCheckoutSessionId,
+      organizationId,
+    })
+    const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
+      billingCheckoutSessionId,
+      billingCustomerId: customer.id,
+      cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
+      idempotencyKey,
+      organizationId,
+      providerCustomerId: customer.providerCustomerId,
+      successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
+    })
+    const checkoutSession = yield* createCheckoutSessionRecordEffect({
+      actor: input.actor,
+      authorization: input.authorization,
+      billingCustomerId: customer.id,
+      cancelUrl: input.cancelUrl,
+      context: input.context,
+      expiresAt: providerCheckoutSession.expiresAt,
+      id: billingCheckoutSessionId,
+      idempotencyKey,
+      metadataJson: {
+        checkoutUrlCreated: true,
+      },
+      mode: "subscription",
+      organizationId,
+      providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
+      successUrl: input.successUrl,
+    })
+
+    return {
+      checkoutSession,
+      provider: providerCheckoutSession,
+    } satisfies HostedCheckoutSessionResult
   })
 
   const createCheckoutSessionRecordEffect = Effect.fn("payments.service.createCheckoutSession")(
@@ -370,14 +446,247 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     }
   )
 
+  const syncStripeWebhookEventEffect = Effect.fn("payments.service.syncStripeWebhookEvent")(
+    function* (input: SyncStripeWebhookEventInput) {
+      const event = yield* stripeProvider.constructWebhookEventEffect(input)
+
+      switch (event.kind) {
+        case "checkout_session_completed":
+          return yield* syncStripeCheckoutSessionCompletedEventEffect(event)
+        case "subscription_updated":
+          return yield* syncStripeSubscriptionSnapshotEventEffect(event)
+        case "unhandled":
+          return {
+            eventId: event.eventId,
+            eventType: event.eventType,
+            handled: false,
+            received: true,
+          } satisfies StripeWebhookSyncResult
+      }
+    }
+  )
+
   return {
     checkHealthEffect,
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
+    createHostedCheckoutSessionEffect,
     findBillingCustomerByOrganizationEffect,
     getBillingStatusEffect,
     markCheckoutSessionCompletedEffect,
+    syncStripeWebhookEventEffect,
     upsertSubscriptionSnapshotEffect,
+  }
+
+  function findOrCreateStripeBillingCustomerEffect(input: {
+    readonly actor?: CreateHostedCheckoutSessionInput["actor"]
+    readonly context?: CreateHostedCheckoutSessionInput["context"]
+    readonly customerEmail?: string | null
+    readonly customerName?: string | null
+    readonly organizationId: string
+  }) {
+    return Effect.gen(function* () {
+      const existingCustomer = yield* findBillingCustomerByOrganizationEffect({
+        organizationId: input.organizationId,
+      })
+
+      if (existingCustomer) {
+        return existingCustomer
+      }
+
+      const idempotencyKey = createStripeCustomerIdempotencyKey({
+        organizationId: input.organizationId,
+      })
+      const providerCustomer = yield* stripeProvider.createCustomerEffect({
+        email: normalizeOptionalText(input.customerEmail),
+        idempotencyKey,
+        name: normalizeOptionalText(input.customerName),
+        organizationId: input.organizationId,
+      })
+
+      return yield* createBillingCustomerRecordEffect({
+        actor: input.actor,
+        context: input.context,
+        email: input.customerEmail,
+        name: input.customerName,
+        organizationId: input.organizationId,
+        providerCustomerId: providerCustomer.providerCustomerId,
+      })
+    })
+  }
+
+  function syncStripeCheckoutSessionCompletedEventEffect(
+    event: StripeCheckoutSessionCompletedWebhookEvent
+  ) {
+    return Effect.gen(function* () {
+      const checkoutSession = event.checkoutSession
+
+      if (!checkoutSession.organizationId || !checkoutSession.billingCheckoutSessionId) {
+        return createUnhandledWebhookResult(event)
+      }
+
+      const completed = yield* markCheckoutSessionCompletedEffect({
+        actor: {
+          id: "stripe",
+          type: "system",
+        },
+        checkoutSessionId: checkoutSession.billingCheckoutSessionId,
+        completedAt: checkoutSession.completedAt,
+        context: {
+          requestId: event.eventId,
+        },
+        metadataJson: checkoutSession.metadataJson,
+        organizationId: checkoutSession.organizationId,
+        providerCheckoutSessionId: checkoutSession.providerCheckoutSessionId,
+      })
+
+      if (checkoutSession.providerSubscriptionId) {
+        const subscription = yield* stripeProvider.retrieveSubscriptionEffect({
+          providerSubscriptionId: checkoutSession.providerSubscriptionId,
+        })
+
+        yield* upsertSubscriptionSnapshotEffect({
+          actor: {
+            id: "stripe",
+            type: "system",
+          },
+          billingCustomerId:
+            subscription.billingCustomerId ??
+            checkoutSession.billingCustomerId ??
+            completed.billingCustomerId,
+          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          canceledAt: subscription.canceledAt,
+          context: {
+            requestId: event.eventId,
+          },
+          currentPeriodEnd: subscription.currentPeriodEnd,
+          currentPeriodStart: subscription.currentPeriodStart,
+          metadataJson: subscription.metadataJson,
+          organizationId: subscription.organizationId ?? checkoutSession.organizationId,
+          providerPriceId: subscription.providerPriceId,
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          status: subscription.status,
+          trialEnd: subscription.trialEnd,
+          trialStart: subscription.trialStart,
+        })
+      }
+
+      return createHandledWebhookResult(event)
+    })
+  }
+
+  function syncStripeSubscriptionSnapshotEventEffect(event: StripeSubscriptionWebhookEvent) {
+    return Effect.gen(function* () {
+      const subscription = event.subscription
+      const resolvedScope = yield* resolveStripeSubscriptionScopeEffect(subscription)
+
+      if (!resolvedScope) {
+        return createUnhandledWebhookResult(event)
+      }
+
+      yield* upsertSubscriptionSnapshotEffect({
+        actor: {
+          id: "stripe",
+          type: "system",
+        },
+        billingCustomerId: resolvedScope.billingCustomerId,
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+        canceledAt: subscription.canceledAt,
+        context: {
+          requestId: event.eventId,
+        },
+        currentPeriodEnd: subscription.currentPeriodEnd,
+        currentPeriodStart: subscription.currentPeriodStart,
+        metadataJson: subscription.metadataJson,
+        organizationId: resolvedScope.organizationId,
+        providerPriceId: subscription.providerPriceId,
+        providerSubscriptionId: subscription.providerSubscriptionId,
+        status: subscription.status,
+        trialEnd: subscription.trialEnd,
+        trialStart: subscription.trialStart,
+      })
+
+      return createHandledWebhookResult(event)
+    })
+  }
+
+  function resolveStripeSubscriptionScopeEffect(input: {
+    readonly billingCustomerId: string | null
+    readonly organizationId: string | null
+    readonly providerSubscriptionId: string
+  }) {
+    return Effect.gen(function* () {
+      if (input.organizationId) {
+        return {
+          billingCustomerId: input.billingCustomerId,
+          organizationId: input.organizationId,
+        }
+      }
+
+      const repository = yield* resolveRepositoryEffect()
+      const existing = yield* repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: input.providerSubscriptionId,
+      })
+
+      if (!existing) {
+        return null
+      }
+
+      return {
+        billingCustomerId: input.billingCustomerId ?? existing.billingCustomerId,
+        organizationId: existing.organizationId,
+      }
+    })
+  }
+}
+
+function createBillingAccessStatus(
+  subscription: BillingStatus["subscription"]
+): BillingStatus["access"] {
+  if (!subscription) {
+    return {
+      active: false,
+      reason: "no_subscription",
+    }
+  }
+
+  if (subscription.status === "active" || subscription.status === "trialing") {
+    return {
+      active: true,
+      reason: "active_subscription",
+    }
+  }
+
+  return {
+    active: false,
+    reason: "inactive_subscription",
+  }
+}
+
+function createHandledWebhookResult(input: {
+  readonly eventId: string
+  readonly eventType: string
+}): StripeWebhookSyncResult {
+  return {
+    eventId: input.eventId,
+    eventType: input.eventType,
+    handled: true,
+    received: true,
+  }
+}
+
+function createUnhandledWebhookResult(
+  input:
+    | StripeCheckoutSessionCompletedWebhookEvent
+    | StripeSubscriptionWebhookEvent
+    | StripeUnhandledWebhookEvent
+): StripeWebhookSyncResult {
+  return {
+    eventId: input.eventId,
+    eventType: input.eventType,
+    handled: false,
+    received: true,
   }
 }
 

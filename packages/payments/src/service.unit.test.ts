@@ -11,6 +11,11 @@ import {
   PaymentsStateError,
 } from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
+import type {
+  StripeBillingProvider,
+  StripeBillingWebhookEvent,
+  StripeSubscriptionSnapshot,
+} from "./providers/stripe/index.js"
 import { createPaymentsService, type PaymentsAccessAuthorizationInput } from "./service.js"
 import type {
   BillingCheckoutSessionRecord,
@@ -146,6 +151,185 @@ describe("PaymentsService", () => {
         type: "billing_checkout_session",
       },
     })
+  })
+
+  it("creates hosted Stripe checkout sessions with durable local records", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_hosted",
+      createCustomerId: () => "billing_customer_hosted",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    const result = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        customerEmail: " billing@example.com ",
+        customerName: " Example Inc. ",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
+        organizationId: "org_123",
+      })
+    )
+
+    expect(result.provider.url).toBe("https://checkout.stripe.com/cs_test_123")
+    expect(result.checkoutSession).toMatchObject({
+      billingCustomerId: "billing_customer_hosted",
+      id: "billing_checkout_hosted",
+      idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_hosted",
+      providerCheckoutSessionId: "cs_test_123",
+      status: "pending",
+    })
+    expect(status.customer).toMatchObject({
+      email: "billing@example.com",
+      name: "Example Inc.",
+      organizationId: "org_123",
+      providerCustomerId: "cus_test_123",
+    })
+    expect(stripe.createCustomerEffect).toHaveBeenCalledWith({
+      email: "billing@example.com",
+      idempotencyKey: "harness:billing.customer.create:org_123",
+      name: "Example Inc.",
+      organizationId: "org_123",
+    })
+    expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledWith({
+      billingCheckoutSessionId: "billing_checkout_hosted",
+      billingCustomerId: "billing_customer_hosted",
+      cancelUrl: "https://example.com/cancel",
+      idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_hosted",
+      organizationId: "org_123",
+      providerCustomerId: "cus_test_123",
+      successUrl: "https://example.com/success",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+    ])
+  })
+
+  it("syncs completed Stripe checkout webhooks into local checkout and subscription state", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const completedAt = new Date("2026-05-22T12:00:00.000Z")
+    const stripe = createStripeBillingProviderStub({
+      constructWebhookEventEffect: vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(() =>
+        Effect.succeed({
+          checkoutSession: {
+            billingCheckoutSessionId: "billing_checkout_webhook",
+            billingCustomerId: "billing_customer_webhook",
+            completedAt,
+            metadataJson: { source: "stripe_webhook" },
+            organizationId: "org_123",
+            providerCheckoutSessionId: "cs_test_webhook",
+            providerCustomerId: "cus_test_webhook",
+            providerSubscriptionId: "sub_test_webhook",
+          },
+          eventCreatedAt: completedAt,
+          eventId: "evt_test_webhook",
+          eventType: "checkout.session.completed",
+          kind: "checkout_session_completed",
+        })
+      ),
+      retrieveSubscriptionEffect: vi.fn<StripeBillingProvider["retrieveSubscriptionEffect"]>(() =>
+        Effect.succeed({
+          ...createStripeSubscriptionSnapshot({
+            providerSubscriptionId: "sub_test_webhook",
+          }),
+          organizationId: null,
+        })
+      ),
+    })
+    const service = createPaymentsService({
+      audit,
+      createSubscriptionId: () => "billing_subscription_webhook",
+      getRepository: () => repository,
+      stripe,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        id: "billing_customer_webhook",
+        organizationId: "org_123",
+        providerCustomerId: "cus_test_webhook",
+      })
+    )
+    const checkout = await Effect.runPromise(
+      service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        id: "billing_checkout_webhook",
+        mode: "subscription",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    const sync = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_test_webhook"}',
+        signature: "stripe-signature",
+      })
+    )
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
+        organizationId: "org_123",
+      })
+    )
+    const completedCheckout = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: checkout.id,
+        organizationId: "org_123",
+      })
+    )
+
+    expect(sync).toEqual({
+      eventId: "evt_test_webhook",
+      eventType: "checkout.session.completed",
+      handled: true,
+      received: true,
+    })
+    expect(completedCheckout?.status).toBe("completed")
+    expect(completedCheckout?.providerCheckoutSessionId).toBe("cs_test_webhook")
+    expect(status.access).toEqual({
+      active: true,
+      reason: "active_subscription",
+    })
+    expect(status.subscription).toMatchObject({
+      billingCustomerId: customer.id,
+      id: "billing_subscription_webhook",
+      organizationId: "org_123",
+      providerPriceId: "price_test_123",
+      providerSubscriptionId: "sub_test_webhook",
+      status: "active",
+    })
+    expect(stripe.retrieveSubscriptionEffect).toHaveBeenCalledWith({
+      providerSubscriptionId: "sub_test_webhook",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+      paymentsAuditActions.checkoutCompleted,
+      paymentsAuditActions.subscriptionUpdated,
+    ])
   })
 
   it("rejects checkout sessions linked to another organization's customer", async () => {
@@ -414,6 +598,10 @@ describe("PaymentsService", () => {
 
     expect(status.customer?.id).toBe(customer.id)
     expect(status.subscription?.id).toBe(subscription.id)
+    expect(status.access).toEqual({
+      active: true,
+      reason: "active_subscription",
+    })
     expect(audit.events).toEqual([])
   })
 
@@ -717,5 +905,68 @@ function createPaymentsAuthorization(
       type: "api_key",
     },
     permissionGrants,
+  }
+}
+
+function createStripeBillingProviderStub(
+  overrides: Partial<StripeBillingProvider> = {}
+): StripeBillingProvider {
+  return {
+    constructWebhookEventEffect:
+      overrides.constructWebhookEventEffect ??
+      vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(() =>
+        Effect.succeed({
+          eventCreatedAt: new Date("2026-05-22T12:00:00.000Z"),
+          eventId: "evt_test_unhandled",
+          eventType: "invoice.created",
+          kind: "unhandled",
+        } satisfies StripeBillingWebhookEvent)
+      ),
+    createCheckoutSessionEffect:
+      overrides.createCheckoutSessionEffect ??
+      vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
+        Effect.succeed({
+          expiresAt: new Date("2026-05-22T12:30:00.000Z"),
+          providerCheckoutSessionId: "cs_test_123",
+          providerSubscriptionId: null,
+          url: "https://checkout.stripe.com/cs_test_123",
+        })
+      ),
+    createCustomerEffect:
+      overrides.createCustomerEffect ??
+      vi.fn<StripeBillingProvider["createCustomerEffect"]>(() =>
+        Effect.succeed({
+          providerCustomerId: "cus_test_123",
+        })
+      ),
+    retrieveSubscriptionEffect:
+      overrides.retrieveSubscriptionEffect ??
+      vi.fn<StripeBillingProvider["retrieveSubscriptionEffect"]>((input) =>
+        Effect.succeed(
+          createStripeSubscriptionSnapshot({
+            providerSubscriptionId: input.providerSubscriptionId,
+          })
+        )
+      ),
+  }
+}
+
+function createStripeSubscriptionSnapshot(input: {
+  readonly providerSubscriptionId: string
+}): StripeSubscriptionSnapshot {
+  return {
+    billingCustomerId: null,
+    cancelAtPeriodEnd: false,
+    canceledAt: null,
+    currentPeriodEnd: new Date("2026-07-01T00:00:00.000Z"),
+    currentPeriodStart: new Date("2026-06-01T00:00:00.000Z"),
+    metadataJson: null,
+    organizationId: "org_123",
+    providerCustomerId: null,
+    providerPriceId: "price_test_123",
+    providerSubscriptionId: input.providerSubscriptionId,
+    status: "active",
+    trialEnd: null,
+    trialStart: null,
   }
 }

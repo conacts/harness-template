@@ -103,11 +103,55 @@ export class PaymentsRepositoryError extends Schema.TaggedErrorClass<PaymentsRep
   }
 }
 
+export class PaymentsProviderError extends Schema.TaggedErrorClass<PaymentsProviderError>()(
+  "PaymentsProviderError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+    provider: Schema.String,
+    providerCode: Schema.NullOr(Schema.String),
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly provider?: string
+    readonly providerCode?: string | null
+  }) {
+    super({
+      ...args,
+      provider: args.provider ?? "stripe",
+      providerCode: args.providerCode ?? null,
+      message: `Payments provider operation failed: ${args.operation}.`,
+    })
+  }
+}
+
+export class PaymentsWebhookVerificationError extends Schema.TaggedErrorClass<PaymentsWebhookVerificationError>()(
+  "PaymentsWebhookVerificationError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    provider: Schema.String,
+  }
+) {
+  constructor(args: { readonly cause: unknown; readonly provider?: string }) {
+    super({
+      ...args,
+      provider: args.provider ?? "stripe",
+      message: "Stripe webhook verification failed.",
+    })
+  }
+}
+
 export type PaymentsServiceError =
   | AccessError
   | PaymentsAuditRecordError
   | PaymentsInputError
   | PaymentsLinkMismatchError
   | PaymentsNotFoundError
+  | PaymentsProviderError
   | PaymentsRepositoryError
   | PaymentsStateError
+  | PaymentsWebhookVerificationError

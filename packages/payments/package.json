@@ -8,6 +8,7 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
+    "stripe:setup": "node scripts/setup-fixed-subscription.mjs",
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",

@@ -19,13 +19,15 @@ Stripe payment infrastructure lives in `packages/payments`.
   runners for billing row changes and required billing audit events.
 - `packages/db/src/schema/billing.ts`: durable billing customer, checkout
   session, and subscription records.
-- `packages/api/src/modules/payments/*`: thin API visibility for checkout
-  record creation and billing status reads.
+- `packages/api/src/modules/payments/*`: thin API visibility for hosted
+  checkout creation, Stripe webhook sync, and billing status reads.
 
 Application payment flows should import Stripe-specific helpers from
 `@repo/payments/providers/stripe` or the compatibility `@repo/payments/server`
-subpath. Keep product lookup, permissions, and checkout route shape in the app
-or domain module that owns the business model.
+subpath. The template owns one fixed monthly Stripe-hosted Checkout flow as a
+core paid-org-access primitive. Keep richer product lookup, plan policy,
+entitlements, and pricing-page behavior in the app or domain module that owns
+the business model.
 
 ## Environment
 
@@ -36,10 +38,16 @@ their prefixes with T3 Env:
 - `STRIPE_PUBLISHABLE_KEY`: server-readable publishable key, `pk_`.
 - `STRIPE_SECRET_KEY`: server-only Stripe API key, `sk_`.
 - `STRIPE_MCP_KEY`: Stripe MCP key, `ek_`.
+- `STRIPE_FIXED_MONTHLY_PRICE_ID`: fixed monthly subscription Price id,
+  `price_`.
+- `STRIPE_WEBHOOK_SECRET`: Stripe webhook endpoint signing secret, `whsec_`.
 
 All values are optional at package import time. Code paths that perform
 server-side Stripe API calls must call `getStripeClient()` or
 `getStripeSecretKey()`, which fail loudly when `STRIPE_SECRET_KEY` is missing.
+Code paths that create hosted subscription checkout must call
+`getStripeFixedMonthlyPriceId()`, and webhook handling must call
+`getStripeWebhookSecret()` before verifying provider payloads.
 
 The current split is app-owned: browser publishable values belong to
 `apps/app/.env.local` or `apps/web/.env.local`, while server-side Stripe values
@@ -51,8 +59,11 @@ Do not store real Stripe values in `packages/payments`. App-owned examples live
 in `apps/app/.env.example`, `apps/web/.env.example`, and
 `apps/api/.env.example`.
 
-Do not add webhook secrets until the repository implements Stripe webhook
-handling. Webhook signing secrets are a separate contract from API keys.
+Use `pnpm payments:setup:stripe` after authenticating with the Stripe CLI or
+loading a sandbox `STRIPE_SECRET_KEY` to create or reuse the template's fixed
+monthly Product/Price. Store the printed `STRIPE_FIXED_MONTHLY_PRICE_ID` in the
+API app env. Use `stripe listen --forward-to "$HARNESS_API_URL/webhooks/stripe"`
+to get the local `STRIPE_WEBHOOK_SECRET`.
 
 ## Checkout Direction
 
@@ -96,8 +107,9 @@ instead of reassigning the durable row. Omitted optional subscription fields are
 treated as partial snapshot data and do not clear existing cancellation or
 customer-link state unless the caller explicitly passes `null` or a new value.
 
-Do not add product plan policy, entitlements, pricing-page UI, invoice
-persistence, or webhook route handling until a product flow needs them.
+Do not add richer product plan policy, entitlements, pricing-page UI, invoice
+persistence, customer-portal behavior, or subscription mutation APIs until a
+product flow needs them.
 
 ## Audit Events
 
@@ -143,9 +155,13 @@ errors, but it does not open a database transaction.
 
 The API surface is intentionally thin:
 
-- `POST /payments/checkout-sessions` creates a durable checkout-session record;
-- `GET /payments/status?organizationId=...` returns the active billing customer
-  and latest subscription snapshot.
+- `POST /payments/checkout-sessions` creates or reuses the organization Stripe
+  customer, creates a hosted fixed-monthly subscription Checkout Session, and
+  returns the durable checkout-session record plus `checkoutUrl`;
+- `POST /webhooks/stripe` verifies Stripe's signature over the raw payload and
+  syncs checkout completion and subscription snapshots;
+- `GET /payments/status?organizationId=...` returns the active billing customer,
+  latest subscription snapshot, and the derived paid-access status.
 
 The route middleware keeps a coarse API-key organization gate, but the API
 service must also enforce the payments action permissions from
@@ -156,7 +172,8 @@ methods:
 - `payments.status.get` requires `billing_status:read`.
 
 This is not a billing admin API. It does not expose broad customer management,
-subscription mutation, invoice access, entitlements, or webhook behavior.
+subscription mutation, invoice access, entitlements, pricing configuration, or
+customer-portal behavior.
 
 ## Effect Boundary
 
@@ -165,13 +182,16 @@ subscription mutation, invoice access, entitlements, or webhook behavior.
 - `createBillingCustomerRecordEffect`;
 - `findBillingCustomerByOrganizationEffect`;
 - `createCheckoutSessionRecordEffect`;
+- `createHostedCheckoutSessionEffect`;
 - `markCheckoutSessionCompletedEffect`;
+- `syncStripeWebhookEventEffect`;
 - `upsertSubscriptionSnapshotEffect`.
 
-The service is intentionally provider-light. It records safe billing state that
-app-owned routes, webhooks, or workflows can use later, but it does not create
-live Stripe Checkout Sessions, verify webhooks, enforce entitlements, or define
-product plan policy yet.
+The service is intentionally provider-light but no longer provider-empty. It
+creates the one template-owned hosted Checkout Session, verifies Stripe webhook
+events through the Stripe provider boundary, and records safe billing state.
+It still does not enforce entitlements, define product plan policy, expose
+subscription mutation APIs, or manage invoices.
 
 Stripe provider calls must stay outside `service/transactions/`. The
 transaction runner is only for durable billing rows and required audit events.

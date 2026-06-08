@@ -9,7 +9,7 @@ import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
 
 import { PaymentsOrganizationForbiddenError } from "./errors.js"
-import { createPaymentRoutes } from "./routes.js"
+import { createPaymentRoutes, createPaymentWebhookRoutes } from "./routes.js"
 import type {
   BillingCheckoutSessionResponse,
   BillingStatusResponse,
@@ -36,9 +36,9 @@ describe("payments routes", () => {
       verifyApiKey: async () => validActor,
     })
     const request = {
-      billingCustomerId: "billing_customer_123",
       cancelUrl: "https://app.example.com/billing/cancel",
-      mode: "subscription",
+      customerEmail: "billing@example.com",
+      customerName: "Example Inc.",
       organizationId: "org_123",
       successUrl: "https://app.example.com/billing/success",
     } satisfies CreateBillingCheckoutSessionRequest
@@ -88,7 +88,6 @@ describe("payments routes", () => {
     })
     const response = await app.request("/checkout-sessions", {
       body: JSON.stringify({
-        billingCustomerId: "billing_customer_123",
         cancelUrl: "https://app.example.com/billing/cancel",
         organizationId: "org_123",
         successUrl: "https://app.example.com/billing/success",
@@ -156,9 +155,7 @@ describe("payments routes", () => {
     })
     const response = await app.request("/checkout-sessions", {
       body: JSON.stringify({
-        billingCustomerId: "billing_customer_123",
         cancelUrl: "https://app.example.com/billing/cancel",
-        mode: "subscription",
         organizationId: "org_123",
         successUrl: "https://app.example.com/billing/success",
       }),
@@ -197,9 +194,7 @@ describe("payments routes", () => {
     })
     const response = await app.request("/checkout-sessions", {
       body: JSON.stringify({
-        billingCustomerId: "billing_customer_123",
         cancelUrl: "https://app.example.com/billing/cancel",
-        mode: "subscription",
         organizationId: "org_123",
         successUrl: "https://app.example.com/billing/success",
       }),
@@ -247,6 +242,32 @@ describe("payments routes", () => {
     })
     expect(response.status).toBe(403)
   })
+
+  it("syncs Stripe webhooks with the raw payload and signature", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentWebhookApp({ service })
+    const payload = '{"id":"evt_123","type":"checkout.session.completed"}'
+    const response = await app.request("/stripe", {
+      body: payload,
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": "test-signature",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      eventId: "evt_123",
+      eventType: "checkout.session.completed",
+      handled: true,
+      received: true,
+    })
+    expect(response.status).toBe(200)
+    expect(service.syncStripeWebhookEffect).toHaveBeenCalledWith({
+      payload,
+      signature: "test-signature",
+    })
+  })
 })
 
 function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {
@@ -254,6 +275,15 @@ function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0
 
   app.onError(errorHandler)
   app.route("/", createPaymentRoutes(options))
+
+  return app
+}
+
+function createTestPaymentWebhookApp(options: Parameters<typeof createPaymentWebhookRoutes>[0]) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route("/", createPaymentWebhookRoutes(options))
 
   return app
 }
@@ -272,6 +302,16 @@ function createPaymentsServiceStub(
       vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
         Effect.succeed(billingStatusResponse)
       ),
+    syncStripeWebhookEffect:
+      overrides.syncStripeWebhookEffect ??
+      vi.fn<PaymentsApiService["syncStripeWebhookEffect"]>(() =>
+        Effect.succeed({
+          eventId: "evt_123",
+          eventType: "checkout.session.completed",
+          handled: true,
+          received: true,
+        })
+      ),
   }
 }
 
@@ -281,6 +321,7 @@ const checkoutSessionResponse = {
   completedAt: null,
   createdAt: "2026-05-22T00:00:00.000Z",
   expiresAt: null,
+  checkoutUrl: "https://checkout.stripe.com/cs_test_123",
   id: "billing_checkout_123",
   idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_123",
   mode: "subscription",
@@ -293,6 +334,10 @@ const checkoutSessionResponse = {
 } satisfies BillingCheckoutSessionResponse
 
 const billingStatusResponse = {
+  access: {
+    active: true,
+    reason: "active_subscription",
+  },
   customer: {
     createdAt: "2026-05-22T00:00:00.000Z",
     email: "billing@example.com",

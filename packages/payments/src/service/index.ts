@@ -1,15 +1,20 @@
 export { createPaymentsService } from "./factory.js"
 export type {
+  BillingAccessStatus,
   BillingStatus,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
+  CreateHostedCheckoutSessionInput,
   CreatePaymentsServiceOptions,
   FindBillingCustomerByOrganizationInput,
   GetBillingStatusInput,
+  HostedCheckoutSessionResult,
   MarkCheckoutSessionCompletedInput,
   PaymentsAccessAuthorizationInput,
   PaymentsHealth,
   PaymentsService,
   PaymentsServiceEffect,
+  StripeWebhookSyncResult,
+  SyncStripeWebhookEventInput,
   UpsertSubscriptionSnapshotInput,
 } from "./types.js"

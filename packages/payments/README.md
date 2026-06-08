@@ -14,10 +14,11 @@ This package owns:
 - durable billing customer, checkout-session, and subscription records;
 - package-local billing lifecycle audit recorders;
 - Effect-backed billing service behavior;
+- fixed monthly Stripe-hosted Checkout creation and webhook status sync;
 - package-owned repository queries.
 
 This package does not own product plan policy, entitlements, pricing-page UI,
-invoice history, or webhook route handling.
+invoice history, customer-portal behavior, or subscription mutation APIs.
 
 ## Transaction Matrix
 

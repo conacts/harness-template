@@ -522,5 +522,6 @@ pnpm openapi:check
 
 ## Deferred Provider Env
 
-Do not add Stripe webhook secrets until a Stripe webhook route exists. Do not
-add queue credential env vars; Vercel Queues uses the SDK's Vercel OIDC flow.
+Stripe webhook secrets are now part of the API app payment contract because the
+API owns `/webhooks/stripe`. Do not add queue credential env vars; Vercel
+Queues uses the SDK's Vercel OIDC flow.

@@ -110,6 +110,7 @@ const billingCheckoutSessionResponse = {
   completedAt: null,
   createdAt: "2026-05-22T00:00:00.000Z",
   expiresAt: null,
+  checkoutUrl: "https://checkout.stripe.com/cs_test_123",
   id: "billing_checkout_123",
   idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_123",
   mode: "subscription",
@@ -350,7 +351,6 @@ describe("api app", () => {
     })
     const response = await app.request("/payments/checkout-sessions", {
       body: JSON.stringify({
-        billingCustomerId: "billing_customer_123",
         cancelUrl: "https://app.example.com/billing/cancel",
         organizationId: "org_123",
         successUrl: "https://app.example.com/billing/success",
@@ -365,9 +365,7 @@ describe("api app", () => {
     await expect(response.json()).resolves.toEqual(billingCheckoutSessionResponse)
     expect(response.status).toBe(201)
     expect(paymentsService.createCheckoutSessionEffect).toHaveBeenCalledWith(workspaceActor, {
-      billingCustomerId: "billing_customer_123",
       cancelUrl: "https://app.example.com/billing/cancel",
-      mode: "subscription",
       organizationId: "org_123",
       successUrl: "https://app.example.com/billing/success",
     })
@@ -772,8 +770,22 @@ function createPaymentsServiceStub(
       overrides.getBillingStatusEffect ??
       vi.fn<PaymentsApiService["getBillingStatusEffect"]>(() =>
         Effect.succeed({
+          access: {
+            active: false,
+            reason: "no_subscription",
+          },
           customer: null,
           subscription: null,
+        })
+      ),
+    syncStripeWebhookEffect:
+      overrides.syncStripeWebhookEffect ??
+      vi.fn<PaymentsApiService["syncStripeWebhookEffect"]>(() =>
+        Effect.succeed({
+          eventId: "evt_123",
+          eventType: "checkout.session.completed",
+          handled: true,
+          received: true,
         })
       ),
   }

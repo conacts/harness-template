@@ -46,6 +46,7 @@
     "logs:errors": "node scripts/read-evlog-logs.mjs --errors --limit 100",
     "openapi:check": "pnpm --filter @repo/api-client openapi:check",
     "openapi:generate": "pnpm --filter @repo/api-client openapi:generate",
+    "payments:setup:stripe": "pnpm --filter @repo/payments stripe:setup",
     "portless:list": "portless list",
     "portless:proxy:start": "portless proxy start --https -p 443",
     "prepare": "node scripts/install-lefthook.mjs",

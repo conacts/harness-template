@@ -979,7 +979,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Create a billing checkout-session record. */
+    /** Create a Stripe-hosted subscription checkout session. */
     post: operations["createBillingCheckoutSession"]
     delete?: never
     options?: never
@@ -1164,9 +1164,11 @@ export interface components {
       | "PAYMENTS_INVALID_STATE"
       | "PAYMENTS_LINK_MISMATCH"
       | "PAYMENTS_ORGANIZATION_FORBIDDEN"
+      | "PAYMENTS_PROVIDER_FAILED"
       | "PAYMENTS_REPOSITORY_FAILED"
       | "PAYMENTS_RESOURCE_NOT_FOUND"
       | "PAYMENTS_VALIDATION_FAILED"
+      | "PAYMENTS_WEBHOOK_INVALID"
       | "WORKSPACE_ACCESS_DENIED"
       | "WORKSPACE_ACCESS_INVALID"
       | "WORKSPACE_ACCESS_READER_FAILED"
@@ -3589,6 +3591,11 @@ export interface components {
        */
       cancelUrl: string
       /**
+       * Format: uri
+       * @example https://checkout.stripe.com/c/pay/cs_test_123
+       */
+      checkoutUrl: string | null
+      /**
        * Format: date-time
        * @example null
        */
@@ -3638,21 +3645,18 @@ export interface components {
       updatedAt: string
     }
     CreateBillingCheckoutSessionRequest: {
-      /** @example billing_customer_123 */
-      billingCustomerId: string
       /**
        * Format: uri
        * @example https://app.example.com/billing/cancel
        */
       cancelUrl: string
-      /** @example checkout:org_123:price_123 */
-      idempotencyKey?: string | null
       /**
-       * @default subscription
-       * @example subscription
-       * @enum {string}
+       * Format: email
+       * @example billing@example.com
        */
-      mode: "payment" | "subscription" | "setup"
+      customerEmail?: string | null
+      /** @example Example Inc. */
+      customerName?: string | null
       /** @example org_123 */
       organizationId: string
       /**
@@ -3662,6 +3666,15 @@ export interface components {
       successUrl: string
     }
     BillingStatus: {
+      access: {
+        /** @example true */
+        active: boolean
+        /**
+         * @example active_subscription
+         * @enum {string}
+         */
+        reason: "active_subscription" | "inactive_subscription" | "no_subscription"
+      }
       customer: components["schemas"]["BillingCustomer"]
       subscription: components["schemas"]["BillingSubscription"]
     }
@@ -8289,7 +8302,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The created billing checkout-session record. */
+      /** @description The created Stripe-hosted billing checkout-session. */
       201: {
         headers: {
           [name: string]: unknown
