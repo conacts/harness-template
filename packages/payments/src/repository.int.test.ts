@@ -81,8 +81,15 @@ describe("Drizzle payments repository", () => {
         mode: "subscription",
         organizationId: testOrganization.id,
         provider: "stripe",
-        providerCheckoutSessionId: `cs_${runId}`,
         successUrl: "https://example.com/success",
+      })
+    )
+    const attachedCheckoutSession = await Effect.runPromise(
+      repository.attachCheckoutSessionProviderEffect({
+        checkoutSessionId: checkoutSession.id,
+        expiresAt: new Date("2026-05-22T14:30:00.000Z"),
+        organizationId: testOrganization.id,
+        providerCheckoutSessionId: `cs_${runId}`,
       })
     )
     const completedAt = new Date("2026-05-22T14:00:00.000Z")
@@ -126,11 +133,11 @@ describe("Drizzle payments repository", () => {
     createdBillingSubscriptionIds.push(subscription.id)
 
     expect(foundCustomer?.id).toBe(customer.id)
+    expect(attachedCheckoutSession?.providerCheckoutSessionId).toBe(`cs_${runId}`)
+    expect(attachedCheckoutSession?.expiresAt).toEqual(new Date("2026-05-22T14:30:00.000Z"))
     expect(completedCheckoutSession?.status).toBe("completed")
     expect(completedCheckoutSession?.completedAt).toEqual(completedAt)
-    expect(completedCheckoutSession?.providerCheckoutSessionId).toBe(
-      checkoutSession.providerCheckoutSessionId
-    )
+    expect(completedCheckoutSession?.providerCheckoutSessionId).toBe(`cs_${runId}`)
     expect(completedCheckoutSession?.metadataJson).toEqual({
       completedBy: "repository-test",
     })

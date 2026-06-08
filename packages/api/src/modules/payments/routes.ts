@@ -16,6 +16,7 @@ import {
   billingStatusQuerySchema,
   billingStatusResponseSchema,
   createBillingCheckoutSessionRequestSchema,
+  stripeWebhookSyncResponseSchema,
 } from "./schemas.js"
 import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
 
@@ -108,6 +109,19 @@ const getBillingStatusRoute = createRoute({
   tags: ["Payments"],
 })
 
+const syncStripeWebhookRoute = createRoute({
+  method: "post",
+  operationId: "syncStripeWebhook",
+  path: "/stripe",
+  responses: {
+    200: jsonResponse("The Stripe webhook sync result.", stripeWebhookSyncResponseSchema),
+    400: invalidBodyResponse,
+    500: paymentsUnexpectedFailureResponse,
+  },
+  summary: "Sync a verified Stripe webhook event.",
+  tags: ["Payments"],
+})
+
 export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
   const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
     defaultHook: validationErrorHook,
@@ -159,7 +173,7 @@ export function createPaymentWebhookRoutes(
   const app = new OpenAPIHono()
   const service = options.service ?? createPaymentsApiService()
 
-  app.post("/stripe", async (c) => {
+  app.openapi(syncStripeWebhookRoute, async (c) => {
     return c.json(
       await runPaymentsRouteEffect(
         service.syncStripeWebhookEffect({

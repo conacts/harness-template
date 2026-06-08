@@ -5400,6 +5400,29 @@
           "trialStart",
           "updatedAt"
         ]
+      },
+      "StripeWebhookSync": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "example": "evt_123"
+          },
+          "eventType": {
+            "type": "string",
+            "example": "checkout.session.completed"
+          },
+          "handled": {
+            "type": "boolean",
+            "example": true
+          },
+          "received": {
+            "type": "boolean",
+            "enum": [true],
+            "example": true
+          }
+        },
+        "required": ["eventId", "eventType", "handled", "received"]
       }
     },
     "parameters": {}
@@ -11651,6 +11674,45 @@
           },
           "403": {
             "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The payments operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/stripe": {
+      "post": {
+        "operationId": "syncStripeWebhook",
+        "summary": "Sync a verified Stripe webhook event.",
+        "tags": ["Payments"],
+        "responses": {
+          "200": {
+            "description": "The Stripe webhook sync result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripeWebhookSync"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
             "content": {
               "application/json": {
                 "schema": {

@@ -59,11 +59,12 @@ Do not store real Stripe values in `packages/payments`. App-owned examples live
 in `apps/app/.env.example`, `apps/web/.env.example`, and
 `apps/api/.env.example`.
 
-Use `pnpm payments:setup:stripe` after authenticating with the Stripe CLI or
-loading a sandbox `STRIPE_SECRET_KEY` to create or reuse the template's fixed
-monthly Product/Price. Store the printed `STRIPE_FIXED_MONTHLY_PRICE_ID` in the
-API app env. Use `stripe listen --forward-to "$HARNESS_API_URL/webhooks/stripe"`
-to get the local `STRIPE_WEBHOOK_SECRET`.
+Use `pnpm payments:setup:stripe` after loading a sandbox `STRIPE_SECRET_KEY` to
+create or reuse the template's fixed monthly Product/Price. Stripe CLI login
+does not authenticate this Node script. Store the printed
+`STRIPE_FIXED_MONTHLY_PRICE_ID` in the API app env. Use
+`stripe listen --forward-to "$HARNESS_API_URL/webhooks/stripe"` to get the local
+`STRIPE_WEBHOOK_SECRET`.
 
 ## Checkout Direction
 
@@ -170,6 +171,12 @@ methods:
 
 - `payments.checkout_session.create` requires `billing_checkout_session:create`;
 - `payments.status.get` requires `billing_status:read`.
+
+`payments.webhook.stripe.sync` is a provider-facing system action for
+`POST /webhooks/stripe`. It is gated by Stripe signature verification rather
+than API-key permissions. Handled lifecycle events emit the underlying checkout
+or subscription audit events; unhandled provider events are acknowledged without
+product audit.
 
 This is not a billing admin API. It does not expose broad customer management,
 subscription mutation, invoice access, entitlements, pricing configuration, or

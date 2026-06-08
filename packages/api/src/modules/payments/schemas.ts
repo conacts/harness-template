@@ -191,7 +191,7 @@ export const billingStatusResponseSchema = z
   })
   .openapi("BillingStatus")
 
-const stripeWebhookSyncResponseSchema = z
+export const stripeWebhookSyncResponseSchema = z
   .object({
     eventId: z.string().openapi({
       example: "evt_123",

@@ -591,6 +591,12 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(document.paths["/webhooks/stripe"].post.security).toBeUndefined()
+    expect(Object.keys(document.paths["/webhooks/stripe"].post.responses).sort()).toEqual([
+      "200",
+      "400",
+      "500",
+    ])
     const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
 
     expect(exportsPath).toBeDefined()

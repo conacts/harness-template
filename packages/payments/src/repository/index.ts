@@ -4,6 +4,7 @@ export type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
   BillingSubscriptionRecord,
+  AttachCheckoutSessionProviderRecordInput,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   FindBillingCheckoutSessionByIdRecordInput,

@@ -6,12 +6,14 @@ import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { PaymentsRepositoryError } from "../errors.js"
 import {
+  createAttachedCheckoutSessionProviderValues,
   createCompletedCheckoutSessionValues,
   createSubscriptionSnapshotValues,
   createSubscriptionSnapshotUpdateValues,
   requireSingleRecord,
 } from "./helpers.js"
 import type {
+  AttachCheckoutSessionProviderRecordInput,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   FindBillingCheckoutSessionByIdRecordInput,
@@ -212,6 +214,32 @@ export function createDrizzlePaymentsRepository(
     return rows[0] ?? null
   })
 
+  const attachCheckoutSessionProviderEffect = Effect.fn(
+    "payments.repository.attachCheckoutSessionProvider"
+  )(function* (input: AttachCheckoutSessionProviderRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(billingCheckoutSession)
+          .set(createAttachedCheckoutSessionProviderValues(input))
+          .where(
+            and(
+              eq(billingCheckoutSession.id, input.checkoutSessionId),
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.status, "pending")
+            )
+          )
+          .returning(),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "attachCheckoutSessionProvider",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   const upsertSubscriptionSnapshotEffect = Effect.fn("payments.repository.upsertSubscription")(
     function* (input: UpsertSubscriptionSnapshotRecordInput) {
       const values = createSubscriptionSnapshotValues(input)
@@ -242,6 +270,7 @@ export function createDrizzlePaymentsRepository(
   )
 
   return {
+    attachCheckoutSessionProviderEffect,
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
     findBillingCustomerByIdEffect,

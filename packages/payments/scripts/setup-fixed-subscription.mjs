@@ -1,24 +1,40 @@
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
 import Stripe from "stripe"
 
-const stripeApiVersion = "2026-04-22.dahlia"
-const productMetadataKey = "harness_template_fixed_subscription"
-const runtimeEnv = readRuntimeEnv()
+export const stripeApiVersion = "2026-04-22.dahlia"
+export const productMetadataKey = "harness_template_fixed_subscription"
 
-const secretKey = readRequiredEnv("STRIPE_SECRET_KEY")
-const lookupKey = runtimeEnv.STRIPE_FIXED_MONTHLY_PRICE_LOOKUP_KEY ?? "harness_business_monthly"
-const productName = runtimeEnv.STRIPE_FIXED_MONTHLY_PRODUCT_NAME ?? "Business Subscription"
-const currency = (runtimeEnv.STRIPE_FIXED_MONTHLY_CURRENCY ?? "usd").toLowerCase()
-const unitAmount = readPositiveIntegerEnv("STRIPE_FIXED_MONTHLY_AMOUNT_CENTS", 4900)
-const stripe = new Stripe(secretKey, {
-  apiVersion: stripeApiVersion,
-  typescript: true,
-})
+export async function main(options = {}) {
+  const runtimeEnv = options.runtimeEnv ?? readRuntimeEnv()
+  const config = readStripeSetupConfig(runtimeEnv)
+  const stripe =
+    options.stripe ??
+    new Stripe(config.secretKey, {
+      apiVersion: stripeApiVersion,
+      typescript: true,
+    })
 
-const existingPrice = await findPriceByLookupKey(lookupKey)
-const price = existingPrice ?? (await createMonthlyPrice())
+  const existingPrice = await findPriceByLookupKey(stripe, config.lookupKey)
+  const price = existingPrice ?? (await createMonthlyPrice(stripe, config))
 
-process.stdout.write(
-  [
+  process.stdout.write(formatReadyOutput(price, config.lookupKey))
+}
+
+export function readStripeSetupConfig(runtimeEnv) {
+  return {
+    currency: (runtimeEnv.STRIPE_FIXED_MONTHLY_CURRENCY ?? "usd").toLowerCase(),
+    lookupKey: runtimeEnv.STRIPE_FIXED_MONTHLY_PRICE_LOOKUP_KEY ?? "harness_business_monthly",
+    productId: runtimeEnv.STRIPE_FIXED_MONTHLY_PRODUCT_ID,
+    productName: runtimeEnv.STRIPE_FIXED_MONTHLY_PRODUCT_NAME ?? "Business Subscription",
+    secretKey: readRequiredStripeSecretKey(runtimeEnv),
+    unitAmount: readPositiveIntegerEnv(runtimeEnv, "STRIPE_FIXED_MONTHLY_AMOUNT_CENTS", 4900),
+  }
+}
+
+export function formatReadyOutput(price, lookupKey) {
+  return [
     "Stripe fixed monthly subscription is ready.",
     "",
     `Product: ${typeof price.product === "string" ? price.product : price.product.id}`,
@@ -29,14 +45,14 @@ process.stdout.write(
     `STRIPE_FIXED_MONTHLY_PRICE_ID=${price.id}`,
     "",
   ].join("\n")
-)
+}
 
-async function createMonthlyPrice() {
-  const product = await findOrCreateProduct()
+async function createMonthlyPrice(stripe, config) {
+  const product = await findOrCreateProduct(stripe, config)
 
   return stripe.prices.create({
-    currency,
-    lookup_key: lookupKey,
+    currency: config.currency,
+    lookup_key: config.lookupKey,
     metadata: {
       [productMetadataKey]: "true",
     },
@@ -44,11 +60,11 @@ async function createMonthlyPrice() {
     recurring: {
       interval: "month",
     },
-    unit_amount: unitAmount,
+    unit_amount: config.unitAmount,
   })
 }
 
-async function findPriceByLookupKey(value) {
+async function findPriceByLookupKey(stripe, value) {
   const prices = await stripe.prices.list({
     active: true,
     limit: 1,
@@ -58,9 +74,9 @@ async function findPriceByLookupKey(value) {
   return prices.data[0] ?? null
 }
 
-async function findOrCreateProduct() {
-  if (runtimeEnv.STRIPE_FIXED_MONTHLY_PRODUCT_ID) {
-    return stripe.products.retrieve(runtimeEnv.STRIPE_FIXED_MONTHLY_PRODUCT_ID)
+async function findOrCreateProduct(stripe, config) {
+  if (config.productId) {
+    return stripe.products.retrieve(config.productId)
   }
 
   const products = await stripe.products.list({
@@ -77,25 +93,30 @@ async function findOrCreateProduct() {
     metadata: {
       [productMetadataKey]: "true",
     },
-    name: productName,
+    name: config.productName,
   })
 }
 
-function readRequiredEnv(name) {
-  const value = runtimeEnv[name]
+function readRequiredStripeSecretKey(runtimeEnv) {
+  const value = runtimeEnv.STRIPE_SECRET_KEY
 
   if (!value) {
-    throw new Error(`${name} is required.`)
+    throw new Error(
+      [
+        "STRIPE_SECRET_KEY is required.",
+        "Load it from the API app environment; Stripe CLI login alone is not used by this Node script.",
+      ].join(" ")
+    )
   }
 
-  if (name === "STRIPE_SECRET_KEY" && !value.startsWith("sk_")) {
+  if (!value.startsWith("sk_")) {
     throw new Error("STRIPE_SECRET_KEY must start with sk_.")
   }
 
   return value
 }
 
-function readPositiveIntegerEnv(name, defaultValue) {
+function readPositiveIntegerEnv(runtimeEnv, name, defaultValue) {
   const rawValue = runtimeEnv[name]
 
   if (!rawValue) {
@@ -114,4 +135,12 @@ function readPositiveIntegerEnv(name, defaultValue) {
 function readRuntimeEnv() {
   // oxlint-disable-next-line node/no-process-env -- this CLI script is the process edge.
   return process.env
+}
+
+function isMainModule(metaUrl, argvPath) {
+  return Boolean(argvPath) && fileURLToPath(metaUrl) === resolve(argvPath)
+}
+
+if (isMainModule(import.meta.url, process.argv[1])) {
+  await main()
 }

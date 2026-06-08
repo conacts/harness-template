@@ -4,9 +4,24 @@ import { billingCheckoutSession, billingSubscription } from "@repo/db/schema"
 
 import { PaymentsRepositoryError } from "../errors.js"
 import type {
+  AttachCheckoutSessionProviderRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
   UpsertSubscriptionSnapshotRecordInput,
 } from "./types.js"
+
+export function createAttachedCheckoutSessionProviderValues(
+  input: AttachCheckoutSessionProviderRecordInput
+) {
+  const values: Partial<typeof billingCheckoutSession.$inferInsert> = {
+    providerCheckoutSessionId: input.providerCheckoutSessionId,
+  }
+
+  if (input.expiresAt !== undefined) {
+    values.expiresAt = input.expiresAt
+  }
+
+  return values
+}
 
 export function createCompletedCheckoutSessionValues(
   input: MarkCheckoutSessionCompletedRecordInput

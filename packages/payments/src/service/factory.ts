@@ -30,6 +30,7 @@ import {
 } from "../providers/stripe/idempotency.js"
 import { createDefaultPaymentsRepositoryEffect } from "../repository/index.js"
 import { requirePaymentsActionAccessEffect } from "./access.js"
+import { attachCheckoutSessionProviderEffect } from "./provider-checkout.js"
 import type {
   CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
@@ -189,6 +190,8 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       organizationId,
     })
 
+    const cancelUrl = yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl)
+    const successUrl = yield* normalizeRequiredUrlEffect("successUrl", input.successUrl)
     const customer = yield* findOrCreateStripeBillingCustomerEffect({
       actor: input.actor,
       context: input.context,
@@ -204,31 +207,36 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       billingCheckoutSessionId,
       organizationId,
     })
-    const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
-      billingCheckoutSessionId,
-      billingCustomerId: customer.id,
-      cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
-      idempotencyKey,
-      organizationId,
-      providerCustomerId: customer.providerCustomerId,
-      successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
-    })
-    const checkoutSession = yield* createCheckoutSessionRecordEffect({
+    const reservedCheckoutSession = yield* createCheckoutSessionRecordEffect({
       actor: input.actor,
       authorization: input.authorization,
       billingCustomerId: customer.id,
-      cancelUrl: input.cancelUrl,
+      cancelUrl,
       context: input.context,
-      expiresAt: providerCheckoutSession.expiresAt,
       id: billingCheckoutSessionId,
       idempotencyKey,
       metadataJson: {
-        checkoutUrlCreated: true,
+        checkoutUrlRequested: true,
       },
       mode: "subscription",
       organizationId,
+      successUrl,
+    })
+    const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
+      billingCheckoutSessionId,
+      billingCustomerId: customer.id,
+      cancelUrl,
+      idempotencyKey,
+      organizationId,
+      providerCustomerId: customer.providerCustomerId,
+      successUrl,
+    })
+    const repository = yield* resolveRepositoryEffect()
+    const checkoutSession = yield* attachCheckoutSessionProviderEffect(repository, {
+      checkoutSessionId: reservedCheckoutSession.id,
+      expiresAt: providerCheckoutSession.expiresAt,
+      organizationId,
       providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
-      successUrl: input.successUrl,
     })
 
     return {

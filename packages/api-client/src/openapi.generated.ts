@@ -1004,6 +1004,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/webhooks/stripe": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Sync a verified Stripe webhook event. */
+    post: operations["syncStripeWebhook"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -3777,6 +3794,19 @@ export interface components {
        */
       updatedAt: string
     } | null
+    StripeWebhookSync: {
+      /** @example evt_123 */
+      eventId: string
+      /** @example checkout.session.completed */
+      eventType: string
+      /** @example true */
+      handled: boolean
+      /**
+       * @example true
+       * @enum {boolean}
+       */
+      received: true
+    }
   }
   responses: never
   parameters: never
@@ -8407,6 +8437,44 @@ export interface operations {
       }
       /** @description The API key cannot access the requested organization. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The payments operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  syncStripeWebhook: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The Stripe webhook sync result. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["StripeWebhookSync"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
         headers: {
           [name: string]: unknown
         }

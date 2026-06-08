@@ -8,6 +8,7 @@ import {
   PaymentsInputError,
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
+  PaymentsProviderError,
   PaymentsStateError,
 } from "./errors.js"
 import { paymentsAuditActions } from "./audit/index.js"
@@ -189,6 +190,7 @@ describe("PaymentsService", () => {
     expect(result.provider.url).toBe("https://checkout.stripe.com/cs_test_123")
     expect(result.checkoutSession).toMatchObject({
       billingCustomerId: "billing_customer_hosted",
+      expiresAt: new Date("2026-05-22T12:30:00.000Z"),
       id: "billing_checkout_hosted",
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_hosted",
       providerCheckoutSessionId: "cs_test_123",
@@ -214,6 +216,89 @@ describe("PaymentsService", () => {
       organizationId: "org_123",
       providerCustomerId: "cus_test_123",
       successUrl: "https://example.com/success",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+    ])
+  })
+
+  it("persists hosted checkout state before creating the Stripe session", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+    const attachProviderCheckout = vi.spyOn(repository, "attachCheckoutSessionProviderEffect")
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_ordered",
+      createCustomerId: () => "billing_customer_ordered",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(createCheckoutRecord.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
+    )
+    expect(attachProviderCheckout.mock.invocationCallOrder[0]).toBeGreaterThan(
+      vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
+    )
+  })
+
+  it("keeps a local pending checkout row when Stripe session creation fails", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub({
+      createCheckoutSessionEffect: vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
+        Effect.fail(
+          new PaymentsProviderError({
+            cause: new Error("stripe unavailable"),
+            operation: "stripe.checkout.sessions.create",
+          })
+        )
+      ),
+    })
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_provider_failed",
+      createCustomerId: () => "billing_customer_provider_failed",
+      getRepository: () => repository,
+      stripe,
+    })
+
+    const exit = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const persistedCheckout = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_provider_failed",
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(exit)).toBeInstanceOf(PaymentsProviderError)
+    expect(persistedCheckout).toMatchObject({
+      id: "billing_checkout_provider_failed",
+      providerCheckoutSessionId: null,
+      status: "pending",
     })
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
@@ -701,6 +786,30 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
       checkoutSessions.push(record)
 
       return Effect.succeed(record)
+    },
+    attachCheckoutSessionProviderEffect: (input) => {
+      const index = checkoutSessions.findIndex(
+        (checkoutSession) =>
+          checkoutSession.id === input.checkoutSessionId &&
+          checkoutSession.organizationId === input.organizationId &&
+          checkoutSession.status === "pending"
+      )
+      const existing = checkoutSessions[index]
+
+      if (!existing) {
+        return Effect.succeed(null)
+      }
+
+      const updated = {
+        ...existing,
+        expiresAt: input.expiresAt !== undefined ? input.expiresAt : existing.expiresAt,
+        providerCheckoutSessionId: input.providerCheckoutSessionId,
+        updatedAt: new Date(),
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions[index] = updated
+
+      return Effect.succeed(updated)
     },
     findBillingCustomerByIdEffect: (input) =>
       Effect.succeed(customers.find((customer) => customer.id === input.billingCustomerId) ?? null),

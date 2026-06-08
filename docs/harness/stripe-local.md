@@ -44,12 +44,16 @@ stripe logs tail
 Create or reuse the template's fixed monthly subscription Product/Price:
 
 ```bash
+set -a
+. ./apps/api/.env.local
+set +a
 pnpm payments:setup:stripe
 ```
 
 The script prints `STRIPE_FIXED_MONTHLY_PRICE_ID=price_...`. Add that value to
-`apps/api/.env.local` or the API project's Vercel Development env. Optional
-script inputs are `STRIPE_FIXED_MONTHLY_PRODUCT_NAME`,
+`apps/api/.env.local` or the API project's Vercel Development env. It requires
+`STRIPE_SECRET_KEY`; `stripe login` alone does not authenticate this Node script.
+Optional script inputs are `STRIPE_FIXED_MONTHLY_PRODUCT_NAME`,
 `STRIPE_FIXED_MONTHLY_AMOUNT_CENTS`, `STRIPE_FIXED_MONTHLY_CURRENCY`,
 `STRIPE_FIXED_MONTHLY_PRICE_LOOKUP_KEY`, and
 `STRIPE_FIXED_MONTHLY_PRODUCT_ID`.

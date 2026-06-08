@@ -18,4 +18,13 @@ export const paymentsActionManifest = [
     requiredPermissions: [{ permissions: ["read"], resource: "billing_status" }],
     surfaces: [{ operationId: "getBillingStatus", type: "api" }],
   }),
+  defineAction({
+    auditOptOutReason:
+      "Stripe webhook ingress records product-visible lifecycle audit events through checkout and subscription transitions; unhandled provider events are acknowledged without product audit.",
+    id: "payments.webhook.stripe.sync",
+    kind: "system",
+    owner: "@repo/payments",
+    surfaces: [{ operationId: "syncStripeWebhook", type: "api" }],
+    trustedActorTypes: ["system"],
+  }),
 ] satisfies readonly ActionDefinition[]

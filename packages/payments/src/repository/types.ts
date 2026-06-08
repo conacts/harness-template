@@ -75,6 +75,13 @@ export type MarkCheckoutSessionCompletedRecordInput = {
   readonly providerCheckoutSessionId?: string | null
 }
 
+export type AttachCheckoutSessionProviderRecordInput = {
+  readonly checkoutSessionId: string
+  readonly expiresAt?: Date | null
+  readonly organizationId: string
+  readonly providerCheckoutSessionId: string
+}
+
 export type UpsertSubscriptionSnapshotRecordInput = {
   readonly billingCustomerId?: string | null
   readonly cancelAtPeriodEnd?: boolean
@@ -116,6 +123,9 @@ export type PaymentsRepository = {
   ) => Effect.Effect<BillingSubscriptionRecord | null, PaymentsRepositoryError>
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly attachCheckoutSessionProviderEffect: (
+    input: AttachCheckoutSessionProviderRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
   readonly upsertSubscriptionSnapshotEffect: (
     input: UpsertSubscriptionSnapshotRecordInput
