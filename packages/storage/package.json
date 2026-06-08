@@ -54,6 +54,7 @@
     "@vercel/blob": "^2.4.0",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",
+    "files-sdk": "^1.7.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

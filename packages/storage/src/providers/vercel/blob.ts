@@ -1,14 +1,14 @@
 import {
-  del,
-  get,
-  put,
-  type BlobAccessType,
-  type DeleteCommandOptions,
-  type GetBlobResult,
-  type GetCommandOptions,
-  type PutBlobResult,
-  type PutCommandOptions,
-} from "@vercel/blob"
+  Files,
+  FilesError,
+  type Body,
+  type DownloadOptions,
+  type OperationOptions,
+  type StoredFile,
+  type UploadOptions,
+  type UploadResult,
+} from "files-sdk"
+import { vercelBlob } from "files-sdk/vercel-blob"
 import { Effect } from "effect"
 
 import {
@@ -21,35 +21,36 @@ import { assertStorageProviderObjectKeyEffect } from "../object-key.js"
 import type {
   DeleteStorageProviderObjectInput,
   ReadStorageProviderObjectTextInput,
+  StorageProviderAccess,
   StorageProviderService,
   StorageProviderTextResult,
   StorageProviderUploadResult,
   UploadStorageProviderObjectInput,
 } from "../types.js"
 
-export type StorageBlobBody = Parameters<typeof put>[1]
+export type StorageBlobBody = Body
 
 export type UploadStorageObjectBlobInput = UploadStorageProviderObjectInput<
   StorageBlobBody,
   BlobReadWriteToken,
-  BlobAccessType
+  StorageProviderAccess
 >
 
 export type DeleteStorageObjectBlobInput = DeleteStorageProviderObjectInput<BlobReadWriteToken>
 
 export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<
   BlobReadWriteToken,
-  BlobAccessType
+  StorageProviderAccess
 >
 
 export type VercelBlobClient = {
-  readonly delete: (objectKey: string, options: DeleteCommandOptions) => Promise<void>
-  readonly get: (objectKey: string, options: GetCommandOptions) => Promise<GetBlobResult | null>
-  readonly put: (
+  readonly delete: (objectKey: string, options?: OperationOptions) => Promise<void>
+  readonly download: (objectKey: string, options?: DownloadOptions) => Promise<StoredFile>
+  readonly upload: (
     objectKey: string,
     body: StorageBlobBody,
-    options: PutCommandOptions
-  ) => Promise<PutBlobResult>
+    options?: UploadOptions
+  ) => Promise<UploadResult>
 }
 
 export type StorageBlobClient = VercelBlobClient
@@ -77,28 +78,47 @@ export type StorageBlobService = VercelBlobProvider
 
 export type CreateVercelBlobProviderOptions = {
   readonly client?: VercelBlobClient
+  readonly createClient?: (options: CreateVercelBlobClientOptions) => VercelBlobClient
   readonly getToken?: () => BlobReadWriteToken
 }
 
 export type CreateStorageBlobServiceOptions = CreateVercelBlobProviderOptions
+
+export type CreateVercelBlobClientOptions = {
+  readonly access?: StorageProviderAccess
+  readonly addRandomSuffix?: false
+  readonly allowOverwrite?: false
+  readonly token?: BlobReadWriteToken
+}
 
 type StorageBlobOperation =
   | "uploadStorageObjectBlob"
   | "deleteStorageObjectBlob"
   | "readStorageObjectBlobText"
 
-export function createVercelBlobClient(): VercelBlobClient {
+export function createVercelBlobClient(
+  options: CreateVercelBlobClientOptions = {}
+): VercelBlobClient {
+  const files = new Files({
+    adapter: vercelBlob({
+      access: options.access ?? "private",
+      addRandomSuffix: options.addRandomSuffix ?? false,
+      allowOverwrite: options.allowOverwrite ?? false,
+      token: options.token,
+    }),
+  })
+
   return {
-    delete: (objectKey, options) => del(objectKey, options),
-    get: (objectKey, options) => get(objectKey, options),
-    put: (objectKey, body, options) => put(objectKey, body, options),
+    delete: (objectKey, operationOptions) => files.delete(objectKey, operationOptions),
+    download: (objectKey, downloadOptions) => files.download(objectKey, downloadOptions),
+    upload: (objectKey, body, uploadOptions) => files.upload(objectKey, body, uploadOptions),
   }
 }
 
 export function createVercelBlobProvider(
   options: CreateVercelBlobProviderOptions = {}
 ): VercelBlobProvider {
-  const client = options.client ?? createVercelBlobClient()
+  const createClient = options.createClient ?? createVercelBlobClient
   const getToken = options.getToken ?? getBlobReadWriteToken
 
   const resolveTokenEffect = Effect.fn("storage.provider.vercelBlob.resolveToken")(
@@ -123,28 +143,66 @@ export function createVercelBlobProvider(
     }
   )
 
+  const resolveClientEffect = Effect.fn("storage.provider.vercelBlob.resolveClient")(
+    function* (input: {
+      readonly access: StorageProviderAccess
+      readonly objectKey: string
+      readonly operation: StorageBlobOperation
+      readonly token?: BlobReadWriteToken
+    }) {
+      if (options.client) {
+        return options.client
+      }
+
+      const token = yield* resolveTokenEffect({
+        objectKey: input.objectKey,
+        operation: input.operation,
+        token: input.token,
+      })
+
+      return yield* Effect.try({
+        try: () =>
+          createClient({
+            access: input.access,
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            token,
+          }),
+        catch: (cause) =>
+          new StorageBlobProviderError({
+            cause,
+            objectKey: input.objectKey,
+            operation: input.operation,
+          }),
+      })
+    }
+  )
+
   const uploadStorageObjectBlobEffect = Effect.fn("storage.provider.vercelBlob.upload")(function* (
     input: UploadStorageObjectBlobInput
   ) {
     yield* assertStorageProviderObjectKeyEffect(input.objectKey)
-    const token = yield* resolveTokenEffect({
+    yield* assertStorageBlobMaximumSizeEffect({
+      body: input.body,
+      maximumSizeInBytes: input.maximumSizeInBytes,
+      objectKey: input.objectKey,
+      operation: "uploadStorageObjectBlob",
+    })
+    const access = input.access ?? "private"
+    const client = yield* resolveClientEffect({
+      access,
       objectKey: input.objectKey,
       operation: "uploadStorageObjectBlob",
       token: input.token,
     })
 
-    return yield* Effect.tryPromise({
+    const result = yield* Effect.tryPromise({
       try: () =>
-        client.put(input.objectKey, input.body, {
-          abortSignal: input.abortSignal,
-          access: input.access ?? "private",
-          addRandomSuffix: false,
-          allowOverwrite: false,
-          cacheControlMaxAge: input.cacheControlMaxAge,
+        client.upload(input.objectKey, input.body, {
+          cacheControl: createCacheControlHeader(input.cacheControlMaxAge),
           contentType: input.contentType,
-          maximumSizeInBytes: input.maximumSizeInBytes,
           multipart: input.multipart,
-          token,
+          signal: input.abortSignal,
         }),
       catch: (cause) =>
         new StorageBlobProviderError({
@@ -153,42 +211,36 @@ export function createVercelBlobProvider(
           operation: "uploadStorageObjectBlob",
         }),
     })
+
+    return createStorageUploadResult(result)
   })
 
   const readStorageObjectBlobTextEffect = Effect.fn("storage.provider.vercelBlob.readText")(
     function* (input: ReadStorageObjectBlobTextInput) {
       yield* assertStorageProviderObjectKeyEffect(input.objectKey)
-      const token = yield* resolveTokenEffect({
+      const access = input.access ?? "private"
+      const client = yield* resolveClientEffect({
+        access,
         objectKey: input.objectKey,
         operation: "readStorageObjectBlobText",
         token: input.token,
       })
       const result = yield* Effect.tryPromise({
         try: () =>
-          client.get(input.objectKey, {
-            abortSignal: input.abortSignal,
-            access: input.access ?? "private",
-            token,
-            useCache: input.useCache ?? false,
+          client.download(input.objectKey, {
+            as: "stream",
+            signal: input.abortSignal,
           }),
         catch: (cause) =>
-          new StorageBlobProviderError({
+          createStorageBlobProviderError({
             cause,
             objectKey: input.objectKey,
             operation: "readStorageObjectBlobText",
           }),
       })
 
-      if (!result || result.statusCode !== 200) {
-        return yield* Effect.fail(
-          new StorageBlobNotFoundError({
-            objectKey: input.objectKey,
-          })
-        )
-      }
-
       const contentText = yield* Effect.tryPromise({
-        try: () => readUtf8StreamText(result.stream),
+        try: () => result.text(),
         catch: (cause) =>
           new StorageBlobProviderError({
             cause,
@@ -198,10 +250,10 @@ export function createVercelBlobProvider(
       })
 
       return {
-        byteSize: result.blob.size,
+        byteSize: result.size,
         contentText,
-        contentType: result.blob.contentType,
-        etag: result.blob.etag,
+        contentType: result.type,
+        etag: result.etag ?? createStorageBlobReferenceEtag(input.objectKey),
       } satisfies StorageProviderTextResult
     }
   )
@@ -210,7 +262,8 @@ export function createVercelBlobProvider(
     input: DeleteStorageObjectBlobInput
   ) {
     yield* assertStorageProviderObjectKeyEffect(input.objectKey)
-    const token = yield* resolveTokenEffect({
+    const client = yield* resolveClientEffect({
+      access: "private",
       objectKey: input.objectKey,
       operation: "deleteStorageObjectBlob",
       token: input.token,
@@ -219,8 +272,7 @@ export function createVercelBlobProvider(
     return yield* Effect.tryPromise({
       try: () =>
         client.delete(input.objectKey, {
-          abortSignal: input.abortSignal,
-          token,
+          signal: input.abortSignal,
         }),
       catch: (cause) =>
         new StorageBlobProviderError({
@@ -249,22 +301,122 @@ export function createStorageBlobService(
 
 export const assertStorageObjectBlobKeyEffect = assertStorageProviderObjectKeyEffect
 
-async function readUtf8StreamText(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let text = ""
-
-  while (true) {
-    const result = await reader.read()
-
-    if (result.done) {
-      break
-    }
-
-    text += decoder.decode(result.value, { stream: true })
+const assertStorageBlobMaximumSizeEffect = Effect.fn(
+  "storage.provider.vercelBlob.assertMaximumSize"
+)(function* (input: {
+  readonly body: StorageBlobBody
+  readonly maximumSizeInBytes?: number
+  readonly objectKey: string
+  readonly operation: StorageBlobOperation
+}) {
+  if (input.maximumSizeInBytes === undefined) {
+    return
   }
 
-  text += decoder.decode()
+  const byteSize = getKnownStorageBlobBodyByteSize(input.body)
 
-  return text
+  if (byteSize === null || byteSize <= input.maximumSizeInBytes) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new StorageBlobProviderError({
+      cause: new Error(
+        `Storage provider body exceeds the maximum size of ${input.maximumSizeInBytes} bytes.`
+      ),
+      objectKey: input.objectKey,
+      operation: input.operation,
+    })
+  )
+})
+
+function getKnownStorageBlobBodyByteSize(body: StorageBlobBody): number | null {
+  if (typeof body === "string") {
+    return new TextEncoder().encode(body).byteLength
+  }
+
+  if (body instanceof Uint8Array) {
+    return body.byteLength
+  }
+
+  if (body instanceof ArrayBuffer) {
+    return body.byteLength
+  }
+
+  if (ArrayBuffer.isView(body)) {
+    return body.byteLength
+  }
+
+  if (body instanceof Blob) {
+    return body.size
+  }
+
+  return null
+}
+
+function createCacheControlHeader(cacheControlMaxAge: number | undefined): string | undefined {
+  if (cacheControlMaxAge === undefined) {
+    return undefined
+  }
+
+  return `public, max-age=${cacheControlMaxAge}`
+}
+
+function createStorageUploadResult(result: UploadResult): StorageProviderUploadResult {
+  const referenceUrl = createStorageBlobReferenceUrl(result.key)
+
+  return {
+    contentDisposition: "inline",
+    contentType: result.contentType,
+    downloadUrl: referenceUrl,
+    etag: result.etag ?? createStorageBlobReferenceEtag(result.key),
+    pathname: result.key,
+    url: referenceUrl,
+  }
+}
+
+function createStorageBlobReferenceUrl(objectKey: string): string {
+  const encodedPath = objectKey.split("/").map(encodeURIComponent).join("/")
+
+  return `vercel-blob:///${encodedPath}`
+}
+
+function createStorageBlobReferenceEtag(objectKey: string): string {
+  return `vercel-blob-${objectKey}`
+}
+
+function createStorageBlobProviderError(input: {
+  readonly cause: unknown
+  readonly objectKey: string
+  readonly operation: StorageBlobOperation
+}): StorageBlobError {
+  if (getFilesErrorCode(input.cause) === "NotFound") {
+    return new StorageBlobNotFoundError({
+      objectKey: input.objectKey,
+    })
+  }
+
+  return new StorageBlobProviderError({
+    cause: input.cause,
+    objectKey: input.objectKey,
+    operation: input.operation,
+  })
+}
+
+function getFilesErrorCode(cause: unknown): string | null {
+  if (cause instanceof FilesError) {
+    return cause.code
+  }
+
+  if (typeof cause !== "object" || cause === null || !("code" in cause)) {
+    return null
+  }
+
+  const code = cause.code
+
+  if (typeof code !== "string") {
+    return null
+  }
+
+  return code
 }
