@@ -285,7 +285,6 @@ export function createVercelBlobProvider(
       const result = yield* Effect.tryPromise({
         try: () =>
           client.download(input.objectKey, {
-            as: "stream",
             signal: input.abortSignal,
             useCache: input.useCache ?? false,
           }),

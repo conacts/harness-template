@@ -292,7 +292,7 @@ describe("createVercelBlobProvider", () => {
       assert.strictEqual(createClientCall.access, "private")
       assert.strictEqual(createClientCall.token, "vercel_blob_rw_test")
       assert.strictEqual(downloadCall.objectKey, "orgs/org_1/uploads/obj_1/file.txt")
-      assert.strictEqual(downloadCall.options?.as, "stream")
+      assert.strictEqual(downloadCall.options?.as, undefined)
       assert.strictEqual(downloadCall.options?.useCache, false)
       assert.strictEqual(result.contentText, "hello\nworld")
       assert.strictEqual(result.contentType, "text/plain")
