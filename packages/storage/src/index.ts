@@ -18,6 +18,7 @@ export {
   createVercelBlobClient,
   createVercelBlobProvider,
   type CreateStorageBlobServiceOptions,
+  type CreateVercelBlobClientOptions,
   type CreateVercelBlobProviderOptions,
   type DeleteStorageObjectBlobInput,
   type DeleteStorageProviderObjectInput,

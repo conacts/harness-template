@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
@@ -114,6 +116,50 @@ describe("createStorageService", () => {
         "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
       )
       assert.deepStrictEqual(result.storageObject.availableAt, stableDate)
+    })
+  )
+
+  it.effect("uploads ArrayBufferView bodies by snapshotting the viewed bytes", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+      const buffer = new ArrayBuffer(8)
+      const rawBytes = new Uint8Array(buffer)
+      rawBytes.set([9, 9, 1, 2, 3, 4, 9, 9])
+      const body = new DataView(buffer, 2, 4)
+      const viewedBytes = new Uint8Array(buffer, body.byteOffset, body.byteLength)
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: viewedBytes.byteLength,
+        checksumSha256: createTestChecksum(viewedBytes),
+        contentType: "application/octet-stream",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "upload",
+      })
+
+      const result = yield* service.uploadReservedStorageObjectEffect({
+        body,
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const uploadCall = getOnlyUploadCall(blobService.uploadCalls)
+
+      assert.strictEqual(uploadCall.body, body)
+      assert.strictEqual(uploadCall.maximumSizeInBytes, viewedBytes.byteLength)
+      assert.strictEqual(result.storageObject.status, "available")
+      assert.strictEqual(result.storageObject.checksumSha256, createTestChecksum(viewedBytes))
     })
   )
 
@@ -888,6 +934,10 @@ describe("createStorageService", () => {
 })
 
 const stableDate = new Date("2026-05-20T00:00:00.000Z")
+
+function createTestChecksum(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex")
+}
 
 function createIdSequence(ids: string[]): () => string {
   let index = 0

@@ -4,7 +4,8 @@
 
 The package has two responsibilities:
 
-1. expose typed Vercel Blob upload/delete helpers for byte storage;
+1. expose typed, Files SDK-backed upload/delete helpers for byte storage, with
+   Vercel Blob as the default provider;
 2. own the typed metadata contract for storage objects.
 
 Application domains should not write directly to Blob for ordinary product
@@ -123,15 +124,25 @@ needs a documented retry or quarantine policy.
 
 ## Blob Writes
 
-Vercel Blob is the default provider. Use `createStorageBlobService` for Blob
-uploads and deletes instead of importing `@vercel/blob` directly in product
-code.
+Vercel Blob is the default provider. Server-side Blob operations go through the
+storage package's Files SDK adapter; use `createStorageBlobService` for uploads
+and deletes instead of importing `@vercel/blob` directly in product code. Keep
+the package's `@vercel/blob/client` browser-upload export only for the explicit
+client-upload route-handler flow.
 
 Provider-specific code lives under `packages/storage/src/providers`. Shared
 provider contracts and object-key validation live at the provider root; the
 Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
 product-facing storage behavior at the package root; the provider directory is
 the adapter boundary to external SDKs.
+
+Files SDK is the portability layer for provider byte operations. New byte
+providers should first implement the storage provider contract through a
+package-local Files SDK adapter or client factory, then wire provider dispatch
+through `StorageService` only after the lifecycle, ownership, and typed-error
+rules below are covered by tests. Do not let product packages pick SDK adapters
+directly; product code should depend on storage object metadata and high-level
+storage effects.
 
 Local API dev and e2e runs may use the storage package's in-memory Blob adapter
 when the process is not running on Vercel and `BLOB_READ_WRITE_TOKEN` is absent.
@@ -144,7 +155,8 @@ Blob writes must be boring and deterministic:
 
 - object keys must come from reserved storage object metadata or an equivalent
   deterministic/content-addressed key;
-- uploads pass `addRandomSuffix: false` and `allowOverwrite: false`;
+- Vercel Blob Files SDK clients are constructed with `addRandomSuffix: false`
+  and `allowOverwrite: false`;
 - provider failures are typed as `StorageBlobProviderError` and must not include
   Blob tokens, signed URLs, or raw file contents;
 - retries should only be added around idempotent flows where duplicate attempts

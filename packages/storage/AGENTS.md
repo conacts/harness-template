@@ -1,7 +1,7 @@
 # Storage Package Rules
 
-`packages/storage` owns Vercel Blob environment validation, storage client
-helpers, and the managed storage-object metadata service.
+`packages/storage` owns Vercel Blob environment validation, Files SDK-backed
+storage client helpers, and the managed storage-object metadata service.
 
 ## Do
 
@@ -10,7 +10,8 @@ helpers, and the managed storage-object metadata service.
 - Read `docs/harness/provider-services.md` before adding provider mutations or
   local storage services.
 - Keep Blob runtime values app-owned, usually in `apps/api`.
-- Keep raw Blob byte operations behind typed package helpers.
+- Keep raw Blob byte operations behind typed package helpers and Files SDK
+  provider adapters.
 - Keep provider-specific SDK adapters under `src/providers/<provider>`.
 - Use deterministic object keys and package-owned typed errors for Blob writes.
 - Use `StorageService` for metadata lifecycle operations instead of direct
