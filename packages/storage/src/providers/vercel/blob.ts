@@ -10,7 +10,14 @@ import {
   type UploadResult,
 } from "files-sdk"
 import { vercelBlob } from "files-sdk/vercel-blob"
-import type { GetBlobResult } from "@vercel/blob"
+import type {
+  GetBlobResult,
+  HeadBlobResult,
+  PutBlobResult,
+  PutCommandOptions,
+  head as headVercelBlob,
+  put as putVercelBlob,
+} from "@vercel/blob"
 import { Effect } from "effect"
 
 import {
@@ -49,13 +56,20 @@ type VercelBlobDownloadOptions = DownloadOptions & {
   readonly useCache?: boolean
 }
 
+type VercelBlobUploadOptions = UploadOptions & {
+  readonly maximumSizeInBytes?: number
+}
+
+type VercelBlobPutBody = Parameters<typeof putVercelBlob>[1]
+type VercelBlobHeadOptions = Parameters<typeof headVercelBlob>[1]
+
 export type VercelBlobClient = {
   readonly delete: (objectKey: string, options?: OperationOptions) => Promise<void>
   readonly download: (objectKey: string, options?: VercelBlobDownloadOptions) => Promise<StoredFile>
   readonly upload: (
     objectKey: string,
     body: StorageBlobBody,
-    options?: UploadOptions
+    options?: VercelBlobUploadOptions
   ) => Promise<UploadResult>
 }
 
@@ -132,7 +146,28 @@ export function createVercelBlobClient(
         token: options.token,
       })
     },
-    upload: (objectKey, body, uploadOptions) => files.upload(objectKey, body, uploadOptions),
+    upload: (objectKey, body, uploadOptions) => {
+      assertVercelBlobUploadOptionsSupported({
+        body,
+        options: uploadOptions,
+      })
+
+      if (shouldUseRawVercelBlobUpload(uploadOptions)) {
+        return uploadVercelBlobWithMultipartOption({
+          access,
+          addRandomSuffix: options.addRandomSuffix ?? false,
+          allowOverwrite: options.allowOverwrite ?? false,
+          body,
+          objectKey,
+          options: uploadOptions,
+          rawHead: adapter.raw.head,
+          rawPut: adapter.raw.put,
+          token: options.token,
+        })
+      }
+
+      return files.upload(objectKey, body, uploadOptions)
+    },
   }
 }
 
@@ -222,6 +257,7 @@ export function createVercelBlobProvider(
         client.upload(input.objectKey, input.body, {
           cacheControl: createCacheControlHeader(input.cacheControlMaxAge),
           contentType: input.contentType,
+          maximumSizeInBytes: input.maximumSizeInBytes,
           multipart: input.multipart,
           signal: input.abortSignal,
         }),
@@ -388,6 +424,81 @@ function getKnownStorageBlobBodyByteSize(body: StorageBlobBody): number | null {
   return null
 }
 
+function shouldUseRawVercelBlobUpload(
+  options: VercelBlobUploadOptions | undefined
+): options is VercelBlobUploadOptions {
+  return options?.multipart === true && options.control === undefined
+}
+
+function assertVercelBlobUploadOptionsSupported(input: {
+  readonly body: StorageBlobBody
+  readonly options: VercelBlobUploadOptions | undefined
+}): void {
+  if (input.options?.maximumSizeInBytes !== undefined) {
+    assertVercelBlobMaximumSize({
+      body: input.body,
+      maximumSizeInBytes: input.options.maximumSizeInBytes,
+    })
+  }
+
+  if (input.options?.control === undefined && typeof input.options?.multipart === "object") {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: multipart tuning is not supported by raw Vercel Blob uploads; pass multipart: true or use UploadControl for resumable uploads."
+    )
+  }
+
+  if (!shouldUseRawVercelBlobUpload(input.options)) {
+    return
+  }
+
+  assertVercelBlobRawUploadOptionsSupported(input.options)
+}
+
+function assertVercelBlobMaximumSize(input: {
+  readonly body: StorageBlobBody
+  readonly maximumSizeInBytes: number
+}): void {
+  const byteSize = getKnownStorageBlobBodyByteSize(input.body)
+
+  if (byteSize === null) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: maximumSizeInBytes requires a body with a known byte size."
+    )
+  }
+
+  if (byteSize > input.maximumSizeInBytes) {
+    throw new FilesError(
+      "Provider",
+      `vercel-blob: body exceeds the maximum upload size of ${input.maximumSizeInBytes} bytes.`
+    )
+  }
+}
+
+function assertVercelBlobRawUploadOptionsSupported(options: VercelBlobUploadOptions): void {
+  if (options.timeout !== undefined) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: timeout is not supported when raw multipart uploads are required."
+    )
+  }
+
+  if (options.retries !== undefined) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: retries are not supported when raw multipart uploads are required."
+    )
+  }
+
+  if (options.metadata && Object.keys(options.metadata).length > 0) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: metadata is not supported when raw multipart uploads are required."
+    )
+  }
+}
+
 function createCacheControlHeader(cacheControlMaxAge: number | undefined): string | undefined {
   if (cacheControlMaxAge === undefined) {
     return undefined
@@ -417,6 +528,124 @@ function createStorageBlobReferenceUrl(objectKey: string): string {
 
 function createStorageBlobReferenceEtag(objectKey: string): string {
   return `vercel-blob-${objectKey}`
+}
+
+async function uploadVercelBlobWithMultipartOption(input: {
+  readonly access: StorageProviderAccess
+  readonly addRandomSuffix: false
+  readonly allowOverwrite: false
+  readonly body: StorageBlobBody
+  readonly objectKey: string
+  readonly options: VercelBlobUploadOptions
+  readonly rawHead: (objectKey: string, options?: VercelBlobHeadOptions) => Promise<HeadBlobResult>
+  readonly rawPut: (
+    objectKey: string,
+    body: VercelBlobPutBody,
+    options: PutCommandOptions
+  ) => Promise<PutBlobResult>
+  readonly token?: BlobReadWriteToken
+}): Promise<UploadResult> {
+  try {
+    const result = await input.rawPut(input.objectKey, normalizeVercelBlobPutBody(input.body), {
+      access: input.access,
+      addRandomSuffix: input.addRandomSuffix,
+      allowOverwrite: input.allowOverwrite,
+      multipart: getVercelBlobMultipartOption(input.options.multipart),
+      token: input.token,
+      ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
+      ...(input.options.contentType ? { contentType: input.options.contentType } : {}),
+      ...(input.options.cacheControl
+        ? { cacheControlMaxAge: getVercelBlobCacheControlMaxAge(input.options.cacheControl) }
+        : {}),
+      ...(input.options.maximumSizeInBytes !== undefined
+        ? { maximumSizeInBytes: input.options.maximumSizeInBytes }
+        : {}),
+      ...(input.options.onProgress
+        ? {
+            onUploadProgress: (event) =>
+              input.options.onProgress?.({
+                loaded: event.loaded,
+                total: event.total,
+              }),
+          }
+        : {}),
+    })
+    const localSize = getKnownStorageBlobBodyByteSize(input.body)
+    const contentType =
+      result.contentType ?? input.options.contentType ?? "application/octet-stream"
+
+    if (localSize !== null) {
+      return {
+        contentType,
+        etag: result.etag,
+        key: result.pathname,
+        lastModified: Date.now(),
+        size: localSize,
+      }
+    }
+
+    const headResult = await input.rawHead(result.pathname, {
+      token: input.token,
+      ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
+    })
+
+    return {
+      contentType,
+      etag: result.etag,
+      key: result.pathname,
+      lastModified: headResult.uploadedAt.getTime(),
+      size: headResult.size,
+    }
+  } catch (cause) {
+    if (cause instanceof FilesError) {
+      throw cause
+    }
+
+    throw new FilesError("Provider", "vercel-blob: raw multipart upload failed.", cause)
+  }
+}
+
+function getVercelBlobCacheControlMaxAge(cacheControl: string): number {
+  const match = /(?:^|[;,\s])max-age=(\d+)(?:$|[;,\s])/u.exec(cacheControl)
+
+  if (!match?.[1]) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: cacheControl must include an integer max-age value."
+    )
+  }
+
+  return Number(match[1])
+}
+
+function getVercelBlobMultipartOption(
+  multipart: VercelBlobUploadOptions["multipart"]
+): boolean | undefined {
+  if (multipart === undefined || typeof multipart === "boolean") {
+    return multipart
+  }
+
+  throw new FilesError(
+    "Provider",
+    "vercel-blob: multipart tuning is not supported by raw Vercel Blob uploads; pass multipart: true or use UploadControl for resumable uploads."
+  )
+}
+
+function normalizeVercelBlobPutBody(body: StorageBlobBody): VercelBlobPutBody {
+  if (ArrayBuffer.isView(body)) {
+    return new Blob([
+      copyBytesToArrayBuffer(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)),
+    ])
+  }
+
+  return body
+}
+
+function copyBytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+
+  return buffer
 }
 
 function createStorageBlobProviderError(input: {
@@ -452,6 +681,8 @@ async function downloadVercelBlobWithCacheOption(input: {
   ) => Promise<GetBlobResult | null>
   readonly token?: BlobReadWriteToken
 }): Promise<StoredFile> {
+  assertVercelBlobRawDownloadOptionsSupported(input.options)
+
   const result = await input.rawGet(input.objectKey, {
     access: input.access,
     token: input.token,
@@ -476,6 +707,23 @@ async function downloadVercelBlobWithCacheOption(input: {
       kind: "stream",
     }
   )
+}
+
+function assertVercelBlobRawDownloadOptionsSupported(options: VercelBlobDownloadOptions): void {
+  if (options.range !== undefined) {
+    throw new FilesError(
+      "Provider",
+      "vercel-blob: range downloads are not supported when useCache is set."
+    )
+  }
+
+  if (options.timeout !== undefined) {
+    throw new FilesError("Provider", "vercel-blob: timeout is not supported when useCache is set.")
+  }
+
+  if (options.retries !== undefined) {
+    throw new FilesError("Provider", "vercel-blob: retries are not supported when useCache is set.")
+  }
 }
 
 function hasFilesErrorCode(cause: unknown, expectedCode: string): boolean {

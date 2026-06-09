@@ -591,6 +591,12 @@ const createStorageBlobBodySnapshotEffect = Effect.fn("storage.service.snapshotU
       return createStorageBlobBodySnapshot(new Uint8Array(body))
     }
 
+    if (ArrayBuffer.isView(body)) {
+      return createStorageBlobBodySnapshot(
+        new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
+      )
+    }
+
     if (body instanceof Blob) {
       const arrayBuffer = yield* Effect.tryPromise({
         try: () => body.arrayBuffer(),

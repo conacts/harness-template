@@ -1,12 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import {
-  FilesError,
-  type OperationOptions,
-  type StoredFile,
-  type UploadOptions,
-  type UploadResult,
-} from "files-sdk"
+import { FilesError, type OperationOptions, type StoredFile, type UploadResult } from "files-sdk"
 import { Effect } from "effect"
+import { vi } from "vitest"
 
 import {
   StorageBlobKeyError,
@@ -14,11 +9,197 @@ import {
   StorageBlobProviderError,
 } from "../../errors.js"
 import {
+  createVercelBlobClient,
   createVercelBlobProvider,
   type CreateVercelBlobClientOptions,
   type StorageBlobBody,
   type VercelBlobClient,
 } from "./blob.js"
+
+type VercelBlobMockPutCall = {
+  readonly body: unknown
+  readonly objectKey: string
+  readonly options: Record<string, unknown>
+}
+
+type VercelBlobMockGetCall = {
+  readonly objectKey: string
+  readonly options: Record<string, unknown>
+}
+
+type VercelBlobMockHeadCall = {
+  readonly objectKey: string
+  readonly options?: Record<string, unknown>
+}
+
+type VercelBlobMock = {
+  readonly createCalls: unknown[]
+  readonly getCalls: VercelBlobMockGetCall[]
+  readonly headCalls: VercelBlobMockHeadCall[]
+  readonly putCalls: VercelBlobMockPutCall[]
+}
+
+const vercelBlobMock = vi.hoisted<VercelBlobMock>(() => ({
+  createCalls: [],
+  getCalls: [],
+  headCalls: [],
+  putCalls: [],
+}))
+
+vi.mock("files-sdk/vercel-blob", () => ({
+  vercelBlob: (config: unknown) => {
+    vercelBlobMock.createCalls.push(config)
+
+    return {
+      async delete() {},
+      async download() {
+        throw new Error("Missing test object")
+      },
+      name: "vercel-blob",
+      raw: {
+        async get(objectKey: string, options: Record<string, unknown>) {
+          vercelBlobMock.getCalls.push({ objectKey, options })
+
+          return null
+        },
+        async head(objectKey: string, options?: Record<string, unknown>) {
+          vercelBlobMock.headCalls.push({ objectKey, options })
+
+          return {
+            cacheControl: "public, max-age=60",
+            contentDisposition: "inline",
+            contentType: "text/plain",
+            downloadUrl: `https://blob.example/${objectKey}?download=1`,
+            etag: "etag_1",
+            pathname: objectKey,
+            size: 5,
+            uploadedAt: new Date("2026-05-20T00:00:00.000Z"),
+            url: `https://blob.example/${objectKey}`,
+          }
+        },
+        async put(objectKey: string, body: unknown, options: Record<string, unknown>) {
+          vercelBlobMock.putCalls.push({
+            body,
+            objectKey,
+            options,
+          })
+
+          return {
+            contentDisposition: "inline",
+            contentType:
+              typeof options.contentType === "string"
+                ? options.contentType
+                : "application/octet-stream",
+            downloadUrl: `https://blob.example/${objectKey}?download=1`,
+            etag: "etag_raw",
+            pathname: objectKey,
+            url: `https://blob.example/${objectKey}`,
+          }
+        },
+      },
+      reportsUploadProgress: true,
+      supportsCacheControl: true,
+      async upload(key: string, body: StorageBlobBody, options?: FakeUploadOptions) {
+        return {
+          contentType: options?.contentType ?? "application/octet-stream",
+          etag: "etag_1",
+          key,
+          lastModified: new Date("2026-05-20T00:00:00.000Z").getTime(),
+          size: typeof body === "string" ? new TextEncoder().encode(body).byteLength : 5,
+        }
+      },
+    }
+  },
+}))
+
+describe("createVercelBlobClient", () => {
+  it("routes multipart uploads through raw Vercel Blob put options", async () => {
+    resetVercelBlobMock()
+    const client = createVercelBlobClient({
+      access: "private",
+      token: "vercel_blob_rw_test",
+    })
+
+    const result = await client.upload("orgs/org_1/uploads/obj_1/file.txt", "hello", {
+      cacheControl: "public, max-age=60",
+      contentType: "text/plain",
+      maximumSizeInBytes: 5,
+      multipart: true,
+    })
+    const putCall = getOnlyRawPutCall(vercelBlobMock.putCalls)
+
+    assert.strictEqual(putCall.objectKey, "orgs/org_1/uploads/obj_1/file.txt")
+    assert.strictEqual(putCall.body, "hello")
+    assert.strictEqual(putCall.options.access, "private")
+    assert.strictEqual(putCall.options.addRandomSuffix, false)
+    assert.strictEqual(putCall.options.allowOverwrite, false)
+    assert.strictEqual(putCall.options.cacheControlMaxAge, 60)
+    assert.strictEqual(putCall.options.contentType, "text/plain")
+    assert.strictEqual(putCall.options.maximumSizeInBytes, 5)
+    assert.strictEqual(putCall.options.multipart, true)
+    assert.strictEqual(putCall.options.token, "vercel_blob_rw_test")
+    assert.strictEqual(result.key, "orgs/org_1/uploads/obj_1/file.txt")
+    assert.strictEqual(result.size, 5)
+  })
+
+  it("rejects multipart tuning when raw Vercel Blob uploads cannot honor it", async () => {
+    resetVercelBlobMock()
+    const client = createVercelBlobClient({
+      access: "private",
+      token: "vercel_blob_rw_test",
+    })
+
+    const error = await getRejectedError(() =>
+      client.upload("orgs/org_1/uploads/obj_1/file.txt", "hello", {
+        multipart: {
+          concurrency: 4,
+          partSize: 5 * 1024 * 1024,
+        },
+      })
+    )
+
+    assert.instanceOf(error, FilesError)
+    assert.match(String(error), /multipart tuning/u)
+    assert.strictEqual(vercelBlobMock.putCalls.length, 0)
+  })
+
+  it("keeps explicit non-multipart uploads on the Files SDK path", async () => {
+    resetVercelBlobMock()
+    const client = createVercelBlobClient({
+      access: "private",
+      token: "vercel_blob_rw_test",
+    })
+
+    const result = await client.upload("orgs/org_1/uploads/obj_1/file.txt", "hello", {
+      multipart: false,
+    })
+
+    assert.strictEqual(result.key, "orgs/org_1/uploads/obj_1/file.txt")
+    assert.strictEqual(vercelBlobMock.putCalls.length, 0)
+  })
+
+  it("rejects cache reads that would silently ignore Files SDK download options", async () => {
+    resetVercelBlobMock()
+    const client = createVercelBlobClient({
+      access: "private",
+      token: "vercel_blob_rw_test",
+    })
+
+    const error = await getRejectedError(() =>
+      client.download("orgs/org_1/uploads/obj_1/file.txt", {
+        range: {
+          end: 1,
+          start: 0,
+        },
+        useCache: false,
+      })
+    )
+
+    assert.instanceOf(error, FilesError)
+    assert.match(String(error), /range downloads/u)
+    assert.strictEqual(vercelBlobMock.getCalls.length, 0)
+  })
+})
 
 describe("createVercelBlobProvider", () => {
   it.effect("uploads with deterministic Files SDK Vercel Blob options", () =>
@@ -47,6 +228,7 @@ describe("createVercelBlobProvider", () => {
       assert.strictEqual(uploadCall.body, "hello")
       assert.strictEqual(uploadCall.options?.cacheControl, "public, max-age=60")
       assert.strictEqual(uploadCall.options?.contentType, "text/plain")
+      assert.strictEqual(uploadCall.options?.maximumSizeInBytes, undefined)
     })
   )
 
@@ -267,7 +449,7 @@ describe("createVercelBlobProvider", () => {
 type UploadCall = {
   readonly body: StorageBlobBody
   readonly objectKey: string
-  readonly options?: UploadOptions
+  readonly options?: FakeUploadOptions
 }
 
 type DeleteCall = {
@@ -276,6 +458,7 @@ type DeleteCall = {
 }
 
 type FakeDownloadOptions = NonNullable<Parameters<VercelBlobClient["download"]>[1]>
+type FakeUploadOptions = NonNullable<Parameters<VercelBlobClient["upload"]>[2]>
 
 type DownloadCall = {
   readonly objectKey: string
@@ -343,7 +526,7 @@ function createFakeStorageBlobClientFactory(
         options: uploadOptions,
       })
 
-      return createUploadResult(objectKey, uploadOptions)
+      return createUploadResult(objectKey, body, uploadOptions)
     },
   }
 
@@ -361,13 +544,17 @@ function createFakeStorageBlobClientFactory(
   }
 }
 
-function createUploadResult(objectKey: string, options: UploadOptions | undefined): UploadResult {
+function createUploadResult(
+  objectKey: string,
+  body: StorageBlobBody,
+  options: FakeUploadOptions | undefined
+): UploadResult {
   return {
     contentType: options?.contentType ?? "application/octet-stream",
     etag: "etag_1",
     key: objectKey,
     lastModified: new Date("2026-05-20T00:00:00.000Z").getTime(),
-    size: 5,
+    size: getKnownTestBodySize(body) ?? 5,
   }
 }
 
@@ -439,6 +626,54 @@ function getOnlyDeleteCall(calls: DeleteCall[]): DeleteCall {
   }
 
   return call
+}
+
+function getOnlyRawPutCall(calls: VercelBlobMockPutCall[]): VercelBlobMockPutCall {
+  assert.strictEqual(calls.length, 1)
+  const call = calls[0]
+
+  if (!call) {
+    throw new Error("Expected one raw put call.")
+  }
+
+  return call
+}
+
+function resetVercelBlobMock(): void {
+  vercelBlobMock.createCalls.length = 0
+  vercelBlobMock.getCalls.length = 0
+  vercelBlobMock.headCalls.length = 0
+  vercelBlobMock.putCalls.length = 0
+}
+
+async function getRejectedError(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run()
+  } catch (error) {
+    return error
+  }
+
+  throw new Error("Expected promise to reject.")
+}
+
+function getKnownTestBodySize(body: StorageBlobBody): number | null {
+  if (typeof body === "string") {
+    return new TextEncoder().encode(body).byteLength
+  }
+
+  if (body instanceof ArrayBuffer) {
+    return body.byteLength
+  }
+
+  if (ArrayBuffer.isView(body)) {
+    return body.byteLength
+  }
+
+  if (body instanceof Blob) {
+    return body.size
+  }
+
+  return null
 }
 
 function createTextStream(contentText: string): ReadableStream<Uint8Array> {
