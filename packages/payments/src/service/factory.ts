@@ -200,6 +200,24 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
     const cancelUrl = yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl)
     const successUrl = yield* normalizeRequiredUrlEffect("successUrl", input.successUrl)
+    const repository = yield* resolveRepositoryEffect()
+    const existingSubscription = yield* repository.findBillingSubscriptionByOrganizationEffect({
+      organizationId,
+      provider: "stripe",
+    })
+    const existingAccess = createBillingAccessStatus(existingSubscription)
+
+    if (existingAccess.active && existingSubscription) {
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "create hosted checkout session",
+          resourceId: existingSubscription.id,
+          resourceType: "subscription",
+          status: existingSubscription.status,
+        })
+      )
+    }
+
     const customer = yield* findOrCreateStripeBillingCustomerEffect({
       actor: input.actor,
       context: input.context,

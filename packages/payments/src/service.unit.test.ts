@@ -230,6 +230,55 @@ describe("PaymentsService", () => {
     ])
   })
 
+  it.each(["active", "trialing"] as const)(
+    "blocks hosted checkout when a subscription is already %s",
+    async (status) => {
+      const repository = createMemoryPaymentsRepository()
+      const audit = createMemoryAuditService()
+      const stripe = createStripeBillingProviderStub()
+      const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+      const service = createPaymentsService({
+        audit,
+        createCheckoutSessionId: () => `billing_checkout_blocked_${status}`,
+        createSubscriptionId: () => `billing_subscription_${status}`,
+        getRepository: () => repository,
+        stripe,
+      })
+      const subscription = await Effect.runPromise(
+        service.upsertSubscriptionSnapshotEffect({
+          organizationId: "org_123",
+          providerSubscriptionId: `sub_${status}`,
+          status,
+        })
+      )
+
+      audit.events.length = 0
+
+      const exit = await Effect.runPromiseExit(
+        service.createHostedCheckoutSessionEffect({
+          authorization: createPaymentsAuthorization("org_123", [
+            { permissions: ["create"], resource: "billing_checkout_session" },
+          ]),
+          cancelUrl: "https://example.com/cancel",
+          organizationId: "org_123",
+          successUrl: "https://example.com/success",
+        })
+      )
+
+      expect(findFailedError(exit)).toBeInstanceOf(PaymentsStateError)
+      expect(findFailedError(exit)).toMatchObject({
+        action: "create hosted checkout session",
+        resourceId: subscription.id,
+        resourceType: "subscription",
+        status,
+      })
+      expect(stripe.createCustomerEffect).not.toHaveBeenCalled()
+      expect(stripe.createCheckoutSessionEffect).not.toHaveBeenCalled()
+      expect(createCheckoutRecord).not.toHaveBeenCalled()
+      expect(audit.events).toEqual([])
+    }
+  )
+
   it("creates the Stripe session before recording hosted checkout state", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
