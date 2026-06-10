@@ -246,7 +246,7 @@ describe("payments routes", () => {
   it("syncs Stripe webhooks with the raw payload and signature", async () => {
     const service = createPaymentsServiceStub()
     const app = createTestPaymentWebhookApp({ service })
-    const payload = '{"id":"evt_123","type":"checkout.session.completed"}'
+    const payload = '{\n  "id": "evt_123",\n  "type": "checkout.session.completed"\n}'
     const response = await app.request("/stripe", {
       body: payload,
       headers: {

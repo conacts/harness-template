@@ -208,6 +208,23 @@ export const stripeWebhookSyncResponseSchema = z
   })
   .openapi("StripeWebhookSync")
 
+export const stripeWebhookHeadersSchema = z.object({
+  "stripe-signature": nonBlankStringSchema.openapi({
+    example: "t=1791234567,v1=signature",
+  }),
+})
+
+export const stripeWebhookPayloadSchema = z
+  .record(z.string(), z.unknown())
+  .openapi("StripeWebhookPayload", {
+    description:
+      "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+    example: {
+      id: "evt_123",
+      type: "checkout.session.completed",
+    },
+  })
+
 export type BillingCheckoutSessionResponse = z.infer<typeof billingCheckoutSessionResponseSchema>
 export type BillingCustomerResponse = z.infer<typeof billingCustomerResponseSchema>
 export type BillingStatusQuery = z.infer<typeof billingStatusQuerySchema>

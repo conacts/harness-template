@@ -230,12 +230,11 @@ describe("PaymentsService", () => {
     ])
   })
 
-  it("persists hosted checkout state before creating the Stripe session", async () => {
+  it("creates the Stripe session before recording hosted checkout state", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const stripe = createStripeBillingProviderStub()
     const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
-    const attachProviderCheckout = vi.spyOn(repository, "attachCheckoutSessionProviderEffect")
     const service = createPaymentsService({
       audit,
       createCheckoutSessionId: () => "billing_checkout_ordered",
@@ -255,12 +254,17 @@ describe("PaymentsService", () => {
       })
     )
 
-    expect(createCheckoutRecord.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
+    expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
+    expect(createCheckoutRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expiresAt: new Date("2026-05-22T12:30:00.000Z"),
+        id: "billing_checkout_ordered",
+        providerCheckoutSessionId: "cs_test_123",
+      })
     )
-    expect(attachProviderCheckout.mock.invocationCallOrder[0]).toBeGreaterThan(
+    expect(
       vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
-    )
+    ).toBeLessThan(createCheckoutRecord.mock.invocationCallOrder[0] ?? 0)
   })
 
   it("reuses the active customer row after a concurrent Stripe customer insert", async () => {
@@ -335,9 +339,10 @@ describe("PaymentsService", () => {
     ])
   })
 
-  it("keeps a local pending checkout row when Stripe session creation fails", async () => {
+  it("does not record checkout state when Stripe session creation fails", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
+    const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
     const stripe = createStripeBillingProviderStub({
       createCheckoutSessionEffect: vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
         Effect.fail(
@@ -374,14 +379,10 @@ describe("PaymentsService", () => {
     )
 
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsProviderError)
-    expect(persistedCheckout).toMatchObject({
-      id: "billing_checkout_provider_failed",
-      providerCheckoutSessionId: null,
-      status: "pending",
-    })
+    expect(createCheckoutRecord).not.toHaveBeenCalled()
+    expect(persistedCheckout).toBeNull()
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
-      paymentsAuditActions.checkoutStarted,
     ])
   })
 

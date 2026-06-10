@@ -35,7 +35,6 @@ import {
   ensureBillingCustomerBelongsToOrganizationEffect,
   ensureProviderSubscriptionBelongsToOrganizationEffect,
 } from "./link-guards.js"
-import { attachCheckoutSessionProviderEffect } from "./provider-checkout.js"
 import {
   createStripeWebhookSubscriptionMetadata,
   readStripeWebhookEventCreatedAt,
@@ -216,21 +215,6 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       billingCheckoutSessionId,
       organizationId,
     })
-    const reservedCheckoutSession = yield* createCheckoutSessionRecordEffect({
-      actor: input.actor,
-      authorization: input.authorization,
-      billingCustomerId: customer.id,
-      cancelUrl,
-      context: input.context,
-      id: billingCheckoutSessionId,
-      idempotencyKey,
-      metadataJson: {
-        checkoutUrlRequested: true,
-      },
-      mode: "subscription",
-      organizationId,
-      successUrl,
-    })
     const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
       billingCheckoutSessionId,
       billingCustomerId: customer.id,
@@ -240,12 +224,22 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       providerCustomerId: customer.providerCustomerId,
       successUrl,
     })
-    const repository = yield* resolveRepositoryEffect()
-    const checkoutSession = yield* attachCheckoutSessionProviderEffect(repository, {
-      checkoutSessionId: reservedCheckoutSession.id,
+    const checkoutSession = yield* createCheckoutSessionRecordEffect({
+      actor: input.actor,
+      authorization: input.authorization,
+      billingCustomerId: customer.id,
+      cancelUrl,
+      context: input.context,
       expiresAt: providerCheckoutSession.expiresAt,
+      id: billingCheckoutSessionId,
+      idempotencyKey,
+      metadataJson: {
+        checkoutUrlRequested: true,
+      },
+      mode: "subscription",
       organizationId,
       providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
+      successUrl,
     })
 
     return {

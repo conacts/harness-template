@@ -591,12 +591,25 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/webhooks/stripe"].post.security).toBeUndefined()
-    expect(Object.keys(document.paths["/webhooks/stripe"].post.responses).sort()).toEqual([
-      "200",
-      "400",
-      "500",
-    ])
+    const stripeWebhookOperation = document.paths["/webhooks/stripe"].post
+
+    expect(stripeWebhookOperation.security).toBeUndefined()
+    expect(stripeWebhookOperation.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          in: "header",
+          name: "stripe-signature",
+          required: true,
+        }),
+      ])
+    )
+    expect(stripeWebhookOperation.requestBody).toMatchObject({
+      content: {
+        "application/json": {},
+      },
+      required: true,
+    })
+    expect(Object.keys(stripeWebhookOperation.responses).sort()).toEqual(["200", "400", "500"])
     const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
 
     expect(exportsPath).toBeDefined()

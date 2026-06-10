@@ -5423,6 +5423,17 @@
           }
         },
         "required": ["eventId", "eventType", "handled", "received"]
+      },
+      "StripeWebhookPayload": {
+        "type": "object",
+        "additionalProperties": {
+          "nullable": true
+        },
+        "description": "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+        "example": {
+          "id": "evt_123",
+          "type": "checkout.session.completed"
+        }
       }
     },
     "parameters": {}
@@ -11700,6 +11711,28 @@
         "operationId": "syncStripeWebhook",
         "summary": "Sync a verified Stripe webhook event.",
         "tags": ["Payments"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "t=1791234567,v1=signature"
+            },
+            "required": true,
+            "name": "stripe-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StripeWebhookPayload"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The Stripe webhook sync result.",

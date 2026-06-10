@@ -16,6 +16,8 @@ import {
   billingStatusQuerySchema,
   billingStatusResponseSchema,
   createBillingCheckoutSessionRequestSchema,
+  stripeWebhookHeadersSchema,
+  stripeWebhookPayloadSchema,
   stripeWebhookSyncResponseSchema,
 } from "./schemas.js"
 import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
@@ -113,6 +115,17 @@ const syncStripeWebhookRoute = createRoute({
   method: "post",
   operationId: "syncStripeWebhook",
   path: "/stripe",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          schema: stripeWebhookPayloadSchema,
+        },
+      },
+      required: true,
+    },
+    headers: stripeWebhookHeadersSchema,
+  },
   responses: {
     200: jsonResponse("The Stripe webhook sync result.", stripeWebhookSyncResponseSchema),
     400: invalidBodyResponse,
