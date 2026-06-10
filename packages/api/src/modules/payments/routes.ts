@@ -17,7 +17,7 @@ import {
   billingStatusResponseSchema,
   createBillingCheckoutSessionRequestSchema,
   stripeWebhookHeadersSchema,
-  stripeWebhookPayloadSchema,
+  stripeWebhookPayloadOpenApiSchema,
   stripeWebhookSyncResponseSchema,
 } from "./schemas.js"
 import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
@@ -119,7 +119,9 @@ const syncStripeWebhookRoute = createRoute({
     body: {
       content: {
         [jsonContentType]: {
-          schema: stripeWebhookPayloadSchema,
+          // Keep requestBody docs without registering a Zod JSON validator before
+          // Stripe signature verification captures the raw request body.
+          schema: stripeWebhookPayloadOpenApiSchema as never,
         },
       },
       required: true,

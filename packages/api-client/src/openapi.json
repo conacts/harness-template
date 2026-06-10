@@ -5423,17 +5423,6 @@
           }
         },
         "required": ["eventId", "eventType", "handled", "received"]
-      },
-      "StripeWebhookPayload": {
-        "type": "object",
-        "additionalProperties": {
-          "nullable": true
-        },
-        "description": "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
-        "example": {
-          "id": "evt_123",
-          "type": "checkout.session.completed"
-        }
       }
     },
     "parameters": {}
@@ -11728,7 +11717,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StripeWebhookPayload"
+                "additionalProperties": true,
+                "description": "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+                "example": {
+                  "id": "evt_123",
+                  "type": "checkout.session.completed"
+                },
+                "type": "object"
               }
             }
           }

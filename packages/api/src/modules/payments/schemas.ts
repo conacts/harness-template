@@ -214,16 +214,16 @@ export const stripeWebhookHeadersSchema = z.object({
   }),
 })
 
-export const stripeWebhookPayloadSchema = z
-  .record(z.string(), z.unknown())
-  .openapi("StripeWebhookPayload", {
-    description:
-      "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
-    example: {
-      id: "evt_123",
-      type: "checkout.session.completed",
-    },
-  })
+export const stripeWebhookPayloadOpenApiSchema = {
+  additionalProperties: true,
+  description:
+    "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+  example: {
+    id: "evt_123",
+    type: "checkout.session.completed",
+  },
+  type: "object",
+} as const
 
 export type BillingCheckoutSessionResponse = z.infer<typeof billingCheckoutSessionResponseSchema>
 export type BillingCustomerResponse = z.infer<typeof billingCustomerResponseSchema>

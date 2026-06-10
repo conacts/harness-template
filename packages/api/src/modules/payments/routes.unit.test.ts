@@ -268,6 +268,32 @@ describe("payments routes", () => {
       signature: "test-signature",
     })
   })
+
+  it("does not parse Stripe webhook JSON before signature verification", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentWebhookApp({ service })
+    const payload = '{\n  "id": "evt_123",\n'
+    const response = await app.request("/stripe", {
+      body: payload,
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": "test-signature",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      eventId: "evt_123",
+      eventType: "checkout.session.completed",
+      handled: true,
+      received: true,
+    })
+    expect(response.status).toBe(200)
+    expect(service.syncStripeWebhookEffect).toHaveBeenCalledWith({
+      payload,
+      signature: "test-signature",
+    })
+  })
 })
 
 function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {

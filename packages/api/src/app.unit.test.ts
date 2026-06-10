@@ -605,7 +605,16 @@ describe("api app", () => {
     )
     expect(stripeWebhookOperation.requestBody).toMatchObject({
       content: {
-        "application/json": {},
+        "application/json": {
+          schema: {
+            description: expect.stringContaining("exact raw request body"),
+            example: {
+              id: "evt_123",
+              type: "checkout.session.completed",
+            },
+            type: "object",
+          },
+        },
       },
       required: true,
     })

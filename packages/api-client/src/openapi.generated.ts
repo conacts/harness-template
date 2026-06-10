@@ -3807,16 +3807,6 @@ export interface components {
        */
       received: true
     }
-    /**
-     * @description Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.
-     * @example {
-     *       "id": "evt_123",
-     *       "type": "checkout.session.completed"
-     *     }
-     */
-    StripeWebhookPayload: {
-      [key: string]: unknown
-    }
   }
   responses: never
   parameters: never
@@ -8476,7 +8466,9 @@ export interface operations {
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["StripeWebhookPayload"]
+        "application/json": {
+          [key: string]: unknown
+        }
       }
     }
     responses: {
