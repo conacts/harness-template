@@ -4,12 +4,16 @@ import { z } from "zod"
 export type StripePublishableKey = `pk_${string}`
 export type StripeMcpKey = `ek_${string}`
 export type StripeSecretKey = `sk_${string}`
+export type StripePriceId = `price_${string}`
+export type StripeWebhookSecret = `whsec_${string}`
 
 export type PaymentsRuntimeEnv = {
   readonly NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?: string
+  readonly STRIPE_FIXED_MONTHLY_PRICE_ID?: string
   readonly STRIPE_MCP_KEY?: string
   readonly STRIPE_PUBLISHABLE_KEY?: string
   readonly STRIPE_SECRET_KEY?: string
+  readonly STRIPE_WEBHOOK_SECRET?: string
 }
 
 export const stripePublishableKeySchema = createPrefixedKeySchema<"pk_">(
@@ -17,21 +21,30 @@ export const stripePublishableKeySchema = createPrefixedKeySchema<"pk_">(
   "Stripe publishable key"
 )
 export const stripeMcpKeySchema = createPrefixedKeySchema<"ek_">("ek_", "Stripe MCP key")
+export const stripePriceIdSchema = createPrefixedKeySchema<"price_">("price_", "Stripe price id")
 export const stripeSecretKeySchema = createPrefixedKeySchema<"sk_">("sk_", "Stripe secret key")
+export const stripeWebhookSecretSchema = createPrefixedKeySchema<"whsec_">(
+  "whsec_",
+  "Stripe webhook secret"
+)
 
 export const createPaymentsEnv = (runtimeEnv: PaymentsRuntimeEnv = process.env) =>
   createEnv({
     server: {
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: stripePublishableKeySchema.optional(),
+      STRIPE_FIXED_MONTHLY_PRICE_ID: stripePriceIdSchema.optional(),
       STRIPE_MCP_KEY: stripeMcpKeySchema.optional(),
       STRIPE_PUBLISHABLE_KEY: stripePublishableKeySchema.optional(),
       STRIPE_SECRET_KEY: stripeSecretKeySchema.optional(),
+      STRIPE_WEBHOOK_SECRET: stripeWebhookSecretSchema.optional(),
     },
     runtimeEnvStrict: {
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: runtimeEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+      STRIPE_FIXED_MONTHLY_PRICE_ID: runtimeEnv.STRIPE_FIXED_MONTHLY_PRICE_ID,
       STRIPE_MCP_KEY: runtimeEnv.STRIPE_MCP_KEY,
       STRIPE_PUBLISHABLE_KEY: runtimeEnv.STRIPE_PUBLISHABLE_KEY,
       STRIPE_SECRET_KEY: runtimeEnv.STRIPE_SECRET_KEY,
+      STRIPE_WEBHOOK_SECRET: runtimeEnv.STRIPE_WEBHOOK_SECRET,
     },
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {
@@ -73,6 +86,27 @@ export function getStripeSecretKey(paymentsEnv: PaymentsEnv = env): StripeSecret
   }
 
   return paymentsEnv.STRIPE_SECRET_KEY
+}
+
+export function getStripeFixedMonthlyPriceId(paymentsEnv: PaymentsEnv = env): StripePriceId {
+  if (!paymentsEnv.STRIPE_FIXED_MONTHLY_PRICE_ID) {
+    throw new Error(
+      [
+        "STRIPE_FIXED_MONTHLY_PRICE_ID is required for Stripe-hosted subscription checkout.",
+        "Run `pnpm payments:setup:stripe` with STRIPE_SECRET_KEY, then add the printed price id to the API environment.",
+      ].join("\n")
+    )
+  }
+
+  return paymentsEnv.STRIPE_FIXED_MONTHLY_PRICE_ID
+}
+
+export function getStripeWebhookSecret(paymentsEnv: PaymentsEnv = env): StripeWebhookSecret {
+  if (!paymentsEnv.STRIPE_WEBHOOK_SECRET) {
+    throw new Error("STRIPE_WEBHOOK_SECRET is required for Stripe webhook verification.")
+  }
+
+  return paymentsEnv.STRIPE_WEBHOOK_SECRET
 }
 
 export function getStripeMcpKey(paymentsEnv: PaymentsEnv = env): StripeMcpKey {

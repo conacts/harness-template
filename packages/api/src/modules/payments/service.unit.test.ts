@@ -31,16 +31,17 @@ describe("PaymentsApiService", () => {
 
     const response = await Effect.runPromise(
       service.createCheckoutSessionEffect(actor, {
-        billingCustomerId: "billing_customer_123",
         cancelUrl: "https://app.example.com/billing/cancel",
-        mode: "subscription",
+        customerEmail: "billing@example.com",
+        customerName: "Example Inc.",
         organizationId: "org_123",
         successUrl: "https://app.example.com/billing/success",
       })
     )
 
     expect(response.id).toBe("billing_checkout_123")
-    expect(payments.createCheckoutSessionRecordEffect).toHaveBeenCalledWith({
+    expect(response.checkoutUrl).toBe("https://checkout.stripe.com/cs_test_123")
+    expect(payments.createHostedCheckoutSessionEffect).toHaveBeenCalledWith({
       actor: {
         id: "key_123",
         type: "api_key",
@@ -68,10 +69,9 @@ describe("PaymentsApiService", () => {
           },
         ],
       },
-      billingCustomerId: "billing_customer_123",
       cancelUrl: "https://app.example.com/billing/cancel",
-      idempotencyKey: undefined,
-      mode: "subscription",
+      customerEmail: "billing@example.com",
+      customerName: "Example Inc.",
       organizationId: "org_123",
       successUrl: "https://app.example.com/billing/success",
     })
@@ -146,16 +146,14 @@ describe("PaymentsApiService", () => {
           },
         },
         {
-          billingCustomerId: "billing_customer_123",
           cancelUrl: "https://app.example.com/billing/cancel",
-          mode: "subscription",
           organizationId: "org_123",
           successUrl: "https://app.example.com/billing/success",
         }
       )
     )
 
-    expect(payments.createCheckoutSessionRecordEffect).toHaveBeenCalledWith(
+    expect(payments.createHostedCheckoutSessionEffect).toHaveBeenCalledWith(
       expect.objectContaining({
         authorization: {
           actor: {
@@ -174,6 +172,29 @@ describe("PaymentsApiService", () => {
         },
       })
     )
+  })
+
+  it("syncs Stripe webhooks through the payments service", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+
+    const response = await Effect.runPromise(
+      service.syncStripeWebhookEffect({
+        payload: '{"id":"evt_123"}',
+        signature: "stripe-signature",
+      })
+    )
+
+    expect(response).toEqual({
+      eventId: "evt_123",
+      eventType: "checkout.session.completed",
+      handled: true,
+      received: true,
+    })
+    expect(payments.syncStripeWebhookEventEffect).toHaveBeenCalledWith({
+      payload: '{"id":"evt_123"}',
+      signature: "stripe-signature",
+    })
   })
 
   it("passes limited billing status permissions to the payments service", async () => {
@@ -233,13 +254,37 @@ function createPaymentsServiceStub(): PaymentsService {
     >(() => Effect.succeed(billingCustomerRecord)),
     getBillingStatusEffect: vi.fn<PaymentsService["getBillingStatusEffect"]>(() =>
       Effect.succeed({
+        access: {
+          active: true,
+          reason: "active_subscription",
+        },
         customer: billingCustomerRecord,
         subscription: billingSubscriptionRecord,
       })
     ),
+    createHostedCheckoutSessionEffect: vi.fn<PaymentsService["createHostedCheckoutSessionEffect"]>(
+      () =>
+        Effect.succeed({
+          checkoutSession: billingCheckoutSessionRecord,
+          provider: {
+            expiresAt: null,
+            providerCheckoutSessionId: "cs_test_123",
+            providerSubscriptionId: null,
+            url: "https://checkout.stripe.com/cs_test_123",
+          },
+        })
+    ),
     markCheckoutSessionCompletedEffect: vi.fn<
       PaymentsService["markCheckoutSessionCompletedEffect"]
     >(() => Effect.succeed(billingCheckoutSessionRecord)),
+    syncStripeWebhookEventEffect: vi.fn<PaymentsService["syncStripeWebhookEventEffect"]>(() =>
+      Effect.succeed({
+        eventId: "evt_123",
+        eventType: "checkout.session.completed",
+        handled: true,
+        received: true,
+      })
+    ),
     upsertSubscriptionSnapshotEffect: vi.fn<PaymentsService["upsertSubscriptionSnapshotEffect"]>(
       () => Effect.succeed(billingSubscriptionRecord)
     ),

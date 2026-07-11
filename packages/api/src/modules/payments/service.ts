@@ -5,10 +5,12 @@ import {
   createPaymentsService,
   type BillingCheckoutSessionRecord,
   type BillingCustomerRecord,
+  type HostedCheckoutSessionResult,
   type BillingStatus,
   type BillingSubscriptionRecord,
   type PaymentsAccessAuthorizationInput,
   type PaymentsService,
+  type StripeWebhookSyncResult,
 } from "@repo/payments"
 import { Effect } from "effect"
 
@@ -20,6 +22,7 @@ import type {
   BillingStatusResponse,
   BillingSubscriptionResponse,
   CreateBillingCheckoutSessionRequest,
+  StripeWebhookSyncResponse,
 } from "./schemas.js"
 
 export type PaymentsApiServiceEffect<T> = Effect.Effect<T, PaymentsApiServiceError>
@@ -33,6 +36,10 @@ export type PaymentsApiService = {
     actor: ApiActorContext,
     query: BillingStatusQuery
   ) => PaymentsApiServiceEffect<BillingStatusResponse>
+  readonly syncStripeWebhookEffect: (input: {
+    readonly payload: string
+    readonly signature: string
+  }) => PaymentsApiServiceEffect<StripeWebhookSyncResponse>
 }
 
 export type CreatePaymentsApiServiceOptions = {
@@ -48,6 +55,7 @@ export function createPaymentsApiService(
     createCheckoutSessionEffect: (actor, input) =>
       createCheckoutSessionEffect(payments, actor, input),
     getBillingStatusEffect: (actor, query) => getBillingStatusEffect(payments, actor, query),
+    syncStripeWebhookEffect: (input) => syncStripeWebhookEffect(payments, input),
   }
 }
 
@@ -59,18 +67,17 @@ const createCheckoutSessionEffect = Effect.fn("api.payments.service.createChecko
   ) {
     yield* assertOrganizationAccessEffect(actor, input.organizationId)
 
-    const checkoutSession = yield* payments.createCheckoutSessionRecordEffect({
+    const result = yield* payments.createHostedCheckoutSessionEffect({
       actor: createAuditActor(actor),
       authorization: createPaymentsAuthorization(actor),
-      billingCustomerId: input.billingCustomerId,
       cancelUrl: input.cancelUrl,
-      idempotencyKey: input.idempotencyKey,
-      mode: input.mode,
+      customerEmail: input.customerEmail,
+      customerName: input.customerName,
       organizationId: input.organizationId,
       successUrl: input.successUrl,
     })
 
-    return serializeBillingCheckoutSession(checkoutSession)
+    return serializeHostedCheckoutSession(result)
   }
 )
 
@@ -87,6 +94,18 @@ const getBillingStatusEffect = Effect.fn("api.payments.service.getBillingStatus"
   })
 
   return serializeBillingStatus(status)
+})
+
+const syncStripeWebhookEffect = Effect.fn("api.payments.service.syncStripeWebhook")(function* (
+  payments: PaymentsService,
+  input: {
+    readonly payload: string
+    readonly signature: string
+  }
+) {
+  const result = yield* payments.syncStripeWebhookEventEffect(input)
+
+  return serializeStripeWebhookSync(result)
 })
 
 const assertOrganizationAccessEffect = Effect.fn("api.payments.service.assertOrganizationAccess")(
@@ -135,6 +154,7 @@ function createAccessPermissionGrants(
 
 function serializeBillingStatus(status: BillingStatus): BillingStatusResponse {
   return {
+    access: status.access,
     customer: status.customer ? serializeBillingCustomer(status.customer) : null,
     subscription: status.subscription ? serializeBillingSubscription(status.subscription) : null,
   }
@@ -155,11 +175,13 @@ function serializeBillingCustomer(customer: BillingCustomerRecord): BillingCusto
 }
 
 function serializeBillingCheckoutSession(
-  checkoutSession: BillingCheckoutSessionRecord
+  checkoutSession: BillingCheckoutSessionRecord,
+  checkoutUrl: string | null = null
 ): BillingCheckoutSessionResponse {
   return {
     billingCustomerId: checkoutSession.billingCustomerId,
     cancelUrl: checkoutSession.cancelUrl,
+    checkoutUrl,
     completedAt: checkoutSession.completedAt?.toISOString() ?? null,
     createdAt: checkoutSession.createdAt.toISOString(),
     expiresAt: checkoutSession.expiresAt?.toISOString() ?? null,
@@ -172,6 +194,21 @@ function serializeBillingCheckoutSession(
     status: checkoutSession.status,
     successUrl: checkoutSession.successUrl,
     updatedAt: checkoutSession.updatedAt.toISOString(),
+  }
+}
+
+function serializeHostedCheckoutSession(
+  result: HostedCheckoutSessionResult
+): BillingCheckoutSessionResponse {
+  return serializeBillingCheckoutSession(result.checkoutSession, result.provider.url)
+}
+
+function serializeStripeWebhookSync(result: StripeWebhookSyncResult): StripeWebhookSyncResponse {
+  return {
+    eventId: result.eventId,
+    eventType: result.eventType,
+    handled: result.handled,
+    received: result.received,
   }
 }
 

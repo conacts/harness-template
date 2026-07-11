@@ -33,6 +33,12 @@ export type FindBillingCustomerByOrganizationRecordInput = {
   readonly status?: BillingCustomerStatus
 }
 
+export type FindBillingCustomerByProviderRecordInput = {
+  readonly provider: BillingProvider
+  readonly providerCustomerId: string
+  readonly status?: BillingCustomerStatus
+}
+
 export type FindBillingCustomerByIdRecordInput = {
   readonly billingCustomerId: string
 }
@@ -40,6 +46,11 @@ export type FindBillingCustomerByIdRecordInput = {
 export type FindBillingCheckoutSessionByIdRecordInput = {
   readonly checkoutSessionId: string
   readonly organizationId: string
+}
+
+export type FindPendingCheckoutSessionByOrganizationRecordInput = {
+  readonly organizationId: string
+  readonly provider: BillingProvider
 }
 
 export type FindBillingSubscriptionByOrganizationRecordInput = {
@@ -75,6 +86,13 @@ export type MarkCheckoutSessionCompletedRecordInput = {
   readonly providerCheckoutSessionId?: string | null
 }
 
+export type AttachCheckoutSessionProviderRecordInput = {
+  readonly checkoutSessionId: string
+  readonly expiresAt?: Date | null
+  readonly organizationId: string
+  readonly providerCheckoutSessionId: string
+}
+
 export type UpsertSubscriptionSnapshotRecordInput = {
   readonly billingCustomerId?: string | null
   readonly cancelAtPeriodEnd?: boolean
@@ -102,11 +120,17 @@ export type PaymentsRepository = {
   readonly findBillingCustomerByOrganizationEffect: (
     input: FindBillingCustomerByOrganizationRecordInput
   ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
+  readonly findBillingCustomerByProviderEffect: (
+    input: FindBillingCustomerByProviderRecordInput
+  ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
   readonly findBillingCustomerByIdEffect: (
     input: FindBillingCustomerByIdRecordInput
   ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
   readonly findCheckoutSessionByIdEffect: (
     input: FindBillingCheckoutSessionByIdRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly findPendingCheckoutSessionByOrganizationEffect: (
+    input: FindPendingCheckoutSessionByOrganizationRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
   readonly findBillingSubscriptionByOrganizationEffect: (
     input: FindBillingSubscriptionByOrganizationRecordInput
@@ -116,6 +140,9 @@ export type PaymentsRepository = {
   ) => Effect.Effect<BillingSubscriptionRecord | null, PaymentsRepositoryError>
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly attachCheckoutSessionProviderEffect: (
+    input: AttachCheckoutSessionProviderRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
   readonly upsertSubscriptionSnapshotEffect: (
     input: UpsertSubscriptionSnapshotRecordInput

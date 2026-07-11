@@ -214,9 +214,11 @@
           "PAYMENTS_INVALID_STATE",
           "PAYMENTS_LINK_MISMATCH",
           "PAYMENTS_ORGANIZATION_FORBIDDEN",
+          "PAYMENTS_PROVIDER_FAILED",
           "PAYMENTS_REPOSITORY_FAILED",
           "PAYMENTS_RESOURCE_NOT_FOUND",
           "PAYMENTS_VALIDATION_FAILED",
+          "PAYMENTS_WEBHOOK_INVALID",
           "WORKSPACE_ACCESS_DENIED",
           "WORKSPACE_ACCESS_INVALID",
           "WORKSPACE_ACCESS_READER_FAILED",
@@ -5087,6 +5089,12 @@
             "format": "uri",
             "example": "https://app.example.com/billing/cancel"
           },
+          "checkoutUrl": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "example": "https://checkout.stripe.com/c/pay/cs_test_123"
+          },
           "completedAt": {
             "type": "string",
             "nullable": true,
@@ -5151,6 +5159,7 @@
         "required": [
           "billingCustomerId",
           "cancelUrl",
+          "checkoutUrl",
           "completedAt",
           "createdAt",
           "expiresAt",
@@ -5168,27 +5177,22 @@
       "CreateBillingCheckoutSessionRequest": {
         "type": "object",
         "properties": {
-          "billingCustomerId": {
-            "type": "string",
-            "minLength": 1,
-            "example": "billing_customer_123"
-          },
           "cancelUrl": {
             "type": "string",
             "format": "uri",
             "example": "https://app.example.com/billing/cancel"
           },
-          "idempotencyKey": {
+          "customerEmail": {
+            "type": "string",
+            "nullable": true,
+            "format": "email",
+            "example": "billing@example.com"
+          },
+          "customerName": {
             "type": "string",
             "nullable": true,
             "minLength": 1,
-            "example": "checkout:org_123:price_123"
-          },
-          "mode": {
-            "type": "string",
-            "enum": ["payment", "subscription", "setup"],
-            "default": "subscription",
-            "example": "subscription"
+            "example": "Example Inc."
           },
           "organizationId": {
             "type": "string",
@@ -5201,11 +5205,26 @@
             "example": "https://app.example.com/billing/success"
           }
         },
-        "required": ["billingCustomerId", "cancelUrl", "organizationId", "successUrl"]
+        "required": ["cancelUrl", "organizationId", "successUrl"]
       },
       "BillingStatus": {
         "type": "object",
         "properties": {
+          "access": {
+            "type": "object",
+            "properties": {
+              "active": {
+                "type": "boolean",
+                "example": true
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["active_subscription", "inactive_subscription", "no_subscription"],
+                "example": "active_subscription"
+              }
+            },
+            "required": ["active", "reason"]
+          },
           "customer": {
             "$ref": "#/components/schemas/BillingCustomer"
           },
@@ -5213,7 +5232,7 @@
             "$ref": "#/components/schemas/BillingSubscription"
           }
         },
-        "required": ["customer", "subscription"]
+        "required": ["access", "customer", "subscription"]
       },
       "BillingCustomer": {
         "type": "object",
@@ -5381,6 +5400,29 @@
           "trialStart",
           "updatedAt"
         ]
+      },
+      "StripeWebhookSync": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "example": "evt_123"
+          },
+          "eventType": {
+            "type": "string",
+            "example": "checkout.session.completed"
+          },
+          "handled": {
+            "type": "boolean",
+            "example": true
+          },
+          "received": {
+            "type": "boolean",
+            "enum": [true],
+            "example": true
+          }
+        },
+        "required": ["eventId", "eventType", "handled", "received"]
       }
     },
     "parameters": {}
@@ -11491,7 +11533,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "summary": "Create a billing checkout-session record.",
+        "summary": "Create a Stripe-hosted subscription checkout session.",
         "tags": ["Payments"],
         "requestBody": {
           "required": true,
@@ -11505,7 +11547,7 @@
         },
         "responses": {
           "201": {
-            "description": "The created billing checkout-session record.",
+            "description": "The created Stripe-hosted billing checkout-session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11632,6 +11674,73 @@
           },
           "403": {
             "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The payments operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/stripe": {
+      "post": {
+        "operationId": "syncStripeWebhook",
+        "summary": "Sync a verified Stripe webhook event.",
+        "tags": ["Payments"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "t=1791234567,v1=signature"
+            },
+            "required": true,
+            "name": "stripe-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+                "example": {
+                  "id": "evt_123",
+                  "type": "checkout.session.completed"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Stripe webhook sync result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripeWebhookSync"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid.",
             "content": {
               "application/json": {
                 "schema": {

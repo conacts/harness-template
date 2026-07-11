@@ -1,17 +1,23 @@
 export {
   createPaymentsEnv,
   env as paymentsEnv,
+  getStripeFixedMonthlyPriceId,
   getStripeMcpKey,
   getStripePublishableKey,
   getStripeSecretKey,
+  getStripeWebhookSecret,
   stripeMcpKeySchema,
+  stripePriceIdSchema,
   stripePublishableKeySchema,
   stripeSecretKeySchema,
+  stripeWebhookSecretSchema,
   type PaymentsRuntimeEnv,
   type PaymentsEnv,
   type StripeMcpKey,
+  type StripePriceId,
   type StripePublishableKey,
   type StripeSecretKey,
+  type StripeWebhookSecret,
 } from "./env.js"
 export {
   paymentsAuditActions,
@@ -24,8 +30,10 @@ export {
   PaymentsInputError,
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
+  PaymentsProviderError,
   PaymentsRepositoryError,
   PaymentsStateError,
+  PaymentsWebhookVerificationError,
   type PaymentsServiceError,
 } from "./errors.js"
 export {
@@ -36,6 +44,7 @@ export {
 export {
   createDefaultPaymentsRepositoryEffect,
   createDrizzlePaymentsRepository,
+  type AttachCheckoutSessionProviderRecordInput,
   type BillingCheckoutSessionRecord,
   type BillingCustomerRecord,
   type BillingSubscriptionRecord,
@@ -52,16 +61,21 @@ export {
 } from "./repository.js"
 export {
   createPaymentsService,
+  type BillingAccessStatus,
+  type BillingStatus,
   type CreateBillingCustomerRecordInput,
   type CreateCheckoutSessionRecordInput,
+  type CreateHostedCheckoutSessionInput,
   type CreatePaymentsServiceOptions,
   type FindBillingCustomerByOrganizationInput,
-  type BillingStatus,
   type GetBillingStatusInput,
+  type HostedCheckoutSessionResult,
   type MarkCheckoutSessionCompletedInput,
   type PaymentsAccessAuthorizationInput,
   type PaymentsHealth,
   type PaymentsService,
   type PaymentsServiceEffect,
+  type StripeWebhookSyncResult,
+  type SyncStripeWebhookEventInput,
   type UpsertSubscriptionSnapshotInput,
 } from "./service.js"

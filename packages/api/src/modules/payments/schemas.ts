@@ -54,6 +54,9 @@ export const billingCheckoutSessionResponseSchema = z
     cancelUrl: z.url().openapi({
       example: "https://app.example.com/billing/cancel",
     }),
+    checkoutUrl: z.url().nullable().openapi({
+      example: "https://checkout.stripe.com/c/pay/cs_test_123",
+    }),
     completedAt: z.iso.datetime().nullable().openapi({
       example: null,
     }),
@@ -145,17 +148,14 @@ const billingSubscriptionResponseSchema = z
 
 export const createBillingCheckoutSessionRequestSchema = z
   .object({
-    billingCustomerId: nonBlankStringSchema.openapi({
-      example: "billing_customer_123",
-    }),
     cancelUrl: z.url().openapi({
       example: "https://app.example.com/billing/cancel",
     }),
-    idempotencyKey: nonBlankStringSchema.nullable().optional().openapi({
-      example: "checkout:org_123:price_123",
+    customerEmail: z.email().nullable().optional().openapi({
+      example: "billing@example.com",
     }),
-    mode: z.enum(billingCheckoutSessionModeValues).default("subscription").openapi({
-      example: "subscription",
+    customerName: nonBlankStringSchema.nullable().optional().openapi({
+      example: "Example Inc.",
     }),
     organizationId: nonBlankStringSchema.openapi({
       example: "org_123",
@@ -178,10 +178,52 @@ export const billingStatusQuerySchema = z.object({
 
 export const billingStatusResponseSchema = z
   .object({
+    access: z.object({
+      active: z.boolean().openapi({
+        example: true,
+      }),
+      reason: z.enum(["active_subscription", "inactive_subscription", "no_subscription"]).openapi({
+        example: "active_subscription",
+      }),
+    }),
     customer: billingCustomerResponseSchema.nullable(),
     subscription: billingSubscriptionResponseSchema.nullable(),
   })
   .openapi("BillingStatus")
+
+export const stripeWebhookSyncResponseSchema = z
+  .object({
+    eventId: z.string().openapi({
+      example: "evt_123",
+    }),
+    eventType: z.string().openapi({
+      example: "checkout.session.completed",
+    }),
+    handled: z.boolean().openapi({
+      example: true,
+    }),
+    received: z.literal(true).openapi({
+      example: true,
+    }),
+  })
+  .openapi("StripeWebhookSync")
+
+export const stripeWebhookHeadersSchema = z.object({
+  "stripe-signature": nonBlankStringSchema.openapi({
+    example: "t=1791234567,v1=signature",
+  }),
+})
+
+export const stripeWebhookPayloadOpenApiSchema = {
+  additionalProperties: true,
+  description:
+    "Stripe Event JSON object. The webhook route verifies the exact raw request body from the HTTP request.",
+  example: {
+    id: "evt_123",
+    type: "checkout.session.completed",
+  },
+  type: "object",
+} as const
 
 export type BillingCheckoutSessionResponse = z.infer<typeof billingCheckoutSessionResponseSchema>
 export type BillingCustomerResponse = z.infer<typeof billingCustomerResponseSchema>
@@ -191,3 +233,4 @@ export type BillingSubscriptionResponse = z.infer<typeof billingSubscriptionResp
 export type CreateBillingCheckoutSessionRequest = z.infer<
   typeof createBillingCheckoutSessionRequestSchema
 >
+export type StripeWebhookSyncResponse = z.infer<typeof stripeWebhookSyncResponseSchema>

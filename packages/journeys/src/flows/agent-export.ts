@@ -107,6 +107,17 @@ export const createAgentMarkdownExportToolFlow: CreateAgentMarkdownExportToolFlo
           type: "agent",
         },
         agentRunId: startedRun.id,
+        authorization: {
+          actor: {
+            agentProfileId: profile.id,
+            agentRunId: startedRun.id,
+            organizationId: scenario.organizationId,
+            type: "agent",
+            workspaceId: scenario.workspaceId,
+          },
+          allowedActionIds: ["exports.create"],
+          permissionGrants: [{ permissions: ["create"], resource: "export_artifact" }],
+        },
         chatId: null,
         correlationId: `journey-${startedRun.id}`,
         idempotencyKey: null,

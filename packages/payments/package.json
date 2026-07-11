@@ -8,6 +8,7 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
+    "stripe:setup": "node scripts/setup-fixed-subscription.mjs",
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
@@ -72,7 +73,7 @@
     "@t3-oss/env-core": "^0.13.11",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",
-    "stripe": "^22.1.1",
+    "stripe": "^22.3.0",
     "zod": "^4.4.3"
   }
 }

@@ -125,34 +125,74 @@ export function recordBillingSubscriptionUpdatedAuditEffect(
     readonly subscription: BillingSubscriptionRecord
   }
 ) {
+  return Effect.gen(function* () {
+    const existing = yield* findBillingSubscriptionUpdatedAuditByIdempotencyKeyEffect(
+      auditService,
+      input
+    )
+
+    if (existing) {
+      return existing
+    }
+
+    return yield* auditService
+      .recordAuditEventEffect({
+        action: paymentsAuditActions.subscriptionUpdated,
+        actor: resolvePaymentsAuditActor(input),
+        context: input.context,
+        metadata: {
+          billingCustomerId: input.subscription.billingCustomerId,
+          cancelAtPeriodEnd: input.subscription.cancelAtPeriodEnd,
+          provider: input.subscription.provider,
+          providerPriceId: input.subscription.providerPriceId,
+          providerSubscriptionId: input.subscription.providerSubscriptionId,
+          status: input.subscription.status,
+        },
+        occurredAt: input.subscription.updatedAt,
+        organizationId: input.subscription.organizationId,
+        outcome: "success",
+        resource: {
+          id: input.subscription.id,
+          type: "billing_subscription",
+        },
+        target: input.subscription.billingCustomerId
+          ? {
+              id: input.subscription.billingCustomerId,
+              type: "billing_customer",
+            }
+          : undefined,
+      })
+      .pipe(Effect.mapError((cause) => new PaymentsAuditRecordError({ cause })))
+  })
+}
+
+export function findBillingSubscriptionUpdatedAuditByIdempotencyKeyEffect(
+  auditService: AuditService,
+  input: PaymentsAuditContext & {
+    readonly subscription: BillingSubscriptionRecord
+  }
+) {
+  const idempotencyKey = input.context?.idempotencyKey
+
+  if (idempotencyKey === null || idempotencyKey === undefined) {
+    return Effect.succeed(null)
+  }
+
   return auditService
-    .recordAuditEventEffect({
+    .listAuditEventsEffect({
       action: paymentsAuditActions.subscriptionUpdated,
-      actor: resolvePaymentsAuditActor(input),
-      context: input.context,
-      metadata: {
-        billingCustomerId: input.subscription.billingCustomerId,
-        cancelAtPeriodEnd: input.subscription.cancelAtPeriodEnd,
-        provider: input.subscription.provider,
-        providerPriceId: input.subscription.providerPriceId,
-        providerSubscriptionId: input.subscription.providerSubscriptionId,
-        status: input.subscription.status,
-      },
-      occurredAt: input.subscription.updatedAt,
+      idempotencyKey,
+      limit: 1,
       organizationId: input.subscription.organizationId,
-      outcome: "success",
       resource: {
         id: input.subscription.id,
         type: "billing_subscription",
       },
-      target: input.subscription.billingCustomerId
-        ? {
-            id: input.subscription.billingCustomerId,
-            type: "billing_customer",
-          }
-        : undefined,
     })
-    .pipe(Effect.mapError((cause) => new PaymentsAuditRecordError({ cause })))
+    .pipe(
+      Effect.map((events) => events[0] ?? null),
+      Effect.mapError((cause) => new PaymentsAuditRecordError({ cause }))
+    )
 }
 
 function mergeAuditContext(

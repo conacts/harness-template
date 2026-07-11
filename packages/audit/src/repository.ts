@@ -33,6 +33,7 @@ export type CreateAuditEventRecordInput = {
 
 export type ListAuditEventRecordsInput = {
   readonly action?: string
+  readonly idempotencyKey?: string | null
   readonly limit: number
   readonly organizationId: string
   readonly resource?: AuditResource
@@ -115,6 +116,10 @@ function createAuditEventConditions(input: ListAuditEventRecordsInput) {
 
   if (input.action) {
     conditions.push(eq(auditEvent.action, input.action))
+  }
+
+  if (input.idempotencyKey) {
+    conditions.push(eq(auditEvent.idempotencyKey, input.idempotencyKey))
   }
 
   return conditions

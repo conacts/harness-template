@@ -47,8 +47,9 @@ Use T3 Env for typed environment variable contracts.
   created.
 - `packages/deployment/src/vercel.ts` owns Vercel system-env URL resolution and
   is the only package that should coerce Vercel hostnames into HTTPS origins.
-- `packages/payments/src/env.ts` validates optional Stripe configuration before
-  payment workflows use it.
+- `packages/payments/src/env.ts` validates optional Stripe API keys, the fixed
+  monthly Price id, and the Stripe webhook signing secret before payment
+  workflows use them.
 - `packages/queues/src/env.ts` validates optional Vercel Queues configuration
   before queue publishing, polling, or callback workflows use it.
 - `apps/api/src/env.ts` validates the Hono API runtime env.
@@ -92,6 +93,11 @@ Use T3 Env for typed environment variable contracts.
   makes model calls, currently `apps/api`. `AI_GATEWAY_DEFAULT_MODEL` and
   `AI_GATEWAY_MODEL_PROFILES` are non-secret policy values. `AI_GATEWAY_API_KEY`
   and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
+- Stripe server-side values belong to the deployable API app project. Use
+  `pnpm payments:setup:stripe` to create or reuse the fixed monthly Price, then
+  store `STRIPE_FIXED_MONTHLY_PRICE_ID` with the API env. Use `stripe listen`
+  forwarding to get the endpoint-specific `STRIPE_WEBHOOK_SECRET` for local
+  webhook verification.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
 - If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in

@@ -979,7 +979,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Create a billing checkout-session record. */
+    /** Create a Stripe-hosted subscription checkout session. */
     post: operations["createBillingCheckoutSession"]
     delete?: never
     options?: never
@@ -998,6 +998,23 @@ export interface paths {
     get: operations["getBillingStatus"]
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/webhooks/stripe": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Sync a verified Stripe webhook event. */
+    post: operations["syncStripeWebhook"]
     delete?: never
     options?: never
     head?: never
@@ -1164,9 +1181,11 @@ export interface components {
       | "PAYMENTS_INVALID_STATE"
       | "PAYMENTS_LINK_MISMATCH"
       | "PAYMENTS_ORGANIZATION_FORBIDDEN"
+      | "PAYMENTS_PROVIDER_FAILED"
       | "PAYMENTS_REPOSITORY_FAILED"
       | "PAYMENTS_RESOURCE_NOT_FOUND"
       | "PAYMENTS_VALIDATION_FAILED"
+      | "PAYMENTS_WEBHOOK_INVALID"
       | "WORKSPACE_ACCESS_DENIED"
       | "WORKSPACE_ACCESS_INVALID"
       | "WORKSPACE_ACCESS_READER_FAILED"
@@ -3589,6 +3608,11 @@ export interface components {
        */
       cancelUrl: string
       /**
+       * Format: uri
+       * @example https://checkout.stripe.com/c/pay/cs_test_123
+       */
+      checkoutUrl: string | null
+      /**
        * Format: date-time
        * @example null
        */
@@ -3638,21 +3662,18 @@ export interface components {
       updatedAt: string
     }
     CreateBillingCheckoutSessionRequest: {
-      /** @example billing_customer_123 */
-      billingCustomerId: string
       /**
        * Format: uri
        * @example https://app.example.com/billing/cancel
        */
       cancelUrl: string
-      /** @example checkout:org_123:price_123 */
-      idempotencyKey?: string | null
       /**
-       * @default subscription
-       * @example subscription
-       * @enum {string}
+       * Format: email
+       * @example billing@example.com
        */
-      mode: "payment" | "subscription" | "setup"
+      customerEmail?: string | null
+      /** @example Example Inc. */
+      customerName?: string | null
       /** @example org_123 */
       organizationId: string
       /**
@@ -3662,6 +3683,15 @@ export interface components {
       successUrl: string
     }
     BillingStatus: {
+      access: {
+        /** @example true */
+        active: boolean
+        /**
+         * @example active_subscription
+         * @enum {string}
+         */
+        reason: "active_subscription" | "inactive_subscription" | "no_subscription"
+      }
       customer: components["schemas"]["BillingCustomer"]
       subscription: components["schemas"]["BillingSubscription"]
     }
@@ -3764,6 +3794,19 @@ export interface components {
        */
       updatedAt: string
     } | null
+    StripeWebhookSync: {
+      /** @example evt_123 */
+      eventId: string
+      /** @example checkout.session.completed */
+      eventType: string
+      /** @example true */
+      handled: boolean
+      /**
+       * @example true
+       * @enum {boolean}
+       */
+      received: true
+    }
   }
   responses: never
   parameters: never
@@ -8289,7 +8332,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The created billing checkout-session record. */
+      /** @description The created Stripe-hosted billing checkout-session. */
       201: {
         headers: {
           [name: string]: unknown
@@ -8394,6 +8437,52 @@ export interface operations {
       }
       /** @description The API key cannot access the requested organization. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The payments operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  syncStripeWebhook: {
+    parameters: {
+      query?: never
+      header: {
+        "stripe-signature": string
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": {
+          [key: string]: unknown
+        }
+      }
+    }
+    responses: {
+      /** @description The Stripe webhook sync result. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["StripeWebhookSync"]
+        }
+      }
+      /** @description The request body is invalid. */
+      400: {
         headers: {
           [name: string]: unknown
         }

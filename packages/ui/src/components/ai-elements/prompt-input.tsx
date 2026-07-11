@@ -483,7 +483,6 @@ export const PromptInput = ({
 }: PromptInputProps) => {
   // Try to use a provider controller if present
   const controller = useOptionalPromptInputController()
-  const usingProvider = Boolean(controller)
 
   // Refs
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -491,7 +490,7 @@ export const PromptInput = ({
 
   // ----- Local attachments (only used when no provider)
   const [items, setItems] = useState<(FileUIPart & { id: string })[]>([])
-  const files = usingProvider ? controller.attachments.files : items
+  const files = controller ? controller.attachments.files : items
 
   // ----- Local referenced sources (always local to PromptInput)
   const [referencedSources, setReferencedSources] = useState<
@@ -633,8 +632,8 @@ export const PromptInput = ({
 
   const clearAttachments = useCallback(
     () =>
-      usingProvider
-        ? controller?.attachments.clear()
+      controller
+        ? controller.attachments.clear()
         : setItems((prev) => {
             for (const file of prev) {
               if (file.url) {
@@ -643,14 +642,14 @@ export const PromptInput = ({
             }
             return []
           }),
-    [usingProvider, controller]
+    [controller]
   )
 
   const clearReferencedSources = useCallback(() => setReferencedSources([]), [])
 
-  const add = usingProvider ? addWithProviderValidation : addLocal
-  const remove = usingProvider ? controller.attachments.remove : removeLocal
-  const openFileDialog = usingProvider ? controller.attachments.openFileDialog : openFileDialogLocal
+  const add = controller ? addWithProviderValidation : addLocal
+  const remove = controller ? controller.attachments.remove : removeLocal
+  const openFileDialog = controller ? controller.attachments.openFileDialog : openFileDialogLocal
 
   const clear = useCallback(() => {
     clearAttachments()
@@ -659,11 +658,11 @@ export const PromptInput = ({
 
   // Let provider know about our hidden file input so external menus can call openFileDialog()
   useEffect(() => {
-    if (!usingProvider) {
+    if (!controller) {
       return
     }
     controller.__registerFileInput(inputRef, () => inputRef.current?.click())
-  }, [usingProvider, controller])
+  }, [controller])
 
   // Note: File input cannot be programmatically set for security reasons
   // The syncHiddenInput prop is no longer functional
@@ -733,7 +732,7 @@ export const PromptInput = ({
 
   useEffect(
     () => () => {
-      if (!usingProvider) {
+      if (!controller) {
         for (const f of filesRef.current) {
           if (f.url) {
             URL.revokeObjectURL(f.url)
@@ -741,7 +740,7 @@ export const PromptInput = ({
         }
       }
     },
-    [usingProvider]
+    [controller]
   )
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
@@ -787,7 +786,7 @@ export const PromptInput = ({
       event.preventDefault()
 
       const form = event.currentTarget
-      const text = usingProvider
+      const text = controller
         ? controller.textInput.value
         : (() => {
             const formData = new FormData(form)
@@ -796,7 +795,7 @@ export const PromptInput = ({
 
       // Reset form immediately after capturing text to avoid race condition
       // where user input during async blob conversion would be lost
-      if (!usingProvider) {
+      if (!controller) {
         form.reset()
       }
 
@@ -823,7 +822,7 @@ export const PromptInput = ({
           try {
             await result
             clear()
-            if (usingProvider) {
+            if (controller) {
               controller.textInput.clear()
             }
           } catch {
@@ -832,7 +831,7 @@ export const PromptInput = ({
         } else {
           // Sync function completed without throwing, clear inputs
           clear()
-          if (usingProvider) {
+          if (controller) {
             controller.textInput.clear()
           }
         }
@@ -840,7 +839,7 @@ export const PromptInput = ({
         // Don't clear on error - user may want to retry
       }
     },
-    [usingProvider, controller, files, onSubmit, clear]
+    [controller, files, onSubmit, clear]
   )
 
   // Render with or without local provider

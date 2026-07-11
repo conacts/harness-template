@@ -10,6 +10,7 @@ const stripeImportBoundaryTestFile = join(
   paymentsSrcDir,
   "providers/stripe/import-boundary.unit.test.ts"
 )
+const rootIndexFile = join(paymentsSrcDir, "index.ts")
 
 describe("Stripe provider import boundary", () => {
   it("keeps direct Stripe SDK imports inside the Stripe provider client", async () => {
@@ -29,6 +30,12 @@ describe("Stripe provider import boundary", () => {
     }
 
     expect(directStripeImportFiles).toEqual([])
+  })
+
+  it("keeps live Stripe provider exports out of the root package barrel", async () => {
+    const rootIndexSource = await readFile(rootIndexFile, "utf8")
+
+    expect(rootIndexSource).not.toContain("./providers/stripe")
   })
 })
 

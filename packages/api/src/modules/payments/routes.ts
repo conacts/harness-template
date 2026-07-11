@@ -16,6 +16,9 @@ import {
   billingStatusQuerySchema,
   billingStatusResponseSchema,
   createBillingCheckoutSessionRequestSchema,
+  stripeWebhookHeadersSchema,
+  stripeWebhookPayloadOpenApiSchema,
+  stripeWebhookSyncResponseSchema,
 } from "./schemas.js"
 import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
 
@@ -74,7 +77,7 @@ const createCheckoutSessionRoute = createRoute({
   },
   responses: {
     201: jsonResponse(
-      "The created billing checkout-session record.",
+      "The created Stripe-hosted billing checkout-session.",
       billingCheckoutSessionResponseSchema
     ),
     400: invalidBodyResponse,
@@ -85,7 +88,7 @@ const createCheckoutSessionRoute = createRoute({
     500: paymentsUnexpectedFailureResponse,
   },
   security: apiKeySecurity,
-  summary: "Create a billing checkout-session record.",
+  summary: "Create a Stripe-hosted subscription checkout session.",
   tags: ["Payments"],
 })
 
@@ -105,6 +108,32 @@ const getBillingStatusRoute = createRoute({
   },
   security: apiKeySecurity,
   summary: "Get organization billing status.",
+  tags: ["Payments"],
+})
+
+const syncStripeWebhookRoute = createRoute({
+  method: "post",
+  operationId: "syncStripeWebhook",
+  path: "/stripe",
+  request: {
+    body: {
+      content: {
+        [jsonContentType]: {
+          // Keep requestBody docs without registering a Zod JSON validator before
+          // Stripe signature verification captures the raw request body.
+          schema: stripeWebhookPayloadOpenApiSchema as never,
+        },
+      },
+      required: true,
+    },
+    headers: stripeWebhookHeadersSchema,
+  },
+  responses: {
+    200: jsonResponse("The Stripe webhook sync result.", stripeWebhookSyncResponseSchema),
+    400: invalidBodyResponse,
+    500: paymentsUnexpectedFailureResponse,
+  },
+  summary: "Sync a verified Stripe webhook event.",
   tags: ["Payments"],
 })
 
@@ -149,6 +178,27 @@ export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
       )
     }
   )
+
+  return app
+}
+
+export function createPaymentWebhookRoutes(
+  options: Pick<CreatePaymentRoutesOptions, "service"> = {}
+) {
+  const app = new OpenAPIHono()
+  const service = options.service ?? createPaymentsApiService()
+
+  app.openapi(syncStripeWebhookRoute, async (c) => {
+    return c.json(
+      await runPaymentsRouteEffect(
+        service.syncStripeWebhookEffect({
+          payload: await c.req.text(),
+          signature: c.req.header("stripe-signature") ?? "",
+        })
+      ),
+      200
+    )
+  })
 
   return app
 }

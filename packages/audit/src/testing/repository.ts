@@ -88,6 +88,10 @@ function matchesAuditEventListInput(
     return false
   }
 
+  if (input.idempotencyKey && record.idempotencyKey !== input.idempotencyKey) {
+    return false
+  }
+
   if (input.resource) {
     return record.resourceType === input.resource.type && record.resourceId === input.resource.id
   }

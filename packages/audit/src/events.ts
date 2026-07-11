@@ -40,6 +40,7 @@ export type RecordAuditEventInput = {
 
 export type ListAuditEventsInput = {
   readonly action?: string
+  readonly idempotencyKey?: string | null
   readonly limit?: number
   readonly organizationId: string
   readonly resource?: AuditResource

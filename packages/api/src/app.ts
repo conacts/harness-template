@@ -25,7 +25,11 @@ import { createDocumentRoutes, type DocumentsApiService } from "./modules/docume
 import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidence/index.js"
 import { createExportRoutes, type ExportsApiService } from "./modules/exports/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
-import { createPaymentRoutes, type PaymentsApiService } from "./modules/payments/index.js"
+import {
+  createPaymentRoutes,
+  createPaymentWebhookRoutes,
+  type PaymentsApiService,
+} from "./modules/payments/index.js"
 import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
@@ -169,6 +173,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     createPaymentRoutes({
       service: options.paymentsService,
       verifyApiKey,
+    })
+  )
+  app.route(
+    "/webhooks",
+    createPaymentWebhookRoutes({
+      service: options.paymentsService,
     })
   )
   // Generator insertion point: API module routes.

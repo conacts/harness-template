@@ -6,19 +6,23 @@ import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 
 import { PaymentsRepositoryError } from "../errors.js"
 import {
+  createAttachedCheckoutSessionProviderValues,
   createCompletedCheckoutSessionValues,
   createSubscriptionSnapshotValues,
   createSubscriptionSnapshotUpdateValues,
   requireSingleRecord,
 } from "./helpers.js"
 import type {
+  AttachCheckoutSessionProviderRecordInput,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   FindBillingCheckoutSessionByIdRecordInput,
   FindBillingCustomerByIdRecordInput,
   FindBillingCustomerByOrganizationRecordInput,
+  FindBillingCustomerByProviderRecordInput,
   FindBillingSubscriptionByOrganizationRecordInput,
   FindBillingSubscriptionByProviderRecordInput,
+  FindPendingCheckoutSessionByOrganizationRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
   PaymentsRepository,
   UpsertSubscriptionSnapshotRecordInput,
@@ -92,6 +96,32 @@ export function createDrizzlePaymentsRepository(
     }
   )
 
+  const findBillingCustomerByProviderEffect = Effect.fn(
+    "payments.repository.findCustomerByProvider"
+  )(function* (input: FindBillingCustomerByProviderRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(billingCustomer)
+          .where(
+            and(
+              eq(billingCustomer.provider, input.provider),
+              eq(billingCustomer.providerCustomerId, input.providerCustomerId),
+              eq(billingCustomer.status, input.status ?? "active")
+            )
+          )
+          .limit(1),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "findBillingCustomerByProvider",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   const findCheckoutSessionByIdEffect = Effect.fn("payments.repository.findCheckoutSessionById")(
     function* (input: FindBillingCheckoutSessionByIdRecordInput) {
       const rows = yield* Effect.tryPromise({
@@ -116,6 +146,33 @@ export function createDrizzlePaymentsRepository(
       return rows[0] ?? null
     }
   )
+
+  const findPendingCheckoutSessionByOrganizationEffect = Effect.fn(
+    "payments.repository.findPendingCheckoutSessionByOrganization"
+  )(function* (input: FindPendingCheckoutSessionByOrganizationRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(billingCheckoutSession)
+          .where(
+            and(
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.provider, input.provider),
+              eq(billingCheckoutSession.status, "pending")
+            )
+          )
+          .orderBy(desc(billingCheckoutSession.createdAt))
+          .limit(1),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "findPendingCheckoutSessionByOrganization",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
 
   const findBillingSubscriptionByOrganizationEffect = Effect.fn(
     "payments.repository.findSubscriptionByOrganization"
@@ -212,6 +269,32 @@ export function createDrizzlePaymentsRepository(
     return rows[0] ?? null
   })
 
+  const attachCheckoutSessionProviderEffect = Effect.fn(
+    "payments.repository.attachCheckoutSessionProvider"
+  )(function* (input: AttachCheckoutSessionProviderRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(billingCheckoutSession)
+          .set(createAttachedCheckoutSessionProviderValues(input))
+          .where(
+            and(
+              eq(billingCheckoutSession.id, input.checkoutSessionId),
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.status, "pending")
+            )
+          )
+          .returning(),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "attachCheckoutSessionProvider",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   const upsertSubscriptionSnapshotEffect = Effect.fn("payments.repository.upsertSubscription")(
     function* (input: UpsertSubscriptionSnapshotRecordInput) {
       const values = createSubscriptionSnapshotValues(input)
@@ -242,13 +325,16 @@ export function createDrizzlePaymentsRepository(
   )
 
   return {
+    attachCheckoutSessionProviderEffect,
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
     findBillingCustomerByIdEffect,
     findBillingCustomerByOrganizationEffect,
+    findBillingCustomerByProviderEffect,
     findBillingSubscriptionByProviderEffect,
     findBillingSubscriptionByOrganizationEffect,
     findCheckoutSessionByIdEffect,
+    findPendingCheckoutSessionByOrganizationEffect,
     markCheckoutSessionCompletedEffect,
     upsertSubscriptionSnapshotEffect,
   }

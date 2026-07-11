@@ -36,4 +36,44 @@ describe("memory audit event repository", () => {
       )
     })
   )
+
+  it.effect("filters by idempotency key", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository({
+        now: () => auditTestDate,
+      })
+
+      yield* repository.createAuditEventEffect({
+        action: "workspace.created",
+        actorType: "api_key",
+        id: "audit_event_1",
+        idempotencyKey: "event_1",
+        organizationId: "org_1",
+        outcome: "success",
+        resourceId: "workspace_1",
+        resourceType: "workspace",
+      })
+      yield* repository.createAuditEventEffect({
+        action: "workspace.created",
+        actorType: "api_key",
+        id: "audit_event_2",
+        idempotencyKey: "event_2",
+        organizationId: "org_1",
+        outcome: "success",
+        resourceId: "workspace_1",
+        resourceType: "workspace",
+      })
+
+      const records = yield* repository.listAuditEventsEffect({
+        idempotencyKey: "event_1",
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["audit_event_1"]
+      )
+    })
+  )
 })
