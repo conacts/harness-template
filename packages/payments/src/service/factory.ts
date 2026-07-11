@@ -218,6 +218,24 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       )
     }
 
+    const pendingCheckoutSession = yield* repository.findPendingCheckoutSessionByOrganizationEffect(
+      {
+        organizationId,
+        provider: "stripe",
+      }
+    )
+
+    if (pendingCheckoutSession) {
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "create hosted checkout session",
+          resourceId: pendingCheckoutSession.id,
+          resourceType: "checkout_session",
+          status: pendingCheckoutSession.status,
+        })
+      )
+    }
+
     const customer = yield* findOrCreateStripeBillingCustomerEffect({
       actor: input.actor,
       context: input.context,

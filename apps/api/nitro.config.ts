@@ -27,6 +27,12 @@ assertVercelCronDefinitions(vercelConfig.crons, cronDefinitions)
 
 export default defineConfig({
   modules: workflowsEnabled ? ["workflow/nitro"] : [],
+  // Stripe 22.3's conditional ESM entrypoint is not fully captured by Nitro's
+  // dependency tracer. Inline Stripe without changing how database and other
+  // server dependencies are externalized.
+  externals: {
+    inline: ["stripe"],
+  },
   routes: {
     "/**": "./src/server.ts",
   },

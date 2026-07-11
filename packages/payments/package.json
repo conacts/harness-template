@@ -73,7 +73,7 @@
     "@t3-oss/env-core": "^0.13.11",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",
-    "stripe": "^22.1.1",
+    "stripe": "^22.3.0",
     "zod": "^4.4.3"
   }
 }

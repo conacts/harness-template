@@ -9,7 +9,7 @@ describe("createStripeBillingProvider", () => {
   it("verifies webhook payloads through Stripe's async verifier", async () => {
     const client = createStripeClient("sk_test_async_verifier")
     const payload = JSON.stringify({
-      api_version: "2026-04-22.dahlia",
+      api_version: "2026-06-24.dahlia",
       created: 1_780_000_000,
       data: {
         object: {

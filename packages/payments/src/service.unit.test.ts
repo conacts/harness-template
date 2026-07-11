@@ -279,6 +279,38 @@ describe("PaymentsService", () => {
     }
   )
 
+  it("blocks a second hosted checkout while one is pending", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_pending",
+      createCustomerId: () => "billing_customer_pending",
+      getRepository: () => repository,
+      stripe,
+    })
+    const input = {
+      authorization: createPaymentsAuthorization("org_123", [
+        { permissions: ["create"], resource: "billing_checkout_session" },
+      ]),
+      cancelUrl: "https://example.com/cancel",
+      organizationId: "org_123",
+      successUrl: "https://example.com/success",
+    } as const
+
+    await Effect.runPromise(service.createHostedCheckoutSessionEffect(input))
+    const exit = await Effect.runPromiseExit(service.createHostedCheckoutSessionEffect(input))
+
+    expect(findFailedError(exit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_pending",
+      resourceType: "checkout_session",
+      status: "pending",
+    })
+    expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
+  })
+
   it("creates the Stripe session before recording hosted checkout state", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
@@ -1275,6 +1307,17 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
             checkoutSession.id === input.checkoutSessionId &&
             checkoutSession.organizationId === input.organizationId
         ) ?? null
+      ),
+    findPendingCheckoutSessionByOrganizationEffect: (input) =>
+      Effect.succeed(
+        checkoutSessions
+          .filter(
+            (checkoutSession) =>
+              checkoutSession.organizationId === input.organizationId &&
+              checkoutSession.provider === input.provider &&
+              checkoutSession.status === "pending"
+          )
+          .at(-1) ?? null
       ),
     markCheckoutSessionCompletedEffect: (input) => {
       const index = checkoutSessions.findIndex(

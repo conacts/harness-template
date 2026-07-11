@@ -226,6 +226,10 @@ describe("chat service transaction integration", () => {
     const citationId = `chatcite_service_tx_${crypto.randomUUID().slice(0, 8)}`
     const citationService = createChatService({
       createCitationId: () => citationId,
+      linkedResources: {
+        validateAttachmentEffect: () => Effect.void,
+        validateCitationEffect: () => Effect.void,
+      },
     })
 
     const error = await Effect.runPromise(

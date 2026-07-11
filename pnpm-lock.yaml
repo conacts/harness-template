@@ -7,6 +7,8 @@ settings:
 overrides:
   srvx: ^0.11.15
 
+packageExtensionsChecksum: sha256-uNh1ZM6PbGsZu0/NLNimRMBJshir+jh95z9ujMIZJtc=
+
 importers:
 
   .:
@@ -1395,8 +1397,8 @@ importers:
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69
       stripe:
-        specifier: ^22.1.1
-        version: 22.1.1(@types/node@25.9.0)
+        specifier: ^22.3.0
+        version: 22.3.1(@types/node@25.9.0)
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -10426,8 +10428,8 @@ packages:
     resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
     engines: {node: '>=14.16'}
 
-  stripe@22.1.1:
-    resolution: {integrity: sha512-cmodIYP27tBkJ8G7DuGgWw0PFuemlFZbuF3Wwr1TrjFjUa3T7NIgCe6TVwX8BO2ynu+xtTuDGfHafNDCPt9lXA==}
+  stripe@22.3.1:
+    resolution: {integrity: sha512-6XSLN0KK0IdfXqDHqMg6CDoO3eO62ye9dhzw0fZp55AUOzHR1YRJOqYHTsuCi4QJ4Ni/usEmXtq69c9ghKDmYw==}
     engines: {node: '>=18'}
     peerDependencies:
       '@types/node': '>=18'
@@ -20096,7 +20098,7 @@ snapshots:
 
   strip-json-comments@5.0.3: {}
 
-  stripe@22.1.1(@types/node@25.9.0):
+  stripe@22.3.1(@types/node@25.9.0):
     optionalDependencies:
       '@types/node': 25.9.0
 

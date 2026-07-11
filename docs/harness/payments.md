@@ -167,6 +167,10 @@ organization already has an `active` or `trialing` subscription snapshot. This
 keeps the fixed monthly template flow from creating duplicate provider
 subscriptions for one organization.
 
+Hosted checkout creation also rejects a new Checkout Session while the
+organization already has a pending Stripe checkout. Clients may retry after
+that checkout reaches a terminal state.
+
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
 errors, but it does not open a database transaction.
@@ -178,8 +182,9 @@ The API surface is intentionally thin:
 - `POST /payments/checkout-sessions` creates or reuses the organization Stripe
   customer, creates a hosted fixed-monthly subscription Checkout Session, and
   returns the durable checkout-session record plus `checkoutUrl`; organizations
-  with an existing `active` or `trialing` subscription receive a conflict before
-  any new Stripe Checkout Session is created;
+  with an existing `active` or `trialing` subscription or pending Stripe
+  checkout receive a conflict before any new Stripe Checkout Session is
+  created;
 - `POST /webhooks/stripe` verifies Stripe's signature over the raw payload and
   syncs checkout completion and subscription snapshots;
 - `GET /payments/status?organizationId=...` returns the active billing customer,

@@ -22,6 +22,7 @@ import type {
   FindBillingCustomerByProviderRecordInput,
   FindBillingSubscriptionByOrganizationRecordInput,
   FindBillingSubscriptionByProviderRecordInput,
+  FindPendingCheckoutSessionByOrganizationRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
   PaymentsRepository,
   UpsertSubscriptionSnapshotRecordInput,
@@ -145,6 +146,33 @@ export function createDrizzlePaymentsRepository(
       return rows[0] ?? null
     }
   )
+
+  const findPendingCheckoutSessionByOrganizationEffect = Effect.fn(
+    "payments.repository.findPendingCheckoutSessionByOrganization"
+  )(function* (input: FindPendingCheckoutSessionByOrganizationRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .select()
+          .from(billingCheckoutSession)
+          .where(
+            and(
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.provider, input.provider),
+              eq(billingCheckoutSession.status, "pending")
+            )
+          )
+          .orderBy(desc(billingCheckoutSession.createdAt))
+          .limit(1),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "findPendingCheckoutSessionByOrganization",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
 
   const findBillingSubscriptionByOrganizationEffect = Effect.fn(
     "payments.repository.findSubscriptionByOrganization"
@@ -306,6 +334,7 @@ export function createDrizzlePaymentsRepository(
     findBillingSubscriptionByProviderEffect,
     findBillingSubscriptionByOrganizationEffect,
     findCheckoutSessionByIdEffect,
+    findPendingCheckoutSessionByOrganizationEffect,
     markCheckoutSessionCompletedEffect,
     upsertSubscriptionSnapshotEffect,
   }

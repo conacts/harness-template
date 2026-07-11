@@ -8,6 +8,7 @@ import {
   cancelChatStreamStep,
   completeChatStreamStep,
   createChatStep,
+  createDocumentStep,
   failChatStreamStep,
   generateAiTextStep,
   getChatStep,
@@ -107,6 +108,12 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
       },
     })
   )
+  const document = yield* runJourneyStepEffect("create chat attachment document", () =>
+    createDocumentStep(scenario.api, {
+      organizationId: scenario.organizationId,
+      title: "Journey evidence packet",
+    })
+  )
   const attachment = yield* runJourneyStepEffect("attach chat resource", () =>
     attachChatResourceStep(scenario.api, {
       chatId: chat.id,
@@ -116,7 +123,7 @@ export const createChatTranscriptFlow: CreateChatTranscriptFlow = Effect.fn(
         metadata: {
           source: "journey-fixture",
         },
-        resourceId: "journey_document_1",
+        resourceId: document.id,
         resourceType: "document",
         workspaceId: scenario.workspaceId,
       },

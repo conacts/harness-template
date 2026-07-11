@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 
 import Stripe from "stripe"
 
-export const stripeApiVersion = "2026-04-22.dahlia"
+export const stripeApiVersion = "2026-06-24.dahlia"
 export const productMetadataKey = "harness_template_fixed_subscription"
 
 export async function main(options = {}) {

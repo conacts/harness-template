@@ -48,6 +48,11 @@ export type FindBillingCheckoutSessionByIdRecordInput = {
   readonly organizationId: string
 }
 
+export type FindPendingCheckoutSessionByOrganizationRecordInput = {
+  readonly organizationId: string
+  readonly provider: BillingProvider
+}
+
 export type FindBillingSubscriptionByOrganizationRecordInput = {
   readonly organizationId: string
   readonly provider: BillingProvider
@@ -123,6 +128,9 @@ export type PaymentsRepository = {
   ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
   readonly findCheckoutSessionByIdEffect: (
     input: FindBillingCheckoutSessionByIdRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly findPendingCheckoutSessionByOrganizationEffect: (
+    input: FindPendingCheckoutSessionByOrganizationRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
   readonly findBillingSubscriptionByOrganizationEffect: (
     input: FindBillingSubscriptionByOrganizationRecordInput

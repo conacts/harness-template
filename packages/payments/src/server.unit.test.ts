@@ -7,6 +7,6 @@ describe("createStripeClient", () => {
     const client = createStripeClient("sk_test_secret")
 
     expect(client).toBeInstanceOf(Stripe)
-    expect(STRIPE_API_VERSION).toBe("2026-04-22.dahlia")
+    expect(STRIPE_API_VERSION).toBe("2026-06-24.dahlia")
   })
 })
