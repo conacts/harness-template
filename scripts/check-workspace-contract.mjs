@@ -206,18 +206,47 @@ function checkRootDevScripts() {
   const pkg = readJson("package.json")
   const scripts = pkg.scripts ?? {}
   const d3kScripts = ["dev", "dev:d3k:servers"]
+  const lifecycleScripts = [...d3kScripts, "dev:services"]
 
-  return d3kScripts.flatMap((scriptName) => {
+  const failures = d3kScripts.flatMap((scriptName) => {
     const script = scripts[scriptName]
 
-    if (typeof script !== "string" || !script.includes("d3k") || !script.includes("--portless")) {
+    if (typeof script !== "string") {
       return []
     }
 
-    return [
-      `root package script "${scriptName}" must not pass "--portless" to d3k; package dev:services scripts own canonical portless routes.`,
-    ]
+    const scriptFailures = []
+
+    if (!script.includes("d3k")) {
+      scriptFailures.push(`root package script "${scriptName}" must launch d3k.`)
+    }
+
+    if (script.includes("--portless")) {
+      scriptFailures.push(
+        `root package script "${scriptName}" must not pass "--portless" to d3k; package dev:services scripts own canonical portless routes.`
+      )
+    }
+
+    if (!script.includes("sh -c 'exec d3k")) {
+      scriptFailures.push(
+        `root package script "${scriptName}" must exec d3k so Ctrl-C reaches the single dev supervisor directly.`
+      )
+    }
+
+    return scriptFailures
   })
+
+  for (const scriptName of lifecycleScripts) {
+    const script = scripts[scriptName]
+
+    if (typeof script === "string" && /(^|[;&| ])trap([ ;]|$)/.test(script)) {
+      failures.push(
+        `root package script "${scriptName}" must not install shell signal traps; d3k and Turbo own child shutdown.`
+      )
+    }
+  }
+
+  return failures
 }
 
 const workspaces = listWorkspacePackageFiles().map(checkWorkspacePackage)

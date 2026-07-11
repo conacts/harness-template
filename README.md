@@ -172,6 +172,8 @@ The target local lifecycle is:
    `https://web.<workspace>.localhost`. Package service scripts own these
    portless registrations so project-level aliases such as
    `https://harness-template-<hash>.localhost` do not appear in the route list.
+   The root command execs d3k without an intermediate signal trap, so one
+   Ctrl-C reaches d3k, Turbo, and the service process group directly.
    Open `https://localhost/` manually when you want portless' built-in picker
    for all active local apps, including apps from other running worktrees.
 5. `pnpm dev:services`: start the same portless service set without the d3k

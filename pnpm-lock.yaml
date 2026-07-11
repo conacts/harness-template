@@ -7,7 +7,7 @@ settings:
 overrides:
   srvx: ^0.11.15
 
-packageExtensionsChecksum: sha256-uNh1ZM6PbGsZu0/NLNimRMBJshir+jh95z9ujMIZJtc=
+packageExtensionsChecksum: sha256-jinfAqD0IkiYAv1BsCpHF8sgDOjV6GaSjzrDRnIb3OM=
 
 importers:
 
@@ -11902,6 +11902,7 @@ snapshots:
 
   '@effect/vitest@4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))':
     dependencies:
+      '@vitest/runner': 4.1.6
       effect: 4.0.0-beta.69
       vitest: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0))
 

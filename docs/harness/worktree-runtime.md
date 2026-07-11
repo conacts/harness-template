@@ -212,7 +212,12 @@ workspace slug.
 Ctrl-C should stop its child `pnpm dev:services` command, Turbo, each package
 dev task, and the app processes those tasks started. Service scripts should use
 `exec` when they introduce a shell wrapper so termination signals have a direct
-path to the long-running process.
+path to the long-running process. Root dev scripts must not install shell signal
+traps around d3k or Turbo: an ignored or intercepted `SIGINT` can leave the
+supervisor waiting while descendants shut down inconsistently. The root wrapper
+loads the harness environment and immediately `exec`s d3k; `dev:services` runs
+cleanup once as startup preflight and then leaves shutdown ownership to d3k and
+Turbo.
 
 If a dev session exits poorly, verify that no repo-owned `next`, `tsx`,
 `drizzle-kit`, or `turbo dev` processes remain before starting the next session.
