@@ -42,23 +42,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/cron/organization-digest": {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Trigger the scheduled organization digest workflow. */
-    get: operations["triggerOrganizationDigestCron"]
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   "/identity": {
     parameters: {
       query?: never
@@ -1048,24 +1031,70 @@ export interface components {
       /** @example true */
       ok: boolean
     }
-    CronJobResponse: {
+    IdentityOverviewResponse: {
+      /** @example /api/auth */
+      authBasePath: string
       /**
-       * @example organization-digest
+       * @example identity
        * @enum {string}
        */
-      job: "organization-digest"
+      module: "identity"
       /**
-       * @example true
-       * @enum {boolean}
-       */
-      ok: true
-      /**
-       * @example started
+       * @example better-auth
        * @enum {string}
        */
-      status: "started"
-      /** @example run_123 */
-      workflowRunId: string
+      provider: "better-auth"
+      /**
+       * @example [
+       *       "user",
+       *       "organization",
+       *       "member",
+       *       "apikey"
+       *     ]
+       */
+      resources: components["schemas"]["IdentityResource"][]
+    }
+    /** @enum {string} */
+    IdentityResource:
+      | "user"
+      | "account"
+      | "session"
+      | "verification"
+      | "organization"
+      | "member"
+      | "invitation"
+      | "apikey"
+    ApiActorContextResponse: {
+      /**
+       * @example api_key
+       * @enum {string}
+       */
+      actorType: "api_key"
+      /** @example api-key-id */
+      apiKeyId: string
+      /** @example org_test */
+      configId: string
+      /**
+       * @example test
+       * @enum {string}
+       */
+      environment: "live" | "test" | "dev" | "internal"
+      /** @example organization-id */
+      organizationId: string | null
+      permissions: components["schemas"]["ApiPermissionSet"]
+    }
+    /**
+     * @example {
+     *       "member": [
+     *         "read"
+     *       ],
+     *       "organization": [
+     *         "read"
+     *       ]
+     *     }
+     */
+    ApiPermissionSet: {
+      [key: string]: string[]
     }
     ErrorResponse: {
       code: components["schemas"]["ApiErrorCode"]
@@ -1210,71 +1239,6 @@ export interface components {
        *     ]
        */
       path: (string | number)[]
-    }
-    IdentityOverviewResponse: {
-      /** @example /api/auth */
-      authBasePath: string
-      /**
-       * @example identity
-       * @enum {string}
-       */
-      module: "identity"
-      /**
-       * @example better-auth
-       * @enum {string}
-       */
-      provider: "better-auth"
-      /**
-       * @example [
-       *       "user",
-       *       "organization",
-       *       "member",
-       *       "apikey"
-       *     ]
-       */
-      resources: components["schemas"]["IdentityResource"][]
-    }
-    /** @enum {string} */
-    IdentityResource:
-      | "user"
-      | "account"
-      | "session"
-      | "verification"
-      | "organization"
-      | "member"
-      | "invitation"
-      | "apikey"
-    ApiActorContextResponse: {
-      /**
-       * @example api_key
-       * @enum {string}
-       */
-      actorType: "api_key"
-      /** @example api-key-id */
-      apiKeyId: string
-      /** @example org_test */
-      configId: string
-      /**
-       * @example test
-       * @enum {string}
-       */
-      environment: "live" | "test" | "dev" | "internal"
-      /** @example organization-id */
-      organizationId: string | null
-      permissions: components["schemas"]["ApiPermissionSet"]
-    }
-    /**
-     * @example {
-     *       "member": [
-     *         "read"
-     *       ],
-     *       "organization": [
-     *         "read"
-     *       ]
-     *     }
-     */
-    ApiPermissionSet: {
-      [key: string]: string[]
     }
     WorkspaceListResponse: {
       workspaces: components["schemas"]["Workspace"][]
@@ -3861,44 +3825,6 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["ReadinessResponse"]
-        }
-      }
-    }
-  }
-  triggerOrganizationDigestCron: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description The organization digest cron trigger was accepted. */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["CronJobResponse"]
-        }
-      }
-      /** @description The request is not an authorized cron invocation. */
-      401: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description Cron authentication is not configured. */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
         }
       }
     }

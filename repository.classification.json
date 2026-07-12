@@ -1,0 +1,527 @@
+{
+  "schemaVersion": 1,
+  "workspaces": [
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/api",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["api", "env"],
+      "runtime": { "environments": ["node"], "providers": ["vercel"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/app",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["env"],
+      "runtime": { "environments": ["browser", "node"], "providers": ["nextjs", "vercel"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/cli",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["cli", "env"],
+      "runtime": { "environments": ["node"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/email",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "starter",
+      "registry": { "eligible": false },
+      "runtime": { "environments": ["node"], "providers": ["react-email"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/studio",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "runtime": { "environments": ["node"], "providers": ["drizzle-studio"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "apps/web",
+      "implementationKind": "application-shell",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["env"],
+      "runtime": { "environments": ["browser", "node"], "providers": ["nextjs", "vercel"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/access",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-access" },
+      "requiredSurfaces": ["access", "service"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/actions",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-actions" },
+      "intentionallyAbsentSurfaces": ["repository", "transaction"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/agents",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-agents" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api"
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/ai",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-ai" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api",
+        "env"
+      ],
+      "runtime": { "environments": ["node"], "providers": ["vercel-ai-gateway"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/analytics",
+      "implementationKind": "provider-shell",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "runtime": { "environments": ["browser", "node"], "providers": ["posthog"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/api",
+      "implementationKind": "transport-adapter",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["api"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/api-client",
+      "implementationKind": "transport-adapter",
+      "distributionRole": "full-reference",
+      "installationStatus": "reference-only",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "runtime": { "environments": ["browser", "node"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/audit",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-audit" },
+      "requiredSurfaces": ["audit", "repository", "service"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/auth",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-auth" },
+      "requiredSurfaces": ["service", "env"],
+      "runtime": { "environments": ["browser", "node"], "providers": ["better-auth"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/chat",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-chat" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api"
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/connectors",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-connectors" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api"
+      ],
+      "runtime": { "environments": ["node"], "providers": ["google-drive", "mock"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/cron",
+      "implementationKind": "transport-adapter",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "starter",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["actions", "audit", "repository", "service"],
+      "exceptions": [
+        {
+          "code": "allow-full-reference-runtime-dependency",
+          "reason": "The API consumes the cron registry, while organization-digest remains explicitly disabled example behavior."
+        }
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/db",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-database" },
+      "requiredSurfaces": ["transaction", "env"],
+      "runtime": { "environments": ["node"], "providers": ["postgres"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/deployment",
+      "implementationKind": "provider-shell",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "runtime": { "environments": ["node"], "providers": ["vercel"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/documents",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-documents" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api"
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/email",
+      "implementationKind": "provider-shell",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "starter",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["audit", "repository", "service", "transaction"],
+      "runtime": { "environments": ["node"], "providers": ["react-email", "resend"] },
+      "exceptions": [
+        {
+          "code": "allow-full-reference-runtime-dependency",
+          "reason": "The reference email preview app intentionally renders starter templates without enabling delivery behavior."
+        }
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/evidence",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-evidence" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api"
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/examples",
+      "implementationKind": "example-package",
+      "distributionRole": "example",
+      "installationStatus": "reference-only",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["cli"],
+      "runtime": { "environments": ["local", "development"] },
+      "exceptions": [
+        {
+          "code": "allow-full-reference-runtime-dependency",
+          "reason": "The reference CLI intentionally exposes guarded local-only example materialization and cleanup."
+        }
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/exports",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-exports" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api",
+        "tool"
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/feature-flags",
+      "implementationKind": "provider-shell",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "runtime": { "environments": ["browser", "node"], "providers": ["vercel-flags"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/harness",
+      "implementationKind": "runtime-harness",
+      "distributionRole": "kernel",
+      "installationStatus": "core",
+      "maturity": "production-shaped",
+      "registry": { "eligible": true, "itemName": "kernel-harness" },
+      "requiredSurfaces": ["env"],
+      "runtime": { "environments": ["node"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/journeys",
+      "implementationKind": "test-infrastructure",
+      "distributionRole": "example",
+      "installationStatus": "reference-only",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["journey"],
+      "runtime": { "environments": ["local", "test"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/logger",
+      "implementationKind": "tooling",
+      "distributionRole": "kernel",
+      "installationStatus": "core",
+      "maturity": "usable",
+      "registry": { "eligible": true, "itemName": "kernel-logger" },
+      "requiredSurfaces": ["env"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/next-config",
+      "implementationKind": "configuration",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["actions", "audit", "repository", "service", "transaction"],
+      "runtime": { "environments": ["node"], "providers": ["nextjs"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/payments",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-payments" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api",
+        "env"
+      ],
+      "runtime": { "environments": ["node"], "providers": ["stripe"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/queues",
+      "implementationKind": "provider-shell",
+      "distributionRole": "provider-adapter",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": true, "itemName": "provider-vercel-queues" },
+      "requiredSurfaces": ["queue", "env"],
+      "runtime": { "environments": ["node"], "providers": ["vercel-queues"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/seo",
+      "implementationKind": "provider-shell",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "runtime": { "environments": ["browser", "node"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/storage",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-storage" },
+      "requiredSurfaces": ["repository", "service", "env"],
+      "runtime": { "environments": ["node"], "providers": ["vercel-blob"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/tools",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-tools" },
+      "requiredSurfaces": ["service", "tool"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/typescript-config",
+      "implementationKind": "configuration",
+      "distributionRole": "kernel",
+      "installationStatus": "core",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["actions", "audit", "repository", "service", "transaction"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/ui",
+      "implementationKind": "ui-library",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "usable",
+      "registry": { "eligible": false },
+      "runtime": { "environments": ["browser"], "providers": ["react", "tailwind", "shadcn-ui"] }
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/vitest-config",
+      "implementationKind": "configuration",
+      "distributionRole": "kernel",
+      "installationStatus": "core",
+      "maturity": "production-shaped",
+      "registry": { "eligible": false },
+      "intentionallyAbsentSurfaces": ["actions", "audit", "repository", "service", "transaction"]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/workflows",
+      "implementationKind": "workflow-package",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "starter",
+      "registry": { "eligible": false },
+      "requiredSurfaces": ["service", "workflow"],
+      "intentionallyAbsentSurfaces": ["actions", "audit", "repository"],
+      "runtime": { "environments": ["node"], "providers": ["vercel-workflow"] },
+      "exceptions": [
+        {
+          "code": "allow-full-reference-runtime-dependency",
+          "reason": "The API keeps workflow wiring available, while the only organization-digest module remains disabled example behavior."
+        }
+      ]
+    },
+    {
+      "classificationStatus": "classified",
+      "workspace": "packages/workspaces",
+      "implementationKind": "durable-primitive",
+      "distributionRole": "capability",
+      "installationStatus": "optional",
+      "maturity": "durable",
+      "registry": { "eligible": true, "itemName": "capability-workspaces" },
+      "requiredSurfaces": [
+        "actions",
+        "access",
+        "audit",
+        "transaction",
+        "repository",
+        "service",
+        "api",
+        "queue"
+      ]
+    }
+  ]
+}

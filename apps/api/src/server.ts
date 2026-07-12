@@ -4,6 +4,7 @@ import {
   createDocumentsApiService,
   createExportsApiService,
 } from "@repo/api"
+import { hasEnabledCronJobs } from "@repo/cron"
 import { isVercelRuntime } from "@repo/deployment/vercel"
 import {
   createInMemoryStorageBlobService,
@@ -47,7 +48,10 @@ const app = createApiApp({
 export default app
 
 async function createApiWorkflowStarter() {
-  if (process.env.VERCEL !== "1" && env.WORKFLOW_RUNTIME_ENABLED !== "1") {
+  if (
+    !hasEnabledCronJobs() ||
+    (process.env.VERCEL !== "1" && env.WORKFLOW_RUNTIME_ENABLED !== "1")
+  ) {
     return undefined
   }
 

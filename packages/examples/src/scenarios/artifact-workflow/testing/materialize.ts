@@ -61,7 +61,7 @@ export function createArtifactWorkflowMaterializerTargetEffect(
 }
 
 export const materializeArtifactWorkflowExampleEffect = Effect.fn(
-  "examples.testing.materializeArtifactWorkflow"
+  "examples.local.materializeArtifactWorkflow"
 )(function* (input: MaterializeArtifactWorkflowExampleInput) {
   yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
   yield* validateSourceResolvedExampleEffect(input.sourceResolvedExample)
@@ -133,7 +133,7 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
   } satisfies MaterializedArtifactWorkflow
 })
 
-function validateArtifactWorkflowMaterializerTargetEffect(
+export function validateArtifactWorkflowMaterializerTargetEffect(
   target: ArtifactWorkflowMaterializerTarget
 ): Effect.Effect<void, ExampleMaterializerTargetError> {
   const error = validateArtifactWorkflowMaterializerTarget(target)

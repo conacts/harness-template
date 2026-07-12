@@ -8,6 +8,7 @@ import {
   createVercelCronDefinitions,
   defineCronJob,
   defineCronJobs,
+  hasEnabledCronJobs,
   organizationDigestCronJob,
 } from "./index.js"
 
@@ -18,21 +19,34 @@ describe("cron definitions", () => {
 
   it("defines the organization digest cron job", () => {
     expect(organizationDigestCronJob).toEqual({
-      description: "Start the daily organization digest workflow.",
+      description:
+        "Example daily organization digest workflow; disabled until product behavior exists.",
       id: "organization-digest",
       path: "/api/cron/organization-digest",
       routePath: "/organization-digest",
       schedule: "0 8 * * *",
+      status: "disabled-example",
     })
   })
 
-  it("creates Vercel cron definitions", () => {
-    expect(createVercelCronDefinitions()).toEqual([
-      {
-        path: "/api/cron/organization-digest",
-        schedule: "0 8 * * *",
-      },
+  it("does not schedule disabled examples", () => {
+    expect(createVercelCronDefinitions()).toEqual([])
+    expect(hasEnabledCronJobs()).toBe(false)
+  })
+
+  it("schedules enabled product jobs", () => {
+    const enabledJob = defineCronJob({
+      description: "Enabled test job.",
+      id: "organization-digest",
+      routePath: "/organization-digest",
+      schedule: "0 8 * * *",
+      status: "enabled-product",
+    })
+
+    expect(createVercelCronDefinitions([enabledJob])).toEqual([
+      { path: "/api/cron/organization-digest", schedule: "0 8 * * *" },
     ])
+    expect(hasEnabledCronJobs([enabledJob])).toBe(true)
   })
 
   it("accepts matching Vercel cron definitions", () => {
@@ -67,6 +81,7 @@ describe("cron definitions", () => {
         id: "organization-digest",
         routePath: "/organization-digest",
         schedule: "not-valid" as never,
+        status: "disabled-example",
       })
     ).toThrow(/five-field cron syntax/)
   })
@@ -78,6 +93,7 @@ describe("cron definitions", () => {
         id: "organization-digest",
         routePath: "/api/cron/organization-digest" as never,
         schedule: "0 8 * * *",
+        status: "disabled-example",
       })
     ).toThrow(/module-local path/)
   })
@@ -91,6 +107,7 @@ describe("cron definitions", () => {
           id: "organization-digest",
           routePath: "/other",
           schedule: "1 8 * * *",
+          status: "disabled-example",
         }),
       })
     ).toThrow(/Duplicate cron job id/)
@@ -105,6 +122,7 @@ describe("cron definitions", () => {
           id: "other" as never,
           routePath: "/organization-digest",
           schedule: "1 8 * * *",
+          status: "disabled-example",
         }),
       })
     ).toThrow(/Duplicate cron job path/)
@@ -119,6 +137,7 @@ describe("cron definitions", () => {
           id: "other" as never,
           routePath: "/other",
           schedule: "0 8 * * *",
+          status: "disabled-example",
         }),
       })
     ).toThrow(/Duplicate cron job schedule/)

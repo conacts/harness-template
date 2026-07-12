@@ -32,6 +32,12 @@ It checks the workspace script contract, provisions the current worktree
 database through `pnpm db:setup`, checks OpenAPI drift, then runs format, lint,
 typecheck, build, and standard tests.
 
+The root standard test command runs at most four workspace test tasks at once,
+and the shared Vitest base profile gives each workspace at most two workers.
+Keep both limits centralized. They prevent nested Turborepo and Vitest
+parallelism from exhausting worker processes during a full-repository handoff
+while preserving package-level parallel test execution.
+
 Use watch mode during local development:
 
 ```bash
@@ -53,6 +59,10 @@ pnpm --filter <workspace> test:watch
 - `pnpm test` intentionally runs only unit and integration tests. Run
   `pnpm test:e2e` explicitly for tests that need live services, credentials, or
   browser state.
+- The CLI standard profile excludes `apps/cli/src/cli.int.test.ts`. That smoke
+  suite intentionally targets an already-running API and remains available
+  through `pnpm --filter cli test:int`; excluding it keeps `pnpm test` and
+  `pnpm verify` self-contained after database setup.
 - Keep fast unit tests close to the code they cover.
 - Test files are excluded from the default 800-line file-size advisory because
   long lifecycle and integration tests can be clearer as a single scenario file.

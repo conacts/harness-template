@@ -35,6 +35,18 @@ The harness should make the right path obvious:
   they are meant for agents.
 - Progressive disclosure: keep `AGENTS.md` short and link to deeper docs.
 
+## Distribution Model
+
+The checked-out repository is the full, product-shaped reference variant. It
+proves that the harness and reusable capabilities work together; it is not the
+minimum output every future consumer must adopt.
+
+Smaller projects should be able to install source-owned capabilities and
+curated packs while preserving the same agent-legibility, isolation, typed-core,
+and verification contracts. Read
+[`template-distribution.md`](./template-distribution.md) for the roles,
+ownership model, registry boundary, rename scope, and delivery order.
+
 ## Current Hardening Waves
 
 Use [`harness-quality.md`](./harness-quality.md) as the durable grading

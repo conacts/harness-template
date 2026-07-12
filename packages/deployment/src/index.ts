@@ -3,7 +3,6 @@ export {
   isVercelRuntime,
   resolveRelatedProjectUrl,
   resolveVercelSelfUrl,
-  shouldUseHarnessRuntimeEnv,
   toVercelHttpsUrl,
   type DeploymentRuntime,
   type ResolveRelatedProjectUrlOptions,

@@ -6,6 +6,12 @@ The template is optimized around one core runtime idea: every worktree must be
 able to derive its own local resources so agents can build, test, browse, and
 debug in parallel without sharing mutable application state.
 
+This checkout is the full product-shaped reference variant. Future consumers
+may install smaller source-owned capabilities and curated packs without adopting
+the entire reference product. See
+[`docs/harness/template-distribution.md`](docs/harness/template-distribution.md)
+for the distribution roles and delivery contract.
+
 ## Current Shape
 
 - `apps/api`: Hono API surface.
@@ -103,7 +109,9 @@ pnpm cli documents create --api-key org_test_... --organization-id org_123 --tit
 pnpm cli documents parse-text-version --api-key org_test_... --document-version-id docver_123 --organization-id org_123 --content-text "Plain text source."
 pnpm cli exports create --api-key org_test_... --organization-id org_123 --source-resource-type evidence_claim --source-resource-id eclaim_123 --title "Evidence Packet" --format markdown --body "## Summary"
 pnpm cli exports get --api-key org_test_... --organization-id org_123 --export-id export_123
-pnpm examples:materialize -- --run-id local-demo
+pnpm examples:materialize --run-id local-demo
+# Pass the emitted `.data` receipt JSON back to the cleanup command.
+pnpm examples:cleanup --receipt-json '<receipt-data-json>'
 pnpm dev
 pnpm dev:services
 pnpm dev:cleanup
@@ -134,6 +142,9 @@ pnpm test
 pnpm test:e2e
 pnpm test:unit
 pnpm test:int
+pnpm invariants:report
+pnpm invariants:check
+pnpm invariants:check:strict
 pnpm workspace:check
 pnpm verify
 pnpm verify:full
@@ -218,6 +229,8 @@ Start with [AGENTS.md](AGENTS.md). For a new checkout, follow
 [docs/harness/fresh-developer-setup.md](docs/harness/fresh-developer-setup.md).
 Then read
 [docs/harness/vision.md](docs/harness/vision.md) and
+[docs/harness/repository-invariants.md](docs/harness/repository-invariants.md)
+before changing package classification or distribution roles. Read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read

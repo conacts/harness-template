@@ -104,9 +104,10 @@ Product packages still own prompts and output meaning. The live provider only
 executes text generation and structured generation calls, maps token usage and
 safe provider metadata, and returns typed provider failures.
 
-`generateObjectEffect` is this package's semantic structured-generation API. It
-is intentionally not a direct mirror of the AI SDK v6 API; live mode implements
-it with AI SDK `generateText({ output: Output.object({ schema }) })`.
+`AiService.generateObjectEffect` is this package's declared SDK action surface
+for semantic structured generation. It is intentionally not a direct mirror of
+the AI SDK v7 API; live mode implements it with AI SDK
+`generateText({ output: Output.object({ schema }) })`.
 
 ## Environment
 

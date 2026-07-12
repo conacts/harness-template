@@ -94,11 +94,12 @@ Vercel workflow. Direct `vercel deploy` diagnostics should provide explicit
 `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_WEB_URL`
 fallbacks for any sibling project URL that the deployable app requires.
 
-`packages/deployment` owns the small platform boundary: local commands use
-generated harness runtime env, while Vercel builds use Vercel/project env.
-Vercel-owned hostnames such as `VERCEL_URL` may be converted to `https://`
-origins there. Explicit env vars such as `NEXT_PUBLIC_API_URL` and
-`BETTER_AUTH_URL` must already be valid full URLs.
+`packages/harness` owns the command-level choice to merge generated worktree env
+locally and preserve platform env on Vercel. `packages/deployment` owns URL and
+related-project resolution for deployable apps. Vercel-owned hostnames such as
+`VERCEL_URL` may be converted to `https://` origins there. Explicit env vars
+such as `NEXT_PUBLIC_API_URL` and `BETTER_AUTH_URL` must already be valid full
+URLs.
 
 Vercel project env pulls should target the owning app directory:
 

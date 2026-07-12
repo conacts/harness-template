@@ -496,16 +496,10 @@ Update an evidence claim support status.
 
 ## Cron
 
-Cron routes are internal API routes invoked by Vercel Cron.
-
-### GET /api/cron/organization-digest
-
-Start the scheduled organization digest workflow.
-
-- **Auth**: `Authorization: Bearer <CRON_SECRET>`.
-- **Response 202**: accepted cron trigger payload.
-- **Response 401**: missing or invalid cron bearer token.
-- **Response 500**: cron authentication or workflow starter is not configured.
+The default API app mounts no cron routes. The organization digest route module
+is retained as a `disabled-example` for direct opt-in tests, but it is absent
+from the full-reference OpenAPI contract and Vercel schedule until it owns real
+product behavior and is promoted to `enabled-product` in `packages/cron`.
 
 ## Error Format
 

@@ -1,5 +1,6 @@
 import { defineAction, type ActionDefinition } from "@repo/actions"
 
+import { aiSdkSurfaceMethods } from "./action-surfaces.js"
 import { aiAuditActions } from "./audit/actions.js"
 
 const generationAuditExpectations = [
@@ -24,7 +25,7 @@ export const aiActionManifest = [
     kind: "mutation",
     owner: "@repo/ai",
     requiredPermissions: [{ permissions: ["create"], resource: "ai_generation" }],
-    surfaces: [{ method: "ai.generateObject", type: "sdk" }],
+    surfaces: [{ method: aiSdkSurfaceMethods.generateObject, type: "sdk" }],
     trustedActorTypes: ["workflow", "system"],
   }),
 ] satisfies readonly ActionDefinition[]

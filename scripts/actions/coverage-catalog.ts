@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 
 import { agentWorkflowSurfaceIdCatalog } from "../../packages/agents/src/action-surfaces.js"
+import { aiSdkSurfaceMethodCatalog } from "../../packages/ai/src/action-surfaces.js"
 import { normalizeActionCoverageCatalog } from "../../packages/actions/src/catalog.js"
 import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.js"
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
@@ -137,6 +138,7 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
     })),
     requiredCliCommandsByOwner: repositoryCliCommandCoverageByOwner,
     requiredJourneyIdsByOwner: repositoryJourneyCoverageByOwner,
+    sdkMethods: aiSdkSurfaceMethodCatalog,
     tools: exportToolDescriptors.map((tool) => ({
       id: tool.id,
       toolName: tool.toolName,

@@ -72,8 +72,70 @@ export class ExampleMaterializerTargetError extends Schema.TaggedErrorClass<Exam
   }
 }
 
+export class ExampleMaterializationProjectionError extends Schema.TaggedErrorClass<ExampleMaterializationProjectionError>()(
+  "ExampleMaterializationProjectionError",
+  {
+    code: Schema.String,
+    message: Schema.String,
+    resourceKey: Schema.NullOr(Schema.String),
+  }
+) {
+  constructor(args: {
+    readonly code: string
+    readonly message: string
+    readonly resourceKey?: string | null
+  }) {
+    super({
+      ...args,
+      resourceKey: args.resourceKey ?? null,
+    })
+  }
+}
+
+export class ExampleCleanupInputError extends Schema.TaggedErrorClass<ExampleCleanupInputError>()(
+  "ExampleCleanupInputError",
+  {
+    code: Schema.String,
+    message: Schema.String,
+    resourceKey: Schema.NullOr(Schema.String),
+  }
+) {
+  constructor(args: {
+    readonly code: string
+    readonly message: string
+    readonly resourceKey?: string | null
+  }) {
+    super({
+      ...args,
+      resourceKey: args.resourceKey ?? null,
+    })
+  }
+}
+
+export class ExampleCleanupResourceError extends Schema.TaggedErrorClass<ExampleCleanupResourceError>()(
+  "ExampleCleanupResourceError",
+  {
+    cause: Schema.Defect,
+    code: Schema.String,
+    message: Schema.String,
+    resourceKey: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly code: string
+    readonly message: string
+    readonly resourceKey: string
+  }) {
+    super(args)
+  }
+}
+
 export type ExampleError =
+  | ExampleCleanupInputError
+  | ExampleCleanupResourceError
   | ExampleInputError
+  | ExampleMaterializationProjectionError
   | ExampleMaterializerTargetError
   | ResolvedExampleError
   | ExampleExecutionError

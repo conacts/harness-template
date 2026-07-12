@@ -1,27 +1,48 @@
 import { createExampleEffect, type ResolvedExample } from "@repo/examples"
 import {
+  cleanupArtifactWorkflowExampleEffect,
   createArtifactWorkflowMaterializerTargetEffect,
+  exampleMaterializationProjectionSchema,
+  exampleMaterializationProjectionLimits,
   materializeArtifactWorkflowExampleEffect,
+  projectResolvedExampleForMaterializationEffect,
   type ArtifactWorkflowMaterializerTarget,
   type DbClientModule,
-} from "@repo/examples/testing"
-import { Data, Effect } from "effect"
+  type ExampleCleanupSummary,
+  type ExampleMaterializationProjection,
+} from "@repo/examples/local"
+import { Data, Effect, Schema } from "effect"
 
 import { createCliMaterializerEnv, type CliMaterializerEnv } from "../env.js"
-import { success, type CliResult } from "../output.js"
+import { failure, success, type CliResult } from "../output.js"
 import { commandFailure, type CommandOptions } from "./shared.js"
 
 export type ExamplesMaterializeArtifactWorkflowOptions = CommandOptions & {
-  readonly examplesMaterializer?: ExamplesMaterializer
+  readonly examplesLocalAdapter?: ExamplesLocalAdapter
   readonly runId?: string
 }
 
-type ExamplesMaterializer = {
+export type ExamplesCleanupArtifactWorkflowOptions = CommandOptions & {
+  readonly examplesLocalAdapter?: ExamplesLocalAdapter
+  readonly receiptJson?: string
+}
+
+type ExamplesLocalAdapter = {
+  readonly cleanupEffect?: (
+    input: ExamplesCleanupInput
+  ) => Effect.Effect<ExampleCleanupSummary, unknown, never>
   readonly createSourceExampleEffect?: () => Effect.Effect<ExampleSource, unknown, never>
   readonly loadDbClientEffect?: () => Effect.Effect<unknown, unknown, never>
   readonly materializeEffect?: (
     input: ExamplesMaterializerInput
   ) => Effect.Effect<MaterializedArtifactWorkflowReceiptSource, unknown, never>
+}
+
+type ExamplesCleanupInput = {
+  readonly dbClient: unknown
+  readonly projection: ExampleMaterializationProjection
+  readonly runId: string
+  readonly target: ArtifactWorkflowMaterializerTarget
 }
 
 type ExamplesMaterializerInput = {
@@ -34,7 +55,7 @@ type ExamplesMaterializerInput = {
 }
 
 export type ExampleMaterializationReceipt = {
-  readonly cleanupHints: ResolvedExample["metadata"]["cleanupHints"]
+  readonly cleanup: ExampleMaterializationProjection
   readonly environment: {
     readonly harnessWorkspace: string
     readonly nodeEnv: string | null
@@ -46,18 +67,6 @@ export type ExampleMaterializationReceipt = {
     readonly name: ResolvedExample["name"]
     readonly sourceResolvedExampleId: string
   }
-  readonly resources: {
-    readonly agentRunId: string
-    readonly chatId: string
-    readonly documentChunkIds: readonly string[]
-    readonly documentId: string
-    readonly evidenceClaimId: string
-    readonly exportArtifactId: string
-    readonly organizationId: string
-    readonly storageObjectIds: readonly string[]
-    readonly userId: string
-    readonly workspaceId: string
-  }
   readonly runId: string
 }
 
@@ -66,18 +75,7 @@ type ExampleSource = {
 }
 
 type MaterializedArtifactWorkflowReceiptSource = {
-  readonly agentRun: { readonly id: string }
-  readonly chat: { readonly id: string }
-  readonly document: { readonly id: string }
-  readonly documentChunks: readonly { readonly id: string }[]
-  readonly evidenceClaim: { readonly id: string }
-  readonly exportArtifact: { readonly id: string }
-  readonly exportStorageObject: { readonly id: string }
-  readonly organization: { readonly id: string }
   readonly resolvedExample: ResolvedExample
-  readonly sourceStorageObject: { readonly id: string }
-  readonly user: { readonly id: string }
-  readonly workspace: { readonly id: string }
 }
 
 class ExamplesMaterializerCommandError extends Data.TaggedError(
@@ -88,10 +86,23 @@ class ExamplesMaterializerCommandError extends Data.TaggedError(
   readonly message: string
 }> {}
 
+const exampleCleanupReceiptSchema = Schema.Struct({
+  cleanup: exampleMaterializationProjectionSchema,
+  runId: Schema.String,
+})
+const exampleCleanupReceiptMaxSerializedBytes =
+  exampleMaterializationProjectionLimits.maxSerializedBytes + 8_192
+
 export function runExamplesMaterializeArtifactWorkflow(
   options: ExamplesMaterializeArtifactWorkflowOptions = {}
 ): Promise<CliResult<ExampleMaterializationReceipt>> {
   return Effect.runPromise(runExamplesMaterializeArtifactWorkflowEffect(options))
+}
+
+export function runExamplesCleanupArtifactWorkflow(
+  options: ExamplesCleanupArtifactWorkflowOptions = {}
+): Promise<CliResult<ExampleCleanupSummary>> {
+  return Effect.runPromise(runExamplesCleanupArtifactWorkflowEffect(options))
 }
 
 const runExamplesMaterializeArtifactWorkflowEffect = Effect.fn(
@@ -108,6 +119,29 @@ const runExamplesMaterializeArtifactWorkflowEffect = Effect.fn(
   })
 })
 
+const runExamplesCleanupArtifactWorkflowEffect = Effect.fn(
+  "cli.commands.examples.cleanupArtifactWorkflow"
+)(function* (options: ExamplesCleanupArtifactWorkflowOptions = {}) {
+  return yield* Effect.match(cleanupArtifactWorkflowEffect(options), {
+    onFailure: (error): CliResult<ExampleCleanupSummary> =>
+      commandFailure("examples cleanup-artifact-workflow", error),
+    onSuccess: (summary): CliResult<ExampleCleanupSummary> =>
+      summary.failed.length > 0
+        ? failure({
+            command: "examples cleanup-artifact-workflow",
+            data: summary,
+            error: {
+              code: "EXAMPLES_CLEANUP_PARTIAL_FAILURE",
+              message: "One or more materialized example resources could not be cleaned up.",
+            },
+          })
+        : success({
+            command: "examples cleanup-artifact-workflow",
+            data: summary,
+          }),
+  })
+})
+
 const materializeArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.materializeArtifactWorkflow.run"
 )(function* (options: ExamplesMaterializeArtifactWorkflowOptions) {
@@ -121,35 +155,157 @@ const materializeArtifactWorkflowEffect = Effect.fn(
 
   const runId = yield* resolveRunIdEffect(options.runId)
   const sourceExample = yield* (
-    options.examplesMaterializer?.createSourceExampleEffect?.() ??
+    options.examplesLocalAdapter?.createSourceExampleEffect?.() ??
       createExampleEffect({
         name: "artifact-workflow",
       })
   )
-  const customMaterializeEffect = options.examplesMaterializer?.materializeEffect
+  const customMaterializeEffect = options.examplesLocalAdapter?.materializeEffect
   const materialized = customMaterializeEffect
-    ? yield* customMaterializeEffect({
-        dbClient: yield* (
-          options.examplesMaterializer?.loadDbClientEffect?.() ?? loadDbClientEffect()
-        ),
-        runId,
-        sourceResolvedExample: sourceExample.resolvedExample,
-        target,
-      })
-    : yield* materializeArtifactWorkflowExampleEffect({
-        dbClient: yield* loadDbClientEffect(),
-        runId,
-        sourceResolvedExample: sourceExample.resolvedExample,
-        target,
-      })
+    ? options.examplesLocalAdapter?.loadDbClientEffect
+      ? yield* customMaterializeEffect({
+          dbClient: yield* options.examplesLocalAdapter.loadDbClientEffect(),
+          runId,
+          sourceResolvedExample: sourceExample.resolvedExample,
+          target,
+        })
+      : yield* withOwnedDbClientEffect((dbClient) =>
+          customMaterializeEffect({
+            dbClient,
+            runId,
+            sourceResolvedExample: sourceExample.resolvedExample,
+            target,
+          })
+        )
+    : yield* withOwnedDbClientEffect((dbClient) =>
+        materializeArtifactWorkflowExampleEffect({
+          dbClient,
+          runId,
+          sourceResolvedExample: sourceExample.resolvedExample,
+          target,
+        })
+      )
 
-  return createReceipt({
+  const cleanup = yield* projectResolvedExampleForMaterializationEffect(
+    materialized.resolvedExample
+  )
+
+  const receipt = createReceipt({
+    cleanup,
     env,
     materialized,
     runId,
     sourceResolvedExample: sourceExample.resolvedExample,
   })
+
+  yield* validateExampleReceiptSizeEffect(receipt)
+
+  return receipt
 })
+
+const cleanupArtifactWorkflowEffect = Effect.fn(
+  "cli.commands.examples.cleanupArtifactWorkflow.run"
+)(function* (options: ExamplesCleanupArtifactWorkflowOptions) {
+  const env = yield* resolveMaterializerEnvEffect(options.env)
+  const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+    databaseUrl: env.DATABASE_URL,
+    harnessWorkspace: env.HARNESS_WORKSPACE,
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  })
+  const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
+  const runId = yield* resolveRunIdEffect(receipt.runId)
+  const customCleanupEffect = options.examplesLocalAdapter?.cleanupEffect
+
+  if (customCleanupEffect) {
+    if (options.examplesLocalAdapter?.loadDbClientEffect) {
+      return yield* customCleanupEffect({
+        dbClient: yield* options.examplesLocalAdapter.loadDbClientEffect(),
+        projection: receipt.cleanup,
+        runId,
+        target,
+      })
+    }
+
+    return yield* withOwnedDbClientEffect((dbClient) =>
+      customCleanupEffect({
+        dbClient,
+        projection: receipt.cleanup,
+        runId,
+        target,
+      })
+    )
+  }
+
+  return yield* withOwnedDbClientEffect((dbClient) =>
+    cleanupArtifactWorkflowExampleEffect({
+      dbClient,
+      projection: receipt.cleanup,
+      runId,
+      target,
+    })
+  )
+})
+
+const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeCleanupReceipt")(
+  function* (receiptJson: string | undefined) {
+    if (!receiptJson) {
+      return yield* Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_CLEANUP_RECEIPT_REQUIRED",
+          message: "Pass the materializer receipt data as --receipt-json.",
+        })
+      )
+    }
+
+    if (getJsonByteLength(receiptJson) > exampleCleanupReceiptMaxSerializedBytes) {
+      return yield* Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_CLEANUP_RECEIPT_TOO_LARGE",
+          message: `Expected --receipt-json to be at most ${exampleCleanupReceiptMaxSerializedBytes} bytes.`,
+        })
+      )
+    }
+
+    const parsed = yield* Effect.try({
+      try: () => JSON.parse(receiptJson),
+      catch: (cause) =>
+        new ExamplesMaterializerCommandError({
+          cause,
+          code: "EXAMPLES_CLEANUP_RECEIPT_INVALID",
+          message: "Expected --receipt-json to contain valid materializer receipt JSON.",
+        }),
+    })
+
+    return yield* Schema.decodeUnknownEffect(exampleCleanupReceiptSchema)(parsed).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ExamplesMaterializerCommandError({
+            cause,
+            code: "EXAMPLES_CLEANUP_RECEIPT_INVALID",
+            message: cause.message,
+          })
+      )
+    )
+  }
+)
+
+const validateExampleReceiptSizeEffect = Effect.fn("cli.commands.examples.validateReceiptSize")(
+  function* (receipt: ExampleMaterializationReceipt) {
+    if (getJsonByteLength(JSON.stringify(receipt)) > exampleCleanupReceiptMaxSerializedBytes) {
+      return yield* Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_MATERIALIZER_RECEIPT_TOO_LARGE",
+          message: `Materializer receipt exceeds ${exampleCleanupReceiptMaxSerializedBytes} serialized bytes.`,
+        })
+      )
+    }
+  }
+)
+
+function getJsonByteLength(value: string): number {
+  return new TextEncoder().encode(value).byteLength
+}
 
 function resolveMaterializerEnvEffect(
   env: NodeJS.ProcessEnv | undefined
@@ -201,14 +357,25 @@ function loadDbClientEffect(): Effect.Effect<DbClientModule, ExamplesMaterialize
   })
 }
 
+function withOwnedDbClientEffect<A, E>(
+  use: (dbClient: DbClientModule) => Effect.Effect<A, E>
+): Effect.Effect<A, E | ExamplesMaterializerCommandError> {
+  return Effect.scoped(
+    Effect.acquireRelease(loadDbClientEffect(), (dbClient) =>
+      Effect.promise(() => dbClient.pool.end())
+    ).pipe(Effect.flatMap(use))
+  )
+}
+
 function createReceipt(input: {
+  readonly cleanup: ExampleMaterializationProjection
   readonly env: CliMaterializerEnv
   readonly materialized: MaterializedArtifactWorkflowReceiptSource
   readonly runId: string
   readonly sourceResolvedExample: ResolvedExample
 }): ExampleMaterializationReceipt {
   return {
-    cleanupHints: input.materialized.resolvedExample.metadata.cleanupHints,
+    cleanup: input.cleanup,
     environment: {
       harnessWorkspace: input.env.HARNESS_WORKSPACE,
       nodeEnv: input.env.NODE_ENV ?? null,
@@ -219,21 +386,6 @@ function createReceipt(input: {
       materializedResolvedExampleId: input.materialized.resolvedExample.id,
       name: input.sourceResolvedExample.name,
       sourceResolvedExampleId: input.sourceResolvedExample.id,
-    },
-    resources: {
-      agentRunId: input.materialized.agentRun.id,
-      chatId: input.materialized.chat.id,
-      documentChunkIds: input.materialized.documentChunks.map((chunk) => chunk.id),
-      documentId: input.materialized.document.id,
-      evidenceClaimId: input.materialized.evidenceClaim.id,
-      exportArtifactId: input.materialized.exportArtifact.id,
-      organizationId: input.materialized.organization.id,
-      storageObjectIds: [
-        input.materialized.sourceStorageObject.id,
-        input.materialized.exportStorageObject.id,
-      ],
-      userId: input.materialized.user.id,
-      workspaceId: input.materialized.workspace.id,
     },
     runId: input.runId,
   }

@@ -46,6 +46,7 @@ Each harness artifact has a specific job:
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
 | `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
+| `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
 | `.github/workflows/ci.yml` | Fast PR gate for repo contracts and unit tests. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |

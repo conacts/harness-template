@@ -22,6 +22,23 @@ What kind of change is this?
 If the feature does not fit one of those buckets, stop and name the boundary
 before implementing it.
 
+## Distribution Question
+
+Before adding a package or provider, decide how it participates in the template
+distribution model from
+[`template-distribution.md`](./template-distribution.md):
+
+- `kernel` for behavior required by every generated project;
+- `capability` for reusable source-owned product behavior;
+- `provider-adapter` for provider-specific integration;
+- `example` for reference behavior that is not silently production-complete;
+- `pack` for a curated composition with no hidden business logic;
+- `full-reference` for behavior composed by this checkout to prove the system.
+
+Do not mark a package installable until its dependencies, runtime requirements,
+surface expectations, maturity, and intentional omissions are machine-readable
+or explicitly excluded by the package-classification contract.
+
 ## Ownership Questions
 
 ### Does It Own Durable State?

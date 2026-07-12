@@ -12,12 +12,17 @@ export type CronApiPath = `${typeof cronPathPrefix}${CronRoutePath}`
 
 export type CronSchedule = `${string} ${string} ${string} ${string} ${string}`
 
+export const cronJobStatuses = ["disabled-example", "enabled-product"] as const
+
+export type CronJobStatus = (typeof cronJobStatuses)[number]
+
 export type CronJobDefinition = {
   readonly description: string
   readonly id: CronJobId
   readonly path: CronApiPath
   readonly routePath: CronRoutePath
   readonly schedule: CronSchedule
+  readonly status: CronJobStatus
 }
 
 export type CronJobRegistry = Readonly<Record<string, CronJobDefinition>>
@@ -30,10 +35,12 @@ export type VercelCronDefinition = {
 const cronJobIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 export const organizationDigestCronJob = defineCronJob({
-  description: "Start the daily organization digest workflow.",
+  description:
+    "Example daily organization digest workflow; disabled until product behavior exists.",
   id: cronJobIds.organizationDigest,
   routePath: "/organization-digest",
   schedule: "0 8 * * *",
+  status: "disabled-example",
 })
 
 export const cronJobDefinitions = defineCronJobs({
@@ -47,6 +54,7 @@ export function defineCronJob(options: {
   readonly id: CronJobId
   readonly routePath: CronRoutePath
   readonly schedule: CronSchedule
+  readonly status: CronJobStatus
 }): CronJobDefinition {
   assertCronJobId(options.id)
   assertRoutePath(options.routePath)
@@ -71,10 +79,22 @@ export function defineCronJobs<const Registry extends CronJobRegistry>(jobs: Reg
 export function createVercelCronDefinitions(
   jobs: CronJobRegistry | readonly CronJobDefinition[] = cronJobDefinitions
 ): VercelCronDefinition[] {
-  return getCronJobList(jobs).map((job) => ({
-    path: job.path,
-    schedule: job.schedule,
-  }))
+  return getCronJobList(jobs)
+    .filter(isCronJobEnabled)
+    .map((job) => ({
+      path: job.path,
+      schedule: job.schedule,
+    }))
+}
+
+export function isCronJobEnabled(job: CronJobDefinition): boolean {
+  return job.status === "enabled-product"
+}
+
+export function hasEnabledCronJobs(
+  jobs: CronJobRegistry | readonly CronJobDefinition[] = cronJobDefinitions
+): boolean {
+  return getCronJobList(jobs).some(isCronJobEnabled)
 }
 
 export function assertVercelCronDefinitions(

@@ -213,10 +213,11 @@ durable generation rows, or audit writes. The current action ids are
 users need `ai_generation:create`, while first-party workflow and system actors
 must be declared trusted on the action metadata.
 
-`generateObjectEffect` accepts a Zod schema and fails with
+`AiService.generateObjectEffect` is the concrete SDK surface declared by the
+object-generation action and checked by `pnpm actions:check`. It accepts a Zod schema and fails with
 `AiOutputValidationError` when the provider returns the wrong shape. That
 failure marks the generation row as failed. The method name is the package's
-semantic structured-generation API; live mode implements it through AI SDK v6
+semantic structured-generation API; live mode implements it through AI SDK v7
 `generateText({ output: Output.object({ schema }) })`.
 
 ## API Visibility

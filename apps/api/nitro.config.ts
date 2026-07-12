@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import {
   assertVercelCronDefinitions,
   createVercelCronDefinitions,
+  hasEnabledCronJobs,
   type VercelCronDefinition,
 } from "@repo/cron"
 import { defineConfig } from "nitro"
@@ -21,7 +22,9 @@ const vercelConfig = JSON.parse(
   readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
 ) as VercelConfig
 const cronDefinitions = createVercelCronDefinitions()
-const workflowsEnabled = process.env.VERCEL === "1" || process.env.WORKFLOW_RUNTIME_ENABLED === "1"
+const workflowsEnabled =
+  hasEnabledCronJobs() &&
+  (process.env.VERCEL === "1" || process.env.WORKFLOW_RUNTIME_ENABLED === "1")
 
 assertVercelCronDefinitions(vercelConfig.crons, cronDefinitions)
 

@@ -1,7 +1,6 @@
 import os from "node:os"
 import path from "node:path"
 
-import { shouldUseHarnessRuntimeEnv } from "@repo/deployment/vercel"
 import { Effect, Ref } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/unstable/cli"
 
@@ -80,6 +79,10 @@ export function mergeHarnessExecEnv(options: {
     ...options.shellEnv,
     ...(options.nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts } : {}),
   }
+}
+
+export function shouldUseHarnessRuntimeEnv(env: NodeJS.ProcessEnv): boolean {
+  return !(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
 }
 
 function usageError(output: string): Effect.Effect<never, HarnessUsageError> {

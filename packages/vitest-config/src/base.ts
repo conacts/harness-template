@@ -5,6 +5,7 @@ export type VitestTestConfig = NonNullable<ViteUserConfig["test"]>
 export const baseVitestTestConfig = {
   clearMocks: true,
   environment: "node",
+  maxWorkers: 2,
   restoreMocks: true,
 } satisfies VitestTestConfig
 

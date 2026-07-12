@@ -52,7 +52,7 @@ export type MaterializedArtifactWorkflowAgentChat = {
 }
 
 export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
-  "examples.testing.materializeArtifactWorkflowAgentChat"
+  "examples.local.materializeArtifactWorkflowAgentChat"
 )(function* (input: {
   readonly actor: ArtifactWorkflowActor
   readonly auditContext: ArtifactWorkflowAuditContext

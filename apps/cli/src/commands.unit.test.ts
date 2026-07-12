@@ -8,6 +8,7 @@ import {
   runApiKeyCreate,
   runApiKeyList,
   runApiKeyRevoke,
+  runExamplesCleanupArtifactWorkflow,
   runHealth,
   runExamplesMaterializeArtifactWorkflow,
   runWorkspaceCreate,
@@ -132,7 +133,7 @@ describe("CLI command handlers", () => {
     let receivedTargetSafety: string | null = null
     const result = await runExamplesMaterializeArtifactWorkflow({
       env,
-      examplesMaterializer: {
+      examplesLocalAdapter: {
         createSourceExampleEffect: () =>
           Effect.succeed({
             resolvedExample: sourceResolvedExample,
@@ -142,20 +143,7 @@ describe("CLI command handlers", () => {
           receivedSourceResolvedExample = input.sourceResolvedExample
           receivedTargetSafety = input.target.safety
 
-          return Effect.succeed({
-            agentRun: { id: "agent_run_123" },
-            chat: { id: "chat_123" },
-            document: { id: "doc_123" },
-            documentChunks: [{ id: "docchunk_123" }],
-            evidenceClaim: { id: "eclaim_123" },
-            exportArtifact: { id: "export_123" },
-            exportStorageObject: { id: "obj_export_123" },
-            organization: { id: "org_123" },
-            resolvedExample: materializedResolvedExample,
-            sourceStorageObject: { id: "obj_source_123" },
-            user: { id: "user_123" },
-            workspace: { id: "workspace_123" },
-          })
+          return Effect.succeed({ resolvedExample: materializedResolvedExample })
         },
       },
       runId: "run-test-123",
@@ -170,14 +158,149 @@ describe("CLI command handlers", () => {
           materializedResolvedExampleId: "resolved_materialized",
           sourceResolvedExampleId: "resolved_source",
         },
-        resources: {
-          documentId: "doc_123",
-          organizationId: "org_123",
-          storageObjectIds: ["obj_source_123", "obj_export_123"],
+        cleanup: {
+          cleanupHints: [
+            {
+              resourceKey: "organization:org_123",
+            },
+            {
+              resourceKey: "workspace:workspace_123",
+            },
+          ],
+          resources: [
+            {
+              resourceKey: "organization:org_123",
+            },
+            {
+              resourceKey: "workspace:workspace_123",
+            },
+          ],
         },
         runId: "run-test-123",
       },
       ok: true,
+    })
+  })
+
+  it("cleans materialized examples from the emitted receipt projection", async () => {
+    const receipt = buildCleanupReceipt()
+    let receivedRunId: string | null = null
+    let receivedResourceKeys: readonly string[] = []
+    const result = await runExamplesCleanupArtifactWorkflow({
+      env,
+      examplesLocalAdapter: {
+        cleanupEffect: (input) => {
+          receivedRunId = input.runId
+          receivedResourceKeys = input.projection.resources.map((resource) => resource.resourceKey)
+
+          return Effect.succeed({
+            counts: { deleted: 4, failed: 0, skipped: 0 },
+            deleted: input.projection.resources.map((resource) => ({
+              code: null,
+              message: null,
+              ownerPackage: resource.ownerPackage,
+              resourceId: resource.resourceId,
+              resourceKey: resource.resourceKey,
+              resourceType: resource.resourceType,
+              status: "deleted",
+            })),
+            failed: [],
+            runId: input.runId,
+            skipped: [],
+          })
+        },
+        loadDbClientEffect: () => Effect.succeed({}),
+      },
+      receiptJson: JSON.stringify(receipt),
+    })
+
+    expect(receivedRunId).toBe("run-test-123")
+    expect(receivedResourceKeys).toEqual([
+      "member:member_examples_int_run-test-123",
+      "organization:org_examples_int_run-test-123",
+      "user:user_examples_int_run-test-123",
+      "workspace:workspace_123",
+    ])
+    expect(result).toMatchObject({
+      command: "examples cleanup-artifact-workflow",
+      data: {
+        counts: { deleted: 4, failed: 0, skipped: 0 },
+        runId: "run-test-123",
+      },
+      ok: true,
+    })
+  })
+
+  it("returns a failed command with the partial cleanup summary", async () => {
+    const receipt = buildCleanupReceipt()
+    const failedResource = receipt.cleanup.resources[0]
+    const result = await runExamplesCleanupArtifactWorkflow({
+      env,
+      examplesLocalAdapter: {
+        cleanupEffect: (input) =>
+          Effect.succeed({
+            counts: { deleted: 0, failed: 1, skipped: 3 },
+            deleted: [],
+            failed: failedResource
+              ? [
+                  {
+                    code: "EXAMPLES_CLEANUP_RESOURCE_DELETE_FAILED",
+                    message: "Failed to delete a materialized example resource.",
+                    ownerPackage: failedResource.ownerPackage,
+                    resourceId: failedResource.resourceId,
+                    resourceKey: failedResource.resourceKey,
+                    resourceType: failedResource.resourceType,
+                    status: "failed",
+                  },
+                ]
+              : [],
+            runId: input.runId,
+            skipped: input.projection.resources.slice(1).map((resource) => ({
+              code: null,
+              message: null,
+              ownerPackage: resource.ownerPackage,
+              resourceId: resource.resourceId,
+              resourceKey: resource.resourceKey,
+              resourceType: resource.resourceType,
+              status: "skipped",
+            })),
+          }),
+        loadDbClientEffect: () => Effect.succeed({}),
+      },
+      receiptJson: JSON.stringify(receipt),
+    })
+
+    expect(result).toMatchObject({
+      data: {
+        counts: { deleted: 0, failed: 1, skipped: 3 },
+      },
+      error: {
+        code: "EXAMPLES_CLEANUP_PARTIAL_FAILURE",
+      },
+      ok: false,
+    })
+  })
+
+  it("rejects oversized cleanup receipts before parsing or loading the database", async () => {
+    let databaseLoads = 0
+    const result = await runExamplesCleanupArtifactWorkflow({
+      env,
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      receiptJson: "x".repeat(50_000),
+    })
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_CLEANUP_RECEIPT_TOO_LARGE",
+      },
+      ok: false,
     })
   })
 
@@ -187,7 +310,7 @@ describe("CLI command handlers", () => {
         ...env,
         NODE_ENV: "production",
       },
-      examplesMaterializer: {
+      examplesLocalAdapter: {
         createSourceExampleEffect: () =>
           Effect.succeed({
             resolvedExample: buildResolvedExample("resolved_source"),
@@ -210,7 +333,7 @@ describe("CLI command handlers", () => {
         ...env,
         VERCEL_ENV: "preview",
       },
-      examplesMaterializer: {
+      examplesLocalAdapter: {
         createSourceExampleEffect: () =>
           Effect.succeed({
             resolvedExample: buildResolvedExample("resolved_source"),
@@ -543,6 +666,12 @@ function buildResolvedExample(id: string): ResolvedExample {
         resourceId: "org_123",
         resourceType: "organization",
       },
+      {
+        operation: "delete",
+        order: 2,
+        resourceId: "workspace_123",
+        resourceType: "workspace",
+      },
     ],
     createdAt: new Date("2026-05-27T00:00:00.000Z"),
     graph: {
@@ -571,4 +700,80 @@ function buildResolvedExample(id: string): ResolvedExample {
     id,
     name: "artifact-workflow",
   })
+}
+
+function buildCleanupReceipt() {
+  const runId = "run-test-123"
+  const resources = [
+    {
+      cleanupOrder: 1,
+      ownerPackage: "@repo/workspaces",
+      resourceId: "workspace_123",
+      resourceType: "workspace",
+    },
+    {
+      cleanupOrder: 2,
+      ownerPackage: "@repo/auth",
+      resourceId: `member_examples_int_${runId}`,
+      resourceType: "member",
+    },
+    {
+      cleanupOrder: 3,
+      ownerPackage: "@repo/auth",
+      resourceId: `user_examples_int_${runId}`,
+      resourceType: "user",
+    },
+    {
+      cleanupOrder: 4,
+      ownerPackage: "@repo/auth",
+      resourceId: `org_examples_int_${runId}`,
+      resourceType: "organization",
+    },
+  ]
+  const resolvedExample = createResolvedExample({
+    cleanupHints: resources.map((resource) => ({
+      operation: "delete",
+      order: resource.cleanupOrder,
+      resourceId: resource.resourceId,
+      resourceType: resource.resourceType,
+    })),
+    createdAt: new Date("2026-07-10T00:00:00.000Z"),
+    graph: {
+      agentRunIds: [],
+      chatIds: [],
+      documentIds: [],
+      evidenceClaimIds: [],
+      exportArtifactIds: [],
+      organizationId: `org_examples_int_${runId}`,
+      resources: resources.map((resource) => ({
+        ownerPackage: resource.ownerPackage,
+        resourceId: resource.resourceId,
+        resourceType: resource.resourceType,
+      })),
+      storageObjectIds: [],
+      userIds: [`user_examples_int_${runId}`],
+      workspaceId: "workspace_123",
+    },
+    id: `resolved_example_examples_int_${runId}`,
+    name: "artifact-workflow",
+  })
+
+  return {
+    cleanup: {
+      cleanupHints: resolvedExample.metadata.cleanupHints,
+      resources: resolvedExample.graph.resources,
+    },
+    environment: {
+      harnessWorkspace: "test-workspace",
+      nodeEnv: "test",
+      safety: "local-development-only",
+      vercelEnv: null,
+    },
+    example: {
+      materializedResolvedExampleId: resolvedExample.id,
+      name: resolvedExample.name,
+      sourceResolvedExampleId: "resolved_example_source",
+    },
+    runId,
+  }
 }

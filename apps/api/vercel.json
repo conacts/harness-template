@@ -1,11 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
-      "path": "/api/cron/organization-digest",
-      "schedule": "0 8 * * *"
-    }
-  ],
+  "crons": [],
   "functions": {
     "src/queues/workspace-events.ts": {
       "experimentalTriggers": [

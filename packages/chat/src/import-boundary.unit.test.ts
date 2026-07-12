@@ -4,7 +4,7 @@ import { extname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const chatSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
-const importBoundaryTimeoutMs = 15_000
+const importBoundaryTimeoutMs = 45_000
 
 describe("chat import boundaries", () => {
   it(

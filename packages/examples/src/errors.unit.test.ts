@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import {
   ExampleExecutionError,
   ExampleInputError,
+  ExampleMaterializationProjectionError,
   ExampleNotFoundError,
   ResolvedExampleError,
 } from "./index.js"
@@ -26,6 +27,11 @@ describe("@repo/examples errors", () => {
         resolvedExampleId: "resolved_example_1",
         reason: "missing cleanup hints",
       })
+      const projectionError = new ExampleMaterializationProjectionError({
+        code: "EXAMPLES_MATERIALIZATION_CLEANUP_HINT_MISSING",
+        message: "Created materialization resources require cleanup hints.",
+        resourceKey: "workspace:workspace_1",
+      })
 
       assert.strictEqual(inputError._tag, "ExampleInputError")
       assert.strictEqual(inputError.field, "organizationId")
@@ -36,6 +42,8 @@ describe("@repo/examples errors", () => {
       assert.strictEqual(resolvedExampleError._tag, "ResolvedExampleError")
       assert.strictEqual(resolvedExampleError.resolvedExampleId, "resolved_example_1")
       assert.strictEqual(resolvedExampleError.reason, "missing cleanup hints")
+      assert.strictEqual(projectionError._tag, "ExampleMaterializationProjectionError")
+      assert.strictEqual(projectionError.resourceKey, "workspace:workspace_1")
     })
   )
 })

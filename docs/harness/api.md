@@ -205,11 +205,14 @@ modules so `app.ts` remains a composition root. Public readiness responses
 should expose stable dependency status only; raw provider or database exception
 messages belong in local diagnostics, not the `/ready` JSON body.
 
-Cron endpoints such as `/api/cron/organization-digest` live in
-`packages/api/src/modules/cron`. Keep cron routes infrastructure-facing: verify
+Opt-in cron route examples live in `packages/api/src/modules/cron`. The root API
+app mounts only jobs classified as `enabled-product` in `packages/cron`. The
+organization digest is currently a `disabled-example`, so
+`/api/cron/organization-digest` is absent from the default app and OpenAPI
+document. When promoting a cron route, keep it infrastructure-facing: verify
 the Vercel cron bearer token, start or enqueue durable work, and return JSON.
-Do not run long agent or workflow logic directly in the route handler.
-Use `packages/cron` for cron job ids, route paths, schedules, and Vercel cron
+Do not run long agent or workflow logic directly in the route handler. Use
+`packages/cron` for job ids, route paths, schedules, status, and Vercel cron
 definition checks so API routes and deployment config do not drift.
 
 ## CLI Contract

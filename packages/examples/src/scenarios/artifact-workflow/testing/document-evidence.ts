@@ -37,7 +37,7 @@ export type MaterializedArtifactWorkflowDocumentEvidence = {
 }
 
 export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
-  "examples.testing.materializeArtifactWorkflowDocumentEvidence"
+  "examples.local.materializeArtifactWorkflowDocumentEvidence"
 )(function* (input: {
   readonly actor: ArtifactWorkflowActor
   readonly auditContext: ArtifactWorkflowAuditContext

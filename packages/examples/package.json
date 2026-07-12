@@ -23,13 +23,13 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./testing": {
+    "./local": {
       "production": {
-        "types": "./dist/testing.d.ts",
-        "default": "./dist/testing.js"
+        "types": "./dist/local/index.d.ts",
+        "default": "./dist/local/index.js"
       },
-      "types": "./src/testing.ts",
-      "default": "./src/testing.ts"
+      "types": "./src/local/index.ts",
+      "default": "./src/local/index.ts"
     }
   },
   "dependencies": {
@@ -40,14 +40,14 @@
     "@repo/documents": "workspace:*",
     "@repo/evidence": "workspace:*",
     "@repo/exports": "workspace:*",
+    "@repo/storage": "workspace:*",
+    "@repo/tools": "workspace:*",
     "@repo/workspaces": "workspace:*",
     "effect": "4.0.0-beta.69"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.0-beta.69",
     "@repo/harness": "workspace:*",
-    "@repo/storage": "workspace:*",
-    "@repo/tools": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",

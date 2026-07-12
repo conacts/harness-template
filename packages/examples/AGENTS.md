@@ -16,7 +16,10 @@ Package status: `incubating`.
 
 ## Do
 
-- Keep this package focused on example composition and resolved-example output.
+- Keep the root export focused on example composition and resolved-example
+  output.
+- Keep write/delete behavior behind the explicit `@repo/examples/local`
+  subpath and a validated local/development target.
 - Keep examples importable. Do not add package-local operator commands or
   resolved-example file writers without a new architecture decision.
 - Keep the scenario catalog honest. Do not add a name to
@@ -29,21 +32,25 @@ Package status: `incubating`.
   `graph` and keeps cleanup hints under `metadata.cleanupHints`.
 - Keep selectable examples complete by construction. Scenario options may add
   flavors or tune scale, but they must still return a coherent complete graph.
-- Let future seed or materializer commands consume examples. Do not put operator
-  command behavior in this package.
+- Let CLI or harness commands consume the local adapter. Do not put command
+  parsing, output formatting, or receipt-file behavior in this package.
 - Keep any DB materialization helpers under scenario-local `testing/` folders.
   They exist only to prove example graphs can be created through real package
   services, not as reusable seed commands.
 - Require a validated local/development materializer target before any
   scenario-local testing helper writes durable state.
+- Project operator receipts from `ResolvedExample.graph.resources` and
+  `metadata.cleanupHints`; do not maintain a second resource vocabulary in the
+  CLI.
+- Cleanup only resources from a validated receipt and materializer run scope.
+  Preserve hint order and report deleted, skipped, and failed resources.
 
 ## Do Not
 
 - Do not add broad harness or CLI commands in this package.
-- Do not write files, durable receipts, or materialized state from this package.
-- Do not seed databases directly from package runtime exports.
-- Do not execute cleanup from this package. Cleanup hints are metadata for a
-  future consumer.
+- Do not write files or persist durable receipts from this package.
+- Do not expose write/delete behavior from the root package export.
+- Do not turn the local adapter into general-purpose database administration.
 - Do not deep import another package's private `src/*` implementation files.
 - Do not create empty `src/scenarios/`, `src/testing/`, `src/audit/`, or
   `src/queues/` folders.

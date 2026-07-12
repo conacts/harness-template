@@ -301,8 +301,9 @@ that are not product-owned action surfaces yet:
 - `health`, `ready`, `identity`, and `doctor` are system diagnostics.
 - `api-keys *` commands stay local to auth/server credential management until a
   properly authenticated product route owns that behavior.
-- `examples materialize-artifact-workflow` is local materialization tooling that
-  consumes examples; it is not a product capability.
+- `examples materialize-artifact-workflow` and
+  `examples cleanup-artifact-workflow` are local operator tooling that consume
+  examples; they are not product capabilities.
 
 To add another package to reverse-required API coverage:
 

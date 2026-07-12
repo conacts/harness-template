@@ -40,6 +40,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    feature, module, provider, workflow, or package belongs.
 16. `docs/harness/generator-contract.md` before changing generator behavior or
     adding package, product-domain, scenario, example, tool, or workflow rails.
+    Read `docs/harness/repository-invariants.md` before changing workspace
+    classification, distribution roles, registry eligibility, or invariant
+    report behavior.
 17. `docs/harness/product-domain-generator.md` before adding a product domain
     that needs package, API, journey, audit, and docs rails.
 18. `docs/harness/architecture.md` for package layout, typed-core boundaries,
@@ -200,7 +203,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm lint` after changing env access patterns; Oxlint owns the raw
   `process.env` guardrail. Use `pnpm architecture:check` after changing package
   boundaries, generator templates, transaction layout, audit writes, or
-  capability folders. Use the
+  capability folders. Use `pnpm invariants:check:strict` before completing a
+  distribution phase or publishing registry fixtures. Use the
   `improve-codebase-architecture` skill at merge seams for subjective module
   depth and locality review.
 - Use Oxfmt through `pnpm format` and `pnpm format:check`; keep formatter

@@ -88,6 +88,7 @@ pnpm cli agents complete-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli agents fail-run --api-key org_test_... --agent-run-id agent_run_123 --error-message "Provider failed."
 pnpm cli agents cancel-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli examples materialize-artifact-workflow --run-id local-demo
+pnpm cli examples cleanup-artifact-workflow --receipt-json '<receipt-data-json>'
 pnpm cli api-keys create --config-id org_test --user-id user_123 --organization-id org_123 --name "Local smoke key"
 pnpm cli api-keys list --config-id org_test --organization-id org_123
 pnpm cli api-keys context --key org_test_...
@@ -291,22 +292,43 @@ separate `@repo/evidence` composition step.
 
 `examples materialize-artifact-workflow` is a local/development-only seed
 consumer for the resolved `@repo/examples` artifact-workflow shape. It loads the
-source `ResolvedExample`, writes a coherent organization, workspace, document,
-evidence, export, chat, and agent graph through package services and approved
-testing setup surfaces, then prints a JSON receipt with created ids and cleanup
-hints.
+source `ResolvedExample`, calls the explicit `@repo/examples/local` adapter,
+writes a coherent organization, workspace, document, evidence, export, chat,
+and agent graph, then prints a JSON receipt whose cleanup projection is derived
+from the materialized resolved graph.
 
 Run it through the root convenience script after `pnpm runtime:setup` and
 `pnpm db:setup`:
 
 ```bash
-pnpm examples:materialize -- --run-id local-demo
+pnpm examples:materialize --run-id local-demo
 ```
 
-The command refuses `NODE_ENV=production`, `VERCEL_ENV=preview`, or
-`VERCEL_ENV=production`. Keep this surface out of `packages/examples`; that
-package remains the importable example source, while the CLI/root script owns
-operator-side materialization.
+Cleanup consumes that emitted receipt rather than inferring resources from a
+run id. Capture the command's `.data` object and pass it back as JSON:
+
+```bash
+receipt=$(pnpm --silent examples:materialize --run-id local-demo)
+receipt_data=$(printf '%s' "$receipt" | jq -c '.data')
+pnpm examples:cleanup --receipt-json "$receipt_data"
+```
+
+Cleanup validates the same local/development target, checks the receipt's
+deterministic run identity and resource ownership, sorts cleanup hints by their
+declared order and resource key,
+and returns `deleted`, `skipped`, and `failed` arrays. Running the same cleanup
+again is safe: already absent resources are reported as skipped. A partial
+failure returns a non-zero CLI result with the cleanup summary in `data`.
+
+The materializer projection is bounded to 128 resources, 128 cleanup hints,
+512 characters per string field, and 32 KiB of serialized data. The complete
+CLI receipt is capped at 40 KiB. Cleanup rejects oversized input before parsing
+JSON or loading the database client.
+
+Both commands refuse `NODE_ENV=production`, `VERCEL_ENV=preview`, or
+`VERCEL_ENV=production`. The package root remains the importable example source;
+`@repo/examples/local` owns guarded adapter mechanics, while the CLI/root
+scripts own operator input, receipt JSON, output, and exit status.
 
 ## Evidence Smoke Commands
 

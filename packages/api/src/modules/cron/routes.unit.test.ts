@@ -1,8 +1,10 @@
+import { OpenAPIHono } from "@hono/zod-openapi"
 import { describe, expect, it, vi } from "vitest"
 import { Effect } from "effect"
 
-import { createApiApp, type CreateApiAppOptions } from "../../app.js"
+import { errorHandler } from "../../middleware/error-handler.js"
 
+import { createCronRoutes, type CreateCronRoutesOptions } from "./routes.js"
 import type { CronService, OrganizationDigestWorkflowStarter } from "./service.js"
 
 describe("cron routes", () => {
@@ -10,7 +12,7 @@ describe("cron routes", () => {
     const service = createCronServiceStub()
     const app = createApiTestApp({
       cronSecret: "cron_secret_123",
-      cronService: service,
+      service,
     })
 
     const response = await app.request("/api/cron/organization-digest")
@@ -27,7 +29,7 @@ describe("cron routes", () => {
     const service = createCronServiceStub()
     const app = createApiTestApp({
       cronSecret: "cron_secret_123",
-      cronService: service,
+      service,
     })
 
     const response = await app.request("/api/cron/organization-digest", {
@@ -47,7 +49,7 @@ describe("cron routes", () => {
   it("fails loudly when the cron secret is not configured", async () => {
     const service = createCronServiceStub()
     const app = createApiTestApp({
-      cronService: service,
+      service,
     })
 
     const response = await app.request("/api/cron/organization-digest", {
@@ -116,11 +118,13 @@ describe("cron routes", () => {
   })
 })
 
-function createApiTestApp(options: CreateApiAppOptions = {}) {
-  return createApiApp({
-    logger: false,
-    ...options,
-  })
+function createApiTestApp(options: CreateCronRoutesOptions = {}) {
+  const app = new OpenAPIHono()
+
+  app.onError(errorHandler)
+  app.route("/api/cron", createCronRoutes(options))
+
+  return app
 }
 
 function createCronServiceStub(): CronService {

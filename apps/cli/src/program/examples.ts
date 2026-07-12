@@ -1,4 +1,7 @@
-import { runExamplesMaterializeArtifactWorkflow } from "../commands.js"
+import {
+  runExamplesCleanupArtifactWorkflow,
+  runExamplesMaterializeArtifactWorkflow,
+} from "../commands.js"
 import { type CommandRegistrationContext, writeResult } from "./shared.js"
 
 export function registerExampleCommands(context: CommandRegistrationContext): void {
@@ -20,8 +23,29 @@ export function registerExampleCommands(context: CommandRegistrationContext): vo
         stdout
       )
     })
+
+  examples
+    .command("cleanup-artifact-workflow")
+    .description("Clean up an artifact-workflow materialization from its JSON receipt.")
+    .requiredOption(
+      "--receipt-json <json>",
+      "Materializer receipt data emitted by materialize-artifact-workflow."
+    )
+    .action(async (options: ExamplesCleanupArtifactWorkflowCommandOptions) => {
+      await writeResult(
+        runExamplesCleanupArtifactWorkflow({
+          ...commandOptions,
+          receiptJson: options.receiptJson,
+        }),
+        stdout
+      )
+    })
 }
 
 type ExamplesMaterializeArtifactWorkflowCommandOptions = {
   readonly runId?: string
+}
+
+type ExamplesCleanupArtifactWorkflowCommandOptions = {
+  readonly receiptJson: string
 }

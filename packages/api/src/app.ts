@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { isCronJobEnabled, organizationDigestCronJob } from "@repo/cron"
 import type { WorkspaceQueuePublisher, WorkspacesService } from "@repo/workspaces"
 import { requestId } from "hono/request-id"
 import type { RequestIdVariables } from "hono/request-id"
@@ -95,14 +96,16 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       checkDatabase: options.checkDatabase,
     })
   )
-  app.route(
-    "/api/cron",
-    createCronRoutes({
-      cronSecret: options.cronSecret,
-      service: options.cronService,
-      workflows: options.workflows,
-    })
-  )
+  if (isCronJobEnabled(organizationDigestCronJob)) {
+    app.route(
+      "/api/cron",
+      createCronRoutes({
+        cronSecret: options.cronSecret,
+        service: options.cronService,
+        workflows: options.workflows,
+      })
+    )
+  }
 
   app.route(
     "/identity",

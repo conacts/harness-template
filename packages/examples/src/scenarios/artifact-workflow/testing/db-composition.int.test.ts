@@ -1,10 +1,12 @@
 import { Effect } from "effect"
-import { afterEach, beforeAll, describe, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import { cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { createArtifactWorkflowExampleEffect } from "../example.js"
+import { cleanupArtifactWorkflowExampleEffect } from "../../../local/cleanup.js"
+import { projectResolvedExampleForMaterializationEffect } from "../../../local/projection.js"
 import { assertMaterializedArtifactWorkflow } from "./assertions.js"
 import {
   createArtifactWorkflowMaterializerTarget,
@@ -129,6 +131,67 @@ describe("artifact workflow example DB composition", () => {
       auditActions,
       materialized,
       persisted,
+    })
+  })
+
+  it("materializes, cleans up, verifies removal, and skips an idempotent second cleanup", async () => {
+    const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 10)
+    const sourceExample = await Effect.runPromise(
+      createArtifactWorkflowExampleEffect().pipe(Effect.orDie)
+    )
+    const materialized = await Effect.runPromise(
+      materializeArtifactWorkflowExampleEffect({
+        dbClient,
+        onCreatedOrganizationId: (organizationId) => {
+          createdOrganizationIds.push(organizationId)
+        },
+        onCreatedUserId: (userId) => {
+          createdUserIds.push(userId)
+        },
+        runId,
+        sourceResolvedExample: sourceExample.resolvedExample,
+        target,
+      }).pipe(Effect.orDie)
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const firstCleanup = await Effect.runPromise(
+      cleanupArtifactWorkflowExampleEffect({
+        dbClient,
+        projection,
+        runId,
+        target,
+      })
+    )
+    const persistedOrganizations = await dbClient.pool.query<{ readonly id: string }>(
+      'select "id" from "organization" where "id" = $1',
+      [materialized.organization.id]
+    )
+    const persistedUsers = await dbClient.pool.query<{ readonly id: string }>(
+      'select "id" from "user" where "id" = $1',
+      [materialized.user.id]
+    )
+    const secondCleanup = await Effect.runPromise(
+      cleanupArtifactWorkflowExampleEffect({
+        dbClient,
+        projection,
+        runId,
+        target,
+      })
+    )
+
+    expect(firstCleanup.counts).toEqual({
+      deleted: projection.cleanupHints.length,
+      failed: 0,
+      skipped: 0,
+    })
+    expect(persistedOrganizations.rows).toEqual([])
+    expect(persistedUsers.rows).toEqual([])
+    expect(secondCleanup.counts).toEqual({
+      deleted: 0,
+      failed: 0,
+      skipped: projection.cleanupHints.length,
     })
   })
 })

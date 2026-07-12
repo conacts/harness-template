@@ -28,10 +28,6 @@ export function getDeploymentRuntime(env: DeploymentEnv = process.env): Deployme
   }
 }
 
-export function shouldUseHarnessRuntimeEnv(env: DeploymentEnv = process.env) {
-  return getDeploymentRuntime(env).kind === "local"
-}
-
 export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOptions) {
   const fallbackUrl = options.fallbackUrl
   const project = (options.projects ?? readRelatedProjects()).find(

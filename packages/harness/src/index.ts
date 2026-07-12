@@ -88,6 +88,7 @@ export {
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
+export * from "./repository-invariants/index.js"
 export { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 export type { HarnessSetupEffect, HarnessSetupResult } from "./setup.js"
 export {

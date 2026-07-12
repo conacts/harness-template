@@ -5,7 +5,6 @@ import {
   isVercelRuntime,
   resolveRelatedProjectUrl,
   resolveVercelSelfUrl,
-  shouldUseHarnessRuntimeEnv,
   toVercelHttpsUrl,
 } from "./vercel.js"
 
@@ -47,13 +46,6 @@ describe("getDeploymentRuntime", () => {
   it("classifies local and Vercel runtimes", () => {
     expect(getDeploymentRuntime({})).toEqual({ kind: "local" })
     expect(getDeploymentRuntime({ VERCEL: "1" })).toEqual({ kind: "vercel" })
-  })
-})
-
-describe("shouldUseHarnessRuntimeEnv", () => {
-  it("uses generated harness env locally and platform env on Vercel", () => {
-    expect(shouldUseHarnessRuntimeEnv({})).toBe(true)
-    expect(shouldUseHarnessRuntimeEnv({ VERCEL: "1" })).toBe(false)
   })
 })
 

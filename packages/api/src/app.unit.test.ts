@@ -517,7 +517,7 @@ describe("api app", () => {
     expect(document.info.title).toBe("Harness Template API")
     expect(document.paths["/health"]).toBeDefined()
     expect(document.paths["/ready"]).toBeDefined()
-    expect(document.paths["/api/cron/organization-digest"]).toBeDefined()
+    expect(document.paths["/api/cron/organization-digest"]).toBeUndefined()
     expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
     const workspacesPath = document.paths["/workspaces"] ?? document.paths["/workspaces/"]
 

@@ -3,16 +3,18 @@
 Reusable example contracts for the harness template.
 
 This package owns local/development example composition and typed resolved
-example output. It is an importable example source, not a command surface.
+example output. The root export is an importable example source, not a command
+surface. The explicit `@repo/examples/local` subpath is the guarded adapter for
+operator-owned materialization, receipt projection, and cleanup.
 
 ## Package Status
 
 `incubating`
 
 The package owns the first in-memory artifact-workflow scenario. Database-backed
-composition is covered by a focused integration test and a testing-only
-materializer surface consumed by the root `pnpm examples:materialize` command.
-Package-owned materialization commands remain intentionally out of scope.
+composition and cleanup are covered by focused integration tests. The CLI
+consumes the `./local` adapter; package-owned commands remain intentionally out
+of scope.
 
 ## Scope
 
@@ -22,22 +24,24 @@ This package should own:
 - an implemented scenario catalog with a default scenario selection;
 - resolved-example helper functions that keep output deterministic;
 - package-specific typed errors;
-- future local/development example composition.
+- local/development example composition;
+- a guarded `./local` adapter that projects receipts and materializes or cleans
+  only validated local state.
 
 This package should not own:
 
 - product services or product state transitions;
 - database schema, repositories, or migrations;
 - harness or CLI command implementations;
-- database seeding commands or seed execution;
+- general-purpose database seed or administration behavior;
 - journey/e2e assertions;
 - package-local testing helpers that belong in the package owning the records;
-- cleanup execution.
+- receipt file persistence.
 
 Use this mental model:
 
 ```text
-builder -> factory -> scenario -> example -> future seed/materializer
+builder -> factory -> scenario -> example -> local materializer adapter -> operator command
 ```
 
 The repo-wide generator contract in `docs/harness/generator-contract.md`
@@ -52,12 +56,15 @@ Package-local builders, factories, and scenarios live in the owning package:
   lifecycles;
 - **examples** compose package scenarios into complete local/development
   application graphs;
-- **future seed/materializers** may consume examples and decide where and how to
-  write durable state.
+- **local materializer adapters** consume resolved examples behind an explicit
+  local/development safety target;
+- **operator commands** select the environment, print receipts, and choose when
+  to materialize or clean up.
 
 `@repo/examples` sits at the example step. It composes public package testing
-surfaces and services into realistic local/development state descriptions. It
-does not execute the future seed/materializer step itself.
+surfaces and services into realistic local/development state descriptions.
+`@repo/examples/local` is a separate runtime adapter seam; importing the root
+package cannot write or delete durable state.
 
 ## Resolved Example Boundary
 
@@ -82,20 +89,20 @@ Examples may gain flavors or configuration later, such as a small artifact
 workflow, a larger SEC-1-style workspace, or optional chat/agent trails. Those
 options should tune a complete example, not create incomplete variants.
 
-Examples do not write files, persist receipts, seed databases directly, expose
-CLI commands, or own cleanup execution. They return importable, deterministic
-data. Seed or materializer commands consume `@repo/examples` and decide how to
-persist or clean up local state at the command boundary.
+Root examples do not write files, persist receipts, seed databases directly,
+expose CLI commands, or execute cleanup. They return importable, deterministic
+data. The `./local` adapter composes approved package services and DB cleanup
+helpers only after validating a branded local/development target. The CLI owns
+environment parsing, receipt JSON, exit status, and command registration.
 
 Scenario-local `testing/` helpers may materialize an example through real
 package services for integration tests and local/development command consumers.
-Those helpers are proof fixtures and approved testing surfaces, not package
-runtime seed commands or cleanup executors.
-Write-capable testing materializers require a validated local/development target
-created by the testing adapter before any durable state is written. Command
-surfaces such as `apps/cli` own environment parsing and then pass the validated
-target into the materializer; direct imports cannot call the write path with
-only a raw DB client.
+Those helpers remain internal proof fixtures. The public runtime facade is
+`@repo/examples/local`, not `@repo/examples/testing`.
+Write-capable local adapters require a validated local/development target before
+durable state is written or deleted. Command surfaces such as `apps/cli` own
+environment parsing and pass the validated target into the adapter; direct
+imports cannot call the write path with only a raw DB client.
 
 The first intended scenario is `artifact-workflow`:
 
@@ -132,6 +139,21 @@ The package currently exports:
 - `createArtifactWorkflowExampleEffect`;
 - typed example errors.
 
+The `@repo/examples/local` subpath exports:
+
+- the branded artifact-workflow materializer target;
+- materialization through approved package services;
+- deterministic receipt projection from `ResolvedExample` resources and
+  cleanup hints;
+- receipt decoding and validation with bounded arrays, strings, and serialized
+  size;
+- ordered, scope-checked cleanup with deleted, skipped, and failed results.
+
+The current projection contract accepts at most 128 resources, 128 cleanup
+hints, 512 characters per string field, and 32 KiB of serialized projection
+data. Cleanup sorts validated hints by `order` and then `resourceKey`; it does
+not trust caller-supplied JSON array order.
+
 `exampleNames` is intentionally not a wish list. It must include only
 implemented scenarios that `createExampleEffect` can execute.
 
@@ -153,12 +175,16 @@ src/scenarios/artifact-workflow/
     db-composition.int.test.ts
     materialize.ts
     readback.ts
+src/local/
+  index.ts
+  projection.ts
+  cleanup.ts
 ```
 
 `definition.ts` owns catalog metadata, `example.ts` owns the public in-memory
 example constructor, `graph.ts` owns deterministic resolved graph construction,
-and `testing/` proves the same shape can be materialized through real package
-services.
+and `testing/` contains scenario-specific DB composition internals. `local/`
+is the deliberate local/development runtime adapter consumed by the CLI.
 
 `pnpm gen example` is reserved as a future docs-only generator placeholder for
 this shape. It should generate complete example graph rails inside
@@ -174,5 +200,7 @@ own a real reusable graph.
 
 ```sh
 pnpm --filter @repo/examples test:unit
+pnpm --filter @repo/examples test:int
 pnpm --filter @repo/examples typecheck
+pnpm --filter cli test:unit
 ```

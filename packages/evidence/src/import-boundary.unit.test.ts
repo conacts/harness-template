@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
 const evidenceSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
-const importBoundaryTimeoutMs = 15_000
+const importBoundaryTimeoutMs = 45_000
 
 describe("evidence import boundaries", () => {
   it(

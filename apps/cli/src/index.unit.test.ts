@@ -78,6 +78,36 @@ describe("CLI entrypoint", () => {
     expect(process.exitCode).toBe(0)
   })
 
+  it("parses the examples cleanup receipt option before database work", async () => {
+    const { getOutput, stdout } = createWritableStream()
+    const program = createProgram({
+      commandOptions: {
+        env: {
+          ...env,
+          DATABASE_URL: "postgres://local:test@127.0.0.1:5432/harness_cli_test",
+          NODE_ENV: "test",
+        },
+      },
+      stdout,
+    })
+
+    await program.parseAsync(
+      ["examples", "cleanup-artifact-workflow", "--receipt-json", "not-json"],
+      {
+        from: "user",
+      }
+    )
+
+    expect(JSON.parse(getOutput())).toMatchObject({
+      command: "examples cleanup-artifact-workflow",
+      error: {
+        code: "EXAMPLES_CLEANUP_RECEIPT_INVALID",
+      },
+      ok: false,
+    })
+    expect(process.exitCode).toBe(1)
+  })
+
   it("parses API key creation options", async () => {
     const { getOutput, stdout } = createWritableStream()
     const program = createProgram({

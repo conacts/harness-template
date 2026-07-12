@@ -1,0 +1,165 @@
+# Repository Invariant Report
+
+This document explains the repository classification, advisory report, and
+selected mechanical enforcement introduced by HAR-40 and HAR-52.
+
+## Operator Command
+
+Run:
+
+```bash
+pnpm invariants:report
+```
+
+The command prints JSON. Use the silent pnpm form when another tool needs to
+parse stdout directly:
+
+```bash
+pnpm --silent invariants:report
+```
+
+Output is compact by default. Pass `-- --pretty` for indented JSON. Each surface
+includes the total `evidenceCount` and at most five deterministic evidence paths
+so the agent-facing report remains bounded as packages deepen.
+
+Use the focused enforcement command when checking whether selected mechanical
+drift is allowed:
+
+```bash
+pnpm invariants:check
+```
+
+`pnpm architecture:check` runs that focused check after the existing package
+boundary checks, so it is also part of `pnpm ci:pr`. Invalid classification
+JSON, unreadable workspace manifests, report execution failures, and selected
+hard findings return a non-zero exit code. Advisory findings are printed in a
+separate section without failing the command.
+
+Use the strict handoff gate before completing an architecture/distribution
+phase or publishing registry fixtures:
+
+```bash
+pnpm invariants:check:strict
+```
+
+Strict mode fails on both selected hard findings and advisories. It is not part
+of the normal PR gate because new dependency-direction findings should first be
+reported and reviewed rather than becoming accidental policy.
+
+## Source Of Truth
+
+[`repository.classification.json`](../../repository.classification.json) is the
+machine-readable declaration for current `apps/*` and `packages/*` workspaces.
+Every workspace must be classified or explicitly excluded.
+
+Classification contains only intent that cannot be derived reliably:
+
+- implementation kind;
+- distribution role;
+- core, optional, or reference-only installation status;
+- maturity;
+- registry eligibility and prospective item name;
+- required and intentionally absent surfaces;
+- runtime and provider constraints;
+- explicit exceptions with reasons.
+
+Implementation kind and distribution role are separate. For example, a
+`durable-primitive` implementation may still be an optional `capability`; it is
+not automatically part of the kernel or ready for registry publication.
+
+Do not copy workspace dependency lists or detected surface files into the
+classification. The report derives them from package manifests and source.
+
+## Derived Shape
+
+For each workspace, the report derives runtime workspace dependencies and these
+surface categories where practical:
+
+| Surface | Primary evidence |
+| --- | --- |
+| `actions` | Owning `src/actions.ts`. |
+| `access` | Owning access package or non-test `access.ts`. |
+| `audit` | Owning audit package or package-local `src/audit/`. |
+| `transaction` | `src/service/transactions/` or DB transaction modules. |
+| `repository` | Non-test repository files or directories. |
+| `service` | Non-test service files or directories. |
+| `api` | API owner or package references under `packages/api`. |
+| `cli` | CLI owner, package imports, or matching command modules. |
+| `journey` | Journeys owner, package imports, or matching journey modules. |
+| `queue` | Queues owner or package-local `src/queues/`. |
+| `workflow` | Workflows owner or package references under `packages/workflows`. |
+| `tool` | Tools owner or package-local `src/tools/`. |
+| `env` | Non-test `env.ts`. |
+
+Source derivation is intentionally conservative. It proves repository shape,
+not that every detected route, command, or journey exercises every action.
+Action closure remains owned by `pnpm actions:check`.
+
+## Surface Statuses
+
+Each surface receives one status:
+
+- `present`: source evidence exists;
+- `missing`: classification requires the surface but no evidence exists;
+- `valid-absence`: classification explicitly says the surface should not exist
+  and no evidence exists;
+- `unexpected-present`: source evidence contradicts an intentional absence;
+- `not-declared`: no expectation was declared and no evidence exists.
+
+This distinction prevents thin provider, configuration, example, and transport
+workspaces from looking incomplete merely because a durable-package surface is
+not appropriate for them.
+
+## Enforcement Policy
+
+HAR-52 promotes only explicit contract contradictions to hard failures:
+
+- duplicate, unclassified, or orphaned workspace declarations;
+- a surface declared both required and intentionally absent;
+- missing required surfaces, including declared transaction rails;
+- present surfaces declared intentionally absent;
+- lifecycle transaction folders whose package README lost its transaction
+  matrix;
+- registry eligibility/name inconsistencies;
+- workspace dependencies without a classified report entry.
+
+The following remain advisory-only:
+
+- kernel packages that depend on optional or reference-only workspaces;
+- full-reference dependencies on starter/example workspaces without an
+  explicit classification exception;
+- any future report code not deliberately added to the hard-failure policy.
+
+These dependency-direction findings can reveal real problems, but resolving
+them may require decoupling, reclassification, a documented mount exception, or
+accepting the reference composition. That remains architecture review work.
+
+The Phase 3 completion baseline classifies all 40 current workspaces with no
+findings. The initial kernel-to-optional advisory was resolved by moving the
+local-versus-Vercel harness env decision into `@repo/harness`, removing its
+runtime dependency on optional `@repo/deployment`.
+
+## Registry Interpretation
+
+`registry.eligible` means a workspace is a candidate for future source
+distribution. It does not publish an item and does not promise that dependency
+closure, installation fixtures, upgrades, or uninstall behavior are complete.
+HAR-58 owns the first shadcn-compatible installation proof.
+
+## Adding Or Removing A Workspace
+
+When adding a workspace:
+
+1. add its `repository.classification.json` entry in the same change;
+2. declare non-derivable intent only;
+3. run `pnpm invariants:report` and inspect warnings and surface statuses;
+4. run `pnpm architecture:check`, `pnpm workspace:check`, `pnpm docs:check`, and
+   the normal package tests.
+
+When removing a workspace, remove its classification entry. An orphaned entry
+is a hard architecture failure.
+
+Generator output does not yet edit the root classification file. A generated
+workspace therefore fails `pnpm architecture:check` until the owning change
+makes the distribution decision explicitly. Future generator work may make the
+root edit mechanical once the distribution policy can be supplied safely.

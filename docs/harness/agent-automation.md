@@ -23,9 +23,13 @@ Vercel Cron -> internal API route -> durable workflow -> bounded agent step -> a
   app-owned resources. Do not rely on an agent filesystem as the source of
   truth.
 
-## First Use Case
+## Disabled Reference Use Case
 
-The reference use case should be a daily organization intelligence digest.
+The repository retains a daily organization intelligence digest as a reference
+module, but it is a `disabled-example`, not an installed product capability.
+The full-reference checkout does not mount its API route, schedule it in
+Vercel, or start Workflow DevKit workers for it. Promote it to
+`enabled-product` only after the steps below own real product behavior.
 
 1. Cron calls an internal API route such as `/api/cron/organization-digest`.
 2. The route verifies `CRON_SECRET`.
@@ -72,11 +76,13 @@ filesystem.
 ## Vercel Cron
 
 Cron job definitions live in `packages/cron` so job ids, route paths, and
-schedules have one typed source of truth. The API project's `apps/api/vercel.json`
-still declares the Vercel platform cron entries, and the API Nitro config
-validates that file against `packages/cron` before emitting Build Output API
-configuration. Cron schedules use five-field cron syntax and run in UTC. Vercel
-invokes the configured production deployment path.
+schedules have one typed source of truth. Every definition is classified as
+`disabled-example` or `enabled-product`. Only enabled product jobs are mounted
+by the API app, emitted into `apps/api/vercel.json`, and allowed to activate the
+Workflow runtime. The API Nitro config validates that file against
+`packages/cron` before emitting Build Output API configuration. Cron schedules
+use five-field cron syntax and run in UTC. Vercel invokes the configured
+production deployment path.
 
 Keep cron routes thin:
 
@@ -90,7 +96,7 @@ Do not do long-running agent work directly inside the cron request handler.
 When adding a cron job:
 
 1. Define the job in `packages/cron` with a stable id, module-local route path,
-   and five-field UTC schedule.
+   five-field UTC schedule, and explicit status.
 2. Add the matching Vercel cron entry to `apps/api/vercel.json`.
 3. Add the API cron route in `packages/api/src/modules/cron`.
 4. Start the durable workflow or queue target from the route service.
@@ -132,21 +138,26 @@ programs, a Promise compatibility starter, an Effect-native starter, and
 services or layers because the starter is intentionally pure until a step owns a
 real dependency.
 
-The API app uses Nitro with `workflow/nitro` so Hono routes and Workflow DevKit
-directives compile together. Keep `apps/api/nitro.config.ts` small and route all
-requests through `src/server.ts`. Vercel cron definitions remain visible in
+The API app can use Nitro with `workflow/nitro` so Hono routes and Workflow
+DevKit directives compile together. The module is activated only when the cron
+registry contains an `enabled-product` job and the runtime is Vercel or locally
+opted in. Keep `apps/api/nitro.config.ts` small and route all requests through
+`src/server.ts`. Enabled Vercel cron definitions remain visible in
 `apps/api/vercel.json`; the Nitro config validates them against `packages/cron`
-and copies the package definitions into Build Output API during Vercel builds.
+and copies them into Build Output API during Vercel builds.
 
 ## Implementation Order
 
-1. Keep the initial cron route protected by `CRON_SECRET`.
-2. Keep workflow definitions inside `packages/workflows`.
-3. Implement the daily organization digest workflow with deterministic,
+1. Keep the organization digest classified as `disabled-example` while it is
+   only starter scaffolding.
+2. Implement the daily organization digest workflow with deterministic,
    testable service functions first.
-4. Add the Flue agent step only after the non-agent workflow path is clear.
-5. Add provider tools one at a time, with tests and docs for each permission
+3. Add the Flue agent step only after the non-agent workflow path is clear.
+4. Add provider tools one at a time, with tests and docs for each permission
    surface.
+5. Promote the cron job to `enabled-product`, add the matching Vercel entry,
+   and keep the route protected by `CRON_SECRET` only after the workflow is
+   complete.
 
 ## References
 

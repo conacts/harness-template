@@ -63,31 +63,97 @@
         },
         "required": ["ok"]
       },
-      "CronJobResponse": {
+      "IdentityOverviewResponse": {
         "type": "object",
         "properties": {
-          "job": {
+          "authBasePath": {
             "type": "string",
-            "enum": ["organization-digest"],
-            "example": "organization-digest"
+            "example": "/api/auth"
           },
-          "ok": {
-            "type": "boolean",
-            "enum": [true],
-            "example": true
-          },
-          "status": {
+          "module": {
             "type": "string",
-            "enum": ["started"],
-            "example": "started"
+            "enum": ["identity"],
+            "example": "identity"
           },
-          "workflowRunId": {
+          "provider": {
             "type": "string",
-            "minLength": 1,
-            "example": "run_123"
+            "enum": ["better-auth"],
+            "example": "better-auth"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityResource"
+            },
+            "example": ["user", "organization", "member", "apikey"]
           }
         },
-        "required": ["job", "ok", "status", "workflowRunId"]
+        "required": ["authBasePath", "module", "provider", "resources"]
+      },
+      "IdentityResource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "account",
+          "session",
+          "verification",
+          "organization",
+          "member",
+          "invitation",
+          "apikey"
+        ]
+      },
+      "ApiActorContextResponse": {
+        "type": "object",
+        "properties": {
+          "actorType": {
+            "type": "string",
+            "enum": ["api_key"],
+            "example": "api_key"
+          },
+          "apiKeyId": {
+            "type": "string",
+            "example": "api-key-id"
+          },
+          "configId": {
+            "type": "string",
+            "example": "org_test"
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["live", "test", "dev", "internal"],
+            "example": "test"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "organization-id"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ApiPermissionSet"
+          }
+        },
+        "required": [
+          "actorType",
+          "apiKeyId",
+          "configId",
+          "environment",
+          "organizationId",
+          "permissions"
+        ]
+      },
+      "ApiPermissionSet": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": {
+          "member": ["read"],
+          "organization": ["read"]
+        }
       },
       "ErrorResponse": {
         "type": "object",
@@ -260,98 +326,6 @@
           }
         },
         "required": ["message", "path"]
-      },
-      "IdentityOverviewResponse": {
-        "type": "object",
-        "properties": {
-          "authBasePath": {
-            "type": "string",
-            "example": "/api/auth"
-          },
-          "module": {
-            "type": "string",
-            "enum": ["identity"],
-            "example": "identity"
-          },
-          "provider": {
-            "type": "string",
-            "enum": ["better-auth"],
-            "example": "better-auth"
-          },
-          "resources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/IdentityResource"
-            },
-            "example": ["user", "organization", "member", "apikey"]
-          }
-        },
-        "required": ["authBasePath", "module", "provider", "resources"]
-      },
-      "IdentityResource": {
-        "type": "string",
-        "enum": [
-          "user",
-          "account",
-          "session",
-          "verification",
-          "organization",
-          "member",
-          "invitation",
-          "apikey"
-        ]
-      },
-      "ApiActorContextResponse": {
-        "type": "object",
-        "properties": {
-          "actorType": {
-            "type": "string",
-            "enum": ["api_key"],
-            "example": "api_key"
-          },
-          "apiKeyId": {
-            "type": "string",
-            "example": "api-key-id"
-          },
-          "configId": {
-            "type": "string",
-            "example": "org_test"
-          },
-          "environment": {
-            "type": "string",
-            "enum": ["live", "test", "dev", "internal"],
-            "example": "test"
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true,
-            "example": "organization-id"
-          },
-          "permissions": {
-            "$ref": "#/components/schemas/ApiPermissionSet"
-          }
-        },
-        "required": [
-          "actorType",
-          "apiKeyId",
-          "configId",
-          "environment",
-          "organizationId",
-          "permissions"
-        ]
-      },
-      "ApiPermissionSet": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "example": {
-          "member": ["read"],
-          "organization": ["read"]
-        }
       },
       "WorkspaceListResponse": {
         "type": "object",
@@ -5469,45 +5443,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/cron/organization-digest": {
-      "get": {
-        "operationId": "triggerOrganizationDigestCron",
-        "summary": "Trigger the scheduled organization digest workflow.",
-        "tags": ["Cron"],
-        "responses": {
-          "202": {
-            "description": "The organization digest cron trigger was accepted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CronJobResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request is not an authorized cron invocation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Cron authentication is not configured.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

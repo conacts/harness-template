@@ -34,7 +34,7 @@ export type MaterializedArtifactWorkflowIdentity = {
 }
 
 export const materializeArtifactWorkflowIdentityEffect = Effect.fn(
-  "examples.testing.materializeArtifactWorkflowIdentity"
+  "examples.local.materializeArtifactWorkflowIdentity"
 )(function* (input: MaterializeArtifactWorkflowExampleInput) {
   const organizationRecord = buildOrganization({
     id: `org_examples_int_${input.runId}`,

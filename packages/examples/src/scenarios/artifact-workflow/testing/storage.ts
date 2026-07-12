@@ -65,7 +65,7 @@ export function createMemoryStorageBlobService(): StorageBlobService {
 }
 
 export const reserveAndUploadTextEffect = Effect.fn(
-  "examples.testing.reserveAndUploadArtifactWorkflowText"
+  "examples.local.reserveAndUploadArtifactWorkflowText"
 )(function* (input: {
   readonly body: string
   readonly contentType: string

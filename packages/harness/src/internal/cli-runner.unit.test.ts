@@ -5,7 +5,12 @@ import path from "node:path"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { formatHarnessCliError, mergeHarnessExecEnv, runHarnessCliEffect } from "./cli-runner.js"
+import {
+  formatHarnessCliError,
+  mergeHarnessExecEnv,
+  runHarnessCliEffect,
+  shouldUseHarnessRuntimeEnv,
+} from "./cli-runner.js"
 import {
   CodexExampleEnvMissingError,
   CodexLocalEnvMissingError,
@@ -117,6 +122,16 @@ describe("mergeHarnessExecEnv", () => {
     assert.strictEqual(env.HARNESS_WORKSPACE, "shell")
     assert.strictEqual(env.NEXT_PUBLIC_API_URL, "https://generated.localhost")
     assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
+  })
+})
+
+describe("shouldUseHarnessRuntimeEnv", () => {
+  it("uses generated worktree env locally and preserves Vercel platform env", () => {
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({}), true)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL: "1" }), false)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_ENV: "preview" }), false)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_RELATED_PROJECTS: "[]" }), false)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_URL: "example.vercel.app" }), false)
   })
 })
 

@@ -270,6 +270,20 @@ Generators should teach the current standard. If the hand-written reference
 module moves to Effect-backed internals, generator output must move with it
 before the old style spreads into new packages.
 
+## Repository Invariant Report
+
+Run `pnpm invariants:report` after adding or removing a workspace, changing a
+distribution role, changing registry candidacy, or moving a declared package
+surface. `repository.classification.json` declares non-derivable intent; the
+report derives dependencies and action, access, audit, transaction, repository,
+service, API, CLI, journey, queue, workflow, tool, and env evidence from source.
+
+A `missing` surface is different from a `valid-absence`. HAR-52 promotes only
+explicit classification contradictions and mechanically derived surface drift
+to hard failures; dependency-direction judgments remain advisory. See
+[`repository-invariants.md`](./repository-invariants.md) for the report,
+enforcement policy, and strict completion gate.
+
 ## Architecture Contract Checks
 
 Run `pnpm architecture:check` after changing package boundaries, generator
@@ -282,7 +296,19 @@ review:
 - packages must not import app runtime code from `apps/*`;
 - transaction runner files must not live under `repository/transactions`;
 - required audit writes must use a lifecycle transaction runner or document a
-  deliberate fail-loud/non-atomic exception.
+  deliberate fail-loud/non-atomic exception;
+- every app/package workspace must have exactly one live classification;
+- required and intentionally absent surfaces, including transaction rails,
+  must match source;
+- packages with lifecycle transaction runners must retain their README
+  transaction matrix;
+- registry item names must agree with registry eligibility;
+- runtime workspace dependencies must resolve to classified workspaces.
+
+The invariant portion can be run alone with `pnpm invariants:check`. It prints
+advisory dependency-direction findings separately and does not fail for them.
+Use `pnpm invariants:check:strict` at phase/release handoff when every advisory
+must be resolved or deliberately deferred before proceeding.
 
 `pnpm lint` owns AST-level guardrails that Oxlint can express directly:
 
@@ -291,9 +317,9 @@ review:
 - shared database transaction runner imports are limited to package transaction
   runners, `packages/db/src/transaction`, and tests.
 
-Large file shape, module depth, and whether a service/repository should split
-remain architecture-review concerns instead of hard linter rules until existing
-packages fully converge.
+Large file shape, module depth, dependency-role appropriateness, and whether a
+service/repository should split remain architecture-review concerns instead of
+hard linter rules until existing packages fully converge.
 
 `pnpm lint` includes a non-failing line-count advisory for non-test files above
 800 lines. Treat the warning as a prompt to consider a subdirectory with

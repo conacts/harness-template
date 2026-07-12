@@ -50,10 +50,10 @@ apps/api/nitro.config.ts  Workflow-aware Nitro adapter for dev, build, and start
 apps/api/vercel.json      Vercel crons, queue triggers, and related projects.
 ```
 
-`apps/api/src/server.ts` wires workflow starters to Workflow DevKit and wires
-API project events to Vercel Queues only in the Vercel runtime. Local worktree
-and e2e runs should only use hosted provider credentials when that behavior is
-explicitly under test.
+`apps/api/src/server.ts` wires workflow starters to Workflow DevKit only when an
+`enabled-product` cron job exists, and wires API project events to Vercel Queues
+only in the Vercel runtime. Local worktree and e2e runs should only use hosted
+provider credentials when that behavior is explicitly under test.
 
 `apps/api/vercel.json` is the source of truth for API project cron and queue
 trigger configuration. `apps/api/nitro.config.ts` copies cron definitions into
@@ -179,8 +179,9 @@ characters. Set it in Preview and Production. Keep it out of Development so the
 local harness can generate worktree-specific values.
 
 `CRON_SECRET` should be a strong random value with at least 32 characters. Set
-it in Production before enabling cron execution. Preview and local development
-can omit it unless manually testing cron routes.
+it in Production before promoting a job to `enabled-product`. The default
+organization digest example is disabled, so Preview, Production, and local
+development can omit it unless directly testing the opt-in route module.
 
 `FLAGS_SECRET` should be shared with any app project that consumes feature flags
 or exposes a Flags Explorer endpoint. Generate it once and store it as a shared
@@ -192,8 +193,9 @@ project API key and, if the default US ingest host is wrong for the project,
 `POSTHOG_LOGS_HOST`. Do not reuse `NEXT_PUBLIC_POSTHOG_*` analytics values for
 logger drains.
 
-The API Vercel build output must include the cron entry from
-`apps/api/vercel.json`. Verify it with:
+The API Vercel build output must match the enabled cron entries from
+`apps/api/vercel.json`. With the default organization digest example disabled,
+both sources contain an empty cron list. Verify the emitted config with:
 
 ```bash
 VERCEL=1 pnpm --filter api build

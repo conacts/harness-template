@@ -21,6 +21,14 @@ Generated output should make these facts obvious:
 - what verification command proves the generated shape still matches the
   current standard.
 
+Generated output must also state its intended distribution role from
+[`template-distribution.md`](./template-distribution.md). A newly generated
+workspace remains visibly unclassified in `pnpm invariants:report` and fails
+`pnpm architecture:check` until the owning change adds it to
+`repository.classification.json`. A generator role such as `durable-primitive`
+describes implementation shape; it does not by itself mean the package belongs
+in the kernel or is ready for registry distribution.
+
 If a generated file looks complete while still needing product decisions, the
 generator is misleading. Prefer explicit rails and TODO decisions over fake
 completeness.
