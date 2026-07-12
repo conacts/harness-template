@@ -44,10 +44,10 @@ the installed files and may modify them. This is the same ownership model used
 by shadcn registries: installation copies code into the consumer instead of
 hiding behavior behind a separately versioned runtime dependency.
 
-The initial distribution mechanism should be a shadcn-compatible source
-registry because it can distribute non-UI files, npm dependencies, and composed
-registry dependencies. Registry items may represent individual capabilities or
-curated packs.
+The current distribution mechanism is a shadcn-compatible source registry. It
+can distribute non-UI files, npm dependencies, and composed registry
+dependencies. Registry items may represent individual capabilities or curated
+packs.
 
 The registry is not the package manager and does not replace pnpm workspaces:
 
@@ -60,16 +60,16 @@ The registry is not the package manager and does not replace pnpm workspaces:
 - generated or source-derived catalogs should discover installed capability
   manifests instead.
 
-Public registry hosting, upgrade behavior, uninstall behavior, and installation
-receipts are follow-up implementation decisions. The first registry slice must
-prove clean installation into a disposable fixture before broad package
-coverage is added.
+The first source-registry slice is implemented and documented in
+[`registry.md`](./registry.md). It uses GitHub source-registry addresses and
+proves clean installation into a disposable fixture before broad package
+coverage is added. Hosted registry infrastructure, upgrade behavior, uninstall
+behavior, and installation receipts remain follow-up decisions.
 
 ## Capability Classification
 
-Every installable workspace will eventually expose machine-readable
-classification. Classification must answer only facts that cannot be derived
-reliably from source:
+Every current workspace exposes machine-readable classification.
+Classification answers only facts that cannot be derived reliably from source:
 
 - distribution role;
 - core, optional, reference-only, or excluded installation status;
@@ -103,10 +103,15 @@ registry publication.
 
 ## Project Rename Contract
 
-The harness will add an idempotent project rename command. The first version
-renames project identity, not the `@repo/*` workspace scope.
+The harness exposes an idempotent project rename command. The first version
+renames project identity, not the `@repo/*` workspace scope:
 
-It should update:
+```bash
+pnpm rename "Acme Platform" --dry-run
+pnpm rename "Acme Platform"
+```
+
+It updates:
 
 - the root package name;
 - `harness.config.ts` project identity;
@@ -119,17 +124,27 @@ The command must emit machine-readable changed, skipped, and unresolved paths;
 avoid ignored runtime state; support a check or dry-run mode; and leave the
 renamed repository passing the normal workspace, typecheck, and build gates.
 Package-scope renaming is a separate future decision.
+The full command and JSON output contract live in
+[`project-rename.md`](./project-rename.md).
 
 ## Decisions Still Deferred
 
 The invariant report now describes the existing repository. These decisions
 remain follow-up work:
 
-- which durable packages become atomic registry items;
+- which additional durable packages become atomic registry items;
 - whether connector providers remain package subpaths or become workspaces;
-- the first supported capability packs;
+- the first broader product-capability packs;
 - automatic uninstall or upgrade semantics;
 - a second-stage durable-domain generator.
+
+Registry eligibility is deliberately broader than publication. It identifies a
+candidate workspace; it does not define a supported pack, variant, or lifecycle
+promise. Atomic items and pack composition remain explicit in registry
+manifests. Do not add duplicated dependency or source-surface metadata merely to
+make variants visible. Add machine-readable variant metadata only when a
+selected capability has two genuinely supported forms whose distinction cannot
+be derived from their manifests.
 
 ## Delivery Order
 
@@ -139,14 +154,34 @@ Use this order so distribution does not encode current drift:
 2. promote low-ambiguity invariants to mechanical checks;
 3. prove registry installation with representative fixtures;
 4. add the idempotent project rename command;
-5. publish broader capability and provider packs;
-6. deepen authorization, durable-link, and side-effect guarantees before
-   treating affected packages as stable installable capabilities.
+5. select the next capabilities and any real variants from registry-eligible
+   candidates;
+6. close authorization, durable-link, connector-materialization, side-effect,
+   and journey requirements for those candidates;
+7. add explicit registry manifests, pack dependencies, and disposable
+   installation fixtures;
+8. publish the broader capability and provider packs.
 
-The current implementation has completed steps 1 and 2. Registry eligibility
-now has selected mechanical consistency enforcement; publication readiness
-remains provisional until the HAR-58 installation fixture is complete. The
-strict invariant gate is clean before that work begins.
+The current implementation has completed steps 1 through 4. The registry pilot
+proves one kernel package, one durable capability, one provider adapter, and a
+composed pack. The rename fixture proves normalized, idempotent identity changes
+through runtime setup, workspace, typecheck, and build gates. Broader package
+publication and deeper product guarantees remain follow-up work.
+
+## Next Distribution Sequence
+
+| Idea | Place in the plan | Completion signal |
+| --- | --- | --- |
+| Package and variant selection | Phase 5A candidate classification | A selected candidate has an explicit atomic item or pack role; variant metadata is added only for a non-derivable supported distinction. |
+| Public authorization boundary | Phase 5A, HAR-43 and HAR-49 | Public methods are classified, access setup is consistent, and deny paths fail before side effects. |
+| Durable resource links | Phase 5A/5B, HAR-54 | Non-chat resource references verify tenant and workspace ownership with focused and journey proof. |
+| Connector cleanup and materialization | Phase 5A, HAR-45 and HAR-55 | Fetch, materialize, reconcile, and cleanup ownership is explicit before a connector pack is stable. |
+| Durable side effects | Phase 5A, HAR-32 then HAR-53 | Outbox ownership is classified and the action-to-side-effect matrix is mechanically inspectable. |
+| Minimum-permission journeys | Phase 5B, HAR-42 then HAR-48 | Required mature actions have allow/deny journey coverage at the least privilege they promise. |
+| CLI and generator propagation | Phase 5C, HAR-47 and HAR-46 | Coverage is source-derived and newly generated rails cannot omit the enforced contract. |
+| Broader atomic items and packs | Phase 5D | Each item has dependency closure, clean-target installation, normal workspace checks, and focused behavior tests in a disposable consumer. |
+| Hosted registry, receipts, upgrades, and uninstall | Later registry lifecycle phase | Version, conflict, ownership, rollback, and removal contracts are defined and tested. |
+| Connector workspace split or `@repo/*` scope rename | Separate design phases | The compatibility and migration boundary is decided before expanding the public contract. |
 
 ## Verification Expectations
 

@@ -1,0 +1,361 @@
+import { execFileSync } from "node:child_process"
+import { isUtf8 } from "node:buffer"
+import fs from "node:fs"
+import path from "node:path"
+
+import { Effect } from "effect"
+
+import { ProjectRenameError, ProjectRenameValidationError } from "./errors.js"
+import { slugify } from "./workspace.js"
+
+export type ProjectIdentity = {
+  readonly displayName: string
+  readonly slug: string
+  readonly snakeName: string
+}
+
+export type ProjectRenameMode = "check" | "dry-run" | "write"
+
+export type ProjectRenamePathChange = {
+  readonly path: string
+  readonly replacements: number
+}
+
+export type ProjectRenameSkippedPath = {
+  readonly path: string
+  readonly reason:
+    | "invalid-utf8-tracked-file"
+    | "non-text-tracked-file"
+    | "repository-reference-preserved"
+    | "symbolic-link"
+}
+
+export type ProjectRenameUnresolvedPath = {
+  readonly count: number
+  readonly path: string
+  readonly token: string
+}
+
+export type ProjectRenameResult = {
+  readonly changed: readonly ProjectRenamePathChange[]
+  readonly from: ProjectIdentity
+  readonly ignored: readonly string[]
+  readonly mode: ProjectRenameMode
+  readonly ok: boolean
+  readonly schemaVersion: 1
+  readonly skipped: readonly ProjectRenameSkippedPath[]
+  readonly to: ProjectIdentity
+  readonly unresolved: readonly ProjectRenameUnresolvedPath[]
+}
+
+type TrackedTextFile = {
+  readonly contents: string
+  readonly path: string
+}
+
+type PlannedTextFile = TrackedTextFile & {
+  readonly nextContents: string
+  readonly replacements: number
+}
+
+const ignoredRuntimePaths: readonly string[] = [
+  ".harness/**",
+  ".env.local",
+  "**/.env.local",
+  ".codex/.env.local",
+  ".repos/**",
+]
+const textExtensions = new Set([
+  ".cjs",
+  ".css",
+  ".example",
+  ".html",
+  ".js",
+  ".json",
+  ".jsx",
+  ".md",
+  ".mjs",
+  ".mts",
+  ".toml",
+  ".ts",
+  ".tsx",
+  ".txt",
+  ".yaml",
+  ".yml",
+])
+const textFilenames = new Set(["Dockerfile", "Dockerfile.agent", "LICENSE"])
+
+export const renameProjectEffect = Effect.fn("harness.project.rename")(function* (options: {
+  readonly currentProjectName: string
+  readonly mode: ProjectRenameMode
+  readonly projectName: string
+  readonly repoRoot: string
+}) {
+  const from = yield* normalizeProjectIdentityEffect(options.currentProjectName)
+  const to = yield* normalizeProjectIdentityEffect(options.projectName)
+  const trackedFiles = yield* readTrackedTextFilesEffect(options.repoRoot, from)
+  const plan = createProjectRenamePlan({ files: trackedFiles.files, from, to })
+  const skipped = [...trackedFiles.skipped, ...plan.skipped].sort(comparePaths)
+  const unresolved = [...plan.unresolved, ...validateCoreIdentityTargets(plan.files, to)].sort(
+    comparePaths
+  )
+  const changed = plan.files
+    .filter((file) => file.contents !== file.nextContents)
+    .map((file) => ({ path: file.path, replacements: file.replacements }))
+
+  if (options.mode === "write" && unresolved.length === 0) {
+    yield* writePlannedFilesEffect(options.repoRoot, plan.files)
+  }
+
+  const result: ProjectRenameResult = {
+    changed,
+    from,
+    ignored: ignoredRuntimePaths,
+    mode: options.mode,
+    ok: unresolved.length === 0 && (options.mode !== "check" || changed.length === 0),
+    schemaVersion: 1,
+    skipped,
+    to,
+    unresolved,
+  }
+
+  return result
+})
+
+export function normalizeProjectIdentityEffect(
+  input: string
+): Effect.Effect<ProjectIdentity, ProjectRenameValidationError> {
+  const slug = slugify(input)
+
+  if (!/[a-z0-9]/i.test(input) || slug.length > 48) {
+    return Effect.fail(
+      new ProjectRenameValidationError({
+        input,
+        message:
+          "Project name must contain letters or numbers and normalize to at most 48 lowercase slug characters.",
+      })
+    )
+  }
+
+  return Effect.succeed(identityFromSlug(slug))
+}
+
+export function createProjectRenamePlan(options: {
+  readonly files: readonly TrackedTextFile[]
+  readonly from: ProjectIdentity
+  readonly to: ProjectIdentity
+}): {
+  readonly files: readonly PlannedTextFile[]
+  readonly skipped: readonly ProjectRenameSkippedPath[]
+  readonly unresolved: readonly ProjectRenameUnresolvedPath[]
+} {
+  const protectedRepositoryReference = `conacts/${options.from.slug}`
+  const protectedPlaceholder = "conacts/__HARNESS_REPOSITORY_IDENTITY__"
+  const skipped: ProjectRenameSkippedPath[] = []
+  const unresolved: ProjectRenameUnresolvedPath[] = []
+  const replacements = identityReplacements(options.from, options.to)
+  const files = options.files.map((file): PlannedTextFile => {
+    const hasProtectedReference = file.contents.includes(protectedRepositoryReference)
+    let nextContents = file.contents.replaceAll(protectedRepositoryReference, protectedPlaceholder)
+    let replacementCount = 0
+
+    for (const [fromToken, toToken] of replacements) {
+      const tokenCount = countOccurrences(nextContents, fromToken)
+
+      if (tokenCount > 0) {
+        replacementCount += tokenCount
+        nextContents = nextContents.replaceAll(fromToken, toToken)
+      }
+    }
+
+    nextContents = nextContents.replaceAll(protectedPlaceholder, protectedRepositoryReference)
+
+    if (hasProtectedReference) {
+      skipped.push({ path: file.path, reason: "repository-reference-preserved" })
+    }
+
+    const searchableContents = nextContents.replaceAll(protectedRepositoryReference, "")
+
+    for (const [fromToken] of replacements) {
+      const count = countOccurrences(searchableContents, fromToken)
+
+      if (count > 0) {
+        unresolved.push({ count, path: file.path, token: fromToken })
+      }
+    }
+
+    return {
+      ...file,
+      nextContents,
+      replacements: replacementCount,
+    }
+  })
+
+  return {
+    files,
+    skipped: skipped.sort(comparePaths),
+    unresolved: unresolved.sort(comparePaths),
+  }
+}
+
+function identityFromSlug(slug: string): ProjectIdentity {
+  return {
+    displayName: slug
+      .split("-")
+      .filter(Boolean)
+      .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+      .join(" "),
+    slug,
+    snakeName: slug.replaceAll("-", "_"),
+  }
+}
+
+function identityReplacements(
+  from: ProjectIdentity,
+  to: ProjectIdentity
+): readonly (readonly [string, string])[] {
+  if (from.slug === to.slug) {
+    return []
+  }
+
+  return [
+    [from.displayName, to.displayName],
+    [from.snakeName, to.snakeName],
+    [from.slug, to.slug],
+  ]
+}
+
+const readTrackedTextFilesEffect = Effect.fn("harness.project.rename.readTracked")(function* (
+  repoRoot: string,
+  identity: ProjectIdentity
+) {
+  return yield* tryRenameOperation("Reading tracked project files", () => {
+    const output = execFileSync("git", ["ls-files", "-z"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    const files: TrackedTextFile[] = []
+    const skipped: ProjectRenameSkippedPath[] = []
+    const tokens = [identity.displayName, identity.slug, identity.snakeName]
+
+    for (const relativePath of output.split("\0").filter(Boolean).sort()) {
+      if (!isTextPath(relativePath)) {
+        continue
+      }
+
+      const absolutePath = path.join(repoRoot, relativePath)
+      const stat = fs.lstatSync(absolutePath)
+
+      if (stat.isSymbolicLink()) {
+        skipped.push({ path: relativePath, reason: "symbolic-link" })
+        continue
+      }
+
+      if (!stat.isFile()) {
+        continue
+      }
+
+      const contents = fs.readFileSync(absolutePath)
+
+      if (contents.includes(0)) {
+        if (tokens.some((token) => contents.includes(Buffer.from(token)))) {
+          skipped.push({ path: relativePath, reason: "non-text-tracked-file" })
+        }
+        continue
+      }
+
+      if (!isUtf8(contents)) {
+        skipped.push({ path: relativePath, reason: "invalid-utf8-tracked-file" })
+        continue
+      }
+
+      const text = contents.toString("utf8")
+
+      if (tokens.some((token) => text.includes(token))) {
+        files.push({ contents: text, path: relativePath })
+      }
+    }
+
+    return { files, skipped }
+  })
+})
+
+const writePlannedFilesEffect = Effect.fn("harness.project.rename.write")(function* (
+  repoRoot: string,
+  files: readonly PlannedTextFile[]
+) {
+  yield* tryRenameOperation("Writing renamed project files", () => {
+    for (const file of files) {
+      if (file.contents !== file.nextContents) {
+        const filePath = path.join(repoRoot, file.path)
+
+        if (fs.lstatSync(filePath).isSymbolicLink()) {
+          throw new Error(`Refusing to write through tracked symbolic link: ${file.path}`)
+        }
+
+        fs.writeFileSync(filePath, file.nextContents)
+      }
+    }
+  })
+})
+
+function validateCoreIdentityTargets(
+  files: readonly PlannedTextFile[],
+  identity: ProjectIdentity
+): ProjectRenameUnresolvedPath[] {
+  const expectations = [
+    { path: "package.json", token: `"name": "${identity.slug}"` },
+    { path: "harness.config.ts", token: `projectName: "${identity.slug}"` },
+    {
+      path: ".codex/environments/environment.toml",
+      token: `name = "${identity.slug}"`,
+    },
+    {
+      path: "packages/logger/src/env.ts",
+      token: `.default("${identity.slug}")`,
+    },
+  ]
+  const filesByPath = new Map(files.map((file) => [file.path, file.nextContents]))
+
+  return expectations.flatMap((expectation) => {
+    const contents = filesByPath.get(expectation.path)
+
+    if (contents?.includes(expectation.token)) {
+      return []
+    }
+
+    return [{ count: 1, path: expectation.path, token: expectation.token }]
+  })
+}
+
+function isTextPath(filePath: string): boolean {
+  return textExtensions.has(path.extname(filePath)) || textFilenames.has(path.basename(filePath))
+}
+
+function countOccurrences(contents: string, token: string): number {
+  if (!token) {
+    return 0
+  }
+
+  return contents.split(token).length - 1
+}
+
+function comparePaths(left: { readonly path: string }, right: { readonly path: string }): number {
+  return left.path.localeCompare(right.path)
+}
+
+function tryRenameOperation<A>(
+  operation: string,
+  run: () => A
+): Effect.Effect<A, ProjectRenameError> {
+  return Effect.try({
+    try: run,
+    catch: (cause) =>
+      new ProjectRenameError({
+        cause,
+        message: `${operation} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+        operation,
+      }),
+  })
+}

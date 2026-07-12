@@ -13,6 +13,7 @@ import { redactUrl } from "../env.js"
 import { HarnessUsageError, type HarnessCliError } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
+import { renameProjectEffect, type ProjectRenameMode } from "../project-rename.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 import { BufferedCliError, runBufferedCliCommandEffect } from "./effect-cli-runtime.js"
@@ -126,6 +127,29 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     toHandler(runCleanupDevEffect(options))
   ).pipe(Command.withDescription("Stop current worktree portless dev service processes"))
 
+  const rename = Command.make(
+    "rename",
+    {
+      check: Flag.boolean("check").pipe(
+        Flag.withDescription("Report whether project identity is current without writing")
+      ),
+      dryRun: Flag.boolean("dry-run").pipe(
+        Flag.withDescription("Preview project identity changes without writing")
+      ),
+      projectName: Argument.string("project-name").pipe(
+        Argument.withDescription("New project name; normalized to a lowercase slug")
+      ),
+    },
+    (config) =>
+      toHandler(
+        runRenameEffect(options, {
+          check: config.check,
+          dryRun: config.dryRun,
+          projectName: config.projectName,
+        })
+      )
+  ).pipe(Command.withDescription("Rename tracked project identity without changing @repo scope"))
+
   const codexSetup = Command.make(
     "setup",
     {
@@ -175,7 +199,7 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
 
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
-    Command.withSubcommands([setup, doctor, db, cleanupDev, codex, mcp, exec]),
+    Command.withSubcommands([setup, doctor, db, cleanupDev, rename, codex, mcp, exec]),
     Command.withExamples([
       {
         command: "pnpm harness setup",
@@ -312,6 +336,28 @@ const runCleanupDevEffect = Effect.fn("harness.cli.cleanupDev")(function* (
   )
 
   return ok()
+})
+
+const runRenameEffect = Effect.fn("harness.cli.rename")(function* (
+  options: HarnessCliOptions,
+  config: { readonly check: boolean; readonly dryRun: boolean; readonly projectName: string }
+) {
+  if (config.check && config.dryRun) {
+    return yield* usageError("Use either --check or --dry-run, not both.\n")
+  }
+
+  const context = yield* resolveContextEffect({ options })
+  const mode: ProjectRenameMode = config.check ? "check" : config.dryRun ? "dry-run" : "write"
+  const result = yield* renameProjectEffect({
+    currentProjectName: context.config.projectName,
+    mode,
+    projectName: config.projectName,
+    repoRoot: context.repoRoot,
+  })
+
+  yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)
+
+  return ok(result.ok ? 0 : 1)
 })
 
 const runCodexSetupEffect = Effect.fn("harness.cli.codex.setup")(function* (

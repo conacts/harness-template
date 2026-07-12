@@ -1,0 +1,159 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "provider-vercel-queues",
+      "type": "registry:item",
+      "title": "Vercel Queues Provider Adapter",
+      "description": "Typed queue topics, publishing, consumers, and Vercel Queues adapter.",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "type": "registry:file",
+          "target": "~/packages/queues/AGENTS.md"
+        },
+        {
+          "path": "package.json",
+          "type": "registry:file",
+          "target": "~/packages/queues/package.json"
+        },
+        {
+          "path": "src/access.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/access.ts"
+        },
+        {
+          "path": "src/client.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/client.ts"
+        },
+        {
+          "path": "src/consumer.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/consumer.ts"
+        },
+        {
+          "path": "src/consumer.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/consumer.unit.test.ts"
+        },
+        {
+          "path": "src/effect.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/effect.ts"
+        },
+        {
+          "path": "src/effect.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/effect.unit.test.ts"
+        },
+        {
+          "path": "src/env.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/env.ts"
+        },
+        {
+          "path": "src/env.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/env.unit.test.ts"
+        },
+        {
+          "path": "src/errors.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/errors.ts"
+        },
+        {
+          "path": "src/events.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/events.ts"
+        },
+        {
+          "path": "src/events.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/events.unit.test.ts"
+        },
+        {
+          "path": "src/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/index.ts"
+        },
+        {
+          "path": "src/publisher.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/publisher.ts"
+        },
+        {
+          "path": "src/publisher.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/publisher.unit.test.ts"
+        },
+        {
+          "path": "src/testing/builders/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/builders/index.ts"
+        },
+        {
+          "path": "src/testing/builders/queue-event.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/builders/queue-event.ts"
+        },
+        {
+          "path": "src/testing/factories/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/factories/index.ts"
+        },
+        {
+          "path": "src/testing/factories/queue-event.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/factories/queue-event.ts"
+        },
+        {
+          "path": "src/testing/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/index.ts"
+        },
+        {
+          "path": "src/testing/types.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/testing/types.ts"
+        },
+        {
+          "path": "src/topics.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/topics.ts"
+        },
+        {
+          "path": "src/topics.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/src/topics.unit.test.ts"
+        },
+        {
+          "path": "tsconfig.build.json",
+          "type": "registry:file",
+          "target": "~/packages/queues/tsconfig.build.json"
+        },
+        {
+          "path": "tsconfig.json",
+          "type": "registry:file",
+          "target": "~/packages/queues/tsconfig.json"
+        },
+        {
+          "path": "vitest.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/vitest.config.ts"
+        },
+        {
+          "path": "vitest.int.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/vitest.int.config.ts"
+        },
+        {
+          "path": "vitest.unit.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/queues/vitest.unit.config.ts"
+        }
+      ],
+      "docs": "This source is consumer-owned after installation. Vercel Queues uses Vercel OIDC at runtime; this item installs no credentials, production values, or environment files."
+    }
+  ]
+}

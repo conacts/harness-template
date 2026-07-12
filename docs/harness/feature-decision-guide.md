@@ -229,6 +229,19 @@ do not add duplicate persistence.
 Choose this when the feature exposes third-party SDK setup, env validation, or
 remote operations. Keep it plain until it owns real IO with typed failures.
 
+### Publish a Registry Item or Pack
+
+Choose this only after the workspace is classified as registry-eligible and the
+selected install shape is closed across dependencies, authorization, durable
+links, side effects, and relevant journeys. Eligibility is a candidate signal,
+not permission to publish.
+
+Use an atomic item for one source-owned workspace. Use a pack for a supported
+composition whose dependencies are explicit and which owns no hidden business
+logic. Add a disposable clean-target fixture and run `pnpm registry:sync`,
+`pnpm registry:validate`, and `pnpm registry:check`. Do not invent a package
+variant field when item or pack manifests already express the distinction.
+
 ### Create or Extend a Workflow Module
 
 Choose this when the work is durable, asynchronous, scheduled, or long-running.
@@ -257,5 +270,7 @@ Answer these questions in plain language:
 8. Which generator should create or update the starting shape?
 9. What test proves the feature works at the right boundary?
 10. What document should change with the code?
+11. If it will be distributed, which atomic item or pack owns the supported
+    install shape, and what disposable fixture proves it?
 
 If the answers are unclear, write the boundary down before implementing.

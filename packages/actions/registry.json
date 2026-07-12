@@ -1,0 +1,129 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "capability-actions",
+      "type": "registry:item",
+      "title": "Harness Actions Capability",
+      "description": "Typed product action manifests, registries, and coverage checks.",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "type": "registry:file",
+          "target": "~/packages/actions/AGENTS.md"
+        },
+        {
+          "path": "README.md",
+          "type": "registry:file",
+          "target": "~/packages/actions/README.md"
+        },
+        {
+          "path": "package.json",
+          "type": "registry:file",
+          "target": "~/packages/actions/package.json"
+        },
+        {
+          "path": "src/action.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/action.ts"
+        },
+        {
+          "path": "src/action.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/action.unit.test.ts"
+        },
+        {
+          "path": "src/catalog.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/catalog.ts"
+        },
+        {
+          "path": "src/catalog.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/catalog.unit.test.ts"
+        },
+        {
+          "path": "src/checker.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/checker.ts"
+        },
+        {
+          "path": "src/checker.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/checker.unit.test.ts"
+        },
+        {
+          "path": "src/coverage.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/coverage.ts"
+        },
+        {
+          "path": "src/coverage.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/coverage.unit.test.ts"
+        },
+        {
+          "path": "src/errors.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/errors.ts"
+        },
+        {
+          "path": "src/errors.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/errors.unit.test.ts"
+        },
+        {
+          "path": "src/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/index.ts"
+        },
+        {
+          "path": "src/registry.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/registry.ts"
+        },
+        {
+          "path": "src/registry.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/registry.unit.test.ts"
+        },
+        {
+          "path": "src/vocabulary.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/vocabulary.ts"
+        },
+        {
+          "path": "src/vocabulary.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/vocabulary.unit.test.ts"
+        },
+        {
+          "path": "tsconfig.build.json",
+          "type": "registry:file",
+          "target": "~/packages/actions/tsconfig.build.json"
+        },
+        {
+          "path": "tsconfig.json",
+          "type": "registry:file",
+          "target": "~/packages/actions/tsconfig.json"
+        },
+        {
+          "path": "vitest.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/vitest.config.ts"
+        },
+        {
+          "path": "vitest.int.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/vitest.int.config.ts"
+        },
+        {
+          "path": "vitest.unit.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/vitest.unit.config.ts"
+        }
+      ],
+      "docs": "This source is consumer-owned after installation. Register product manifests through source-derived composition; this item does not edit root action, API, CLI, journey, or generator catalogs."
+    }
+  ]
+}

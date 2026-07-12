@@ -57,6 +57,23 @@ The `prepare` script installs Lefthook locally when the checkout is a Git
 repository. The pre-commit hook runs staged formatting, `pnpm knip`, and
 `pnpm build`.
 
+## Rename A New Project
+
+When this checkout is becoming a new project, use the supported identity command
+instead of a repository-wide search and replace:
+
+```bash
+pnpm rename "Acme Platform" --dry-run
+pnpm rename "Acme Platform"
+pnpm rename "Acme Platform" --check
+```
+
+Review the dry-run JSON before writing. The command updates Git-tracked project
+identity, skips symbolic links and malformed UTF-8, preserves ignored runtime
+state and upstream repository references, and does not rename the `@repo/*`
+workspace scope. After renaming, continue with local harness env and runtime
+setup below. See [`project-rename.md`](./project-rename.md) for the full boundary.
+
 ## Local Harness Env
 
 Root `.env.local` is only for machine-local harness bootstrap values. App
@@ -247,6 +264,7 @@ pnpm test:int
 pnpm test:e2e
 pnpm openapi:check
 pnpm workspace:check
+pnpm registry:validate
 ```
 
 Run the practical pull-request gate before normal handoffs:
@@ -267,6 +285,14 @@ pnpm verify
 runs unit and integration tests. `pnpm test:e2e` is explicit because e2e tests
 may start or reuse live local services. Use `pnpm verify:full` when a handoff
 should include API e2e coverage.
+
+When changing source distribution or project identity, also run the explicit
+disposable gates:
+
+```bash
+pnpm registry:check
+pnpm rename:check
+```
 
 Reference:
 

@@ -12,6 +12,13 @@ the entire reference product. See
 [`docs/harness/template-distribution.md`](docs/harness/template-distribution.md)
 for the distribution roles and delivery contract.
 
+The current distribution-readiness baseline includes complete action-surface
+coverage, receipt-driven example materialization and cleanup, classification of
+all 40 workspaces, a zero-finding strict invariant gate, a shadcn-compatible
+source-registry pilot, and an idempotent project rename command. See
+[`docs/harness/hardening-queue.md`](docs/harness/hardening-queue.md) for the
+completed waves and the ordered next steps.
+
 ## Current Shape
 
 - `apps/api`: Hono API surface.
@@ -145,6 +152,10 @@ pnpm test:int
 pnpm invariants:report
 pnpm invariants:check
 pnpm invariants:check:strict
+pnpm registry:sync
+pnpm registry:validate
+pnpm registry:check
+pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check
 pnpm verify
 pnpm verify:full
@@ -230,7 +241,11 @@ Start with [AGENTS.md](AGENTS.md). For a new checkout, follow
 Then read
 [docs/harness/vision.md](docs/harness/vision.md) and
 [docs/harness/repository-invariants.md](docs/harness/repository-invariants.md)
-before changing package classification or distribution roles. Read
+before changing package classification or distribution roles, then read
+[docs/harness/registry.md](docs/harness/registry.md) before changing source
+registry items. Use
+[docs/harness/project-rename.md](docs/harness/project-rename.md) for supported
+project identity changes. Read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read

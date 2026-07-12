@@ -134,17 +134,27 @@ These dependency-direction findings can reveal real problems, but resolving
 them may require decoupling, reclassification, a documented mount exception, or
 accepting the reference composition. That remains architecture review work.
 
-The Phase 3 completion baseline classifies all 40 current workspaces with no
-findings. The initial kernel-to-optional advisory was resolved by moving the
-local-versus-Vercel harness env decision into `@repo/harness`, removing its
-runtime dependency on optional `@repo/deployment`.
+The current distribution baseline, established by the Phase 3 completion gate,
+classifies all 40 current workspaces with no findings. The initial
+kernel-to-optional advisory was resolved by moving the local-versus-Vercel
+harness env decision into `@repo/harness`, removing its runtime dependency on
+optional `@repo/deployment`.
 
 ## Registry Interpretation
 
-`registry.eligible` means a workspace is a candidate for future source
-distribution. It does not publish an item and does not promise that dependency
+`registry.eligible` means a workspace is a candidate for source distribution.
+It does not publish an item by itself and does not promise that dependency
 closure, installation fixtures, upgrades, or uninstall behavior are complete.
-HAR-58 owns the first shadcn-compatible installation proof.
+The first shadcn-compatible installation proof covers one kernel package, one
+capability, one provider adapter, and their composed pack. Each additional item
+still needs its own dependency closure and disposable installation proof before
+publication.
+
+Classification does not currently encode pack membership or a generic package
+variant field. Pack composition belongs in explicit registry dependencies, and
+source-derived facts stay derived. Add classification metadata only when a
+selected distribution variant represents non-derivable intent that an
+invariant must compare mechanically.
 
 ## Adding Or Removing A Workspace
 

@@ -47,6 +47,8 @@ Each harness artifact has a specific job:
 | `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
 | `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
+| Package-local `registry.json` files and root registry checks | Canonical-source inventories, schema validation, and disposable source-install proof without duplicated mirrors or overwrite. |
+| `pnpm rename` and `pnpm rename:check` | Supported project-identity customization plus a disposable renamed-checkout proof. |
 | `.github/workflows/ci.yml` | Fast PR gate for repo contracts and unit tests. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
@@ -97,6 +99,7 @@ Expected:
 - `pnpm verify` runs the standard local/CI confidence path;
 - workspace contract check;
 - architecture contract check;
+- source-registry manifest and schema validation;
 - database setup and migrations;
 - OpenAPI drift check;
 - format, lint, typecheck, build, and tests;
@@ -200,6 +203,8 @@ Expected:
 - package-local builders, factories, and scenario helpers where useful;
 - API authorization and provider boundary tests;
 - deterministic local resources for DB-dependent tests.
+- disposable registry and renamed-checkout fixtures for distribution-sensitive
+  behavior.
 
 Red flags:
 
@@ -364,6 +369,9 @@ These are known gaps, not accidental omissions:
   portless, d3k, and a reachable Postgres-compatible database.
 - No broad provider emulation layer. Add emulators only when a provider path
   owns meaningful behavior that needs local tests.
+- No hosted registry, automatic upgrade/uninstall receipts, or `@repo/*` scope
+  rename yet. The current contract covers source installation and project
+  identity only; add lifecycle or scope behavior as separately verified work.
 - No compliance or policy package. If a future product needs compliance rules,
   introduce a domain-specific safety harness and wire it into `pnpm verify`.
 

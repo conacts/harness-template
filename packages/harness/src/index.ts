@@ -79,6 +79,19 @@ export type {
   PostgresMcpCommandEffect,
 } from "./mcp.js"
 export {
+  createProjectRenamePlan,
+  normalizeProjectIdentityEffect,
+  renameProjectEffect,
+} from "./project-rename.js"
+export type {
+  ProjectIdentity,
+  ProjectRenameMode,
+  ProjectRenamePathChange,
+  ProjectRenameResult,
+  ProjectRenameSkippedPath,
+  ProjectRenameUnresolvedPath,
+} from "./project-rename.js"
+export {
   createHarnessRuntimeEnvRecord,
   createHarnessRuntimeEnvEffect,
   createHarnessRuntimeEnv,
@@ -111,6 +124,8 @@ export {
   PostgresMcpDatabaseUrlInvalidError,
   PostgresMcpDatabaseUrlMissingError,
   PostgresMcpRemoteDatabaseUrlError,
+  ProjectRenameError,
+  ProjectRenameValidationError,
 } from "./errors.js"
 export type {
   CleanupDevProcessesError,

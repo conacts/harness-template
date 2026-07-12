@@ -52,6 +52,22 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("rejects conflicting rename planning flags", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["rename", "acme-platform", "--check", "--dry-run"],
+          cwd: process.cwd(),
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
+
+      assert.instanceOf(error, HarnessUsageError)
+      assert.include(formatHarnessCliError(error), "Use either --check or --dry-run")
+    })
+  )
+
   it.effect("does not expose example scenarios as harness commands", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(

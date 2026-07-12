@@ -9,8 +9,12 @@
         "actions.manifest.ts",
         "scripts/*.mjs",
         "scripts/check-actions.ts",
+        "scripts/check-project-rename.ts",
+        "scripts/check-registry.ts",
         "scripts/check-repository-invariants.ts",
         "scripts/report-repository-invariants.ts",
+        "scripts/sync-registry-manifests.ts",
+        "scripts/fixtures/**/*.{js,mjs,ts}",
         "turbo/generators/config.ts",
         "turbo/generators/check-snapshots.ts"
       ],

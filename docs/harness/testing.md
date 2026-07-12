@@ -19,8 +19,9 @@ pnpm --filter <workspace> test:e2e
 
 Use `pnpm ci:pr` as the practical default local and pull-request confidence
 path. It checks the workspace, documentation, generator snapshots, architecture
-contract, non-failing file-size advisory, action manifest, OpenAPI drift, and
-unit tests without starting local database services or building every app.
+contract, source-registry manifest drift and schema, non-failing file-size
+advisory, action manifest, OpenAPI drift, and unit tests without starting local
+database services or building every app.
 
 Pair `pnpm ci:pr` with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
@@ -28,9 +29,23 @@ package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
 
 Use `pnpm verify` as the heavier local handoff gate, not the default PR check.
-It checks the workspace script contract, provisions the current worktree
-database through `pnpm db:setup`, checks OpenAPI drift, then runs format, lint,
-typecheck, build, and standard tests.
+It checks the workspace script contract and source registry, provisions the
+current worktree database through `pnpm db:setup`, checks OpenAPI drift, then
+runs format, lint, typecheck, build, and standard tests.
+
+Distribution and project-identity changes have explicit disposable checks:
+
+```bash
+pnpm registry:check
+pnpm rename:check
+```
+
+`registry:check` installs the composed pilot into a clean consumer without
+overwrite, then checks workspace shape, architecture, typecheck, build, and
+focused tests. `rename:check` copies the full reference into an isolated
+checkout, verifies check-mode JSON and exit behavior, renames through the root
+alias, runs runtime setup, workspace checks, full typecheck and build, accepts a
+zero-result identity scan, and keeps Turbo cache state inside the fixture.
 
 The root standard test command runs at most four workspace test tasks at once,
 and the shared Vitest base profile gives each workspace at most two workers.

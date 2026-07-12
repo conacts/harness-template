@@ -80,6 +80,17 @@ export class HarnessContextResolveError extends Data.TaggedError("HarnessContext
   }
 }
 
+export class ProjectRenameError extends Data.TaggedError("ProjectRenameError")<{
+  readonly cause?: unknown
+  readonly message: string
+  readonly operation: string
+}> {}
+
+export class ProjectRenameValidationError extends Data.TaggedError("ProjectRenameValidationError")<{
+  readonly input: string
+  readonly message: string
+}> {}
+
 export class CodexExampleEnvMissingError extends Data.TaggedError("CodexExampleEnvMissingError")<{
   readonly message: string
   readonly sourcePath: string
@@ -346,4 +357,6 @@ export type HarnessCliError =
   | HarnessRuntimeEnvError
   | HarnessSetupError
   | HarnessUsageError
+  | ProjectRenameError
+  | ProjectRenameValidationError
   | PostgresMcpError

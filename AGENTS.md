@@ -40,6 +40,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    feature, module, provider, workflow, or package belongs.
 16. `docs/harness/generator-contract.md` before changing generator behavior or
     adding package, product-domain, scenario, example, tool, or workflow rails.
+    Read `docs/harness/registry.md` before publishing or changing source
+    registry items, packs, manifests, or installation fixtures.
     Read `docs/harness/repository-invariants.md` before changing workspace
     classification, distribution roles, registry eligibility, or invariant
     report behavior.
@@ -50,6 +52,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 19. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
 20. `docs/harness/cli.md` before changing CLI commands or output contracts.
+    Read `docs/harness/project-rename.md` before changing project identity or
+    the rename command boundary.
 21. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
 22. `docs/harness/api-keys.md` before changing API key, auth context, or Better
@@ -164,6 +168,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   workflow module standard: schemas, Effect-backed workflow steps, starter
   service, tests, and root starter wiring. Do not add module-local workflow
   dependency services or layers until a workflow step owns real IO.
+- Run `pnpm registry:sync` after changing a registry pilot package, then run
+  `pnpm registry:validate` and `pnpm registry:check`. Package-local registry
+  manifests are generated file inventories; package source remains canonical.
+- Use `pnpm rename <project-name>` for project identity changes. Review
+  `--dry-run` JSON first; do not replace the `@repo/*` scope, Git remote, ignored
+  runtime state, or external Vercel project resources manually.
 - Use `pnpm gen api-module` when adding a new app-owned
   `packages/api/src/modules/*` domain. The generated shape follows the workspaces
   standard: schemas, local errors, repository boundary, Effect-backed service,

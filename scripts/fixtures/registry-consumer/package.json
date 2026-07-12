@@ -1,0 +1,19 @@
+{
+  "name": "harness-registry-consumer-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "architecture:check": "node scripts/check-architecture.mjs",
+    "build": "turbo build",
+    "test:unit": "turbo test:unit",
+    "typecheck": "turbo typecheck",
+    "workspace:check": "node scripts/check-workspace.mjs"
+  },
+  "devDependencies": {
+    "turbo": "^2.9.14",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  },
+  "packageManager": "pnpm@10.33.4"
+}

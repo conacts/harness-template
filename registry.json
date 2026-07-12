@@ -1,0 +1,11 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "harness-template",
+  "homepage": "https://github.com/conacts/harness-template",
+  "include": [
+    "packages/logger/registry.json",
+    "packages/actions/registry.json",
+    "packages/queues/registry.json",
+    "registry/packs/registry.json"
+  ]
+}

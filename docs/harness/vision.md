@@ -43,7 +43,9 @@ minimum output every future consumer must adopt.
 
 Smaller projects should be able to install source-owned capabilities and
 curated packs while preserving the same agent-legibility, isolation, typed-core,
-and verification contracts. Read
+and verification contracts. The first registry pilot now proves this ownership
+model for a kernel item, capability item, provider adapter, and composed pack;
+the remaining eligible packages are candidates, not publication promises. Read
 [`template-distribution.md`](./template-distribution.md) for the roles,
 ownership model, registry boundary, rename scope, and delivery order.
 
@@ -52,15 +54,20 @@ ownership model, registry boundary, rename scope, and delivery order.
 Use [`harness-quality.md`](./harness-quality.md) as the durable grading
 standard for these waves.
 
-1. Keep docs and generators aligned with the current golden-standard modules.
-2. Audit Effect adoption package by package so new code naturally follows the
-   typed-core model.
-3. Deepen browser/auth/cookie isolation once the browser surface has real
-   product behavior to test.
-4. Add resource teardown only for resources that outlive deleting a checkout,
-   starting with per-worktree database cleanup.
-5. Keep structural checks focused on contracts that prevent drift: generated
-   modules, OpenAPI output, env ownership, and unused exports.
+1. Keep docs, generators, action coverage, and repository classifications
+   aligned with the current golden-standard modules.
+2. Classify public versus internal service methods before publishing more
+   durable capabilities.
+3. Close selected authorization, durable-resource-link, side-effect, and
+   minimum-permission journey boundaries before broadening registry packs.
+4. Add registry lifecycle behavior such as hosted delivery, receipts, upgrades,
+   and uninstall only after the source-install contract is stable.
+5. Deepen browser/auth/cookie isolation once the browser surface has real
+   product behavior to test, and add teardown only for resources that outlive a
+   checkout.
+
+The issue-backed order for the current wave lives in
+[`hardening-queue.md`](./hardening-queue.md).
 
 ## Reference Inputs
 

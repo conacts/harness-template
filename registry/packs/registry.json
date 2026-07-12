@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "pack-runtime-foundation",
+      "type": "registry:item",
+      "title": "Harness Runtime Foundation Pack",
+      "description": "Pilot composition of logger, actions, and Vercel Queues source workspaces.",
+      "registryDependencies": [
+        "conacts/harness-template/kernel-logger",
+        "conacts/harness-template/capability-actions",
+        "conacts/harness-template/provider-vercel-queues"
+      ],
+      "files": [],
+      "docs": "This pack composes atomic source items and owns no hidden business logic. Installed source is consumer-owned. Upgrade receipts and uninstall automation are intentionally deferred."
+    }
+  ]
+}

@@ -187,6 +187,24 @@ processes. Use `--` before child commands that contain flags:
 pnpm harness exec -- pnpm --filter app dev:next
 ```
 
+### Project rename
+
+Use the harness command for project identity changes:
+
+```bash
+pnpm rename "Acme Platform" --dry-run
+pnpm rename "Acme Platform"
+pnpm rename "Acme Platform" --check
+```
+
+The root alias delegates to `pnpm harness rename`. The command emits JSON in
+every mode. `--dry-run` reports the plan without writing. `--check` returns a
+non-zero exit code and emits `ok: false` while tracked identity changes remain.
+A normal run writes only safe Git-tracked UTF-8 files, never follows tracked
+symbolic links, and is idempotent when repeated with the same normalized name. See
+[`project-rename.md`](./project-rename.md) for the changed/skipped/unresolved
+contract and the intentionally deferred `@repo/*` scope rename.
+
 `pnpm harness setup` may print advisory warnings, such as a missing root
 `.env.local` while the built-in `HARNESS_POSTGRES_URL` fallback is in use.
 `pnpm harness db setup` should keep failure output redacted and actionable; for

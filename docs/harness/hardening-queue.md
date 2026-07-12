@@ -4,18 +4,38 @@ Use this page as the handoff record for package review findings that are not
 being fixed immediately. Linear is the active backlog. This file should stay
 short and should not duplicate full issue descriptions.
 
-## Current Queue
+## Current Baseline
 
-Phase 2 made example materialization repeatable and receipt-driven. Phase 3A
-made package roles source-readable through the advisory invariant report, and
-Phase 3B promoted selected low-ambiguity drift into the architecture gate. The
-Phase 3 completion gate removed the kernel-to-optional dependency and now
-passes 40/40 classifications with zero findings. The next sequence builds
-distribution and rename behavior on that contract:
+| Phase | Closure | Linear work |
+| --- | --- | --- |
+| 0 | Removed the organization-digest placeholder from the enabled product surface and classified it as a disabled example. | HAR-39 |
+| 1 | Closed the declared action surface with 131/131 source-backed references checked. | HAR-41 |
+| 2 | Made example materialization adapter-owned, receipt-driven, safely cleanable, and integration-tested. | HAR-35, HAR-36, HAR-37 |
+| 3 | Classified all 40 workspaces, enforced selected contradictions, and reached a strict zero-finding invariant report. | HAR-40, HAR-52 |
+| 4 | Proved shadcn-compatible source installation for a representative pack and added an idempotent, bounded project rename command. | HAR-58, HAR-57 |
+
+The Phase 4 implementation and cleanup are complete. The next action is the
+handoff seam: review and commit the phase, then reconcile HAR-52, HAR-56,
+HAR-57, and HAR-58 with the resulting commit or pull request before claiming
+new work.
+
+## Next Queue
+
+Use the following order. The issue descriptions and Linear relations remain the
+source of truth for exact scope and blocker state.
 
 | Order | Work | Purpose |
 | --- | --- | --- |
-| 1 | [HAR-58](https://linear.app/coldets/issue/HAR-58/registry-prove-shadcn-source-installation-for-harness-capabilities) and [HAR-57](https://linear.app/coldets/issue/HAR-57/harness-add-idempotent-project-rename-command) | Begin smaller source installation and project renaming now that the invariant report and selected enforcement policy can validate their workspace shape. |
+| 1 | Phase 4 handoff | Commit the verified distribution and rename baseline, then update the affected Linear issues with durable links and accurate statuses. |
+| 2 | Phase 5A: boundary classification | Classify public versus internal service methods (HAR-43), non-chat durable resource links (HAR-54), connector cleanup/materialization boundaries (HAR-45, HAR-55), and durable outbox ownership before deriving the side-effect matrix (HAR-32 then HAR-53). |
+| 3 | Phase 5B: authorization proof | Classify which mature actions require journeys (HAR-42), then add minimum-permission allow/deny proof (HAR-48). Consolidated access setup (HAR-49) follows the HAR-43 decision. |
+| 4 | Phase 5C: enforcement propagation | Derive CLI action coverage (HAR-47) and extend generator invariant/tool-closure fixtures (HAR-46) after their completed blockers and Linear statuses are reconciled. |
+| 5 | Phase 5D: registry expansion | Publish only the selected capabilities and packs whose dependency closure, authorization, durable links, side effects, and disposable installation fixtures are complete. |
+
+Hosted registry infrastructure, install receipts, upgrade/uninstall behavior,
+connector provider workspace splits, `@repo/*` scope renaming, and optional
+PDF/OCR capability work are later decisions rather than prerequisites for
+starting Phase 5.
 
 Linear remains the source of truth for issue status, priority, and blockers.
 
@@ -23,6 +43,8 @@ Linear remains the source of truth for issue status, priority, and blockers.
 
 | Issue | Result |
 | --- | --- |
+| [HAR-58](https://linear.app/coldets/issue/HAR-58/registry-prove-shadcn-source-installation-for-harness-capabilities) | Added a shadcn-compatible source registry with explicit kernel, capability, provider-adapter, and composed-pack items. Package-local manifests derive complete file inventories without duplicating package source; the disposable consumer validates pack dependencies and clean targets, installs the composed pack, links the resulting pnpm workspaces, and passes workspace, architecture, typecheck, build, and focused unit checks without root-catalog or environment writes. |
+| [HAR-57](https://linear.app/coldets/issue/HAR-57/harness-add-idempotent-project-rename-command) | Added the root `pnpm rename` alias over Effect-backed write, dry-run, and check modes with normalized display/slug/snake identities, machine-readable changed/skipped/unresolved output, tracked-file and runtime-state boundaries, protected upstream repository references, symbolic-link and malformed UTF-8 safety, aligned check JSON/exit behavior, and idempotency coverage. A disposable renamed full-reference checkout uses an isolated Turbo cache and passes runtime setup, workspace checks, full typecheck, full build, and zero-result identity scans. |
 | [HAR-52](https://linear.app/coldets/issue/HAR-52/architecture-extend-checks-for-selected-invariant-drift) | Added a focused invariant policy and checker, then wired it into `pnpm architecture:check`. Ten explicit classification, surface, transaction-matrix, registry, and dependency-resolution contradictions now fail; dependency-direction judgments remain separately reported advisories. The strict handoff mode fails on advisories too, and fixture coverage proves selected-versus-strict behavior. |
 | [HAR-40](https://linear.app/coldets/issue/HAR-40/invariants-add-repository-invariant-report-and-package-classification) | Added one machine-readable classification for all 40 current app/package workspaces and an Effect-backed, source-derived report. The report separates implementation kind from distribution role, distinguishes valid absence from missing behavior, and bounds evidence output. Phase completion moved harness runtime-env selection into the kernel, removing the sole kernel-to-optional advisory. |
 | [HAR-35](https://linear.app/coldets/issue/HAR-35/resolve-the-examples-materializer-testing-export-as-a-runtime-adapter) | Replaced the write-capable `@repo/examples/testing` runtime import with an explicit `@repo/examples/local` adapter, corrected runtime dependency classification, and retained scenario proof internals behind that facade. |

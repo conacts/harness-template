@@ -1,0 +1,94 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "kernel-logger",
+      "type": "registry:item",
+      "title": "Harness Logger Kernel",
+      "description": "Structured logger workspace for an agent-ready TypeScript project.",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "type": "registry:file",
+          "target": "~/packages/logger/AGENTS.md"
+        },
+        {
+          "path": "README.md",
+          "type": "registry:file",
+          "target": "~/packages/logger/README.md"
+        },
+        {
+          "path": "package.json",
+          "type": "registry:file",
+          "target": "~/packages/logger/package.json"
+        },
+        {
+          "path": "src/config.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/config.ts"
+        },
+        {
+          "path": "src/config.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/config.unit.test.ts"
+        },
+        {
+          "path": "src/drains.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/drains.ts"
+        },
+        {
+          "path": "src/env.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/env.ts"
+        },
+        {
+          "path": "src/env.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/env.unit.test.ts"
+        },
+        {
+          "path": "src/hono.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/hono.ts"
+        },
+        {
+          "path": "src/index.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/index.ts"
+        },
+        {
+          "path": "src/standalone.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/src/standalone.ts"
+        },
+        {
+          "path": "tsconfig.build.json",
+          "type": "registry:file",
+          "target": "~/packages/logger/tsconfig.build.json"
+        },
+        {
+          "path": "tsconfig.json",
+          "type": "registry:file",
+          "target": "~/packages/logger/tsconfig.json"
+        },
+        {
+          "path": "vitest.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/vitest.config.ts"
+        },
+        {
+          "path": "vitest.int.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/vitest.int.config.ts"
+        },
+        {
+          "path": "vitest.unit.config.ts",
+          "type": "registry:file",
+          "target": "~/packages/logger/vitest.unit.config.ts"
+        }
+      ],
+      "docs": "This source is consumer-owned after installation. Keep LOGGER_* values in the consuming app environment; no credentials are installed."
+    }
+  ]
+}

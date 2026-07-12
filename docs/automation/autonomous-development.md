@@ -282,31 +282,31 @@ no meaningful commits.
 Use Linear parent issues and issue relations for sequences. Do not require
 GitHub Projects before the issue volume justifies it.
 
-Parent issue example:
+Illustrative parent issue example (the identifiers are intentionally
+nonexistent so this protocol does not imply current backlog status):
 
 ```md
 ## Objective
 
-Build the autonomous development access foundation.
+Close a durable capability before publishing its source pack.
 
 ## Sequence
 
-- [ ] HAR-33 verified access handoff
-- [ ] HAR-38 chat resource ownership
-- [ ] HAR-39 cron and workflow durable behavior
+- [ ] HAR-101 classify the public boundary
+- [ ] HAR-102 implement minimum-permission checks
+- [ ] HAR-103 prove the allow and deny journeys
 
 ## Done When
 
-Agents can pick access-related issues without inventing policy wiring from
-scratch.
+The capability has explicit policy and journey proof before distribution.
 ```
 
 Child issue relationship example:
 
 ```md
-Parent: HAR-9
-Blocked by: HAR-33
-Blocks: HAR-39
+Parent: HAR-100
+Blocked by: HAR-101
+Blocks: HAR-103
 ```
 
 The builder automation should read Linear relations and skip the issue until all
