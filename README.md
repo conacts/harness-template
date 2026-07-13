@@ -144,6 +144,10 @@ pnpm gen
 pnpm format:staged
 pnpm format:check
 pnpm ci:pr
+pnpm signoff:setup
+pnpm signoff:setup --check
+pnpm signoff:ci
+pnpm signoff:status
 pnpm typecheck
 pnpm test
 pnpm test:e2e
@@ -204,15 +208,23 @@ The target local lifecycle is:
    an interrupted dev session.
 7. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
    migration, portless, app, and browser-readiness checks.
-8. `pnpm ci:pr`: run the practical default pull-request gate used by GitHub
-   Actions.
+8. `pnpm signoff:setup --check`: verify the reviewed local-CI extension
+   revision. Run `pnpm signoff:setup` once per machine when it is missing.
 9. Targeted DB or e2e checks: run package-specific `test:int`, `test:e2e`, or
    journey checks when the change touches persistence or running API flows.
-10. `pnpm verify`: run the heavier DB/build/typecheck handoff gate when a change
+10. Commit and push the pull-request branch, then run `pnpm signoff:ci`. It
+    executes the source-owned `pnpm ci:pr` gate and publishes `signoff/ci` for
+    the exact pushed SHA.
+11. `pnpm verify`: run the heavier DB/build/typecheck handoff gate when a change
     needs broad local coverage.
-11. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
+12. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
+
+See [`docs/harness/signoff.md`](docs/harness/signoff.md) for the local CI
+contract, safety checks, pinned revision, and GitHub enforcement boundary. The
+tracked cloud workflow is manual parity only and calls the same `pnpm ci:pr`
+source instead of duplicating its steps.
 
 If local Postgres is unreachable, `pnpm db:setup` prints the redacted URL it
 tried and recommended fixes. `pnpm run doctor` exposes the same guidance as

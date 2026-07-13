@@ -1,8 +1,8 @@
 # Linear Workflow
 
 Linear is the default backlog system for harness development once the Linear
-team exists. GitHub remains the code review, CI, and merge surface. Do not use
-chat history as the backlog.
+team exists. GitHub remains the code review, signed commit-status, and merge
+surface. Do not use chat history as the backlog.
 
 ## Default Team
 
@@ -154,6 +154,8 @@ When working from a Linear issue:
 - PR title: start with the issue id when the PR maps to one issue;
 - PR body: link the Linear issue, list verification, and include the GitHub
   closing keyword when the Linear issue was migrated from GitHub.
+- handoff: push the exact branch commit, run `pnpm signoff:ci`, and record that
+  SHA before moving implementation work to `In Review`.
 
 Do not bundle unrelated Linear issues into one branch unless the issues are
 explicitly linked and the PR description explains why they land together.

@@ -7,11 +7,3 @@ pre-commit:
       run: pnpm knip
     - name: build
       run: pnpm build
-
-pre-push:
-  parallel: false
-  jobs:
-    - name: openapi drift
-      run: pnpm openapi:check
-    - name: unit tests
-      run: pnpm test:unit

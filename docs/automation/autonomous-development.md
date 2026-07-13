@@ -15,8 +15,8 @@ GitHub issue #9 records automation runs
 ```
 
 Linear is the shared backlog and issue-status plane. GitHub is the shared pull
-request, CI, branch, and ledger plane. Local host memory may help a runner, but
-it is never the source of truth.
+request, signed commit-status, branch, and ledger plane. Local host memory may
+help a runner, but it is never the source of truth.
 
 ## Hosts
 
@@ -157,7 +157,8 @@ latest lease and the latest handoff before continuing.
 ## Pull Request Protocol
 
 Every Codex implementation PR should include the Linear issue, verification,
-and handoff state.
+the exact signed commit, and handoff state. Read
+[`../harness/signoff.md`](../harness/signoff.md) before changing this protocol.
 
 Example PR body section:
 
@@ -176,6 +177,7 @@ Example PR body section:
 
 ## Verification
 
+- [ ] `pnpm signoff:ci` for the exact pushed commit
 - [ ] `pnpm --filter @repo/api-client test:unit`
 - [ ] `pnpm --filter cli test:unit`
 - [ ] `pnpm openapi:check`
@@ -227,11 +229,12 @@ Steps:
 5. After branch creation succeeds, move the Linear issue to `In Progress`.
 6. Leave a Linear issue lease comment.
 7. Implement the issue.
-8. Run the issue's verification commands.
-9. Push the branch and open a PR.
-10. Move the Linear issue to `In Review`.
-11. Comment on the Linear issue with the PR link and handoff.
-12. Comment on GitHub issue #9 with the run summary.
+8. Run the issue's targeted verification commands.
+9. Push the branch.
+10. Run `pnpm signoff:ci` against the exact pushed commit.
+11. Open a PR and move the Linear issue to `In Review`.
+12. Comment on the Linear issue with the PR link, signed SHA, and handoff.
+13. Comment on GitHub issue #9 with the run summary.
 
 Builder automations should implement one issue per run.
 
@@ -249,10 +252,11 @@ Steps:
    Linear issue comments requiring action.
 4. Claim the PR with a GitHub PR lease comment.
 5. Apply focused fixes.
-6. Run relevant verification commands.
+6. Run relevant targeted verification commands.
 7. Push updates to the existing branch.
-8. Leave a PR handoff comment and a Linear comment when status or scope changed.
-9. Update GitHub issue #9.
+8. Run `pnpm signoff:ci` against the new exact pushed commit.
+9. Leave a PR handoff comment and a Linear comment when status or scope changed.
+10. Update GitHub issue #9.
 
 Responder automations should fix one PR per run.
 

@@ -1,10 +1,7 @@
-name: CI
+name: Cloud Parity (Manual)
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,9 +17,9 @@ env:
 
 jobs:
   checks:
-    name: Pull Request Checks
+    name: Canonical PR Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -43,23 +40,5 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Workspace contract
-        run: pnpm workspace:check
-
-      - name: Documentation shape
-        run: pnpm docs:check
-
-      - name: Generator snapshots
-        run: pnpm generators:check
-
-      - name: Architecture contract
-        run: pnpm architecture:check
-
-      - name: Action manifest
-        run: pnpm actions:check
-
-      - name: OpenAPI client
-        run: pnpm openapi:check
-
-      - name: Unit tests
-        run: pnpm test:unit
+      - name: Canonical pull-request checks
+        run: pnpm ci:pr

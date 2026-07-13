@@ -79,14 +79,14 @@ Push the repository to GitHub first, then connect the GitHub repository to the
 Vercel projects in the Vercel dashboard. The local `.vercel/` folders are
 ignored and should not be committed.
 
-The tracked GitHub Actions workflow runs `pnpm ci:pr` on pushes to `main` and
-pull requests. This is the fast PR gate: workspace/docs/generator/architecture
-contracts, action manifest validation, OpenAPI drift, and unit tests. Vercel
-builds the deployable apps separately. Local handoffs should use `pnpm ci:pr`
-plus targeted DB/e2e checks by default, while `pnpm verify` remains the heavier
-gate for database setup, build, typecheck, lint, and standard tests when broad
-coverage is needed. Do not add CI-only database setup that bypasses the harness
-contract.
+Pull-request verification is local and commit-bound. Run targeted DB/e2e checks
+when the change needs them, push the branch, and use `pnpm signoff:ci` to run the
+root `pnpm ci:pr` contract and publish `signoff/ci` for the exact SHA. The
+tracked GitHub Actions workflow is a manually triggered parity diagnostic and
+calls `pnpm ci:pr` directly; it is not a second check definition. `pnpm verify`
+remains the heavier gate for database setup, build, typecheck, lint, and
+standard tests when broad coverage is needed. Do not add CI-only database setup
+that bypasses the harness contract. See [`signoff.md`](./signoff.md).
 
 Git deployments are the source of truth for Preview and Production app
 deployments. They give Vercel the full monorepo checkout, apply each project's

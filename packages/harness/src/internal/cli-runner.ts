@@ -15,6 +15,11 @@ import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
 import { renameProjectEffect, type ProjectRenameMode } from "../project-rename.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
+import {
+  readCurrentSignoffStatusEffect,
+  runSignoffCiEffect,
+  setupSignoffEffect,
+} from "../signoff.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 import { BufferedCliError, runBufferedCliCommandEffect } from "./effect-cli-runtime.js"
 
@@ -150,6 +155,29 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
       )
   ).pipe(Command.withDescription("Rename tracked project identity without changing @repo scope"))
 
+  const signoffSetup = Command.make(
+    "setup",
+    {
+      check: Flag.boolean("check").pipe(
+        Flag.withDescription("Verify the reviewed gh-signoff revision without installing")
+      ),
+    },
+    (config) => toHandler(runSignoffSetupEffect(options, { check: config.check }))
+  ).pipe(Command.withDescription("Install or verify the reviewed gh-signoff revision"))
+
+  const signoffCi = Command.make("ci", {}, () =>
+    toHandler(runSignoffCiCommandEffect(options))
+  ).pipe(Command.withDescription("Run the canonical PR gate and sign the exact pushed commit"))
+
+  const signoffStatus = Command.make("status", {}, () =>
+    toHandler(runSignoffStatusEffect(options))
+  ).pipe(Command.withDescription("Report signoff/ci status for the current commit"))
+
+  const signoff = Command.make("signoff").pipe(
+    Command.withDescription("Manage repository-owned local CI signoff"),
+    Command.withSubcommands([signoffSetup, signoffCi, signoffStatus])
+  )
+
   const codexSetup = Command.make(
     "setup",
     {
@@ -199,7 +227,7 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
 
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
-    Command.withSubcommands([setup, doctor, db, cleanupDev, rename, codex, mcp, exec]),
+    Command.withSubcommands([setup, doctor, db, cleanupDev, rename, signoff, codex, mcp, exec]),
     Command.withExamples([
       {
         command: "pnpm harness setup",
@@ -353,6 +381,47 @@ const runRenameEffect = Effect.fn("harness.cli.rename")(function* (
     mode,
     projectName: config.projectName,
     repoRoot: context.repoRoot,
+  })
+
+  yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)
+
+  return ok(result.ok ? 0 : 1)
+})
+
+const runSignoffSetupEffect = Effect.fn("harness.cli.signoff.setup")(function* (
+  options: HarnessCliOptions,
+  config: { readonly check: boolean }
+) {
+  const result = yield* setupSignoffEffect({
+    check: config.check,
+    cwd: options.cwd,
+    env: options.env,
+  })
+
+  yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)
+
+  return ok(result.ok ? 0 : 1)
+})
+
+const runSignoffCiCommandEffect = Effect.fn("harness.cli.signoff.ci")(function* (
+  options: HarnessCliOptions
+) {
+  const result = yield* runSignoffCiEffect({
+    cwd: options.cwd,
+    env: options.env,
+  })
+
+  yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)
+
+  return ok(result.ok ? 0 : 1)
+})
+
+const runSignoffStatusEffect = Effect.fn("harness.cli.signoff.status")(function* (
+  options: HarnessCliOptions
+) {
+  const result = yield* readCurrentSignoffStatusEffect({
+    cwd: options.cwd,
+    env: options.env,
   })
 
   yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)

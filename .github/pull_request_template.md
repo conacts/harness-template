@@ -9,7 +9,9 @@
 
 ## Verification
 
-- [ ] `pnpm ci:pr`
+- [ ] Branch pushed and `pnpm signoff:ci` succeeded for the current commit
+- Signoff commit:
+- Signoff status: `signoff/ci`
 - [ ] `pnpm verify` when this changes DB-backed behavior, builds, migrations, or release-critical wiring
 - [ ] `pnpm test:e2e` when this changes running API behavior
 

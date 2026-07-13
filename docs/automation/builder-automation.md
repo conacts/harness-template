@@ -5,14 +5,14 @@ automation. It should be read together with
 `docs/automation/autonomous-development.md` and `docs/harness/linear.md`.
 
 The builder's job is to pick exactly one ready Linear issue from team `HAR`,
-acquire the branch lock, implement the issue, verify it, push a branch, and open
-a pull request.
+acquire the branch lock, implement the issue, verify it, push and sign the exact
+branch commit, and open a pull request.
 
 ## Source Of Truth
 
-Linear is the backlog and claim database. GitHub remains the pull request, CI,
-and automation ledger surface. Do not rely on local memory to decide that work
-is available or claimed.
+Linear is the backlog and claim database. GitHub remains the pull request,
+signed commit-status, and automation ledger surface. Do not rely on local
+memory to decide that work is available or claimed.
 
 Use Linear team `HAR` and select from issues in state `Todo`.
 
@@ -116,7 +116,8 @@ Rules:
 - do not close the Linear issue or any migrated GitHub issue directly;
 - stage only intended files;
 - commit tersely;
-- push the branch.
+- push the branch;
+- run `pnpm signoff:ci` against the exact pushed commit before opening the PR.
 
 If the issue becomes unsafe or unclear after claiming, comment on the Linear
 issue, move it to `Backlog` unless the team has a more specific blocked status,
@@ -138,6 +139,9 @@ pnpm architecture:check
 ```
 
 Only run broad verification when the change scope justifies the cost.
+`pnpm signoff:ci` is still required after push because it runs the canonical
+fast gate and publishes `signoff/ci` for that SHA. Never use a force-signoff
+path.
 
 ## Pull Request
 
@@ -163,6 +167,7 @@ The body must include:
 
 ## Verification
 
+- [x] `pnpm signoff:ci` on `<sha>`
 - [x] `...`
 - [ ] `...` - not run because ...
 

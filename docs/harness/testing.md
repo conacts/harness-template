@@ -8,6 +8,7 @@ repository.
 ```bash
 pnpm test
 pnpm ci:pr
+pnpm signoff:ci
 pnpm test:unit
 pnpm test:int
 pnpm test:e2e
@@ -17,13 +18,16 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
-Use `pnpm ci:pr` as the practical default local and pull-request confidence
-path. It checks the workspace, documentation, generator snapshots, architecture
-contract, source-registry manifest drift and schema, non-failing file-size
-advisory, action manifest, OpenAPI drift, and unit tests without starting local
-database services or building every app.
+Use `pnpm ci:pr` while iterating as the practical fast confidence path. The root
+script in `package.json` is the executable source of truth for its checks; do
+not duplicate that list in workflows or prose.
 
-Pair `pnpm ci:pr` with targeted DB or e2e checks when the change touches
+After the pull-request branch is committed and pushed, use `pnpm signoff:ci` as
+the handoff gate. It runs `pnpm ci:pr`, verifies the repository did not change,
+and publishes `signoff/ci` for the exact pushed SHA. See
+[`signoff.md`](./signoff.md).
+
+Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.

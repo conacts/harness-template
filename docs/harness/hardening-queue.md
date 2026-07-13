@@ -13,11 +13,10 @@ short and should not duplicate full issue descriptions.
 | 2 | Made example materialization adapter-owned, receipt-driven, safely cleanable, and integration-tested. | HAR-35, HAR-36, HAR-37 |
 | 3 | Classified all 40 workspaces, enforced selected contradictions, and reached a strict zero-finding invariant report. | HAR-40, HAR-52 |
 | 4 | Proved shadcn-compatible source installation for a representative pack and added an idempotent, bounded project rename command. | HAR-58, HAR-57 |
+| 4.5 | Reconciled completed work, made local exact-SHA signoff the handoff path, and replaced stale knowledge mirrors with executable sources. | HAR-59 |
 
-The Phase 4 implementation and cleanup are complete. The next action is the
-handoff seam: review and commit the phase, then reconcile HAR-52, HAR-56,
-HAR-57, and HAR-58 with the resulting commit or pull request before claiming
-new work.
+Phases 0 through 4 are implemented and reconciled in Linear. Phase 4.5 owns the
+local signoff and knowledge-source cleanup at the current handoff seam.
 
 ## Next Queue
 
@@ -26,11 +25,15 @@ source of truth for exact scope and blocker state.
 
 | Order | Work | Purpose |
 | --- | --- | --- |
-| 1 | Phase 4 handoff | Commit the verified distribution and rename baseline, then update the affected Linear issues with durable links and accurate statuses. |
-| 2 | Phase 5A: boundary classification | Classify public versus internal service methods (HAR-43), non-chat durable resource links (HAR-54), connector cleanup/materialization boundaries (HAR-45, HAR-55), and durable outbox ownership before deriving the side-effect matrix (HAR-32 then HAR-53). |
+| 1 | Phase 4.5 handoff | Complete HAR-59, commit the local signoff and knowledge-source change, push it, then record verification evidence. |
+| 2 | Phase 5A: boundary classification | Classify public versus internal service methods (HAR-43), non-chat durable resource links (HAR-54), connector cleanup/materialization boundaries (HAR-45, HAR-55), connector DB readiness (HAR-50), and durable outbox ownership before deriving the side-effect matrix (HAR-32 then HAR-53). |
 | 3 | Phase 5B: authorization proof | Classify which mature actions require journeys (HAR-42), then add minimum-permission allow/deny proof (HAR-48). Consolidated access setup (HAR-49) follows the HAR-43 decision. |
-| 4 | Phase 5C: enforcement propagation | Derive CLI action coverage (HAR-47) and extend generator invariant/tool-closure fixtures (HAR-46) after their completed blockers and Linear statuses are reconciled. |
-| 5 | Phase 5D: registry expansion | Publish only the selected capabilities and packs whose dependency closure, authorization, durable links, side effects, and disposable installation fixtures are complete. |
+| 4 | Phase 5C: enforcement propagation | Derive CLI action coverage (HAR-47), extend generator invariant/tool-closure fixtures (HAR-46), prove action audit expectations (HAR-44), and reconcile the stacked-PR protocol (HAR-51) with exact-SHA signoff. |
+| 5 | Phase 5D: product proof | Add one real browser/session/organization/workspace/API/audit vertical slice (HAR-60), then make organization invitation email delivery honest (HAR-61). |
+| 6 | Phase 5E: production and distribution guardrails | Close the payments optional-pack/no-default-CLI contract (HAR-31), settle license/release/security policy (HAR-62), add bounded dependency maintenance (HAR-63), enforce signoff when hosting supports it (HAR-64), then add rate-limit and deployed security-header/tracing proof (HAR-66, HAR-67). |
+| 7 | Phase 5F: evaluation ownership | Add the explicit deterministic replay/evaluation boundary after action/journey/audit proof is stable (HAR-65). |
+| 8 | Phase 5G: registry expansion | Publish only selected capabilities and packs whose dependency closure, authorization, durable links, side effects, and disposable installation fixtures are complete (HAR-68). |
+| 9 | Final completion gate | Prove the generic template from a clean checkout through runtime, heavy verification, browser, registry, rename, strict invariants, docs, and exact-SHA signoff (HAR-69). |
 
 Hosted registry infrastructure, install receipts, upgrade/uninstall behavior,
 connector provider workspace splits, `@repo/*` scope renaming, and optional

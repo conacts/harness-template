@@ -54,7 +54,9 @@ and resource derivation continue to come from the path or explicit
   `.evlog/logs`.
 - `pnpm start`: build, then start the API, product app, and marketing web app
   on deterministic direct ports without d3k, portless, or Studio.
-- `pnpm ci:pr`: run the practical default local and pull-request gate.
+- `pnpm ci:pr`: run the fast source-owned check list while iterating.
+- `pnpm signoff:ci`: after committing and pushing a PR branch, run the
+  canonical gate and publish status for the exact SHA.
 - `pnpm verify`: run database setup plus the heavier local handoff path.
 - `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
