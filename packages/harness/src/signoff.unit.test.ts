@@ -41,6 +41,36 @@ describe("setupSignoffEffect", () => {
       assert.deepStrictEqual(fake.calls, ["capture gh extension list"])
     })
   )
+
+  it.effect("reinstalls an outdated extension from the reviewed repository before pinning", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ extensionRevision: "deadbeef" })
+      const report = yield* setupSignoffEffect({ check: false, cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isTrue(report.ok)
+      assert.isTrue(report.extension.pinned)
+      assert.deepStrictEqual(fake.calls, [
+        "capture gh extension list",
+        "capture gh signoff version",
+        "capture gh extension remove signoff",
+        `capture gh extension install ${SIGNOFF_EXTENSION_REPOSITORY} --pin ${SIGNOFF_EXTENSION_REVISION}`,
+        "capture gh extension list",
+        "capture gh signoff version",
+      ])
+    })
+  )
+
+  it.effect("refuses to replace a signoff command installed from another repository", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ extensionRepository: "example/gh-signoff" })
+      const report = yield* setupSignoffEffect({ check: false, cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "extension-repository-mismatch")
+      assert.notInclude(fake.calls, "capture gh extension remove signoff")
+      assert.isFalse(fake.calls.some((call) => call.startsWith("capture gh extension install")))
+    })
+  )
 })
 
 describe("runSignoffCiEffect", () => {
@@ -116,12 +146,17 @@ type FakeRunnerOptions = {
   readonly checksExitCode?: number
   readonly dirty?: boolean
   readonly extensionInstalled?: boolean
+  readonly extensionRepository?: string
+  readonly extensionRevision?: string
   readonly pushedHead?: string
 }
 
 function createFakeRunner(options: FakeRunnerOptions = {}) {
   const calls: string[] = []
   const branch = options.branch ?? "codex/signoff"
+  let extensionInstalled = options.extensionInstalled ?? true
+  let extensionRepository = options.extensionRepository ?? SIGNOFF_EXTENSION_REPOSITORY
+  let extensionRevision = options.extensionRevision ?? SIGNOFF_EXTENSION_REVISION.slice(0, 8)
 
   const runner: SignoffCommandRunner = {
     capture: (spec) =>
@@ -133,15 +168,33 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
         }
 
         if (matches(spec, "gh", ["extension", "list"])) {
-          return options.extensionInstalled === false
+          return !extensionInstalled
             ? outcome("")
-            : outcome(
-                `gh signoff\t${SIGNOFF_EXTENSION_REPOSITORY}\t${SIGNOFF_EXTENSION_REVISION.slice(0, 8)}\n`
-              )
+            : outcome(`gh signoff\t${extensionRepository}\t${extensionRevision}\n`)
         }
 
         if (matches(spec, "gh", ["signoff", "version"])) {
           return outcome("gh-signoff 0.2.1\n")
+        }
+
+        if (matches(spec, "gh", ["extension", "remove", "signoff"])) {
+          extensionInstalled = false
+          return outcome("")
+        }
+
+        if (
+          matches(spec, "gh", [
+            "extension",
+            "install",
+            SIGNOFF_EXTENSION_REPOSITORY,
+            "--pin",
+            SIGNOFF_EXTENSION_REVISION,
+          ])
+        ) {
+          extensionInstalled = true
+          extensionRepository = SIGNOFF_EXTENSION_REPOSITORY
+          extensionRevision = SIGNOFF_EXTENSION_REVISION.slice(0, 8)
+          return outcome("")
         }
 
         if (matches(spec, "git", ["rev-parse", "--abbrev-ref", "HEAD"])) {

@@ -167,6 +167,29 @@ export const setupSignoffEffect = Effect.fn("harness.signoff.setup")(function* (
     })
   }
 
+  if (current.installed && current.repository !== SIGNOFF_EXTENSION_REPOSITORY) {
+    return setupReport(mode, current, {
+      code: "extension-repository-mismatch",
+      message: "Refusing to replace an installed gh signoff command from an unexpected repository.",
+    })
+  }
+
+  if (current.installed) {
+    const remove = yield* runner.capture({
+      args: ["extension", "remove", "signoff"],
+      command: "gh",
+      cwd: options.cwd,
+      env: options.env,
+    })
+
+    if (remove.exitCode !== 0) {
+      return setupReport(mode, current, {
+        code: "extension-remove-failed",
+        message: "GitHub CLI could not remove the outdated basecamp/gh-signoff extension.",
+      })
+    }
+  }
+
   const install = yield* runner.capture({
     args: [
       "extension",
@@ -174,7 +197,6 @@ export const setupSignoffEffect = Effect.fn("harness.signoff.setup")(function* (
       SIGNOFF_EXTENSION_REPOSITORY,
       "--pin",
       SIGNOFF_EXTENSION_REVISION,
-      "--force",
     ],
     command: "gh",
     cwd: options.cwd,
