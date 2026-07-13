@@ -267,11 +267,24 @@ pnpm workspace:check
 pnpm registry:validate
 ```
 
-Run the practical pull-request gate before normal handoffs:
+Run the fast check list while iterating:
 
 ```bash
 pnpm ci:pr
 ```
+
+Install or verify local signoff once per machine, then commit and push the
+pull-request branch before the final handoff:
+
+```bash
+pnpm signoff:setup
+pnpm signoff:setup --check
+git push --set-upstream origin HEAD
+pnpm signoff:ci
+```
+
+The signoff command reruns `pnpm ci:pr` and publishes `signoff/ci` for the
+exact pushed commit. See [`signoff.md`](./signoff.md).
 
 Add targeted DB or e2e checks when the change touches persistence, migrations,
 running API behavior, or cross-package journeys. Run the heavier confidence path

@@ -10,6 +10,8 @@ tools automatically.
 - Node.js 24.x
 - Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
+- The reviewed `basecamp/gh-signoff` GitHub CLI extension, installed explicitly
+  with `pnpm signoff:setup` and verified with `pnpm signoff:setup --check`
 - Skills CLI (`skills`) for restoring repo-pinned agent skills
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
@@ -50,6 +52,7 @@ pnpm runtime:setup
 pnpm skills:install
 pnpm db:setup
 pnpm run doctor
+pnpm signoff:setup --check
 pnpm dev
 ```
 

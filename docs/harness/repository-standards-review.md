@@ -1,5 +1,12 @@
 # Repository Standards Review
 
+> Historical snapshot: this review was completed on 2026-05-27. Its detailed
+> observations and issue references preserve the reasoning at that review
+> seam; they are not a current status dashboard. Use
+> `pnpm invariants:report`, `pnpm invariants:check:strict`,
+> `pnpm actions:check`, `pnpm openapi:check`, and Linear team `HAR` for current
+> repository state. Confirm any finding against current code before acting.
+
 This document is the running checklist for repository-wide concept propagation.
 Use it when scanning packages and apps for places where a standard exists in one
 part of the codebase but has not been carried through every relevant surface.
@@ -412,7 +419,8 @@ Primary references:
 ### S15. Mechanical Checks And Drift Gates
 
 Repository standards should be backed by mechanical checks where practical.
-`pnpm ci:pr` is the default handoff gate. Broader persistence, build, and e2e
+`pnpm signoff:ci` is the current exact-commit handoff gate and runs
+`pnpm ci:pr`. Broader persistence, build, and e2e
 changes need targeted `test:int`, `test:e2e`, `db:setup`, `verify`, or
 package-specific checks.
 

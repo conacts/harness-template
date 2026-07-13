@@ -11,8 +11,8 @@ comments, and pushes focused follow-up commits.
 
 ## Source Of Truth
 
-GitHub is the pull request and CI surface. Linear is the backlog, issue status,
-and implementation context surface.
+GitHub is the pull request and signed commit-status surface. Linear is the
+backlog, issue status, and implementation context surface.
 
 Responder candidates are open pull requests that satisfy at least one of:
 
@@ -68,7 +68,7 @@ Picked up by Codex responder.
 
 Action signals:
 - unresolved review thread about workspace-scoped chat access;
-- CI is green.
+- `signoff/ci` is green for the current head.
 
 Plan:
 - Reproduce the reviewed code path.
@@ -115,8 +115,9 @@ pnpm openapi:check
 pnpm docs:check
 ```
 
-If a GitHub Actions check failed, inspect the failing job logs before changing
-code when the logs are available.
+After pushing the response commit, run `pnpm signoff:ci`. A prior commit's
+status does not apply to the new SHA. If the optional manual cloud parity run
+failed, inspect its logs before changing code when the logs are available.
 
 ## Handoff Comment
 
@@ -130,10 +131,11 @@ Example:
 - Linear issue: HAR-38
 - Signal addressed: unresolved review thread about workspace-scoped access.
 - Commits pushed: `<sha>`
+- Signoff: `signoff/ci` success on `<sha>`
 - Verification:
   - `pnpm --filter @repo/chat test:unit`
   - `pnpm --filter @repo/api test:unit -- chats`
-- Remaining work: waiting for CI.
+- Remaining work: waiting for review.
 ```
 
 Also leave a concise Linear issue comment when the issue status, blocker, or
@@ -179,4 +181,5 @@ If no PR is selected, include the candidates checked and skip reasons.
 ## Completion Test
 
 The responder loop is healthy when a new agent can continue an existing PR using
-only GitHub PR state, CI state, the linked Linear issue, and GitHub issue #9.
+only GitHub PR state, exact-SHA signoff state, the linked Linear issue, and
+GitHub issue #9.

@@ -211,6 +211,24 @@ contract and the intentionally deferred `@repo/*` scope rename.
 unreachable Postgres it prints the attempted redacted URL plus recommended
 fixes instead of a bare driver error.
 
+### Local CI signoff
+
+The harness owns the safe wrapper around the pinned `gh-signoff` extension:
+
+```bash
+pnpm signoff:setup
+pnpm signoff:setup --check
+pnpm signoff:ci
+pnpm signoff:status
+```
+
+These root aliases delegate to `pnpm harness signoff ...` and emit a JSON
+report with a stable command name, result, extension identity, and failure code.
+`signoff:ci` streams the canonical `pnpm ci:pr` and publication command output
+before its final JSON report. It has no force or skip-check flag. Read
+[`signoff.md`](./signoff.md) before changing preflight, pinning, publication,
+or cloud parity behavior.
+
 ## Adding Commands
 
 When adding a command:

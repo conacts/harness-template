@@ -54,6 +54,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 20. `docs/harness/cli.md` before changing CLI commands or output contracts.
     Read `docs/harness/project-rename.md` before changing project identity or
     the rename command boundary.
+    Read `docs/harness/signoff.md` before changing local CI, git handoff hooks,
+    commit-status publication, or cloud parity behavior.
 21. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
 22. `docs/harness/api-keys.md` before changing API key, auth context, or Better
@@ -139,9 +141,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Treat `Dockerfile.agent` as a machine-baseline specification for disposable
   agent shells. Do not turn it into the application runtime or make Docker a
   required local workflow without updating `docs/harness/machine-requirements.md`.
-- Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm ci:pr` as the
-  canonical first-checkout and PR handoff commands. Use `pnpm verify` as the
-  heavier DB/build/typecheck handoff gate when a change needs that coverage.
+- Treat `pnpm runtime:setup`, `pnpm run doctor`, and `pnpm signoff:ci` as the
+  canonical first-checkout and PR handoff commands. `pnpm signoff:ci` runs the
+  source-owned `pnpm ci:pr` gate before signing the exact pushed commit. Use
+  `pnpm verify` as the heavier DB/build/typecheck handoff gate when a change
+  needs that coverage.
   Run `pnpm runtime:setup` directly because `pnpm setup` is pnpm's own setup
   command.
 - Keep `.codex/config.toml` tracked, secret-free, and disabled by default for
@@ -189,8 +193,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   workflows, system actions, or tool-linked actions.
 - Keep harness runtime logic inside `packages/harness` unless there is a
   documented reason to split it.
-- Use Lefthook for local git hooks. The root `pre-commit` hook runs
-  `pnpm build`; keep hooks simple and deterministic.
+- Use Lefthook for local git hooks. The root `pre-commit` hook formats staged
+  files, runs Knip, and builds. Pull-request confidence belongs to explicit
+  `pnpm signoff:ci`, not a duplicated pre-push hook.
 - Use d3k/dev3000 when debugging local app behavior that benefits from unified
   server logs, browser console output, network events, and screenshots. Root
   `pnpm dev` is the standard d3k entrypoint. Use `pnpm dev:services` only when

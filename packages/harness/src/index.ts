@@ -101,6 +101,28 @@ export {
   REQUIRED_RUNTIME_ENV_KEYS,
 } from "./runtime-env.js"
 export type { HarnessRuntimeEnv, HarnessRuntimeEnvKey } from "./runtime-env.js"
+export {
+  createLiveSignoffCommandRunner,
+  readCurrentSignoffStatusEffect,
+  runSignoffCiEffect,
+  setupSignoffEffect,
+  SIGNOFF_CONTEXT,
+  SIGNOFF_EXTENSION_REPOSITORY,
+  SIGNOFF_EXTENSION_REVISION,
+  SIGNOFF_EXTENSION_VERSION,
+  SIGNOFF_STATUS_CONTEXT,
+} from "./signoff.js"
+export type {
+  SignoffCiReport,
+  SignoffCommandOutcome,
+  SignoffCommandRunner,
+  SignoffCommandSpec,
+  SignoffEffectError,
+  SignoffExtensionReport,
+  SignoffFailure,
+  SignoffSetupReport,
+  SignoffStatusReport,
+} from "./signoff.js"
 export * from "./repository-invariants/index.js"
 export { writeHarnessRuntimeFilesEffect, writeHarnessRuntimeFilesOrThrow } from "./setup.js"
 export type { HarnessSetupEffect, HarnessSetupResult } from "./setup.js"

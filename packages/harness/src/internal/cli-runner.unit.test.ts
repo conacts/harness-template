@@ -84,6 +84,24 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("documents the repository-owned signoff command group", () =>
+    Effect.gen(function* () {
+      const stdout = createBufferedWriter()
+      const result = yield* runHarnessCliEffect({
+        argv: ["signoff", "--help"],
+        cwd: process.cwd(),
+        env: {},
+        stdout,
+      })
+
+      assert.strictEqual(result.exitCode, 0)
+      assert.include(stdout.value(), "signoff <subcommand> [flags]")
+      assert.include(stdout.value(), "setup")
+      assert.include(stdout.value(), "ci")
+      assert.include(stdout.value(), "status")
+    })
+  )
+
   it.effect("returns typed command errors from harness command boundaries", () =>
     Effect.gen(function* () {
       const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))

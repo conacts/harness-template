@@ -18,15 +18,17 @@ pnpm install
 cp .env.example .env.local
 pnpm runtime:setup
 pnpm db:setup
-pnpm ci:pr
 pnpm dev
+git push --set-upstream origin HEAD
+pnpm signoff:ci
 ```
 
-`pnpm ci:pr` is the default local and pull-request handoff gate. Pair it with
-targeted DB or e2e checks for persistence and running API changes. `pnpm verify`
-is the heavier DB/build/typecheck handoff gate, and `pnpm dev` is the normal
-local runtime gate. If these paths fail on a correctly prepared machine, the
-harness is not healthy.
+`pnpm ci:pr` is the fast source-owned check list, and `pnpm signoff:ci` is the
+pull-request handoff gate after the branch is pushed. Pair it with targeted DB
+or e2e checks for persistence and running API changes. `pnpm verify` is the
+heavier DB/build/typecheck handoff gate, and `pnpm dev` is the normal local
+runtime gate. If these paths fail on a correctly prepared machine, the harness
+is not healthy.
 
 The acceptance path must not require production credentials. Local work uses
 Vercel Development env, local Postgres, worktree-derived runtime files, and
@@ -49,7 +51,8 @@ Each harness artifact has a specific job:
 | `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
 | Package-local `registry.json` files and root registry checks | Canonical-source inventories, schema validation, and disposable source-install proof without duplicated mirrors or overwrite. |
 | `pnpm rename` and `pnpm rename:check` | Supported project-identity customization plus a disposable renamed-checkout proof. |
-| `.github/workflows/ci.yml` | Fast PR gate for repo contracts and unit tests. |
+| `packages/harness/src/signoff.ts` and root signoff scripts | Pinned local-CI setup, safe preflight, canonical checks, and exact-SHA status publication. |
+| `.github/workflows/ci.yml` | Manually triggered parity execution of the canonical PR gate. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
 
@@ -96,7 +99,7 @@ Red flags:
 
 Expected:
 
-- `pnpm verify` runs the standard local/CI confidence path;
+- `pnpm verify` runs the heavier local confidence path;
 - workspace contract check;
 - architecture contract check;
 - source-registry manifest and schema validation;
@@ -107,7 +110,7 @@ Expected:
 
 Red flags:
 
-- CI and local verification disagree;
+- cloud parity and local verification disagree;
 - tests pass but the app cannot build;
 - API contracts or generated files drift outside verification.
 
@@ -248,8 +251,10 @@ Red flags:
 Expected:
 
 - CI installs from the lockfile;
-- CI runs `pnpm ci:pr` as the fast pull-request gate;
-- local handoffs use `pnpm ci:pr` plus targeted DB/e2e checks by default;
+- the root `ci:pr` script is the only fast check definition;
+- local handoffs push first, then use `pnpm signoff:ci` plus targeted DB/e2e
+  checks by default;
+- cloud parity is manual and invokes `pnpm ci:pr` without restating its steps;
 - `pnpm verify` remains the heavier local handoff gate for DB setup, build,
   lint, typecheck, and standard tests when broad coverage is needed;
 - CI has no hidden production-only secrets;

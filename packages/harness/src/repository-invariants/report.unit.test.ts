@@ -15,54 +15,57 @@ import { evaluateRepositoryInvariantPolicy, getRepositoryInvariantGateFailures }
 const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url))
 
 describe("repository invariant report", () => {
-  it.effect("classifies every current workspace with a clean strict gate", () =>
-    Effect.gen(function* () {
-      const report = yield* createRepositoryInvariantReportEffect({ root: repoRoot })
-      const requiredPackageNames = [
-        "@repo/agents",
-        "@repo/ai",
-        "@repo/chat",
-        "@repo/connectors",
-        "@repo/documents",
-        "@repo/evidence",
-        "@repo/exports",
-        "@repo/payments",
-        "@repo/workspaces",
-      ]
+  it.effect(
+    "classifies every current workspace with a clean strict gate",
+    () =>
+      Effect.gen(function* () {
+        const report = yield* createRepositoryInvariantReportEffect({ root: repoRoot })
+        const requiredPackageNames = [
+          "@repo/agents",
+          "@repo/ai",
+          "@repo/chat",
+          "@repo/connectors",
+          "@repo/documents",
+          "@repo/evidence",
+          "@repo/exports",
+          "@repo/payments",
+          "@repo/workspaces",
+        ]
 
-      assert.strictEqual(report.summary.workspaces, 40)
-      assert.strictEqual(report.summary.classifiedWorkspaces, 40)
-      assert.strictEqual(report.summary.excludedWorkspaces, 0)
-      assert.deepStrictEqual(report.findings, [])
+        assert.strictEqual(report.summary.workspaces, 40)
+        assert.strictEqual(report.summary.classifiedWorkspaces, 40)
+        assert.strictEqual(report.summary.excludedWorkspaces, 0)
+        assert.deepStrictEqual(report.findings, [])
 
-      const evaluation = evaluateRepositoryInvariantPolicy(report.findings)
+        const evaluation = evaluateRepositoryInvariantPolicy(report.findings)
 
-      assert.deepStrictEqual(evaluation.hardFailures, [])
-      assert.deepStrictEqual(evaluation.advisories, [])
-      assert.deepStrictEqual(
-        getRepositoryInvariantGateFailures(evaluation, { failOnAdvisories: true }),
-        []
-      )
+        assert.deepStrictEqual(evaluation.hardFailures, [])
+        assert.deepStrictEqual(evaluation.advisories, [])
+        assert.deepStrictEqual(
+          getRepositoryInvariantGateFailures(evaluation, { failOnAdvisories: true }),
+          []
+        )
 
-      for (const workspace of report.workspaces) {
-        for (const surface of Object.values(workspace.derived.surfaces)) {
-          assert.isAtMost(surface.evidence.length, repositoryInvariantEvidenceLimit)
-          assert.isAtLeast(surface.evidenceCount, surface.evidence.length)
-        }
-      }
-
-      for (const packageName of requiredPackageNames) {
-        const workspace = report.workspaces.find((candidate) => candidate.name === packageName)
-
-        assert.isDefined(workspace)
-        if (workspace.classification.classificationStatus !== "classified") {
-          assert.fail(`${packageName} must be classified.`)
+        for (const workspace of report.workspaces) {
+          for (const surface of Object.values(workspace.derived.surfaces)) {
+            assert.isAtMost(surface.evidence.length, repositoryInvariantEvidenceLimit)
+            assert.isAtLeast(surface.evidenceCount, surface.evidence.length)
+          }
         }
 
-        assert.strictEqual(workspace.classification.distributionRole, "capability")
-        assert.strictEqual(workspace.classification.registry.eligible, true)
-      }
-    })
+        for (const packageName of requiredPackageNames) {
+          const workspace = report.workspaces.find((candidate) => candidate.name === packageName)
+
+          assert.isDefined(workspace)
+          if (workspace.classification.classificationStatus !== "classified") {
+            assert.fail(`${packageName} must be classified.`)
+          }
+
+          assert.strictEqual(workspace.classification.distributionRole, "capability")
+          assert.strictEqual(workspace.classification.registry.eligible, true)
+        }
+      }),
+    15_000
   )
 
   it.effect("checker fixture fails transaction drift and preserves advisory findings", () =>

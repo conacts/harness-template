@@ -1,0 +1,206 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import {
+  runSignoffCiEffect,
+  setupSignoffEffect,
+  SIGNOFF_EXTENSION_REPOSITORY,
+  SIGNOFF_EXTENSION_REVISION,
+  SIGNOFF_STATUS_CONTEXT,
+  type SignoffCommandOutcome,
+  type SignoffCommandRunner,
+  type SignoffCommandSpec,
+} from "./signoff.js"
+
+const HEAD = "1234567890abcdef1234567890abcdef12345678"
+
+describe("setupSignoffEffect", () => {
+  it.effect("accepts only the reviewed extension revision", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner()
+      const report = yield* setupSignoffEffect({ check: true, cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isTrue(report.ok)
+      assert.isTrue(report.extension.pinned)
+      assert.strictEqual(report.extension.repository, SIGNOFF_EXTENSION_REPOSITORY)
+      assert.strictEqual(report.extension.revision, SIGNOFF_EXTENSION_REVISION.slice(0, 8))
+      assert.deepStrictEqual(fake.calls, [
+        "capture gh extension list",
+        "capture gh signoff version",
+      ])
+    })
+  )
+
+  it.effect("reports an actionable check failure without installing", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ extensionInstalled: false })
+      const report = yield* setupSignoffEffect({ check: true, cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "extension-not-pinned")
+      assert.deepStrictEqual(fake.calls, ["capture gh extension list"])
+    })
+  )
+})
+
+describe("runSignoffCiEffect", () => {
+  it.effect("runs checks before publishing signoff for the exact pushed head", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner()
+      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isTrue(report.ok)
+      assert.strictEqual(report.checkedHead, HEAD)
+      assert.strictEqual(report.pushedHead, HEAD)
+      assert.strictEqual(report.context, SIGNOFF_STATUS_CONTEXT)
+      assert.isBelow(
+        fake.calls.indexOf("inherit pnpm ci:pr"),
+        fake.calls.indexOf("inherit gh signoff ci")
+      )
+      assert.strictEqual(fake.calls.at(-1)?.startsWith("capture gh api "), true)
+    })
+  )
+
+  it.effect("refuses a dirty tree before checks or publication", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ dirty: true })
+      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "dirty-worktree")
+      assert.notInclude(fake.calls, "inherit pnpm ci:pr")
+      assert.notInclude(fake.calls, "inherit gh signoff ci")
+    })
+  )
+
+  it.effect("never publishes a success status when the canonical gate fails", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ checksExitCode: 1 })
+      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "checks-failed")
+      assert.include(fake.calls, "inherit pnpm ci:pr")
+      assert.notInclude(fake.calls, "inherit gh signoff ci")
+    })
+  )
+
+  it.effect("refuses a local head that is not the exact pushed commit", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({
+        pushedHead: "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+      })
+      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "head-not-pushed")
+      assert.notInclude(fake.calls, "inherit pnpm ci:pr")
+      assert.notInclude(fake.calls, "inherit gh signoff ci")
+    })
+  )
+
+  it.effect("refuses the repository default branch", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ branch: "main" })
+      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "default-branch-refused")
+      assert.notInclude(fake.calls, "inherit pnpm ci:pr")
+    })
+  )
+})
+
+type FakeRunnerOptions = {
+  readonly branch?: string
+  readonly checksExitCode?: number
+  readonly dirty?: boolean
+  readonly extensionInstalled?: boolean
+  readonly pushedHead?: string
+}
+
+function createFakeRunner(options: FakeRunnerOptions = {}) {
+  const calls: string[] = []
+  const branch = options.branch ?? "codex/signoff"
+
+  const runner: SignoffCommandRunner = {
+    capture: (spec) =>
+      Effect.sync(() => {
+        calls.push(formatCall("capture", spec))
+
+        if (matches(spec, "git", ["rev-parse", "--show-toplevel"])) {
+          return outcome("/repo\n")
+        }
+
+        if (matches(spec, "gh", ["extension", "list"])) {
+          return options.extensionInstalled === false
+            ? outcome("")
+            : outcome(
+                `gh signoff\t${SIGNOFF_EXTENSION_REPOSITORY}\t${SIGNOFF_EXTENSION_REVISION.slice(0, 8)}\n`
+              )
+        }
+
+        if (matches(spec, "gh", ["signoff", "version"])) {
+          return outcome("gh-signoff 0.2.1\n")
+        }
+
+        if (matches(spec, "git", ["rev-parse", "--abbrev-ref", "HEAD"])) {
+          return outcome(`${branch}\n`)
+        }
+
+        if (matches(spec, "gh", ["repo", "view"])) {
+          return outcome("main\n")
+        }
+
+        if (matches(spec, "git", ["status", "--porcelain"])) {
+          return outcome(options.dirty ? " M package.json\n" : "")
+        }
+
+        if (matches(spec, "git", ["rev-parse", "HEAD"])) {
+          return outcome(`${HEAD}\n`)
+        }
+
+        if (matches(spec, "git", ["rev-parse", "@{push}"])) {
+          return outcome(`${options.pushedHead ?? HEAD}\n`)
+        }
+
+        if (matches(spec, "gh", ["api"])) {
+          return outcome("success\n")
+        }
+
+        return outcome("")
+      }),
+    inherit: (spec) =>
+      Effect.sync(() => {
+        calls.push(formatCall("inherit", spec))
+
+        return {
+          exitCode:
+            matches(spec, "pnpm", ["ci:pr"]) && options.checksExitCode !== undefined
+              ? options.checksExitCode
+              : 0,
+        }
+      }),
+  }
+
+  return { calls, runner }
+}
+
+function formatCall(mode: "capture" | "inherit", spec: SignoffCommandSpec): string {
+  return [mode, spec.command, ...spec.args].join(" ")
+}
+
+function matches(
+  spec: SignoffCommandSpec,
+  command: string,
+  leadingArgs: readonly string[]
+): boolean {
+  return (
+    spec.command === command &&
+    leadingArgs.every((argument, index) => spec.args[index] === argument)
+  )
+}
+
+function outcome(stdout: string, exitCode = 0): SignoffCommandOutcome {
+  return { exitCode, stderr: "", stdout }
+}
