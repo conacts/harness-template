@@ -517,22 +517,30 @@ const inspectSignoffExtensionEffect = Effect.fn("harness.signoff.extension.inspe
   const columns = extensionLine.split(/\s+/)
   const repository = columns[2] ?? null
   const revision = columns[3] ?? null
-  const versionResult = yield* capture(runner, options, "gh", ["signoff", "version"])
-  const version =
-    versionResult.exitCode === 0
-      ? versionResult.stdout.trim().replace(/^gh-signoff\s+/, "") || null
-      : null
   const revisionMatches =
     revision !== null &&
     revision.length >= 8 &&
     (revision === SIGNOFF_EXTENSION_REVISION || SIGNOFF_EXTENSION_REVISION.startsWith(revision))
 
+  if (repository !== SIGNOFF_EXTENSION_REPOSITORY || !revisionMatches) {
+    return {
+      installed: true,
+      pinned: false,
+      repository,
+      revision,
+      version: null,
+    } satisfies SignoffExtensionReport
+  }
+
+  const versionResult = yield* capture(runner, options, "gh", ["signoff", "version"])
+  const version =
+    versionResult.exitCode === 0
+      ? versionResult.stdout.trim().replace(/^gh-signoff\s+/, "") || null
+      : null
+
   return {
     installed: true,
-    pinned:
-      repository === SIGNOFF_EXTENSION_REPOSITORY &&
-      revisionMatches &&
-      version === SIGNOFF_EXTENSION_VERSION,
+    pinned: version === SIGNOFF_EXTENSION_VERSION,
     repository,
     revision,
     version,

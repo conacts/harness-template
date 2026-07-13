@@ -51,7 +51,6 @@ describe("setupSignoffEffect", () => {
       assert.isTrue(report.extension.pinned)
       assert.deepStrictEqual(fake.calls, [
         "capture gh extension list",
-        "capture gh signoff version",
         "capture gh extension remove signoff",
         `capture gh extension install ${SIGNOFF_EXTENSION_REPOSITORY} --pin ${SIGNOFF_EXTENSION_REVISION}`,
         "capture gh extension list",
@@ -67,8 +66,20 @@ describe("setupSignoffEffect", () => {
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "extension-repository-mismatch")
-      assert.notInclude(fake.calls, "capture gh extension remove signoff")
-      assert.isFalse(fake.calls.some((call) => call.startsWith("capture gh extension install")))
+      assert.isNull(report.extension.version)
+      assert.deepStrictEqual(fake.calls, ["capture gh extension list"])
+    })
+  )
+
+  it.effect("does not execute an extension at an unreviewed revision during checks", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({ extensionRevision: "deadbeef" })
+      const report = yield* setupSignoffEffect({ check: true, cwd: "/repo", env: {} }, fake.runner)
+
+      assert.isFalse(report.ok)
+      assert.strictEqual(report.failure?.code, "extension-not-pinned")
+      assert.isNull(report.extension.version)
+      assert.deepStrictEqual(fake.calls, ["capture gh extension list"])
     })
   )
 })

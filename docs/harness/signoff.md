@@ -33,6 +33,11 @@ Setup pins commit
 `0.2.1`. The extension is not installed from `pnpm install`, `prepare`, or a git
 hook because it changes machine-global GitHub CLI state.
 
+Inspection treats `gh extension list` metadata as the trust boundary. The
+harness verifies the repository and pinned revision there before it invokes any
+`gh signoff` subcommand, so a command from another repository or an unreviewed
+revision is reported without executing that extension.
+
 When the same `basecamp/gh-signoff` extension is installed at another revision,
 setup removes it and performs a fresh pinned install because GitHub CLI upgrade
 paths may ignore `--pin`. Setup refuses to replace a `gh signoff` command owned
