@@ -16,8 +16,18 @@ The current distribution-readiness baseline includes complete action-surface
 coverage, receipt-driven example materialization and cleanup, classification of
 all 40 workspaces, a zero-finding strict invariant gate, a shadcn-compatible
 source-registry pilot, and an idempotent project rename command. See
-[`docs/harness/hardening-queue.md`](docs/harness/hardening-queue.md) for the
-completed waves and the ordered next steps.
+[`docs/harness/hardening-queue.md`](docs/harness/hardening-queue.md) for that
+completed baseline.
+
+Linear team `HAR` is the live delivery source of truth. The active
+[Harness Contract Enforcement](https://linear.app/coldets/project/harness-contract-enforcement-0a6c7a919adc)
+project owns template hardening and backlog revalidation; the planned
+[Generic Application Foundation](https://linear.app/coldets/project/generic-application-foundation-59a314de3d13)
+project owns the product-neutral application shell, dashboard, settings, and
+browser proof. Repository docs define durable contracts and intentionally do
+not copy the live ticket order. Read
+[`docs/harness/linear.md`](docs/harness/linear.md) before triage or delivery
+work.
 
 ## Current Shape
 

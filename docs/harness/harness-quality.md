@@ -54,6 +54,7 @@ Each harness artifact has a specific job:
 | `packages/harness/src/signoff.ts` and root signoff scripts | Pinned local-CI setup, safe preflight, canonical checks, and exact-SHA status publication. |
 | `.github/workflows/ci.yml` | Manually triggered parity execution of the canonical PR gate. |
 | `.github/pull_request_template.md` | Review shape for summary, verification, risk, env, and generated changes. |
+| Linear team `HAR` projects, issues, relations, and delivery documents | Live scope, order, readiness, blockers, ownership, acceptance, and completion evidence. |
 | `docs/harness/*` | Durable decisions, setup details, and package-boundary guidance. |
 
 Do not duplicate these responsibilities in new ad hoc scripts or docs. Improve
@@ -171,6 +172,8 @@ Expected:
 - `docs/harness/architecture.md` explains layers, error model, generators, and
   local agent rules;
 - package-specific docs exist only where they carry durable guidance.
+- live delivery order exists in Linear instead of being copied into repository
+  documentation.
 
 Red flags:
 
@@ -208,6 +211,8 @@ Expected:
 - deterministic local resources for DB-dependent tests.
 - disposable registry and renamed-checkout fixtures for distribution-sensitive
   behavior.
+- computer/browser exploration for browser-facing changes and committed
+  automated browser proof for load-bearing application flows.
 
 Red flags:
 

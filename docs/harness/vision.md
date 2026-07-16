@@ -34,6 +34,9 @@ The harness should make the right path obvious:
 - Machine-readable output: doctor and harness commands should emit JSON when
   they are meant for agents.
 - Progressive disclosure: keep `AGENTS.md` short and link to deeper docs.
+- Product-neutral application core: the reference app should prove reusable
+  SaaS control-plane behavior without selecting a fulfillment domain or
+  inventing product-specific data.
 
 ## Distribution Model
 
@@ -49,25 +52,42 @@ the remaining eligible packages are candidates, not publication promises. Read
 [`template-distribution.md`](./template-distribution.md) for the roles,
 ownership model, registry boundary, rename scope, and delivery order.
 
-## Current Hardening Waves
+## Generic Application Core
 
-Use [`harness-quality.md`](./harness-quality.md) as the durable grading
-standard for these waves.
+The checked-out product application is a reusable control plane, not a sample
+business. Its default responsibilities are:
 
-1. Keep docs, generators, action coverage, and repository classifications
-   aligned with the current golden-standard modules.
-2. Classify public versus internal service methods before publishing more
-   durable capabilities.
-3. Close selected authorization, durable-resource-link, side-effect, and
-   minimum-permission journey boundaries before broadening registry packs.
-4. Add registry lifecycle behavior such as hosted delivery, receipts, upgrades,
-   and uninstall only after the source-install contract is stable.
-5. Deepen browser/auth/cookie isolation once the browser surface has real
-   product behavior to test, and add teardown only for resources that outlive a
-   checkout.
+- browser session and account identity;
+- organization selection, membership, roles, and invitations;
+- workspace context;
+- real organization-scoped dashboard reads;
+- account, organization, member, API-key, access, and optional billing
+  settings;
+- product-visible audit evidence; and
+- honest loading, empty, unauthorized, unconfigured, provider-failure, and
+  retry states.
 
-The issue-backed order for the current wave lives in
-[`hardening-queue.md`](./hardening-queue.md).
+Product entities, fulfillment workflows, and domain-specific dashboard metrics
+belong to the application generated from this template. AI, chat, agents,
+documents, evidence, connectors, exports, and their registry packs remain
+optional capabilities. The default app must not fabricate their data or require
+them to be configured.
+
+## Delivery Authority
+
+Use [`harness-quality.md`](./harness-quality.md) as the durable grading standard
+and [`linear.md`](./linear.md) as the repository-side delivery workflow. Linear
+team `HAR` owns live scope, order, readiness, priority, blockers, ownership, and
+completion:
+
+- [Harness Contract Enforcement](https://linear.app/coldets/project/harness-contract-enforcement-0a6c7a919adc)
+  owns active template hardening and backlog revalidation.
+- [Generic Application Foundation](https://linear.app/coldets/project/generic-application-foundation-59a314de3d13)
+  owns the product-neutral application spine.
+
+[`hardening-queue.md`](./hardening-queue.md) records the completed baseline only.
+It is not a live plan. Repository docs define durable architecture and operating
+rules; Linear project documents, issues, and relations define what happens next.
 
 ## Reference Inputs
 

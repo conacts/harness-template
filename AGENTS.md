@@ -96,8 +96,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Prefer small, legible changes that strengthen the harness contract.
 - Keep agent-facing knowledge in repo-local Markdown, tests, scripts, and typed
   code. Do not rely on chat history as the source of truth.
-- Use Linear team `HAR` as the default backlog once that team exists. Read
-  `docs/harness/linear.md` before creating, triaging, or automating issues.
+- Use Linear team `HAR` projects, issues, and relations as the source of truth
+  for live scope, order, readiness, blockers, ownership, and completion. Keep
+  repository docs focused on durable contracts rather than copied ticket
+  queues. Read `docs/harness/linear.md` before creating, triaging, implementing,
+  or automating issues.
 - Recurring repository maintenance automations should use GitHub issue #9,
   `Maintenance Review Ledger`, as the main tracking issue for run summaries,
   no-finding reports, and follow-up status. Open or update separate GitHub
@@ -230,6 +233,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   API and verify durable side effects across package boundaries. Keep product
   actions API-first, with direct DB access limited to setup, cleanup, and
   side-effect verification that has no API surface yet.
+- For browser-facing Linear work, use computer/browser control against
+  worktree-specific canonical URLs during implementation, then add committed
+  automated browser proof for load-bearing flows. Exploratory browser evidence
+  does not replace unit, integration, API/journey, or browser e2e coverage named
+  by the issue.
 - Keep API route behavior in `packages/api`. `apps/api` should stay a thin
   process shell for environment validation and server startup.
 - Treat `packages/workspaces` plus `packages/api/src/modules/workspaces` as the
