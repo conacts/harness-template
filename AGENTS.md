@@ -122,6 +122,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use `pnpm db:setup` to provision and migrate the current worktree database
   before DB-dependent checks. Do not create per-worktree databases through
   ad hoc shell snippets or CI-only setup.
+- If `pnpm db:setup` reports that local Postgres is unreachable, open Docker
+  Desktop, wait for `docker info` to succeed, ensure the configured local
+  Postgres container is running, and rerun `pnpm db:setup` before treating the
+  database as a blocker.
 - Fail loudly when required local runtime state or environment variables are
   missing. Do not silently fall back to shared resources.
 - Use T3 Env for application and package environment contracts. Keep raw
