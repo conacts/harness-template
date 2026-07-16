@@ -1,6 +1,11 @@
 import type { AccessPermissionGrant } from "@repo/access"
 import type { AuditService } from "@repo/audit"
-import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import {
+  getProductActorId,
+  type ProductActorContext,
+  type ProductPermissionSet,
+  type SessionActorResolver,
+} from "@repo/auth"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import {
   createWorkspacesService,
@@ -12,12 +17,12 @@ import {
   type WorkspacesService,
 } from "@repo/workspaces"
 
+import type { ApiKeyVerifier } from "../../middleware/api-key-auth.js"
 import {
-  type ApiAuthVariables,
-  type ApiKeyVerifier,
-  getApiActor,
-  requireApiKey,
-} from "../../middleware/api-key-auth.js"
+  getProductActor,
+  requireProductActor,
+  type ProductAuthVariables,
+} from "../../middleware/product-auth.js"
 import { validationErrorHook } from "../../middleware/validation.js"
 import { jsonContentType, jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
@@ -38,13 +43,17 @@ import { runWorkspaceRouteEffect } from "./route-errors.js"
 type CreateWorkspaceRoutesOptions = {
   audit?: AuditService
   queuePublisher?: WorkspaceQueuePublisher
+  resolveSessionActor: SessionActorResolver
   service?: WorkspacesService
   verifyApiKey: ApiKeyVerifier
 }
 
-const apiKeySecurity = [
+const productActorSecurity: Array<Record<string, string[]>> = [
   {
     ApiKeyAuth: [],
+  },
+  {
+    BrowserSessionAuth: [],
   },
 ]
 const readWorkspacePermissions = {
@@ -54,8 +63,8 @@ const writeWorkspacePermissions = {
   organization: ["write"],
 }
 
-const missingApiKeyResponse = jsonResponse(
-  "The request is missing a valid API key.",
+const missingCredentialResponse = jsonResponse(
+  "The request is missing a valid API key or browser session.",
   errorResponseSchema
 )
 const invalidBodyResponse = jsonResponse("The request body is invalid.", errorResponseSchema)
@@ -85,11 +94,11 @@ const listWorkspacesRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Workspaces for the current organization.", workspaceListResponseSchema),
-    401: missingApiKeyResponse,
-    403: forbiddenResponse("The API key cannot access the requested organization."),
+    401: missingCredentialResponse,
+    403: forbiddenResponse("The actor cannot access the requested organization."),
     500: workspaceUnexpectedFailureResponse,
   },
-  security: apiKeySecurity,
+  security: productActorSecurity,
   summary: "List workspaces for an organization.",
   tags: ["Workspaces"],
 })
@@ -111,12 +120,12 @@ const createWorkspaceRoute = createRoute({
   responses: {
     201: jsonResponse("The created workspace.", workspaceResponseSchema),
     400: invalidBodyResponse,
-    401: missingApiKeyResponse,
-    403: forbiddenResponse("The API key cannot create workspaces for the organization."),
+    401: missingCredentialResponse,
+    403: forbiddenResponse("The actor cannot create workspaces for the organization."),
     409: workspaceConflictResponse,
     500: workspaceUnexpectedFailureResponse,
   },
-  security: apiKeySecurity,
+  security: productActorSecurity,
   summary: "Create a workspace for an organization.",
   tags: ["Workspaces"],
 })
@@ -130,12 +139,12 @@ const getWorkspaceRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The requested workspace.", workspaceResponseSchema),
-    401: missingApiKeyResponse,
-    403: forbiddenResponse("The API key cannot access the requested organization."),
+    401: missingCredentialResponse,
+    403: forbiddenResponse("The actor cannot access the requested organization."),
     404: workspaceNotFoundResponse,
     500: workspaceUnexpectedFailureResponse,
   },
-  security: apiKeySecurity,
+  security: productActorSecurity,
   summary: "Get a workspace by id.",
   tags: ["Workspaces"],
 })
@@ -158,13 +167,13 @@ const updateWorkspaceRoute = createRoute({
   responses: {
     200: jsonResponse("The updated workspace.", workspaceResponseSchema),
     400: invalidBodyResponse,
-    401: missingApiKeyResponse,
-    403: forbiddenResponse("The API key cannot update workspaces for the organization."),
+    401: missingCredentialResponse,
+    403: forbiddenResponse("The actor cannot update workspaces for the organization."),
     404: workspaceNotFoundResponse,
     409: workspaceConflictResponse,
     500: workspaceUnexpectedFailureResponse,
   },
-  security: apiKeySecurity,
+  security: productActorSecurity,
   summary: "Update a workspace.",
   tags: ["Workspaces"],
 })
@@ -178,18 +187,18 @@ const deleteWorkspaceRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The workspace was deleted.", deleteWorkspaceResponseSchema),
-    401: missingApiKeyResponse,
-    403: forbiddenResponse("The API key cannot delete workspaces for the organization."),
+    401: missingCredentialResponse,
+    403: forbiddenResponse("The actor cannot delete workspaces for the organization."),
     404: workspaceNotFoundResponse,
     500: workspaceUnexpectedFailureResponse,
   },
-  security: apiKeySecurity,
+  security: productActorSecurity,
   summary: "Delete a workspace.",
   tags: ["Workspaces"],
 })
 
 export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
-  const app = new OpenAPIHono<{ Variables: ApiAuthVariables }>({
+  const app = new OpenAPIHono<{ Variables: ProductAuthVariables }>({
     defaultHook: validationErrorHook,
   })
   const service =
@@ -202,15 +211,16 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   app.openapi(
     {
       ...listWorkspacesRoute,
-      middleware: requireApiKey({
+      middleware: requireProductActor({
         permissions: readWorkspacePermissions,
+        resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
     },
     async (c) => {
       const query = c.req.valid("query")
       const result = await runWorkspaceRouteEffect(
-        service.listWorkspacesEffect(createWorkspaceActorContext(getApiActor(c)), query)
+        service.listWorkspacesEffect(createWorkspaceActorContext(getProductActor(c)), query)
       )
 
       return c.json(serializeWorkspaceListResponse(result), 200)
@@ -220,15 +230,16 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   app.openapi(
     {
       ...createWorkspaceRoute,
-      middleware: requireApiKey({
+      middleware: requireProductActor({
         permissions: writeWorkspacePermissions,
+        resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
     },
     async (c) => {
       const body = c.req.valid("json")
       const workspace = await runWorkspaceRouteEffect(
-        service.createWorkspaceEffect(createWorkspaceActorContext(getApiActor(c)), body)
+        service.createWorkspaceEffect(createWorkspaceActorContext(getProductActor(c)), body)
       )
 
       return c.json(serializeWorkspaceResponse(workspace), 201)
@@ -238,15 +249,16 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   app.openapi(
     {
       ...getWorkspaceRoute,
-      middleware: requireApiKey({
+      middleware: requireProductActor({
         permissions: readWorkspacePermissions,
+        resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
     },
     async (c) => {
       const { workspaceId } = c.req.valid("param")
       const workspace = await runWorkspaceRouteEffect(
-        service.getWorkspaceEffect(createWorkspaceActorContext(getApiActor(c)), {
+        service.getWorkspaceEffect(createWorkspaceActorContext(getProductActor(c)), {
           workspaceId,
         })
       )
@@ -258,15 +270,16 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   app.openapi(
     {
       ...updateWorkspaceRoute,
-      middleware: requireApiKey({
+      middleware: requireProductActor({
         permissions: writeWorkspacePermissions,
+        resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
     },
     async (c) => {
       const { workspaceId } = c.req.valid("param")
       const workspace = await runWorkspaceRouteEffect(
-        service.updateWorkspaceEffect(createWorkspaceActorContext(getApiActor(c)), {
+        service.updateWorkspaceEffect(createWorkspaceActorContext(getProductActor(c)), {
           workspaceId,
           values: c.req.valid("json"),
         })
@@ -279,8 +292,9 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   app.openapi(
     {
       ...deleteWorkspaceRoute,
-      middleware: requireApiKey({
+      middleware: requireProductActor({
         permissions: writeWorkspacePermissions,
+        resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
     },
@@ -289,7 +303,7 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
 
       return c.json(
         await runWorkspaceRouteEffect(
-          service.deleteWorkspaceEffect(createWorkspaceActorContext(getApiActor(c)), {
+          service.deleteWorkspaceEffect(createWorkspaceActorContext(getProductActor(c)), {
             workspaceId,
           })
         ),
@@ -301,20 +315,37 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   return app
 }
 
-function createWorkspaceActorContext(actor: ApiActorContext): WorkspaceActorContext {
-  return {
-    actorId: actor.apiKeyId,
+function createWorkspaceActorContext(actor: ProductActorContext): WorkspaceActorContext {
+  const context: WorkspaceActorContext = {
+    actorId: getProductActorId(actor),
     actorType: actor.actorType,
     authorization: createWorkspaceAccessAuthorization(actor),
-    configId: actor.configId,
-    environment: actor.environment,
     organizationId: actor.organizationId,
   }
+
+  return actor.actorType === "api_key"
+    ? {
+        ...context,
+        configId: actor.configId,
+        environment: actor.environment,
+      }
+    : context
 }
 
 function createWorkspaceAccessAuthorization(
-  actor: ApiActorContext
+  actor: ProductActorContext
 ): WorkspaceAccessAuthorizationInput {
+  if (actor.actorType === "user") {
+    return {
+      actor: {
+        organizationId: actor.organizationId,
+        type: "user",
+        userId: actor.userId,
+      },
+      permissionGrants: createAccessPermissionGrants(actor.permissions),
+    }
+  }
+
   return {
     actor: {
       apiKeyId: actor.apiKeyId,
@@ -328,7 +359,7 @@ function createWorkspaceAccessAuthorization(
 }
 
 function createAccessPermissionGrants(
-  permissions: ApiPermissionSet
+  permissions: ProductPermissionSet
 ): readonly AccessPermissionGrant[] {
   return Object.entries(permissions)
     .map(([resource, actions]) => ({

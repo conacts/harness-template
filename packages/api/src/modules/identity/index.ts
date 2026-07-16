@@ -11,4 +11,6 @@ export {
   apiPermissionSetSchema,
   identityOverviewResponseSchema,
   identityResourceSchema,
+  sessionActorContextQuerySchema,
+  sessionActorContextResponseSchema,
 } from "./schemas.js"

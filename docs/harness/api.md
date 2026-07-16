@@ -11,7 +11,7 @@ server.
 - `packages/api`: Hono app creation, routes, request and response schemas,
   use-case services, domain repositories for non-auth domains, and API tests.
 - `packages/auth`: Better Auth configuration, auth policy constants, API key
-  configs, and normalized actor context helpers.
+  configs, browser-session resolution, and normalized product actors.
 - `packages/db`: Drizzle schema, migrations, database client, and DB-specific
   test factories.
 
@@ -234,3 +234,21 @@ Better Auth is mounted at `/api/auth/*`. `packages/api` should treat it as a
 single auth boundary and should not parse `x-api-key` or session cookies
 directly. Authenticated domain routes should receive normalized context from
 `packages/auth`.
+
+Use `requireProductActor` for product routes that should accept either a valid
+API key or a valid browser session. An explicit `x-api-key` header always uses
+the API key path; it must not fall through to an ambient browser session when
+the key is empty, invalid, or under-permissioned. Without that header, the
+middleware passes raw request headers to the auth-owned session resolver and
+receives a normalized user actor.
+
+Browser authorization requires an active organization, a matching durable
+membership, and role-derived product permission. When a route targets an
+organization, assert that organization during auth middleware so a mismatch is
+rejected before the product service runs. Audit identity should use the stable
+user id or API key id from the normalized actor, never a session id or token.
+
+Use `requireSessionActor` for browser-only routes such as the normalized
+session-context diagnostic. Keep `requireApiKey` for integration routes that
+are intentionally API-key-only. See [`auth.md`](./auth.md) for the actor,
+failure, role, and credential-selection contracts.

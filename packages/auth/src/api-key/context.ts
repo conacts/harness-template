@@ -5,6 +5,7 @@ import {
   resolveApiKeyReferenceType,
 } from "./policy.js"
 import { normalizeApiPermissionSet } from "./permissions.js"
+import { hasProductPermission } from "../actor.js"
 
 type VerifiedApiKey = {
   configId: string
@@ -31,9 +32,5 @@ export function hasApiPermission(
   context: Pick<ApiActorContext, "permissions">,
   required: ApiPermissionSet
 ): boolean {
-  return Object.entries(required).every(([resource, actions]) => {
-    const grantedActions = context.permissions[resource] ?? []
-
-    return actions.every((action) => grantedActions.includes(action))
-  })
+  return hasProductPermission(context, required)
 }

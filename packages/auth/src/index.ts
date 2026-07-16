@@ -35,3 +35,24 @@ export type {
   AuthError,
   AuthErrorCode,
 } from "./api-key/index.js"
+export { getProductActorId, hasProductPermission } from "./actor.js"
+export type {
+  ApiKeyActorContext,
+  ProductActorContext,
+  ProductPermissionSet,
+  SessionActorResolver,
+  SessionActorResolverInput,
+  SessionMembershipContext,
+  UserActorContext,
+} from "./actor.js"
+export {
+  SessionMembershipInactiveError,
+  SessionOrganizationMismatchError,
+  SessionOrganizationRequiredError,
+  SessionPermissionDeniedError,
+  SessionResolutionFailedError,
+  SessionUnauthenticatedError,
+  isSessionActorError,
+  sessionActorErrorCodes,
+} from "./session/errors.js"
+export type { SessionActorError, SessionActorErrorCode } from "./session/errors.js"

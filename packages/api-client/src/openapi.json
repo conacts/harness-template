@@ -17,6 +17,11 @@
         "in": "header",
         "name": "x-api-key",
         "type": "apiKey"
+      },
+      "BrowserSessionAuth": {
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "type": "apiKey"
       }
     },
     "schemas": {
@@ -285,6 +290,12 @@
           "PAYMENTS_RESOURCE_NOT_FOUND",
           "PAYMENTS_VALIDATION_FAILED",
           "PAYMENTS_WEBHOOK_INVALID",
+          "SESSION_MEMBERSHIP_INACTIVE",
+          "SESSION_ORGANIZATION_MISMATCH",
+          "SESSION_ORGANIZATION_REQUIRED",
+          "SESSION_PERMISSION_DENIED",
+          "SESSION_RESOLUTION_FAILED",
+          "SESSION_UNAUTHENTICATED",
           "WORKSPACE_ACCESS_DENIED",
           "WORKSPACE_ACCESS_INVALID",
           "WORKSPACE_ACCESS_READER_FAILED",
@@ -326,6 +337,42 @@
           }
         },
         "required": ["message", "path"]
+      },
+      "SessionActorContextResponse": {
+        "type": "object",
+        "properties": {
+          "actorType": {
+            "type": "string",
+            "enum": ["user"],
+            "example": "user"
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "example": "member-id"
+              },
+              "role": {
+                "type": "string",
+                "example": "member"
+              }
+            },
+            "required": ["id", "role"]
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "organization-id"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ApiPermissionSet"
+          },
+          "userId": {
+            "type": "string",
+            "example": "user-id"
+          }
+        },
+        "required": ["actorType", "membership", "organizationId", "permissions", "userId"]
       },
       "WorkspaceListResponse": {
         "type": "object",
@@ -5503,12 +5550,83 @@
         }
       }
     },
+    "/identity/session/context": {
+      "get": {
+        "operationId": "getSessionActorContext",
+        "summary": "Return the normalized product actor for the current browser session.",
+        "tags": ["Identity"],
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Require the session's active organization to match this organization id.",
+              "example": "organization-id"
+            },
+            "required": false,
+            "description": "Require the session's active organization to match this organization id.",
+            "in": "query",
+            "name": "organizationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The validated browser session actor context.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionActorContextResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid browser session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session has no active membership in the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The browser session could not be resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces": {
       "get": {
         "operationId": "listWorkspaces",
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "List workspaces for an organization.",
@@ -5537,7 +5655,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "The request is missing a valid API key or browser session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5547,7 +5665,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access the requested organization.",
+            "description": "The actor cannot access the requested organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5573,6 +5691,9 @@
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "Create a workspace for an organization.",
@@ -5609,7 +5730,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "The request is missing a valid API key or browser session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5619,7 +5740,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot create workspaces for the organization.",
+            "description": "The actor cannot create workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5657,6 +5778,9 @@
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "Get a workspace by id.",
@@ -5685,7 +5809,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "The request is missing a valid API key or browser session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5695,7 +5819,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access the requested organization.",
+            "description": "The actor cannot access the requested organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5731,6 +5855,9 @@
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "Update a workspace.",
@@ -5779,7 +5906,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "The request is missing a valid API key or browser session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5789,7 +5916,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot update workspaces for the organization.",
+            "description": "The actor cannot update workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5835,6 +5962,9 @@
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "Delete a workspace.",
@@ -5863,7 +5993,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "The request is missing a valid API key or browser session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5873,7 +6003,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot delete workspaces for the organization.",
+            "description": "The actor cannot delete workspaces for the organization.",
             "content": {
               "application/json": {
                 "schema": {

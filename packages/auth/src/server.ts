@@ -1,4 +1,5 @@
 import { Effect } from "effect"
+import { db } from "@repo/db/client"
 
 import { auth } from "./better-auth.js"
 import { runPromiseEffectOrThrow } from "./effect.js"
@@ -15,6 +16,13 @@ import {
   type VerifyApiKeyInput,
 } from "./api-key/verify.js"
 import { createAuthServerService, type AuthServerService } from "./api-key/service.js"
+import {
+  resolveSessionActorEffect as resolveSessionActorBaseEffect,
+  type SessionAuthApi,
+  type SessionMembershipReader,
+} from "./session/resolve.js"
+import { createSessionMembershipReader } from "./session/reader.js"
+import type { SessionActorResolverInput } from "./actor.js"
 
 export { auth }
 export { createAuthServerService } from "./api-key/service.js"
@@ -33,6 +41,8 @@ export const authServerService = createAuthServerService({
   managedApiKeyAuthApi: auth.api,
   verifyApiKeyAuthApi: auth.api,
 })
+
+const sessionMembershipReader = createSessionMembershipReader(db)
 
 export async function createManagedApiKey(
   input: CreateManagedApiKeyInput,
@@ -104,6 +114,28 @@ export const verifyApiKeyEffect = Effect.fn("auth.server.verifyApiKey")(function
   return yield* service.verifyApiKeyEffect(input)
 })
 
+export type ResolveSessionActorOptions = {
+  readonly authApi?: SessionAuthApi
+  readonly memberships?: SessionMembershipReader
+}
+
+export async function resolveSessionActor(
+  input: SessionActorResolverInput,
+  options: ResolveSessionActorOptions = {}
+) {
+  return runPromiseEffectOrThrow(resolveSessionActorEffect(input, options))
+}
+
+export const resolveSessionActorEffect = Effect.fn("auth.server.resolveSessionActor")(function* (
+  input: SessionActorResolverInput,
+  options: ResolveSessionActorOptions = {}
+) {
+  return yield* resolveSessionActorBaseEffect(input, {
+    authApi: options.authApi ?? auth.api,
+    memberships: options.memberships ?? sessionMembershipReader,
+  })
+})
+
 function createManagedApiKeyService(authApi: ManagedApiKeyAuthApi | undefined): AuthServerService {
   if (!authApi) {
     return authServerService
@@ -127,6 +159,13 @@ function createVerifyApiKeyService(authApi: VerifyApiKeyAuthApi | undefined): Au
 }
 
 export type { Auth, AuthSession } from "./better-auth.js"
+export type {
+  ProductActorContext,
+  SessionActorResolver,
+  SessionActorResolverInput,
+  UserActorContext,
+} from "./actor.js"
+export type { SessionActorError, SessionActorErrorCode } from "./session/errors.js"
 export type {
   BetterAuthApiKey,
   CreatedManagedApiKey,
