@@ -1,86 +1,92 @@
 # Linear Workflow
 
-Linear is the default backlog system for harness development once the Linear
-team exists. GitHub remains the code review, signed commit-status, and merge
-surface. Do not use chat history as the backlog.
+Linear team `HAR` is the live delivery source of truth for this repository.
+GitHub remains the code-review, exact-SHA signoff, and merge surface. Repository
+documentation owns durable architecture and operating rules. Code, tests,
+generators, and scripts own executable behavior. Chat history is never the
+backlog.
 
-## Default Team
+## Authority
 
-Use Linear team key `HAR` for this repository.
+Use Linear for live:
 
-The team must be created in Linear before agents create issues. If `HAR` is not
-available, stop and ask for the correct team key instead of creating issues in a
-nearby team.
+- project outcomes and completion signals;
+- issue scope, priority, readiness, ownership, and status;
+- blocker, duplicate, and related-work relations;
+- acceptance criteria and verification expectations; and
+- dated reproduction, review, signoff, and completion evidence.
 
-## Initial Setup
+Use repository Markdown for durable decisions that future work must follow:
+package ownership, runtime isolation, security boundaries, testing standards,
+operator commands, and generator contracts. Do not maintain a second ordered
+ticket list in repository docs.
 
-After the `HAR` team exists, create the reusable labels below before bulk
-triage. A dedicated project is optional; if one is useful, start with a boring
-project such as `Harness Template Hardening`.
+When a live ordering or status statement in prose disagrees with Linear, Linear
+controls. When a Linear issue proposes behavior that conflicts with a durable
+repository contract, update the contract in the same change or revise the issue
+before implementation.
 
-Do not block normal development on perfect Linear configuration. The important
-contract is that issue ids, labels, and priority are consistent enough for
-agents to search and pick work predictably.
+The team-level
+[Harness Template Delivery Standard](https://linear.app/coldets/document/harness-template-delivery-standard-964bb8f5d339)
+is the concise Linear-side operating agreement.
+
+## Team And Projects
+
+Use team key `HAR`. If it is unavailable, stop and ask for the correct team
+instead of creating work in a nearby team.
+
+Projects are required for planned delivery work. A project should name one
+outcome, its non-goals, entry conditions, and completion signal. Keep its state
+current:
+
+- [Harness Contract Enforcement](https://linear.app/coldets/project/harness-contract-enforcement-0a6c7a919adc)
+  owns active template hardening, backlog revalidation, contract enforcement,
+  and the final completion gate.
+- [Generic Application Foundation](https://linear.app/coldets/project/generic-application-foundation-59a314de3d13)
+  owns the product-neutral application spine. Its
+  [core plan](https://linear.app/coldets/document/generic-application-core-plan-a1b27573ae0d)
+  defines the application boundary.
+- Specialist projects own retained access, durability, capability, generator,
+  and journey work. Optional capability projects must not block the generic
+  application without a concrete shared dependency.
+
+Mark a project Completed when its retained issues and completion signal are
+closed. Do not leave finished project work Planned.
 
 ## What Belongs In Linear
 
-Use Linear for:
+Track:
 
-- package hardening tasks;
-- architecture cleanup;
-- generator improvements;
-- missing test coverage;
-- follow-up items from code reviews;
+- confirmed bugs and tenant, security, or durability risks;
+- unfinished core primitives and placeholder behavior;
 - product workflow slices;
-- automation-generated review findings.
+- architecture and dependency cleanup;
+- generator, registry, and distribution improvements;
+- missing unit, integration, API, journey, or browser proof;
+- follow-up work from code review; and
+- automation-generated findings that still require human triage.
 
-Use `docs/harness/hardening-queue.md` for short-lived queue summaries when a
-review pass validates many findings and opens multiple Linear issues at once.
-Linear remains the source of truth for active status and ownership.
-
-Use GitHub issues only for public/open-source bug reports, external
-contributors, or workflows that must stay close to repository-hosted
-discussion. If an item is tracked in Linear, link it from the PR rather than
-duplicating the same backlog item in GitHub.
-
-## Migrated GitHub Issues
-
-GitHub issues migrated into Linear remain open until the implementation PR
-lands. Do not close migrated GitHub issues by hand as part of migration cleanup.
-
-When a Linear issue references an original GitHub issue, the implementation PR
-body must include both:
-
-- the Linear issue link or id;
-- a GitHub closing keyword for the original issue, such as `Closes #123` or
-  `Closes conacts/harness-template#123`.
-
-Use the full `owner/repo#number` form when the PR might be opened from a fork or
-when the reference could be ambiguous. GitHub closes the issue when the PR is
-merged into the default branch; closing an unmerged PR does not close the issue.
+GitHub issues are reserved for public reports, external contributors, the
+maintenance review ledger required by `AGENTS.md`, or workflows that must stay
+next to repository-hosted discussion. Link Linear work from the PR instead of
+creating two live backlogs for the same outcome.
 
 ## Issue Shape
 
-Every issue should be small enough for one branch and one reviewable PR.
+Every implementation issue must fit one branch and one reviewable PR. Split a
+feature by durable vertical outcome rather than by frontend/backend task lists.
+One issue may cross UI, API, package, persistence, audit, and tests when all of
+those pieces are required for one observable user outcome.
 
-Use titles like:
+Use titles such as:
 
 ```txt
 [storage] Guard lifecycle transitions by expected status
-[actions] Enforce public API coverage by visibility
-[journeys] Add agent export tool e2e flow
+[app] Replace the placeholder dashboard with organization-scoped data
+[journeys] Prove the generic browser-to-audit application spine
 ```
 
-Descriptions should include:
-
-- context: why this matters;
-- scope: files/packages likely involved;
-- acceptance criteria: observable outcomes;
-- verification: commands or journeys to run;
-- docs: any docs that must change with the implementation;
-- references: PRs, review comments, logs, or code links.
-
-Prefer this template:
+Descriptions should contain:
 
 ```md
 ## Context
@@ -98,99 +104,154 @@ Prefer this template:
 ## References
 ```
 
+Name likely owners and boundaries, but do not turn the issue into an
+implementation transcript. Acceptance criteria should describe observable
+success, authorization and tenant behavior, durable side effects, failure
+behavior, and honest empty or provider states where relevant.
+
+## Ready Contract
+
+An issue may move to `Todo` only when all of the following are true:
+
+- the gap is reproduced or confirmed against current `main`;
+- one project owns the outcome;
+- scope fits one branch and one PR;
+- acceptance criteria are observable and bounded;
+- authorization, tenant, audit, provider, transaction, and failure boundaries
+  are named when relevant;
+- focused verification commands and required fixtures are listed;
+- required repository documentation is identified;
+- blocker and duplicate relations are correct; and
+- no unresolved decision would materially change the implementation.
+
+Speculative findings and unverified old review notes stay in `Backlog`.
+
+## Status Contract
+
+Use the current HAR states with these semantics:
+
+```txt
+Backlog -> Todo -> In Progress -> In Review -> Done
+```
+
+- `Backlog`: needs triage, evidence, a decision, or a blocker.
+- `Todo`: ready for an agent or developer to implement without a new product
+  decision.
+- `In Progress`: implementation or an explicitly bounded investigation is
+  active.
+- `In Review`: the branch is pushed, required targeted checks passed, and
+  `pnpm signoff:ci` published evidence for the exact pushed SHA.
+- `Done`: the implementation is merged and completion evidence is recorded.
+  Non-code planning work may close after its Linear and repository artifacts
+  are verified.
+- `Canceled` or `Duplicate`: no longer valid or owned elsewhere. Record the
+  disposition before closing.
+
+Do not use status as a substitute for blocker relations, and do not move an
+issue to Done because code exists only on an unmerged branch.
+
+## Standard Delivery Loop
+
+1. Choose the highest-priority unblocked `Todo` issue in the active project,
+   unless the user directs otherwise.
+2. Move it to `In Progress` and create `codex/har-123-short-slug`.
+3. Read the issue and relevant repository contracts.
+4. Reconfirm the current behavior before editing.
+5. Implement the smallest complete vertical slice.
+6. Add focused unit tests for deterministic behavior and component states.
+7. Add integration tests for database, auth, transaction, provider, or package
+   boundaries touched by the change.
+8. Use computer/browser control against worktree-specific canonical URLs to
+   inspect real UX, accessibility, cookies, console, network, and failure
+   behavior when the issue has a browser surface.
+9. Commit deterministic API/journey/browser e2e proof for load-bearing user
+   flows. Exploratory browser evidence does not replace automated regression
+   coverage.
+10. Update durable repository docs in the same change.
+11. Push the exact commit, run `pnpm signoff:ci`, and use `pnpm verify` or
+    `pnpm verify:full` when the risk needs broader coverage.
+12. Record commands, results, screenshot/log references, and the signed SHA in
+    the issue or PR, then move it to `In Review`.
+13. Move it to `Done` only after merge and acceptance confirmation.
+
+## Verification In Issues
+
+Select the smallest sufficient layers and name them explicitly:
+
+- **Unit** for schemas, policies, pure transformations, component states, and
+  deterministic service behavior.
+- **Integration** for database constraints, transactions, Better Auth, email,
+  storage, payments, providers, and adapters.
+- **API or journey e2e** for public transport, cross-package behavior, durable
+  side effects, audit, and allow/deny paths.
+- **Computer/browser exploration** for real session/cookie behavior, UX,
+  accessibility, visual states, console, and network failures.
+- **Automated browser e2e** for load-bearing browser flows whose UI could look
+  complete while authorization, persistence, audit, or provider behavior is
+  broken.
+- **Signoff** for the exact pushed SHA after the source-owned PR checks.
+
+“Tested manually” is not sufficient completion evidence for a durable,
+authorization-sensitive, or load-bearing browser path. Follow
+[`testing.md`](./testing.md) for repository mechanics.
+
 ## Labels
 
-Keep labels boring and searchable:
+Keep labels boring and reusable:
 
-- `type:bug`
-- `type:feature`
-- `type:cleanup`
-- `type:docs`
-- `type:test`
-- `area:actions`
-- `area:agents`
-- `area:api`
-- `area:auth`
-- `area:chat`
-- `area:documents`
-- `area:evidence`
-- `area:exports`
-- `area:generators`
-- `area:journeys`
-- `area:payments`
-- `area:storage`
-- `source:automation`
-- `source:review`
+- type: `type:bug`, `type:feature`, `type:cleanup`, `type:docs`, `type:test`;
+- source: `source:automation`, `source:review`;
+- area: `area:app`, `area:actions`, `area:agents`, `area:api`, `area:auth`,
+  `area:chat`, `area:cli`, `area:documents`, `area:evidence`, `area:examples`,
+  `area:exports`, `area:generators`, `area:journeys`, `area:payments`,
+  `area:queues`, `area:storage`, `area:workflows`, `area:workspaces`.
 
-Create new labels only when they will be reused.
+Create a new label only when multiple future issues will use it.
 
 ## Priorities
 
-Use priority to reflect risk, not preference:
+Priority describes risk and delivery impact:
 
-- `Urgent`: data loss, tenant isolation, security, broken deploys.
-- `High`: incorrect durable state, missing audit, blocked product path.
-- `Medium`: important hardening, known correctness gap, useful DX improvement.
-- `Low`: cleanup, documentation, polish.
+- `Urgent`: data loss, tenant isolation, security, or broken deploys.
+- `High`: incorrect durable state, missing audit, core placeholder behavior, or
+  a blocked load-bearing product path.
+- `Medium`: important hardening, known correctness gaps, optional provider
+  surfaces, or useful developer leverage.
+- `Low`: non-blocking cleanup, documentation, or polish.
 
-## Status Flow
+Priority does not make an unverified issue ready.
 
-Use the team's normal Linear statuses, but keep this semantic flow:
+## Branches, Pull Requests, And Migrated Issues
 
-```txt
-Triage -> Backlog -> Ready/Todo -> In Progress -> In Review -> Done
-```
+- Branch: `codex/har-123-short-slug`.
+- Include `HAR-123` in commits when useful, especially on multi-commit branches.
+- Start a one-issue PR title with the issue id.
+- Link the Linear issue and list verification in the PR body.
+- Do not bundle unrelated issues unless their relations and the PR explain why
+  they must land together.
 
-For the current `HAR` team, `Todo` is the automation-ready state. Keep work in
-`Backlog` when it still needs triage, a human decision, external access, or a
-blocker relation to finish. Use `Blocked` only if the team adds that state.
+GitHub issues migrated into Linear remain open until their implementation PR
+lands. The PR must include the Linear reference and the appropriate GitHub
+closing keyword, using `owner/repo#number` when ambiguity is possible.
 
-## Branches And Commits
+## Revalidating And Closing Old Work
 
-When working from a Linear issue:
+Before implementing an old review or automation finding, inspect current code
+and run the focused test or reproduction. Choose one disposition:
 
-- branch: `codex/har-123-short-slug`;
-- commits: include `HAR-123` when useful, especially for multi-commit branches;
-- PR title: start with the issue id when the PR maps to one issue;
-- PR body: link the Linear issue, list verification, and include the GitHub
-  closing keyword when the Linear issue was migrated from GitHub.
-- handoff: push the exact branch commit, run `pnpm signoff:ci`, and record that
-  SHA before moving implementation work to `In Review`.
+- keep and rewrite with current evidence;
+- merge or mark duplicate;
+- defer in Backlog as explicitly optional; or
+- cancel because it is stale, speculative without a current trigger, or no
+  longer aligned.
 
-Do not bundle unrelated Linear issues into one branch unless the issues are
-explicitly linked and the PR description explains why they land together.
+Leave a concise evidence comment before closing. Do not preserve an issue only
+because it once described a reasonable idea.
 
 ## Automation Reviews
 
-Automated code reviews should create Linear issues, not push fixes by default.
-This avoids merge conflicts and keeps humans in control of priority.
-
-The automation issue should include:
-
-- package or app reviewed;
-- why that target was selected;
-- concrete finding with file references;
-- severity and suggested priority;
-- reproduction or verification commands;
-- suggested fix direction;
-- whether the finding is speculative or confirmed.
-
-Automation-created issues should start in `Backlog` with `source:automation`
-unless a human explicitly marks them ready. They become implementation work only
-after a human or agent moves them to `Todo` or explicitly asks an agent to fix
-them.
-
-## Picking Work
-
-Agents should choose work in this order unless directed otherwise:
-
-1. assigned issues;
-2. `Todo` high-priority issues in `HAR`;
-3. issues that unblock active PRs;
-4. recently created automation findings with clear reproduction;
-5. backlog cleanup that improves the generator, test, action, or journey
-   contract.
-
-Before implementing, read the issue, inspect the current code, and confirm the
-finding is still valid. Close or comment on stale issues rather than carrying
-obsolete work forward.
+Automated reviews create `source:automation` issues in `Backlog`; they do not
+push fixes or promote themselves to `Todo`. Include the reviewed package/app,
+why it was selected, current file or log evidence, severity, reproduction,
+verification, proposed owner, and whether the finding is confirmed or
+speculative. A human or agent must revalidate it before implementation.

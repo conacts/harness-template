@@ -32,6 +32,32 @@ persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
 
+## Feature Verification Contract
+
+The owning Linear issue must name the smallest sufficient verification layers
+before implementation begins:
+
+- unit tests for deterministic logic, policies, schemas, formatting, and
+  component states;
+- integration tests for database, transaction, auth, provider, email, storage,
+  payment, or package-adapter behavior;
+- API or journey e2e tests for public transport, cross-package behavior,
+  durable side effects, audit, and allow/deny paths;
+- computer/browser exploration for real UX, accessibility, cookies, console,
+  network, and visual failure states; and
+- automated browser e2e for load-bearing browser flows.
+
+Computer or browser control is an implementation and diagnosis tool. It gives
+agents direct evidence from the running worktree, but it is not a durable test
+artifact. When a browser flow is required for feature completion, encode the
+successful path and important denied or failed path in a repeatable suite.
+Record useful screenshot and log references in Linear or the PR without
+recording cookies, keys, tokens, or secrets.
+
+Move a feature to `In Review` only after its targeted layers pass and
+`pnpm signoff:ci` publishes evidence for the exact pushed SHA. Follow
+[`linear.md`](./linear.md) for readiness, status, and completion semantics.
+
 Use `pnpm verify` as the heavier local handoff gate, not the default PR check.
 It checks the workspace script contract and source registry, provisions the
 current worktree database through `pnpm db:setup`, checks OpenAPI drift, then
@@ -292,6 +318,13 @@ the product actions happen through the public API, while harness-managed DB
 access is reserved for fixture setup, cleanup, and durable side-effect checks
 such as audit history.
 
+Use computer/browser control while implementing browser-facing work to inspect
+the application at `HARNESS_APP_URL` and related canonical worktree URLs. Check
+at least the intended happy path, empty state, authorization boundary, console,
+network failures, and accessibility-relevant interaction. Keep this exploratory
+pass distinct from the committed e2e suite so future agents can reproduce the
+load-bearing behavior without inheriting an interactive session.
+
 Journey files should stay thin. Prefer this layering:
 
 ```text
@@ -343,11 +376,14 @@ starts the API behind the worktree portless URL for the test run.
 The root `pnpm test:e2e` command runs e2e workspaces serially so managed
 service runners do not compete for the same worktree service names or ports.
 
-Do not add a Playwright suite until there is a real browser workflow to test.
-When one is needed, create a package per application or domain-specific suite
-and expose it through `test:e2e`, passing through `PLAYWRIGHT_*` plus
-`HARNESS_*` environment variables so suites can use worktree-specific app URLs
-and browser profiles.
+Do not add a browser automation suite speculatively. A ready Linear issue must
+name the real browser workflow and the failure it protects. HAR-60 is the first
+planned generic-application completion flow. When its prerequisites are ready,
+choose the browser runner in that issue, keep the suite application- or
+domain-owned, and expose it through `test:e2e`. Pass through the runner's env
+plus `HARNESS_*` variables so the suite uses worktree-specific application URLs,
+browser state, and profiles. The suite must emit actionable failure artifacts
+without secrets and must not depend on a developer's ordinary browser profile.
 
 ## Expectations For Agents
 
