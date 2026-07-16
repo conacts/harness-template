@@ -1,1 +1,6 @@
-export { organizationAccessControl, organizationRoles } from "./access-control.js"
+export {
+  organizationAccessControl,
+  organizationPermissionStatements,
+  organizationRoles,
+  resolveOrganizationRolePermissions,
+} from "./access-control.js"

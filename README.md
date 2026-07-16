@@ -50,7 +50,8 @@ work.
 - `packages/api-client`: generated OpenAPI contract types for local clients.
 - `packages/audit`: append-only audit event contracts, service, repository,
   redaction, and test helpers.
-- `packages/auth`: Better Auth server config, API key policy, and auth helpers.
+- `packages/auth`: Better Auth server config, API key and organization policy,
+  and normalized browser/API product actors.
 - `packages/chat`: durable AI chat transcript ledger, message parts, citations,
   stream lifecycle, and Chat SDK boundary.
 - `packages/connectors`: stage-0 ingestion foundation for external provider

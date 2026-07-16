@@ -1,0 +1,115 @@
+# Product Authentication Standard
+
+Better Auth owns browser sessions, users, organizations, memberships, and API
+keys through `packages/auth`. Product packages and API modules receive a
+normalized actor; they do not inspect credentials or Better Auth records
+directly.
+
+## Product Actor
+
+`ProductActorContext` is the shared identity contract for authenticated product
+behavior:
+
+- `ApiKeyActorContext` identifies an integration by API key id, configuration,
+  environment, optional organization, and verified key permissions.
+- `UserActorContext` identifies a browser user by stable user id, active
+  organization id, membership id and role, and role-derived permissions.
+
+The browser actor deliberately excludes the Better Auth session id, session
+token, cookie value, and other credential material. Use `getProductActorId`
+when durable audit history needs the stable identity behind either actor type.
+
+Product services should translate the shared actor into their local access
+actor at the adapter boundary. They should not accept raw headers, cookies, or
+session records.
+
+## Browser Session Resolution
+
+Use `resolveSessionActor` from `@repo/auth/server` at a framework boundary. The
+resolver:
+
+1. accepts only the request cookie credential, rejects values above 16 KiB,
+   and constructs the `Headers` object for Better Auth's `getSession` API;
+2. requires a valid user and session with an active organization;
+3. optionally asserts that a requested organization matches the active
+   organization before product behavior runs;
+4. loads the exact organization membership from the Better Auth-owned member
+   table;
+5. derives product permissions from the membership role; and
+6. returns a stable `UserActorContext` without session secrets.
+
+Keep raw cookie parsing, credential validation, header construction, and Better
+Auth table knowledge inside `packages/auth`. API middleware may copy the
+unparsed cookie header into the resolver input, but must not forward unrelated
+request headers. Do not infer organization access from the active-organization
+session field alone; the membership read is the durable authorization boundary.
+
+The default roles are:
+
+- `owner`: full organization, membership, invitation, API key, and workspace
+  access;
+- `admin`: organization and membership administration, invitation and API key
+  management, and full workspace access;
+- `member`: organization and membership reads plus workspace reads.
+
+Comma-separated custom-role assignments combine their known grants. Unknown
+roles add no permissions and therefore fail closed.
+
+## API Middleware
+
+Use `requireSessionActor` for browser-only routes and `requireProductActor` for
+product routes that support both browser sessions and API keys. The workspaces
+API is the reference dual-auth adapter. API-key-only integration routes may
+continue to use `requireApiKey`.
+
+Credential selection is deterministic:
+
+- when an `x-api-key` header is present, including an empty value, the request
+  follows the API key path and never falls through to a browser session;
+- without that header, the request follows the browser session path.
+
+This prevents a malformed or revoked integration credential from silently
+inheriting the privileges of a browser cookie sent on the same request.
+
+The OpenAPI document represents dual-auth routes as an `ApiKeyAuth` or
+`BrowserSessionAuth` security choice. `BrowserSessionAuth` names the standard
+Better Auth cookie for client documentation only. Runtime cookie-name and
+secure-prefix handling remain Better Auth's responsibility.
+
+`GET /identity/session/context` is the narrow diagnostic endpoint for a valid
+browser actor. Its optional `organizationId` query asserts the active tenant.
+It never returns a cookie, session token, or session id.
+
+## Failure Contract
+
+Session resolution fails through typed auth errors. The API boundary maps them
+to stable wire errors:
+
+| Auth condition | API status | API code |
+| --- | ---: | --- |
+| absent or invalid session | 401 | `SESSION_UNAUTHENTICATED` |
+| no active organization | 403 | `SESSION_ORGANIZATION_REQUIRED` |
+| active organization differs from target | 403 | `SESSION_ORGANIZATION_MISMATCH` |
+| membership missing or inconsistent | 403 | `SESSION_MEMBERSHIP_INACTIVE` |
+| role lacks a required grant | 403 | `SESSION_PERMISSION_DENIED` |
+| unexpected auth or persistence failure | 500 | `SESSION_RESOLUTION_FAILED` |
+
+Organization mismatch and missing permissions must be rejected before product
+persistence or other durable behavior runs.
+
+## Verification
+
+Run the focused auth and adapter coverage with:
+
+```bash
+pnpm --filter @repo/access test:unit
+pnpm --filter @repo/auth test:unit
+pnpm --filter @repo/auth test:int
+pnpm --filter @repo/api test:unit
+```
+
+The auth integration suite creates a real Better Auth session and organization
+membership in the worktree database, signs the session cookie through Better
+Auth, and resolves it through the production server boundary. The API tests
+prove representative browser allow/deny behavior, API key compatibility, and
+pre-persistence organization rejection.

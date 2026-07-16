@@ -1,5 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
-import type { ApiActorContext } from "@repo/auth"
+import {
+  SessionOrganizationMismatchError,
+  SessionUnauthenticatedError,
+  type ApiActorContext,
+  type SessionActorResolver,
+  type UserActorContext,
+} from "@repo/auth"
 import { describe, expect, it, vi } from "vitest"
 
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
@@ -17,6 +23,19 @@ const validActor = {
     organization: ["read"],
   },
 } satisfies ApiActorContext
+const validSessionActor = {
+  actorType: "user",
+  membership: {
+    id: "member_123",
+    role: "member",
+  },
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read"],
+    workspace: ["read"],
+  },
+  userId: "user_123",
+} satisfies UserActorContext
 
 describe("identity routes", () => {
   it("returns identity metadata from the identity service", async () => {
@@ -97,13 +116,88 @@ describe("identity routes", () => {
       key: "invalid-key",
     })
   })
+
+  it("returns normalized context for a valid browser session", async () => {
+    const resolveSessionActor = vi.fn<SessionActorResolver>(async () => validSessionActor)
+    const app = createTestIdentityApp({
+      authBasePath: "/api/auth",
+      resolveSessionActor,
+      verifyApiKey: async () => null,
+    })
+
+    const response = await app.request("/session/context?organizationId=org_123", {
+      headers: {
+        cookie: "better-auth.session_token=redacted",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual(validSessionActor)
+    expect(response.status).toBe(200)
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: "org_123",
+      permissions: undefined,
+    })
+  })
+
+  it("maps unauthenticated and wrong-organization session outcomes", async () => {
+    const resolveSessionActor = vi
+      .fn<SessionActorResolver>()
+      .mockRejectedValueOnce(new SessionUnauthenticatedError())
+      .mockRejectedValueOnce(
+        new SessionOrganizationMismatchError({
+          activeOrganizationId: "org_123",
+          requestedOrganizationId: "org_other",
+        })
+      )
+    const app = createTestIdentityApp({
+      authBasePath: "/api/auth",
+      resolveSessionActor,
+      verifyApiKey: async () => null,
+    })
+
+    const unauthenticated = await app.request("/session/context")
+    const wrongOrganization = await app.request("/session/context?organizationId=org_other", {
+      headers: {
+        cookie: "better-auth.session_token=redacted",
+      },
+    })
+
+    await expect(unauthenticated.json()).resolves.toEqual({
+      code: "SESSION_UNAUTHENTICATED",
+      error: "Valid browser session required.",
+    })
+    expect(unauthenticated.status).toBe(401)
+    await expect(wrongOrganization.json()).resolves.toEqual({
+      code: "SESSION_ORGANIZATION_MISMATCH",
+      error: "Requested organization does not match the browser session.",
+    })
+    expect(wrongOrganization.status).toBe(403)
+  })
 })
 
-function createTestIdentityApp(options: Parameters<typeof createIdentityRoutes>[0]) {
+type CreateTestIdentityAppOptions = Omit<
+  Parameters<typeof createIdentityRoutes>[0],
+  "resolveSessionActor"
+> & {
+  resolveSessionActor?: SessionActorResolver
+}
+
+function createTestIdentityApp(options: CreateTestIdentityAppOptions) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
-  app.route("/", createIdentityRoutes(options))
+  app.route(
+    "/",
+    createIdentityRoutes({
+      ...options,
+      resolveSessionActor:
+        options.resolveSessionActor ??
+        (async () => {
+          throw new SessionUnauthenticatedError()
+        }),
+    })
+  )
 
   return app
 }

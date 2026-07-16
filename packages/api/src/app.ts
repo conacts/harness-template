@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { isCronJobEnabled, organizationDigestCronJob } from "@repo/cron"
+import type { SessionActorResolver } from "@repo/auth"
 import type { WorkspaceQueuePublisher, WorkspacesService } from "@repo/workspaces"
 import { requestId } from "hono/request-id"
 import type { RequestIdVariables } from "hono/request-id"
@@ -7,6 +8,7 @@ import { secureHeaders } from "hono/secure-headers"
 
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiAuthVariables, ApiKeyVerifier } from "./middleware/api-key-auth.js"
+import type { ProductAuthVariables, SessionAuthVariables } from "./middleware/product-auth.js"
 import {
   createApiRequestLoggingMiddleware,
   type ApiLoggerVariables,
@@ -38,7 +40,11 @@ import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.
 export type { ReadinessCheck } from "./modules/system/index.js"
 
 export type AuthRequestHandler = (request: Request) => Promise<Response> | Response
-export type ApiAppVariables = ApiAuthVariables & ApiLoggerVariables & RequestIdVariables
+export type ApiAppVariables = ApiAuthVariables &
+  ApiLoggerVariables &
+  ProductAuthVariables &
+  RequestIdVariables &
+  SessionAuthVariables
 
 export type CreateApiAppOptions = {
   agentsService?: AgentsApiService
@@ -55,6 +61,7 @@ export type CreateApiAppOptions = {
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   paymentsService?: PaymentsApiService
+  resolveSessionActor?: SessionActorResolver
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
   // Generator insertion point: API module options.
@@ -75,9 +82,18 @@ async function defaultVerifyApiKey(
   return verifyApiKey(options)
 }
 
+async function defaultResolveSessionActor(
+  options: Parameters<SessionActorResolver>[0]
+): ReturnType<SessionActorResolver> {
+  const { resolveSessionActor } = await import("@repo/auth/server")
+
+  return resolveSessionActor(options)
+}
+
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
+  const resolveSessionActor = options.resolveSessionActor ?? defaultResolveSessionActor
   const app = new OpenAPIHono<{ Variables: ApiAppVariables }>({
     defaultHook: validationErrorHook,
   })
@@ -111,6 +127,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/identity",
     createIdentityRoutes({
       authBasePath: "/api/auth",
+      resolveSessionActor,
       verifyApiKey,
     })
   )
@@ -118,6 +135,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/workspaces",
     createWorkspaceRoutes({
       queuePublisher: options.workspaceQueuePublisher,
+      resolveSessionActor,
       service: options.workspacesService,
       verifyApiKey,
     })
@@ -189,6 +207,11 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",
     name: "x-api-key",
+    type: "apiKey",
+  })
+  app.openAPIRegistry.registerComponent("securitySchemes", "BrowserSessionAuth", {
+    in: "cookie",
+    name: "better-auth.session_token",
     type: "apiKey",
   })
   app.doc("/openapi.json", {

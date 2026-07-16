@@ -32,6 +32,44 @@ export const apiActorContextResponseSchema = z
   })
   .openapi("ApiActorContextResponse")
 
+export const sessionActorContextQuerySchema = z.object({
+  organizationId: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({
+      description: "Require the session's active organization to match this organization id.",
+      example: "organization-id",
+      param: {
+        in: "query",
+        name: "organizationId",
+      },
+    }),
+})
+
+export const sessionActorContextResponseSchema = z
+  .object({
+    actorType: z.literal("user").openapi({
+      example: "user",
+    }),
+    membership: z.object({
+      id: z.string().openapi({
+        example: "member-id",
+      }),
+      role: z.string().openapi({
+        example: "member",
+      }),
+    }),
+    organizationId: z.string().openapi({
+      example: "organization-id",
+    }),
+    permissions: apiPermissionSetSchema,
+    userId: z.string().openapi({
+      example: "user-id",
+    }),
+  })
+  .openapi("SessionActorContextResponse")
+
 export const identityResourceSchema = z.enum(identityResources).openapi("IdentityResource")
 
 export const identityOverviewResponseSchema = z

@@ -58,8 +58,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     commit-status publication, or cloud parity behavior.
 21. `docs/harness/api.md` before changing API route, service, repository, or CLI
    integration boundaries.
-22. `docs/harness/api-keys.md` before changing API key, auth context, or Better
-   Auth plugin behavior.
+22. `docs/harness/auth.md` before changing browser sessions, normalized product
+   actors, organization-role permissions, or auth middleware.
+    Read `docs/harness/api-keys.md` before changing API key or Better Auth API
+    Key plugin behavior.
 23. `docs/harness/testing.md` before adding or changing tests.
 24. `docs/harness/examples.md` before adding example scenarios, resolved
     examples, or example materialization behavior.

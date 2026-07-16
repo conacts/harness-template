@@ -76,6 +76,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/identity/session/context": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Return the normalized product actor for the current browser session. */
+    get: operations["getSessionActorContext"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/workspaces": {
     parameters: {
       query?: never
@@ -1215,6 +1232,12 @@ export interface components {
       | "PAYMENTS_RESOURCE_NOT_FOUND"
       | "PAYMENTS_VALIDATION_FAILED"
       | "PAYMENTS_WEBHOOK_INVALID"
+      | "SESSION_MEMBERSHIP_INACTIVE"
+      | "SESSION_ORGANIZATION_MISMATCH"
+      | "SESSION_ORGANIZATION_REQUIRED"
+      | "SESSION_PERMISSION_DENIED"
+      | "SESSION_RESOLUTION_FAILED"
+      | "SESSION_UNAUTHENTICATED"
       | "WORKSPACE_ACCESS_DENIED"
       | "WORKSPACE_ACCESS_INVALID"
       | "WORKSPACE_ACCESS_READER_FAILED"
@@ -1239,6 +1262,24 @@ export interface components {
        *     ]
        */
       path: (string | number)[]
+    }
+    SessionActorContextResponse: {
+      /**
+       * @example user
+       * @enum {string}
+       */
+      actorType: "user"
+      membership: {
+        /** @example member-id */
+        id: string
+        /** @example member */
+        role: string
+      }
+      /** @example organization-id */
+      organizationId: string
+      permissions: components["schemas"]["ApiPermissionSet"]
+      /** @example user-id */
+      userId: string
     }
     WorkspaceListResponse: {
       workspaces: components["schemas"]["Workspace"][]
@@ -3878,6 +3919,56 @@ export interface operations {
       }
     }
   }
+  getSessionActorContext: {
+    parameters: {
+      query?: {
+        /** @description Require the session's active organization to match this organization id. */
+        organizationId?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The validated browser session actor context. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["SessionActorContextResponse"]
+        }
+      }
+      /** @description The request has no valid browser session. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The session has no active membership in the requested organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The browser session could not be resolved. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
   listWorkspaces: {
     parameters: {
       query?: {
@@ -3898,7 +3989,7 @@ export interface operations {
           "application/json": components["schemas"]["WorkspaceListResponse"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description The request is missing a valid API key or browser session. */
       401: {
         headers: {
           [name: string]: unknown
@@ -3907,7 +3998,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access the requested organization. */
+      /** @description The actor cannot access the requested organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -3958,7 +4049,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description The request is missing a valid API key or browser session. */
       401: {
         headers: {
           [name: string]: unknown
@@ -3967,7 +4058,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot create workspaces for the organization. */
+      /** @description The actor cannot create workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4016,7 +4107,7 @@ export interface operations {
           "application/json": components["schemas"]["Workspace"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description The request is missing a valid API key or browser session. */
       401: {
         headers: {
           [name: string]: unknown
@@ -4025,7 +4116,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access the requested organization. */
+      /** @description The actor cannot access the requested organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4074,7 +4165,7 @@ export interface operations {
           "application/json": components["schemas"]["DeleteWorkspaceResponse"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description The request is missing a valid API key or browser session. */
       401: {
         headers: {
           [name: string]: unknown
@@ -4083,7 +4174,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot delete workspaces for the organization. */
+      /** @description The actor cannot delete workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown
@@ -4145,7 +4236,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description The request is missing a valid API key or browser session. */
       401: {
         headers: {
           [name: string]: unknown
@@ -4154,7 +4245,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot update workspaces for the organization. */
+      /** @description The actor cannot update workspaces for the organization. */
       403: {
         headers: {
           [name: string]: unknown

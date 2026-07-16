@@ -519,6 +519,16 @@ describe("api app", () => {
     expect(document.paths["/ready"]).toBeDefined()
     expect(document.paths["/api/cron/organization-digest"]).toBeUndefined()
     expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
+    expect(document.paths["/identity/session/context"].get.security).toEqual([
+      {
+        BrowserSessionAuth: [],
+      },
+    ])
+    expect(document.components.securitySchemes.BrowserSessionAuth).toEqual({
+      in: "cookie",
+      name: "better-auth.session_token",
+      type: "apiKey",
+    })
     const workspacesPath = document.paths["/workspaces"] ?? document.paths["/workspaces/"]
 
     expect(workspacesPath).toBeDefined()
@@ -526,10 +536,16 @@ describe("api app", () => {
       {
         ApiKeyAuth: [],
       },
+      {
+        BrowserSessionAuth: [],
+      },
     ])
     expect(workspacesPath.post.security).toEqual([
       {
         ApiKeyAuth: [],
+      },
+      {
+        BrowserSessionAuth: [],
       },
     ])
     expect(Object.keys(workspacesPath.post.responses).sort()).toEqual([
@@ -543,6 +559,9 @@ describe("api app", () => {
     expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
       {
         ApiKeyAuth: [],
+      },
+      {
+        BrowserSessionAuth: [],
       },
     ])
     expect(Object.keys(document.paths["/workspaces/{workspaceId}"].patch.responses).sort()).toEqual(

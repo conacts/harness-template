@@ -1,10 +1,6 @@
 import { apiKeyConfigs, findApiKeyConfig } from "./config.js"
-import type {
-  ApiKeyConfigId,
-  ApiKeyEnvironment,
-  ApiKeyReferenceType,
-  ApiPermissionSet,
-} from "./config.js"
+import type { ApiKeyConfigId, ApiKeyEnvironment, ApiKeyReferenceType } from "./config.js"
+import type { ApiKeyActorContext } from "../actor.js"
 
 export {
   apiKeyConfigDefinitions,
@@ -23,14 +19,7 @@ export type {
   ApiPermissionSet,
 } from "./config.js"
 
-export type ApiActorContext = {
-  actorType: "api_key"
-  apiKeyId: string
-  configId: string
-  environment: ApiKeyEnvironment
-  organizationId: string | null
-  permissions: ApiPermissionSet
-}
+export type ApiActorContext = ApiKeyActorContext
 
 export function isApiKeyConfigId(configId: string): configId is ApiKeyConfigId {
   return findApiKeyConfig(configId) !== null

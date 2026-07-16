@@ -3,9 +3,12 @@ import crypto from "node:crypto"
 import type {
   ApiKeyContextResponse,
   DeleteWorkspaceResponse,
+  SessionActorContextResponse,
   WorkspaceResponse,
   ReadinessResponse,
 } from "./testing/api-client.js"
+import { createE2eApiClient } from "./testing/api-client.js"
+import { expectE2eApiError } from "./testing/assertions.js"
 import { describe, expect, test } from "./testing/test.js"
 
 describe("workspaces API e2e", () => {
@@ -113,6 +116,65 @@ describe("workspaces API e2e", () => {
     } finally {
       if (workspaceId) {
         await api.deleteWorkspace({ workspaceId }).catch(() => undefined)
+      }
+    }
+  })
+
+  test("uses a signed browser session and rejects another organization", async ({ scenario }) => {
+    const sessionApi = createE2eApiClient({
+      baseUrl: scenario.apiUrl,
+      cookie: scenario.browserSessionCookie,
+    })
+    const otherOrganization = await scenario.createOrganization()
+    let workspaceId: string | undefined
+
+    try {
+      const actor = await sessionApi.getSessionActorContext({
+        organizationId: scenario.organizationId,
+      })
+
+      expect(actor).toMatchObject({
+        actorType: "user",
+        organizationId: scenario.organizationId,
+        userId: scenario.userId,
+      } satisfies Partial<SessionActorContextResponse>)
+
+      const workspace = await sessionApi.createWorkspace({
+        name: "Browser Session E2E Workspace",
+        organizationId: scenario.organizationId,
+        slug: `session-e2e-${crypto.randomUUID().slice(0, 8)}`,
+      })
+
+      workspaceId = workspace.id
+      expect(workspace.organizationId).toBe(scenario.organizationId)
+
+      await expectE2eApiError(
+        sessionApi.getSessionActorContext({
+          organizationId: otherOrganization.id,
+        }),
+        {
+          code: "SESSION_ORGANIZATION_MISMATCH",
+          error: "Requested organization does not match the browser session.",
+          status: 403,
+        }
+      )
+
+      await expectE2eApiError(
+        sessionApi.createWorkspace({
+          name: "Rejected Browser Session Workspace",
+          organizationId: otherOrganization.id,
+          slug: `session-rejected-${crypto.randomUUID().slice(0, 8)}`,
+        }),
+        {
+          code: "WORKSPACE_ORGANIZATION_FORBIDDEN",
+          error:
+            "Workspace operations require an organization-scoped actor for the requested organization.",
+          status: 403,
+        }
+      )
+    } finally {
+      if (workspaceId) {
+        await sessionApi.deleteWorkspace({ workspaceId }).catch(() => undefined)
       }
     }
   })

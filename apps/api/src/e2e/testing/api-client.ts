@@ -9,13 +9,15 @@ import { requestApiClientJson, type ApiClientRuntimeError } from "@repo/api-clie
 export type HealthResponse = OperationResponse<"getHealth", 200>
 export type ReadinessResponse = OperationResponse<"getReady", 200>
 export type ApiKeyContextResponse = OperationResponse<"getApiKeyContext", 200>
+export type SessionActorContextResponse = OperationResponse<"getSessionActorContext", 200>
 export type WorkspaceResponse = OperationResponse<"getWorkspace", 200>
 export type WorkspaceListResponse = OperationResponse<"listWorkspaces", 200>
 export type DeleteWorkspaceResponse = OperationResponse<"deleteWorkspace", 200>
 
 export type E2eApiClientOptions = {
-  apiKey: string
+  apiKey?: string
   baseUrl: string
+  cookie?: string
 }
 
 type RequestOptions = {
@@ -58,6 +60,13 @@ export function createE2eApiClient(options: E2eApiClientOptions) {
       return requestJson<ApiKeyContextResponse>(options, {
         method: "GET",
         path: "/identity/api-key/context",
+      })
+    },
+    getSessionActorContext(query: OperationQuery<"getSessionActorContext"> = {}) {
+      return requestJson<SessionActorContextResponse>(options, {
+        method: "GET",
+        path: "/identity/session/context",
+        query,
       })
     },
     getWorkspace(params: OperationPathParams<"getWorkspace">) {
@@ -109,6 +118,7 @@ async function requestJson<T>(
       apiKey: clientOptions.apiKey,
       baseUrl: clientOptions.baseUrl,
       body: requestOptions.body,
+      fetch: clientOptions.cookie ? createCookieFetch(clientOptions.cookie) : undefined,
       method: requestOptions.method,
       path: requestOptions.path,
       query: requestOptions.query,
@@ -117,6 +127,19 @@ async function requestJson<T>(
     return response.data
   } catch (error) {
     throw toE2eApiError(error)
+  }
+}
+
+function createCookieFetch(cookie: string) {
+  return (input: string | URL | Request, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+
+    headers.set("cookie", cookie)
+
+    return fetch(input, {
+      ...init,
+      headers,
+    })
   }
 }
 

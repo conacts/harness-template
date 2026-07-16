@@ -2,7 +2,14 @@ import { OpenAPIHono } from "@hono/zod-openapi"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
-import type { ApiActorContext } from "@repo/auth"
+import {
+  SessionPermissionDeniedError,
+  SessionUnauthenticatedError,
+  type ApiActorContext,
+  type ProductActorContext,
+  type SessionActorResolver,
+  type UserActorContext,
+} from "@repo/auth"
 import {
   createWorkspacesService,
   type WorkspaceActorContext,
@@ -33,9 +40,28 @@ const organizationOnlyApiActor = {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
+const validSessionActor = {
+  actorType: "user",
+  membership: {
+    id: "member_123",
+    role: "admin",
+  },
+  organizationId: "org_123",
+  permissions: {
+    organization: ["read", "write"],
+    workspace: ["create", "delete", "read", "update"],
+  },
+  userId: "user_123",
+} satisfies UserActorContext
 const workspaceActor = buildWorkspaceActorContext({
   authorization: createExpectedWorkspaceAuthorization(validApiActor),
 })
+const sessionWorkspaceActor = {
+  actorId: "user_123",
+  actorType: "user",
+  authorization: createExpectedWorkspaceAuthorization(validSessionActor),
+  organizationId: "org_123",
+} satisfies WorkspaceActorContext
 
 describe("workspaces routes", () => {
   it("returns workspaces from the service", async () => {
@@ -88,6 +114,36 @@ describe("workspaces routes", () => {
     })
   })
 
+  it("passes a browser session through the same workspace actor contract", async () => {
+    const service = createWorkspacesServiceStub()
+    const resolveSessionActor = vi.fn<SessionActorResolver>(async () => validSessionActor)
+    const app = createTestWorkspaceApp({
+      resolveSessionActor,
+      service,
+      verifyApiKey: async () => null,
+    })
+
+    const response = await app.request("/", {
+      headers: {
+        cookie: "better-auth.session_token=redacted",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      workspaces: [buildWorkspaceResponse()],
+      total: 1,
+    })
+    expect(response.status).toBe(200)
+    expect(service.listWorkspacesEffect).toHaveBeenCalledWith(sessionWorkspaceActor, {})
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: undefined,
+      permissions: {
+        organization: ["read"],
+      },
+    })
+  })
+
   it("denies organization-only API keys before workspace creation", async () => {
     const app = createTestWorkspaceApp({
       service: createWorkspacesService(),
@@ -114,7 +170,7 @@ describe("workspaces routes", () => {
     expect(response.status).toBe(403)
   })
 
-  it("rejects missing API keys before calling the service", async () => {
+  it("rejects absent credentials before calling the service", async () => {
     const service = createWorkspacesServiceStub()
     const verifyApiKey = vi.fn<ApiKeyVerifier>(async () => validApiActor)
     const app = createTestWorkspaceApp({
@@ -125,20 +181,117 @@ describe("workspaces routes", () => {
     const response = await app.request("/")
 
     await expect(response.json()).resolves.toEqual({
-      code: "API_KEY_MISSING",
-      error: "Missing API key.",
+      code: "SESSION_UNAUTHENTICATED",
+      error: "Valid browser session required.",
     })
     expect(response.status).toBe(401)
     expect(verifyApiKey).not.toHaveBeenCalled()
     expect(service.listWorkspacesEffect).not.toHaveBeenCalled()
   })
+
+  it("preserves explicit API key failures instead of falling through to a session", async () => {
+    const service = createWorkspacesServiceStub()
+    const resolveSessionActor = vi.fn<SessionActorResolver>(async () => validSessionActor)
+    const app = createTestWorkspaceApp({
+      resolveSessionActor,
+      service,
+      verifyApiKey: async () => validApiActor,
+    })
+
+    const response = await app.request("/", {
+      headers: {
+        [apiKeyHeaderName]: "   ",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_MISSING",
+      error: "Missing API key.",
+    })
+    expect(response.status).toBe(401)
+    expect(resolveSessionActor).not.toHaveBeenCalled()
+    expect(service.listWorkspacesEffect).not.toHaveBeenCalled()
+  })
+
+  it("denies session permission and target-organization mismatches before persistence", async () => {
+    const permissionDeniedService = createWorkspacesServiceStub()
+    const permissionDeniedApp = createTestWorkspaceApp({
+      resolveSessionActor: async () => {
+        throw new SessionPermissionDeniedError()
+      },
+      service: permissionDeniedService,
+      verifyApiKey: async () => null,
+    })
+
+    const permissionDenied = await permissionDeniedApp.request("/", {
+      body: JSON.stringify({
+        name: "Control Plane",
+        organizationId: "org_123",
+        slug: "control-plane",
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=redacted",
+      },
+      method: "POST",
+    })
+
+    await expect(permissionDenied.json()).resolves.toEqual({
+      code: "SESSION_PERMISSION_DENIED",
+      error: "Browser session is missing required permissions.",
+    })
+    expect(permissionDenied.status).toBe(403)
+    expect(permissionDeniedService.createWorkspaceEffect).not.toHaveBeenCalled()
+
+    const wrongOrganizationApp = createTestWorkspaceApp({
+      resolveSessionActor: async () => validSessionActor,
+      service: createWorkspacesService(),
+      verifyApiKey: async () => null,
+    })
+    const wrongOrganization = await wrongOrganizationApp.request("/", {
+      body: JSON.stringify({
+        name: "Outside Control Plane",
+        organizationId: "org_other",
+        slug: "outside-control-plane",
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=redacted",
+      },
+      method: "POST",
+    })
+
+    await expect(wrongOrganization.json()).resolves.toEqual({
+      code: "WORKSPACE_ORGANIZATION_FORBIDDEN",
+      error:
+        "Workspace operations require an organization-scoped actor for the requested organization.",
+    })
+    expect(wrongOrganization.status).toBe(403)
+  })
 })
 
-function createTestWorkspaceApp(options: Parameters<typeof createWorkspaceRoutes>[0]) {
+type CreateTestWorkspaceAppOptions = Omit<
+  Parameters<typeof createWorkspaceRoutes>[0],
+  "resolveSessionActor"
+> & {
+  resolveSessionActor?: SessionActorResolver
+}
+
+function createTestWorkspaceApp(options: CreateTestWorkspaceAppOptions) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
-  app.route("/", createWorkspaceRoutes(options))
+  app.route(
+    "/",
+    createWorkspaceRoutes({
+      ...options,
+      resolveSessionActor:
+        options.resolveSessionActor ??
+        (async () => {
+          throw new SessionUnauthenticatedError()
+        }),
+    })
+  )
 
   return app
 }
@@ -178,8 +331,22 @@ function createWorkspacesServiceStub(
 }
 
 function createExpectedWorkspaceAuthorization(
-  actor: ApiActorContext
+  actor: ProductActorContext
 ): WorkspaceActorContext["authorization"] {
+  if (actor.actorType === "user") {
+    return {
+      actor: {
+        organizationId: actor.organizationId,
+        type: "user",
+        userId: actor.userId,
+      },
+      permissionGrants: [
+        { permissions: ["read", "write"], resource: "organization" },
+        { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
+      ],
+    }
+  }
+
   return {
     actor: {
       apiKeyId: actor.apiKeyId,

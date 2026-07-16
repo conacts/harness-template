@@ -26,6 +26,7 @@ export type ApiE2eScenario = {
   apiKey: string
   apiKeyId: string
   apiUrl: string
+  browserSessionCookie: string
   cleanup: () => Promise<void>
   createOrganization: (overrides?: Partial<OrganizationInsert>) => Promise<OrganizationInsert>
   organizationId: string
@@ -53,9 +54,10 @@ export async function createApiE2eScenario(
   options: CreateApiE2eScenarioOptions = {}
 ): Promise<ApiE2eScenario> {
   const env = readApiE2eEnv()
-  const [{ db, pool }, authServer] = await Promise.all([
+  const [{ db, pool }, authServer, authTesting] = await Promise.all([
     import("@repo/db/client"),
     import("@repo/auth/server"),
+    import("@repo/auth/testing"),
   ])
   const suffix = crypto.randomUUID().replaceAll("-", "")
   const primaryOrganizationId = `org_e2e_${suffix}`
@@ -92,6 +94,10 @@ export async function createApiE2eScenario(
       permissions: options.permissions ?? defaultApiE2ePermissions,
       userId: testUser.id,
     })
+    const browserSessionCookie = await authTesting.createSignedBrowserSessionForTesting({
+      organizationId: testOrganization.id,
+      userId: testUser.id,
+    })
     resourceIds.apiKeyId = createdKey.id
     let cleaned = false
 
@@ -99,6 +105,7 @@ export async function createApiE2eScenario(
       apiKey: createdKey.key,
       apiKeyId: createdKey.id,
       apiUrl: env.HARNESS_API_URL,
+      browserSessionCookie,
       async cleanup() {
         if (cleaned) {
           return

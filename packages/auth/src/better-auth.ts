@@ -3,6 +3,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { db } from "@repo/db/client"
 import * as schema from "@repo/db/schema"
 import { betterAuth } from "better-auth"
+import type { BetterAuthOptions } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
@@ -10,7 +11,7 @@ import { apiKeyConfigs } from "./api-key/policy.js"
 import { env } from "./env.js"
 import { organizationAccessControl, organizationRoles } from "./organization/index.js"
 
-export const auth = betterAuth({
+const betterAuthOptions = {
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
@@ -31,8 +32,10 @@ export const auth = betterAuth({
     }),
     admin(),
     apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),
-  ],
-})
+  ] as const,
+} satisfies BetterAuthOptions
+
+export const auth = betterAuth(betterAuthOptions)
 
 export type Auth = typeof auth
 export type AuthSession = typeof auth.$Infer.Session

@@ -2,6 +2,12 @@ export { app, createApiApp } from "./app.js"
 export { ApiError, apiErrorCodes, createApiErrorBody } from "./errors.js"
 export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-key-auth.js"
 export {
+  getProductActor,
+  getSessionActor,
+  requireProductActor,
+  requireSessionActor,
+} from "./middleware/product-auth.js"
+export {
   apiLoggerServiceName,
   createApiRequestLoggingMiddleware,
 } from "./middleware/request-logging.js"
@@ -165,4 +171,11 @@ export type {
   ApiKeyVerifier,
   RequireApiKeyOptions,
 } from "./middleware/api-key-auth.js"
+export type {
+  ProductAuthVariables,
+  RequireProductActorOptions,
+  RequireSessionActorOptions,
+  SessionActorOrganizationIdResolver,
+  SessionAuthVariables,
+} from "./middleware/product-auth.js"
 export type { ApiLoggerVariables, ApiRequestLoggingOptions } from "./middleware/request-logging.js"

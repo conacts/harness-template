@@ -5,15 +5,19 @@ import {
   userBuilder,
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { betterAuth } from "better-auth"
+import { testUtils } from "better-auth/plugins"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./api-key/policy.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
+type ProductionBetterAuthOptions = AuthServerModule["auth"]["options"]
 
 let authServer: AuthServerModule
 let dbClient: DbClientModule
+let testAuth: ReturnType<typeof createTestAuth>
 
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
@@ -21,7 +25,14 @@ const createdUserIds: string[] = []
 beforeAll(async () => {
   loadResolvedHarnessEnv()
   assertHarnessEnv()
-  ;[authServer, dbClient] = await Promise.all([import("./server.js"), import("@repo/db/client")])
+  const [authModule, databaseModule] = await Promise.all([
+    import("./server.js"),
+    import("@repo/db/client"),
+  ])
+
+  authServer = authModule
+  dbClient = databaseModule
+  testAuth = createTestAuth(authModule.auth.options)
 
   await dbClient.pool.query("select 1")
 })
@@ -236,11 +247,105 @@ describe("Better Auth API keys", () => {
   })
 })
 
+describe("Better Auth browser session actors", () => {
+  it("resolves an active organization member through a signed Better Auth cookie", async () => {
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "session-actor",
+      name: "Session Actor User",
+      slugPrefix: "session-actor",
+    })
+    const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
+
+    const actor = await authServer.resolveSessionActor({
+      cookie: headers.get("cookie"),
+      organizationId: testOrganization.id,
+      permissions: {
+        workspace: ["create", "read"],
+      },
+    })
+
+    expect(actor).toMatchObject({
+      actorType: "user",
+      membership: {
+        role: "admin",
+      },
+      organizationId: testOrganization.id,
+      userId: testUser.id,
+    })
+    expect(actor.permissions.workspace).toEqual(["create", "delete", "read", "update"])
+    expect(actor).not.toHaveProperty("sessionId")
+    expect(actor).not.toHaveProperty("token")
+  })
+
+  it("returns typed session, tenant, membership, and permission failures", async () => {
+    const { testOrganization, testUser } = await createMemberOrganizationFixture({
+      emailPrefix: "session-deny",
+      name: "Session Deny User",
+      slugPrefix: "session-deny",
+    })
+    const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
+
+    await expect(authServer.resolveSessionActor({ cookie: null })).rejects.toMatchObject({
+      code: "AUTH_SESSION_UNAUTHENTICATED",
+    })
+
+    await expect(
+      authServer.resolveSessionActor({
+        cookie: headers.get("cookie"),
+        organizationId: "org_outside_session",
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_SESSION_ORGANIZATION_MISMATCH",
+    })
+
+    await expect(
+      authServer.resolveSessionActor({
+        cookie: headers.get("cookie"),
+        permissions: {
+          workspace: ["create"],
+        },
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_SESSION_PERMISSION_DENIED",
+    })
+
+    await dbClient.pool.query(
+      `delete from "member" where "user_id" = $1 and "organization_id" = $2`,
+      [testUser.id, testOrganization.id]
+    )
+
+    await expect(
+      authServer.resolveSessionActor({ cookie: headers.get("cookie") })
+    ).rejects.toMatchObject({
+      code: "AUTH_SESSION_MEMBERSHIP_INACTIVE",
+    })
+  })
+})
+
 async function createAdminOrganizationFixture(options: {
   emailPrefix: string
   name: string
   slugPrefix: string
 }) {
+  return createOrganizationFixture(options, "admin")
+}
+
+async function createMemberOrganizationFixture(options: {
+  emailPrefix: string
+  name: string
+  slugPrefix: string
+}) {
+  return createOrganizationFixture(options, "member")
+}
+
+async function createOrganizationFixture(
+  options: {
+    emailPrefix: string
+    name: string
+    slugPrefix: string
+  },
+  role: "admin" | "member"
+) {
   const suffix = crypto.randomUUID()
   const testUser = await userBuilder()
     .id(`user_${suffix}`)
@@ -256,7 +361,7 @@ async function createAdminOrganizationFixture(options: {
     .id(`member_${suffix}`)
     .forUser(testUser)
     .forOrganization(testOrganization)
-    .admin()
+    .role(role)
     .insert(dbClient.db)
 
   createdUserIds.push(testUser.id)
@@ -266,6 +371,27 @@ async function createAdminOrganizationFixture(options: {
     testOrganization,
     testUser,
   }
+}
+
+async function createActiveOrganizationSession(userId: string, organizationId: string) {
+  const context = await testAuth.$context
+  const login = await context.test.login({ userId })
+
+  await testAuth.api.setActiveOrganization({
+    body: {
+      organizationId,
+    },
+    headers: login.headers,
+  })
+
+  return login.headers
+}
+
+function createTestAuth(options: ProductionBetterAuthOptions) {
+  return betterAuth({
+    ...options,
+    plugins: [...options.plugins, testUtils()] as const,
+  })
 }
 
 function assertHarnessEnv(): void {

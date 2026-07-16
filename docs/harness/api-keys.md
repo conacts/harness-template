@@ -12,8 +12,9 @@ API keys are owned by Better Auth through `packages/auth`.
   and verification flows must return sanitized key records.
 - Keep `enableSessionForAPIKeys` disabled so API keys do not impersonate users.
 - Downstream packages should receive normalized actor context, not raw headers.
-- First-party Hono routes should use `requireApiKey` from `@repo/api` instead of
-  reading auth headers directly.
+- API-key-only Hono routes should use `requireApiKey` from `@repo/api` instead
+  of reading auth headers directly. Product routes that also support browser
+  sessions should use `requireProductActor`.
 - Local bootstrap commands can call `packages/auth/server` directly. Do not add
   unauthenticated HTTP routes for creating or revoking credentials.
 
@@ -69,6 +70,12 @@ middleware: requireApiKey({
 The middleware verifies the key through Better Auth, stores a normalized
 `apiActor` context on the request, and returns first-party JSON errors for
 missing, invalid, or under-permissioned keys.
+
+For a dual-auth product route, use `requireProductActor` with the same API key
+verification inputs plus the auth-owned browser-session resolver. If the
+`x-api-key` header is present, the API key path is authoritative and never
+falls through to a browser cookie. See [`auth.md`](./auth.md) for the shared
+actor and browser-session contract.
 
 ## CLI Workflow
 

@@ -29,9 +29,11 @@ Better Auth owns routes under `/api/auth/*`; those provider/plugin routes are
 mounted by the auth boundary and are not duplicated in the first-party OpenAPI
 document.
 
-First-party protected routes use the `ApiKeyAuth` security scheme and Better
-Auth's `x-api-key` header. Never put API keys in paths, query strings, cookies,
-or request bodies.
+API-key-only routes use the `ApiKeyAuth` security scheme and Better Auth's
+`x-api-key` header. Product routes may declare an `ApiKeyAuth` or
+`BrowserSessionAuth` security choice and normalize both credential types into
+the shared product actor. Never put API keys in paths, query strings, cookies,
+or request bodies. Browser session cookie parsing remains inside Better Auth.
 
 For architecture, adapter ownership, error mapping, and route testing rules,
 see [`../harness/api.md`](../harness/api.md). For application CLI examples, see
