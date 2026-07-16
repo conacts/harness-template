@@ -54,8 +54,9 @@ export const resolveSessionActorEffect = Effect.fn("auth.session.resolveActor")(
   input: SessionActorResolverInput,
   options: ResolveSessionActorEffectOptions
 ) {
+  const headers = yield* createSessionHeaders(input.cookie)
   const result = yield* Effect.tryPromise({
-    try: () => options.authApi.getSession({ headers: input.headers }),
+    try: () => options.authApi.getSession({ headers }),
     catch: (cause) => new SessionResolutionFailedError({ cause, operation: "getSession" }),
   })
 
@@ -126,6 +127,25 @@ export const resolveSessionActorEffect = Effect.fn("auth.session.resolveActor")(
 
   return actor
 })
+
+const maximumBrowserSessionCookieLength = 16_384
+
+function createSessionHeaders(
+  cookie: string | null
+): Effect.Effect<Headers, SessionUnauthenticatedError> {
+  if (!cookie) {
+    return Effect.succeed(new Headers())
+  }
+
+  if (new TextEncoder().encode(cookie).byteLength > maximumBrowserSessionCookieLength) {
+    return Effect.fail(new SessionUnauthenticatedError())
+  }
+
+  return Effect.try({
+    try: () => new Headers({ cookie }),
+    catch: () => new SessionUnauthenticatedError(),
+  })
+}
 
 function normalizeOptionalId(value: string | null | undefined): string | null {
   const normalized = value?.trim()

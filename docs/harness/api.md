@@ -239,8 +239,8 @@ Use `requireProductActor` for product routes that should accept either a valid
 API key or a valid browser session. An explicit `x-api-key` header always uses
 the API key path; it must not fall through to an ambient browser session when
 the key is empty, invalid, or under-permissioned. Without that header, the
-middleware passes raw request headers to the auth-owned session resolver and
-receives a normalized user actor.
+middleware passes only the unparsed cookie credential to the auth-owned
+session resolver and receives a normalized user actor.
 
 Browser authorization requires an active organization, a matching durable
 membership, and role-derived product permission. When a route targets an

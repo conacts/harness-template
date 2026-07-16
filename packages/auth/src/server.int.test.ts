@@ -257,7 +257,7 @@ describe("Better Auth browser session actors", () => {
     const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
 
     const actor = await authServer.resolveSessionActor({
-      headers,
+      cookie: headers.get("cookie"),
       organizationId: testOrganization.id,
       permissions: {
         workspace: ["create", "read"],
@@ -285,13 +285,13 @@ describe("Better Auth browser session actors", () => {
     })
     const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
 
-    await expect(authServer.resolveSessionActor({ headers: new Headers() })).rejects.toMatchObject({
+    await expect(authServer.resolveSessionActor({ cookie: null })).rejects.toMatchObject({
       code: "AUTH_SESSION_UNAUTHENTICATED",
     })
 
     await expect(
       authServer.resolveSessionActor({
-        headers,
+        cookie: headers.get("cookie"),
         organizationId: "org_outside_session",
       })
     ).rejects.toMatchObject({
@@ -300,7 +300,7 @@ describe("Better Auth browser session actors", () => {
 
     await expect(
       authServer.resolveSessionActor({
-        headers,
+        cookie: headers.get("cookie"),
         permissions: {
           workspace: ["create"],
         },
@@ -314,7 +314,9 @@ describe("Better Auth browser session actors", () => {
       [testUser.id, testOrganization.id]
     )
 
-    await expect(authServer.resolveSessionActor({ headers })).rejects.toMatchObject({
+    await expect(
+      authServer.resolveSessionActor({ cookie: headers.get("cookie") })
+    ).rejects.toMatchObject({
       code: "AUTH_SESSION_MEMBERSHIP_INACTIVE",
     })
   })

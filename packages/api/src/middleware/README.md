@@ -21,6 +21,6 @@ Rules for new middleware:
   `console.error` calls in route or middleware code.
 - Normalize request inputs before passing them to downstream services.
 - Keep raw browser-session resolution in `packages/auth`; API middleware should
-  pass request headers across that boundary without parsing cookies.
+  pass only the unparsed cookie credential across that boundary.
 - Fail loudly for developer wiring mistakes.
 - Add focused `*.unit.test.ts` coverage next to the middleware.

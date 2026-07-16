@@ -15,7 +15,7 @@ import {
   type SessionMembershipReader,
 } from "./resolve.js"
 
-const headers = new Headers({ cookie: "better-auth.session_token=redacted" })
+const cookie = "better-auth.session_token=redacted"
 
 const validAuthApi: SessionAuthApi = {
   getSession: async () => ({
@@ -43,7 +43,7 @@ describe("browser session actor resolution", () => {
     Effect.gen(function* () {
       const actor = yield* resolveSessionActorEffect(
         {
-          headers,
+          cookie,
           organizationId: "org_123",
           permissions: {
             workspace: ["read"],
@@ -82,7 +82,7 @@ describe("browser session actor resolution", () => {
     Effect.gen(function* () {
       const unauthenticated = yield* Effect.flip(
         resolveSessionActorEffect(
-          { headers },
+          { cookie: null },
           {
             authApi: { getSession: async () => null },
             memberships: activeMemberships,
@@ -91,7 +91,7 @@ describe("browser session actor resolution", () => {
       )
       const organizationRequired = yield* Effect.flip(
         resolveSessionActorEffect(
-          { headers },
+          { cookie },
           {
             authApi: {
               getSession: async () => ({
@@ -117,7 +117,7 @@ describe("browser session actor resolution", () => {
         const failure = yield* Effect.flip(
           resolveSessionActorEffect(
             {
-              headers,
+              cookie,
               organizationId: "org_other",
             },
             {
@@ -141,7 +141,7 @@ describe("browser session actor resolution", () => {
     Effect.gen(function* () {
       const inactiveMembership = yield* Effect.flip(
         resolveSessionActorEffect(
-          { headers },
+          { cookie },
           {
             authApi: validAuthApi,
             memberships: { findMembership: async () => null },
@@ -151,7 +151,7 @@ describe("browser session actor resolution", () => {
       const permissionDenied = yield* Effect.flip(
         resolveSessionActorEffect(
           {
-            headers,
+            cookie,
             permissions: {
               workspace: ["create"],
             },
@@ -172,7 +172,7 @@ describe("browser session actor resolution", () => {
     Effect.gen(function* () {
       const authFailure = yield* Effect.flip(
         resolveSessionActorEffect(
-          { headers },
+          { cookie },
           {
             authApi: {
               getSession: async () => {
@@ -185,7 +185,7 @@ describe("browser session actor resolution", () => {
       )
       const membershipFailure = yield* Effect.flip(
         resolveSessionActorEffect(
-          { headers },
+          { cookie },
           {
             authApi: validAuthApi,
             memberships: {
@@ -201,6 +201,29 @@ describe("browser session actor resolution", () => {
       assert.strictEqual(authFailure.operation, "getSession")
       assert.instanceOf(membershipFailure, SessionResolutionFailedError)
       assert.strictEqual(membershipFailure.operation, "findMembership")
+    })
+  )
+
+  it.effect("rejects oversized cookies before calling Better Auth", () =>
+    Effect.gen(function* () {
+      let authReads = 0
+      const failure = yield* Effect.flip(
+        resolveSessionActorEffect(
+          { cookie: "x".repeat(16_385) },
+          {
+            authApi: {
+              getSession: async () => {
+                authReads += 1
+                return null
+              },
+            },
+            memberships: activeMemberships,
+          }
+        )
+      )
+
+      assert.instanceOf(failure, SessionUnauthenticatedError)
+      assert.strictEqual(authReads, 0)
     })
   )
 })

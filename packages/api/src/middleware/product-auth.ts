@@ -96,7 +96,7 @@ async function resolveBrowserSessionActor(
 ): Promise<UserActorContext> {
   try {
     const actor = await options.resolveSessionActor({
-      headers: c.req.raw.headers,
+      cookie: c.req.header("cookie") ?? null,
       organizationId: options.organizationId?.(c),
       permissions: options.permissions,
     })

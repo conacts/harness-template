@@ -136,7 +136,7 @@ describe("workspaces routes", () => {
     expect(response.status).toBe(200)
     expect(service.listWorkspacesEffect).toHaveBeenCalledWith(sessionWorkspaceActor, {})
     expect(resolveSessionActor).toHaveBeenCalledWith({
-      headers: expect.any(Headers),
+      cookie: "better-auth.session_token=redacted",
       organizationId: undefined,
       permissions: {
         organization: ["read"],

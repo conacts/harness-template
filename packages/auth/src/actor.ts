@@ -27,7 +27,7 @@ export type UserActorContext = {
 export type ProductActorContext = ApiKeyActorContext | UserActorContext
 
 export type SessionActorResolverInput = {
-  readonly headers: Headers
+  readonly cookie: string | null
   readonly organizationId?: string
   readonly permissions?: ProductPermissionSet
 }

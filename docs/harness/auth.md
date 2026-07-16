@@ -28,7 +28,8 @@ session records.
 Use `resolveSessionActor` from `@repo/auth/server` at a framework boundary. The
 resolver:
 
-1. passes the request `Headers` object to Better Auth's `getSession` API;
+1. accepts only the request cookie credential, rejects values above 16 KiB,
+   and constructs the `Headers` object for Better Auth's `getSession` API;
 2. requires a valid user and session with an active organization;
 3. optionally asserts that a requested organization matches the active
    organization before product behavior runs;
@@ -37,9 +38,11 @@ resolver:
 5. derives product permissions from the membership role; and
 6. returns a stable `UserActorContext` without session secrets.
 
-Keep raw cookie parsing and Better Auth table knowledge inside `packages/auth`.
-Do not infer organization access from the active-organization session field
-alone; the membership read is the durable authorization boundary.
+Keep raw cookie parsing, credential validation, header construction, and Better
+Auth table knowledge inside `packages/auth`. API middleware may copy the
+unparsed cookie header into the resolver input, but must not forward unrelated
+request headers. Do not infer organization access from the active-organization
+session field alone; the membership read is the durable authorization boundary.
 
 The default roles are:
 

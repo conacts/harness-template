@@ -134,7 +134,7 @@ describe("identity routes", () => {
     await expect(response.json()).resolves.toEqual(validSessionActor)
     expect(response.status).toBe(200)
     expect(resolveSessionActor).toHaveBeenCalledWith({
-      headers: expect.any(Headers),
+      cookie: "better-auth.session_token=redacted",
       organizationId: "org_123",
       permissions: undefined,
     })
