@@ -150,29 +150,70 @@ Backlog -> Todo -> In Progress -> In Review -> Done
 Do not use status as a substitute for blocker relations, and do not move an
 issue to Done because code exists only on an unmerged branch.
 
+For unattended delivery, each forward transition has one owner:
+
+| Transition | Owner | Required evidence |
+| --- | --- | --- |
+| `Backlog -> Todo` | Reviewer after merge or janitor/promoter. | Every blocker is Done and the Ready Contract was revalidated against current `main`. |
+| `Todo -> In Progress` | Builder. | The deterministic remote branch lock exists and a builder lease is recorded. |
+| `In Progress -> In Review` | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
+| `In Review -> Done` | Independent reviewer/merger. | The reviewed exact head was squash-merged and completion evidence is recorded. |
+
+The janitor may repair Linear after an event that already happened externally,
+such as reconciling an already-merged PR to `Done`; it does not gain merge
+authority. GitHub labels represent review sub-states without expanding the
+Linear workflow: `status:needs-review-response` hands the PR to the responder,
+while `status:needs-human` records a ticket decision or external action. Both
+normally keep the issue `In Review` unless the issue is moved to `Backlog` by
+the blocker protocol.
+
+Use three blocker classes:
+
+- **Ticket blocker:** affects one issue. Preserve or add the real `blockedBy`
+  relation, move the issue to `Backlog`, comment with evidence and the exact
+  requested action, and leave unrelated automation active.
+- **Recoverable run failure:** preserves the current stage and leaves a handoff
+  for retry or janitor recovery.
+- **Systemic blocker:** shared auth, repository access, runtime, signoff, or
+  merge capability is unavailable. Create or update one deduplicated
+  `source:automation` blocker issue with a stable key. Matching scheduled roles
+  must no-op until the janitor proves recovery and closes the breaker.
+
+Read [`../automation/autonomous-development.md`](../automation/autonomous-development.md)
+for the marker, notification, lease, and role contracts.
+
 ## Standard Delivery Loop
 
 1. Choose the highest-priority unblocked `Todo` issue in the active project,
    unless the user directs otherwise.
-2. Move it to `In Progress` and create `codex/har-123-short-slug`.
-3. Read the issue and relevant repository contracts.
-4. Reconfirm the current behavior before editing.
-5. Implement the smallest complete vertical slice.
-6. Add focused unit tests for deterministic behavior and component states.
-7. Add integration tests for database, auth, transaction, provider, or package
+2. Create and push `codex/har-123-short-slug` from current `origin/main`; branch
+   creation is the hard lock.
+3. Only after the remote branch exists, move the issue to `In Progress` and
+   record the builder lease.
+4. Read the issue and relevant repository contracts.
+5. Reconfirm the current behavior before editing.
+6. Implement the smallest complete vertical slice.
+7. Add focused unit tests for deterministic behavior and component states.
+8. Add integration tests for database, auth, transaction, provider, or package
    boundaries touched by the change.
-8. Use computer/browser control against worktree-specific canonical URLs to
+9. Use computer/browser control against worktree-specific canonical URLs to
    inspect real UX, accessibility, cookies, console, network, and failure
    behavior when the issue has a browser surface.
-9. Commit deterministic API/journey/browser e2e proof for load-bearing user
+10. Commit deterministic API/journey/browser e2e proof for load-bearing user
    flows. Exploratory browser evidence does not replace automated regression
    coverage.
-10. Update durable repository docs in the same change.
-11. Push the exact commit, run `pnpm signoff:ci`, and use `pnpm verify` or
+11. Update durable repository docs in the same change.
+12. Push the exact commit, run `pnpm signoff:ci`, and use `pnpm verify` or
     `pnpm verify:full` when the risk needs broader coverage.
-12. Record commands, results, screenshot/log references, and the signed SHA in
-    the issue or PR, then move it to `In Review`.
-13. Move it to `Done` only after merge and acceptance confirmation.
+13. Confirm `signoff/ci` success on the exact PR head. Record commands, results,
+    screenshot/log references, and the signed SHA in the issue or PR, then move
+    it to `In Review`.
+14. An independent reviewer validates the issue, diff, discussions, required
+    evidence, exact-head signoff, and mergeability without editing code.
+15. The reviewer requests bounded changes, records a blocker, or squash-merges
+    the PR. Move to `Done` only after merge and acceptance confirmation.
+16. After merge, promote direct successors only when every blocker is Done and
+    the Ready Contract still holds.
 
 ## Verification In Issues
 

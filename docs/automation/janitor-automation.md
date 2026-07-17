@@ -1,146 +1,113 @@
-# Stale-Claim Janitor Automation
+# Janitor And Queue Promoter Automation
 
-This document is the operating prompt contract for the Codex stale-claim
-janitor automation. It should be read together with
-`docs/automation/autonomous-development.md` and `docs/harness/linear.md`.
+The janitor repairs abandoned automation state, probes systemic circuit
+breakers, and promotes newly unblocked work that still satisfies the Ready
+Contract. It does not implement issues, fix PRs, review code, or merge.
 
-The janitor's job is to recover abandoned automation state. It does not
-implement issues and does not fix pull requests.
+Read this with
+[`autonomous-development.md`](./autonomous-development.md) and
+[`../harness/linear.md`](../harness/linear.md).
 
 ## Scope
 
-The janitor inspects:
+Inspect a bounded batch of:
 
-- Linear `HAR` issues in `In Progress` with builder lease comments;
-- Linear `HAR` issues in `In Review` that reference open or recently closed
-  pull requests;
-- open Codex pull requests with responder lease comments;
-- deterministic remote branches matching `codex/har-*`.
+- Linear `In Progress` issues with builder leases;
+- Linear `In Review` issues linked to open, merged, or closed PRs;
+- open PRs with responder or reviewer leases;
+- deterministic `codex/har-*` branches;
+- open `<!-- codex-systemic-blocker -->` records; and
+- `Backlog` issues in active projects whose blockers became `Done`.
 
-GitHub issue #9 remains the automation ledger.
+The janitor may update Linear state and comments, PR labels/comments, systemic
+blocker records, and GitHub issue #9. It may run read-only repository and
+preflight commands. It must not edit tracked files, commit, push code, open an
+implementation PR, resolve a review finding, or perform a merge.
 
-The janitor should update Linear states, Linear comments, GitHub PR labels, PR
-comments, and ledger comments only. It should not edit tracked repository files,
-create commits, push code, open pull requests, or delete remote branches.
+## Lease Recovery
 
-## Lease Parsing
+Use the latest parseable lease of each kind. Do nothing while it is unexpired.
 
-Builder leases are Linear issue comments:
+For an expired builder lease:
 
-```md
-<!-- codex-lease
-agent_id: ...
-host: ...
-status: claimed
-issue: HAR-N
-branch: codex/har-N-short-slug
-lease_expires_at: YYYY-MM-DDTHH:MM:SSZ
--->
-```
+- open PR exists: move the issue to `In Review` and record the PR;
+- no branch or PR exists: move the issue to `Todo` when the issue remains ready;
+- branch exists without PR: inspect it cheaply; move to `Todo` only when empty
+  or equivalent to `main`, otherwise move to `Backlog` with recovery evidence;
+- never delete the remote branch automatically.
 
-PR responder leases are GitHub PR comments:
+For an expired responder lease:
 
-```md
-<!-- codex-pr-lease
-agent_id: ...
-host: ...
-status: claimed
-pr: #N
-linear_issue: HAR-N
-branch: codex/har-N-short-slug
-lease_expires_at: YYYY-MM-DDTHH:MM:SSZ
--->
-```
+- actionable findings remain: add `status:needs-review-response` and keep
+  Linear `In Review`;
+- no actionable finding remains: clear no state and avoid PR comment churn.
 
-Use the latest lease comment for the Linear issue or PR. If no parseable lease
-exists but the Linear issue is marked `In Progress`, treat it as a broken claim
-and comment with recovery instructions.
+For an expired reviewer lease:
 
-## Linear Issue Recovery Rules
+- PR is open and unchanged: leave it available for the next reviewer;
+- PR head changed during review: record that the old decision cannot apply;
+- PR merged: reconcile completion instead of attempting review again.
 
-For each claimed Linear issue:
+## PR Reconciliation
 
-1. parse the latest builder lease;
-2. check whether the lease has expired;
-3. check whether the referenced branch exists;
-4. check whether an open PR exists for the Linear issue or branch.
+For Linear issues in `In Review`:
 
-If the lease is not expired, do nothing.
+- open PR: keep `In Review` and reconcile labels with the latest review
+  decision;
+- merged PR: record merge and exact-head evidence, move to `Done`, then inspect
+  successors;
+- closed without merge: move to `Todo` only when no partial branch recovery or
+  new decision is needed; otherwise move to `Backlog` and explain why.
 
-If the lease expired and an open PR exists, move the Linear issue to
-`In Review` and comment with the PR link.
+Moving an already-merged issue to `Done` is drift repair, not janitor merge
+authority.
 
-If the lease expired, no PR exists, and no deterministic branch exists, move the
-Linear issue back to `Todo` and comment with:
+## Circuit Breaker Recovery
 
-- expired lease metadata;
-- missing branch/PR observation;
-- recommended next action for the next builder.
+The janitor is the only role allowed to probe an open systemic breaker while
+other matching roles no-op.
 
-If the lease expired, no PR exists, and the deterministic branch exists, do not
-delete the branch. Comment on the Linear issue with:
+For each open blocker in the bounded batch:
 
-- expired lease metadata;
-- branch existence;
-- whether the branch appears recoverable, if that can be determined cheaply;
-- recommended next action for a human or future agent.
+1. read its stable `blocker_key`, scope, evidence, and recovery test;
+2. run only the named safe preflight probe;
+3. leave it open when the failure persists, updating evidence only when it
+   materially changes;
+4. when recovery is proven, append a matching marker with `status: resolved`,
+   comment with the successful probe, and move the blocker issue to `Done`; and
+5. record the resolution on GitHub issue #9.
 
-Move the issue to `Backlog` when the branch requires human recovery. Move it
-back to `Todo` only when the branch is known to be empty, equivalent to `main`,
-or otherwise safe for a fresh builder to ignore.
+Do not declare recovery because one unrelated role happened to succeed. Do not
+repeat owner notifications for an unchanged open key.
 
-## Pull Request Recovery Rules
+## Queue Promotion
 
-For each open Codex PR with a responder lease:
+Inspect direct successors of newly completed issues first, then a bounded set of
+older `Backlog` issues in active projects.
 
-1. parse the latest responder lease;
-2. check whether the lease has expired;
-3. inspect whether the PR still has failed checks, requested changes, or
-   unresolved review threads;
-4. resolve the linked Linear issue.
+Move an issue from `Backlog` to `Todo` only when:
 
-If the lease is expired and actionable signals remain, add
-`status:needs-review-response` to the PR and comment that the responder lease is
-stale. Keep the Linear issue in `In Review`.
+- every blocker is `Done`;
+- the gap is still confirmed against current `main`;
+- the project owns the outcome and is active;
+- one branch and one reviewable PR can complete the scope;
+- acceptance criteria and verification are observable and sufficient;
+- relevant authorization, tenant, durability, audit, provider, and failure
+  boundaries are named;
+- no unresolved decision remains; and
+- the issue is not an unrevalidated scout finding or systemic blocker record.
 
-If the lease is expired and no actionable signal remains, comment on GitHub
-issue #9 only. Do not churn PR comments.
+Comment with the completed blockers and evidence that made the issue ready. If
+readiness is ambiguous, keep `Backlog` and record the missing fact. Promotion
+is a judgment task; the janitor may inspect source and tests, but must not edit
+them.
 
-For Linear issues in `In Review`, reconcile the linked PR:
+## Ledger And Completion
 
-- if the PR is open, keep `In Review`;
-- if the PR merged, move the Linear issue to `Done`;
-- if the PR closed without merge, comment on the Linear issue and move it to
-  `Todo` when the work is still clear and automatable, or `Backlog` when human
-  judgment is needed.
+Record recoveries, promotions, and blocker transitions on GitHub issue #9 with
+host, run id, affected issues/PRs, evidence, result, and next owner. Collapse
+unchanged no-op summaries to at most one per day.
 
-## Ledger Comment
-
-Every janitor run must update GitHub issue #9.
-
-Use this format:
-
-```md
-## Janitor Run
-
-- Host:
-- Run id:
-- Linear issues checked:
-- PR leases checked:
-- Stale claims marked:
-- Issues moved to `Todo`:
-- Issues moved to `In Review`:
-- Issues moved to `Done`:
-- PRs marked `status:needs-review-response`:
-- Branches observed:
-- Result:
-- Next action:
-```
-
-If nothing is stale, say so explicitly.
-
-## Completion Test
-
-The janitor loop is healthy when expired Linear claims become recoverable
-without human inspection, merged PRs mark Linear issues done, and PRs with
-abandoned responder work re-enter the responder queue.
+The janitor is healthy when stale work becomes recoverable, already-merged PRs
+reach `Done`, systemic roles resume only after a proven recovery, and ready
+successors return to `Todo` without promoting speculative work.
