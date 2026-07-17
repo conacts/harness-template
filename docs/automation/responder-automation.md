@@ -28,9 +28,11 @@ gh-signoff. A matching breaker makes the run a no-op.
 Select at most one open PR linked to a Linear issue in `In Review` with a clear
 actionable signal:
 
-- the latest `<!-- codex-review-decision -->` requests changes for the current
-  or an ancestor head;
-- `status:needs-review-response` is present;
+- the latest applicable `<!-- codex-review-decision -->` requests changes for
+  the current or an ancestor head and the selected finding has not received a
+  later successful responder handoff;
+- `status:needs-review-response` is present and at least one underlying signal
+  remains actionable;
 - a requested-changes review or unresolved review thread exists;
 - a required source-owned check fails; or
 - a PR or Linear comment explicitly requests a bounded fix.
@@ -39,8 +41,23 @@ Skip PRs with `status:needs-human`, a closed or merged PR, an open ticket
 blocker, only pending checks, or only an unrelated optional preview/cloud-parity
 failure. Resolve exactly one linked `HAR-N` issue before editing.
 
+Treat labels as routing hints, not timeless evidence. Before leasing, order PR
+events by GitHub creation time and compare commit-scoped events with the current
+head's ancestry. Give each selected signal a stable key, such as
+`review:<decision-comment-id>:<finding-number>`, `thread:<thread-id>`,
+`check:<head-sha>:<context>`, or `comment:<comment-id>`. A signal is no longer
+actionable when a later terminal event covers the same key: a successful
+responder handoff, a resolved thread, a passing replacement check on the current
+head, or a newer review decision that supersedes it. A handoff for one numbered
+finding does not clear sibling findings from the same review decision.
+
+Do not lease or edit for a stale label or an ancestor decision whose findings
+are all terminal. Remove a stale `status:needs-review-response` label only when
+the current exact head is signed and no other actionable signal remains; record
+that state-only cleanup in the ledger.
+
 Leave a one-hour `<!-- codex-pr-lease -->` comment with agent id, host, PR,
-issue, branch, selected signal, and expiry. Skip another unexpired responder
+issue, branch, selected signal key, and expiry. Skip another unexpired responder
 lease.
 
 ## Fix Rules
@@ -73,8 +90,8 @@ signal. Then:
 1. commit and push the response;
 2. run `pnpm signoff:ci`;
 3. confirm `signoff/ci` success for the new exact head;
-4. leave a responder handoff with signal, files or behavior changed, commit,
-   signed head, commands, and remaining risk;
+4. leave a responder handoff with signal key, source decision or event, files
+   or behavior changed, commit, signed head, commands, and remaining risk;
 5. remove `status:needs-review-response` only when the PR is genuinely ready
    for independent review; and
 6. keep the Linear issue `In Review` with next owner `reviewer/merger`.
@@ -82,6 +99,24 @@ signal. Then:
 Do not clear `status:needs-human` without evidence that the requested external
 action or decision is resolved. Do not treat a prior head's signoff as evidence
 for the response commit.
+
+Make successful handoffs parseable so future runs can suppress only the signal
+that was actually addressed:
+
+```md
+<!-- codex-responder-handoff
+linear_issue: HAR-N
+signal_key: review:<decision-comment-id>:<finding-number>
+source_head_sha: <reviewed-or-failing-head>
+response_head_sha: <new-signed-head>
+result: ready_for_review
+handed_off_at: <timestamp>
+-->
+```
+
+Use `result: partial` or omit the marker when signoff fails or the selected
+signal remains open. State whether sibling actionable signals remain outside
+the marker; their keys remain independently selectable.
 
 Record state-changing or materially useful runs on GitHub issue #9. Collapse
 unchanged no-work reports to at most one per day.

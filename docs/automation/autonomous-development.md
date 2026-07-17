@@ -203,6 +203,13 @@ Linear `In Review`, removes `status:needs-review-response` only after the
 handoff is ready, and returns control to the independent reviewer. A responder
 never merges its own changes.
 
+Response state is monotonic per signal, not per PR. Review findings, threads,
+checks, and explicit requests receive stable signal keys. GitHub event order and
+commit ancestry determine whether each key is current; a parseable successful
+responder handoff makes only its addressed key terminal. Labels route work but
+do not revive an already-terminal ancestor signal or clear unresolved sibling
+signals.
+
 ## Successor Promotion
 
 After a merge, the reviewer inspects issues directly blocked by the completed
