@@ -5,7 +5,8 @@ required_node_major=24
 node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
 pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
 
-if [ -n "$pnpm_executable" ] && [ ! -x "$pnpm_executable" ]; then
+if [ -n "$pnpm_executable" ] &&
+  { [ ! -x "$pnpm_executable" ] || ! "$pnpm_executable" --version >/dev/null 2>&1; }; then
   pnpm_executable=""
 fi
 
@@ -35,8 +36,9 @@ if [ -z "$pnpm_executable" ]; then
   pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
 fi
 
-if [ -z "$pnpm_executable" ] || [ ! -x "$pnpm_executable" ]; then
-  echo "Codex worktree setup requires an executable pnpm; install or activate pnpm before retrying the worktree." >&2
+if [ -z "$pnpm_executable" ] || [ ! -x "$pnpm_executable" ] ||
+  ! "$pnpm_executable" --version >/dev/null 2>&1; then
+  echo "Codex worktree setup requires a working pnpm; install or activate pnpm before retrying the worktree." >&2
   exit 1
 fi
 
