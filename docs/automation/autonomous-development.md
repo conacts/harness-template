@@ -78,6 +78,12 @@ fast-forward recovery-claim commit. The winning builder re-reads the remote
 head, records a new lease, and only then moves the issue to `In Progress`.
 Never force-push or delete an orphan branch as part of this recovery.
 
+A recovery path may transition an issue into `Todo` while retaining its
+deterministic branch only when a current `status: adoptable` orphan-branch
+marker names that exact head. Otherwise it must keep the issue `In Progress`
+while establishing that marker or move it to `Backlog` with evidence; recovery
+must not publish work that a builder is required to skip.
+
 Responders and reviewers use independent one-hour PR comment leases:
 
 ```text

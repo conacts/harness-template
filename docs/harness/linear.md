@@ -136,7 +136,9 @@ Backlog -> Todo -> In Progress -> In Review -> Done
 
 - `Backlog`: needs triage, evidence, a decision, or a blocker.
 - `Todo`: ready for an agent or developer to implement without a new product
-  decision.
+  decision. A recovery may transition an issue into `Todo` while retaining its
+  deterministic branch only when a current exact-head `status: adoptable`
+  orphan-branch marker makes that branch claimable by the builder.
 - `In Progress`: implementation or an explicitly bounded investigation is
   active.
 - `In Review`: the branch is pushed, required targeted checks passed, and

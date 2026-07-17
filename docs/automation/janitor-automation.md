@@ -28,9 +28,10 @@ implementation PR, resolve a review finding, or perform a merge.
 ## Orphan Branch Recovery
 
 Recover the non-atomic gap between the builder's remote branch push and its
-Linear lease. This path applies only when the linked issue is `Todo` (or is an
-old broken `In Progress` claim with no parseable lease), the deterministic
-branch exists, and no PR exists.
+Linear lease, and make retained branches claimable after an abandoned builder
+lease. This path applies when the linked issue is `Todo`, or when it is an
+`In Progress` claim with no active lease, the deterministic branch exists, and
+no PR exists. An expired parseable lease is inactive for this purpose.
 
 On the first safe observation, append this parseable comment to the Linear
 issue:
@@ -83,8 +84,11 @@ For an expired builder lease:
   keep `In Progress` when the branch is still safely recoverable, otherwise
   move to `Backlog`; record the failed handoff facts and required recovery;
 - no branch or PR exists: move the issue to `Todo` when the issue remains ready;
-- branch exists without PR: inspect it cheaply; move to `Todo` only when empty
-  or equivalent to `main`, otherwise move to `Backlog` with recovery evidence;
+- branch exists without PR: route it through Orphan Branch Recovery. Keep the
+  issue `In Progress` during the observation interval; move it to `Todo` only
+  together with a current `status: adoptable` marker for the exact branch head.
+  If the branch has an implementation diff, diverged unexpectedly, or the
+  issue is no longer ready, move it to `Backlog` with recovery evidence;
 - never delete the remote branch automatically.
 
 For an expired responder lease:
@@ -107,8 +111,10 @@ For Linear issues in `In Review`:
   decision;
 - merged PR: record merge and exact-head evidence, move to `Done`, then inspect
   successors;
-- closed without merge: move to `Todo` only when no partial branch recovery or
-  new decision is needed; otherwise move to `Backlog` and explain why.
+- closed without merge: move to `Todo` only when no deterministic branch
+  remains. When a code-empty branch remains, use Orphan Branch Recovery and
+  require its exact-head adoptable marker before publishing `Todo`; otherwise
+  move to `Backlog` with the branch and recovery evidence.
 
 Moving an already-merged issue to `Done` is drift repair, not janitor merge
 authority.
