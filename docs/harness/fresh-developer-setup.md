@@ -56,7 +56,10 @@ the same verification. It never turns a normal restore into a skill update.
 When intentionally changing skills, keep one pull request to at most six added,
 removed, or modified lock entries. Added and modified GitHub skills require an
 installable branch or tag in `ref` plus its full commit SHA in
-`resolvedCommit`. Run `pnpm skills:audit:payloads` after restoration to
+`resolvedCommit`. Every added or modified external skill also records a
+versioned, length-prefixed `payloadHash` so path and content bytes cannot be
+regrouped without changing the reviewed digest. Run
+`pnpm skills:audit:payloads` after restoration to
 emit file hashes, immutable source links, byte and estimated-token counts, and
 1,000-token review-chunk counts without copying model-visible prompts into logs.
 The source-owned `pnpm ci:pr` gate enforces the lock-entry cap and immutable

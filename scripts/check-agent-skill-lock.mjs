@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 
 export const MAX_CHANGED_SKILL_ENTRIES = 6
 export const REVIEW_CHUNK_TOKEN_BUDGET = 1_000
+export const PAYLOAD_HASH_ALGORITHM = "sha256-length-prefixed-v1"
 
 function readJson(filePath) {
   return JSON.parse(readFileSync(filePath, "utf8"))
@@ -32,11 +33,30 @@ function immutablePayloadUrl(entry, relativePath) {
   return `https://github.com/${entry.source}/blob/${entry.resolvedCommit}/${payloadPath}`
 }
 
+function updateLengthPrefixed(hash, value) {
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value, "utf8")
+  const length = Buffer.alloc(8)
+  length.writeBigUInt64BE(BigInt(bytes.length))
+  hash.update(length)
+  hash.update(bytes)
+}
+
+function hasVersionedPayloadHash(entry) {
+  return (
+    entry?.payloadHashAlgorithm === PAYLOAD_HASH_ALGORITHM &&
+    typeof entry.payloadHash === "string" &&
+    /^[0-9a-f]{64}$/u.test(entry.payloadHash)
+  )
+}
+
 export function inspectSkillPayload({ entry, payloadRoot }) {
   const files = collectPayloadFiles(payloadRoot).sort((left, right) =>
     relative(payloadRoot, left).localeCompare(relative(payloadRoot, right))
   )
   const folderHash = createHash("sha256")
+  const payloadHash = createHash("sha256")
+  updateLengthPrefixed(payloadHash, PAYLOAD_HASH_ALGORITHM)
+  updateLengthPrefixed(payloadHash, String(files.length))
   let byteCount = 0
   let characterCount = 0
   let lineCount = 0
@@ -50,6 +70,8 @@ export function inspectSkillPayload({ entry, payloadRoot }) {
 
     folderHash.update(relativePath)
     folderHash.update(contents)
+    updateLengthPrefixed(payloadHash, relativePath)
+    updateLengthPrefixed(payloadHash, contents)
     byteCount += contents.length
     characterCount += text.length
     lineCount += fileLineCount
@@ -66,11 +88,21 @@ export function inspectSkillPayload({ entry, payloadRoot }) {
   })
 
   const computedHash = folderHash.digest("hex")
+  const versionedPayloadHash = payloadHash.digest("hex")
+  const matchesComputedHash = computedHash === entry.computedHash
+  const matchesPayloadHash =
+    entry.payloadHash === undefined ||
+    (entry.payloadHashAlgorithm === PAYLOAD_HASH_ALGORITHM &&
+      versionedPayloadHash === entry.payloadHash)
   const estimatedTokens = Math.ceil(characterCount / 4)
 
   return {
     computedHash,
-    matchesLock: computedHash === entry.computedHash,
+    payloadHashAlgorithm: PAYLOAD_HASH_ALGORITHM,
+    payloadHash: versionedPayloadHash,
+    matchesLock: matchesComputedHash && matchesPayloadHash,
+    matchesComputedHash,
+    matchesPayloadHash,
     files: fileEvidence,
     totals: {
       files: fileEvidence.length,
@@ -156,6 +188,12 @@ export function auditLockChanges({
     if (after?.sourceType === "github" && !isImmutableGitHubEntry(after)) {
       errors.push(
         `${name}: added or modified skill entries require an install ref and full resolvedCommit`
+      )
+    }
+
+    if (after && !hasVersionedPayloadHash(after)) {
+      errors.push(
+        `${name}: added or modified skill entries require ${PAYLOAD_HASH_ALGORITHM} payloadHash evidence`
       )
     }
 

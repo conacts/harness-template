@@ -7,6 +7,7 @@ import test from "node:test"
 
 import {
   MAX_CHANGED_SKILL_ENTRIES,
+  PAYLOAD_HASH_ALGORITHM,
   auditLockChanges,
   inspectSkillPayload,
   verifyInstalledSkillPayloads,
@@ -22,6 +23,8 @@ function skillEntry(overrides = {}) {
     resolvedCommit: immutableRef,
     skillPath: "skills/example/SKILL.md",
     computedHash: "pending",
+    payloadHashAlgorithm: PAYLOAD_HASH_ALGORITHM,
+    payloadHash: "0".repeat(64),
     ...overrides,
   }
 }
@@ -40,7 +43,13 @@ test("audits a pinned payload with deterministic size and hash evidence", () => 
       baseLock: { version: 1, skills: {} },
       currentLock: {
         version: 1,
-        skills: { example: { ...entry, computedHash: inspected.computedHash } },
+        skills: {
+          example: {
+            ...entry,
+            computedHash: inspected.computedHash,
+            payloadHash: inspected.payloadHash,
+          },
+        },
       },
       payloads: true,
       payloadsRoot: fixtureRoot,
@@ -50,6 +59,42 @@ test("audits a pinned payload with deterministic size and hash evidence", () => 
     assert.equal(report.changedSkillCount, 1)
     assert.equal(report.changedSkills[0].payload.matchesLock, true)
     assert.match(report.changedSkills[0].payload.files[0].sourceUrl, new RegExp(immutableRef))
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test("delimits payload path and content records in the reviewed hash", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-framed-hash-"))
+
+  try {
+    const firstRoot = join(fixtureRoot, "first")
+    const secondRoot = join(fixtureRoot, "second")
+    mkdirSync(firstRoot, { recursive: true })
+    mkdirSync(secondRoot, { recursive: true })
+    writeFileSync(join(firstRoot, "ab"), "c")
+    writeFileSync(join(secondRoot, "a"), "bc")
+
+    const entry = skillEntry()
+    const first = inspectSkillPayload({ entry, payloadRoot: firstRoot })
+    const second = inspectSkillPayload({ entry, payloadRoot: secondRoot })
+
+    assert.equal(first.computedHash, second.computedHash)
+    assert.notEqual(first.payloadHash, second.payloadHash)
+
+    const reviewedFirst = inspectSkillPayload({
+      entry: { ...entry, computedHash: first.computedHash, payloadHash: first.payloadHash },
+      payloadRoot: firstRoot,
+    })
+    const regroupedSecond = inspectSkillPayload({
+      entry: { ...entry, computedHash: first.computedHash, payloadHash: first.payloadHash },
+      payloadRoot: secondRoot,
+    })
+
+    assert.equal(reviewedFirst.matchesLock, true)
+    assert.equal(regroupedSecond.matchesComputedHash, true)
+    assert.equal(regroupedSecond.matchesPayloadHash, false)
+    assert.equal(regroupedSecond.matchesLock, false)
   } finally {
     rmSync(fixtureRoot, { recursive: true, force: true })
   }
@@ -68,6 +113,21 @@ test("rejects a changed skill without an immutable resolved commit", () => {
   assert.match(report.errors[0], /resolvedCommit/u)
 })
 
+test("rejects a changed external skill without a versioned payload hash", () => {
+  const report = auditLockChanges({
+    baseLock: { version: 1, skills: {} },
+    currentLock: {
+      version: 1,
+      skills: {
+        example: skillEntry({ payloadHashAlgorithm: undefined, payloadHash: undefined }),
+      },
+    },
+  })
+
+  assert.equal(report.ok, false)
+  assert.match(report.errors[0], /length-prefixed/u)
+})
+
 test("verifies installed GitHub payloads that do not have an immutable ref", () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-install-verification-"))
 
@@ -76,7 +136,12 @@ test("verifies installed GitHub payloads that do not have an immutable ref", () 
     mkdirSync(payloadRoot, { recursive: true })
     writeFileSync(join(payloadRoot, "SKILL.md"), "# Reviewed legacy skill\n")
 
-    const unpinnedEntry = skillEntry({ ref: undefined, resolvedCommit: undefined })
+    const unpinnedEntry = skillEntry({
+      ref: undefined,
+      resolvedCommit: undefined,
+      payloadHashAlgorithm: undefined,
+      payloadHash: undefined,
+    })
     const inspected = inspectSkillPayload({ entry: unpinnedEntry, payloadRoot })
     const lock = {
       version: 1,
@@ -153,6 +218,8 @@ test("allows bounded non-GitHub entries without a Git ref", () => {
           source: "https://skills.example.test",
           sourceType: "well-known",
           computedHash: "reviewed",
+          payloadHashAlgorithm: PAYLOAD_HASH_ALGORITHM,
+          payloadHash: "0".repeat(64),
         },
       },
     },

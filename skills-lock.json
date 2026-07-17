@@ -268,6 +268,8 @@
       "sourceType": "github",
       "skillPath": "skills/next-cache-components-adoption/SKILL.md",
       "computedHash": "d4371ab1c921704f8b855463deef68502118e18a98d60f8b45619d9910f94fee",
+      "payloadHashAlgorithm": "sha256-length-prefixed-v1",
+      "payloadHash": "c856423e6c20afea75e58b4b2403f37c1ea0f13d2522ec068449754af616fdaf",
       "ref": "v16.3.0-canary.86",
       "resolvedCommit": "4f69a3354812b3c1ceb128316f86716e0db64c55"
     },
@@ -276,6 +278,8 @@
       "sourceType": "github",
       "skillPath": "skills/next-cache-components-optimizer/SKILL.md",
       "computedHash": "b8d757a1fe10ebe7b10de1d5ee83f9bcdbd1de1e1147efc68cf249377f471067",
+      "payloadHashAlgorithm": "sha256-length-prefixed-v1",
+      "payloadHash": "a77e1465190df071ff4834208364a6779a45587b15a6a7573c1e59007db4e1fc",
       "ref": "v16.3.0-canary.86",
       "resolvedCommit": "4f69a3354812b3c1ceb128316f86716e0db64c55"
     },
@@ -284,6 +288,8 @@
       "sourceType": "github",
       "skillPath": "skills/next-dev-loop/SKILL.md",
       "computedHash": "aad97b32ba6efd31e92d063ec77120a694fe0d4a9401daf9af4c205cd5e21b07",
+      "payloadHashAlgorithm": "sha256-length-prefixed-v1",
+      "payloadHash": "ed002784e8dbadd68628f0158f1dc843d82819736f971e2c8fda78537a6b6bf9",
       "ref": "v16.3.0-canary.86",
       "resolvedCommit": "4f69a3354812b3c1ceb128316f86716e0db64c55"
     },
