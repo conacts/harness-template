@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { verifyInstalledGitHubSkillPayloads } from "./check-agent-skill-lock.mjs"
+import { verifyInstalledSkillPayloads } from "./check-agent-skill-lock.mjs"
 
 const lockPath = join(process.cwd(), "skills-lock.json")
 
@@ -43,7 +43,7 @@ if (install.status !== 0) {
   process.exit(install.status ?? 1)
 }
 
-const verification = verifyInstalledGitHubSkillPayloads({
+const verification = verifyInstalledSkillPayloads({
   lock: expectedLock,
   payloadsRoot: join(process.cwd(), ".agents", "skills"),
 })
@@ -63,6 +63,7 @@ console.log(
   JSON.stringify({
     command: "skills:install",
     ok: true,
+    verifiedSkills: verification.verifiedSkills,
     verifiedGitHubSkills: verification.verifiedGitHubSkills,
   })
 )

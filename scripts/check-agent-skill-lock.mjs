@@ -82,15 +82,15 @@ export function inspectSkillPayload({ entry, payloadRoot }) {
   }
 }
 
-export function verifyInstalledGitHubSkillPayloads({
-  lock,
-  payloadsRoot = resolve(".agents/skills"),
-}) {
+export function verifyInstalledSkillPayloads({ lock, payloadsRoot = resolve(".agents/skills") }) {
   const failures = []
+  let verifiedSkills = 0
   let verifiedGitHubSkills = 0
 
   for (const [name, entry] of Object.entries(lock.skills ?? {})) {
-    if (entry.sourceType !== "github") continue
+    if (typeof entry?.computedHash !== "string" || entry.computedHash.length === 0) {
+      continue
+    }
 
     try {
       const payload = inspectSkillPayload({
@@ -102,7 +102,8 @@ export function verifyInstalledGitHubSkillPayloads({
         continue
       }
 
-      verifiedGitHubSkills += 1
+      verifiedSkills += 1
+      if (entry.sourceType === "github") verifiedGitHubSkills += 1
     } catch (error) {
       failures.push(`${name}: ${error.message}`)
     }
@@ -110,6 +111,7 @@ export function verifyInstalledGitHubSkillPayloads({
 
   return {
     ok: failures.length === 0,
+    verifiedSkills,
     verifiedGitHubSkills,
     failures,
   }

@@ -50,7 +50,8 @@ files under `.agents/skills/` are local generated state and are ignored by git.
 rewrite hashes while restoring remote payloads, but the wrapper restores the
 reviewed manifest and verifies every installed GitHub payload against its
 reviewed folder hash, including legacy entries that do not yet have an immutable
-Git ref. It never turns a normal restore into a skill update.
+Git ref. Well-known and other external payloads carrying a reviewed hash receive
+the same verification. It never turns a normal restore into a skill update.
 
 When intentionally changing skills, keep one pull request to at most six added,
 removed, or modified lock entries. Added and modified GitHub skills require an

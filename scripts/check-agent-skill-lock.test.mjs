@@ -9,7 +9,7 @@ import {
   MAX_CHANGED_SKILL_ENTRIES,
   auditLockChanges,
   inspectSkillPayload,
-  verifyInstalledGitHubSkillPayloads,
+  verifyInstalledSkillPayloads,
 } from "./check-agent-skill-lock.mjs"
 
 const immutableRef = "a".repeat(40)
@@ -85,17 +85,58 @@ test("verifies installed GitHub payloads that do not have an immutable ref", () 
       },
     }
 
-    assert.deepEqual(verifyInstalledGitHubSkillPayloads({ lock, payloadsRoot: fixtureRoot }), {
+    assert.deepEqual(verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot }), {
       ok: true,
+      verifiedSkills: 1,
       verifiedGitHubSkills: 1,
       failures: [],
     })
 
     writeFileSync(join(payloadRoot, "SKILL.md"), "# Unreviewed upstream change\n")
-    const changedPayload = verifyInstalledGitHubSkillPayloads({ lock, payloadsRoot: fixtureRoot })
+    const changedPayload = verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot })
 
     assert.equal(changedPayload.ok, false)
+    assert.equal(changedPayload.verifiedSkills, 0)
     assert.equal(changedPayload.verifiedGitHubSkills, 0)
+    assert.match(changedPayload.failures[0], /does not match the reviewed lock hash/u)
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test("verifies installed well-known payloads against their reviewed hashes", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "well-known-skill-install-verification-"))
+
+  try {
+    const payloadRoot = join(fixtureRoot, "well-known-skill")
+    mkdirSync(payloadRoot, { recursive: true })
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Reviewed well-known skill\n")
+
+    const entry = {
+      source: "https://skills.example.test",
+      sourceType: "well-known",
+      computedHash: "pending",
+    }
+    const inspected = inspectSkillPayload({ entry, payloadRoot })
+    const lock = {
+      version: 1,
+      skills: {
+        "well-known-skill": { ...entry, computedHash: inspected.computedHash },
+      },
+    }
+
+    assert.deepEqual(verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot }), {
+      ok: true,
+      verifiedSkills: 1,
+      verifiedGitHubSkills: 0,
+      failures: [],
+    })
+
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Unreviewed well-known change\n")
+    const changedPayload = verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot })
+
+    assert.equal(changedPayload.ok, false)
+    assert.equal(changedPayload.verifiedSkills, 0)
     assert.match(changedPayload.failures[0], /does not match the reviewed lock hash/u)
   } finally {
     rmSync(fixtureRoot, { recursive: true, force: true })
