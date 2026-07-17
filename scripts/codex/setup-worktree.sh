@@ -11,7 +11,9 @@ if [ "$node_major" != "$required_node_major" ]; then
     # Codex worktree setup starts outside the interactive shell that may have
     # selected the repository's required Node version.
     # shellcheck source=/dev/null
+    set +u
     . "$NVM_DIR/nvm.sh"
+    set -u
     if nvm use --silent "$required_node_major" >/dev/null; then
       node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
     fi
