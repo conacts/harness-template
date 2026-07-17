@@ -41,7 +41,8 @@ Select at most one issue from Linear team `HAR` in `Todo`:
 Skip issues that:
 
 - have any blocker not in `Done`;
-- already have a deterministic branch or open PR;
+- already have an open PR, or already have a deterministic branch without a
+  current exact-head `status: adoptable` orphan-branch marker;
 - require a new product, credential, policy, or platform decision;
 - are speculative or fail the Ready Contract;
 - cannot be completed and verified through the repository's supported local
