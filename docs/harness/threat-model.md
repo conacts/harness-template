@@ -128,8 +128,9 @@ These invariants should hold across the repository:
   evidence for bounded review. Every installed GitHub payload, including legacy
   unpinned entries, and every other external payload carrying a reviewed hash
   must match that hash before restoration succeeds.
-- Added and modified external skill entries must carry a versioned,
-  length-prefixed payload hash. Hash records must delimit paths and contents so
+- Added and modified external skill entries must carry the reviewed
+  `computedHash` plus a versioned, length-prefixed payload hash. Hash records
+  must delimit paths and contents so
   a payload cannot preserve its reviewed digest by regrouping those bytes.
   Reviewed skill payloads must reject symbolic links so model-visible content
   cannot escape or change outside the hashed payload tree.

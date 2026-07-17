@@ -229,6 +229,24 @@ test("rejects a changed external skill without a versioned payload hash", () => 
   assert.match(report.errors[0], /length-prefixed/u)
 })
 
+test("rejects a payload-hashed skill without computedHash evidence", () => {
+  const entry = skillEntry({ computedHash: undefined })
+  const lock = { version: 1, skills: { example: entry } }
+  const report = auditLockChanges({
+    baseLock: { version: 1, skills: {} },
+    currentLock: lock,
+  })
+
+  assert.equal(report.ok, false)
+  assert.match(report.errors[0], /computedHash/u)
+  assert.deepEqual(verifyInstalledSkillPayloads({ lock, payloadsRoot: "/definitely/missing" }), {
+    ok: false,
+    verifiedSkills: 0,
+    verifiedGitHubSkills: 0,
+    failures: ["example: reviewed lock entry is missing computedHash"],
+  })
+})
+
 test("verifies installed GitHub payloads that do not have an immutable ref", () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-install-verification-"))
 

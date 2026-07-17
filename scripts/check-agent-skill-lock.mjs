@@ -134,6 +134,7 @@ export function verifyInstalledSkillPayloads({ lock, payloadsRoot = resolve(".ag
 
   for (const [name, entry] of Object.entries(lock.skills ?? {})) {
     if (typeof entry?.computedHash !== "string" || entry.computedHash.length === 0) {
+      failures.push(`${name}: reviewed lock entry is missing computedHash`)
       continue
     }
 
@@ -369,6 +370,10 @@ export function auditLockChanges({
       errors.push(
         `${name}: added or modified skill entries require ${PAYLOAD_HASH_ALGORITHM} payloadHash evidence`
       )
+    }
+
+    if (after && (typeof after.computedHash !== "string" || after.computedHash.length === 0)) {
+      errors.push(`${name}: added or modified skill entries require computedHash evidence`)
     }
 
     if (after && payloads) {
