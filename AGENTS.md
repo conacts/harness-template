@@ -139,6 +139,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Do not commit generated skill payloads under `.agents/skills/`. Keep
   `skills-lock.json` tracked and run `pnpm skills:install` to restore skills in
   a checkout.
+- Treat `.agents/skills/` as refreshable installation output. A normal
+  `pnpm skills:install` may replace those ignored payloads and refresh lock
+  hashes from the tracked skill sources. Generated payload drift is not a
+  delivery blocker. Commit `skills-lock.json` changes only when intentionally
+  adding, removing, or updating a skill package, source, ref, or path, or when
+  refreshing the baseline alongside a Skills CLI/tooling update.
 - Use `pnpm` and Turbo for workspace commands.
 - Run `pnpm workspace:check` after changing workspace package scripts,
   `turbo.json`, or generator templates that create workspaces.
