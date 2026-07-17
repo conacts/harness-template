@@ -46,32 +46,13 @@ pnpm build
 
 `skills-lock.json` is the tracked agent skill manifest. The installed skill
 files under `.agents/skills/` are local generated state and are ignored by git.
-`pnpm skills:install` treats the manifest as frozen: the upstream CLI may
-rewrite hashes while restoring remote payloads, but the wrapper restores the
-reviewed manifest and verifies every installed GitHub payload against its
-reviewed folder hash, including legacy entries that do not yet have an immutable
-Git ref. Well-known and other external payloads carrying a reviewed hash receive
-the same verification. After a successful upstream restore, the wrapper removes
-top-level installed payloads that are absent from the reviewed manifest, then
-rejects any unexpected payload that remains. It never turns a normal restore
-into a skill update.
-
-When intentionally changing skills, keep one pull request to at most six added,
-removed, or modified lock entries. Added and modified GitHub skills require an
-installable branch or tag in `ref` plus its full commit SHA in
-`resolvedCommit`. Every added or modified external skill also records a
-versioned, length-prefixed `payloadHash` so path and content bytes cannot be
-regrouped without changing the reviewed digest. Run
-`pnpm skills:audit:payloads` after restoration to
-emit file hashes, immutable source links, byte and estimated-token counts, and
-1,000-token review-chunk counts without copying model-visible prompts into logs.
-The source-owned `pnpm ci:pr` gate runs `pnpm skills:audit:payloads`. That audit
-restores only added or modified skill entries into an isolated temporary
-directory. For GitHub sources, it fetches the install ref, peels it to a commit,
-and requires that commit to equal `resolvedCommit` before inspecting the
-payload. It then enforces the lock-entry cap and payload hashes. A fresh checkout
-therefore does not depend on ignored `.agents/skills/` state, while normal full
-restoration remains responsible for validating every locked skill.
+`pnpm skills:install` calls the pinned Skills CLI directly and restores the
+project skills declared by the manifest. The CLI may refresh ignored payloads
+and their recorded `computedHash` values as upstream sources change. Do not
+commit routine restore drift. Commit `skills-lock.json` only when a change
+intentionally adds, removes, or updates a skill package, source, ref, or path,
+or refreshes the baseline alongside a Skills CLI/tooling update. Review that
+manifest diff like any other dependency update.
 
 `pnpm bootstrap` is the one-command install-and-build path:
 

@@ -41,7 +41,7 @@ docker run --rm -it -v "$PWD:/workspace" -w /workspace harness-template-agent
 ```
 
 The image pins Node.js 24.15.0, pnpm 10.33.4 through Corepack, Codex CLI
-0.132.0, Skills CLI 1.5.7, and Vercel CLI 54.2.0. It also includes Git, GitHub
+0.132.0, Skills CLI 1.5.19, and Vercel CLI 54.2.0. It also includes Git, GitHub
 CLI, `psql`, and common native build tools.
 
 The image intentionally does not start Postgres, portless, d3k, browsers, or
