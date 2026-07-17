@@ -13,7 +13,10 @@ mkdir -p \
 
 cat >"$fixture_dir/bin/node" <<'EOF'
 #!/bin/sh
-printf '26\n'
+if [ "${AMBIENT_NODE_MODE:-available}" = "unavailable" ]; then
+  exit 127
+fi
+printf '%s\n' "${AMBIENT_NODE_MAJOR:-26}"
 EOF
 
 cat >"$fixture_dir/node-24/bin/node" <<'EOF'
@@ -55,7 +58,13 @@ EOF
 
 cat >"$fixture_dir/home/.nvm/nvm.sh" <<'EOF'
 : "${CODEX_NVM_NOUNSET_PROBE}"
+if [ -n "${NVM_SOURCE_LOG:-}" ]; then
+  printf 'sourced\n' >>"$NVM_SOURCE_LOG"
+fi
 nvm() {
+  if [ "${NVM_NODE_MODE:-available}" = "unavailable" ]; then
+    return 1
+  fi
   export PATH="$SETUP_NODE_24_BIN:$PATH"
 }
 EOF
@@ -74,19 +83,24 @@ build'
 
 run_setup_case() {
   case_name="$1"
-  ambient_pnpm_mode="$2"
-  nvm_pnpm_mode="$3"
+  ambient_node_major="$2"
+  ambient_pnpm_mode="$3"
+  nvm_pnpm_mode="$4"
+  expected_nvm_source="$5"
   case_worktree="$fixture_dir/worktree-$case_name"
   case_log="$fixture_dir/pnpm-$case_name.log"
+  nvm_source_log="$fixture_dir/nvm-$case_name.log"
   mkdir -p "$case_worktree"
 
   (
     cd "$case_worktree"
     env -i \
+      AMBIENT_NODE_MAJOR="$ambient_node_major" \
       AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
       HOME="$fixture_dir/home" \
       NVM_DIR="$fixture_dir/home/.nvm" \
       NVM_PNPM_MODE="$nvm_pnpm_mode" \
+      NVM_SOURCE_LOG="$nvm_source_log" \
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
@@ -98,10 +112,52 @@ run_setup_case() {
     printf 'Unexpected setup commands for %s:\n%s\n' "$case_name" "$actual_commands" >&2
     exit 1
   fi
+
+  actual_nvm_source="$(test -f "$nvm_source_log" && cat "$nvm_source_log" || true)"
+  if [ "$actual_nvm_source" != "$expected_nvm_source" ]; then
+    printf 'Unexpected NVM source state for %s: %s\n' "$case_name" "$actual_nvm_source" >&2
+    exit 1
+  fi
 }
 
-run_setup_case "ambient-pnpm" "working" "broken"
-run_setup_case "nvm-pnpm" "broken" "working"
-run_setup_case "wrong-version-pnpm" "wrong-version" "working"
+run_node_unavailable_case() {
+  case_worktree="$fixture_dir/worktree-node-unavailable"
+  case_log="$fixture_dir/pnpm-node-unavailable.log"
+  case_output="$fixture_dir/node-unavailable.output"
+  mkdir -p "$case_worktree"
 
-printf 'setup-worktree pnpm selection regressions passed\n'
+  if (
+    cd "$case_worktree"
+    env -i \
+      AMBIENT_NODE_MODE="unavailable" \
+      AMBIENT_PNPM_MODE="working" \
+      HOME="$fixture_dir/home" \
+      NVM_DIR="$fixture_dir/home/.nvm" \
+      NVM_NODE_MODE="unavailable" \
+      PATH="$fixture_dir/bin:/usr/bin:/bin" \
+      SETUP_LOG="$case_log" \
+      SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
+      sh "$repository_root/scripts/codex/setup-worktree.sh"
+  ) >"$case_output" 2>&1; then
+    printf 'Expected setup to fail when Node.js 24 is unavailable\n' >&2
+    exit 1
+  fi
+
+  if ! grep -q 'requires Node.js 24.x' "$case_output"; then
+    printf 'Expected the unavailable Node.js diagnostic\n' >&2
+    exit 1
+  fi
+
+  if [ -s "$case_log" ]; then
+    printf 'Setup mutated pnpm state before rejecting unavailable Node.js 24\n' >&2
+    exit 1
+  fi
+}
+
+run_setup_case "direct-node24" "24" "working" "broken" ""
+run_setup_case "ambient-pnpm" "26" "working" "broken" "sourced"
+run_setup_case "nvm-pnpm" "26" "broken" "working" "sourced"
+run_setup_case "wrong-version-pnpm" "26" "wrong-version" "working" "sourced"
+run_node_unavailable_case
+
+printf 'setup-worktree Node and pnpm selection regressions passed\n'
