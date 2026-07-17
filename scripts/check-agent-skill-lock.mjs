@@ -21,6 +21,10 @@ function collectPayloadFiles(payloadRoot, currentDirectory = payloadRoot, files 
     const fullPath = join(currentDirectory, entry.name)
     if (entry.isDirectory()) collectPayloadFiles(payloadRoot, fullPath, files)
     else if (entry.isFile()) files.push(fullPath)
+    else if (entry.isSymbolicLink()) {
+      const relativePath = relative(payloadRoot, fullPath).split("\\").join("/")
+      throw new Error(`symbolic links are not allowed in reviewed skill payloads: ${relativePath}`)
+    }
   }
 
   return files

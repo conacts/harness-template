@@ -131,6 +131,8 @@ These invariants should hold across the repository:
 - Added and modified external skill entries must carry a versioned,
   length-prefixed payload hash. Hash records must delimit paths and contents so
   a payload cannot preserve its reviewed digest by regrouping those bytes.
+  Reviewed skill payloads must reject symbolic links so model-visible content
+  cannot escape or change outside the hashed payload tree.
 
 ## High-Impact Failure Modes
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -95,6 +95,24 @@ test("delimits payload path and content records in the reviewed hash", () => {
     assert.equal(regroupedSecond.matchesComputedHash, true)
     assert.equal(regroupedSecond.matchesPayloadHash, false)
     assert.equal(regroupedSecond.matchesLock, false)
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test("rejects symbolic links in reviewed skill payloads", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-symlink-"))
+
+  try {
+    const payloadRoot = join(fixtureRoot, "example")
+    mkdirSync(payloadRoot, { recursive: true })
+    writeFileSync(join(fixtureRoot, "external.md"), "# Model-visible content\n")
+    symlinkSync(join(fixtureRoot, "external.md"), join(payloadRoot, "linked.md"))
+
+    assert.throws(
+      () => inspectSkillPayload({ entry: skillEntry(), payloadRoot }),
+      /symbolic links are not allowed in reviewed skill payloads: linked\.md/u
+    )
   } finally {
     rmSync(fixtureRoot, { recursive: true, force: true })
   }
