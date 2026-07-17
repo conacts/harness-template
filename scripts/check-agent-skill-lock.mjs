@@ -201,6 +201,29 @@ function entriesEqual(left, right) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
+function changedSkillEntries({ baseLock, currentLock }) {
+  const baseSkills = baseLock.skills ?? {}
+  const currentSkills = currentLock.skills ?? {}
+  const skillNames = [
+    ...new Set([...Object.keys(baseSkills), ...Object.keys(currentSkills)]),
+  ].sort()
+
+  return skillNames
+    .map((name) => ({ name, before: baseSkills[name], after: currentSkills[name] }))
+    .filter(({ before, after }) => !entriesEqual(before, after))
+}
+
+function changedSkillCapError(changedSkillCount) {
+  return `skills-lock.json changes ${changedSkillCount} entries; split the change to the hard cap of ${MAX_CHANGED_SKILL_ENTRIES}`
+}
+
+function assertChangedSkillEntryCap({ baseLock, currentLock }) {
+  const changedSkillCount = changedSkillEntries({ baseLock, currentLock }).length
+  if (changedSkillCount > MAX_CHANGED_SKILL_ENTRIES) {
+    throw new Error(changedSkillCapError(changedSkillCount))
+  }
+}
+
 function installableAuditEntry(entry) {
   if (entry?.sourceType === "well-known" && entry.source === "evlog.dev") {
     return { ...entry, source: "https://www.evlog.dev" }
@@ -210,11 +233,10 @@ function installableAuditEntry(entry) {
 }
 
 export function createAuditRestoreLock({ baseLock, currentLock }) {
-  const baseSkills = baseLock.skills ?? {}
   const changedSkills = Object.fromEntries(
-    Object.entries(currentLock.skills ?? {})
-      .filter(([name, entry]) => !entriesEqual(baseSkills[name], entry))
-      .map(([name, entry]) => [name, installableAuditEntry(entry)])
+    changedSkillEntries({ baseLock, currentLock })
+      .filter(({ after }) => after !== undefined)
+      .map(({ name, after }) => [name, installableAuditEntry(after)])
   )
 
   return { version: currentLock.version ?? 1, skills: changedSkills }
@@ -346,6 +368,7 @@ export function restoreAuditPayloads({
   runInstall = spawnSync,
   runGit = spawnSync,
 }) {
+  assertChangedSkillEntryCap({ baseLock, currentLock })
   const restoreLock = createAuditRestoreLock({ baseLock, currentLock })
   if (Object.keys(restoreLock.skills).length === 0) {
     return { payloadsRoot: undefined, cleanup() {} }
@@ -398,19 +421,11 @@ export function auditLockChanges({
   payloads = false,
   payloadsRoot = resolve(".agents/skills"),
 }) {
-  const baseSkills = baseLock.skills ?? {}
-  const currentSkills = currentLock.skills ?? {}
-  const skillNames = [
-    ...new Set([...Object.keys(baseSkills), ...Object.keys(currentSkills)]),
-  ].sort()
+  const changedEntries = changedSkillEntries({ baseLock, currentLock })
   const changedSkills = []
   const errors = []
 
-  for (const name of skillNames) {
-    const before = baseSkills[name]
-    const after = currentSkills[name]
-    if (entriesEqual(before, after)) continue
-
+  for (const { name, before, after } of changedEntries) {
     const change = before === undefined ? "added" : after === undefined ? "removed" : "modified"
     const evidence = { name, change, before: before ?? null, after: after ?? null }
 
@@ -447,10 +462,8 @@ export function auditLockChanges({
     changedSkills.push(evidence)
   }
 
-  if (changedSkills.length > MAX_CHANGED_SKILL_ENTRIES) {
-    errors.push(
-      `skills-lock.json changes ${changedSkills.length} entries; split the change to the hard cap of ${MAX_CHANGED_SKILL_ENTRIES}`
-    )
+  if (changedEntries.length > MAX_CHANGED_SKILL_ENTRIES) {
+    errors.push(changedSkillCapError(changedEntries.length))
   }
 
   return {

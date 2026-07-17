@@ -125,11 +125,13 @@ These invariants should hold across the repository:
 - Normal skill restoration must not rewrite the reviewed lock. New or changed
   GitHub skill entries record an install ref and its immutable resolved commit,
   remain within the repository's changed-entry cap, and expose hash and size
-  evidence for bounded review. Every installed GitHub payload, including legacy
-  unpinned entries, and every other external payload carrying a reviewed hash
-  must match that hash before restoration succeeds. Normal restoration removes
-  top-level installed skill payloads absent from the reviewed lock, and final
-  verification rejects any unexpected payload that remains.
+  evidence for bounded review. The changed-entry cap must reject an oversized
+  lock diff before any network-backed audit payload restore begins. Every
+  installed GitHub payload, including legacy unpinned entries, and every other
+  external payload carrying a reviewed hash must match that hash before
+  restoration succeeds. Normal restoration removes top-level installed skill
+  payloads absent from the reviewed lock, and final verification rejects any
+  unexpected payload that remains.
 - Added and modified external skill entries must carry the reviewed
   `computedHash` plus a versioned, length-prefixed payload hash. Hash records
   must delimit paths and contents so

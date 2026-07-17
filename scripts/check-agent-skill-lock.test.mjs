@@ -152,6 +152,30 @@ test("restores only changed payloads at immutable GitHub commits for audit", () 
   }
 })
 
+test("rejects over-cap changes before restoring audit payloads", () => {
+  const skills = Object.fromEntries(
+    Array.from({ length: MAX_CHANGED_SKILL_ENTRIES + 1 }, (_, index) => [
+      `skill-${index}`,
+      skillEntry({ computedHash: createHash("sha256").update(String(index)).digest("hex") }),
+    ])
+  )
+  let restoreCommandCount = 0
+
+  assert.throws(
+    () =>
+      restoreAuditPayloads({
+        baseLock: { version: 1, skills: {} },
+        currentLock: { version: 1, skills },
+        runGit: () => {
+          restoreCommandCount += 1
+          return { status: 0 }
+        },
+      }),
+    /hard cap/u
+  )
+  assert.equal(restoreCommandCount, 0)
+})
+
 test("rejects an install ref that no longer resolves to the reviewed commit", () => {
   const changed = skillEntry({ ref: "moving-tag", resolvedCommit: "b".repeat(40) })
   const baseLock = { version: 1, skills: {} }
