@@ -46,6 +46,19 @@ pnpm build
 
 `skills-lock.json` is the tracked agent skill manifest. The installed skill
 files under `.agents/skills/` are local generated state and are ignored by git.
+`pnpm skills:install` treats the manifest as frozen: the upstream CLI may
+rewrite hashes while restoring remote payloads, but the wrapper restores the
+reviewed manifest and verifies every newly pinned payload against its immutable
+Git ref and folder hash. It never turns a normal restore into a skill update.
+
+When intentionally changing skills, keep one pull request to at most six added,
+removed, or modified lock entries. Added and modified GitHub skills require an
+installable branch or tag in `ref` plus its full commit SHA in
+`resolvedCommit`. Run `pnpm skills:audit:payloads` after restoration to
+emit file hashes, immutable source links, byte and estimated-token counts, and
+1,000-token review-chunk counts without copying model-visible prompts into logs.
+The source-owned `pnpm ci:pr` gate enforces the lock-entry cap and immutable
+refs and resolved commits with `pnpm skills:audit`.
 
 `pnpm bootstrap` is the one-command install-and-build path:
 

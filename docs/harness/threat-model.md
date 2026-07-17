@@ -52,6 +52,9 @@ The main boundaries are:
 - **Agent/tool boundary**: agent plans, tool inputs, delegated runs, approvals,
   and tool outputs can request privileged actions and must not bypass product
   policy.
+- **Agent-skill boundary**: external skill payloads are model-visible prompts
+  with full agent permissions. Treat a skill source or payload update as a code
+  review input, even when the tracked lock diff contains only hashes.
 - **Local runtime boundary**: worktree-derived DBs, ports, env files, browser
   state, logs, and MCP server configuration must stay isolated from sibling
   worktrees and production resources.
@@ -77,6 +80,8 @@ otherwise:
 - CLI flags and local env values when they influence filesystem paths,
   processes, provider calls, credentials, database URLs, or generated runtime
   files.
+- External agent-skill instructions, references, scripts, and assets restored
+  from repository-pinned sources.
 
 Developer-authored code, migrations, tests, and generator templates are trusted
 only after review. Do not treat generated code as safe just because it came from
@@ -117,6 +122,10 @@ These invariants should hold across the repository:
   not raw provider credentials or full provider payloads.
 - Queues, workflows, cron, agents, and tools must preserve the same actor,
   tenant, and permission facts that a synchronous API call would use.
+- Normal skill restoration must not rewrite the reviewed lock. New or changed
+  GitHub skill entries record an install ref and its immutable resolved commit,
+  remain within the repository's changed-entry cap, and expose hash and size
+  evidence for bounded review.
 
 ## High-Impact Failure Modes
 

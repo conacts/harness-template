@@ -5,7 +5,7 @@
   "scripts": {
     "actions:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-actions.ts",
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
-    "ci:pr": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm file-lines:check && pnpm actions:check && pnpm openapi:check && pnpm codex:worktree-setup:test && pnpm test:unit",
+    "ci:pr": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm file-lines:check && pnpm actions:check && pnpm openapi:check && pnpm skills:audit && pnpm skills:audit:test && pnpm codex:worktree-setup:test && pnpm test:unit",
     "architecture:check": "node scripts/check-architecture-contract.mjs && pnpm --silent invariants:check",
     "build": "turbo build",
     "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
@@ -68,6 +68,9 @@
     "registry:sync": "pnpm --dir packages/harness exec tsx ../../scripts/sync-registry-manifests.ts",
     "registry:sync:check": "pnpm --silent registry:sync -- --check",
     "registry:validate": "pnpm registry:sync:check && pnpm exec shadcn registry validate --cwd .",
+    "skills:audit": "node scripts/check-agent-skill-lock.mjs",
+    "skills:audit:payloads": "node scripts/check-agent-skill-lock.mjs --payloads",
+    "skills:audit:test": "node --test scripts/check-agent-skill-lock.test.mjs",
     "skills:install": "node scripts/install-agent-skills.mjs",
     "start": "pnpm build && turbo start --filter=app --filter=web --filter=api",
     "test": "turbo test --concurrency=4",
