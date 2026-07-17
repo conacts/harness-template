@@ -19,9 +19,24 @@ import { fileURLToPath } from "node:url"
 export const MAX_CHANGED_SKILL_ENTRIES = 6
 export const REVIEW_CHUNK_TOKEN_BUDGET = 1_000
 export const PAYLOAD_HASH_ALGORITHM = "sha256-length-prefixed-v1"
+const SAFE_SKILL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
 
 function readJson(filePath) {
   return JSON.parse(readFileSync(filePath, "utf8"))
+}
+
+function invalidSkillNameError(name) {
+  return `${name}: skill names must be single safe directory names`
+}
+
+function isSafeSkillName(name) {
+  return SAFE_SKILL_NAME_PATTERN.test(name)
+}
+
+export function assertSafeSkillLockNames(lock) {
+  for (const name of Object.keys(lock.skills ?? {})) {
+    if (!isSafeSkillName(name)) throw new Error(invalidSkillNameError(name))
+  }
 }
 
 function collectPayloadFiles(payloadRoot, currentDirectory = payloadRoot, files = []) {
@@ -134,6 +149,7 @@ export function inspectSkillPayload({ entry, payloadRoot }) {
 }
 
 export function verifyInstalledSkillPayloads({ lock, payloadsRoot = resolve(".agents/skills") }) {
+  assertSafeSkillLockNames(lock)
   const failures = []
   let verifiedSkills = 0
   let verifiedGitHubSkills = 0
@@ -182,6 +198,7 @@ export function pruneUnexpectedInstalledSkillPayloads({
   lock,
   payloadsRoot = resolve(".agents/skills"),
 }) {
+  assertSafeSkillLockNames(lock)
   if (!existsSync(payloadsRoot)) return []
 
   const reviewedSkillNames = new Set(Object.keys(lock.skills ?? {}))
@@ -368,6 +385,7 @@ export function restoreAuditPayloads({
   runInstall = spawnSync,
   runGit = spawnSync,
 }) {
+  assertSafeSkillLockNames(currentLock)
   assertChangedSkillEntryCap({ baseLock, currentLock })
   const restoreLock = createAuditRestoreLock({ baseLock, currentLock })
   if (Object.keys(restoreLock.skills).length === 0) {
@@ -428,6 +446,10 @@ export function auditLockChanges({
   for (const { name, before, after } of changedEntries) {
     const change = before === undefined ? "added" : after === undefined ? "removed" : "modified"
     const evidence = { name, change, before: before ?? null, after: after ?? null }
+
+    if (!isSafeSkillName(name)) {
+      errors.push(invalidSkillNameError(name))
+    }
 
     if (after?.sourceType === "github" && !isImmutableGitHubEntry(after)) {
       errors.push(

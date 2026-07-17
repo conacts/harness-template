@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
+  assertSafeSkillLockNames,
   pruneUnexpectedInstalledSkillPayloads,
   verifyInstalledSkillPayloads,
 } from "./check-agent-skill-lock.mjs"
@@ -28,6 +29,7 @@ function writeLock(lock) {
 }
 
 const expectedLock = normalizeWellKnownSkillSources(JSON.parse(readFileSync(lockPath, "utf8")))
+assertSafeSkillLockNames(expectedLock)
 writeLock(expectedLock)
 
 const install = spawnSync("npx", ["--yes", "skills@1.5.7", "experimental_install"], {

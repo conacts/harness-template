@@ -139,6 +139,9 @@ These invariants should hold across the repository:
   Reviewed skill payloads must reject symbolic links, VCS metadata directories,
   and dependency directories so model-visible content cannot escape or change
   outside the hashed payload tree.
+- Skill lock entry names must be single safe directory names. Validate every
+  name before network-backed restore or filesystem mutation so path segments
+  cannot escape the isolated payload root.
 
 ## High-Impact Failure Modes
 

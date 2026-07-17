@@ -8,6 +8,7 @@ import test from "node:test"
 import {
   MAX_CHANGED_SKILL_ENTRIES,
   PAYLOAD_HASH_ALGORITHM,
+  assertSafeSkillLockNames,
   auditLockChanges,
   createAuditRestoreLock,
   inspectSkillPayload,
@@ -174,6 +175,34 @@ test("rejects over-cap changes before restoring audit payloads", () => {
     /hard cap/u
   )
   assert.equal(restoreCommandCount, 0)
+})
+
+test("rejects unsafe skill names before restoring audit payloads", () => {
+  const unsafeName = "../../checkout"
+  const currentLock = { version: 1, skills: { [unsafeName]: skillEntry() } }
+  let restoreCommandCount = 0
+
+  assert.throws(() => assertSafeSkillLockNames(currentLock), /single safe directory names/u)
+  assert.throws(
+    () =>
+      restoreAuditPayloads({
+        baseLock: { version: 1, skills: {} },
+        currentLock,
+        runGit: () => {
+          restoreCommandCount += 1
+          return { status: 0 }
+        },
+      }),
+    /single safe directory names/u
+  )
+  assert.equal(restoreCommandCount, 0)
+
+  const report = auditLockChanges({
+    baseLock: { version: 1, skills: {} },
+    currentLock,
+  })
+  assert.equal(report.ok, false)
+  assert.match(report.errors[0], /single safe directory names/u)
 })
 
 test("rejects an install ref that no longer resolves to the reviewed commit", () => {
