@@ -58,7 +58,10 @@ that state-only cleanup in the ledger.
 
 Leave a one-hour `<!-- codex-pr-lease -->` comment with agent id, host, PR,
 issue, branch, selected signal key, and expiry. Skip another unexpired responder
-lease.
+lease unless a later parseable responder handoff makes that lease terminal for
+the same selected signal and response head. A terminal lease releases only its
+signal; a new run may immediately lease a different remaining signal. Never
+overlap two runs on the same signal or branch mutation.
 
 ## Fix Rules
 

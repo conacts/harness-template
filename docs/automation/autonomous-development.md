@@ -75,9 +75,13 @@ Responders and reviewers use independent one-hour PR comment leases:
 <!-- codex-review-lease ... -->
 ```
 
-A role must skip work protected by another unexpired lease of the same kind.
-Leases are append-only handoff records. They do not override Linear relations,
-PR state, or exact-SHA evidence.
+A role must skip work protected by another active lease of the same kind. A
+lease becomes terminal before its wall-clock expiry when a later parseable
+handoff records a terminal result for that lease's selected signal and exact
+head. This lets the same role claim a different remaining signal immediately
+without allowing two runs to overlap the same work. Leases are append-only
+handoff records. They do not override Linear relations, PR state, or exact-SHA
+evidence.
 
 ## Common Preflight
 
