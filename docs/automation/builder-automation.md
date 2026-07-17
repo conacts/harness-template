@@ -1,239 +1,177 @@
 # Builder Automation
 
-This document is the operating prompt contract for the Codex builder
-automation. It should be read together with
-`docs/automation/autonomous-development.md` and `docs/harness/linear.md`.
+The builder turns one unblocked Linear `Todo` issue into one signed,
+ready-for-review pull request. Read this with
+[`autonomous-development.md`](./autonomous-development.md),
+[`../harness/linear.md`](../harness/linear.md), and
+[`../harness/signoff.md`](../harness/signoff.md).
 
-The builder's job is to pick exactly one ready Linear issue from team `HAR`,
-acquire the branch lock, implement the issue, verify it, push and sign the exact
-branch commit, and open a pull request.
+## Authority
 
-## Source Of Truth
+Linear is the queue and claim database. The remote branch is the hard lock.
+GitHub is the PR, exact-SHA status, and ledger surface.
 
-Linear is the backlog and claim database. GitHub remains the pull request,
-signed commit-status, and automation ledger surface. Do not rely on local
-memory to decide that work is available or claimed.
+The builder owns only these forward transitions:
 
-Use Linear team `HAR` and select from issues in state `Todo`.
+```text
+Todo -> In Progress -> In Review
+```
 
-Select the highest-risk ready issue first:
+It never reviews or merges its own PR and never moves an issue to `Done`.
 
-1. assigned issues for the running agent or host, if assignment is available;
-2. `Urgent` or `High` priority `Todo` issues;
-3. older `Medium` priority `Todo` issues;
-4. `Low` priority cleanup only when no higher-risk ready work exists.
+## Preflight
 
-Do not select:
+Follow the common preflight and systemic circuit-breaker protocol before
+selecting work. Confirm Node, Linear reads, GitHub authentication, repository
+identity, remote fetch, branch writes, and the reviewed gh-signoff extension.
 
-- issues outside team `HAR`;
-- issues in `Backlog`, `In Progress`, `In Review`, `Done`, `Canceled`, or
-  `Duplicate`;
-- issues with unresolved Linear blockers;
-- issues whose description or latest comments say the next step is a human
-  product, credential, or platform decision;
-- speculative issues that describe a future decision threshold rather than
-  implementation scope;
-- `apps/app` work unless the issue explicitly says it is automation-ready;
-- issues already covered by an open pull request or an existing deterministic
-  branch;
-- issues that cannot be completed with repo-local commands.
+If a matching systemic blocker is open, make no work-state changes and stop.
+If preflight discovers a new systemic failure, open or update the deduplicated
+blocker before stopping. Do not claim an issue first.
 
-If a non-automatable issue is accidentally in `Todo`, comment with the skip
-reason, move it back to `Backlog`, and record the skip in GitHub issue #9.
+## Selection
 
-## Locking
+Select at most one issue from Linear team `HAR` in `Todo`:
 
-Create the deterministic remote branch before marking the Linear issue claimed.
+1. assigned issues, when assignment meaningfully identifies a host or owner;
+2. `Urgent` and `High` issues;
+3. older `Medium` issues; and
+4. `Low` cleanup when no higher-risk ready work exists.
 
-Branch format:
+Skip issues that:
+
+- have any blocker not in `Done`;
+- already have an open PR, or already have a deterministic branch without a
+  current exact-head `status: adoptable` orphan-branch marker;
+- require a new product, credential, policy, or platform decision;
+- are speculative or fail the Ready Contract;
+- cannot be completed and verified through the repository's supported local
+  boundaries; or
+- are systemic blocker records.
+
+Application work follows the same Ready Contract as every other area. Do not
+exclude `apps/app` and do not require a magic automation-ready phrase.
+
+If a non-ready issue is accidentally in `Todo`, explain the missing readiness
+fact, move it to `Backlog`, and record the correction. Do not silently skip it
+forever.
+
+## Lock And Claim
+
+Create the deterministic branch from current `origin/main` and push it before
+changing Linear:
 
 ```text
 codex/har-N-short-slug
 ```
 
-Examples:
+If the remote branch already exists, skip the issue unless an open PR proves it
+should be reconciled to `In Review` or the janitor has left a current
+`<!-- codex-orphan-branch -->` marker with `status: adoptable` for that exact
+branch head. Never treat a branch collision by itself as a successful claim.
 
-```text
-codex/har-28-api-operation-helpers
-codex/har-33-verified-access-handoff
-codex/har-38-chat-resource-ownership
-```
+To adopt a marked orphan branch:
 
-If the branch already exists, skip the issue. Do not comment as if it was
-claimed. Record the branch collision in GitHub issue #9.
+1. re-read the issue and require `Todo`, the Ready Contract, no open PR, no
+   active builder lease, and an unchanged marker/head pair;
+2. fetch the marked head, create a unique empty recovery-claim commit on it,
+   and push normally without force; concurrent adopters create sibling commits,
+   so only one fast-forward push can win;
+3. require the remote branch head to equal the recovery-claim commit and ensure
+   that no PR or newer lease appeared; and
+4. continue the claim sequence below. A rejected push or changed observation is
+   a lost claim, not a recoverable local branch to publish.
 
-If an open pull request already references the Linear issue or uses the
-deterministic branch, move the Linear issue to `In Review`, comment with the PR
-link, and record the recovery in GitHub issue #9.
+The recovery-claim commit changes no files. Bring the claimed branch up to the
+current `origin/main` before implementation when needed. If adoption itself
+crashes, the janitor can observe the new code-empty head and repeat the same
+protocol without deleting or rewriting the branch.
 
-## Claim
+After the remote branch exists:
 
-After the branch is created successfully:
+1. confirm the remote head still equals the builder's local head, the issue is
+   still `Todo`, and no newer conflicting lease or adoptable marker appeared;
+2. record a two-hour `<!-- codex-lease -->` comment with issue, branch, exact
+   head, host, agent id, and expiry;
+3. re-read that branch, issue, and lease, then move the issue to `In Progress`;
+   and
+4. add a short outcome-oriented plan and expected verification.
 
-1. move the Linear issue from `Todo` to `In Progress`;
-2. leave a lease comment on the Linear issue.
-
-Use a two-hour lease by default.
-
-Lease comment:
-
-```md
-<!-- codex-lease
-agent_id: codex-YYYY-MM-DDTHH-MMZ
-host: <host>
-status: claimed
-issue: HAR-N
-branch: codex/har-N-short-slug
-lease_expires_at: YYYY-MM-DDTHH:MM:SSZ
--->
-
-Picked up by Codex.
-
-Plan:
-- ...
-
-Expected verification:
-- `...`
-```
-
-The visible plan should be short and concrete. It should tell future agents what
-the current agent intends to do.
+The agent may choose implementation details inside the issue boundary. Extend
+the lease with a new comment before expiry when meaningful progress is still
+active; do not leave a stale claim merely because the task is large.
 
 ## Implementation
 
-Work in the selected issue branch only.
+- Work only on the selected branch.
+- Read relevant root, package, and harness contracts before editing.
+- Reconfirm the gap against current source.
+- Implement the smallest complete vertical outcome.
+- Add focused tests for changed behavior and the issue's named boundaries.
+- Use worktree-safe DB, runtime, browser, and provider setup when required.
+- Update durable docs in the same change.
+- Create linked Linear follow-ups for unrelated findings.
+- Use normal commits and never force-push by default.
 
-Rules:
+If a ticket-specific blocker appears, follow the shared blocker protocol: add
+the real relation when one exists, move the issue to `Backlog`, record the
+exact requested action with `@Connor Sheehan`, update the ledger, and stop.
+Recoverable run failures preserve the stage and leave a useful handoff.
 
-- read root `AGENTS.md`, `docs/harness/linear.md`, and relevant package
-  `AGENTS.md` files before editing;
-- keep the diff scoped to the selected Linear issue;
-- use existing package patterns;
-- add or update focused tests;
-- do not redesign adjacent systems;
-- if an adjacent finding appears, open or update a Linear follow-up issue
-  rather than broadening the pull request;
-- do not close the Linear issue or any migrated GitHub issue directly;
-- stage only intended files;
-- commit tersely;
-- push the branch;
-- run `pnpm signoff:ci` against the exact pushed commit before opening the PR.
+## Verification And Signoff
 
-If the issue becomes unsafe or unclear after claiming, comment on the Linear
-issue, move it to `Backlog` unless the team has a more specific blocked status,
-update GitHub issue #9, and stop.
+Run the checks named by the issue plus the smallest sufficient focused checks.
+Use `pnpm verify` or `pnpm verify:full` only when the risk warrants the broader
+gate.
 
-## Verification
+The handoff sequence is mandatory:
 
-Run the verification commands named in the Linear issue when practical. If a
-command is blocked by environment requirements, run the nearest targeted
-non-blocked checks and report the blocker in the pull request body.
+1. commit the intended change;
+2. push the branch;
+3. run `pnpm signoff:ci`;
+4. read back `signoff/ci` success for the exact pushed head;
+5. open a ready PR against `main`; and
+6. confirm the PR head still equals the signed SHA.
 
-For most implementation issues, also run the relevant subset of:
+An environment blocker is not permission to move the issue to `In Review`
+without exact-head signoff. Record the blocker instead.
 
-```text
-pnpm docs:check
-pnpm actions:check
-pnpm openapi:check
-pnpm architecture:check
-```
+Optional Vercel previews and the manual cloud-parity workflow are not default
+handoff gates. Investigate them only when the issue requires them or evidence
+ties the failure to the change.
 
-Only run broad verification when the change scope justifies the cost.
-`pnpm signoff:ci` is still required after push because it runs the canonical
-fast gate and publishes `signoff/ci` for that SHA. Never use a force-signoff
-path.
+## Pull Request And Handoff
 
-## Pull Request
+Use title `HAR-N <imperative summary>`. The body includes:
 
-Open a ready-for-review pull request against `main`.
+- the Linear issue and any migrated GitHub closeout token;
+- a bounded summary;
+- exact signed head SHA;
+- commands and results;
+- required checks intentionally not run and why;
+- remaining risks or follow-up issues; and
+- an Agent Retrospective covering friction, ambiguity, confidence, and process
+  improvements.
 
-Title format:
+After the PR exists and the head is signed:
 
-```text
-HAR-N <imperative summary>
-```
+1. move the Linear issue to `In Review`;
+2. comment with the PR URL, branch, signed SHA, verification, and next owner
+   `reviewer/merger`; and
+3. record the state-changing run on GitHub issue #9.
 
-The body must include:
+The builder is finished at this point. It does not wait for review, edit review
+state, or merge.
 
-```md
-## Linked Work
+## No-work Runs
 
-- Linear: HAR-N
-- GitHub closeout: Closes conacts/harness-template#M
-
-## Summary
-
-- ...
-
-## Verification
-
-- [x] `pnpm signoff:ci` on `<sha>`
-- [x] `...`
-- [ ] `...` - not run because ...
-
-## Agent Handoff
-
-- Linear issue: HAR-N
-- Branch: codex/har-N-short-slug
-- Host: <host>
-- Status: ready for review
-
-## Follow-up issues
-
-- None.
-```
-
-Use the GitHub closeout line only when the Linear issue was migrated from a
-GitHub issue or explicitly references one as the implementation source. Use the
-full `conacts/harness-template#M` form so GitHub auto-closes the historical
-issue when the PR is merged into `main`.
-
-After opening the pull request:
-
-1. move the Linear issue from `In Progress` to `In Review`;
-2. comment on the Linear issue with the pull request link and a short handoff;
-3. comment on GitHub issue #9 with the run summary.
-
-## Ledger Comment
-
-Every run must update GitHub issue #9, even if no issue was claimed.
-
-Use this format:
-
-```md
-## Builder Run
-
-- Host:
-- Run id:
-- Selected Linear issue:
-- Branch:
-- Result:
-- Skip reasons:
-- Commands run:
-- Pull request:
-- Next action:
-```
-
-## Failure Handling
-
-If the automation fails before claiming a Linear issue, only update GitHub issue
-#9.
-
-If it fails after claiming an issue:
-
-1. leave a comment on the Linear issue with what happened;
-2. keep or change the Linear state based on recoverability:
-   - keep `In Progress` if another agent can continue before lease expiry;
-   - move to `Backlog` when a real blocker, human decision, or unsafe broad
-     change prevents automation from continuing;
-   - move back to `Todo` only when no branch, PR, or partial work needs
-     recovery;
-3. update GitHub issue #9.
-
-Do not delete remote branches automatically.
+When no safe `Todo` issue exists, create no branch or repository change. Record
+candidate skip reasons locally and collapse unchanged ledger no-work reports to
+at most one per day.
 
 ## Completion Test
 
-The builder loop is healthy when two agents can run at the same time and only
-one can claim a given Linear issue because only one can create the deterministic
-remote branch.
+The builder is healthy when concurrent hosts cannot claim the same issue, every
+`In Review` issue has a linked PR and successful exact-head `signoff/ci`, and
+the handoff contains enough evidence for an independent reviewer with no access
+to the builder's local state.

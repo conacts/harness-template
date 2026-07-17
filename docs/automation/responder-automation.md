@@ -1,185 +1,131 @@
 # PR Responder Automation
 
-This document is the operating prompt contract for the Codex PR responder
-automation. It should be read together with
-`docs/automation/autonomous-development.md` and `docs/harness/linear.md`.
+The responder repairs one actionable signal on an existing Codex PR and
+returns a newly signed exact head to independent review. Read this with
+[`autonomous-development.md`](./autonomous-development.md),
+[`reviewer-automation.md`](./reviewer-automation.md), and
+[`../harness/signoff.md`](../harness/signoff.md).
 
-The responder's job is to continue work after a builder agent terminates. It
-does not pick new backlog work. It inspects open Codex pull requests, responds
-to review comments, failing checks, requested changes, or explicit PR/Linear
-comments, and pushes focused follow-up commits.
+## Boundary
 
-## Source Of Truth
+The responder changes code but owns no forward Linear transition:
 
-GitHub is the pull request and signed commit-status surface. Linear is the
-backlog, issue status, and implementation context surface.
-
-Responder candidates are open pull requests that satisfy at least one of:
-
-- the PR has the `codex` label;
-- the PR has the `codex-automation` label;
-- the head branch starts with `codex/har-`;
-- the PR title or body references a `HAR-N` issue;
-- the PR has `status:needs-review-response`.
-
-Legacy PRs whose branches start with `codex/issue-` should be skipped by
-default unless a human explicitly asks the responder to finish them. They predate
-the Linear-backed protocol and may require manual triage.
-
-Before editing, resolve the linked Linear issue from the PR title, body, branch,
-or comments. If no Linear issue can be resolved, skip the PR and record the skip
-in GitHub issue #9.
-
-Prefer PRs with one of these signals:
-
-- requested changes;
-- unresolved review threads;
-- failed required checks;
-- a top-level PR comment asking for changes;
-- a Linear issue comment asking for changes;
-- `status:needs-review-response`.
-
-Skip PRs whose checks are still pending unless there is an independent review
-comment or requested-change signal.
-
-Skip PRs that are too broad to fix safely in one focused follow-up. Comment on
-the PR and Linear issue, then update GitHub issue #9.
-
-## Claiming A PR
-
-Before editing, leave a PR lease comment on GitHub.
-
-Use a one-hour lease by default.
-
-Example:
-
-```md
-<!-- codex-pr-lease
-agent_id: codex-YYYY-MM-DDTHH-MMZ
-host: cs-box
-status: claimed
-pr: #54
-linear_issue: HAR-38
-branch: codex/har-38-chat-resource-ownership
-lease_expires_at: YYYY-MM-DDTHH:MM:SSZ
--->
-
-Picked up by Codex responder.
-
-Action signals:
-- unresolved review thread about workspace-scoped chat access;
-- `signoff/ci` is green for the current head.
-
-Plan:
-- Reproduce the reviewed code path.
-- Patch the narrow access-context bug.
-- Run targeted chat/API checks.
+```text
+In Review --fix and re-sign--> In Review
 ```
 
-If another unexpired responder lease exists, skip the PR and update GitHub issue
-#9 with the skip reason.
+It never selects `Todo`, creates a new issue branch, approves its own fix,
+merges, or moves the issue to `Done`.
+
+## Preflight
+
+Follow the common preflight and systemic circuit-breaker protocol. Confirm
+GitHub and Linear reads, branch write access, repository identity, Node, and
+gh-signoff. A matching breaker makes the run a no-op.
+
+## Selection And Lease
+
+Select at most one open PR linked to a Linear issue in `In Review` with a clear
+actionable signal:
+
+- the latest applicable `<!-- codex-review-decision -->` requests changes for
+  the current or an ancestor head and the selected finding has not received a
+  later successful responder handoff;
+- `status:needs-review-response` is present and at least one underlying signal
+  remains actionable;
+- a requested-changes review or unresolved review thread exists;
+- a required source-owned check fails; or
+- a PR or Linear comment explicitly requests a bounded fix.
+
+Skip PRs with `status:needs-human`, a closed or merged PR, an open ticket
+blocker, only pending checks, or only an unrelated optional preview/cloud-parity
+failure. Resolve exactly one linked `HAR-N` issue before editing.
+
+Treat labels as routing hints, not timeless evidence. Before leasing, order PR
+events by GitHub creation time and compare commit-scoped events with the current
+head's ancestry. Give each selected signal a stable key, such as
+`review:<decision-comment-id>:<finding-number>`, `thread:<thread-id>`,
+`check:<head-sha>:<context>`, or `comment:<comment-id>`. A signal is no longer
+actionable when a later terminal event covers the same key: a successful
+responder handoff, a resolved thread, a passing replacement check on the current
+head, or a newer review decision that supersedes it. A handoff for one numbered
+finding does not clear sibling findings from the same review decision.
+
+Do not lease or edit for a stale label or an ancestor decision whose findings
+are all terminal. Remove a stale `status:needs-review-response` label only when
+the current exact head is signed and no other actionable signal remains; record
+that state-only cleanup in the ledger.
+
+Leave a one-hour `<!-- codex-pr-lease -->` comment with agent id, host, PR,
+issue, branch, selected signal key, and expiry. Skip another unexpired responder
+lease unless a later parseable responder handoff makes that lease terminal for
+the same selected signal and response head. A terminal lease releases only its
+signal; a new run may immediately lease a different remaining signal. Never
+overlap two runs on the same signal or branch mutation.
 
 ## Fix Rules
 
-Work on the existing PR branch. Do not create a new issue branch for responder
-work.
+- Work on the existing PR branch with normal commits.
+- Read the issue, latest reviewer decision, PR threads, checks, diff, and
+  relevant contracts.
+- Reproduce the selected signal when practical.
+- Fix the smallest complete cause, not only the reviewed line.
+- Add or update focused tests when behavior changes.
+- Resolve review threads only after the fix and evidence are present.
+- Do not broaden the PR into adjacent cleanup.
+- Create a linked Linear follow-up for unrelated findings.
+- Never force-push by default.
 
-Rules:
+The responder retains autonomy over the sound implementation and focused test
+set inside the review finding. It must not reinterpret acceptance criteria to
+avoid an actionable reviewer finding.
 
-- read the PR body, latest comments, review threads, checks, and linked Linear
-  issue;
-- read relevant `AGENTS.md` files and docs before editing;
-- fix only the actionable signal selected for the run;
-- add or update focused tests when behavior changes;
-- do not address unrelated broad cleanup;
-- do not force-push unless the existing branch policy explicitly allows it;
-- push normal commits to the existing PR branch;
-- do not close the Linear issue or any migrated GitHub issue directly.
+If a ticket blocker appears, follow the shared blocker protocol and stop. If a
+recoverable run failure occurs, leave a handoff and preserve `In Review`. A
+shared authentication, signoff, or branch-write failure uses the systemic
+circuit breaker.
 
-If the responder cannot safely proceed, comment on the PR and Linear issue with
-the blocker, add `status:needs-review-response` to the PR only when more PR
-work is actually needed, update GitHub issue #9, and stop.
+## Verification And Return To Review
 
-## Verification
+Run the issue's relevant checks and any verification needed for the selected
+signal. Then:
 
-Run the verification commands named in the PR body or Linear issue when
-practical. Always prefer targeted checks that cover the changed files.
+1. commit and push the response;
+2. run `pnpm signoff:ci`;
+3. confirm `signoff/ci` success for the new exact head;
+4. leave a responder handoff with signal key, source decision or event, files
+   or behavior changed, commit, signed head, commands, and remaining risk;
+5. remove `status:needs-review-response` only when the PR is genuinely ready
+   for independent review; and
+6. keep the Linear issue `In Review` with next owner `reviewer/merger`.
 
-Common examples:
+Do not clear `status:needs-human` without evidence that the requested external
+action or decision is resolved. Do not treat a prior head's signoff as evidence
+for the response commit.
 
-```text
-pnpm --filter @repo/<package> test:unit
-pnpm --filter @repo/api test:unit -- <module>
-pnpm actions:check
-pnpm openapi:check
-pnpm docs:check
-```
-
-After pushing the response commit, run `pnpm signoff:ci`. A prior commit's
-status does not apply to the new SHA. If the optional manual cloud parity run
-failed, inspect its logs before changing code when the logs are available.
-
-## Handoff Comment
-
-After pushing updates, leave a PR comment.
-
-Example:
+Make successful handoffs parseable so future runs can suppress only the signal
+that was actually addressed:
 
 ```md
-## Responder Handoff
-
-- Linear issue: HAR-38
-- Signal addressed: unresolved review thread about workspace-scoped access.
-- Commits pushed: `<sha>`
-- Signoff: `signoff/ci` success on `<sha>`
-- Verification:
-  - `pnpm --filter @repo/chat test:unit`
-  - `pnpm --filter @repo/api test:unit -- chats`
-- Remaining work: waiting for review.
+<!-- codex-responder-handoff
+linear_issue: HAR-N
+signal_key: review:<decision-comment-id>:<finding-number>
+source_head_sha: <reviewed-or-failing-head>
+response_head_sha: <new-signed-head>
+result: ready_for_review
+handed_off_at: <timestamp>
+-->
 ```
 
-Also leave a concise Linear issue comment when the issue status, blocker, or
-remaining implementation scope changed. Avoid duplicating routine PR details in
-Linear when the PR handoff comment already captures them.
+Use `result: partial` or omit the marker when signoff fails or the selected
+signal remains open. State whether sibling actionable signals remain outside
+the marker; their keys remain independently selectable.
 
-If review threads were resolved through GitHub after the fix, mention that too.
-
-## Labels And Status
-
-The responder may add or remove GitHub PR labels such as
-`status:needs-review-response` when they describe the PR state. It should not
-update historical migrated GitHub issue status labels.
-
-Keep the Linear issue in `In Review` while an open PR exists. Move the Linear
-issue back to `In Progress` only when the PR is closed without merge and the
-same branch still needs implementation work. Move it to `Backlog` when a human
-decision or external dependency blocks further automation.
-
-## Ledger Comment
-
-Every responder run must update GitHub issue #9.
-
-Use this format:
-
-```md
-## Responder Run
-
-- Host:
-- Run id:
-- Selected PR:
-- Linear issue:
-- Branch:
-- Action signals:
-- Result:
-- Commands run:
-- Commits pushed:
-- Next action:
-```
-
-If no PR is selected, include the candidates checked and skip reasons.
+Record state-changing or materially useful runs on GitHub issue #9. Collapse
+unchanged no-work reports to at most one per day.
 
 ## Completion Test
 
-The responder loop is healthy when a new agent can continue an existing PR using
-only GitHub PR state, exact-SHA signoff state, the linked Linear issue, and
-GitHub issue #9.
+The responder is healthy when a new agent can take one reviewer finding,
+produce a focused fix and exact-head signoff, and return the PR for independent
+review without merging or changing the durable Linear stage.

@@ -52,6 +52,9 @@ The main boundaries are:
 - **Agent/tool boundary**: agent plans, tool inputs, delegated runs, approvals,
   and tool outputs can request privileged actions and must not bypass product
   policy.
+- **Agent-skill boundary**: external skill payloads are model-visible prompts
+  with full agent permissions. Treat a skill source or payload update as a code
+  review input, even when the tracked lock diff contains only hashes.
 - **Local runtime boundary**: worktree-derived DBs, ports, env files, browser
   state, logs, and MCP server configuration must stay isolated from sibling
   worktrees and production resources.
@@ -77,6 +80,8 @@ otherwise:
 - CLI flags and local env values when they influence filesystem paths,
   processes, provider calls, credentials, database URLs, or generated runtime
   files.
+- External agent-skill instructions, references, scripts, and assets restored
+  from repository-pinned sources.
 
 Developer-authored code, migrations, tests, and generator templates are trusted
 only after review. Do not treat generated code as safe just because it came from
@@ -117,6 +122,26 @@ These invariants should hold across the repository:
   not raw provider credentials or full provider payloads.
 - Queues, workflows, cron, agents, and tools must preserve the same actor,
   tenant, and permission facts that a synchronous API call would use.
+- Normal skill restoration must not rewrite the reviewed lock. New or changed
+  GitHub skill entries record an install ref and its immutable resolved commit,
+  remain within the repository's changed-entry cap, and expose hash and size
+  evidence for bounded review. The changed-entry cap must reject an oversized
+  lock diff before any network-backed audit payload restore begins. Every
+  installed GitHub payload, including legacy unpinned entries, and every other
+  external payload carrying a reviewed hash must match that hash before
+  restoration succeeds. Normal restoration removes top-level installed skill
+  payloads absent from the reviewed lock, and final verification rejects any
+  unexpected payload that remains.
+- Added and modified external skill entries must carry the reviewed
+  `computedHash` plus a versioned, length-prefixed payload hash. Hash records
+  must delimit paths and contents so
+  a payload cannot preserve its reviewed digest by regrouping those bytes.
+  Reviewed skill payloads must reject symbolic links, VCS metadata directories,
+  and dependency directories so model-visible content cannot escape or change
+  outside the hashed payload tree.
+- Skill lock entry names must be single safe directory names. Validate every
+  name before network-backed restore or filesystem mutation so path segments
+  cannot escape the isolated payload root.
 
 ## High-Impact Failure Modes
 

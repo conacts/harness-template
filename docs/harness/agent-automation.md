@@ -4,6 +4,13 @@ This repository can support scheduled agent work, but the boundary must stay
 small and explicit. Cron, workflow orchestration, and agent execution are
 separate responsibilities.
 
+This document governs product-owned runtime automation. Codex automations that
+implement Linear issues, review and merge PRs, recover leases, promote ready
+work, or scout the repository are a separate delivery control plane. Their
+state machine and role contracts live in
+[`../automation/autonomous-development.md`](../automation/autonomous-development.md).
+Do not model the development loop as Vercel Cron or application workflow state.
+
 ## Model
 
 Use this shape for scheduled intelligent work:
