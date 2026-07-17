@@ -62,8 +62,9 @@ regrouped without changing the reviewed digest. Run
 `pnpm skills:audit:payloads` after restoration to
 emit file hashes, immutable source links, byte and estimated-token counts, and
 1,000-token review-chunk counts without copying model-visible prompts into logs.
-The source-owned `pnpm ci:pr` gate enforces the lock-entry cap and immutable
-refs and resolved commits with `pnpm skills:audit`.
+The source-owned `pnpm ci:pr` gate runs `pnpm skills:audit:payloads` to enforce
+the lock-entry cap, immutable refs and resolved commits, and the installed
+payload hashes for every added or modified skill entry.
 
 `pnpm bootstrap` is the one-command install-and-build path:
 

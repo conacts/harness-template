@@ -64,6 +64,42 @@ test("audits a pinned payload with deterministic size and hash evidence", () => 
   }
 })
 
+test("rejects a changed installed payload during a payload-aware audit", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-audit-mismatch-"))
+
+  try {
+    const payloadRoot = join(fixtureRoot, "example")
+    mkdirSync(payloadRoot, { recursive: true })
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Reviewed payload\n")
+
+    const entry = skillEntry()
+    const reviewed = inspectSkillPayload({ entry, payloadRoot })
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Unreviewed payload\n")
+
+    const report = auditLockChanges({
+      baseLock: { version: 1, skills: {} },
+      currentLock: {
+        version: 1,
+        skills: {
+          example: {
+            ...entry,
+            computedHash: reviewed.computedHash,
+            payloadHash: reviewed.payloadHash,
+          },
+        },
+      },
+      payloads: true,
+      payloadsRoot: fixtureRoot,
+    })
+
+    assert.equal(report.ok, false)
+    assert.equal(report.changedSkills[0].payload.matchesLock, false)
+    assert.match(report.errors[0], /installed payload hash/u)
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
 test("delimits payload path and content records in the reviewed hash", () => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-framed-hash-"))
 
