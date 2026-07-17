@@ -30,7 +30,13 @@ Use the latest parseable lease of each kind. Do nothing while it is unexpired.
 
 For an expired builder lease:
 
-- open PR exists: move the issue to `In Review` and record the PR;
+- ready open PR exists: move the issue to `In Review` only when the PR is not
+  draft, targets `main`, its head matches the deterministic branch, the current
+  head has successful `signoff/ci`, and the builder handoff names that same
+  signed SHA;
+- open PR is draft, incomplete, unsigned, or missing an exact-head handoff:
+  keep `In Progress` when the branch is still safely recoverable, otherwise
+  move to `Backlog`; record the failed handoff facts and required recovery;
 - no branch or PR exists: move the issue to `Todo` when the issue remains ready;
 - branch exists without PR: inspect it cheaply; move to `Todo` only when empty
   or equivalent to `main`, otherwise move to `Backlog` with recovery evidence;
