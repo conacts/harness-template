@@ -125,8 +125,16 @@ or unresolved relation prevents safe completion.
 - add `status:needs-human` and remove `status:needs-review-response` when human
   action, rather than code response, is required;
 - move the issue to `Backlog`;
+- record an open `<!-- codex-ticket-blocker -->` marker with a stable blocker
+  key, prior state, PR, branch, exact head, evidence, and requested action so
+  the janitor can prove or reject a later restoration;
 - mention `@Connor Sheehan` with the exact requested action; and
 - do not close or merge the PR automatically.
+
+The reviewer does not restore its own blocked decision. After the external
+action is objectively complete, the janitor may return the unchanged,
+exact-head-signed PR to `In Review` under the shared recovery contract; the
+next independent reviewer still owns any merge decision.
 
 ### Merge
 

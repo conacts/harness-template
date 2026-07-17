@@ -16,6 +16,7 @@ Inspect a bounded batch of:
 - Linear `In Progress` issues with builder leases;
 - Linear `In Review` issues linked to open, merged, or closed PRs;
 - open PRs with responder or reviewer leases;
+- `Backlog` issues with an open PR and `status:needs-human`;
 - deterministic `codex/har-*` branches;
 - open `<!-- codex-systemic-blocker -->` records; and
 - `Backlog` issues in active projects whose blockers became `Done`.
@@ -118,6 +119,42 @@ For Linear issues in `In Review`:
 
 Moving an already-merged issue to `Done` is drift repair, not janitor merge
 authority.
+
+## Ticket Blocker Recovery
+
+The janitor owns recovery for a retained open PR after a ticket-specific human
+action, decision, credential, or dependency is resolved. Select only `Backlog`
+issues with `status:needs-human` and an open
+`<!-- codex-ticket-blocker -->` marker. Do not infer recovery from elapsed time,
+a removed label, or an unstructured claim.
+
+Restore the issue directly to `In Review` only when all of these are true:
+
+- later objective evidence proves the marker's exact requested action is
+  complete;
+- every `blockedBy` relation is `Done` and no other ticket-blocker marker is
+  still open;
+- the issue, project, scope, acceptance criteria, and verification remain
+  valid;
+- the PR is open, targets `main`, and still uses the marker's branch;
+- the PR head equals the marker's recorded head and that exact head has
+  successful `signoff/ci`; and
+- the PR does not require a new product decision or implementation beyond an
+  already-actionable responder signal.
+
+Append a matching marker with the same `blocker_key`, `linear_issue`, PR,
+branch, and head plus `status: resolved`, `resolved_at`, and a link or identifier
+for the resolution evidence. Then move the issue to `In Review` and remove
+`status:needs-human`. If an independently actionable review signal remains,
+add `status:needs-review-response` and name the responder as next owner;
+otherwise leave the response label absent and name the reviewer/merger. This
+direct restoration is state repair for retained review work, not queue
+promotion and not review authority.
+
+If any condition is ambiguous or the PR head changed, keep the issue in
+`Backlog`, preserve `status:needs-human`, and record the exact missing evidence
+or recovery action. Branch-only work without an open PR follows Orphan Branch
+Recovery rather than this path.
 
 ## Circuit Breaker Recovery
 

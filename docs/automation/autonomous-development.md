@@ -48,7 +48,7 @@ merge itself.
 | Builder | One unblocked `Todo` issue. | Yes, on the deterministic issue branch. | `Todo -> In Progress -> In Review`. |
 | Reviewer/merger | One open Codex PR linked to an `In Review` issue. | No. | Requests response, records a blocker, or merges and moves `In Review -> Done`. |
 | Responder | One PR with an actionable review or check signal. | Yes, on the existing PR branch. | Keeps the issue `In Review`; returns the new exact head to reviewer ownership. |
-| Janitor/promoter | Stale leases, merged/closed PRs, systemic blockers, and newly unblocked issues. | No. | Repairs drift and promotes `Backlog -> Todo` when the Ready Contract is still true. |
+| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked PRs to `In Review`, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
 
 Roles define outcomes and forbidden actions, not implementation recipes. A
 builder or responder may choose the smallest sound design and verification set
@@ -138,6 +138,34 @@ issue from completing safely.
 - comment with evidence, links, and the exact requested action;
 - mention `@Connor Sheehan`; and
 - stop the current run without pausing unrelated roles.
+
+When an open PR is involved, make the blocker append-only and parseable:
+
+```md
+<!-- codex-ticket-blocker
+blocker_key: HAR-N:<stable-short-key>
+linear_issue: HAR-N
+prior_state: In Review
+pr: <number>
+branch: codex/har-N-short-slug
+head_sha: <sha>
+status: open
+recorded_at: <timestamp>
+-->
+```
+
+The prose next to the marker names the evidence and exact external action. The
+janitor owns recovery after that action is independently observable. It may
+append a matching `status: resolved` marker and restore the issue directly from
+`Backlog` to `In Review` only when every Linear blocker is `Done`, no other
+ticket blocker remains open, the issue and acceptance criteria are still
+valid, the PR is open on the recorded branch, and `signoff/ci` succeeds on its
+unchanged exact head. This is drift restoration for retained review work, not a
+new forward-transition owner. The janitor removes `status:needs-human`, restores
+`status:needs-review-response` only when an actionable code signal remains, and
+otherwise returns ownership to the reviewer. Ambiguous evidence, a changed
+head, or work that now requires implementation leaves the issue in `Backlog`
+with the exact next action recorded.
 
 ### Recoverable run failure
 
@@ -298,6 +326,7 @@ flowchart LR
   DN -->|"promote ready successors"| TD
   IP -->|"ticket blocker"| BL
   IR -->|"ticket blocker"| BL
+  BL -->|"resolved retained-PR blocker"| IR
   CB["Systemic circuit breaker"] -. "matching roles no-op" .-> TD
   CB -. "matching roles no-op" .-> IR
 ```

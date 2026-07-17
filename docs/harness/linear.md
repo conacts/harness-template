@@ -169,11 +169,22 @@ while `status:needs-human` records a ticket decision or external action. Both
 normally keep the issue `In Review` unless the issue is moved to `Backlog` by
 the blocker protocol.
 
+A retained open PR may return directly from `Backlog` to `In Review` only as
+janitor-owned drift restoration after a parseable ticket-blocker marker is
+resolved with objective evidence. The PR must remain on the recorded branch and
+unchanged exact signed head, every blocker must be `Done`, and the issue's
+scope and acceptance criteria must still hold. This exception does not let the
+janitor review code, merge, or advance new implementation past the normal
+builder transitions.
+
 Use three blocker classes:
 
 - **Ticket blocker:** affects one issue. Preserve or add the real `blockedBy`
   relation, move the issue to `Backlog`, comment with evidence and the exact
-  requested action, and leave unrelated automation active.
+  requested action, add a parseable open ticket-blocker marker when a PR is
+  retained, and leave unrelated automation active. The janitor may close that
+  marker and restore the unchanged exact-head-signed PR to `In Review` only
+  after the requested action is independently proven and no blocker remains.
 - **Recoverable run failure:** preserves the current stage and leaves a handoff
   for retry or janitor recovery.
 - **Systemic blocker:** shared auth, repository access, runtime, signoff, or
