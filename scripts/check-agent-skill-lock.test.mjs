@@ -9,6 +9,7 @@ import {
   MAX_CHANGED_SKILL_ENTRIES,
   auditLockChanges,
   inspectSkillPayload,
+  verifyInstalledGitHubSkillPayloads,
 } from "./check-agent-skill-lock.mjs"
 
 const immutableRef = "a".repeat(40)
@@ -65,6 +66,40 @@ test("rejects a changed skill without an immutable resolved commit", () => {
 
   assert.equal(report.ok, false)
   assert.match(report.errors[0], /resolvedCommit/u)
+})
+
+test("verifies installed GitHub payloads that do not have an immutable ref", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-install-verification-"))
+
+  try {
+    const payloadRoot = join(fixtureRoot, "legacy-skill")
+    mkdirSync(payloadRoot, { recursive: true })
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Reviewed legacy skill\n")
+
+    const unpinnedEntry = skillEntry({ ref: undefined, resolvedCommit: undefined })
+    const inspected = inspectSkillPayload({ entry: unpinnedEntry, payloadRoot })
+    const lock = {
+      version: 1,
+      skills: {
+        "legacy-skill": { ...unpinnedEntry, computedHash: inspected.computedHash },
+      },
+    }
+
+    assert.deepEqual(verifyInstalledGitHubSkillPayloads({ lock, payloadsRoot: fixtureRoot }), {
+      ok: true,
+      verifiedGitHubSkills: 1,
+      failures: [],
+    })
+
+    writeFileSync(join(payloadRoot, "SKILL.md"), "# Unreviewed upstream change\n")
+    const changedPayload = verifyInstalledGitHubSkillPayloads({ lock, payloadsRoot: fixtureRoot })
+
+    assert.equal(changedPayload.ok, false)
+    assert.equal(changedPayload.verifiedGitHubSkills, 0)
+    assert.match(changedPayload.failures[0], /does not match the reviewed lock hash/u)
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
 })
 
 test("allows bounded non-GitHub entries without a Git ref", () => {

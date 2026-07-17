@@ -82,6 +82,39 @@ export function inspectSkillPayload({ entry, payloadRoot }) {
   }
 }
 
+export function verifyInstalledGitHubSkillPayloads({
+  lock,
+  payloadsRoot = resolve(".agents/skills"),
+}) {
+  const failures = []
+  let verifiedGitHubSkills = 0
+
+  for (const [name, entry] of Object.entries(lock.skills ?? {})) {
+    if (entry.sourceType !== "github") continue
+
+    try {
+      const payload = inspectSkillPayload({
+        entry,
+        payloadRoot: join(payloadsRoot, name),
+      })
+      if (!payload.matchesLock) {
+        failures.push(`${name}: installed payload does not match the reviewed lock hash`)
+        continue
+      }
+
+      verifiedGitHubSkills += 1
+    } catch (error) {
+      failures.push(`${name}: ${error.message}`)
+    }
+  }
+
+  return {
+    ok: failures.length === 0,
+    verifiedGitHubSkills,
+    failures,
+  }
+}
+
 function entriesEqual(left, right) {
   return JSON.stringify(left) === JSON.stringify(right)
 }

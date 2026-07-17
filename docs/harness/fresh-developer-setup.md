@@ -48,8 +48,9 @@ pnpm build
 files under `.agents/skills/` are local generated state and are ignored by git.
 `pnpm skills:install` treats the manifest as frozen: the upstream CLI may
 rewrite hashes while restoring remote payloads, but the wrapper restores the
-reviewed manifest and verifies every newly pinned payload against its immutable
-Git ref and folder hash. It never turns a normal restore into a skill update.
+reviewed manifest and verifies every installed GitHub payload against its
+reviewed folder hash, including legacy entries that do not yet have an immutable
+Git ref. It never turns a normal restore into a skill update.
 
 When intentionally changing skills, keep one pull request to at most six added,
 removed, or modified lock entries. Added and modified GitHub skills require an

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { inspectSkillPayload } from "./check-agent-skill-lock.mjs"
+import { verifyInstalledGitHubSkillPayloads } from "./check-agent-skill-lock.mjs"
 
 const lockPath = join(process.cwd(), "skills-lock.json")
 
@@ -43,25 +43,19 @@ if (install.status !== 0) {
   process.exit(install.status ?? 1)
 }
 
-const failures = []
-for (const [name, entry] of Object.entries(expectedLock.skills ?? {})) {
-  if (!entry.ref) continue
+const verification = verifyInstalledGitHubSkillPayloads({
+  lock: expectedLock,
+  payloadsRoot: join(process.cwd(), ".agents", "skills"),
+})
 
-  try {
-    const payload = inspectSkillPayload({
-      entry,
-      payloadRoot: join(process.cwd(), ".agents", "skills", name),
-    })
-    if (!payload.matchesLock) {
-      failures.push(`${name}: installed payload does not match the reviewed lock hash`)
-    }
-  } catch (error) {
-    failures.push(`${name}: ${error.message}`)
-  }
-}
-
-if (failures.length > 0) {
-  console.error(JSON.stringify({ command: "skills:install", ok: false, failures }, null, 2))
+if (!verification.ok) {
+  console.error(
+    JSON.stringify(
+      { command: "skills:install", ok: false, failures: verification.failures },
+      null,
+      2
+    )
+  )
   process.exit(1)
 }
 
@@ -69,7 +63,6 @@ console.log(
   JSON.stringify({
     command: "skills:install",
     ok: true,
-    verifiedImmutableSkills: Object.values(expectedLock.skills ?? {}).filter((entry) => entry.ref)
-      .length,
+    verifiedGitHubSkills: verification.verifiedGitHubSkills,
   })
 )

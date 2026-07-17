@@ -125,7 +125,9 @@ These invariants should hold across the repository:
 - Normal skill restoration must not rewrite the reviewed lock. New or changed
   GitHub skill entries record an install ref and its immutable resolved commit,
   remain within the repository's changed-entry cap, and expose hash and size
-  evidence for bounded review.
+  evidence for bounded review. Every installed GitHub payload, including legacy
+  unpinned entries, must match the reviewed folder hash before restoration
+  succeeds.
 
 ## High-Impact Failure Modes
 
