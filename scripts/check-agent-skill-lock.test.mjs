@@ -11,6 +11,7 @@ import {
   auditLockChanges,
   createAuditRestoreLock,
   inspectSkillPayload,
+  pruneUnexpectedInstalledSkillPayloads,
   restoreAuditPayloads,
   verifyInstalledSkillPayloads,
 } from "./check-agent-skill-lock.mjs"
@@ -364,6 +365,48 @@ test("verifies installed well-known payloads against their reviewed hashes", () 
     assert.equal(changedPayload.ok, false)
     assert.equal(changedPayload.verifiedSkills, 0)
     assert.match(changedPayload.failures[0], /does not match the reviewed lock hash/u)
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test("prunes installed skill payloads that are absent from the reviewed lock", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "stale-installed-skills-"))
+
+  try {
+    const reviewedRoot = join(fixtureRoot, "reviewed-skill")
+    const staleRoot = join(fixtureRoot, "removed-skill")
+    mkdirSync(reviewedRoot, { recursive: true })
+    mkdirSync(staleRoot, { recursive: true })
+    writeFileSync(join(reviewedRoot, "SKILL.md"), "# Reviewed skill\n")
+    writeFileSync(join(staleRoot, "SKILL.md"), "# Removed skill\n")
+
+    const entry = skillEntry()
+    const inspected = inspectSkillPayload({ entry, payloadRoot: reviewedRoot })
+    const lock = {
+      version: 1,
+      skills: {
+        "reviewed-skill": {
+          ...entry,
+          computedHash: inspected.computedHash,
+          payloadHash: inspected.payloadHash,
+        },
+      },
+    }
+
+    const beforePrune = verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot })
+    assert.equal(beforePrune.ok, false)
+    assert.match(beforePrune.failures[0], /removed-skill.*absent from the reviewed lock/u)
+
+    assert.deepEqual(pruneUnexpectedInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot }), [
+      "removed-skill",
+    ])
+    assert.deepEqual(verifyInstalledSkillPayloads({ lock, payloadsRoot: fixtureRoot }), {
+      ok: true,
+      verifiedSkills: 1,
+      verifiedGitHubSkills: 1,
+      failures: [],
+    })
   } finally {
     rmSync(fixtureRoot, { recursive: true, force: true })
   }

@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -136,6 +137,15 @@ export function verifyInstalledSkillPayloads({ lock, payloadsRoot = resolve(".ag
   const failures = []
   let verifiedSkills = 0
   let verifiedGitHubSkills = 0
+  const reviewedSkillNames = new Set(Object.keys(lock.skills ?? {}))
+
+  if (existsSync(payloadsRoot)) {
+    for (const entry of readdirSync(payloadsRoot, { withFileTypes: true })) {
+      if (!reviewedSkillNames.has(entry.name)) {
+        failures.push(`${entry.name}: installed payload is absent from the reviewed lock`)
+      }
+    }
+  }
 
   for (const [name, entry] of Object.entries(lock.skills ?? {})) {
     if (typeof entry?.computedHash !== "string" || entry.computedHash.length === 0) {
@@ -166,6 +176,25 @@ export function verifyInstalledSkillPayloads({ lock, payloadsRoot = resolve(".ag
     verifiedGitHubSkills,
     failures,
   }
+}
+
+export function pruneUnexpectedInstalledSkillPayloads({
+  lock,
+  payloadsRoot = resolve(".agents/skills"),
+}) {
+  if (!existsSync(payloadsRoot)) return []
+
+  const reviewedSkillNames = new Set(Object.keys(lock.skills ?? {}))
+  const removedSkills = []
+
+  for (const entry of readdirSync(payloadsRoot, { withFileTypes: true })) {
+    if (reviewedSkillNames.has(entry.name)) continue
+
+    rmSync(join(payloadsRoot, entry.name), { recursive: true, force: true })
+    removedSkills.push(entry.name)
+  }
+
+  return removedSkills.sort()
 }
 
 function entriesEqual(left, right) {

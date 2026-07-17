@@ -51,7 +51,10 @@ rewrite hashes while restoring remote payloads, but the wrapper restores the
 reviewed manifest and verifies every installed GitHub payload against its
 reviewed folder hash, including legacy entries that do not yet have an immutable
 Git ref. Well-known and other external payloads carrying a reviewed hash receive
-the same verification. It never turns a normal restore into a skill update.
+the same verification. After a successful upstream restore, the wrapper removes
+top-level installed payloads that are absent from the reviewed manifest, then
+rejects any unexpected payload that remains. It never turns a normal restore
+into a skill update.
 
 When intentionally changing skills, keep one pull request to at most six added,
 removed, or modified lock entries. Added and modified GitHub skills require an
