@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -9,7 +9,9 @@ import {
   MAX_CHANGED_SKILL_ENTRIES,
   PAYLOAD_HASH_ALGORITHM,
   auditLockChanges,
+  createAuditRestoreLock,
   inspectSkillPayload,
+  restoreAuditPayloads,
   verifyInstalledSkillPayloads,
 } from "./check-agent-skill-lock.mjs"
 
@@ -97,6 +99,51 @@ test("rejects a changed installed payload during a payload-aware audit", () => {
     assert.match(report.errors[0], /installed payload hash/u)
   } finally {
     rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test("restores only changed payloads at immutable GitHub commits for audit", () => {
+  const unchanged = skillEntry({ computedHash: "unchanged" })
+  const changed = skillEntry({
+    ref: "moving-tag",
+    resolvedCommit: "b".repeat(40),
+    computedHash: "changed",
+  })
+  const baseLock = {
+    version: 1,
+    skills: { unchanged, changed: skillEntry({ computedHash: "before" }) },
+  }
+  const currentLock = { version: 1, skills: { unchanged, changed } }
+
+  assert.deepEqual(createAuditRestoreLock({ baseLock, currentLock }), {
+    version: 1,
+    skills: { changed },
+  })
+
+  const commands = []
+  const runGit = (command, arguments_) => {
+    commands.push([command, arguments_])
+    if (arguments_.includes("checkout")) {
+      const sourceRoot = arguments_[arguments_.indexOf("-C") + 1]
+      const skillRoot = join(sourceRoot, "skills", "example")
+      mkdirSync(skillRoot, { recursive: true })
+      writeFileSync(join(skillRoot, "SKILL.md"), "# Restored changed skill\n")
+    }
+    return { status: 0 }
+  }
+  const restore = restoreAuditPayloads({ baseLock, currentLock, runGit })
+
+  try {
+    assert.deepEqual(commands[1][1].slice(-2), [
+      `https://github.com/${changed.source}.git`,
+      changed.resolvedCommit,
+    ])
+    assert.equal(
+      readFileSync(join(restore.payloadsRoot, "changed", "SKILL.md"), "utf8"),
+      "# Restored changed skill\n"
+    )
+  } finally {
+    restore.cleanup()
   }
 })
 

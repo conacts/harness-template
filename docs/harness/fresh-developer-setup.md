@@ -62,9 +62,12 @@ regrouped without changing the reviewed digest. Run
 `pnpm skills:audit:payloads` after restoration to
 emit file hashes, immutable source links, byte and estimated-token counts, and
 1,000-token review-chunk counts without copying model-visible prompts into logs.
-The source-owned `pnpm ci:pr` gate runs `pnpm skills:audit:payloads` to enforce
-the lock-entry cap, immutable refs and resolved commits, and the installed
-payload hashes for every added or modified skill entry.
+The source-owned `pnpm ci:pr` gate runs `pnpm skills:audit:payloads`. That audit
+restores only added or modified skill entries into an isolated temporary
+directory, using the resolved commit for GitHub sources, before it enforces the
+lock-entry cap, immutable refs and resolved commits, and payload hashes. A fresh
+checkout therefore does not depend on ignored `.agents/skills/` state, while
+normal full restoration remains responsible for validating every locked skill.
 
 `pnpm bootstrap` is the one-command install-and-build path:
 

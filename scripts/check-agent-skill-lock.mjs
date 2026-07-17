@@ -1,9 +1,18 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readFileSync, readdirSync } from "node:fs"
-import { dirname, join, relative, resolve } from "node:path"
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const MAX_CHANGED_SKILL_ENTRIES = 6
@@ -157,6 +166,167 @@ function entriesEqual(left, right) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
+function installableAuditEntry(entry) {
+  if (entry?.sourceType === "well-known" && entry.source === "evlog.dev") {
+    return { ...entry, source: "https://www.evlog.dev" }
+  }
+
+  return entry
+}
+
+export function createAuditRestoreLock({ baseLock, currentLock }) {
+  const baseSkills = baseLock.skills ?? {}
+  const changedSkills = Object.fromEntries(
+    Object.entries(currentLock.skills ?? {})
+      .filter(([name, entry]) => !entriesEqual(baseSkills[name], entry))
+      .map(([name, entry]) => [name, installableAuditEntry(entry)])
+  )
+
+  return { version: currentLock.version ?? 1, skills: changedSkills }
+}
+
+function runRestoreCommand(runCommand, command, arguments_, options, label) {
+  const result = runCommand(command, arguments_, options)
+  if (result.error) throw result.error
+  if (result.status !== 0) {
+    throw new Error(`${label} exited with status ${result.status ?? 1}`)
+  }
+}
+
+function validateGitHubAuditEntry(name, entry) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(entry.source ?? "")) {
+    throw new Error(`${name}: invalid GitHub source for payload restore`)
+  }
+  if (!/^[0-9a-f]{40}$/u.test(entry.resolvedCommit ?? "")) {
+    throw new Error(`${name}: missing immutable GitHub commit for payload restore`)
+  }
+  if (
+    typeof entry.skillPath !== "string" ||
+    isAbsolute(entry.skillPath) ||
+    entry.skillPath.split(/[\\/]/u).includes("..")
+  ) {
+    throw new Error(`${name}: invalid skillPath for payload restore`)
+  }
+}
+
+function restoreGitHubAuditPayloads({ entries, payloadsRoot, restoreRoot, runGit }) {
+  const sources = new Map()
+
+  for (const [name, entry] of entries) {
+    validateGitHubAuditEntry(name, entry)
+    const sourceKey = `${entry.source}@${entry.resolvedCommit}`
+    let sourceRoot = sources.get(sourceKey)
+
+    if (!sourceRoot) {
+      sourceRoot = join(restoreRoot, "sources", String(sources.size))
+      mkdirSync(sourceRoot, { recursive: true })
+      runRestoreCommand(
+        runGit,
+        "git",
+        ["init", "--quiet", sourceRoot],
+        { stdio: "inherit" },
+        "git init"
+      )
+      runRestoreCommand(
+        runGit,
+        "git",
+        [
+          "-C",
+          sourceRoot,
+          "fetch",
+          "--quiet",
+          "--depth=1",
+          `https://github.com/${entry.source}.git`,
+          entry.resolvedCommit,
+        ],
+        { stdio: "inherit" },
+        `${name}: immutable payload fetch`
+      )
+      runRestoreCommand(
+        runGit,
+        "git",
+        ["-C", sourceRoot, "checkout", "--quiet", "FETCH_HEAD"],
+        { stdio: "inherit" },
+        `${name}: immutable payload checkout`
+      )
+      sources.set(sourceKey, sourceRoot)
+    }
+
+    const skillRoot = resolve(sourceRoot, dirname(entry.skillPath))
+    const sourceRelativePath = relative(sourceRoot, skillRoot)
+    if (sourceRelativePath.startsWith("..") || isAbsolute(sourceRelativePath)) {
+      throw new Error(`${name}: skillPath escapes the immutable source checkout`)
+    }
+    cpSync(skillRoot, join(payloadsRoot, name), { recursive: true })
+  }
+}
+
+function restoreOtherAuditPayloads({ entries, payloadsRoot, restoreRoot, runInstall }) {
+  if (entries.length === 0) return
+
+  const installRoot = join(restoreRoot, "external")
+  mkdirSync(installRoot, { recursive: true })
+  writeFileSync(
+    join(installRoot, "skills-lock.json"),
+    `${JSON.stringify({ version: 1, skills: Object.fromEntries(entries) }, null, 2)}\n`
+  )
+  runRestoreCommand(
+    runInstall,
+    "npx",
+    ["--yes", "skills@1.5.7", "experimental_install"],
+    { cwd: installRoot, stdio: "inherit" },
+    "changed external skill payload restore"
+  )
+
+  for (const [name] of entries) {
+    cpSync(join(installRoot, ".agents", "skills", name), join(payloadsRoot, name), {
+      recursive: true,
+    })
+  }
+}
+
+export function restoreAuditPayloads({
+  baseLock,
+  currentLock,
+  runInstall = spawnSync,
+  runGit = spawnSync,
+}) {
+  const restoreLock = createAuditRestoreLock({ baseLock, currentLock })
+  if (Object.keys(restoreLock.skills).length === 0) {
+    return { payloadsRoot: undefined, cleanup() {} }
+  }
+
+  const restoreRoot = mkdtempSync(join(tmpdir(), "skill-audit-restore-"))
+
+  try {
+    const payloadsRoot = join(restoreRoot, ".agents", "skills")
+    mkdirSync(payloadsRoot, { recursive: true })
+    const entries = Object.entries(restoreLock.skills)
+    restoreGitHubAuditPayloads({
+      entries: entries.filter(([, entry]) => entry.sourceType === "github"),
+      payloadsRoot,
+      restoreRoot,
+      runGit,
+    })
+    restoreOtherAuditPayloads({
+      entries: entries.filter(([, entry]) => entry.sourceType !== "github"),
+      payloadsRoot,
+      restoreRoot,
+      runInstall,
+    })
+
+    return {
+      payloadsRoot,
+      cleanup() {
+        rmSync(restoreRoot, { recursive: true, force: true })
+      },
+    }
+  } catch (error) {
+    rmSync(restoreRoot, { recursive: true, force: true })
+    throw error
+  }
+}
+
 function isImmutableGitHubEntry(entry) {
   return (
     entry?.sourceType === "github" &&
@@ -256,15 +426,24 @@ function readBaseLock(base) {
 }
 
 function main() {
+  let cleanup = () => {}
+
   try {
     const options = parseArguments(process.argv.slice(2))
+    const baseLock = readBaseLock(options.base)
+    const currentLock = readJson(resolve("skills-lock.json"))
+    const restored = options.payloads
+      ? restoreAuditPayloads({ baseLock, currentLock })
+      : { payloadsRoot: undefined, cleanup() {} }
+    cleanup = restored.cleanup
     const report = auditLockChanges({
-      baseLock: readBaseLock(options.base),
-      currentLock: readJson(resolve("skills-lock.json")),
+      baseLock,
+      currentLock,
       payloads: options.payloads,
+      payloadsRoot: restored.payloadsRoot,
     })
     console.log(JSON.stringify({ command: "skills:audit", base: options.base, ...report }, null, 2))
-    process.exit(report.ok ? 0 : 1)
+    process.exitCode = report.ok ? 0 : 1
   } catch (error) {
     console.error(
       JSON.stringify(
@@ -277,7 +456,9 @@ function main() {
         2
       )
     )
-    process.exit(1)
+    process.exitCode = 1
+  } finally {
+    cleanup()
   }
 }
 
