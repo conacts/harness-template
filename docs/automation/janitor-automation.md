@@ -65,7 +65,10 @@ authority.
 ## Circuit Breaker Recovery
 
 The janitor is the only role allowed to probe an open systemic breaker while
-other matching roles no-op.
+other matching roles no-op. A matching breaker, including `scope: all`, does
+not block this recovery path. It does block the janitor's unrelated lease
+recovery, PR reconciliation, and queue promotion until the named recovery probe
+has resolved the breaker.
 
 For each open blocker in the bounded batch:
 
@@ -78,7 +81,8 @@ For each open blocker in the bounded batch:
 5. record the resolution on GitHub issue #9.
 
 Do not declare recovery because one unrelated role happened to succeed. Do not
-repeat owner notifications for an unchanged open key.
+repeat owner notifications for an unchanged open key. Do not use the recovery
+exception to mutate any work state outside the blocker record.
 
 ## Queue Promotion
 

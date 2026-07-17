@@ -92,7 +92,14 @@ Before selecting work, every role must:
 3. confirm the active Node major satisfies the repository engine;
 4. confirm required GitHub and Linear reads work;
 5. inspect open systemic circuit breakers that match the role or `all`; and
-6. stop without work-state mutation when a matching breaker is open.
+6. stop without work-state mutation when a matching breaker is open, except
+   for the janitor's bounded recovery probe below.
+
+The janitor must not treat a matching breaker, including `scope: all`, as a
+reason to skip the recovery probe that owns that breaker. It may bypass the
+breaker only to run the marker's named safe recovery test and record whether
+the breaker remains open or is resolved. While that breaker is open, it must
+not perform unrelated lease recovery, PR reconciliation, or queue promotion.
 
 The builder, reviewer, and responder must also confirm GitHub write access. The
 reviewer must confirm merge access. A missing optional provider, preview
@@ -151,10 +158,12 @@ is unavailable, write the same marker to GitHub issue #9 when possible. Local
 memory may deduplicate repeat attempts until an external record is possible.
 
 An open marker is a circuit breaker: matching roles wake on schedule, make no
-work-state changes, and exit. This logical pause is preferable to disabling the
-schedule because the janitor can probe the failing preflight. When the
-condition is demonstrably healthy, the janitor records a matching `resolved`
-marker, marks the blocker issue `Done`, and normal work resumes.
+work-state changes, and exit. The janitor is the exception only for the bounded
+recovery probe and blocker-record updates defined above. This logical pause is
+preferable to disabling the schedule because the janitor can probe the failing
+preflight. When the condition is demonstrably healthy, the janitor records a
+matching `resolved` marker, marks the blocker issue `Done`, and normal work
+resumes.
 
 Notify only when a blocker key opens or materially changes. The primary notice
 is the assigned Linear issue and `@Connor Sheehan` comment. Also send a

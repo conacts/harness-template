@@ -177,7 +177,9 @@ Use three blocker classes:
 - **Systemic blocker:** shared auth, repository access, runtime, signoff, or
   merge capability is unavailable. Create or update one deduplicated
   `source:automation` blocker issue with a stable key. Matching scheduled roles
-  must no-op until the janitor proves recovery and closes the breaker.
+  must no-op until the janitor proves recovery and closes the breaker. The
+  janitor bypasses a matching breaker only for its named safe recovery probe
+  and blocker-record updates, not for unrelated reconciliation or promotion.
 
 Read [`../automation/autonomous-development.md`](../automation/autonomous-development.md)
 for the marker, notification, lease, and role contracts.
