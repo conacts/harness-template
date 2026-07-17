@@ -66,6 +66,29 @@ Use read-only commands and rerun focused verification when evidence is missing
 or risk warrants it. The reviewer may choose additional checks, but it should
 not require broad verification by habit when targeted proof is sufficient.
 
+### Bounded input envelope
+
+The reviewer must prove that every required collection was exhausted before it
+records a decision. Paginate issue comments, PR conversation, reviews, review
+threads, checks, and changed files at no more than 100 items per page and 10
+pages per collection. Record the final cursor or explicit end-of-collection
+result in the review evidence; reaching a page cap is not exhaustion.
+
+Model-visible inputs must also stay within both of these hard limits:
+
+- at most 10,000 tokens for one normalized item or lossless chunk; and
+- at most 120,000 tokens across all issue, diff, contract, discussion, check,
+  and verification inputs in one review run.
+
+Chunk oversized text with stable source and position identifiers so omissions
+are detectable. Do not summarize, sample, or drop required evidence to fit the
+envelope. If a collection reaches its page cap, an item cannot be chunked
+losslessly, or the complete review would exceed the total budget, stop before
+`changes_requested` or `merge`. Record `verdict: blocked`, follow the ticket
+blocker protocol, add `status:needs-human`, and request either a bounded PR split
+or a named manual review of the oversize evidence. Include measured item,
+page, and token counts plus the exact uninspected sources in that handoff.
+
 ## Decision
 
 Record one parseable PR comment:
