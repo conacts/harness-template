@@ -3,6 +3,11 @@ set -eu
 
 required_node_major=24
 node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
+
+if [ -n "$pnpm_executable" ] && [ ! -x "$pnpm_executable" ]; then
+  pnpm_executable=""
+fi
 
 if [ "$node_major" != "$required_node_major" ]; then
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
@@ -26,13 +31,22 @@ if [ "$node_major" != "$required_node_major" ]; then
   exit 1
 fi
 
-pnpm install --frozen-lockfile
-pnpm skills:install
-pnpm codex:setup
+if [ -z "$pnpm_executable" ]; then
+  pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
+fi
+
+if [ -z "$pnpm_executable" ] || [ ! -x "$pnpm_executable" ]; then
+  echo "Codex worktree setup requires an executable pnpm; install or activate pnpm before retrying the worktree." >&2
+  exit 1
+fi
+
+"$pnpm_executable" install --frozen-lockfile
+"$pnpm_executable" skills:install
+"$pnpm_executable" codex:setup
 
 if [ ! -f .env.local ] && [ -f .env.example ]; then
   cp .env.example .env.local
 fi
 
-pnpm runtime:setup
-pnpm build
+"$pnpm_executable" runtime:setup
+"$pnpm_executable" build

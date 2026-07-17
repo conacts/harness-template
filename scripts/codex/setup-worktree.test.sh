@@ -21,6 +21,12 @@ cat >"$fixture_dir/node-24/bin/node" <<'EOF'
 printf '24\n'
 EOF
 
+cat >"$fixture_dir/node-24/bin/pnpm" <<'EOF'
+#!/bin/sh
+printf 'nvm pnpm shadow should not be invoked\n' >&2
+exit 1
+EOF
+
 cat >"$fixture_dir/bin/pnpm" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >>"$SETUP_LOG"
@@ -36,7 +42,8 @@ EOF
 chmod +x \
   "$fixture_dir/bin/node" \
   "$fixture_dir/bin/pnpm" \
-  "$fixture_dir/node-24/bin/node"
+  "$fixture_dir/node-24/bin/node" \
+  "$fixture_dir/node-24/bin/pnpm"
 
 (
   cd "$fixture_dir/worktree"
@@ -61,4 +68,4 @@ if [ "$actual_commands" != "$expected_commands" ]; then
   exit 1
 fi
 
-printf 'setup-worktree nvm nounset regression passed\n'
+printf 'setup-worktree nvm environment regression passed\n'
