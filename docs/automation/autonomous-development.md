@@ -299,19 +299,26 @@ belongs on the Linear issue or PR.
 
 ## Schedule
 
-Use one predictable handoff window in local time:
+Use one predictable handoff window in local time. The reviewer runs twice in
+each builder window: the first pulse can review a newly signed builder handoff,
+and the second can merge a head returned by the responder. This is schedule
+affinity, not shared execution authority; every reviewer remains independent
+and must rerun the complete merge gate for the exact current head.
 
 | Minute | Role |
 | --- | --- |
 | `:05` hourly | Builder |
-| `:25` hourly | Reviewer/merger |
+| `:20` and `:50` hourly | Reviewer/merger |
 | `:35` hourly | Responder |
-| `:50` hourly | Janitor/promoter |
+| `:55` hourly | Janitor/promoter |
 | `08:00` daily | Scout |
 
 All unattended roles use `gpt-5.6-sol` with high reasoning. Each role handles
 at most one implementation issue or PR per run; the janitor may reconcile a
-bounded batch of state-only records.
+bounded batch of state-only records. A role that misses its intended handoff
+because the prior run is still active simply no-ops or picks another eligible
+item; clock position never bypasses a lease, blocker, exact-head signoff, or
+review requirement.
 
 ## Flow
 

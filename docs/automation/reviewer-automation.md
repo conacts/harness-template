@@ -40,8 +40,17 @@ Select at most one open PR that:
 - does not currently have `status:needs-review-response` or
   `status:needs-human`.
 
-Prefer the oldest PR whose head is stable and whose checks have completed.
-Skip legacy `codex/issue-*` PRs unless a human explicitly opts them in.
+Among otherwise eligible stable heads with completed checks, prefer:
+
+1. a PR with a successful responder handoff on its current head that has not
+   received a later reviewer decision;
+2. a PR whose linked issue directly blocks a successor that otherwise appears
+   ready; and
+3. the oldest remaining PR.
+
+This priority keeps sequential Linear chains moving without reserving a merger
+for a particular builder or weakening independent review. Skip legacy
+`codex/issue-*` PRs unless a human explicitly opts them in.
 
 Before detailed review, leave a one-hour review lease comment containing agent
 id, host, PR, Linear issue, branch, head SHA, and expiry. Re-read the PR head
