@@ -197,6 +197,8 @@ function runRestoreCommand(runCommand, command, arguments_, options, label) {
   if (result.status !== 0) {
     throw new Error(`${label} exited with status ${result.status ?? 1}`)
   }
+
+  return result
 }
 
 function validateGitHubAuditEntry(name, entry) {
@@ -205,6 +207,9 @@ function validateGitHubAuditEntry(name, entry) {
   }
   if (!/^[0-9a-f]{40}$/u.test(entry.resolvedCommit ?? "")) {
     throw new Error(`${name}: missing immutable GitHub commit for payload restore`)
+  }
+  if (typeof entry.ref !== "string" || entry.ref.length === 0) {
+    throw new Error(`${name}: missing install ref for payload restore`)
   }
   if (
     typeof entry.skillPath !== "string" ||
@@ -220,7 +225,7 @@ function restoreGitHubAuditPayloads({ entries, payloadsRoot, restoreRoot, runGit
 
   for (const [name, entry] of entries) {
     validateGitHubAuditEntry(name, entry)
-    const sourceKey = `${entry.source}@${entry.resolvedCommit}`
+    const sourceKey = `${entry.source}@${entry.ref}@${entry.resolvedCommit}`
     let sourceRoot = sources.get(sourceKey)
 
     if (!sourceRoot) {
@@ -243,11 +248,26 @@ function restoreGitHubAuditPayloads({ entries, payloadsRoot, restoreRoot, runGit
           "--quiet",
           "--depth=1",
           `https://github.com/${entry.source}.git`,
-          entry.resolvedCommit,
+          entry.ref,
         ],
         { stdio: "inherit" },
-        `${name}: immutable payload fetch`
+        `${name}: install ref fetch`
       )
+      const resolvedRef = runRestoreCommand(
+        runGit,
+        "git",
+        ["-C", sourceRoot, "rev-parse", "FETCH_HEAD^{commit}"],
+        { encoding: "utf8" },
+        `${name}: install ref resolution`
+      )
+      const resolvedRefCommit = String(resolvedRef.stdout ?? "")
+        .trim()
+        .toLowerCase()
+      if (resolvedRefCommit !== entry.resolvedCommit) {
+        throw new Error(
+          `${name}: install ref ${entry.ref} resolves to ${resolvedRefCommit || "no commit"}, expected ${entry.resolvedCommit}`
+        )
+      }
       runRestoreCommand(
         runGit,
         "git",

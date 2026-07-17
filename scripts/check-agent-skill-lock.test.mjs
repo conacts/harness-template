@@ -123,6 +123,9 @@ test("restores only changed payloads at immutable GitHub commits for audit", () 
   const commands = []
   const runGit = (command, arguments_) => {
     commands.push([command, arguments_])
+    if (arguments_.includes("rev-parse")) {
+      return { status: 0, stdout: `${changed.resolvedCommit}\n` }
+    }
     if (arguments_.includes("checkout")) {
       const sourceRoot = arguments_[arguments_.indexOf("-C") + 1]
       const skillRoot = join(sourceRoot, "skills", "example")
@@ -136,8 +139,9 @@ test("restores only changed payloads at immutable GitHub commits for audit", () 
   try {
     assert.deepEqual(commands[1][1].slice(-2), [
       `https://github.com/${changed.source}.git`,
-      changed.resolvedCommit,
+      changed.ref,
     ])
+    assert.deepEqual(commands[2][1].slice(-2), ["rev-parse", "FETCH_HEAD^{commit}"])
     assert.equal(
       readFileSync(join(restore.payloadsRoot, "changed", "SKILL.md"), "utf8"),
       "# Restored changed skill\n"
@@ -145,6 +149,23 @@ test("restores only changed payloads at immutable GitHub commits for audit", () 
   } finally {
     restore.cleanup()
   }
+})
+
+test("rejects an install ref that no longer resolves to the reviewed commit", () => {
+  const changed = skillEntry({ ref: "moving-tag", resolvedCommit: "b".repeat(40) })
+  const baseLock = { version: 1, skills: {} }
+  const currentLock = { version: 1, skills: { changed } }
+  const runGit = (_command, arguments_) => {
+    if (arguments_.includes("rev-parse")) {
+      return { status: 0, stdout: `${"c".repeat(40)}\n` }
+    }
+    return { status: 0 }
+  }
+
+  assert.throws(
+    () => restoreAuditPayloads({ baseLock, currentLock, runGit }),
+    /install ref moving-tag resolves to c{40}, expected b{40}/u
+  )
 })
 
 test("delimits payload path and content records in the reviewed hash", () => {
