@@ -2,11 +2,26 @@
 set -eu
 
 required_node_major=24
+repository_root="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+required_pnpm_version="$(
+  sed -n 's/^[[:space:]]*"packageManager": "pnpm@\([^"]*\)".*/\1/p' \
+    "$repository_root/package.json"
+)"
 node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
 pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
 
-if [ -n "$pnpm_executable" ] &&
-  { [ ! -x "$pnpm_executable" ] || ! "$pnpm_executable" --version >/dev/null 2>&1; }; then
+if [ -z "$required_pnpm_version" ]; then
+  echo "Codex worktree setup could not read the pinned pnpm version from package.json." >&2
+  exit 1
+fi
+
+pnpm_matches_required_version() {
+  [ -n "$1" ] &&
+    [ -x "$1" ] &&
+    [ "$("$1" --version 2>/dev/null || true)" = "$required_pnpm_version" ]
+}
+
+if ! pnpm_matches_required_version "$pnpm_executable"; then
   pnpm_executable=""
 fi
 
@@ -36,9 +51,8 @@ if [ -z "$pnpm_executable" ]; then
   pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
 fi
 
-if [ -z "$pnpm_executable" ] || [ ! -x "$pnpm_executable" ] ||
-  ! "$pnpm_executable" --version >/dev/null 2>&1; then
-  echo "Codex worktree setup requires a working pnpm; install or activate pnpm before retrying the worktree." >&2
+if ! pnpm_matches_required_version "$pnpm_executable"; then
+  echo "Codex worktree setup requires pnpm $required_pnpm_version; install or activate the pinned version before retrying the worktree." >&2
   exit 1
 fi
 

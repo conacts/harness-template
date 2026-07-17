@@ -37,6 +37,10 @@ EOF
 
 cat >"$fixture_dir/bin/pnpm" <<'EOF'
 #!/bin/sh
+if [ "${1:-}" = "--version" ] && [ "${AMBIENT_PNPM_MODE:-working}" = "wrong-version" ]; then
+  printf '8.15.9\n'
+  exit 0
+fi
 if [ "${AMBIENT_PNPM_MODE:-working}" = "working" ]; then
   if [ "${1:-}" = "--version" ]; then
     printf '10.33.4\n'
@@ -98,5 +102,6 @@ run_setup_case() {
 
 run_setup_case "ambient-pnpm" "working" "broken"
 run_setup_case "nvm-pnpm" "broken" "working"
+run_setup_case "wrong-version-pnpm" "wrong-version" "working"
 
 printf 'setup-worktree pnpm selection regressions passed\n'
