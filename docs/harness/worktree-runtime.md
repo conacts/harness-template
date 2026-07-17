@@ -79,8 +79,11 @@ Codex app local environment configuration lives in the tracked
 automatically when it creates a new worktree at the start of a worktree-backed
 thread.
 
-The tracked setup points to `scripts/codex/setup-worktree.sh`. That script is
-the worktree-creation path for this repository:
+The tracked setup points to `scripts/codex/setup-worktree.sh`. The script first
+requires Node.js 24.x. When the ambient Codex process selected another Node
+version, it uses an installed NVM Node 24 runtime when available; otherwise it
+fails with an actionable error before modifying the checkout. It then runs the
+worktree-creation path for this repository:
 
 1. `pnpm install --frozen-lockfile`
 2. `pnpm skills:install`
