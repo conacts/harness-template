@@ -25,9 +25,14 @@ function readJson(filePath) {
 
 function collectPayloadFiles(payloadRoot, currentDirectory = payloadRoot, files = []) {
   for (const entry of readdirSync(currentDirectory, { withFileTypes: true })) {
-    if (entry.name === ".git" || entry.name === "node_modules") continue
-
     const fullPath = join(currentDirectory, entry.name)
+    if ((entry.name === ".git" || entry.name === "node_modules") && entry.isDirectory()) {
+      const relativePath = relative(payloadRoot, fullPath).split("\\").join("/")
+      throw new Error(
+        `VCS and dependency directories are not allowed in reviewed skill payloads: ${relativePath}`
+      )
+    }
+
     if (entry.isDirectory()) collectPayloadFiles(payloadRoot, fullPath, files)
     else if (entry.isFile()) files.push(fullPath)
     else if (entry.isSymbolicLink()) {

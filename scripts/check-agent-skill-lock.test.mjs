@@ -201,6 +201,27 @@ test("rejects symbolic links in reviewed skill payloads", () => {
   }
 })
 
+test("rejects VCS and dependency directories in reviewed skill payloads", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "skill-rejected-directories-"))
+
+  try {
+    for (const directoryName of [".git", "node_modules"]) {
+      const payloadRoot = join(fixtureRoot, directoryName === ".git" ? "git" : "dependencies")
+      const rejectedRoot = join(payloadRoot, directoryName)
+      mkdirSync(rejectedRoot, { recursive: true })
+      writeFileSync(join(payloadRoot, "SKILL.md"), "# Reviewed payload\n")
+      writeFileSync(join(rejectedRoot, "model-visible.md"), "# Unreviewed content\n")
+
+      assert.throws(
+        () => inspectSkillPayload({ entry: skillEntry(), payloadRoot }),
+        /VCS and dependency directories are not allowed in reviewed skill payloads/u
+      )
+    }
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
 test("rejects a changed skill without an immutable resolved commit", () => {
   const report = auditLockChanges({
     baseLock: { version: 1, skills: {} },

@@ -132,8 +132,9 @@ These invariants should hold across the repository:
   `computedHash` plus a versioned, length-prefixed payload hash. Hash records
   must delimit paths and contents so
   a payload cannot preserve its reviewed digest by regrouping those bytes.
-  Reviewed skill payloads must reject symbolic links so model-visible content
-  cannot escape or change outside the hashed payload tree.
+  Reviewed skill payloads must reject symbolic links, VCS metadata directories,
+  and dependency directories so model-visible content cannot escape or change
+  outside the hashed payload tree.
 
 ## High-Impact Failure Modes
 
