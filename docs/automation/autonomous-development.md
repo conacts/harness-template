@@ -65,8 +65,18 @@ codex/har-N-short-slug
 ```
 
 Creating the remote branch is the hard builder lock. The issue remains `Todo`
-until that succeeds. A builder then records a two-hour `<!-- codex-lease -->`
-comment on the Linear issue.
+until that succeeds. The builder then records a two-hour `<!-- codex-lease -->`
+comment and moves the issue to `In Progress` only after it re-reads the branch,
+issue, and lease. This ordering keeps a crash from producing an `In Progress`
+issue with no claim record.
+
+A branch push and Linear lease are not atomic. When that gap leaves a
+deterministic branch on a `Todo` issue, the janitor must prove the branch is
+stable and contains no implementation diff before marking its exact head
+adoptable. A later builder acquires that marker with a unique, normal
+fast-forward recovery-claim commit. The winning builder re-reads the remote
+head, records a new lease, and only then moves the issue to `In Progress`.
+Never force-push or delete an orphan branch as part of this recovery.
 
 Responders and reviewers use independent one-hour PR comment leases:
 

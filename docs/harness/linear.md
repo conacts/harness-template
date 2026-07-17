@@ -190,8 +190,8 @@ for the marker, notification, lease, and role contracts.
    unless the user directs otherwise.
 2. Create and push `codex/har-123-short-slug` from current `origin/main`; branch
    creation is the hard lock.
-3. Only after the remote branch exists, move the issue to `In Progress` and
-   record the builder lease.
+3. Only after the remote branch exists, record the builder lease, re-read the
+   exact branch/issue/lease tuple, and move the issue to `In Progress`.
 4. Read the issue and relevant repository contracts.
 5. Reconfirm the current behavior before editing.
 6. Implement the smallest complete vertical slice.

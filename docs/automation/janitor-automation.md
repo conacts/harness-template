@@ -12,6 +12,7 @@ Read this with
 
 Inspect a bounded batch of:
 
+- Linear `Todo` issues that already have deterministic branches;
 - Linear `In Progress` issues with builder leases;
 - Linear `In Review` issues linked to open, merged, or closed PRs;
 - open PRs with responder or reviewer leases;
@@ -23,6 +24,50 @@ The janitor may update Linear state and comments, PR labels/comments, systemic
 blocker records, and GitHub issue #9. It may run read-only repository and
 preflight commands. It must not edit tracked files, commit, push code, open an
 implementation PR, resolve a review finding, or perform a merge.
+
+## Orphan Branch Recovery
+
+Recover the non-atomic gap between the builder's remote branch push and its
+Linear lease. This path applies only when the linked issue is `Todo` (or is an
+old broken `In Progress` claim with no parseable lease), the deterministic
+branch exists, and no PR exists.
+
+On the first safe observation, append this parseable comment to the Linear
+issue:
+
+```md
+<!-- codex-orphan-branch
+linear_issue: HAR-N
+branch: codex/har-N-short-slug
+observed_head_sha: <sha>
+merge_base_sha: <sha>
+status: observed
+observed_at: <timestamp>
+-->
+```
+
+Do not make the branch adoptable on the same observation. On a later janitor
+run, require all of these facts before appending a new marker with
+`status: adoptable`:
+
+- the issue still satisfies the Ready Contract and has no blocker;
+- no open PR or active builder lease exists;
+- the deterministic branch still names the exact observed head;
+- the prior `observed` marker is at least one janitor interval old; and
+- the branch has no implementation diff from its merge base with current
+  `origin/main`; empty recovery-claim commits are allowed.
+
+The adoptable marker repeats the issue, branch, observed head, merge base, and
+observation time so a builder can reject stale evidence. Keep a `Todo` issue in
+`Todo`. For a legacy `In Progress` issue with no parseable lease, move it to
+`Todo` only together with this exact-head adoptable marker. If the branch has an
+implementation diff, diverged unexpectedly, or the issue is no longer ready,
+move the issue to `Backlog` and record the recovery evidence instead.
+
+The janitor never pushes, rewrites, or deletes the branch. The builder owns the
+atomic adoption attempt by fast-forwarding the observed head with a unique
+empty recovery-claim commit. A later lease makes older orphan markers terminal;
+a changed branch head without a lease starts a new two-observation cycle.
 
 ## Lease Recovery
 

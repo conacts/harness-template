@@ -65,15 +65,36 @@ codex/har-N-short-slug
 ```
 
 If the remote branch already exists, skip the issue unless an open PR proves it
-should be reconciled to `In Review`. Never treat a branch collision as a
-successful claim.
+should be reconciled to `In Review` or the janitor has left a current
+`<!-- codex-orphan-branch -->` marker with `status: adoptable` for that exact
+branch head. Never treat a branch collision by itself as a successful claim.
+
+To adopt a marked orphan branch:
+
+1. re-read the issue and require `Todo`, the Ready Contract, no open PR, no
+   active builder lease, and an unchanged marker/head pair;
+2. fetch the marked head, create a unique empty recovery-claim commit on it,
+   and push normally without force; concurrent adopters create sibling commits,
+   so only one fast-forward push can win;
+3. require the remote branch head to equal the recovery-claim commit and ensure
+   that no PR or newer lease appeared; and
+4. continue the claim sequence below. A rejected push or changed observation is
+   a lost claim, not a recoverable local branch to publish.
+
+The recovery-claim commit changes no files. Bring the claimed branch up to the
+current `origin/main` before implementation when needed. If adoption itself
+crashes, the janitor can observe the new code-empty head and repeat the same
+protocol without deleting or rewriting the branch.
 
 After the remote branch exists:
 
-1. move the issue to `In Progress`;
-2. record a two-hour `<!-- codex-lease -->` comment with issue, branch, host,
-   agent id, and expiry; and
-3. add a short outcome-oriented plan and expected verification.
+1. confirm the remote head still equals the builder's local head, the issue is
+   still `Todo`, and no newer conflicting lease or adoptable marker appeared;
+2. record a two-hour `<!-- codex-lease -->` comment with issue, branch, exact
+   head, host, agent id, and expiry;
+3. re-read that branch, issue, and lease, then move the issue to `In Progress`;
+   and
+4. add a short outcome-oriented plan and expected verification.
 
 The agent may choose implementation details inside the issue boundary. Extend
 the lease with a new comment before expiry when meaningful progress is still
