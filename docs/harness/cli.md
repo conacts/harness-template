@@ -238,7 +238,12 @@ When adding a command:
   hand-maintain API response shapes in CLI code.
 - Put the command handler in `apps/cli/src/commands.ts` and return a
   `CliResult`.
-- Register the public command in `apps/cli/src/index.ts`.
+- Register the public command in the relevant `apps/cli/src/program/*` module;
+  wire a new registration module through `apps/cli/src/create-program.ts`.
+- Keep product commands under an owner-mapped namespace in
+  `apps/cli/src/command-catalog.ts`. The action checker derives registered leaf
+  paths from the Commander graph, including nested command groups, and fails on
+  unclassified namespaces.
 - Add handler tests plus at least one entrypoint parsing test when command
   options are involved.
 - Keep runtime behavior API-first unless the command is explicitly a local

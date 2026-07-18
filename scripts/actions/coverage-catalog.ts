@@ -1,101 +1,12 @@
+import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 
 import { agentWorkflowSurfaceIdCatalog } from "../../packages/agents/src/action-surfaces.js"
 import { aiSdkSurfaceMethodCatalog } from "../../packages/ai/src/action-surfaces.js"
 import { normalizeActionCoverageCatalog } from "../../packages/actions/src/catalog.js"
 import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.js"
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
-
-const repositoryCliCommandCoverageByOwner = [
-  {
-    commands: [
-      "agents cancel-run",
-      "agents complete-run",
-      "agents create-profile",
-      "agents fail-run",
-      "agents get-run",
-      "agents list-runs",
-      "agents record-artifact",
-      "agents record-step",
-      "agents record-tool-invocation",
-      "agents request-approval",
-      "agents request-tool-approval",
-      "agents resolve-approval",
-      "agents start-run",
-    ],
-    owner: "@repo/agents",
-  },
-  {
-    commands: [
-      "chats add-participant",
-      "chats archive",
-      "chats attach-resource",
-      "chats cancel-stream",
-      "chats complete-stream",
-      "chats create",
-      "chats fail-stream",
-      "chats get",
-      "chats list",
-      "chats list-messages",
-      "chats post-message",
-      "chats record-citation",
-      "chats start-stream",
-    ],
-    owner: "@repo/chat",
-  },
-  {
-    commands: [
-      "connectors artifacts fetch",
-      "connectors artifacts materialize",
-      "connectors connections create",
-      "connectors connections get",
-      "connectors connections health-check",
-      "connectors connections list",
-      "connectors resources list",
-      "connectors sync start",
-    ],
-    owner: "@repo/connectors",
-  },
-  {
-    commands: [
-      "documents create",
-      "documents create-text-version",
-      "documents create-uploaded-text-version",
-      "documents finalize-uploaded-text-version",
-      "documents list-chunks",
-      "documents parse-text-version",
-      "documents parse-uploaded-text-version",
-      "documents reserve-text-upload",
-    ],
-    owner: "@repo/documents",
-  },
-  {
-    commands: [
-      "evidence attach-citation",
-      "evidence create-claim",
-      "evidence get-claim",
-      "evidence get-claim-bundle",
-      "evidence list-citations",
-      "evidence list-claims",
-      "evidence update-support-status",
-    ],
-    owner: "@repo/evidence",
-  },
-  {
-    commands: ["exports complete", "exports create", "exports fail", "exports get", "exports list"],
-    owner: "@repo/exports",
-  },
-  {
-    commands: [
-      "workspaces create",
-      "workspaces delete",
-      "workspaces get",
-      "workspaces list",
-      "workspaces update",
-    ],
-    owner: "@repo/workspaces",
-  },
-] as const
 
 const repositoryJourneyCoverageByOwner = [
   {
@@ -127,16 +38,17 @@ const repositoryRequiredApiCoverageTags = [
 
 export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
   const openApiDocument = readOpenApiDocument()
+  const cliCoverageByOwner = collectCliCoverageByOwner()
 
   return normalizeActionCoverageCatalog({
     apiOperationIds: collectOpenApiOperationIds(openApiDocument),
-    cliCommands: repositoryCliCommandCoverageByOwner.flatMap(({ commands }) => commands),
+    cliCommands: cliCoverageByOwner.flatMap(({ commands }) => commands),
     journeyIds: repositoryJourneyCoverageByOwner.flatMap(({ journeyIds }) => journeyIds),
     requiredApiOperationIdsByOwner: repositoryRequiredApiCoverageTags.map(({ owner, tag }) => ({
       operationIds: collectOpenApiOperationIdsByTag(openApiDocument, tag),
       owner,
     })),
-    requiredCliCommandsByOwner: repositoryCliCommandCoverageByOwner,
+    requiredCliCommandsByOwner: cliCoverageByOwner,
     requiredJourneyIdsByOwner: repositoryJourneyCoverageByOwner,
     sdkMethods: aiSdkSurfaceMethodCatalog,
     tools: exportToolDescriptors.map((tool) => ({
@@ -146,6 +58,73 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
     workflowIds: agentWorkflowSurfaceIdCatalog,
   })
 }
+
+function collectCliCoverageByOwner(): Array<{ commands: string[]; owner: string }> {
+  const commandsByOwner = new Map<string, string[]>()
+  const commandCatalog = readCliCommandCatalog()
+
+  for (const entry of commandCatalog) {
+    if (entry.scope !== "product") {
+      continue
+    }
+
+    const commands = commandsByOwner.get(entry.owner) ?? []
+    commands.push(entry.command)
+    commandsByOwner.set(entry.owner, commands)
+  }
+
+  return [...commandsByOwner.entries()].map(([owner, commands]) => ({ commands, owner }))
+}
+
+function readCliCommandCatalog(): CliCommandCatalogEntry[] {
+  const cliDirectory = fileURLToPath(new URL("../../apps/cli/", import.meta.url))
+  const output = execFileSync(
+    "pnpm",
+    ["--silent", "--dir", cliDirectory, "exec", "tsx", "src/command-catalog.ts"],
+    {
+      encoding: "utf8",
+      maxBuffer: 1024 * 1024,
+    }
+  )
+  const value: unknown = JSON.parse(output)
+
+  if (!isRecord(value) || !Array.isArray(value.commands)) {
+    throw new Error("CLI command catalog did not return a commands array.")
+  }
+
+  return value.commands.map(parseCliCommandCatalogEntry)
+}
+
+function parseCliCommandCatalogEntry(value: unknown): CliCommandCatalogEntry {
+  if (!isRecord(value) || typeof value.command !== "string" || typeof value.scope !== "string") {
+    throw new Error("CLI command catalog returned an invalid command entry.")
+  }
+
+  if (value.scope === "product") {
+    if (typeof value.owner !== "string") {
+      throw new Error(`Product CLI command ${value.command} is missing its package owner.`)
+    }
+
+    return { command: value.command, owner: value.owner, scope: "product" }
+  }
+
+  if (!nonProductCliCommandScopes.has(value.scope)) {
+    throw new Error(`CLI command ${value.command} has an unknown scope: ${value.scope}.`)
+  }
+
+  return {
+    command: value.command,
+    scope: value.scope as NonProductCliCommandScope,
+  }
+}
+
+const nonProductCliCommandScopes = new Set(["auth-local", "out-of-action-scope", "system"])
+
+type NonProductCliCommandScope = "auth-local" | "out-of-action-scope" | "system"
+
+type CliCommandCatalogEntry =
+  | { readonly command: string; readonly owner: string; readonly scope: "product" }
+  | { readonly command: string; readonly scope: NonProductCliCommandScope }
 
 function readOpenApiDocument(): unknown {
   return parseJsonFile(new URL("../../packages/api-client/src/openapi.json", import.meta.url))

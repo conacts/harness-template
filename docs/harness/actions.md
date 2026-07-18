@@ -247,10 +247,12 @@ Run:
 pnpm actions:check
 ```
 
-The checker validates manifest shape and selected structured references. It does
-not yet prove that every declared CLI command, SDK method, harness command,
-workflow, cron job, tool, or journey exists. API coverage is stricter for
-trusted package owners listed in the repository coverage catalog.
+The checker validates manifest shape and selected structured references. The
+application CLI catalog is derived from the Commander registry and checked in
+both directions for product-owned command namespaces. SDK, harness, workflow,
+cron, tool, and journey coverage remains opt-in until each surface has a stable
+source of truth. API coverage is stricter for trusted package owners listed in
+the repository coverage catalog.
 
 `@repo/actions` has an opt-in coverage-catalog API for the next layer of
 enforcement. Programmatic callers can pass known API operation ids, CLI
@@ -277,8 +279,9 @@ data:
   `Connectors` -> `@repo/connectors`, `Documents` -> `@repo/documents`,
   `Evidence` -> `@repo/evidence`, `Exports` -> `@repo/exports`,
   `Payments` -> `@repo/payments`, and `Workspaces` -> `@repo/workspaces`;
-- product CLI command ids for agents, chats, connectors, documents, evidence,
-  exports, and workspaces;
+- product CLI command ids derived from the registered leaf commands under the
+  agents, chats, connectors, documents, evidence, exports, and workspaces
+  namespaces;
 - journey ids for package-level durable flows;
 - required product CLI command coverage for agents, chats, connectors,
   documents, evidence, exports, and workspaces;
@@ -295,8 +298,14 @@ When concrete tools are provided, catalog normalization also exposes their
 stable tool ids and AI SDK tool names for compatibility with older checker
 callers.
 
-The CLI reverse check intentionally excludes operator and credential commands
-that are not product-owned action surfaces yet:
+The CLI reverse check walks the real `createProgram()` Commander graph, so
+nested commands such as `connectors artifacts materialize` are collected
+without a parallel string list. `apps/cli/src/command-catalog.ts` classifies
+every registered leaf command. Unknown namespaces fail the checker until they
+receive a deliberate classification.
+
+The catalog intentionally excludes operator and credential commands that are
+not product-owned action surfaces:
 
 - `health`, `ready`, `identity`, and `doctor` are system diagnostics.
 - `api-keys *` commands stay local to auth/server credential management until a
@@ -304,6 +313,8 @@ that are not product-owned action surfaces yet:
 - `examples materialize-artifact-workflow` and
   `examples cleanup-artifact-workflow` are local operator tooling that consume
   examples; they are not product capabilities.
+- `pnpm harness ...` is the separate harness command surface and is not part of
+  the application Commander registry.
 
 To add another package to reverse-required API coverage:
 
@@ -322,12 +333,16 @@ To add reverse-required CLI or journey coverage:
 
 1. Confirm the CLI command or journey id is a stable product surface, not a
    diagnostic, credential, local materializer, or other operator-only command.
-2. Add a structured `{ command: "...", type: "cli" }` surface or
-   `journeyRequirements` entry to the owning public action.
-3. Add the command or journey id to the owner group in
-   `scripts/actions/coverage-catalog.ts`.
-4. Run `pnpm actions:check`; the failure should name the missing owner and
-   command or journey id if coverage is incomplete.
+2. Register product commands under a classified product namespace in
+   `createProgram()`. A new namespace must be mapped to its package owner in
+   `apps/cli/src/command-catalog.ts`; existing product namespaces are collected
+   automatically.
+3. Add a structured `{ command: "...", type: "cli" }` surface or
+   `journeyRequirements` entry to the owning public action. Journey ids still
+   use the explicit owner groups in `scripts/actions/coverage-catalog.ts`.
+4. Run `pnpm actions:check`; the failure should name a registered product
+   command missing from its owner's actions or an action CLI surface missing
+   from the registry.
 
 The desired sequence for each surface type is:
 
