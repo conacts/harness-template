@@ -79,4 +79,13 @@ describe("application context loader", () => {
     expect(malformed).toEqual({ status: "failure" })
     expect(unavailable).toEqual({ status: "failure" })
   })
+
+  it("fails closed when a successful response contains invalid JSON", async () => {
+    const state = await loadApplicationContext("", {
+      apiUrl: "https://api.example.test",
+      fetch: async () => new Response("not-json", { status: 200 }),
+    })
+
+    expect(state).toEqual({ status: "failure" })
+  })
 })

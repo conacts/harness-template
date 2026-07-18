@@ -69,7 +69,15 @@ export async function loadApplicationContext(
     return { status: "failure" }
   }
 
-  const parsed = applicationSessionContextSchema.safeParse(await response.json())
+  let body: unknown
+
+  try {
+    body = await response.json()
+  } catch {
+    return { status: "failure" }
+  }
+
+  const parsed = applicationSessionContextSchema.safeParse(body)
 
   return parsed.success ? { context: parsed.data, status: "authenticated" } : { status: "failure" }
 }
