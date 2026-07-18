@@ -104,6 +104,18 @@ commit status. An unsigned head must have no successful `signoff/ci` status; a
 signed head must report that context as `success`; a later commit must start
 unsigned again.
 
+For a pull request, record the head SHA, merge state, and status contexts in one
+machine-readable readback:
+
+```bash
+gh pr view <pr-number> --repo conacts/harness-template \
+  --json headRefOid,mergeStateStatus,statusCheckRollup
+```
+
+Treat the exact-head `signoff/ci` context as the signoff evidence. The aggregate
+merge state may also reflect independent review, deployment, or conflict
+requirements.
+
 Rollback is removal of this dedicated ruleset, not replacement of the complete
 branch-protection document. Resolve the current ruleset ID by its exact name,
 capture its JSON for the handoff record, and delete only that ID:
