@@ -1,8 +1,11 @@
 "use client"
 
 import * as React from "react"
+import type { ApplicationOrganizationContext } from "@repo/auth"
 import { ChevronsUpDown } from "lucide-react"
+import { useRouter } from "next/navigation"
 
+import { setActiveOrganization } from "@/lib/organization-switch"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,18 +17,26 @@ import {
 } from "@repo/ui/components/dropdown-menu"
 import { SidebarMenuButton } from "@repo/ui/components/sidebar"
 
-const organizations = ["Acme Operations", "Personal Sandbox", "Internal Review"] as const
-
-export function OrganizationSwitcher(): React.JSX.Element {
-  const [currentOrganization, setCurrentOrganization] = React.useState<
-    (typeof organizations)[number]
-  >(organizations[0])
+export function OrganizationSwitcher({
+  activeOrganization,
+  organizations,
+}: {
+  readonly activeOrganization: ApplicationOrganizationContext | null
+  readonly organizations: readonly ApplicationOrganizationContext[]
+}): React.JSX.Element {
+  const router = useRouter()
+  const [error, setError] = React.useState<string | null>(null)
+  const [isPending, startTransition] = React.useTransition()
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton>
-          <span className="truncate text-[0.9375rem] font-medium">{currentOrganization}</span>
+          <span className="truncate text-[0.9375rem] font-medium">
+            {isPending
+              ? "Switching organization…"
+              : (activeOrganization?.name ?? "Choose an organization")}
+          </span>
           <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
@@ -33,21 +44,34 @@ export function OrganizationSwitcher(): React.JSX.Element {
         <DropdownMenuLabel>Organizations</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup
-          value={currentOrganization}
-          onValueChange={(organization) => {
-            const nextOrganization = organizations.find((item) => item === organization)
-
-            if (nextOrganization) {
-              setCurrentOrganization(nextOrganization)
+          value={activeOrganization?.id ?? ""}
+          onValueChange={(organizationId) => {
+            if (!organizations.some((organization) => organization.id === organizationId)) {
+              return
             }
+
+            setError(null)
+            startTransition(async () => {
+              try {
+                await setActiveOrganization(organizationId)
+                router.refresh()
+              } catch {
+                setError("Organization could not be changed. Try again.")
+              }
+            })
           }}
         >
           {organizations.map((organization) => (
-            <DropdownMenuRadioItem key={organization} value={organization}>
-              {organization}
+            <DropdownMenuRadioItem key={organization.id} value={organization.id}>
+              {organization.name}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {error ? (
+          <p className="px-2 py-1.5 text-xs text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

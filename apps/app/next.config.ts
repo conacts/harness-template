@@ -8,11 +8,16 @@ const allowedDevOrigins = env.HARNESS_APP_HOST ? [env.HARNESS_APP_HOST] : undefi
 
 const nextConfig = {
   ...createNextConfig({
-    rewrites: async () =>
-      createPostHogProxyRewrites({
+    rewrites: async () => [
+      {
+        source: "/api/auth/:path*",
+        destination: `${env.NEXT_PUBLIC_API_URL}/api/auth/:path*`,
+      },
+      ...createPostHogProxyRewrites({
         path: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
         postHogHost: env.NEXT_PUBLIC_POSTHOG_HOST,
       }),
+    ],
   }),
   ...(allowedDevOrigins ? { allowedDevOrigins } : {}),
 } satisfies NextConfig

@@ -130,7 +130,7 @@ export const resolveSessionActorEffect = Effect.fn("auth.session.resolveActor")(
 
 const maximumBrowserSessionCookieLength = 16_384
 
-function createSessionHeaders(
+export function createSessionHeaders(
   cookie: string | null
 ): Effect.Effect<Headers, SessionUnauthenticatedError> {
   if (!cookie) {

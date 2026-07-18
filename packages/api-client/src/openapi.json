@@ -374,6 +374,84 @@
         },
         "required": ["actorType", "membership", "organizationId", "permissions", "userId"]
       },
+      "ApplicationSessionContextResponse": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionActorContextResponse"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "activeOrganization": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "logo": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "logo", "name", "slug"]
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "logo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "logo", "name", "slug"]
+            }
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "id": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["email", "id", "image", "name"]
+          }
+        },
+        "required": ["actor", "activeOrganization", "organizations", "user"]
+      },
       "WorkspaceListResponse": {
         "type": "object",
         "properties": {
@@ -5607,6 +5685,60 @@
           },
           "500": {
             "description": "The browser session could not be resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/session/application-context": {
+      "get": {
+        "operationId": "getApplicationSessionContext",
+        "summary": "Return signed-in application identity and authorized organization choices.",
+        "tags": ["Identity"],
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed-in application identity and organization context.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationSessionContextResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid browser session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session is not authorized for its active organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The application session context could not be resolved.",
             "content": {
               "application/json": {
                 "schema": {

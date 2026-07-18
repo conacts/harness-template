@@ -93,6 +93,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/identity/session/application-context": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Return signed-in application identity and authorized organization choices. */
+    get: operations["getApplicationSessionContext"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/workspaces": {
     parameters: {
       query?: never
@@ -1280,6 +1297,28 @@ export interface components {
       permissions: components["schemas"]["ApiPermissionSet"]
       /** @example user-id */
       userId: string
+    }
+    ApplicationSessionContextResponse: {
+      actor: components["schemas"]["SessionActorContextResponse"] & unknown
+      activeOrganization: {
+        id: string
+        logo: string | null
+        name: string
+        slug: string
+      } | null
+      organizations: {
+        id: string
+        logo: string | null
+        name: string
+        slug: string
+      }[]
+      user: {
+        /** Format: email */
+        email: string
+        id: string
+        image: string | null
+        name: string
+      }
     }
     WorkspaceListResponse: {
       workspaces: components["schemas"]["Workspace"][]
@@ -3959,6 +3998,53 @@ export interface operations {
         }
       }
       /** @description The browser session could not be resolved. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getApplicationSessionContext: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The signed-in application identity and organization context. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApplicationSessionContextResponse"]
+        }
+      }
+      /** @description The request has no valid browser session. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The session is not authorized for its active organization. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The application session context could not be resolved. */
       500: {
         headers: {
           [name: string]: unknown

@@ -15,6 +15,7 @@ const betterAuthOptions = {
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: [env.NEXT_PUBLIC_APP_URL],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,

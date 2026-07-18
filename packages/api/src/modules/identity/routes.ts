@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
-import type { SessionActorResolver } from "@repo/auth"
+import type { ApplicationSessionContextResolver, SessionActorResolver } from "@repo/auth"
 
 import {
   type ApiAuthVariables,
@@ -10,6 +10,7 @@ import {
 import { validationErrorHook } from "../../middleware/validation.js"
 import {
   getSessionActor,
+  mapSessionActorError,
   requireSessionActor,
   type SessionAuthVariables,
 } from "../../middleware/product-auth.js"
@@ -17,6 +18,7 @@ import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
 
 import {
+  applicationSessionContextResponseSchema,
   apiActorContextResponseSchema,
   identityOverviewResponseSchema,
   sessionActorContextQuerySchema,
@@ -26,6 +28,7 @@ import { createIdentityService, type IdentityService } from "./service.js"
 
 type CreateIdentityRoutesOptions = {
   authBasePath: string
+  resolveApplicationSessionContext: ApplicationSessionContextResolver
   resolveSessionActor: SessionActorResolver
   service?: IdentityService
   verifyApiKey: ApiKeyVerifier
@@ -87,6 +90,34 @@ const sessionContextRoute = createRoute({
   },
 })
 
+const applicationSessionContextRoute = createRoute({
+  method: "get",
+  operationId: "getApplicationSessionContext",
+  path: "/session/application-context",
+  summary: "Return signed-in application identity and authorized organization choices.",
+  tags: ["Identity"],
+  security: [
+    {
+      BrowserSessionAuth: [],
+    },
+  ],
+  responses: {
+    200: jsonResponse(
+      "The signed-in application identity and organization context.",
+      applicationSessionContextResponseSchema
+    ),
+    401: jsonResponse("The request has no valid browser session.", errorResponseSchema),
+    403: jsonResponse(
+      "The session is not authorized for its active organization.",
+      errorResponseSchema
+    ),
+    500: jsonResponse(
+      "The application session context could not be resolved.",
+      errorResponseSchema
+    ),
+  },
+})
+
 export function createIdentityRoutes(options: CreateIdentityRoutesOptions) {
   const service =
     options.service ??
@@ -119,6 +150,18 @@ export function createIdentityRoutes(options: CreateIdentityRoutesOptions) {
     },
     (c) => c.json(getSessionActor(c), 200)
   )
+
+  app.openapi(applicationSessionContextRoute, async (c) => {
+    try {
+      const context = await options.resolveApplicationSessionContext({
+        cookie: c.req.header("cookie") ?? null,
+      })
+
+      return c.json(context, 200)
+    } catch (error) {
+      throw mapSessionActorError(error)
+    }
+  })
 
   return app
 }

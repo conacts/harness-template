@@ -1,4 +1,7 @@
+"use client"
+
 import Link from "next/link"
+import type { ApplicationSessionContext } from "@repo/auth"
 import { Bell, Boxes, Gauge, Sparkles } from "lucide-react"
 
 import { AppCommandMenu } from "@/components/app-command-menu"
@@ -34,14 +37,25 @@ const navigation = [
   { active: false, href: "/", icon: Sparkles, label: "Agents" },
 ] as const
 
-export function AppFrame({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function AppFrame({
+  children,
+  context,
+}: {
+  readonly children: React.ReactNode
+  readonly context: ApplicationSessionContext & {
+    readonly activeOrganization: NonNullable<ApplicationSessionContext["activeOrganization"]>
+  }
+}): React.JSX.Element {
   return (
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
           <SidebarMenu className="py-1">
             <SidebarMenuItem>
-              <OrganizationSwitcher />
+              <OrganizationSwitcher
+                activeOrganization={context.activeOrganization}
+                organizations={context.organizations}
+              />
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
@@ -74,7 +88,7 @@ export function AppFrame({ children }: { children: React.ReactNode }): React.JSX
           <SidebarSeparator />
           <SidebarMenu className="py-1">
             <SidebarMenuItem>
-              <SidebarUserMenu />
+              <SidebarUserMenu user={context.user} />
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>

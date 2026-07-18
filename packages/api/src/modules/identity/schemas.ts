@@ -70,6 +70,29 @@ export const sessionActorContextResponseSchema = z
   })
   .openapi("SessionActorContextResponse")
 
+export const applicationOrganizationContextSchema = z.object({
+  id: z.string(),
+  logo: z.string().nullable(),
+  name: z.string(),
+  slug: z.string(),
+})
+
+export const applicationUserContextSchema = z.object({
+  email: z.email(),
+  id: z.string(),
+  image: z.string().nullable(),
+  name: z.string(),
+})
+
+export const applicationSessionContextResponseSchema = z
+  .object({
+    actor: sessionActorContextResponseSchema.nullable(),
+    activeOrganization: applicationOrganizationContextSchema.nullable(),
+    organizations: z.array(applicationOrganizationContextSchema),
+    user: applicationUserContextSchema,
+  })
+  .openapi("ApplicationSessionContextResponse")
+
 export const identityResourceSchema = z.enum(identityResources).openapi("IdentityResource")
 
 export const identityOverviewResponseSchema = z

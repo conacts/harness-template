@@ -320,6 +320,55 @@ describe("Better Auth browser session actors", () => {
       code: "AUTH_SESSION_MEMBERSHIP_INACTIVE",
     })
   })
+
+  it("resolves organization choices and reflects a persisted active-organization switch", async () => {
+    const first = await createAdminOrganizationFixture({
+      emailPrefix: "application-context",
+      name: "Application Context User",
+      slugPrefix: "application-context-primary",
+    })
+    const secondOrganization = await organizationBuilder()
+      .id(`org_${crypto.randomUUID()}`)
+      .slug(`application-context-secondary-${crypto.randomUUID()}`)
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_${crypto.randomUUID()}`)
+      .forUser(first.testUser)
+      .forOrganization(secondOrganization)
+      .role("member")
+      .insert(dbClient.db)
+
+    createdOrganizationIds.push(secondOrganization.id)
+
+    const headers = await createActiveOrganizationSession(
+      first.testUser.id,
+      first.testOrganization.id
+    )
+    const initialContext = await authServer.resolveApplicationSessionContext({
+      cookie: headers.get("cookie"),
+    })
+
+    expect(initialContext.activeOrganization?.id).toBe(first.testOrganization.id)
+    expect(initialContext.organizations.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([first.testOrganization.id, secondOrganization.id])
+    )
+    expect(initialContext.actor?.membership.role).toBe("admin")
+
+    await testAuth.api.setActiveOrganization({
+      body: {
+        organizationId: secondOrganization.id,
+      },
+      headers,
+    })
+
+    const switchedContext = await authServer.resolveApplicationSessionContext({
+      cookie: headers.get("cookie"),
+    })
+
+    expect(switchedContext.activeOrganization?.id).toBe(secondOrganization.id)
+    expect(switchedContext.actor?.membership.role).toBe("member")
+  })
 })
 
 async function createAdminOrganizationFixture(options: {
@@ -395,9 +444,12 @@ function createTestAuth(options: ProductionBetterAuthOptions) {
 }
 
 function assertHarnessEnv(): void {
-  const missing = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL"].filter(
-    (key) => !process.env[key]
-  )
+  const missing = [
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "DATABASE_URL",
+    "NEXT_PUBLIC_APP_URL",
+  ].filter((key) => !process.env[key])
 
   if (missing.length > 0) {
     throw new Error(

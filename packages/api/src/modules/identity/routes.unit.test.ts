@@ -1,7 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import {
+  SessionMembershipInactiveError,
   SessionOrganizationMismatchError,
   SessionUnauthenticatedError,
+  type ApplicationSessionContext,
+  type ApplicationSessionContextResolver,
   type ApiActorContext,
   type SessionActorResolver,
   type UserActorContext,
@@ -36,6 +39,29 @@ const validSessionActor = {
   },
   userId: "user_123",
 } satisfies UserActorContext
+const validApplicationContext = {
+  actor: validSessionActor,
+  activeOrganization: {
+    id: "org_123",
+    logo: null,
+    name: "Harness Operations",
+    slug: "harness-operations",
+  },
+  organizations: [
+    {
+      id: "org_123",
+      logo: null,
+      name: "Harness Operations",
+      slug: "harness-operations",
+    },
+  ],
+  user: {
+    email: "member@example.test",
+    id: "user_123",
+    image: null,
+    name: "Harness Member",
+  },
+} satisfies ApplicationSessionContext
 
 describe("identity routes", () => {
   it("returns identity metadata from the identity service", async () => {
@@ -174,12 +200,69 @@ describe("identity routes", () => {
     })
     expect(wrongOrganization.status).toBe(403)
   })
+
+  it("returns the application identity and authorized organization context", async () => {
+    const resolveApplicationSessionContext = vi.fn<ApplicationSessionContextResolver>(
+      async () => validApplicationContext
+    )
+    const app = createTestIdentityApp({
+      authBasePath: "/api/auth",
+      resolveApplicationSessionContext,
+      verifyApiKey: async () => null,
+    })
+
+    const response = await app.request("/session/application-context", {
+      headers: {
+        cookie: "better-auth.session_token=redacted",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual(validApplicationContext)
+    expect(response.status).toBe(200)
+    expect(resolveApplicationSessionContext).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+    })
+  })
+
+  it("maps application-context authentication and membership failures", async () => {
+    const resolveApplicationSessionContext = vi
+      .fn<ApplicationSessionContextResolver>()
+      .mockRejectedValueOnce(new SessionUnauthenticatedError())
+      .mockRejectedValueOnce(
+        new SessionMembershipInactiveError({
+          organizationId: "org_stale",
+          userId: "user_123",
+        })
+      )
+    const app = createTestIdentityApp({
+      authBasePath: "/api/auth",
+      resolveApplicationSessionContext,
+      verifyApiKey: async () => null,
+    })
+
+    const unauthenticated = await app.request("/session/application-context")
+    const unauthorized = await app.request("/session/application-context", {
+      headers: {
+        cookie: "better-auth.session_token=redacted",
+      },
+    })
+
+    expect(unauthenticated.status).toBe(401)
+    await expect(unauthenticated.json()).resolves.toMatchObject({
+      code: "SESSION_UNAUTHENTICATED",
+    })
+    expect(unauthorized.status).toBe(403)
+    await expect(unauthorized.json()).resolves.toMatchObject({
+      code: "SESSION_MEMBERSHIP_INACTIVE",
+    })
+  })
 })
 
 type CreateTestIdentityAppOptions = Omit<
   Parameters<typeof createIdentityRoutes>[0],
-  "resolveSessionActor"
+  "resolveApplicationSessionContext" | "resolveSessionActor"
 > & {
+  resolveApplicationSessionContext?: ApplicationSessionContextResolver
   resolveSessionActor?: SessionActorResolver
 }
 
@@ -191,6 +274,11 @@ function createTestIdentityApp(options: CreateTestIdentityAppOptions) {
     "/",
     createIdentityRoutes({
       ...options,
+      resolveApplicationSessionContext:
+        options.resolveApplicationSessionContext ??
+        (async () => {
+          throw new SessionUnauthenticatedError()
+        }),
       resolveSessionActor:
         options.resolveSessionActor ??
         (async () => {

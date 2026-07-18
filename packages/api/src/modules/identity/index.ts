@@ -7,6 +7,9 @@ export {
   type IdentityService,
 } from "./service.js"
 export {
+  applicationOrganizationContextSchema,
+  applicationSessionContextResponseSchema,
+  applicationUserContextSchema,
   apiActorContextResponseSchema,
   apiPermissionSetSchema,
   identityOverviewResponseSchema,

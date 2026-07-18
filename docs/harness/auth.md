@@ -80,6 +80,30 @@ secure-prefix handling remain Better Auth's responsibility.
 browser actor. Its optional `organizationId` query asserts the active tenant.
 It never returns a cookie, session token, or session id.
 
+## Application Shell Context
+
+Use `resolveApplicationSessionContext` from `@repo/auth/server` when a server
+application boundary needs the signed-in account plus its organization choices.
+The resolver returns only Better Auth's signed-in user fields, organizations
+listed for that user, and the normalized active membership actor. An account
+with no active organization remains authenticated but has a null actor; an
+active organization outside the returned membership list fails closed.
+
+`GET /identity/session/application-context` exposes that server-owned shape to
+the product app. The app forwards only its request cookie and does not render
+protected shell content until the response includes a validated active actor.
+Unauthenticated, stale-membership, empty-organization, and unexpected failure
+outcomes have separate UI states.
+
+The product app proxies `/api/auth/*` to the canonical API origin so Better
+Auth session cookies remain first-party to the app in local worktrees and
+deployments. Better Auth trusts the resolved `NEXT_PUBLIC_APP_URL` for these
+mutations. Organization selection calls Better Auth's
+`/api/auth/organization/set-active` endpoint; Better Auth verifies membership
+and persists `activeOrganizationId` on the session row in the worktree-isolated
+database. The app then refreshes its server context. Do not persist a second
+active-organization cookie or client-only organization list.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them
@@ -106,6 +130,7 @@ pnpm --filter @repo/access test:unit
 pnpm --filter @repo/auth test:unit
 pnpm --filter @repo/auth test:int
 pnpm --filter @repo/api test:unit
+pnpm --filter app test:unit
 ```
 
 The auth integration suite creates a real Better Auth session and organization

@@ -8,10 +8,15 @@ import {
   GitBranch,
   ShieldCheck,
 } from "lucide-react"
+import { headers } from "next/headers"
 
+import { ApplicationStatusCard } from "@/components/application-status-card"
 import { AppFrame } from "@/components/app-frame"
 import { MetricPanel } from "@/components/metric-panel"
 import { WorkQueue } from "@/components/work-queue"
+import { OrganizationSelection } from "@/components/organization-selection"
+import { loadApplicationContext } from "@/lib/application-context"
+import { env } from "@/env"
 import { Badge } from "@repo/ui/components/badge"
 import { Button } from "@repo/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card"
@@ -64,9 +69,32 @@ const activity = [
   "Runtime setup refreshed app and web service URLs",
 ] as const
 
-export default function Page(): React.JSX.Element {
+export default async function Page(): Promise<React.JSX.Element> {
+  const contextState = await loadApplicationContext((await headers()).get("cookie") ?? "", {
+    apiUrl: env.NEXT_PUBLIC_API_URL,
+  })
+
+  if (contextState.status !== "authenticated") {
+    return <ApplicationStatusCard status={contextState.status} />
+  }
+
+  const { context } = contextState
+
+  if (context.organizations.length === 0) {
+    return <ApplicationStatusCard status="empty" />
+  }
+
+  if (!context.actor || !context.activeOrganization) {
+    return <OrganizationSelection context={context} />
+  }
+
+  const activeContext = {
+    ...context,
+    activeOrganization: context.activeOrganization,
+  }
+
   return (
-    <AppFrame>
+    <AppFrame context={activeContext}>
       <div className="grid gap-5">
         <Card>
           <CardContent className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
