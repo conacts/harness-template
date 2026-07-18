@@ -12,7 +12,9 @@ class RenameFixtureError extends Data.TaggedError("RenameFixtureError")<{
 }> {}
 
 const repoRoot = path.resolve(import.meta.dirname, "..")
-const projectName = "phase-four-fixture"
+const projectName = "harness-template-next"
+const projectDisplayName = "Harness Template Next"
+const projectSnakeName = "harness_template_next"
 const RenameCheckOutput = Schema.Struct({
   changed: Schema.Array(
     Schema.Struct({
@@ -192,8 +194,16 @@ const assertRenameFixture = Effect.fn("harness.rename.fixture.assert")(function*
         return false
       }
 
-      const contents = fs.readFileSync(absolutePath, "utf8")
-      return contents.replaceAll("conacts/harness-template", "").includes("harness-template")
+      const contents = fs
+        .readFileSync(absolutePath, "utf8")
+        .replaceAll("conacts/harness-template", "")
+        .replaceAll(projectDisplayName, "")
+        .replaceAll(projectSnakeName, "")
+        .replaceAll(projectName, "")
+
+      return ["Harness Template", "harness_template", "harness-template"].some((token) =>
+        contents.includes(token)
+      )
     })
 
     if (unresolved.length > 0) {

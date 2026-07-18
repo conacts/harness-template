@@ -58,6 +58,16 @@ type PlannedTextFile = TrackedTextFile & {
   readonly replacements: number
 }
 
+type ReplacementSegment = {
+  readonly contents: string
+  readonly intentional: boolean
+}
+
+type TextRange = {
+  readonly end: number
+  readonly start: number
+}
+
 const ignoredRuntimePaths: readonly string[] = [
   ".harness/**",
   ".env.local",
@@ -156,38 +166,36 @@ export function createProjectRenamePlan(options: {
   const replacements = identityReplacements(options.from, options.to)
   const files = options.files.map((file): PlannedTextFile => {
     const hasProtectedReference = file.contents.includes(protectedRepositoryReference)
-    let nextContents = file.contents.replaceAll(protectedRepositoryReference, protectedPlaceholder)
-    let replacementCount = 0
-
-    for (const [fromToken, toToken] of replacements) {
-      const tokenCount = countOccurrences(nextContents, fromToken)
-
-      if (tokenCount > 0) {
-        replacementCount += tokenCount
-        nextContents = nextContents.replaceAll(fromToken, toToken)
-      }
-    }
-
-    nextContents = nextContents.replaceAll(protectedPlaceholder, protectedRepositoryReference)
+    const replacement = replaceIdentityTokens(
+      file.contents.replaceAll(protectedRepositoryReference, protectedPlaceholder),
+      replacements
+    )
 
     if (hasProtectedReference) {
       skipped.push({ path: file.path, reason: "repository-reference-preserved" })
     }
 
-    const searchableContents = nextContents.replaceAll(protectedRepositoryReference, "")
-
     for (const [fromToken] of replacements) {
-      const count = countOccurrences(searchableContents, fromToken)
+      const count = countUnresolvedOccurrences(
+        replacement.contents,
+        fromToken,
+        replacement.intentionalRanges
+      )
 
       if (count > 0) {
         unresolved.push({ count, path: file.path, token: fromToken })
       }
     }
 
+    const nextContents = replacement.contents.replaceAll(
+      protectedPlaceholder,
+      protectedRepositoryReference
+    )
+
     return {
       ...file,
       nextContents,
-      replacements: replacementCount,
+      replacements: replacement.count,
     }
   })
 
@@ -223,6 +231,142 @@ function identityReplacements(
     [from.snakeName, to.snakeName],
     [from.slug, to.slug],
   ]
+}
+
+function replaceIdentityTokens(
+  contents: string,
+  replacements: readonly (readonly [string, string])[]
+): {
+  readonly contents: string
+  readonly count: number
+  readonly intentionalRanges: readonly TextRange[]
+} {
+  let count = 0
+  let segments: readonly ReplacementSegment[] = [{ contents, intentional: false }]
+
+  for (const [fromToken, toToken] of replacements) {
+    segments = segments.flatMap((segment): readonly ReplacementSegment[] => {
+      if (segment.intentional || !segment.contents.includes(fromToken)) {
+        return [segment]
+      }
+
+      const targetProtectedSegments = shouldProtectExistingTarget(fromToken, toToken)
+        ? splitProtectedTargetSegments(segment.contents, toToken)
+        : [segment]
+
+      return targetProtectedSegments.flatMap((targetSegment): readonly ReplacementSegment[] => {
+        if (targetSegment.intentional || !targetSegment.contents.includes(fromToken)) {
+          return [targetSegment]
+        }
+
+        const parts = targetSegment.contents.split(fromToken)
+        count += parts.length - 1
+
+        return parts.flatMap((part, index): readonly ReplacementSegment[] => {
+          const unchanged = { contents: part, intentional: false }
+
+          if (index === parts.length - 1) {
+            return [unchanged]
+          }
+
+          return [unchanged, { contents: toToken, intentional: true }]
+        })
+      })
+    })
+  }
+
+  const intentionalRanges: TextRange[] = []
+  let offset = 0
+
+  for (const segment of segments) {
+    const start = offset
+    offset += segment.contents.length
+
+    if (!segment.intentional || start === offset) {
+      continue
+    }
+
+    intentionalRanges.push({ start, end: offset })
+  }
+
+  return {
+    contents: segments.map((segment) => segment.contents).join(""),
+    count,
+    intentionalRanges,
+  }
+}
+
+function shouldProtectExistingTarget(fromToken: string, toToken: string): boolean {
+  let previousEnd = 0
+  let offset = 0
+  let found = false
+
+  while (offset < toToken.length) {
+    const start = toToken.indexOf(fromToken, offset)
+
+    if (start === -1) {
+      break
+    }
+
+    if (found && start < previousEnd) {
+      // Overlapping matches are indistinguishable from genuine source overlap,
+      // so keep those on the conservative unresolved path.
+      return false
+    }
+
+    found = true
+    previousEnd = start + fromToken.length
+    offset = start + 1
+  }
+
+  return found
+}
+
+function splitProtectedTargetSegments(
+  contents: string,
+  targetToken: string
+): readonly ReplacementSegment[] {
+  const parts = contents.split(targetToken)
+
+  return parts.flatMap((part, index): readonly ReplacementSegment[] => {
+    const unchanged = { contents: part, intentional: false }
+
+    if (index === parts.length - 1) {
+      return [unchanged]
+    }
+
+    return [unchanged, { contents: targetToken, intentional: true }]
+  })
+}
+
+function countUnresolvedOccurrences(
+  contents: string,
+  token: string,
+  intentionalRanges: readonly TextRange[]
+): number {
+  let count = 0
+  let offset = 0
+
+  while (offset < contents.length) {
+    const start = contents.indexOf(token, offset)
+
+    if (start === -1) {
+      break
+    }
+
+    const end = start + token.length
+    const intentionallyPresent = intentionalRanges.some(
+      (range) => range.start <= start && end <= range.end
+    )
+
+    if (!intentionallyPresent) {
+      count += 1
+    }
+
+    offset = start + 1
+  }
+
+  return count
 }
 
 const readTrackedTextFilesEffect = Effect.fn("harness.project.rename.readTracked")(function* (
@@ -331,14 +475,6 @@ function validateCoreIdentityTargets(
 
 function isTextPath(filePath: string): boolean {
   return textExtensions.has(path.extname(filePath)) || textFilenames.has(path.basename(filePath))
-}
-
-function countOccurrences(contents: string, token: string): number {
-  if (!token) {
-    return 0
-  }
-
-  return contents.split(token).length - 1
 }
 
 function comparePaths(left: { readonly path: string }, right: { readonly path: string }): number {

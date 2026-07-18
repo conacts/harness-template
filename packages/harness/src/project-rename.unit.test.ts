@@ -68,6 +68,158 @@ describe("createProjectRenamePlan", () => {
       assert.deepStrictEqual(plan.unresolved, [])
     })
   )
+
+  it.effect("accepts every target identity form when it contains the prior identity", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("harness-template-next")
+      const plan = createProjectRenamePlan({
+        files: [
+          {
+            contents: [
+              "# Harness Template",
+              "service=harness-template-api",
+              "database=harness_template",
+            ].join("\n"),
+            path: "README.md",
+          },
+        ],
+        from,
+        to,
+      })
+
+      assert.include(plan.files[0]?.nextContents ?? "", "# Harness Template Next")
+      assert.include(plan.files[0]?.nextContents ?? "", "service=harness-template-next-api")
+      assert.include(plan.files[0]?.nextContents ?? "", "database=harness_template_next")
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
+  it.effect("preserves target identity forms that already exist before rename", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("harness-template-next")
+      const contents = [
+        "# Harness Template Next",
+        "previous=Harness Template",
+        "service=harness-template-next",
+        "previous-service=harness-template",
+        "database=harness_template_next",
+        "previous_database=harness_template",
+      ].join("\n")
+      const plan = createProjectRenamePlan({
+        files: [{ contents, path: "existing-targets.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(
+        plan.files[0]?.nextContents,
+        [
+          "# Harness Template Next",
+          "previous=Harness Template Next",
+          "service=harness-template-next",
+          "previous-service=harness-template-next",
+          "database=harness_template_next",
+          "previous_database=harness_template_next",
+        ].join("\n")
+      )
+      assert.strictEqual(plan.files[0]?.replacements, 3)
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
+  it.effect("preserves repeated target identity forms that already exist before rename", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("foo-bar")
+      const to = yield* normalizeProjectIdentityEffect("foo-bar-foo-bar")
+      const contents = [
+        "# Foo Bar Foo Bar",
+        "previous=Foo Bar",
+        "service=foo-bar-foo-bar",
+        "previous-service=foo-bar",
+        "database=foo_bar_foo_bar",
+        "previous_database=foo_bar",
+      ].join("\n")
+      const plan = createProjectRenamePlan({
+        files: [{ contents, path: "existing-repeated-targets.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(
+        plan.files[0]?.nextContents,
+        [
+          "# Foo Bar Foo Bar",
+          "previous=Foo Bar Foo Bar",
+          "service=foo-bar-foo-bar",
+          "previous-service=foo-bar-foo-bar",
+          "database=foo_bar_foo_bar",
+          "previous_database=foo_bar_foo_bar",
+        ].join("\n")
+      )
+      assert.strictEqual(plan.files[0]?.replacements, 3)
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
+  it.effect("reports an old identity formed outside an intentional target replacement", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("next-harness")
+      const plan = createProjectRenamePlan({
+        files: [
+          {
+            contents: "service=harness-template-template\n",
+            path: "service.txt",
+          },
+        ],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "service=next-harness-template\n")
+      assert.deepStrictEqual(plan.unresolved, [
+        { count: 1, path: "service.txt", token: "harness-template" },
+      ])
+    })
+  )
+
+  it.effect("reports a surviving old identity that overlaps an intentional replacement", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("aaa")
+      const to = yield* normalizeProjectIdentityEffect("aaaa")
+      const plan = createProjectRenamePlan({
+        files: [{ contents: "aaaa", path: "self-overlap.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "aaaaa")
+      assert.includeDeepMembers(
+        [...plan.unresolved],
+        [{ count: 1, path: "self-overlap.txt", token: "aaa" }]
+      )
+    })
+  )
+
+  it.effect("reports an old identity spanning adjacent replacement outputs", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("aaa")
+      const to = yield* normalizeProjectIdentityEffect("aa")
+      const plan = createProjectRenamePlan({
+        files: [{ contents: "aaaaaa", path: "adjacent-overlap.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "aaaa")
+      assert.includeDeepMembers(
+        [...plan.unresolved],
+        [{ count: 2, path: "adjacent-overlap.txt", token: "aaa" }]
+      )
+    })
+  )
 })
 
 describe("renameProjectEffect", () => {
@@ -78,7 +230,7 @@ describe("renameProjectEffect", () => {
         const result = yield* renameProjectEffect({
           currentProjectName: "harness-template",
           mode: "write",
-          projectName: "Acme Platform",
+          projectName: "harness-template-next",
           repoRoot,
         })
 
@@ -114,9 +266,9 @@ describe("renameProjectEffect", () => {
         )
 
         const repeated = yield* renameProjectEffect({
-          currentProjectName: "acme-platform",
+          currentProjectName: "harness-template-next",
           mode: "write",
-          projectName: "Acme Platform",
+          projectName: "harness-template-next",
           repoRoot,
         })
 
