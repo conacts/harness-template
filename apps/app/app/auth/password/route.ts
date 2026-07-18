@@ -1,3 +1,5 @@
+import { isIP } from "node:net"
+
 import { z } from "zod"
 
 import { env } from "../../../env"
@@ -46,10 +48,7 @@ export async function POST(request: Request): Promise<Response> {
           password: input.password,
         }),
         cache: "no-store",
-        headers: {
-          "content-type": "application/json",
-          origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
-        },
+        headers: createBetterAuthHeaders(request),
         method: "POST",
         redirect: "manual",
       }
@@ -88,6 +87,25 @@ export async function POST(request: Request): Promise<Response> {
     headers,
     status: 303,
   })
+}
+
+function createBetterAuthHeaders(request: Request): Headers {
+  const headers = new Headers({
+    "content-type": "application/json",
+    origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
+  })
+  const clientIp = request.headers.get("x-vercel-forwarded-for")?.trim()
+  const userAgent = request.headers.get("user-agent")?.trim()
+
+  if (clientIp && isIP(clientIp)) {
+    headers.set("x-forwarded-for", clientIp)
+  }
+
+  if (userAgent) {
+    headers.set("user-agent", userAgent)
+  }
+
+  return headers
 }
 
 async function parsePasswordAuthInput(request: Request) {

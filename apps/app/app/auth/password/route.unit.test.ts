@@ -25,13 +25,20 @@ describe("password authentication browser adapter", () => {
     )
     vi.stubGlobal("fetch", request)
 
-    const response = await POST(
-      createPasswordRequest("/auth/password", {
-        email: " member@example.test ",
-        mode: "sign-in",
-        password: "correct horse battery staple",
-      })
-    )
+    const passwordRequest = createPasswordRequest("/auth/password", {
+      email: " member@example.test ",
+      mode: "sign-in",
+      password: "correct horse battery staple",
+    })
+    passwordRequest.headers.set("authorization", "Bearer must-not-be-forwarded")
+    passwordRequest.headers.set("cookie", "better-auth.session_token=must-not-be-forwarded")
+    passwordRequest.headers.set("user-agent", "Harness Browser/1.0")
+    passwordRequest.headers.set("x-api-key", "must-not-be-forwarded")
+    passwordRequest.headers.set("x-forwarded-for", "198.51.100.10")
+    passwordRequest.headers.set("x-unrelated", "must-not-be-forwarded")
+    passwordRequest.headers.set("x-vercel-forwarded-for", "203.0.113.42")
+
+    const response = await POST(passwordRequest)
 
     expect(request).toHaveBeenCalledWith(
       new URL("/api/auth/sign-in/email", env.NEXT_PUBLIC_API_URL),
@@ -41,10 +48,12 @@ describe("password authentication browser adapter", () => {
           password: "correct horse battery staple",
         }),
         cache: "no-store",
-        headers: {
+        headers: new Headers({
           "content-type": "application/json",
           origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
-        },
+          "user-agent": "Harness Browser/1.0",
+          "x-forwarded-for": "203.0.113.42",
+        }),
         method: "POST",
         redirect: "manual",
       }
@@ -54,6 +63,26 @@ describe("password authentication browser adapter", () => {
     expect(response.headers.get("set-cookie")).toContain("better-auth.session_token=redacted")
     expect(response.headers.get("set-cookie")).not.toContain("unrelated-cookie")
     await expect(response.text()).resolves.toBe("")
+  })
+
+  it("does not trust a caller-supplied forwarding chain", async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({ ok: true }))
+    vi.stubGlobal("fetch", request)
+    const passwordRequest = createPasswordRequest("/auth/password", {
+      email: " member@example.test ",
+      mode: "sign-in",
+      password: "correct horse battery staple",
+    })
+    passwordRequest.headers.set("user-agent", "Harness Browser/1.0")
+    passwordRequest.headers.set("x-forwarded-for", "198.51.100.10")
+    passwordRequest.headers.set("x-vercel-forwarded-for", "203.0.113.42, 198.51.100.10")
+
+    await POST(passwordRequest)
+
+    const forwardedHeaders = new Headers(request.mock.calls[0]?.[1]?.headers)
+
+    expect(forwardedHeaders.get("user-agent")).toBe("Harness Browser/1.0")
+    expect(forwardedHeaders.has("x-forwarded-for")).toBe(false)
   })
 
   it("forwards account creation and returns to the application", async () => {
