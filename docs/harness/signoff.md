@@ -80,6 +80,44 @@ A successful status is evidence. It becomes a merge requirement only when the
 GitHub repository has a branch ruleset or branch-protection rule that requires
 `signoff/ci` on the default branch.
 
+The source repository, `conacts/harness-template`, enforces that requirement
+with one repository ruleset named `Require signoff/ci on main`. The ruleset:
+
+- targets `~DEFAULT_BRANCH` and is active;
+- contains only the `required_status_checks` rule for `signoff/ci`;
+- has no bypass actors; and
+- does not require the branch to be current with the base branch before the
+  exact-head status can satisfy the rule.
+
+Keep this rule separate from review, admin, restriction, and merge policy so a
+status-check change cannot replace those settings. Inventory both repository
+rulesets and effective default-branch rules before changing it:
+
+```bash
+gh api repos/conacts/harness-template/rulesets
+gh api repos/conacts/harness-template/rules/branches/main
+gh api repos/conacts/harness-template
+```
+
+Verify the active rule by reading the effective branch rules and the exact
+commit status. An unsigned head must have no successful `signoff/ci` status; a
+signed head must report that context as `success`; a later commit must start
+unsigned again.
+
+Rollback is removal of this dedicated ruleset, not replacement of the complete
+branch-protection document. Resolve the current ruleset ID by its exact name,
+capture its JSON for the handoff record, and delete only that ID:
+
+```bash
+gh api repos/conacts/harness-template/rulesets \
+  --jq '.[] | select(.name == "Require signoff/ci on main") | {id, name, enforcement}'
+gh api --method DELETE repos/conacts/harness-template/rulesets/<ruleset-id>
+```
+
+After rollback, read the rulesets and effective branch rules again. Recreate
+the dedicated rule from the captured JSON if rollback validation fails; do not
+call `gh signoff install` or mutate unrelated rulesets.
+
 Configure that rule through the repository's normal administration path while
 preserving existing review, admin, restriction, and required-check settings.
 Some private-repository plans do not support the required rule. In that case,
