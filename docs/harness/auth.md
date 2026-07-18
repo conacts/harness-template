@@ -110,23 +110,27 @@ not persist a second active-organization cookie or client-only organization
 list.
 
 The default browser entry flow uses Better Auth email and password credentials.
-`/sign-in` and `/sign-up` post to a same-origin app route that rejects foreign
-origins, forwards the validated credential body once to the canonical Better
-Auth API, copies only Better Auth's session cookie, and redirects to the
-server-rendered application context. That adapter forwards the browser user
-agent and maps Vercel's platform-owned `x-vercel-forwarded-for` value to Better
-Auth's `x-forwarded-for` client-IP input only when the value is one valid IP.
-It never trusts an incoming `x-forwarded-for` chain or forwards browser
-cookies, authorization or API-key headers, or unrelated request metadata.
-Non-Vercel deployments must define an equivalent trusted single-IP boundary;
-they must not copy a caller-controlled forwarding chain. Credentials never
-enter a URL, client storage, application props, or error messages. Open account
-creation is intentional for the product-neutral template; new accounts enter
-the existing no-organization state until an owner invites them. Passwords are
-8 to 128 characters, stay out of client storage and application logs, and use
-Better Auth's credential hashing. Email verification and password recovery are
-not enabled until the email-delivery boundary owns those messages; the UI must
-not claim that either flow exists.
+`/sign-in` and `/sign-up` post to a same-origin app route that requires the
+browser `Origin` to match the actual request-target origin. The route therefore
+supports the app's Vercel preview aliases without accepting a foreign origin or
+trusting caller-controlled forwarding metadata. It forwards that validated
+origin and the credential body once to the canonical Better Auth API, copies
+only Better Auth's session cookie, and redirects on the same validated origin
+to the server-rendered application context. That adapter
+forwards the browser user agent and maps Vercel's platform-owned
+`x-vercel-forwarded-for` value to Better Auth's `x-forwarded-for` client-IP
+input only when the value is one valid IP. It never trusts an incoming
+`x-forwarded-for` chain or forwards browser cookies, authorization or API-key
+headers, or unrelated request metadata. Non-Vercel deployments must define an
+equivalent trusted single-IP boundary; they must not copy a caller-controlled
+forwarding chain. Credentials never enter a URL, client storage, application
+props, or error messages. Open account creation is intentional for the
+product-neutral template; new accounts enter the existing no-organization
+state until an owner invites them. Passwords are 8 to 128 characters, stay out
+of client storage and application logs, and use Better Auth's credential
+hashing. Email verification and password recovery are not enabled until the
+email-delivery boundary owns those messages; the UI must not claim that either
+flow exists.
 
 ## Failure Contract
 

@@ -121,6 +121,30 @@ describe("password authentication browser adapter", () => {
     expect(response.headers.get("location")).toBe(new URL("/", env.NEXT_PUBLIC_APP_URL).toString())
   })
 
+  it("accepts the actual same-origin preview alias when it differs from the deployment URL", async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({ ok: true }))
+    vi.stubGlobal("fetch", request)
+    const previewAlias = "https://app-git-feature.password-auth.example.test"
+
+    const response = await POST(
+      createPasswordRequest(
+        "/auth/password",
+        {
+          email: "member@example.test",
+          mode: "sign-in",
+          password: "correct horse battery staple",
+        },
+        previewAlias
+      )
+    )
+
+    const forwardedHeaders = new Headers(request.mock.calls[0]?.[1]?.headers)
+
+    expect(forwardedHeaders.get("origin")).toBe(previewAlias)
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${previewAlias}/`)
+  })
+
   it("rejects cross-origin credential submission without calling Better Auth", async () => {
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal("fetch", request)
@@ -130,6 +154,8 @@ describe("password authentication browser adapter", () => {
       password: "correct horse battery staple",
     })
     passwordRequest.headers.set("origin", "https://attacker.example")
+    passwordRequest.headers.set("x-forwarded-host", "attacker.example")
+    passwordRequest.headers.set("x-forwarded-proto", "https")
 
     const response = await POST(passwordRequest)
 
@@ -160,11 +186,15 @@ describe("password authentication browser adapter", () => {
   })
 })
 
-function createPasswordRequest(pathname: string, input: Record<string, string>): Request {
-  return new Request(new URL(pathname, env.NEXT_PUBLIC_APP_URL), {
+function createPasswordRequest(
+  pathname: string,
+  input: Record<string, string>,
+  requestOrigin: string = env.NEXT_PUBLIC_APP_URL
+): Request {
+  return new Request(new URL(pathname, requestOrigin), {
     body: new URLSearchParams(input),
     headers: {
-      origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
+      origin: new URL(requestOrigin).origin,
     },
     method: "POST",
   })

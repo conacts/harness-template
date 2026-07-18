@@ -21,14 +21,16 @@ const passwordAuthInputSchema = z.discriminatedUnion("mode", [
 ])
 
 export async function POST(request: Request): Promise<Response> {
-  if (request.headers.get("origin") !== new URL(env.NEXT_PUBLIC_APP_URL).origin) {
+  const requestOrigin = new URL(request.url).origin
+
+  if (request.headers.get("origin") !== requestOrigin) {
     return new Response(null, { status: 403 })
   }
 
   const parsed = await parsePasswordAuthInput(request)
 
   if (!parsed.input) {
-    return redirectWithError(parsed.mode, "invalid-request")
+    return redirectWithError(parsed.mode, "invalid-request", requestOrigin)
   }
 
   const { input } = parsed
@@ -48,13 +50,13 @@ export async function POST(request: Request): Promise<Response> {
           password: input.password,
         }),
         cache: "no-store",
-        headers: createBetterAuthHeaders(request),
+        headers: createBetterAuthHeaders(request, requestOrigin),
         method: "POST",
         redirect: "manual",
       }
     )
   } catch {
-    return redirectWithError(input.mode, "unavailable")
+    return redirectWithError(input.mode, "unavailable", requestOrigin)
   }
 
   if (!response.ok) {
@@ -65,11 +67,11 @@ export async function POST(request: Request): Promise<Response> {
           ? "account-unavailable"
           : "unavailable"
 
-    return redirectWithError(input.mode, code)
+    return redirectWithError(input.mode, code, requestOrigin)
   }
 
   const headers = new Headers({
-    location: new URL("/", env.NEXT_PUBLIC_APP_URL).toString(),
+    location: new URL("/", requestOrigin).toString(),
   })
 
   for (const cookie of response.headers.getSetCookie()) {
@@ -89,10 +91,10 @@ export async function POST(request: Request): Promise<Response> {
   })
 }
 
-function createBetterAuthHeaders(request: Request): Headers {
+function createBetterAuthHeaders(request: Request, requestOrigin: string): Headers {
   const headers = new Headers({
     "content-type": "application/json",
-    origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
+    origin: requestOrigin,
   })
   const clientIp = request.headers.get("x-vercel-forwarded-for")?.trim()
   const userAgent = request.headers.get("user-agent")?.trim()
@@ -132,8 +134,12 @@ async function parsePasswordAuthInput(request: Request) {
   }
 }
 
-function redirectWithError(mode: "sign-in" | "sign-up", code: PasswordAuthErrorCode): Response {
-  const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", env.NEXT_PUBLIC_APP_URL)
+function redirectWithError(
+  mode: "sign-in" | "sign-up",
+  code: PasswordAuthErrorCode,
+  requestOrigin: string
+): Response {
+  const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", requestOrigin)
   location.searchParams.set("error", code)
 
   return new Response(null, {
