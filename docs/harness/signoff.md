@@ -140,6 +140,7 @@ jq -e '
   .conditions.ref_name.exclude == [] and
   (.rules | length == 1) and
   .rules[0].type == "required_status_checks" and
+  .rules[0].parameters.strict_required_status_checks_policy == false and
   .rules[0].parameters.required_status_checks == [{"context": "signoff/ci"}]
 ' "${SIGNOFF_RULESET_BACKUP}"
 gh api --method DELETE \
