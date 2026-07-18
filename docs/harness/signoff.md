@@ -142,9 +142,9 @@ jq -e '
   .rules[0].type == "required_status_checks" and
   .rules[0].parameters.strict_required_status_checks_policy == false and
   .rules[0].parameters.required_status_checks == [{"context": "signoff/ci"}]
-' "${SIGNOFF_RULESET_BACKUP}"
-gh api --method DELETE \
-  "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}"
+' "${SIGNOFF_RULESET_BACKUP}" &&
+  gh api --method DELETE \
+    "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}"
 ```
 
 After rollback, read the rulesets and effective branch rules again. A zero
