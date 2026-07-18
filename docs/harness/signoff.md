@@ -118,17 +118,47 @@ requirements.
 
 Rollback is removal of this dedicated ruleset, not replacement of the complete
 branch-protection document. Resolve the current ruleset ID by its exact name,
-capture its JSON for the handoff record, and delete only that ID:
+capture a restore-ready create payload, validate that payload, and delete only
+that ID:
 
 ```bash
-gh api repos/conacts/harness-template/rulesets \
-  --jq '.[] | select(.name == "Require signoff/ci on main") | {id, name, enforcement}'
-gh api --method DELETE repos/conacts/harness-template/rulesets/<ruleset-id>
+SIGNOFF_RULESET_ID="$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main") | .id]
+    | if length == 1 then .[0]
+      else error("expected exactly one signoff ruleset")
+      end')"
+SIGNOFF_RULESET_BACKUP="$(mktemp)"
+gh api "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}" \
+  --jq '{name, target, enforcement, bypass_actors, conditions, rules}' \
+  > "${SIGNOFF_RULESET_BACKUP}"
+jq -e '
+  .name == "Require signoff/ci on main" and
+  .target == "branch" and
+  .enforcement == "active" and
+  .bypass_actors == [] and
+  .conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
+  .conditions.ref_name.exclude == [] and
+  (.rules | length == 1) and
+  .rules[0].type == "required_status_checks" and
+  .rules[0].parameters.required_status_checks == [{"context": "signoff/ci"}]
+' "${SIGNOFF_RULESET_BACKUP}"
+gh api --method DELETE \
+  "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}"
 ```
 
 After rollback, read the rulesets and effective branch rules again. Recreate
-the dedicated rule from the captured JSON if rollback validation fails; do not
-call `gh signoff install` or mutate unrelated rulesets.
+the dedicated rule only when it is absent and rollback validation fails:
+
+```bash
+test "$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main")] | length')" -eq 0
+gh api --method POST repos/conacts/harness-template/rulesets \
+  --input "${SIGNOFF_RULESET_BACKUP}"
+```
+
+The backup intentionally contains only the fields accepted when creating the
+one dedicated ruleset. Keep it until rollback validation or recreation is
+complete. Do not call `gh signoff install` or mutate unrelated rulesets.
 
 Configure that rule through the repository's normal administration path while
 preserving existing review, admin, restriction, and required-check settings.
