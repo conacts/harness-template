@@ -1,6 +1,6 @@
 import type { ApplicationSessionContext } from "@repo/auth"
 
-import { OrganizationSwitcher } from "@/components/organization-switcher"
+import { OrganizationSwitcher } from "./organization-switcher"
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card"
 
 export function OrganizationSelection({
@@ -19,7 +19,11 @@ export function OrganizationSelection({
             Select the organization whose application context you want to use. Your choice is stored
             with this Better Auth session.
           </p>
-          <OrganizationSwitcher activeOrganization={null} organizations={context.organizations} />
+          <OrganizationSwitcher
+            activeOrganization={null}
+            organizations={context.organizations}
+            triggerVariant="standalone"
+          />
         </CardContent>
       </Card>
     </main>

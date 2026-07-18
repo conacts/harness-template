@@ -15,30 +15,42 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu"
+import { Button } from "@repo/ui/components/button"
 import { SidebarMenuButton } from "@repo/ui/components/sidebar"
 
 export function OrganizationSwitcher({
   activeOrganization,
   organizations,
+  triggerVariant = "sidebar",
 }: {
   readonly activeOrganization: ApplicationOrganizationContext | null
   readonly organizations: readonly ApplicationOrganizationContext[]
+  readonly triggerVariant?: "sidebar" | "standalone"
 }): React.JSX.Element {
   const router = useRouter()
   const [error, setError] = React.useState<string | null>(null)
   const [isPending, startTransition] = React.useTransition()
+  const triggerContent = (
+    <>
+      <span className="truncate text-[0.9375rem] font-medium">
+        {isPending
+          ? "Switching organization…"
+          : (activeOrganization?.name ?? "Choose an organization")}
+      </span>
+      <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
+    </>
+  )
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton>
-          <span className="truncate text-[0.9375rem] font-medium">
-            {isPending
-              ? "Switching organization…"
-              : (activeOrganization?.name ?? "Choose an organization")}
-          </span>
-          <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
-        </SidebarMenuButton>
+        {triggerVariant === "standalone" ? (
+          <Button variant="outline" className="w-full justify-between">
+            {triggerContent}
+          </Button>
+        ) : (
+          <SidebarMenuButton>{triggerContent}</SidebarMenuButton>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel>Organizations</DropdownMenuLabel>
