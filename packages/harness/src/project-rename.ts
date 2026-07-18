@@ -276,13 +276,7 @@ function replaceIdentityTokens(
       continue
     }
 
-    const previous = introducedRanges.at(-1)
-
-    if (previous?.end === start) {
-      introducedRanges[introducedRanges.length - 1] = { start: previous.start, end: offset }
-    } else {
-      introducedRanges.push({ start, end: offset })
-    }
+    introducedRanges.push({ start, end: offset })
   }
 
   return {

@@ -134,6 +134,24 @@ describe("createProjectRenamePlan", () => {
       )
     })
   )
+
+  it.effect("reports an old identity spanning adjacent replacement outputs", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("aaa")
+      const to = yield* normalizeProjectIdentityEffect("aa")
+      const plan = createProjectRenamePlan({
+        files: [{ contents: "aaaaaa", path: "adjacent-overlap.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "aaaa")
+      assert.includeDeepMembers(
+        [...plan.unresolved],
+        [{ count: 2, path: "adjacent-overlap.txt", token: "aaa" }]
+      )
+    })
+  )
 })
 
 describe("renameProjectEffect", () => {
