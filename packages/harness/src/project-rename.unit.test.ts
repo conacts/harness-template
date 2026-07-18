@@ -68,6 +68,54 @@ describe("createProjectRenamePlan", () => {
       assert.deepStrictEqual(plan.unresolved, [])
     })
   )
+
+  it.effect("accepts every target identity form when it contains the prior identity", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("harness-template-next")
+      const plan = createProjectRenamePlan({
+        files: [
+          {
+            contents: [
+              "# Harness Template",
+              "service=harness-template-api",
+              "database=harness_template",
+            ].join("\n"),
+            path: "README.md",
+          },
+        ],
+        from,
+        to,
+      })
+
+      assert.include(plan.files[0]?.nextContents ?? "", "# Harness Template Next")
+      assert.include(plan.files[0]?.nextContents ?? "", "service=harness-template-next-api")
+      assert.include(plan.files[0]?.nextContents ?? "", "database=harness_template_next")
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
+  it.effect("reports an old identity formed outside an intentional target replacement", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("next-harness")
+      const plan = createProjectRenamePlan({
+        files: [
+          {
+            contents: "service=harness-template-template\n",
+            path: "service.txt",
+          },
+        ],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "service=next-harness-template\n")
+      assert.deepStrictEqual(plan.unresolved, [
+        { count: 1, path: "service.txt", token: "harness-template" },
+      ])
+    })
+  )
 })
 
 describe("renameProjectEffect", () => {
@@ -78,7 +126,7 @@ describe("renameProjectEffect", () => {
         const result = yield* renameProjectEffect({
           currentProjectName: "harness-template",
           mode: "write",
-          projectName: "Acme Platform",
+          projectName: "harness-template-next",
           repoRoot,
         })
 
@@ -114,9 +162,9 @@ describe("renameProjectEffect", () => {
         )
 
         const repeated = yield* renameProjectEffect({
-          currentProjectName: "acme-platform",
+          currentProjectName: "harness-template-next",
           mode: "write",
-          projectName: "Acme Platform",
+          projectName: "harness-template-next",
           repoRoot,
         })
 

@@ -26,6 +26,10 @@ most 48 characters.
 
 `--check` and `--dry-run` are mutually exclusive. Repeating the default command
 with the same normalized project name produces an empty `changed` list.
+Targets may extend the current identity, such as `harness-template-next`. The
+planner tracks which output ranges were introduced by each identity replacement
+so those intentional overlaps do not hide old identity occurrences that remain
+elsewhere in the resulting text.
 
 ## JSON Contract
 
