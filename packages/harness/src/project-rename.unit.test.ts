@@ -116,6 +116,24 @@ describe("createProjectRenamePlan", () => {
       ])
     })
   )
+
+  it.effect("reports a surviving old identity that overlaps an intentional replacement", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("aaa")
+      const to = yield* normalizeProjectIdentityEffect("aaaa")
+      const plan = createProjectRenamePlan({
+        files: [{ contents: "aaaa", path: "self-overlap.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(plan.files[0]?.nextContents, "aaaaa")
+      assert.includeDeepMembers(
+        [...plan.unresolved],
+        [{ count: 1, path: "self-overlap.txt", token: "aaa" }]
+      )
+    })
+  )
 })
 
 describe("renameProjectEffect", () => {

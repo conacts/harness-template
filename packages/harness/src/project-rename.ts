@@ -316,7 +316,7 @@ function countUnresolvedOccurrences(
       count += 1
     }
 
-    offset = end
+    offset = start + 1
   }
 
   return count
