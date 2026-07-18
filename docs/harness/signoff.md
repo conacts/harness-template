@@ -146,8 +146,18 @@ gh api --method DELETE \
   "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}"
 ```
 
-After rollback, read the rulesets and effective branch rules again. Recreate
-the dedicated rule only when it is absent and rollback validation fails:
+After rollback, read the rulesets and effective branch rules again. A zero
+count confirms that the dedicated rule is absent; stop here when rollback
+validation succeeds:
+
+```bash
+test "$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main")] | length')" -eq 0
+```
+
+If a later validation fails and you intentionally reverse the rollback, run
+this separate recovery block. It first proves the dedicated rule is still
+absent, then recreates only that rule from the validated backup:
 
 ```bash
 test "$(gh api repos/conacts/harness-template/rulesets \
