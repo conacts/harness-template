@@ -247,6 +247,62 @@ describe("Better Auth API keys", () => {
   })
 })
 
+describe("Better Auth email and password", () => {
+  it("creates an account and signs in through the production HTTP boundary", async () => {
+    const suffix = crypto.randomUUID()
+    const email = `password-${suffix}@example.test`
+    const password = "correct horse battery staple"
+    const origin = process.env.NEXT_PUBLIC_APP_URL!
+    const authBaseUrl = process.env.BETTER_AUTH_URL!
+
+    const signUpResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-up/email", authBaseUrl), {
+        body: JSON.stringify({
+          email,
+          name: "Password Test User",
+          password,
+        }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(signUpResponse.status).toBe(200)
+    const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
+    createdUserIds.push(signUpBody.user.id)
+
+    const signInResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {
+        body: JSON.stringify({ email, password }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(signInResponse.status).toBe(200)
+    expect(signInResponse.headers.get("set-cookie")).toContain("better-auth.session_token=")
+
+    const rejectedResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {
+        body: JSON.stringify({ email, password: "incorrect password" }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(rejectedResponse.status).toBe(401)
+  })
+})
+
 describe("Better Auth browser session actors", () => {
   it("resolves an active organization member through a signed Better Auth cookie", async () => {
     const { testOrganization, testUser } = await createAdminOrganizationFixture({

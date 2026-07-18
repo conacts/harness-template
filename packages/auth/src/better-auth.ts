@@ -16,6 +16,13 @@ const betterAuthOptions = {
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [env.NEXT_PUBLIC_APP_URL],
+  emailAndPassword: {
+    disableSignUp: false,
+    enabled: true,
+    maxPasswordLength: 128,
+    minPasswordLength: 8,
+    requireEmailVerification: false,
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,

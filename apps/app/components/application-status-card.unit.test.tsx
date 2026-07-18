@@ -17,4 +17,13 @@ describe("application shell protected states", () => {
     expect(markup).not.toContain("Operations")
     expect(markup).not.toContain("Workspace lifecycle audit")
   })
+
+  it("routes signed-out accounts to the email and password entry flow", () => {
+    const markup = renderToStaticMarkup(
+      createElement(ApplicationStatusCard, { status: "unauthenticated" })
+    )
+
+    expect(markup).toContain('href="/sign-in"')
+    expect(markup).toContain("Sign in with email and password")
+  })
 })

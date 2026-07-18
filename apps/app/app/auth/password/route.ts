@@ -1,0 +1,125 @@
+import { z } from "zod"
+
+import { env } from "../../../env"
+import type { PasswordAuthErrorCode } from "../../../lib/password-auth-errors"
+
+const passwordSchema = z.string().min(8).max(128)
+const passwordAuthInputSchema = z.discriminatedUnion("mode", [
+  z.object({
+    email: z.email(),
+    mode: z.literal("sign-in"),
+    password: passwordSchema,
+  }),
+  z.object({
+    email: z.email(),
+    mode: z.literal("sign-up"),
+    name: z.string().trim().min(1).max(128),
+    password: passwordSchema,
+  }),
+])
+
+export async function POST(request: Request): Promise<Response> {
+  if (request.headers.get("origin") !== new URL(env.NEXT_PUBLIC_APP_URL).origin) {
+    return new Response(null, { status: 403 })
+  }
+
+  const parsed = await parsePasswordAuthInput(request)
+
+  if (!parsed.input) {
+    return redirectWithError(parsed.mode, "invalid-request")
+  }
+
+  const { input } = parsed
+
+  let response: Response
+
+  try {
+    response = await fetch(
+      new URL(
+        `/api/auth/${input.mode === "sign-up" ? "sign-up" : "sign-in"}/email`,
+        env.NEXT_PUBLIC_API_URL
+      ),
+      {
+        body: JSON.stringify({
+          email: input.email,
+          ...(input.mode === "sign-up" ? { name: input.name } : {}),
+          password: input.password,
+        }),
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
+        },
+        method: "POST",
+        redirect: "manual",
+      }
+    )
+  } catch {
+    return redirectWithError(input.mode, "unavailable")
+  }
+
+  if (!response.ok) {
+    const code =
+      input.mode === "sign-in" && response.status === 401
+        ? "invalid-credentials"
+        : input.mode === "sign-up" && response.status >= 400 && response.status < 500
+          ? "account-unavailable"
+          : "unavailable"
+
+    return redirectWithError(input.mode, code)
+  }
+
+  const headers = new Headers({
+    location: new URL("/", env.NEXT_PUBLIC_APP_URL).toString(),
+  })
+
+  for (const cookie of response.headers.getSetCookie()) {
+    const cookieName = cookie.slice(0, cookie.indexOf("="))
+
+    if (
+      cookieName === "better-auth.session_token" ||
+      cookieName === "__Secure-better-auth.session_token"
+    ) {
+      headers.append("set-cookie", cookie)
+    }
+  }
+
+  return new Response(null, {
+    headers,
+    status: 303,
+  })
+}
+
+async function parsePasswordAuthInput(request: Request) {
+  try {
+    const formData = await request.formData()
+    const mode = formData.get("mode")
+
+    const input = passwordAuthInputSchema.safeParse({
+      email: String(formData.get("email") ?? "").trim(),
+      mode,
+      ...(mode === "sign-up" ? { name: String(formData.get("name") ?? "").trim() } : {}),
+      password: String(formData.get("password") ?? ""),
+    }).data
+
+    return {
+      input,
+      mode: mode === "sign-up" ? "sign-up" : "sign-in",
+    } as const
+  } catch {
+    return {
+      input: undefined,
+      mode: "sign-in",
+    } as const
+  }
+}
+
+function redirectWithError(mode: "sign-in" | "sign-up", code: PasswordAuthErrorCode): Response {
+  const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", env.NEXT_PUBLIC_APP_URL)
+  location.searchParams.set("error", code)
+
+  return new Response(null, {
+    headers: { location: location.toString() },
+    status: 303,
+  })
+}

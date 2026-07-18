@@ -104,6 +104,19 @@ and persists `activeOrganizationId` on the session row in the worktree-isolated
 database. The app then refreshes its server context. Do not persist a second
 active-organization cookie or client-only organization list.
 
+The default browser entry flow uses Better Auth email and password credentials.
+`/sign-in` and `/sign-up` post to a same-origin app route that rejects foreign
+origins, forwards the validated credential body once to the canonical Better
+Auth API, copies only Better Auth's session cookie, and redirects to the
+server-rendered application context. Credentials never enter a URL, client
+storage, application props, or error messages. Open account
+creation is intentional for the product-neutral template; new accounts enter
+the existing no-organization state until an owner invites them. Passwords are
+8 to 128 characters, stay out of client storage and application logs, and use
+Better Auth's credential hashing. Email verification and password recovery are
+not enabled until the email-delivery boundary owns those messages; the UI must
+not claim that either flow exists.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them

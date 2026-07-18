@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Building2, RefreshCw, ShieldAlert, UserRoundX } from "lucide-react"
+import { Building2, LogIn, RefreshCw, ShieldAlert, UserRoundX } from "lucide-react"
 
 import { Button } from "@repo/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card"
@@ -8,24 +8,36 @@ type ApplicationStatus = "empty" | "failure" | "unauthenticated" | "unauthorized
 
 const statusContent = {
   empty: {
+    actionHref: "/",
+    actionLabel: "Reload",
     description: "Ask an organization owner to invite this account, then reload the application.",
     icon: Building2,
+    actionIcon: RefreshCw,
     title: "No organizations yet",
   },
   failure: {
+    actionHref: "/",
+    actionLabel: "Reload",
     description: "The application could not load the signed-in account and organization context.",
     icon: ShieldAlert,
+    actionIcon: RefreshCw,
     title: "Application context unavailable",
   },
   unauthenticated: {
-    description: "Sign in through the configured Better Auth flow, then return to this page.",
+    actionHref: "/sign-in",
+    actionLabel: "Sign in",
+    description: "Sign in with email and password to continue to the application.",
     icon: UserRoundX,
+    actionIcon: LogIn,
     title: "Sign in required",
   },
   unauthorized: {
+    actionHref: "/",
+    actionLabel: "Reload",
     description:
       "The active organization is no longer available to this account. Contact an organization owner or sign in again.",
     icon: ShieldAlert,
+    actionIcon: RefreshCw,
     title: "Organization access unavailable",
   },
 } as const
@@ -37,6 +49,7 @@ export function ApplicationStatusCard({
 }): React.JSX.Element {
   const content = statusContent[status]
   const Icon = content.icon
+  const ActionIcon = content.actionIcon
 
   return (
     <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
@@ -50,9 +63,9 @@ export function ApplicationStatusCard({
         <CardContent className="grid gap-5">
           <p className="text-sm leading-6 text-muted-foreground">{content.description}</p>
           <Button asChild variant="outline" className="w-fit">
-            <Link href="/">
-              <RefreshCw aria-hidden="true" />
-              Reload
+            <Link href={content.actionHref}>
+              <ActionIcon aria-hidden="true" />
+              {content.actionLabel}
             </Link>
           </Button>
         </CardContent>
