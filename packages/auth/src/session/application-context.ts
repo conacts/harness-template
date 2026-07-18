@@ -1,11 +1,7 @@
 import { Effect } from "effect"
 
 import type { SessionActorResolverInput, UserActorContext } from "../actor.js"
-import {
-  SessionMembershipInactiveError,
-  SessionResolutionFailedError,
-  SessionUnauthenticatedError,
-} from "./errors.js"
+import { SessionResolutionFailedError, SessionUnauthenticatedError } from "./errors.js"
 import {
   createSessionHeaders,
   resolveSessionActorEffect,
@@ -106,15 +102,6 @@ export const resolveApplicationSessionContextEffect = Effect.fn(
     ? (applicationOrganizations.find((organization) => organization.id === activeOrganizationId) ??
       null)
     : null
-
-  if (activeOrganizationId && !activeOrganization) {
-    return yield* Effect.fail(
-      new SessionMembershipInactiveError({
-        organizationId: activeOrganizationId,
-        userId: session.user.id,
-      })
-    )
-  }
 
   const actor = activeOrganization
     ? yield* resolveSessionActorEffect(

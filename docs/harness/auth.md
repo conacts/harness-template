@@ -86,8 +86,11 @@ Use `resolveApplicationSessionContext` from `@repo/auth/server` when a server
 application boundary needs the signed-in account plus its organization choices.
 The resolver returns only Better Auth's signed-in user fields, organizations
 listed for that user, and the normalized active membership actor. An account
-with no active organization remains authenticated but has a null actor; an
-active organization outside the returned membership list fails closed.
+with no active organization remains authenticated but has a null actor. When a
+session names an active organization that is no longer in the authorized list,
+the resolver also returns a null actor and active organization so the account
+can select one of its remaining authorized organizations without exposing
+protected context.
 
 `GET /identity/session/application-context` exposes that server-owned shape to
 the product app. The app forwards only its request cookie and does not render
@@ -101,8 +104,10 @@ deployments. Better Auth trusts the resolved `NEXT_PUBLIC_APP_URL` for these
 mutations. Organization selection calls Better Auth's
 `/api/auth/organization/set-active` endpoint; Better Auth verifies membership
 and persists `activeOrganizationId` on the session row in the worktree-isolated
-database. The app then refreshes its server context. Do not persist a second
-active-organization cookie or client-only organization list.
+database. The app then refreshes its server context. A stale persisted choice
+returns to this same selection state with only the current authorized list. Do
+not persist a second active-organization cookie or client-only organization
+list.
 
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that rejects foreign

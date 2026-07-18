@@ -51,6 +51,29 @@ describe("application context loader", () => {
     )
   })
 
+  it("keeps a stale active organization recoverable through authorized choices", async () => {
+    const selectionRequiredContext = {
+      ...context,
+      actor: null,
+      activeOrganization: null,
+      organizations: [
+        {
+          id: "org_456",
+          logo: null,
+          name: "Review Team",
+          slug: "review-team",
+        },
+      ],
+    }
+
+    const state = await loadApplicationContext("better-auth.session_token=redacted", {
+      apiUrl: "https://api.example.test",
+      fetch: async () => Response.json(selectionRequiredContext),
+    })
+
+    expect(state).toEqual({ context: selectionRequiredContext, status: "authenticated" })
+  })
+
   it.each([
     [401, "unauthenticated"],
     [403, "unauthorized"],

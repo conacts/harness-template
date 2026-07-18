@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { SessionMembershipInactiveError, SessionResolutionFailedError } from "./errors.js"
+import { SessionResolutionFailedError } from "./errors.js"
 import {
   resolveApplicationSessionContextEffect,
   type ApplicationContextAuthApi,
@@ -94,19 +94,23 @@ describe("application session context", () => {
     })
   )
 
-  it.effect("fails closed when the active organization is not in the authorized list", () =>
+  it.effect("offers authorized choices when the session's active organization is stale", () =>
     Effect.gen(function* () {
-      const failure = yield* Effect.flip(
-        resolveApplicationSessionContextEffect(
-          { cookie },
-          {
-            authApi: createAuthApi("org_outside_memberships"),
-            memberships: activeMemberships,
-          }
-        )
+      const context = yield* resolveApplicationSessionContextEffect(
+        { cookie },
+        {
+          authApi: createAuthApi("org_outside_memberships"),
+          memberships: {
+            findMembership: async () => {
+              throw new Error("A stale organization must not resolve a protected actor.")
+            },
+          },
+        }
       )
 
-      assert.instanceOf(failure, SessionMembershipInactiveError)
+      assert.isNull(context.actor)
+      assert.isNull(context.activeOrganization)
+      assert.deepStrictEqual(context.organizations, [...organizations])
     })
   )
 

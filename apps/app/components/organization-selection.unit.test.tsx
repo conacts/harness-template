@@ -21,6 +21,12 @@ const selectionRequiredContext = {
       name: "Harness Operations",
       slug: "harness-operations",
     },
+    {
+      id: "org_456",
+      logo: null,
+      name: "Review Team",
+      slug: "review-team",
+    },
   ],
   user: {
     email: "member@example.test",
@@ -31,7 +37,7 @@ const selectionRequiredContext = {
 } satisfies ApplicationSessionContext
 
 describe("organization selection", () => {
-  it("renders a provider-independent organization trigger", () => {
+  it("offers remaining authorized organizations after stale active-organization recovery", () => {
     const markup = renderToStaticMarkup(
       <OrganizationSelection context={selectionRequiredContext} />
     )
