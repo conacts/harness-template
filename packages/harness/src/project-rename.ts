@@ -60,7 +60,7 @@ type PlannedTextFile = TrackedTextFile & {
 
 type ReplacementSegment = {
   readonly contents: string
-  readonly introduced: boolean
+  readonly intentional: boolean
 }
 
 type TextRange = {
@@ -179,7 +179,7 @@ export function createProjectRenamePlan(options: {
       const count = countUnresolvedOccurrences(
         replacement.contents,
         fromToken,
-        replacement.introducedRanges
+        replacement.intentionalRanges
       )
 
       if (count > 0) {
@@ -239,57 +239,92 @@ function replaceIdentityTokens(
 ): {
   readonly contents: string
   readonly count: number
-  readonly introducedRanges: readonly TextRange[]
+  readonly intentionalRanges: readonly TextRange[]
 } {
   let count = 0
-  let segments: readonly ReplacementSegment[] = [{ contents, introduced: false }]
+  let segments: readonly ReplacementSegment[] = [{ contents, intentional: false }]
 
   for (const [fromToken, toToken] of replacements) {
     segments = segments.flatMap((segment): readonly ReplacementSegment[] => {
-      if (segment.introduced || !segment.contents.includes(fromToken)) {
+      if (segment.intentional || !segment.contents.includes(fromToken)) {
         return [segment]
       }
 
-      const parts = segment.contents.split(fromToken)
-      count += parts.length - 1
+      const targetProtectedSegments = shouldProtectExistingTarget(fromToken, toToken)
+        ? splitProtectedTargetSegments(segment.contents, toToken)
+        : [segment]
 
-      return parts.flatMap((part, index): readonly ReplacementSegment[] => {
-        const unchanged = { contents: part, introduced: false }
-
-        if (index === parts.length - 1) {
-          return [unchanged]
+      return targetProtectedSegments.flatMap((targetSegment): readonly ReplacementSegment[] => {
+        if (targetSegment.intentional || !targetSegment.contents.includes(fromToken)) {
+          return [targetSegment]
         }
 
-        return [unchanged, { contents: toToken, introduced: true }]
+        const parts = targetSegment.contents.split(fromToken)
+        count += parts.length - 1
+
+        return parts.flatMap((part, index): readonly ReplacementSegment[] => {
+          const unchanged = { contents: part, intentional: false }
+
+          if (index === parts.length - 1) {
+            return [unchanged]
+          }
+
+          return [unchanged, { contents: toToken, intentional: true }]
+        })
       })
     })
   }
 
-  const introducedRanges: TextRange[] = []
+  const intentionalRanges: TextRange[] = []
   let offset = 0
 
   for (const segment of segments) {
     const start = offset
     offset += segment.contents.length
 
-    if (!segment.introduced || start === offset) {
+    if (!segment.intentional || start === offset) {
       continue
     }
 
-    introducedRanges.push({ start, end: offset })
+    intentionalRanges.push({ start, end: offset })
   }
 
   return {
     contents: segments.map((segment) => segment.contents).join(""),
     count,
-    introducedRanges,
+    intentionalRanges,
   }
+}
+
+function shouldProtectExistingTarget(fromToken: string, toToken: string): boolean {
+  // Multiple overlapping old-token matches are indistinguishable from genuine
+  // source overlap, so keep those on the conservative unresolved path.
+  return (
+    toToken.includes(fromToken) && toToken.indexOf(fromToken) === toToken.lastIndexOf(fromToken)
+  )
+}
+
+function splitProtectedTargetSegments(
+  contents: string,
+  targetToken: string
+): readonly ReplacementSegment[] {
+  const parts = contents.split(targetToken)
+
+  return parts.flatMap((part, index): readonly ReplacementSegment[] => {
+    const unchanged = { contents: part, intentional: false }
+
+    if (index === parts.length - 1) {
+      return [unchanged]
+    }
+
+    return [unchanged, { contents: targetToken, intentional: true }]
+  })
 }
 
 function countUnresolvedOccurrences(
   contents: string,
   token: string,
-  introducedRanges: readonly TextRange[]
+  intentionalRanges: readonly TextRange[]
 ): number {
   let count = 0
   let offset = 0
@@ -302,11 +337,11 @@ function countUnresolvedOccurrences(
     }
 
     const end = start + token.length
-    const intentionallyIntroduced = introducedRanges.some(
+    const intentionallyPresent = intentionalRanges.some(
       (range) => range.start <= start && end <= range.end
     )
 
-    if (!intentionallyIntroduced) {
+    if (!intentionallyPresent) {
       count += 1
     }
 

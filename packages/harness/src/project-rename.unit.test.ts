@@ -95,6 +95,40 @@ describe("createProjectRenamePlan", () => {
     })
   )
 
+  it.effect("preserves target identity forms that already exist before rename", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("harness-template")
+      const to = yield* normalizeProjectIdentityEffect("harness-template-next")
+      const contents = [
+        "# Harness Template Next",
+        "previous=Harness Template",
+        "service=harness-template-next",
+        "previous-service=harness-template",
+        "database=harness_template_next",
+        "previous_database=harness_template",
+      ].join("\n")
+      const plan = createProjectRenamePlan({
+        files: [{ contents, path: "existing-targets.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(
+        plan.files[0]?.nextContents,
+        [
+          "# Harness Template Next",
+          "previous=Harness Template Next",
+          "service=harness-template-next",
+          "previous-service=harness-template-next",
+          "database=harness_template_next",
+          "previous_database=harness_template_next",
+        ].join("\n")
+      )
+      assert.strictEqual(plan.files[0]?.replacements, 3)
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
   it.effect("reports an old identity formed outside an intentional target replacement", () =>
     Effect.gen(function* () {
       const from = yield* normalizeProjectIdentityEffect("harness-template")
