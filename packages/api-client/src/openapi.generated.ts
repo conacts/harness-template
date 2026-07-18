@@ -1299,7 +1299,24 @@ export interface components {
       userId: string
     }
     ApplicationSessionContextResponse: {
-      actor: components["schemas"]["SessionActorContextResponse"] & unknown
+      actor: {
+        /**
+         * @example user
+         * @enum {string}
+         */
+        actorType: "user"
+        membership: {
+          /** @example member-id */
+          id: string
+          /** @example member */
+          role: string
+        }
+        /** @example organization-id */
+        organizationId: string
+        permissions: components["schemas"]["ApiPermissionSet"]
+        /** @example user-id */
+        userId: string
+      } | null
       activeOrganization: {
         id: string
         logo: string | null

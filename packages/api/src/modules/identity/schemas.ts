@@ -86,7 +86,7 @@ export const applicationUserContextSchema = z.object({
 
 export const applicationSessionContextResponseSchema = z
   .object({
-    actor: sessionActorContextResponseSchema.nullable(),
+    actor: z.object(sessionActorContextResponseSchema.shape).nullable(),
     activeOrganization: applicationOrganizationContextSchema.nullable(),
     organizations: z.array(applicationOrganizationContextSchema),
     user: applicationUserContextSchema,

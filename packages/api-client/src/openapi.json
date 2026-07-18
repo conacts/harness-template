@@ -378,14 +378,41 @@
         "type": "object",
         "properties": {
           "actor": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SessionActorContextResponse"
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "actorType": {
+                "type": "string",
+                "enum": ["user"],
+                "example": "user"
               },
-              {
-                "nullable": true
+              "membership": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "example": "member-id"
+                  },
+                  "role": {
+                    "type": "string",
+                    "example": "member"
+                  }
+                },
+                "required": ["id", "role"]
+              },
+              "organizationId": {
+                "type": "string",
+                "example": "organization-id"
+              },
+              "permissions": {
+                "$ref": "#/components/schemas/ApiPermissionSet"
+              },
+              "userId": {
+                "type": "string",
+                "example": "user-id"
               }
-            ]
+            },
+            "required": ["actorType", "membership", "organizationId", "permissions", "userId"]
           },
           "activeOrganization": {
             "type": "object",
