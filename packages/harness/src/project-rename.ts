@@ -297,11 +297,29 @@ function replaceIdentityTokens(
 }
 
 function shouldProtectExistingTarget(fromToken: string, toToken: string): boolean {
-  // Multiple overlapping old-token matches are indistinguishable from genuine
-  // source overlap, so keep those on the conservative unresolved path.
-  return (
-    toToken.includes(fromToken) && toToken.indexOf(fromToken) === toToken.lastIndexOf(fromToken)
-  )
+  let previousEnd = 0
+  let offset = 0
+  let found = false
+
+  while (offset < toToken.length) {
+    const start = toToken.indexOf(fromToken, offset)
+
+    if (start === -1) {
+      break
+    }
+
+    if (found && start < previousEnd) {
+      // Overlapping matches are indistinguishable from genuine source overlap,
+      // so keep those on the conservative unresolved path.
+      return false
+    }
+
+    found = true
+    previousEnd = start + fromToken.length
+    offset = start + 1
+  }
+
+  return found
 }
 
 function splitProtectedTargetSegments(

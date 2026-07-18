@@ -129,6 +129,40 @@ describe("createProjectRenamePlan", () => {
     })
   )
 
+  it.effect("preserves repeated target identity forms that already exist before rename", () =>
+    Effect.gen(function* () {
+      const from = yield* normalizeProjectIdentityEffect("foo-bar")
+      const to = yield* normalizeProjectIdentityEffect("foo-bar-foo-bar")
+      const contents = [
+        "# Foo Bar Foo Bar",
+        "previous=Foo Bar",
+        "service=foo-bar-foo-bar",
+        "previous-service=foo-bar",
+        "database=foo_bar_foo_bar",
+        "previous_database=foo_bar",
+      ].join("\n")
+      const plan = createProjectRenamePlan({
+        files: [{ contents, path: "existing-repeated-targets.txt" }],
+        from,
+        to,
+      })
+
+      assert.strictEqual(
+        plan.files[0]?.nextContents,
+        [
+          "# Foo Bar Foo Bar",
+          "previous=Foo Bar Foo Bar",
+          "service=foo-bar-foo-bar",
+          "previous-service=foo-bar-foo-bar",
+          "database=foo_bar_foo_bar",
+          "previous_database=foo_bar_foo_bar",
+        ].join("\n")
+      )
+      assert.strictEqual(plan.files[0]?.replacements, 3)
+      assert.deepStrictEqual(plan.unresolved, [])
+    })
+  )
+
   it.effect("reports an old identity formed outside an intentional target replacement", () =>
     Effect.gen(function* () {
       const from = yield* normalizeProjectIdentityEffect("harness-template")
