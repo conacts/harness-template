@@ -100,8 +100,11 @@ outcomes have separate UI states.
 
 The product app proxies `/api/auth/*` to the canonical API origin so Better
 Auth session cookies remain first-party to the app in local worktrees and
-deployments. Better Auth trusts the resolved `NEXT_PUBLIC_APP_URL` for these
-mutations. Organization selection calls Better Auth's
+deployments. Better Auth trusts the explicit app origin plus the branch and
+custom-environment aliases supplied for the configured app project by Vercel's
+related-project metadata. Incoming `Origin`, `Host`, and forwarding headers do
+not expand that allowlist, and metadata for unrelated Vercel projects is
+ignored. Organization selection calls Better Auth's
 `/api/auth/organization/set-active` endpoint; Better Auth verifies membership
 and persists `activeOrganizationId` on the session row in the worktree-isolated
 database. The app then refreshes its server context. A stale persisted choice

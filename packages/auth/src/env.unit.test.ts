@@ -25,13 +25,18 @@ describe("auth environment", () => {
           production: {},
           preview: {
             branch: "harness-template-app-git-feature.vercel.app",
+            customEnvironment: "app-staging.example.test",
           },
         },
       ])
     )
 
-    const { env } = await import("./env.js")
+    const { env, trustedAppOrigins } = await import("./env.js")
 
-    expect(env.NEXT_PUBLIC_APP_URL).toBe("https://harness-template-app-git-feature.vercel.app")
+    expect(env.NEXT_PUBLIC_APP_URL).toBe("https://app-staging.example.test")
+    expect(trustedAppOrigins).toEqual([
+      "https://app-staging.example.test",
+      "https://harness-template-app-git-feature.vercel.app",
+    ])
   })
 })

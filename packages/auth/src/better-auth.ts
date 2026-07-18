@@ -8,14 +8,18 @@ import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
 import { apiKeyConfigs } from "./api-key/policy.js"
-import { env } from "./env.js"
+import { env, trustedAppOrigins } from "./env.js"
 import { organizationAccessControl, organizationRoles } from "./organization/index.js"
 
 const betterAuthOptions = {
+  advanced: {
+    disableCSRFCheck: false,
+    disableOriginCheck: false,
+  },
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.NEXT_PUBLIC_APP_URL],
+  trustedOrigins: trustedAppOrigins,
   emailAndPassword: {
     disableSignUp: false,
     enabled: true,

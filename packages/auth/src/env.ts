@@ -1,5 +1,5 @@
 import { createEnv } from "@t3-oss/env-core"
-import { resolveRelatedProjectUrl } from "@repo/deployment/vercel"
+import { resolveRelatedProjectUrls } from "@repo/deployment/vercel"
 import { z } from "zod"
 
 const postgresUrlSchema = z
@@ -8,10 +8,11 @@ const postgresUrlSchema = z
     message: "DATABASE_URL must be a Postgres connection string.",
   })
 
-const appUrl = resolveRelatedProjectUrl({
+const trustedAppOriginCandidates = resolveRelatedProjectUrls({
   fallbackUrl: process.env.NEXT_PUBLIC_APP_URL,
   projectName: process.env.VERCEL_APP_PROJECT_NAME ?? "harness-template-app",
 })
+const appUrl = trustedAppOriginCandidates[0]
 
 export const env = createEnv({
   server: {
@@ -43,3 +44,5 @@ export const env = createEnv({
     )
   },
 })
+
+export const trustedAppOrigins = z.array(z.url()).min(1).parse(trustedAppOriginCandidates)

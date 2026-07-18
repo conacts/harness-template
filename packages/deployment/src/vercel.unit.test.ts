@@ -4,6 +4,7 @@ import {
   getDeploymentRuntime,
   isVercelRuntime,
   resolveRelatedProjectUrl,
+  resolveRelatedProjectUrls,
   resolveVercelSelfUrl,
   toVercelHttpsUrl,
 } from "./vercel.js"
@@ -81,6 +82,48 @@ describe("resolveRelatedProjectUrl", () => {
         vercelEnv: "preview",
       })
     ).toBe("api-fallback.example.com")
+  })
+})
+
+describe("resolveRelatedProjectUrls", () => {
+  it("returns only the configured related project's preview aliases and fallback", () => {
+    const unrelatedProject = {
+      project: {
+        id: "prj_unrelated",
+        name: "unrelated-app",
+      },
+      production: {},
+      preview: {
+        branch: "unrelated-app-git-feature-example.vercel.app",
+      },
+    }
+
+    expect(
+      resolveRelatedProjectUrls({
+        fallbackUrl: "https://api-fallback.example.com",
+        projectName: "harness-template-api",
+        projects: [...relatedProjects, unrelatedProject],
+        vercelEnv: "preview",
+      })
+    ).toEqual([
+      "https://api-staging.example.com",
+      "https://harness-template-api-git-feature-example.vercel.app",
+      "https://api-fallback.example.com",
+    ])
+  })
+
+  it("deduplicates matching deployment aliases", () => {
+    expect(
+      resolveRelatedProjectUrls({
+        fallbackUrl: "https://api-staging.example.com",
+        projectName: "harness-template-api",
+        projects: relatedProjects,
+        vercelEnv: "preview",
+      })
+    ).toEqual([
+      "https://api-staging.example.com",
+      "https://harness-template-api-git-feature-example.vercel.app",
+    ])
   })
 })
 

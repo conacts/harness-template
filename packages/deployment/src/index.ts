@@ -2,6 +2,7 @@ export {
   getDeploymentRuntime,
   isVercelRuntime,
   resolveRelatedProjectUrl,
+  resolveRelatedProjectUrls,
   resolveVercelSelfUrl,
   toVercelHttpsUrl,
   type DeploymentRuntime,

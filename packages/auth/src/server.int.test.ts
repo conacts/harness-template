@@ -19,12 +19,31 @@ let authServer: AuthServerModule
 let dbClient: DbClientModule
 let testAuth: ReturnType<typeof createTestAuth>
 
+const previewAppBranchOrigin = "https://harness-template-app-git-auth-preview.vercel.app"
+const previewAppCustomOrigin = "https://auth-preview.example.test"
+
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
   assertHarnessEnv()
+  process.env.VERCEL_APP_PROJECT_NAME = "harness-template-app"
+  process.env.VERCEL_ENV = "preview"
+  process.env.NODE_ENV = "production"
+  process.env.VERCEL_RELATED_PROJECTS = JSON.stringify([
+    {
+      project: {
+        id: "prj_app",
+        name: "harness-template-app",
+      },
+      production: {},
+      preview: {
+        branch: previewAppBranchOrigin,
+        customEnvironment: previewAppCustomOrigin,
+      },
+    },
+  ])
   const [authModule, databaseModule] = await Promise.all([
     import("./server.js"),
     import("@repo/db/client"),
@@ -377,7 +396,7 @@ describe("Better Auth browser session actors", () => {
     })
   })
 
-  it("resolves organization choices and reflects a persisted active-organization switch", async () => {
+  it("persists an allowlisted preview-origin organization switch and rejects foreign origins", async () => {
     const first = await createAdminOrganizationFixture({
       emailPrefix: "application-context",
       name: "Application Context User",
@@ -411,12 +430,13 @@ describe("Better Auth browser session actors", () => {
     )
     expect(initialContext.actor?.membership.role).toBe("admin")
 
-    await testAuth.api.setActiveOrganization({
-      body: {
-        organizationId: secondOrganization.id,
-      },
-      headers,
+    const acceptedResponse = await requestOrganizationSwitch({
+      organizationId: secondOrganization.id,
+      origin: previewAppBranchOrigin,
+      sessionHeaders: headers,
     })
+
+    expect(acceptedResponse.status).toBe(200)
 
     const switchedContext = await authServer.resolveApplicationSessionContext({
       cookie: headers.get("cookie"),
@@ -424,6 +444,17 @@ describe("Better Auth browser session actors", () => {
 
     expect(switchedContext.activeOrganization?.id).toBe(secondOrganization.id)
     expect(switchedContext.actor?.membership.role).toBe("member")
+
+    const rejectedResponse = await requestOrganizationSwitch({
+      organizationId: first.testOrganization.id,
+      origin: "https://foreign.example.test",
+      sessionHeaders: headers,
+    })
+
+    expect(rejectedResponse.status).toBe(403)
+    await expect(rejectedResponse.json()).resolves.toMatchObject({
+      code: "INVALID_ORIGIN",
+    })
   })
 })
 
@@ -497,6 +528,24 @@ function createTestAuth(options: ProductionBetterAuthOptions) {
     ...options,
     plugins: [...options.plugins, testUtils()] as const,
   })
+}
+
+function requestOrganizationSwitch(options: {
+  organizationId: string
+  origin: string
+  sessionHeaders: Headers
+}) {
+  const headers = new Headers(options.sessionHeaders)
+  headers.set("content-type", "application/json")
+  headers.set("origin", options.origin)
+
+  return authServer.auth.handler(
+    new Request(new URL("/api/auth/organization/set-active", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({ organizationId: options.organizationId }),
+      headers,
+      method: "POST",
+    })
+  )
 }
 
 function assertHarnessEnv(): void {
