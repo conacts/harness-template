@@ -80,6 +80,97 @@ A successful status is evidence. It becomes a merge requirement only when the
 GitHub repository has a branch ruleset or branch-protection rule that requires
 `signoff/ci` on the default branch.
 
+The source repository, `conacts/harness-template`, enforces that requirement
+with one repository ruleset named `Require signoff/ci on main`. The ruleset:
+
+- targets `~DEFAULT_BRANCH` and is active;
+- contains only the `required_status_checks` rule for `signoff/ci`;
+- has no bypass actors; and
+- does not require the branch to be current with the base branch before the
+  exact-head status can satisfy the rule.
+
+Keep this rule separate from review, admin, restriction, and merge policy so a
+status-check change cannot replace those settings. Inventory both repository
+rulesets and effective default-branch rules before changing it:
+
+```bash
+gh api repos/conacts/harness-template/rulesets
+gh api repos/conacts/harness-template/rules/branches/main
+gh api repos/conacts/harness-template
+```
+
+Verify the active rule by reading the effective branch rules and the exact
+commit status. An unsigned head must have no successful `signoff/ci` status; a
+signed head must report that context as `success`; a later commit must start
+unsigned again.
+
+For a pull request, record the head SHA, merge state, and status contexts in one
+machine-readable readback:
+
+```bash
+gh pr view <pr-number> --repo conacts/harness-template \
+  --json headRefOid,mergeStateStatus,statusCheckRollup
+```
+
+Treat the exact-head `signoff/ci` context as the signoff evidence. The aggregate
+merge state may also reflect independent review, deployment, or conflict
+requirements.
+
+Rollback is removal of this dedicated ruleset, not replacement of the complete
+branch-protection document. Resolve the current ruleset ID by its exact name,
+capture a restore-ready create payload, validate that payload, and delete only
+that ID:
+
+```bash
+SIGNOFF_RULESET_ID="$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main") | .id]
+    | if length == 1 then .[0]
+      else error("expected exactly one signoff ruleset")
+      end')"
+SIGNOFF_RULESET_BACKUP="$(mktemp)"
+gh api "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}" \
+  --jq '{name, target, enforcement, bypass_actors, conditions, rules}' \
+  > "${SIGNOFF_RULESET_BACKUP}"
+jq -e '
+  .name == "Require signoff/ci on main" and
+  .target == "branch" and
+  .enforcement == "active" and
+  .bypass_actors == [] and
+  .conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
+  .conditions.ref_name.exclude == [] and
+  (.rules | length == 1) and
+  .rules[0].type == "required_status_checks" and
+  .rules[0].parameters.strict_required_status_checks_policy == false and
+  .rules[0].parameters.required_status_checks == [{"context": "signoff/ci"}]
+' "${SIGNOFF_RULESET_BACKUP}" &&
+  gh api --method DELETE \
+    "repos/conacts/harness-template/rulesets/${SIGNOFF_RULESET_ID}"
+```
+
+After rollback, read the rulesets and effective branch rules again. A zero
+count confirms that the dedicated rule is absent; stop here when rollback
+validation succeeds:
+
+```bash
+test "$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main")] | length')" -eq 0
+```
+
+If a later validation fails and you intentionally reverse the rollback, run
+this separate recovery block. It first proves the dedicated rule is still
+absent, then recreates only that rule from the validated backup:
+
+```bash
+test "$(gh api repos/conacts/harness-template/rulesets \
+  --jq '[.[] | select(.name == "Require signoff/ci on main")] | length')" -eq 0
+gh api --method POST repos/conacts/harness-template/rulesets \
+  --input "${SIGNOFF_RULESET_BACKUP}"
+```
+
+The backup intentionally contains only the fields accepted when creating the
+one dedicated ruleset. Keep it until rollback validation or recreation is
+complete. Do not call `gh signoff install` or mutate unrelated rulesets.
+
 Configure that rule through the repository's normal administration path while
 preserving existing review, admin, restriction, and required-check settings.
 Some private-repository plans do not support the required rule. In that case,
