@@ -276,12 +276,13 @@
       "installationStatus": "optional",
       "maturity": "starter",
       "registry": { "eligible": false },
-      "intentionallyAbsentSurfaces": ["audit", "repository", "service", "transaction"],
+      "requiredSurfaces": ["service", "env"],
+      "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
       "runtime": { "environments": ["node"], "providers": ["react-email", "resend"] },
       "exceptions": [
         {
           "code": "allow-full-reference-runtime-dependency",
-          "reason": "The reference email preview app intentionally renders starter templates without enabling delivery behavior."
+          "reason": "The reference email preview app intentionally renders package-owned templates while API/auth runtime code invokes the delivery service."
         }
       ]
     },

@@ -1,0 +1,112 @@
+import { Effect } from "effect"
+import { Resend } from "resend"
+
+import { EmailConfigurationError, EmailProviderError } from "../errors.js"
+import type { EmailTransport, RenderedEmail } from "./types.js"
+
+type ResendErrorResponse = {
+  readonly name?: string
+  readonly statusCode?: number
+}
+
+export type ResendEmailClient = {
+  readonly emails: {
+    readonly send: (
+      email: {
+        readonly from: string
+        readonly html: string
+        readonly subject: string
+        readonly text: string
+        readonly to: string
+      },
+      options: { readonly idempotencyKey: string }
+    ) => Promise<{
+      readonly data: { readonly id: string } | null
+      readonly error: ResendErrorResponse | null
+    }>
+  }
+}
+
+export function createResendEmailTransport(options: {
+  readonly apiKey?: string
+  readonly createClient?: (apiKey: string) => ResendEmailClient
+  readonly from?: string
+}): EmailTransport {
+  const createClient = options.createClient ?? ((apiKey) => new Resend(apiKey) as ResendEmailClient)
+
+  return {
+    sendEffect: (email) => {
+      const missingKeys = [
+        ...(options.apiKey ? [] : (["RESEND_API_KEY"] as const)),
+        ...(options.from ? [] : (["RESEND_FROM"] as const)),
+      ]
+
+      if (missingKeys.length > 0) {
+        return Effect.fail(new EmailConfigurationError({ missingKeys }))
+      }
+
+      const client = createClient(options.apiKey!)
+
+      return Effect.tryPromise({
+        catch: () =>
+          new EmailProviderError({
+            providerCode: "transport_error",
+            retryable: true,
+          }),
+        try: () => sendWithResend(client, options.from!, email),
+      }).pipe(
+        Effect.flatMap((response) => {
+          if (response.error) {
+            const statusCode = response.error.statusCode
+
+            return Effect.fail(
+              new EmailProviderError({
+                providerCode: normalizeProviderCode(response.error.name),
+                retryable: statusCode === 429 || (statusCode !== undefined && statusCode >= 500),
+                ...(statusCode === undefined ? {} : { statusCode }),
+              })
+            )
+          }
+
+          if (!response.data?.id) {
+            return Effect.fail(
+              new EmailProviderError({
+                providerCode: "missing_delivery_id",
+                retryable: false,
+              })
+            )
+          }
+
+          return Effect.succeed({
+            deliveryId: response.data.id,
+            mode: "resend" as const,
+          })
+        })
+      )
+    },
+  }
+}
+
+function sendWithResend(client: ResendEmailClient, from: string, email: RenderedEmail) {
+  return client.emails.send(
+    {
+      from,
+      html: email.html,
+      subject: email.subject,
+      text: email.text,
+      to: email.to,
+    },
+    {
+      idempotencyKey: email.idempotencyKey,
+    }
+  )
+}
+
+function normalizeProviderCode(value: string | undefined): string {
+  const normalized = value
+    ?.trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9_-]/g, "_")
+
+  return normalized?.slice(0, 80) || "provider_error"
+}

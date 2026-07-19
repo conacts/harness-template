@@ -13,10 +13,12 @@ import { apiKeyConfigIds } from "./api-key/policy.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
+type EmailTestingModule = typeof import("@repo/email/testing")
 type ProductionBetterAuthOptions = AuthServerModule["auth"]["options"]
 
 let authServer: AuthServerModule
 let dbClient: DbClientModule
+let emailTesting: EmailTestingModule
 let testAuth: ReturnType<typeof createTestAuth>
 
 const previewAppBranchOrigin = "https://harness-template-app-git-auth-preview.vercel.app"
@@ -29,6 +31,7 @@ beforeAll(async () => {
   loadResolvedHarnessEnv()
   assertHarnessEnv()
   process.env.VERCEL_APP_PROJECT_NAME = "harness-template-app"
+  process.env.EMAIL_DELIVERY_MODE = "capture"
   process.env.VERCEL_ENV = "preview"
   process.env.NODE_ENV = "production"
   process.env.VERCEL_RELATED_PROJECTS = JSON.stringify([
@@ -44,19 +47,22 @@ beforeAll(async () => {
       },
     },
   ])
-  const [authModule, databaseModule] = await Promise.all([
+  const [authModule, databaseModule, emailTestingModule] = await Promise.all([
     import("./server.js"),
     import("@repo/db/client"),
+    import("@repo/email/testing"),
   ])
 
   authServer = authModule
   dbClient = databaseModule
+  emailTesting = emailTestingModule
   testAuth = createTestAuth(authModule.auth.options)
 
   await dbClient.pool.query("select 1")
 })
 
 afterEach(async () => {
+  emailTesting.clearLocalCapturedEmails()
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: createdOrganizationIds,
     userIds: createdUserIds,
@@ -319,6 +325,40 @@ describe("Better Auth email and password", () => {
     )
 
     expect(rejectedResponse.status).toBe(401)
+  })
+})
+
+describe("Better Auth organization invitation email", () => {
+  it("captures a rendered expiring invitation through the local email boundary", async () => {
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "invitation-email",
+      name: "Invitation Owner",
+      slugPrefix: "invitation-email",
+    })
+    const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
+    const recipientEmail = `invitee-${crypto.randomUUID()}@example.test`
+
+    const invitation = await authServer.auth.api.createInvitation({
+      body: {
+        email: recipientEmail,
+        organizationId: testOrganization.id,
+        role: "member",
+      },
+      headers,
+    })
+
+    const captured = emailTesting.listLocalCapturedEmails()
+
+    expect(captured).toHaveLength(1)
+    expect(captured[0]).toMatchObject({
+      from: "Harness Template <no-reply@harness.local>",
+      subject: `Join ${testOrganization.name} on Harness Template`,
+      to: recipientEmail,
+    })
+    expect(captured[0]?.html).toContain("Accept invitation")
+    expect(captured[0]?.html).toContain(`/accept-invitation?id=${invitation.id}`)
+    expect(captured[0]?.text).toContain("This invitation expires at")
+    expect(captured[0]?.idempotencyKey).not.toContain(invitation.id)
   })
 })
 

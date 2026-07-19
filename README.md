@@ -64,7 +64,8 @@ work.
 - `packages/deployment`: Vercel/local URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
-- `packages/email`: React Email templates and Resend client helpers.
+- `packages/email`: React Email templates plus typed local-capture and opt-in
+  Resend delivery services.
 - `packages/evidence`: durable claim, citation, support-status, and source
   bundle records for evidence-backed outputs.
 - `packages/exports`: export artifact lifecycle records for stored,

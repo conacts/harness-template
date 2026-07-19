@@ -125,6 +125,10 @@
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/email": {
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "packages/harness": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
       "project": ["src/**/*.ts"]

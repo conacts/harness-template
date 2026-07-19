@@ -135,6 +135,23 @@ hashing. Email verification and password recovery are not enabled until the
 email-delivery boundary owns those messages; the UI must not claim that either
 flow exists.
 
+## Organization Invitation Delivery
+
+Better Auth owns invitation persistence and invokes the organization invitation
+email callback. The auth adapter validates that the callback's organization,
+inviter, invitee email, role, pending status, and expiration agree with the
+persisted invitation before any provider call. It constructs the acceptance URL
+only from `NEXT_PUBLIC_APP_URL` and the fixed `/accept-invitation` path; request
+headers and caller-provided redirect URLs cannot change the target origin.
+
+`@repo/email` renders and sends the message. Development defaults to
+process-local capture, while hosted Resend delivery requires the explicit
+`EMAIL_DELIVERY_MODE=resend` selection plus `RESEND_API_KEY` and `RESEND_FROM`.
+Provider errors propagate through the Better Auth request boundary so callers
+cannot mistake a failed send for successful delivery. Errors, receipts, logs,
+and audit metadata must not contain the invitation id, acceptance URL, rendered
+body, or recipient email.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them
