@@ -29,28 +29,38 @@ export function getDeploymentRuntime(env: DeploymentEnv = process.env): Deployme
 }
 
 export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOptions) {
-  const fallbackUrl = options.fallbackUrl
+  return resolveRelatedProjectUrls(options)[0]
+}
+
+export function resolveRelatedProjectUrls(options: ResolveRelatedProjectUrlOptions) {
+  const fallbackUrls = options.fallbackUrl ? [options.fallbackUrl] : []
   const project = (options.projects ?? readRelatedProjects()).find(
     (candidate) => candidate.project.name === options.projectName
   )
 
   if (!project) {
-    return fallbackUrl
+    return fallbackUrls
   }
 
   const vercelEnv = options.vercelEnv ?? process.env.VERCEL_ENV
 
   if (vercelEnv === "preview") {
-    return (
-      toVercelHttpsUrl(project.preview.customEnvironment ?? project.preview.branch) ?? fallbackUrl
-    )
+    return uniqueUrls([
+      toVercelHttpsUrl(project.preview.customEnvironment),
+      toVercelHttpsUrl(project.preview.branch),
+      ...fallbackUrls,
+    ])
   }
 
   if (vercelEnv === "production") {
-    return toVercelHttpsUrl(project.production.alias ?? project.production.url) ?? fallbackUrl
+    return uniqueUrls([
+      toVercelHttpsUrl(project.production.alias),
+      toVercelHttpsUrl(project.production.url),
+      ...fallbackUrls,
+    ])
   }
 
-  return fallbackUrl
+  return fallbackUrls
 }
 
 export function resolveVercelSelfUrl(options: ResolveVercelSelfUrlOptions = {}) {
@@ -79,4 +89,8 @@ export function toVercelHttpsUrl(value: string | undefined) {
 
 function readRelatedProjects() {
   return relatedProjects({ noThrow: true })
+}
+
+function uniqueUrls(values: (string | undefined)[]) {
+  return [...new Set(values.filter((value): value is string => Boolean(value)))]
 }

@@ -56,3 +56,9 @@ export {
   sessionActorErrorCodes,
 } from "./session/errors.js"
 export type { SessionActorError, SessionActorErrorCode } from "./session/errors.js"
+export type {
+  ApplicationOrganizationContext,
+  ApplicationSessionContext,
+  ApplicationSessionContextResolver,
+  ApplicationUserContext,
+} from "./session/application-context.js"

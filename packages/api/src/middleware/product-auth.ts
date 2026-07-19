@@ -115,43 +115,47 @@ async function resolveBrowserSessionActor(
       throw error
     }
 
-    if (!isSessionActorError(error)) {
-      throw error
-    }
+    throw mapSessionActorError(error)
+  }
+}
 
-    switch (error.code) {
-      case "AUTH_SESSION_UNAUTHENTICATED":
-        throw new ApiError(401, "SESSION_UNAUTHENTICATED", "Valid browser session required.")
-      case "AUTH_SESSION_ORGANIZATION_REQUIRED":
-        throw new ApiError(
-          403,
-          "SESSION_ORGANIZATION_REQUIRED",
-          "Browser session has no active organization."
-        )
-      case "AUTH_SESSION_ORGANIZATION_MISMATCH":
-        throw new ApiError(
-          403,
-          "SESSION_ORGANIZATION_MISMATCH",
-          "Requested organization does not match the browser session."
-        )
-      case "AUTH_SESSION_MEMBERSHIP_INACTIVE":
-        throw new ApiError(
-          403,
-          "SESSION_MEMBERSHIP_INACTIVE",
-          "Browser session user is not an active organization member."
-        )
-      case "AUTH_SESSION_PERMISSION_DENIED":
-        throw new ApiError(
-          403,
-          "SESSION_PERMISSION_DENIED",
-          "Browser session is missing required permissions."
-        )
-      case "AUTH_SESSION_RESOLUTION_FAILED":
-        throw new ApiError(
-          500,
-          "SESSION_RESOLUTION_FAILED",
-          "Browser session could not be resolved."
-        )
-    }
+export function mapSessionActorError(error: unknown): unknown {
+  if (!isSessionActorError(error)) {
+    return error
+  }
+
+  switch (error.code) {
+    case "AUTH_SESSION_UNAUTHENTICATED":
+      return new ApiError(401, "SESSION_UNAUTHENTICATED", "Valid browser session required.")
+    case "AUTH_SESSION_ORGANIZATION_REQUIRED":
+      return new ApiError(
+        403,
+        "SESSION_ORGANIZATION_REQUIRED",
+        "Browser session has no active organization."
+      )
+    case "AUTH_SESSION_ORGANIZATION_MISMATCH":
+      return new ApiError(
+        403,
+        "SESSION_ORGANIZATION_MISMATCH",
+        "Requested organization does not match the browser session."
+      )
+    case "AUTH_SESSION_MEMBERSHIP_INACTIVE":
+      return new ApiError(
+        403,
+        "SESSION_MEMBERSHIP_INACTIVE",
+        "Browser session user is not an active organization member."
+      )
+    case "AUTH_SESSION_PERMISSION_DENIED":
+      return new ApiError(
+        403,
+        "SESSION_PERMISSION_DENIED",
+        "Browser session is missing required permissions."
+      )
+    case "AUTH_SESSION_RESOLUTION_FAILED":
+      return new ApiError(
+        500,
+        "SESSION_RESOLUTION_FAILED",
+        "Browser session could not be resolved."
+      )
   }
 }

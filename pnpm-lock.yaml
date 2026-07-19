@@ -143,6 +143,9 @@ importers:
       '@repo/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics
+      '@repo/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@repo/deployment':
         specifier: workspace:*
         version: link:../../packages/deployment
@@ -716,6 +719,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/deployment':
+        specifier: workspace:*
+        version: link:../deployment
       '@repo/harness':
         specifier: workspace:*
         version: link:../harness

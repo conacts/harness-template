@@ -80,6 +80,61 @@ secure-prefix handling remain Better Auth's responsibility.
 browser actor. Its optional `organizationId` query asserts the active tenant.
 It never returns a cookie, session token, or session id.
 
+## Application Shell Context
+
+Use `resolveApplicationSessionContext` from `@repo/auth/server` when a server
+application boundary needs the signed-in account plus its organization choices.
+The resolver returns only Better Auth's signed-in user fields, organizations
+listed for that user, and the normalized active membership actor. An account
+with no active organization remains authenticated but has a null actor. When a
+session names an active organization that is no longer in the authorized list,
+the resolver also returns a null actor and active organization so the account
+can select one of its remaining authorized organizations without exposing
+protected context.
+
+`GET /identity/session/application-context` exposes that server-owned shape to
+the product app. The app forwards only its request cookie and does not render
+protected shell content until the response includes a validated active actor.
+Unauthenticated, stale-membership, empty-organization, and unexpected failure
+outcomes have separate UI states.
+
+The product app proxies `/api/auth/*` to the canonical API origin so Better
+Auth session cookies remain first-party to the app in local worktrees and
+deployments. Better Auth trusts the explicit app origin plus the branch and
+custom-environment aliases supplied for the configured app project by Vercel's
+related-project metadata. Incoming `Origin`, `Host`, and forwarding headers do
+not expand that allowlist, and metadata for unrelated Vercel projects is
+ignored. Organization selection calls Better Auth's
+`/api/auth/organization/set-active` endpoint; Better Auth verifies membership
+and persists `activeOrganizationId` on the session row in the worktree-isolated
+database. The app then refreshes its server context. A stale persisted choice
+returns to this same selection state with only the current authorized list. Do
+not persist a second active-organization cookie or client-only organization
+list.
+
+The default browser entry flow uses Better Auth email and password credentials.
+`/sign-in` and `/sign-up` post to a same-origin app route that requires the
+browser `Origin` to match the actual request-target origin. The route therefore
+supports the app's Vercel preview aliases without accepting a foreign origin or
+trusting caller-controlled forwarding metadata. It forwards that validated
+origin and the credential body once to the canonical Better Auth API, copies
+only Better Auth's session cookie, and redirects on the same validated origin
+to the server-rendered application context. That adapter
+forwards the browser user agent and maps Vercel's platform-owned
+`x-vercel-forwarded-for` value to Better Auth's `x-forwarded-for` client-IP
+input only when the value is one valid IP. It never trusts an incoming
+`x-forwarded-for` chain or forwards browser cookies, authorization or API-key
+headers, or unrelated request metadata. Non-Vercel deployments must define an
+equivalent trusted single-IP boundary; they must not copy a caller-controlled
+forwarding chain. Credentials never enter a URL, client storage, application
+props, or error messages. Open account creation is intentional for the
+product-neutral template; new accounts enter the existing no-organization
+state until an owner invites them. Passwords are 8 to 128 characters, stay out
+of client storage and application logs, and use Better Auth's credential
+hashing. Email verification and password recovery are not enabled until the
+email-delivery boundary owns those messages; the UI must not claim that either
+flow exists.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them
@@ -106,6 +161,7 @@ pnpm --filter @repo/access test:unit
 pnpm --filter @repo/auth test:unit
 pnpm --filter @repo/auth test:int
 pnpm --filter @repo/api test:unit
+pnpm --filter app test:unit
 ```
 
 The auth integration suite creates a real Better Auth session and organization

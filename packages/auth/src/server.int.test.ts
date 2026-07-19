@@ -19,12 +19,31 @@ let authServer: AuthServerModule
 let dbClient: DbClientModule
 let testAuth: ReturnType<typeof createTestAuth>
 
+const previewAppBranchOrigin = "https://harness-template-app-git-auth-preview.vercel.app"
+const previewAppCustomOrigin = "https://auth-preview.example.test"
+
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
   assertHarnessEnv()
+  process.env.VERCEL_APP_PROJECT_NAME = "harness-template-app"
+  process.env.VERCEL_ENV = "preview"
+  process.env.NODE_ENV = "production"
+  process.env.VERCEL_RELATED_PROJECTS = JSON.stringify([
+    {
+      project: {
+        id: "prj_app",
+        name: "harness-template-app",
+      },
+      production: {},
+      preview: {
+        branch: previewAppBranchOrigin,
+        customEnvironment: previewAppCustomOrigin,
+      },
+    },
+  ])
   const [authModule, databaseModule] = await Promise.all([
     import("./server.js"),
     import("@repo/db/client"),
@@ -247,6 +266,62 @@ describe("Better Auth API keys", () => {
   })
 })
 
+describe("Better Auth email and password", () => {
+  it("creates an account and signs in through the production HTTP boundary", async () => {
+    const suffix = crypto.randomUUID()
+    const email = `password-${suffix}@example.test`
+    const password = "correct horse battery staple"
+    const origin = process.env.NEXT_PUBLIC_APP_URL!
+    const authBaseUrl = process.env.BETTER_AUTH_URL!
+
+    const signUpResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-up/email", authBaseUrl), {
+        body: JSON.stringify({
+          email,
+          name: "Password Test User",
+          password,
+        }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(signUpResponse.status).toBe(200)
+    const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
+    createdUserIds.push(signUpBody.user.id)
+
+    const signInResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {
+        body: JSON.stringify({ email, password }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(signInResponse.status).toBe(200)
+    expect(signInResponse.headers.get("set-cookie")).toContain("better-auth.session_token=")
+
+    const rejectedResponse = await authServer.auth.handler(
+      new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {
+        body: JSON.stringify({ email, password: "incorrect password" }),
+        headers: {
+          "content-type": "application/json",
+          origin,
+        },
+        method: "POST",
+      })
+    )
+
+    expect(rejectedResponse.status).toBe(401)
+  })
+})
+
 describe("Better Auth browser session actors", () => {
   it("resolves an active organization member through a signed Better Auth cookie", async () => {
     const { testOrganization, testUser } = await createAdminOrganizationFixture({
@@ -318,6 +393,67 @@ describe("Better Auth browser session actors", () => {
       authServer.resolveSessionActor({ cookie: headers.get("cookie") })
     ).rejects.toMatchObject({
       code: "AUTH_SESSION_MEMBERSHIP_INACTIVE",
+    })
+  })
+
+  it("persists an allowlisted preview-origin organization switch and rejects foreign origins", async () => {
+    const first = await createAdminOrganizationFixture({
+      emailPrefix: "application-context",
+      name: "Application Context User",
+      slugPrefix: "application-context-primary",
+    })
+    const secondOrganization = await organizationBuilder()
+      .id(`org_${crypto.randomUUID()}`)
+      .slug(`application-context-secondary-${crypto.randomUUID()}`)
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_${crypto.randomUUID()}`)
+      .forUser(first.testUser)
+      .forOrganization(secondOrganization)
+      .role("member")
+      .insert(dbClient.db)
+
+    createdOrganizationIds.push(secondOrganization.id)
+
+    const headers = await createActiveOrganizationSession(
+      first.testUser.id,
+      first.testOrganization.id
+    )
+    const initialContext = await authServer.resolveApplicationSessionContext({
+      cookie: headers.get("cookie"),
+    })
+
+    expect(initialContext.activeOrganization?.id).toBe(first.testOrganization.id)
+    expect(initialContext.organizations.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([first.testOrganization.id, secondOrganization.id])
+    )
+    expect(initialContext.actor?.membership.role).toBe("admin")
+
+    const acceptedResponse = await requestOrganizationSwitch({
+      organizationId: secondOrganization.id,
+      origin: previewAppBranchOrigin,
+      sessionHeaders: headers,
+    })
+
+    expect(acceptedResponse.status).toBe(200)
+
+    const switchedContext = await authServer.resolveApplicationSessionContext({
+      cookie: headers.get("cookie"),
+    })
+
+    expect(switchedContext.activeOrganization?.id).toBe(secondOrganization.id)
+    expect(switchedContext.actor?.membership.role).toBe("member")
+
+    const rejectedResponse = await requestOrganizationSwitch({
+      organizationId: first.testOrganization.id,
+      origin: "https://foreign.example.test",
+      sessionHeaders: headers,
+    })
+
+    expect(rejectedResponse.status).toBe(403)
+    await expect(rejectedResponse.json()).resolves.toMatchObject({
+      code: "INVALID_ORIGIN",
     })
   })
 })
@@ -394,10 +530,31 @@ function createTestAuth(options: ProductionBetterAuthOptions) {
   })
 }
 
-function assertHarnessEnv(): void {
-  const missing = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL"].filter(
-    (key) => !process.env[key]
+function requestOrganizationSwitch(options: {
+  organizationId: string
+  origin: string
+  sessionHeaders: Headers
+}) {
+  const headers = new Headers(options.sessionHeaders)
+  headers.set("content-type", "application/json")
+  headers.set("origin", options.origin)
+
+  return authServer.auth.handler(
+    new Request(new URL("/api/auth/organization/set-active", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({ organizationId: options.organizationId }),
+      headers,
+      method: "POST",
+    })
   )
+}
+
+function assertHarnessEnv(): void {
+  const missing = [
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "DATABASE_URL",
+    "NEXT_PUBLIC_APP_URL",
+  ].filter((key) => !process.env[key])
 
   if (missing.length > 0) {
     throw new Error(

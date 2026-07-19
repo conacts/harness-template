@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { isCronJobEnabled, organizationDigestCronJob } from "@repo/cron"
-import type { SessionActorResolver } from "@repo/auth"
+import type { ApplicationSessionContextResolver, SessionActorResolver } from "@repo/auth"
 import type { WorkspaceQueuePublisher, WorkspacesService } from "@repo/workspaces"
 import { requestId } from "hono/request-id"
 import type { RequestIdVariables } from "hono/request-id"
@@ -61,6 +61,7 @@ export type CreateApiAppOptions = {
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   paymentsService?: PaymentsApiService
+  resolveApplicationSessionContext?: ApplicationSessionContextResolver
   resolveSessionActor?: SessionActorResolver
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
@@ -90,9 +91,19 @@ async function defaultResolveSessionActor(
   return resolveSessionActor(options)
 }
 
+async function defaultResolveApplicationSessionContext(
+  options: Parameters<ApplicationSessionContextResolver>[0]
+): ReturnType<ApplicationSessionContextResolver> {
+  const { resolveApplicationSessionContext } = await import("@repo/auth/server")
+
+  return resolveApplicationSessionContext(options)
+}
+
 export function createApiApp(options: CreateApiAppOptions = {}) {
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
+  const resolveApplicationSessionContext =
+    options.resolveApplicationSessionContext ?? defaultResolveApplicationSessionContext
   const resolveSessionActor = options.resolveSessionActor ?? defaultResolveSessionActor
   const app = new OpenAPIHono<{ Variables: ApiAppVariables }>({
     defaultHook: validationErrorHook,
@@ -127,6 +138,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/identity",
     createIdentityRoutes({
       authBasePath: "/api/auth",
+      resolveApplicationSessionContext,
       resolveSessionActor,
       verifyApiKey,
     })

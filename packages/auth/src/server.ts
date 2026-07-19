@@ -17,6 +17,11 @@ import {
 } from "./api-key/verify.js"
 import { createAuthServerService, type AuthServerService } from "./api-key/service.js"
 import {
+  resolveApplicationSessionContextEffect as resolveApplicationSessionContextBaseEffect,
+  type ApplicationContextAuthApi,
+  type ApplicationSessionContextResolver,
+} from "./session/application-context.js"
+import {
   resolveSessionActorEffect as resolveSessionActorBaseEffect,
   type SessionAuthApi,
   type SessionMembershipReader,
@@ -136,6 +141,28 @@ export const resolveSessionActorEffect = Effect.fn("auth.server.resolveSessionAc
   })
 })
 
+export type ResolveApplicationSessionContextOptions = {
+  readonly authApi?: ApplicationContextAuthApi
+  readonly memberships?: SessionMembershipReader
+}
+
+export const resolveApplicationSessionContext: ApplicationSessionContextResolver = async (
+  input,
+  options: ResolveApplicationSessionContextOptions = {}
+) => runPromiseEffectOrThrow(resolveApplicationSessionContextEffect(input, options))
+
+export const resolveApplicationSessionContextEffect = Effect.fn(
+  "auth.server.resolveApplicationSessionContext"
+)(function* (
+  input: Parameters<ApplicationSessionContextResolver>[0],
+  options: ResolveApplicationSessionContextOptions = {}
+) {
+  return yield* resolveApplicationSessionContextBaseEffect(input, {
+    authApi: options.authApi ?? auth.api,
+    memberships: options.memberships ?? sessionMembershipReader,
+  })
+})
+
 function createManagedApiKeyService(authApi: ManagedApiKeyAuthApi | undefined): AuthServerService {
   if (!authApi) {
     return authServerService
@@ -159,6 +186,12 @@ function createVerifyApiKeyService(authApi: VerifyApiKeyAuthApi | undefined): Au
 }
 
 export type { Auth, AuthSession } from "./better-auth.js"
+export type {
+  ApplicationOrganizationContext,
+  ApplicationSessionContext,
+  ApplicationSessionContextResolver,
+  ApplicationUserContext,
+} from "./session/application-context.js"
 export type {
   ProductActorContext,
   SessionActorResolver,

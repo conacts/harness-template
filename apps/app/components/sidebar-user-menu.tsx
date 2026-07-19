@@ -1,11 +1,12 @@
 "use client"
 
 import Link from "next/link"
+import type { ApplicationUserContext } from "@repo/auth"
 import { ChevronsUpDown, LifeBuoy, Moon, Settings, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
-import { currentUser, getUserAvatarUrl } from "@/lib/current-user"
 import { setAppThemePreference } from "@/lib/theme"
+import { getUserAvatarUrl, getUserInitials } from "@/lib/user-presentation"
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui/components/avatar"
 import {
   DropdownMenu,
@@ -16,7 +17,11 @@ import {
 } from "@repo/ui/components/dropdown-menu"
 import { SidebarMenuButton } from "@repo/ui/components/sidebar"
 
-export function SidebarUserMenu(): React.JSX.Element {
+export function SidebarUserMenu({
+  user,
+}: {
+  readonly user: ApplicationUserContext
+}): React.JSX.Element {
   const { resolvedTheme, setTheme } = useTheme()
   const isDarkMode = resolvedTheme === "dark"
   const nextTheme = isDarkMode ? "light" : "dark"
@@ -28,17 +33,22 @@ export function SidebarUserMenu(): React.JSX.Element {
         <SidebarMenuButton>
           <Avatar size="sm">
             <AvatarImage
-              src={getUserAvatarUrl(currentUser.email)}
+              src={user.image ?? getUserAvatarUrl(user.email)}
               alt=""
               referrerPolicy="no-referrer"
             />
-            <AvatarFallback>{currentUser.initials}</AvatarFallback>
+            <AvatarFallback>{getUserInitials(user)}</AvatarFallback>
           </Avatar>
-          <span>{currentUser.email}</span>
+          <span className="min-w-0 truncate">{user.name || user.email}</span>
           <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-64">
+        <div className="grid gap-0.5 px-2 py-1.5">
+          <p className="truncate text-sm font-medium">{user.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        </div>
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/">
             <LifeBuoy aria-hidden="true" />

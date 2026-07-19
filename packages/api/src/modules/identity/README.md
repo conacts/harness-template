@@ -17,6 +17,11 @@ The module currently exposes:
 - `GET /identity/session/context`: normalized user, active organization,
   membership, and role-derived permission context for a validated browser
   session. An optional `organizationId` query asserts the active tenant.
+- `GET /identity/session/application-context`: the signed-in account,
+  Better Auth-authorized organization choices, and the validated active
+  membership actor. An authenticated account with no active organization may
+  receive an empty organization list or choose from its memberships without
+  exposing protected application content first.
 
 This module intentionally has no repository layer. Session and membership
 resolution belongs to Better Auth through `packages/auth`; this API module owns
