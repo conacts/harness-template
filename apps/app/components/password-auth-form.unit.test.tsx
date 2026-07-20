@@ -40,13 +40,22 @@ describe("password authentication form", () => {
     expect(markup).toContain('role="alert"')
   })
 
-  it("preserves a validated post-authentication path without putting credentials in it", () => {
-    const markup = renderToStaticMarkup(
-      <PasswordAuthForm mode="sign-in" returnTo="/accept-invitation?id=invite_123" />
-    )
+  it.each([
+    ["sign-in", "/sign-up"],
+    ["sign-up", "/sign-in"],
+  ] as const)(
+    "preserves a validated post-authentication path across the %s form and alternate path",
+    (mode, alternatePath) => {
+      const markup = renderToStaticMarkup(
+        <PasswordAuthForm mode={mode} returnTo="/accept-invitation?id=invite_123" />
+      )
 
-    expect(markup).toContain('name="returnTo" value="/accept-invitation?id=invite_123"')
-    expect(markup).not.toContain("password=")
-    expect(markup).not.toContain("email=")
-  })
+      expect(markup).toContain('name="returnTo" value="/accept-invitation?id=invite_123"')
+      expect(markup).toContain(
+        `href="${alternatePath}?returnTo=%2Faccept-invitation%3Fid%3Dinvite_123"`
+      )
+      expect(markup).not.toContain("password=")
+      expect(markup).not.toContain("email=")
+    }
+  )
 })

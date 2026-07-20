@@ -42,6 +42,9 @@ const betterAuthOptions = {
   plugins: [
     organization({
       ac: organizationAccessControl,
+      // The opaque emailed invitation ID plus Better Auth's exact session-email
+      // match is the ownership proof until the template owns email verification.
+      requireEmailVerificationOnInvitation: false,
       roles: organizationRoles,
       sendInvitationEmail: organizationInvitationEmailSender,
     }),

@@ -35,6 +35,9 @@ export function PasswordAuthForm({
 }): React.JSX.Element {
   const content = authContent[mode]
   const isSignUp = mode === "sign-up"
+  const alternateHref = returnTo
+    ? `${content.alternateHref}?${new URLSearchParams({ returnTo }).toString()}`
+    : content.alternateHref
 
   return (
     <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
@@ -81,7 +84,7 @@ export function PasswordAuthForm({
               {content.submitLabel}
             </Button>
             <Button asChild variant="link" className="justify-self-center">
-              <Link href={content.alternateHref}>{content.alternateLabel}</Link>
+              <Link href={alternateHref}>{content.alternateLabel}</Link>
             </Button>
           </form>
         </CardContent>

@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = await parsePasswordAuthInput(request)
 
   if (!parsed.input) {
-    return redirectWithError(parsed.mode, "invalid-request", requestOrigin)
+    return redirectWithError(parsed.mode, "invalid-request", requestOrigin, parsed.returnTo)
   }
 
   const { input } = parsed
@@ -61,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
       }
     )
   } catch {
-    return redirectWithError(input.mode, "unavailable", requestOrigin)
+    return redirectWithError(input.mode, "unavailable", requestOrigin, parsed.returnTo)
   }
 
   if (!response.ok) {
@@ -72,7 +72,7 @@ export async function POST(request: Request): Promise<Response> {
           ? "account-unavailable"
           : "unavailable"
 
-    return redirectWithError(input.mode, code, requestOrigin)
+    return redirectWithError(input.mode, code, requestOrigin, parsed.returnTo)
   }
 
   const headers = new Headers({
@@ -127,15 +127,18 @@ async function parsePasswordAuthInput(request: Request) {
       password: String(formData.get("password") ?? ""),
       returnTo: String(formData.get("returnTo") ?? "") || undefined,
     }).data
+    const returnTo = getPasswordAuthReturnTo(formData.get("returnTo"))
 
     return {
       input,
       mode: mode === "sign-up" ? "sign-up" : "sign-in",
+      returnTo,
     } as const
   } catch {
     return {
       input: undefined,
       mode: "sign-in",
+      returnTo: undefined,
     } as const
   }
 }
@@ -143,10 +146,15 @@ async function parsePasswordAuthInput(request: Request) {
 function redirectWithError(
   mode: "sign-in" | "sign-up",
   code: PasswordAuthErrorCode,
-  requestOrigin: string
+  requestOrigin: string,
+  returnTo?: string
 ): Response {
   const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", requestOrigin)
   location.searchParams.set("error", code)
+
+  if (returnTo) {
+    location.searchParams.set("returnTo", returnTo)
+  }
 
   return new Response(null, {
     headers: { location: location.toString() },

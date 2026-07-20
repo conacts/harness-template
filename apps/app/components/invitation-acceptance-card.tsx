@@ -37,14 +37,14 @@ export function InvitationAcceptanceCard(props: InvitationAcceptanceCardProps): 
             {isReady
               ? "Accept organization invitation"
               : isUnauthenticated
-                ? "Sign in required"
+                ? "Continue with the invited email"
                 : "Invitation unavailable"}
           </CardTitle>
           <CardDescription>
             {isReady
               ? "Accept this invitation using the signed-in account that received it."
               : isUnauthenticated
-                ? "Sign in with the invited email address to continue."
+                ? "Sign in or create an account with the email address that received this invitation."
                 : "The application could not complete this invitation."}
           </CardDescription>
         </CardHeader>
@@ -63,16 +63,19 @@ export function InvitationAcceptanceCard(props: InvitationAcceptanceCardProps): 
           ) : null}
 
           {isUnauthenticated ? (
-            <Button asChild className="w-fit">
-              <Link
-                href={`/sign-in?${new URLSearchParams({
-                  returnTo: getInvitationReturnTo(props.invitationId),
-                }).toString()}`}
-              >
-                <LogIn aria-hidden="true" />
-                Sign in to continue
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild>
+                <Link href={getAuthenticationHref("/sign-in", props.invitationId)}>
+                  <LogIn aria-hidden="true" />
+                  Sign in
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={getAuthenticationHref("/sign-up", props.invitationId)}>
+                  Create account
+                </Link>
+              </Button>
+            </div>
           ) : null}
 
           {props.status === "error" ? (
@@ -86,4 +89,10 @@ export function InvitationAcceptanceCard(props: InvitationAcceptanceCardProps): 
       </Card>
     </main>
   )
+}
+
+function getAuthenticationHref(pathname: "/sign-in" | "/sign-up", invitationId: string): string {
+  return `${pathname}?${new URLSearchParams({
+    returnTo: getInvitationReturnTo(invitationId),
+  }).toString()}`
 }

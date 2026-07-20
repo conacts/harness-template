@@ -129,11 +129,20 @@ equivalent trusted single-IP boundary; they must not copy a caller-controlled
 forwarding chain. Credentials never enter a URL, client storage, application
 props, or error messages. Open account creation is intentional for the
 product-neutral template; new accounts enter the existing no-organization
-state until an owner invites them. Passwords are 8 to 128 characters, stay out
-of client storage and application logs, and use Better Auth's credential
-hashing. Email verification and password recovery are not enabled until the
-email-delivery boundary owns those messages; the UI must not claim that either
-flow exists.
+state until an owner invites them. Organization invitations support both
+existing and new accounts: signed-out recipients may sign in or create an
+account with the invited email address, and both paths preserve the validated
+same-origin invitation return path through successful authentication and
+retryable failures. Better Auth remains responsible for matching the signed-in
+email to the invitation before creating membership. The template explicitly
+permits invitation acceptance without separately verified email because the
+default opaque invitation ID delivered to that mailbox and the exact
+session-email match together prove ownership. Do not retain that setting if
+invitation IDs become predictable or appear outside their recipient's private
+delivery. Passwords are 8 to 128 characters, stay out of client storage and
+application logs, and use Better Auth's credential hashing. Email verification
+and password recovery are not enabled until the email-delivery boundary owns
+those messages; the UI must not claim that either flow exists.
 
 ## Organization Invitation Delivery
 

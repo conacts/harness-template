@@ -2,7 +2,8 @@ const invitationAcceptanceErrorMessages = {
   "invalid-invitation": "This invitation link is invalid.",
   "invitation-unavailable":
     "This invitation cannot be accepted. It may be expired, already used, or intended for another account.",
-  "sign-in-required": "Sign in with the invited email address before accepting this invitation.",
+  "sign-in-required":
+    "Sign in or create an account with the invited email address before accepting this invitation.",
   unavailable: "Invitation acceptance is temporarily unavailable. Try again.",
 } as const
 

@@ -44,15 +44,17 @@ describe("invitation acceptance page", () => {
     })
   })
 
-  it("preserves the invitation path through a coherent signed-out state", async () => {
+  it("offers sign-in and account creation while preserving the invitation path", async () => {
     loadApplicationContext.mockResolvedValue({ status: "unauthenticated" })
 
     const markup = renderToStaticMarkup(
       await AcceptInvitationPage({ searchParams: Promise.resolve({ id: "invite_123" }) })
     )
 
-    expect(markup).toContain("Sign in required")
+    expect(markup).toContain("Continue with the invited email")
     expect(markup).toContain('href="/sign-in?returnTo=%2Faccept-invitation%3Fid%3Dinvite_123"')
+    expect(markup).toContain('href="/sign-up?returnTo=%2Faccept-invitation%3Fid%3Dinvite_123"')
+    expect(markup).toContain("Create account")
     expect(markup).not.toContain('action="/auth/invitation"')
   })
 

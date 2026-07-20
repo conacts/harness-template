@@ -360,6 +360,48 @@ describe("Better Auth organization invitation email", () => {
     expect(captured[0]?.text).toContain("This invitation expires at")
     expect(captured[0]?.idempotencyKey).not.toContain(invitation.id)
   })
+
+  it("lets a new invited user create an account and accept the invitation", async () => {
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "invitation-new-user-owner",
+      name: "Invitation Owner",
+      slugPrefix: "invitation-new-user",
+    })
+    const ownerHeaders = await createActiveOrganizationSession(testUser.id, testOrganization.id)
+    const recipientEmail = `invitee-${crypto.randomUUID()}@example.test`
+    const invitation = await authServer.auth.api.createInvitation({
+      body: {
+        email: recipientEmail,
+        organizationId: testOrganization.id,
+        role: "member",
+      },
+      headers: ownerHeaders,
+    })
+    const otherUser = await createPasswordAccountSession(
+      `other-invitee-${crypto.randomUUID()}@example.test`,
+      "Other New User"
+    )
+    const mismatchedResponse = await requestInvitationAcceptance(
+      invitation.id,
+      otherUser.sessionCookie
+    )
+
+    expect(mismatchedResponse.status).toBe(403)
+
+    const invitedUser = await createPasswordAccountSession(recipientEmail, "Invited New User")
+    const acceptResponse = await requestInvitationAcceptance(
+      invitation.id,
+      invitedUser.sessionCookie
+    )
+
+    expect(acceptResponse.status).toBe(200)
+    const membership = await dbClient.pool.query<{ role: string }>(
+      `select "role" from "member" where "user_id" = $1 and "organization_id" = $2`,
+      [invitedUser.userId, testOrganization.id]
+    )
+
+    expect(membership.rows).toEqual([{ role: "member" }])
+  })
 })
 
 describe("Better Auth browser session actors", () => {
@@ -568,6 +610,55 @@ function createTestAuth(options: ProductionBetterAuthOptions) {
     ...options,
     plugins: [...options.plugins, testUtils()] as const,
   })
+}
+
+async function createPasswordAccountSession(email: string, name: string) {
+  const response = await authServer.auth.handler(
+    new Request(new URL("/api/auth/sign-up/email", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({
+        email,
+        name,
+        password: "correct horse battery staple",
+      }),
+      headers: {
+        "content-type": "application/json",
+        origin: process.env.NEXT_PUBLIC_APP_URL!,
+      },
+      method: "POST",
+    })
+  )
+
+  if (!response.ok) {
+    throw new Error(`Expected test account creation to succeed, received ${response.status}.`)
+  }
+
+  const body = (await response.json()) as { user: { id: string } }
+  const sessionCookie = response.headers
+    .getSetCookie()
+    .map((value) => value.split(";", 1)[0])
+    .find((value) => value?.includes("better-auth.session_token="))
+
+  if (!sessionCookie) {
+    throw new Error("Expected test account creation to return a Better Auth session cookie.")
+  }
+
+  createdUserIds.push(body.user.id)
+
+  return { sessionCookie, userId: body.user.id }
+}
+
+function requestInvitationAcceptance(invitationId: string, sessionCookie: string) {
+  return authServer.auth.handler(
+    new Request(new URL("/api/auth/organization/accept-invitation", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({ invitationId }),
+      headers: {
+        "content-type": "application/json",
+        cookie: sessionCookie,
+        origin: process.env.NEXT_PUBLIC_APP_URL!,
+      },
+      method: "POST",
+    })
+  )
 }
 
 function requestOrganizationSwitch(options: {
