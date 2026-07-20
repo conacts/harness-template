@@ -342,7 +342,7 @@ describe("api app", () => {
         total: 1,
       },
     })
-    expect(workspacesService.listWorkspacesEffect).toHaveBeenCalledOnce()
+    expect(workspacesService.getWorkspaceSummaryEffect).toHaveBeenCalledOnce()
   })
 
   it("mounts document routes through API key auth and the injected service", async () => {
