@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import type { AuditService } from "@repo/audit"
 import { isCronJobEnabled, organizationDigestCronJob } from "@repo/cron"
 import type { ApplicationSessionContextResolver, SessionActorResolver } from "@repo/auth"
 import type { WorkspaceQueuePublisher, WorkspacesService } from "@repo/workspaces"
@@ -34,7 +35,11 @@ import {
   type PaymentsApiService,
 } from "./modules/payments/index.js"
 import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
-import { createDashboardRoutes, type DashboardService } from "./modules/dashboard/index.js"
+import {
+  createDashboardRoutes,
+  createDashboardService,
+  type DashboardService,
+} from "./modules/dashboard/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 
@@ -50,6 +55,7 @@ export type ApiAppVariables = ApiAuthVariables &
 export type CreateApiAppOptions = {
   agentsService?: AgentsApiService
   aiService?: AiApiService
+  audit?: AuditService
   authRequestHandler?: AuthRequestHandler
   checkDatabase?: () => Promise<ReadinessCheck>
   chatsService?: ChatsApiService
@@ -148,6 +154,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.route(
     "/workspaces",
     createWorkspaceRoutes({
+      audit: options.audit,
       queuePublisher: options.workspaceQueuePublisher,
       resolveSessionActor,
       service: options.workspacesService,
@@ -220,7 +227,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/dashboard",
     createDashboardRoutes({
       resolveSessionActor,
-      service: options.dashboardService,
+      service:
+        options.dashboardService ??
+        createDashboardService({
+          audit: options.audit,
+          workspaces: options.workspacesService,
+        }),
       verifyApiKey,
     })
   )

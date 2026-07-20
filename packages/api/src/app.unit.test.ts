@@ -1,3 +1,5 @@
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
 import { createLoggerEnv, type DrainContext } from "@repo/logger"
 import {
@@ -28,6 +30,13 @@ const workspaceActor = {
   permissions: {
     export_artifact: ["create"],
     organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+const dashboardActor = {
+  ...workspaceActor,
+  permissions: {
+    ...workspaceActor.permissions,
+    workspace: ["read"],
   },
 } satisfies ApiActorContext
 const workspaceDomainActor = {
@@ -287,6 +296,53 @@ describe("api app", () => {
       organizationId: "org_123",
       slug: "control-plane",
     })
+  })
+
+  it("builds the default dashboard service from injected composition-root dependencies", async () => {
+    const workspacesService = createWorkspacesServiceStub()
+    const auditRepository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      createId: () => "audit_dashboard",
+      getRepository: () => auditRepository,
+      now: () => new Date("2026-07-20T06:00:00.000Z"),
+    })
+    await Effect.runPromise(
+      audit.recordAuditEventEffect({
+        action: "workspace.created",
+        actor: { id: "key_123", type: "api_key" },
+        organizationId: "org_123",
+        outcome: "success",
+        resource: { id: "workspace_123", type: "workspace" },
+      })
+    )
+    const app = createApiTestApp({
+      audit,
+      verifyApiKey: async ({ key }) => (key === "valid-key" ? dashboardActor : null),
+      workspacesService,
+    })
+
+    const response = await app.request("/dashboard", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({
+      organizationId: "org_123",
+      recentActivity: [
+        {
+          action: "workspace.created",
+          id: "audit_dashboard",
+          resourceId: "workspace_123",
+        },
+      ],
+      workspaces: {
+        recent: [{ id: "workspace_123" }],
+        total: 1,
+      },
+    })
+    expect(workspacesService.listWorkspacesEffect).toHaveBeenCalledOnce()
   })
 
   it("mounts document routes through API key auth and the injected service", async () => {
