@@ -23,6 +23,11 @@
           "target": "~/packages/actions/package.json"
         },
         {
+          "path": "source-provenance.json",
+          "type": "registry:file",
+          "target": "~/packages/actions/source-provenance.json"
+        },
+        {
           "path": "src/action.ts",
           "type": "registry:file",
           "target": "~/packages/actions/src/action.ts"
@@ -123,7 +128,7 @@
           "target": "~/packages/actions/vitest.unit.config.ts"
         }
       ],
-      "docs": "This source is consumer-owned after installation. Register product manifests through source-derived composition; this item does not edit root action, API, CLI, journey, or generator catalogs."
+      "docs": "Consumers control the installed MIT-licensed copy. Register product manifests through source-derived composition; this item does not edit root action, API, CLI, journey, or generator catalogs."
     }
   ]
 }

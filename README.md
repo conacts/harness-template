@@ -2,6 +2,14 @@
 
 A TypeScript starter repository for agent-built applications.
 
+This repository is private during active development. Access is limited to
+authorized maintainers, contributors, and internal consumers. Source is
+licensed under [MIT](LICENSE); private repository visibility does not restrict
+the redistribution rights granted by that license. See
+[`docs/harness/distribution-governance.md`](docs/harness/distribution-governance.md)
+for versioning, release, support, provenance, and rollback policy, and
+[`SECURITY.md`](SECURITY.md) for internal security reporting.
+
 The template is optimized around one core runtime idea: every worktree must be
 able to derive its own local resources so agents can build, test, browse, and
 debug in parallel without sharing mutable application state.
@@ -172,6 +180,7 @@ pnpm test:int
 pnpm invariants:report
 pnpm invariants:check
 pnpm invariants:check:strict
+pnpm distribution:check
 pnpm registry:sync
 pnpm registry:validate
 pnpm registry:check

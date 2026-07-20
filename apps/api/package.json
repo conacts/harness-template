@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "clean": "git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api dev:server'",

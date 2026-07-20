@@ -1,7 +1,8 @@
 {
   "name": "harness-template",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "actions:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-actions.ts",
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
@@ -27,6 +28,7 @@
     "dev:direct": "LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev --filter=app --filter=web --filter=api --filter=studio --filter=email",
     "dev:d3k:servers": "pnpm harness exec -- sh -c 'exec d3k --no-agent --no-tui --servers-only -t --command \"pnpm dev:services\"'",
     "dev:services": "pnpm harness cleanup-dev && pnpm portless:proxy:start && LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev:services",
+    "distribution:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-distribution-policy.ts",
     "docs:check": "node scripts/check-doc-shape.mjs",
     "examples:materialize": "pnpm cli examples materialize-artifact-workflow",
     "examples:cleanup": "pnpm cli examples cleanup-artifact-workflow",
@@ -67,7 +69,7 @@
     "registry:check": "pnpm registry:validate && pnpm --dir packages/harness exec tsx ../../scripts/check-registry.ts",
     "registry:sync": "pnpm --dir packages/harness exec tsx ../../scripts/sync-registry-manifests.ts",
     "registry:sync:check": "pnpm --silent registry:sync -- --check",
-    "registry:validate": "pnpm registry:sync:check && pnpm exec shadcn registry validate --cwd .",
+    "registry:validate": "pnpm distribution:check && pnpm registry:sync:check && pnpm exec shadcn registry validate --cwd .",
     "repo:health": "node scripts/repository-health.mjs report",
     "repo:health:benchmark": "node scripts/repository-health.mjs benchmark",
     "skills:install": "npx --yes skills@1.5.19 experimental_install",

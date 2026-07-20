@@ -5,6 +5,11 @@ import path from "node:path"
 
 import { Data, Effect, Schema } from "effect"
 
+import {
+  readDistributionPolicyEffect,
+  readSourceProvenanceEffect,
+  type DistributionPolicyDocument,
+} from "../packages/harness/src/distribution-policy/index.js"
 import { githubRegistryAddress, registryItems } from "./registry-items.js"
 
 class RegistryFixtureError extends Data.TaggedError("RegistryFixtureError")<{
@@ -31,6 +36,7 @@ const main = Effect.fn("registry.fixture.check")(function* () {
     Effect.gen(function* () {
       const fixtureRoot = yield* makeTemporaryDirectory
       const registryOutput = path.join(fixtureRoot, ".registry-build")
+      const distributionPolicy = yield* readDistributionPolicyEffect(repoRoot)
 
       yield* runOperation("Preparing the registry consumer fixture", () => {
         fs.cpSync(fixtureTemplate, fixtureRoot, { recursive: true })
@@ -78,6 +84,7 @@ const main = Effect.fn("registry.fixture.check")(function* () {
       yield* runCommand("Typechecking installed registry packages", ["typecheck"], fixtureRoot)
       yield* runCommand("Building installed registry packages", ["build"], fixtureRoot)
       yield* runCommand("Testing installed registry packages", ["test:unit"], fixtureRoot)
+      yield* assertInstalledProvenance(fixtureRoot, distributionPolicy)
 
       const result = {
         checks: [
@@ -89,6 +96,7 @@ const main = Effect.fn("registry.fixture.check")(function* () {
           "typecheck",
           "build",
           "unit",
+          "provenance",
         ],
         installedItems: registryItems.map((item) => item.itemName),
         ok: true,
@@ -128,7 +136,7 @@ const createLocalPack = Effect.fn("registry.fixture.createLocalPack")(function* 
   if (
     pack.name !== "pack-runtime-foundation" ||
     pack.type !== "registry:item" ||
-    pack.files.length !== 0 ||
+    pack.files.length !== 1 ||
     JSON.stringify(pack.registryDependencies) !== JSON.stringify(expectedDependencies)
   ) {
     return yield* Effect.fail(
@@ -174,6 +182,42 @@ const assertCleanInstallTargets = Effect.fn("registry.fixture.assertCleanTargets
     }
   })
 })
+
+const assertInstalledProvenance = Effect.fn("registry.fixture.assertInstalledProvenance")(
+  function* (fixtureRoot: string, policy: DistributionPolicyDocument) {
+    yield* Effect.forEach(
+      policy.registryItems,
+      (item) =>
+        readSourceProvenanceEffect(path.join(fixtureRoot, item.installedPath)).pipe(
+          Effect.flatMap((provenance) => {
+            const expected = {
+              catalogVersion: policy.catalogVersion,
+              itemName: item.itemName,
+              license: policy.license,
+              releaseTag: policy.releaseTag,
+              repository: policy.repository,
+              schemaVersion: policy.schemaVersion,
+            }
+
+            return JSON.stringify(provenance) === JSON.stringify(expected)
+              ? Effect.void
+              : Effect.fail(
+                  makeFixtureError(
+                    "Validating installed source provenance",
+                    new Error(`${item.installedPath} does not match distribution.json.`)
+                  )
+                )
+          }),
+          Effect.mapError((cause) =>
+            cause instanceof RegistryFixtureError
+              ? cause
+              : makeFixtureError("Reading installed source provenance", cause)
+          )
+        ),
+      { concurrency: 4 }
+    )
+  }
+)
 
 const runCommand = Effect.fn("registry.fixture.command")(function* (
   operation: string,

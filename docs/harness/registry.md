@@ -1,22 +1,27 @@
 # Source Registry
 
-This repository is a public shadcn-compatible source registry for selected
-agent-ready TypeScript workspaces. Installation copies source into the consumer;
-the consumer owns and may modify those files afterward.
+This private repository contains a shadcn-compatible pre-publication source
+registry for selected agent-ready TypeScript workspaces. Installation copies
+MIT-licensed source into the consumer, which controls and may modify its copy.
+Direct anonymous or authenticated remote registry installation is not a
+supported surface while the repository remains private.
 
 ## Commands
 
 ```bash
+pnpm distribution:check
 pnpm registry:sync
 pnpm registry:validate
 pnpm registry:check
 ```
 
+- `distribution:check` rejects license, package visibility, catalog version,
+  release tag, and provenance drift.
 - `registry:sync` derives each package-local manifest's complete file inventory
   from its owning `packages/*` source tree.
-- `registry:validate` first rejects missing, extra, reordered, or mistargeted
-  manifest files, then runs the supported shadcn source-registry validator
-  across the root catalog and every included manifest.
+- `registry:validate` first runs the distribution and generated-manifest drift
+  checks, then runs the supported shadcn source-registry validator across the
+  root catalog and every included manifest.
 - `registry:check` builds the registry, installs the composed pilot pack through
   the root-owned shadcn CLI into a disposable compatible pnpm workspace,
   installs normal npm dependencies, and runs workspace, architecture,
@@ -66,17 +71,17 @@ separate machine-readable variant field only after two supported forms require
 different non-derivable policy; do not duplicate facts already expressed by
 manifest files and `registryDependencies`.
 
-## GitHub Installation
+## Private Repository Status
 
-The root catalog is usable directly from the public GitHub repository. Pin a
-tag or full commit SHA for reproducible consumption:
+The GitHub source-registry shorthand is retained in manifests for a future
+public release, but it is not a supported installation mechanism while the
+repository is private. Authorized collaborators may clone and inspect the full
+repository. `pnpm registry:check` is the supported pre-publication proof: it
+builds the registry locally and installs the composed pack into an isolated
+consumer without access to a hosted catalog.
 
-```bash
-pnpm dlx shadcn@latest add conacts/harness-template/kernel-logger#<tag-or-sha>
-pnpm dlx shadcn@latest add conacts/harness-template/capability-actions#<tag-or-sha>
-pnpm dlx shadcn@latest add conacts/harness-template/provider-vercel-queues#<tag-or-sha>
-pnpm dlx shadcn@latest add conacts/harness-template/pack-runtime-foundation#<tag-or-sha>
-```
+A later public-readiness decision must prove remote tag/SHA installation before
+documentation may advertise it.
 
 The pilot targets a compatible pnpm workspace that already supplies the kernel
 TypeScript and Vitest configuration packages and uses the `@repo/*` scope. A
@@ -99,16 +104,28 @@ exact atomic dependency list before replacing it with local fixture paths, and
 rejects any forbidden app, API, journey, generator, or environment path created
 by installation. The clean-install proof never passes shadcn's overwrite flag.
 
+## Installed Provenance
+
+Every atomic item installs a `source-provenance.json` file. The composed pack
+installs `.harness/registry/pack-runtime-foundation.source.json`. The records
+identify the item, catalog version, immutable release tag, repository, and MIT
+license. `distribution.json` is canonical; `distribution:check` rejects drift,
+and `registry:check` reads all four records from the disposable consumer.
+
+See [`distribution-governance.md`](./distribution-governance.md) for the
+versioning, support, release, deprecation, and rollback contract.
+
 `pnpm ci:pr` and `pnpm verify` run the fast `registry:validate` drift gate. The
 network- and build-capable `registry:check` fixture stays an explicit
 distribution handoff command.
 
 ## Deferred Lifecycle Behavior
 
-Automatic upgrades, uninstall, conflict reconciliation, and installation
-receipts are intentionally deferred. Until those contracts exist, consumers
-should pin an item ref, review shadcn's diff before overwriting owned source,
-and use normal version control to accept or revert updates.
+Automatic upgrades, uninstall, and conflict reconciliation are intentionally
+deferred. Source/version provenance exists, but it is not an automatic upgrade
+or uninstall receipt. Consumers should pin a supported release, review source
+diffs before overwriting owned source, and use normal version control to accept
+or revert updates.
 
-No hosted registry service is required for the initial distribution contract.
-GitHub source-registry installation is the supported first mechanism.
+No hosted registry service is available during private development. Local
+disposable installation is the supported pre-publication proof.

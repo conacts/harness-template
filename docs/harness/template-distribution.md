@@ -3,6 +3,10 @@
 This document defines how the repository can remain a product-shaped reference
 application while also supplying smaller reusable TypeScript capabilities.
 
+The repository and registry are private pre-publication artifacts. Durable
+license, versioning, release, support, provenance, and rollback decisions live
+in [`distribution-governance.md`](./distribution-governance.md).
+
 ## Decision
 
 The checked-out repository is the **full reference variant**. It intentionally
@@ -39,10 +43,11 @@ report with no findings.
 
 ## Source Ownership
 
-Installed capabilities are source distributions. The receiving repository owns
-the installed files and may modify them. This is the same ownership model used
-by shadcn registries: installation copies code into the consumer instead of
-hiding behavior behind a separately versioned runtime dependency.
+Installed capabilities are source distributions. The receiving repository
+controls and may modify its installed copy under the MIT license. Installation
+does not transfer upstream copyright. This follows the shadcn source-copy
+model: installation copies code into the consumer instead of hiding behavior
+behind a separately versioned runtime dependency.
 
 The current distribution mechanism is a shadcn-compatible source registry. It
 can distribute non-UI files, npm dependencies, and composed registry
@@ -61,10 +66,12 @@ The registry is not the package manager and does not replace pnpm workspaces:
   manifests instead.
 
 The first source-registry slice is implemented and documented in
-[`registry.md`](./registry.md). It uses GitHub source-registry addresses and
-proves clean installation into a disposable fixture before broad package
-coverage is added. Hosted registry infrastructure, upgrade behavior, uninstall
-behavior, and installation receipts remain follow-up decisions.
+[`registry.md`](./registry.md). It retains GitHub source-registry addresses for
+the future public shape and proves clean local installation into a disposable
+fixture before broad package coverage is added. Direct remote installation is
+not supported while the repository is private. Hosted registry infrastructure,
+upgrade behavior, and uninstall behavior remain follow-up decisions. Installed
+source and version provenance are part of the current contract.
 
 ## Capability Classification
 

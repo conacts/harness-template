@@ -18,6 +18,11 @@
           "target": "~/packages/queues/package.json"
         },
         {
+          "path": "source-provenance.json",
+          "type": "registry:file",
+          "target": "~/packages/queues/source-provenance.json"
+        },
+        {
           "path": "src/access.ts",
           "type": "registry:file",
           "target": "~/packages/queues/src/access.ts"
@@ -153,7 +158,7 @@
           "target": "~/packages/queues/vitest.unit.config.ts"
         }
       ],
-      "docs": "This source is consumer-owned after installation. Vercel Queues uses Vercel OIDC at runtime; this item installs no credentials, production values, or environment files."
+      "docs": "Consumers control the installed MIT-licensed copy. Vercel Queues uses Vercel OIDC at runtime; this item installs no credentials, production values, or environment files."
     }
   ]
 }

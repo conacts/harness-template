@@ -9,6 +9,7 @@
         "actions.manifest.ts",
         "scripts/*.mjs",
         "scripts/check-actions.ts",
+        "scripts/check-distribution-policy.ts",
         "scripts/check-project-rename.ts",
         "scripts/check-registry.ts",
         "scripts/check-repository-invariants.ts",

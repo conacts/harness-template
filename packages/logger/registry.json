@@ -23,6 +23,11 @@
           "target": "~/packages/logger/package.json"
         },
         {
+          "path": "source-provenance.json",
+          "type": "registry:file",
+          "target": "~/packages/logger/source-provenance.json"
+        },
+        {
           "path": "src/config.ts",
           "type": "registry:file",
           "target": "~/packages/logger/src/config.ts"
@@ -88,7 +93,7 @@
           "target": "~/packages/logger/vitest.unit.config.ts"
         }
       ],
-      "docs": "This source is consumer-owned after installation. Keep LOGGER_* values in the consuming app environment; no credentials are installed."
+      "docs": "Consumers control the installed MIT-licensed copy. Keep LOGGER_* values in the consuming app environment; no credentials are installed."
     }
   ]
 }

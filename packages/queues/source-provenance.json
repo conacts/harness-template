@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "itemName": "provider-vercel-queues",
+  "catalogVersion": "0.1.0",
+  "releaseTag": "v0.1.0",
+  "repository": "https://github.com/conacts/harness-template",
+  "license": "MIT"
+}
