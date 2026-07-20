@@ -179,21 +179,25 @@ claim review readiness.
 
 The janitor owns ticket-blocker marker recovery after a ticket-specific human
 action, decision, credential, or dependency is resolved. This applies to a
-retained open PR or an exact-head branch-only published partial. Select only
+retained signed PR or an exact-head unsigned published partial with or without
+an open PR. Select only
 `Backlog` issues with an open `<!-- codex-ticket-blocker -->` marker. A retained
 PR must also have `status:needs-human`; a branch-only partial has no PR to carry
 that routing label. Do not infer recovery from elapsed time, a removed label, or
 an unstructured claim.
 
-For an unsigned branch-only partial, append the matching `status: resolved`
-blocker marker only when later objective evidence proves the requested action
-is complete, every `blockedBy` relation is `Done`, no other blocker remains
-open, the issue and scope remain valid, the deterministic remote branch still
-equals the blocker head and `published_head_sha`, and no active lease or newer
-handoff supersedes it. Do not change Linear state or labels in this step. After
-the marker is durable, continue through Published Partial Recovery and its
-two-observation Orphan Branch Recovery path. If any fact is ambiguous, leave
-the blocker open and record the exact missing evidence.
+For any unsigned partial, append the matching `status: resolved` blocker marker
+only when later objective evidence proves the requested action is complete,
+every `blockedBy` relation is `Done`, no other blocker remains open, the issue
+and scope remain valid, the deterministic remote branch still equals the
+blocker head and `published_head_sha`, and no active lease or newer handoff
+supersedes it. When the partial names a PR, also require that PR to remain open,
+target `main`, use the recorded branch, and have the same exact head. Do not
+change Linear state or labels in this step. After the marker is durable,
+continue through Published Partial Recovery, which routes an open PR to the
+responder and branch-only work through two-observation Orphan Branch Recovery.
+If any fact is ambiguous, leave the blocker open and record the exact missing
+evidence.
 
 For a retained open PR without an unsigned partial, restore the issue directly
 to `In Review` only when all of these are true:
