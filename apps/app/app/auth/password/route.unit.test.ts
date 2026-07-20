@@ -148,6 +148,7 @@ describe("password authentication browser adapter", () => {
   it.each([
     ["/accept-invitation?id=invite_123", "/accept-invitation?id=invite_123"],
     ["https://attacker.example/steal", "/"],
+    ["http://[", "/"],
   ])("redirects a successful sign-in with returnTo %s to %s", async (returnTo, pathname) => {
     vi.stubGlobal(
       "fetch",

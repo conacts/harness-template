@@ -25,7 +25,13 @@ export function getPasswordAuthReturnTo(value: unknown): string | undefined {
   }
 
   const baseUrl = new URL("https://app.invalid")
-  const returnUrl = new URL(candidate, baseUrl)
+  let returnUrl: URL
+
+  try {
+    returnUrl = new URL(candidate, baseUrl)
+  } catch {
+    return undefined
+  }
 
   if (returnUrl.origin !== baseUrl.origin || !candidate.startsWith("/")) {
     return undefined
