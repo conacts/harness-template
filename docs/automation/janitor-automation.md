@@ -17,7 +17,9 @@ Inspect a bounded batch of:
 - Linear `In Progress` issues with builder leases;
 - Linear `In Review` issues linked to open, merged, or closed PRs;
 - open PRs with responder or reviewer leases;
-- `Backlog` issues with an open PR and `status:needs-human`;
+- `Has Questions` issues with structured answer evidence;
+- `Needs Human Assistance` issues, including open PRs with
+  `status:needs-human`;
 - deterministic `codex/har-*` branches;
 - `<!-- codex-published-partial -->` records whose blocker may be resolved;
 - open `<!-- codex-systemic-blocker -->` records; and
@@ -159,32 +161,50 @@ adopted_at: <timestamp>
 ```
 
 The marker must repeat the selected partial's exact values; conflicting or
-stale markers are not adoptable. Then move a `Backlog` ticket to `In Review`, remove
-`status:needs-human`, add `status:needs-review-response`, and name the responder
-as next owner. The responder owns remaining verification, exact-head signoff,
-thread and label cleanup, and the ready handoff.
+stale markers are not adoptable. Then move a `Needs Human Assistance` ticket
+to `In Review`, remove `status:needs-human`, add
+`status:needs-review-response`, and name the responder as next owner. The
+responder owns remaining verification, exact-head signoff, thread and label
+cleanup, and the ready handoff.
 
-For a branch-only partial, use Orphan Branch Recovery even when the issue is in
-`Backlog`. Its two observations and exact-head adoptable marker return the issue
-to `Todo`; the builder then owns the atomic recovery claim, remaining checks,
-signoff, and PR handoff.
+For a branch-only partial, use Orphan Branch Recovery after the hands-on
+blocker is resolved even when the issue is in `Needs Human Assistance`. Its two
+observations and exact-head adoptable marker return the issue to `Todo`; the
+builder then owns the atomic recovery claim, remaining checks, signoff, and PR
+handoff.
 
 Do not adopt a partial when the blocker remains open, the head or scope changed,
 focused checks are missing or failed, or ownership is ambiguous. Keep the issue
-in `Backlog` and record the exact missing recovery fact. Adoption makes pushed
-work claimable; it does not publish `signoff/ci`, resolve review findings, or
-claim review readiness.
+in `Needs Human Assistance` and record the exact missing recovery fact.
+Adoption makes pushed work claimable; it does not publish `signoff/ci`, resolve
+review findings, or claim review readiness.
 
 ## Ticket Blocker Recovery
 
-The janitor owns ticket-blocker marker recovery after a ticket-specific human
-action, decision, credential, or dependency is resolved. This applies to a
-retained signed PR or an exact-head unsigned published partial with or without
-an open PR. Select only
-`Backlog` issues with an open `<!-- codex-ticket-blocker -->` marker. A retained
-PR must also have `status:needs-human`; a branch-only partial has no PR to carry
-that routing label. Do not infer recovery from elapsed time, a removed label, or
-an unstructured claim.
+For `Has Questions`, require an open `<!-- codex-has-questions -->` marker that
+records every material question, inferred answers, prior state, recovery state,
+and branch/head when work already exists. Recover only when attributable later
+comments answer every question. If the issue remains valid and unchanged,
+restore the recorded state: unclaimed work returns to `Backlog` for Ready
+Contract revalidation, retained implementation may return to `In Progress`,
+and an unchanged signed open PR may return to `In Review`. Never treat a reply
+as permission to skip revalidation, signoff, or independent review.
+
+For a `Needs Human Assistance` issue without an open PR, require a structured
+blocking comment that names the prior state, exact requested action, and
+objective recovery test. When later evidence proves the action complete, the
+janitor may move a decision-only issue to `Done`. An implementation issue
+returns to `Backlog` for Ready Contract revalidation and normal promotion; it
+does not jump directly to `Todo` merely because the human action finished.
+
+The janitor owns ticket-blocker marker recovery after a ticket-specific
+hands-on action, credential, permission, legal approval, or dependency is
+resolved. This applies to a retained signed PR or an exact-head unsigned
+published partial with or without an open PR. Select only
+`Needs Human Assistance` issues with an open `<!-- codex-ticket-blocker -->`
+marker. A retained PR must also have `status:needs-human`; a branch-only partial
+has no PR to carry that routing label. Do not infer recovery from elapsed time,
+a removed label, or an unstructured claim.
 
 For any unsigned partial, append the matching `status: resolved` blocker marker
 only when later objective evidence proves the requested action is complete,
@@ -224,9 +244,9 @@ direct restoration is state repair for retained review work, not queue
 promotion and not review authority.
 
 If any retained-PR condition is ambiguous or the PR head changed, keep the issue
-in `Backlog`, preserve `status:needs-human`, and record the exact missing
-evidence or recovery action. Branch-only work without an exact-head partial is
-not adoptable and remains in `Backlog`.
+in `Needs Human Assistance`, preserve `status:needs-human`, and record the
+exact missing evidence or recovery action. Branch-only work without an
+exact-head partial is not adoptable and remains in `Needs Human Assistance`.
 
 ## Circuit Breaker Recovery
 
@@ -266,6 +286,12 @@ Move an issue from `Backlog` to `Todo` only when:
   boundaries are named;
 - no unresolved decision remains; and
 - the issue is not an unrevalidated scout finding or systemic blocker record.
+
+Promotion is also capacity bounded. Add promoted issues to the current cycle
+only, and stop when current-cycle `Todo` plus active work reaches six. Prefer
+work on the critical dependency path, then independent roots that unlock
+different downstream branches. Never assign a `Backlog` issue to a future
+cycle; Linear treats that assignment as a promotion.
 
 Comment with the completed blockers and evidence that made the issue ready. If
 readiness is ambiguous, keep `Backlog` and record the missing fact. Promotion

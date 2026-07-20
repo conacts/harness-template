@@ -105,11 +105,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   repository docs focused on durable contracts rather than copied ticket
   queues. Read `docs/harness/linear.md` before creating, triaging, implementing,
   or automating issues.
-- Recurring repository maintenance automations should use GitHub issue #9,
-  `Maintenance Review Ledger`, as the main tracking issue for run summaries,
-  no-finding reports, and follow-up status. Open or update separate GitHub
-  issues only for concrete actionable findings, then summarize the run on
-  Ledger issue #9.
+- Treat `.codex/automations` as a separately versioned private Git submodule
+  and the source of truth for deployed Codex automation prompts, host overlays,
+  and timers. Read its `AGENTS.md` before editing it, validate through its
+  scripts, and never edit an installed `~/.codex/automations` copy directly.
+- Recurring repository maintenance automations should use the Linear Harness
+  Automation Operations Ledger for material run findings and blocker
+  transitions. GitHub issue #9 is an emergency fallback only while Linear is
+  unavailable; GitHub otherwise owns branches, PRs, checks, and merge history.
 - Unattended builders and responders must make a coherent validated fix durable
   by committing and pushing it immediately to their already-owned branch. If a
   later blocker prevents signoff or handoff, publish a parseable partial comment
@@ -171,6 +174,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   needs that coverage.
   Run `pnpm runtime:setup` directly because `pnpm setup` is pnpm's own setup
   command.
+- Never open a draft pull request. Push the exact intended head, open the pull
+  request ready for review, run `pnpm signoff:ci`, and require the successful
+  `signoff/ci` status on that exact head before handoff or merge. Draft pull
+  requests do not retain the canonical signoff evidence used by this
+  repository.
 - Keep `.codex/config.toml` tracked, secret-free, and disabled by default for
   optional provider MCP servers. Keep `.codex/.env.local` ignored. Run
   `pnpm codex:setup` in each worktree that needs repo-scoped MCP environment

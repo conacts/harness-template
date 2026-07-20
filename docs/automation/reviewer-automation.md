@@ -133,7 +133,7 @@ or unresolved relation prevents safe completion.
 - follow the shared ticket-blocker protocol;
 - add `status:needs-human` and remove `status:needs-review-response` when human
   action, rather than code response, is required;
-- move the issue to `Backlog`;
+- move the issue to `Needs Human Assistance`;
 - record an open `<!-- codex-ticket-blocker -->` marker with a stable blocker
   key, prior state, PR, branch, exact head, evidence, and requested action so
   the janitor can prove or reject a later restoration;
