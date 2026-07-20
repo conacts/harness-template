@@ -310,6 +310,8 @@
           "WORKSPACE_REPOSITORY_FAILED",
           "WORKSPACE_SLUG_CONFLICT",
           "WORKSPACE_UPDATE_EMPTY",
+          "DASHBOARD_ORGANIZATION_REQUIRED",
+          "DASHBOARD_READ_FAILED",
           "VALIDATION_FAILED"
         ],
         "example": "NOT_FOUND"
@@ -5549,6 +5551,96 @@
           }
         },
         "required": ["eventId", "eventType", "handled", "received"]
+      },
+      "Dashboard": {
+        "type": "object",
+        "properties": {
+          "membershipRole": {
+            "type": "string",
+            "nullable": true
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "recentActivity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardActivity"
+            }
+          },
+          "setupState": {
+            "type": "string",
+            "enum": ["needs_workspace", "workspace_ready"]
+          },
+          "workspaces": {
+            "type": "object",
+            "properties": {
+              "recent": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DashboardWorkspace"
+                }
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["recent", "total"]
+          }
+        },
+        "required": [
+          "membershipRole",
+          "organizationId",
+          "recentActivity",
+          "setupState",
+          "workspaces"
+        ]
+      },
+      "DashboardActivity": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["success", "failure", "denied", "skipped"]
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "resourceType": {
+            "type": "string"
+          }
+        },
+        "required": ["action", "id", "occurredAt", "outcome", "resourceId", "resourceType"]
+      },
+      "DashboardWorkspace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "name", "slug", "updatedAt"]
       }
     },
     "parameters": {}
@@ -11975,6 +12067,63 @@
           },
           "500": {
             "description": "The payments operation failed unexpectedly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "operationId": "getDashboard",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "summary": "Get the current organization's dashboard.",
+        "tags": ["Dashboard"],
+        "responses": {
+          "200": {
+            "description": "Organization-scoped dashboard read model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid API key or browser session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor cannot read this organization dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dashboard data could not be read.",
             "content": {
               "application/json": {
                 "schema": {

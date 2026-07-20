@@ -32,6 +32,7 @@ Use `createWorkspacesService` for workspace lifecycle behavior:
 
 - `createWorkspaceEffect`
 - `getWorkspaceEffect`
+- `getWorkspaceSummaryEffect` (organization total plus at most three recent rows)
 - `listWorkspacesEffect`
 - `updateWorkspaceEffect`
 - `deleteWorkspaceEffect`
@@ -65,7 +66,7 @@ Queues.
 | Create workspace | `createWorkspaceEffect` | transactional commit + durable post-commit fan-out | `workspace`, `audit_event`, `workspace_outbox_event` | outbox dispatch after commit |
 | Update workspace | `updateWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
 | Delete workspace | `deleteWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
-| Get/list workspaces | `getWorkspaceEffect`, `listWorkspacesEffect` | read-only | none | none |
+| Get/list workspaces | `getWorkspaceEffect`, `getWorkspaceSummaryEffect`, `listWorkspacesEffect` | read-only | none | none |
 
 Queue provider calls are deliberately outside the create transaction. The
 `workspace.created` outbox row is written inside the transaction, then

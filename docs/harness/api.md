@@ -80,6 +80,15 @@ durable app-owned domains. New domains should copy this split unless the module
 documents a specific reason to differ. If the standard needs to improve, update
 `workspaces` first, then apply the improved pattern to other modules.
 
+`dashboard` is the read-only composition exception. It owns no persistence and
+accepts no caller-selected organization id. Its Effect service composes the
+existing organization-scoped `WorkspacesService` list with the append-only
+`AuditService` timeline, using the same normalized product actor for the tenant
+boundary. `apps/app` combines that read model with the Better Auth application
+session context to render organization identity, membership role, workspace
+summary, audited activity, and honest zero-data setup state. Optional product
+capabilities remain absent until they expose a real configured boundary.
+
 Use `pnpm gen api-module --args name=<plural-module-name>` to scaffold this
 shape for a new app-owned domain. Add `singular=<singular-resource-name>` when
 the generator cannot derive the singular form cleanly. The generated repository

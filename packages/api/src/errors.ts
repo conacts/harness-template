@@ -130,6 +130,8 @@ export const apiErrorCodes = [
   "WORKSPACE_REPOSITORY_FAILED",
   "WORKSPACE_SLUG_CONFLICT",
   "WORKSPACE_UPDATE_EMPTY",
+  "DASHBOARD_ORGANIZATION_REQUIRED",
+  "DASHBOARD_READ_FAILED",
   // Generator insertion point: API error codes.
   "VALIDATION_FAILED",
 ] as const

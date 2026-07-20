@@ -1,17 +1,9 @@
-import type { AccessPermissionGrant } from "@repo/access"
 import type { AuditService } from "@repo/audit"
-import {
-  getProductActorId,
-  type ProductActorContext,
-  type ProductPermissionSet,
-  type SessionActorResolver,
-} from "@repo/auth"
+import { type SessionActorResolver } from "@repo/auth"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import {
   createWorkspacesService,
-  type WorkspaceAccessAuthorizationInput,
   type ListWorkspacesResult,
-  type WorkspaceActorContext,
   type WorkspaceQueuePublisher,
   type WorkspaceRecord,
   type WorkspacesService,
@@ -39,6 +31,7 @@ import {
   type WorkspaceResponse,
 } from "./schemas.js"
 import { runWorkspaceRouteEffect } from "./route-errors.js"
+import { createWorkspaceActorContext } from "./actor-context.js"
 
 type CreateWorkspaceRoutesOptions = {
   audit?: AuditService
@@ -313,60 +306,6 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   )
 
   return app
-}
-
-function createWorkspaceActorContext(actor: ProductActorContext): WorkspaceActorContext {
-  const context: WorkspaceActorContext = {
-    actorId: getProductActorId(actor),
-    actorType: actor.actorType,
-    authorization: createWorkspaceAccessAuthorization(actor),
-    organizationId: actor.organizationId,
-  }
-
-  return actor.actorType === "api_key"
-    ? {
-        ...context,
-        configId: actor.configId,
-        environment: actor.environment,
-      }
-    : context
-}
-
-function createWorkspaceAccessAuthorization(
-  actor: ProductActorContext
-): WorkspaceAccessAuthorizationInput {
-  if (actor.actorType === "user") {
-    return {
-      actor: {
-        organizationId: actor.organizationId,
-        type: "user",
-        userId: actor.userId,
-      },
-      permissionGrants: createAccessPermissionGrants(actor.permissions),
-    }
-  }
-
-  return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants: createAccessPermissionGrants(actor.permissions),
-  }
-}
-
-function createAccessPermissionGrants(
-  permissions: ProductPermissionSet
-): readonly AccessPermissionGrant[] {
-  return Object.entries(permissions)
-    .map(([resource, actions]) => ({
-      permissions: [...new Set(actions)].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function serializeWorkspaceListResponse(result: ListWorkspacesResult): WorkspaceListResponse {

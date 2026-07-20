@@ -16,6 +16,9 @@ export type InMemoryWorkspaceRepositoryCalls = {
     organizationId: string
     workspaceId: string
   }>
+  getWorkspaceSummary: Array<{
+    organizationId: string
+  }>
   updateWorkspace: Array<{
     workspaceId: string
     values: UpdateWorkspaceRecordInput
@@ -27,6 +30,7 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
   const calls: InMemoryWorkspaceRepositoryCalls = {
     createWorkspace: [],
     findWorkspaceById: [],
+    getWorkspaceSummary: [],
     updateWorkspace: [],
   }
   const repository: WorkspaceRepository = {
@@ -80,6 +84,19 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
               workspace.organizationId === input.organizationId
           ) ?? null
         )
+      }),
+
+    getWorkspaceSummaryEffect: (input) =>
+      Effect.sync(() => {
+        calls.getWorkspaceSummary.push(input)
+        const visibleWorkspaces = workspaces
+          .filter((workspace) => workspace.organizationId === input.organizationId)
+          .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+
+        return {
+          workspaces: visibleWorkspaces.slice(0, 3),
+          total: visibleWorkspaces.length,
+        }
       }),
 
     listWorkspacesEffect: (input) =>

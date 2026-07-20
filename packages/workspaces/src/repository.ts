@@ -1,4 +1,4 @@
-import { and, desc, eq, type InferSelectModel } from "drizzle-orm"
+import { and, count, desc, eq, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
@@ -8,8 +8,14 @@ import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/
 import { WorkspaceRepositoryError, WorkspaceSlugConflictError } from "./errors.js"
 
 export type WorkspaceRecord = InferSelectModel<typeof workspace>
+export const workspaceSummaryRecentLimit = 3
 type WorkspaceDatabase = DatabaseRepositoryExecutor | DefaultDatabaseExecutor
 type WorkspaceWriteError = WorkspaceRepositoryError | WorkspaceSlugConflictError
+
+export type WorkspaceSummary = {
+  workspaces: WorkspaceRecord[]
+  total: number
+}
 
 export type CreateWorkspaceRecordInput = {
   description?: string | null
@@ -37,6 +43,9 @@ export type WorkspaceRepository = {
     organizationId: string
     workspaceId: string
   }) => Effect.Effect<WorkspaceRecord | null, WorkspaceRepositoryError>
+  getWorkspaceSummaryEffect: (input: {
+    organizationId: string
+  }) => Effect.Effect<WorkspaceSummary, WorkspaceRepositoryError>
   listWorkspacesEffect: (input: {
     organizationId: string
   }) => Effect.Effect<WorkspaceRecord[], WorkspaceRepositoryError>
@@ -119,6 +128,36 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
         }),
     })
   })
+  const getWorkspaceSummaryEffect = Effect.fn("workspaces.repository.getSummary")(
+    function* (input: { organizationId: string }) {
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const [workspaces, totalRows] = await Promise.all([
+            database
+              .select()
+              .from(workspace)
+              .where(eq(workspace.organizationId, input.organizationId))
+              .orderBy(desc(workspace.createdAt))
+              .limit(workspaceSummaryRecentLimit),
+            database
+              .select({ total: count() })
+              .from(workspace)
+              .where(eq(workspace.organizationId, input.organizationId)),
+          ])
+
+          return {
+            workspaces,
+            total: totalRows[0]?.total ?? 0,
+          }
+        },
+        catch: (cause) =>
+          new WorkspaceRepositoryError({
+            cause,
+            operation: "getWorkspaceSummary",
+          }),
+      })
+    }
+  )
   const listWorkspacesEffect = Effect.fn("workspaces.repository.list")(function* (input: {
     organizationId: string
   }) {
@@ -169,6 +208,7 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
     createWorkspaceEffect,
     deleteWorkspaceEffect,
     findWorkspaceByIdEffect,
+    getWorkspaceSummaryEffect,
     listWorkspacesEffect,
     updateWorkspaceEffect,
   }

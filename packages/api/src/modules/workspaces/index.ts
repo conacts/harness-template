@@ -1,4 +1,5 @@
 export { createWorkspaceRoutes } from "./routes.js"
+export { createWorkspaceActorContext } from "./actor-context.js"
 export { runWorkspaceRouteEffect, toWorkspaceApiError } from "./route-errors.js"
 export {
   createWorkspaceRequestSchema,
