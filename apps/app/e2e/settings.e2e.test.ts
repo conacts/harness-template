@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process"
 import crypto from "node:crypto"
+import path from "node:path"
+import { promisify } from "node:util"
 
 import {
   cleanupTestDatabaseResources,
@@ -15,7 +18,10 @@ import { env as appEnv } from "../env"
 const settingsE2eEnvSchema = z.object({
   HARNESS_API_URL: z.url(),
   HARNESS_APP_URL: z.url(),
+  HARNESS_BROWSER_PROFILE: z.string().min(1),
 })
+
+const execFileAsync = promisify(execFile)
 
 type DbClientModule = typeof import("@repo/db/client")
 type AuthTestingModule = typeof import("@repo/auth/testing")
@@ -88,25 +94,50 @@ describe("application settings", () => {
       userId: member.id,
     })
 
-    const accountResponse = await postAppAuthMutation(env, "/api/auth/update-user", adminCookie, {
-      name: "Persisted Settings Admin",
-    })
-    const organizationResponse = await postAppAuthMutation(
-      env,
-      "/api/auth/organization/update",
-      adminCookie,
-      {
-        data: { name: "Persisted Settings Organization" },
-        organizationId: organization.id,
-      }
-    )
+    const adminBrowser = createBrowserSession(env, `settings-admin-${suffix}`)
+    const memberBrowser = createBrowserSession(env, `settings-member-${suffix}`)
 
-    expect(accountResponse.status).toBe(200)
-    expect(organizationResponse.status).toBe(200)
-    await expect(loadApplicationContext(env, adminCookie)).resolves.toMatchObject({
-      activeOrganization: { name: "Persisted Settings Organization" },
-      user: { name: "Persisted Settings Admin" },
-    })
+    try {
+      await adminBrowser.setCookie(adminCookie)
+      await adminBrowser.open("/settings")
+      await adminBrowser.waitForText("Settings")
+      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe("Settings E2E Admin")
+      await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
+        "Settings E2E Organization"
+      )
+
+      await adminBrowser.fill("Display name", "Persisted Settings Admin")
+      await adminBrowser.clickButton("Save account")
+      await adminBrowser.waitForText("Account profile updated.")
+      await adminBrowser.fill("Organization name", "Persisted Settings Organization")
+      await adminBrowser.clickButton("Save organization")
+      await adminBrowser.waitForText("Organization profile updated.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Settings")
+
+      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe(
+        "Persisted Settings Admin"
+      )
+      await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
+        "Persisted Settings Organization"
+      )
+      await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
+      await expect(loadApplicationContext(env, adminCookie)).resolves.toMatchObject({
+        activeOrganization: { name: "Persisted Settings Organization" },
+        user: { name: "Persisted Settings Admin" },
+      })
+
+      await memberBrowser.setCookie(memberCookie)
+      await memberBrowser.open("/settings")
+      await memberBrowser.waitForText(
+        "Your member role can view this profile but cannot update it."
+      )
+      await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
+      await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
+      await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
+    } finally {
+      await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
+    }
 
     const deniedResponse = await postAppAuthMutation(
       env,
@@ -148,6 +179,92 @@ function readSettingsE2eEnv() {
   }
 
   throw new Error("App settings e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
+}
+
+function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, session: string) {
+  const profile = path.join(env.HARNESS_BROWSER_PROFILE, session)
+
+  async function run(args: string[]) {
+    const { stdout } = await execFileAsync(
+      "agent-browser",
+      ["--json", "--ignore-https-errors", "--profile", profile, "--session", session, ...args],
+      { maxBuffer: 1_000_000 }
+    )
+    const result = z
+      .object({
+        data: z.object({ result: z.unknown().optional() }).passthrough(),
+        error: z.string().nullable(),
+        success: z.boolean(),
+      })
+      .parse(JSON.parse(stdout))
+
+    if (!result.success) {
+      throw new Error(result.error ?? `agent-browser ${args[0] ?? "command"} failed.`)
+    }
+
+    return result.data.result
+  }
+
+  return {
+    clickButton: (name: string) =>
+      run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    close: () => run(["close"]),
+    fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
+    hasFrameworkError: () =>
+      run([
+        "eval",
+        'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
+      ]),
+    isButtonDisabled: (name: string) =>
+      run([
+        "eval",
+        `Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === ${JSON.stringify(name)} && button.disabled)`,
+      ]),
+    isDisabled: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
+      ]),
+    open: async (path: string) => {
+      await run(["open", new URL(path, env.HARNESS_APP_URL).toString()])
+    },
+    readInputValue: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
+      ]),
+    reload: () => run(["reload"]),
+    setCookie: async (cookieHeader: string) => {
+      const cookie = readCookie(cookieHeader)
+      await run([
+        "cookies",
+        "set",
+        cookie.name,
+        cookie.value,
+        "--url",
+        env.HARNESS_APP_URL,
+        "--httpOnly",
+        "--secure",
+        "--sameSite",
+        "Lax",
+      ])
+    },
+    waitForText: (text: string) => run(["wait", "--text", text]),
+  }
+}
+
+function readCookie(cookieHeader: string) {
+  const pair = cookieHeader.split(";", 1)[0]
+  const separator = pair?.indexOf("=") ?? -1
+
+  if (!pair || separator <= 0) {
+    throw new Error("Better Auth test login returned an invalid browser cookie.")
+  }
+
+  return {
+    name: pair.slice(0, separator),
+    value: pair.slice(separator + 1),
+  }
 }
 
 function postAppAuthMutation(
