@@ -1,0 +1,3 @@
+[submodule ".codex/automations"]
+	path = .codex/automations
+	url = https://github.com/conacts/codex-automation-config.git

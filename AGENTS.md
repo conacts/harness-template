@@ -105,11 +105,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   repository docs focused on durable contracts rather than copied ticket
   queues. Read `docs/harness/linear.md` before creating, triaging, implementing,
   or automating issues.
-- Recurring repository maintenance automations should use GitHub issue #9,
-  `Maintenance Review Ledger`, as the main tracking issue for run summaries,
-  no-finding reports, and follow-up status. Open or update separate GitHub
-  issues only for concrete actionable findings, then summarize the run on
-  Ledger issue #9.
+- Treat `.codex/automations` as a separately versioned private Git submodule
+  and the source of truth for deployed Codex automation prompts, host overlays,
+  and timers. Read its `AGENTS.md` before editing it, validate through its
+  scripts, and never edit an installed `~/.codex/automations` copy directly.
+- Recurring repository maintenance automations should use the Linear Harness
+  Automation Operations Ledger for material run findings and blocker
+  transitions. GitHub issue #9 is an emergency fallback only while Linear is
+  unavailable; GitHub otherwise owns branches, PRs, checks, and merge history.
 - Unattended builders and responders must make a coherent validated fix durable
   by committing and pushing it immediately to their already-owned branch. If a
   later blocker prevents signoff or handoff, publish a parseable partial comment

@@ -14,10 +14,15 @@ blocker stops the run.
 
 The loop is intentionally a small pipeline of independent roles:
 
+The schedules and portfolio controls around that pipeline are defined in
+[`factory-cadence.md`](./factory-cadence.md).
+
 ```text
 Backlog --promoter--> Todo --builder--> In Progress --builder--> In Review
 In Review --reviewer/merger--> Done
 In Review --reviewer--> needs response --responder--> In Review
+Todo/In Progress/In Review --material question--> Has Questions --janitor--> recorded state
+In Progress/In Review --ticket blocker--> Needs Human Assistance --janitor--> prior state
 ```
 
 ## Linear State Machine
@@ -28,6 +33,8 @@ In Review --reviewer--> needs response --responder--> In Review
 | `Todo` | Ready for autonomous implementation. | Builder. | A deterministic remote branch lock exists and the builder lease is recorded. |
 | `In Progress` | One builder owns an active branch. | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
 | `In Review` | GitHub owns the handoff. The PR may be under review or response. | Reviewer/merger. | The reviewed PR is squash-merged and completion evidence is recorded. |
+| `Has Questions` | One or more material answers are needed; no hands-on external action is required. | Janitor after attributable answers. | Every batched question is answered and the recorded recovery state remains safe. |
+| `Needs Human Assistance` | Automation is waiting for one named human decision, credential, approval, or external action. | Janitor after objective recovery evidence. | The marker's requested action is proven complete and every blocker is Done. |
 | `Done` | The accepted implementation is merged. | Terminal. | None. |
 | `Canceled` / `Duplicate` | Work is intentionally closed elsewhere or no longer valid. | Human or bounded triage agent. | None. |
 
@@ -38,7 +45,16 @@ sub-states:
 - no response label: waiting for independent review;
 - `status:needs-review-response`: the responder owns one or more actionable
   findings;
-- `status:needs-human`: a ticket decision or external action is required.
+- `status:needs-human`: hands-on intervention or an external action is
+  required.
+
+`status:needs-human` mirrors the Linear `Needs Human Assistance` state when an
+open PR exists; it is not a substitute for the Linear state or blocker
+relations.
+
+`Has Questions` does not use `status:needs-human`. A parseable Linear question
+marker is the source of truth so an answer queue cannot be mistaken for a
+credential or external-action request.
 
 Only the listed transition owner may advance an issue. The janitor may repair a
 state after an externally completed event, such as moving an issue to `Done`
@@ -133,22 +149,64 @@ state. Use the deduplicated ledger comment contract. If a blocker is discovered
 only after an implementation role has completed a focused, validated fix,
 follow the publish-then-stop exception in `durable-handoffs.md`.
 
-## Blocker Model
+## Interruption Model
 
-Use three blocker classes.
+Use four interruption classes.
+
+### Material question
+
+A product or implementation answer would materially change the safe outcome,
+but no credential, permission, or external action is required. First infer
+reversible details from the issue, repository contracts, and current source.
+Then batch every remaining material question in one comment and move the issue
+to `Has Questions`.
+
+```md
+<!-- codex-has-questions
+linear_issue: HAR-N
+prior_state: Todo
+recovery_state: Backlog
+branch: none
+head_sha: none
+status: open
+recorded_at: <timestamp>
+-->
+
+## Inferred answers
+
+- <answer and source>
+
+## Material questions
+
+1. <one decision-ready question>
+
+## Recovery test
+
+Every numbered question has an attributable answer.
+```
+
+When work already exists, record the exact branch/head and the safe recovery
+state. Continue independent work before stopping, but do not make a choice that
+could invalidate the requested answer. `Has Questions` never receives
+`status:needs-human` merely because a reply is needed.
 
 ### Ticket blocker
 
-A product decision, credential, dependency, or external action prevents one
-issue from completing safely.
+A credential, permission, dependency, legal approval, external-system change,
+or other hands-on action prevents one issue from completing safely.
 
 - add or preserve the real Linear `blockedBy` relation when an issue owns the
   dependency;
-- move the blocked issue to `Backlog`;
+- move the blocked issue to `Needs Human Assistance`;
 - add `status:needs-human` to an open PR when human action is required;
 - comment with evidence, links, and the exact requested action;
 - mention `@Connor Sheehan`; and
 - stop the current run without pausing unrelated roles.
+
+When no PR exists, the blocker comment must still name the prior state, exact
+requested action, and objective recovery test. After recovery, the janitor may
+complete a decision-only issue or return an implementation issue to `Backlog`
+for Ready Contract revalidation and normal promotion.
 
 When a pushed deterministic branch or open PR is involved, make the blocker
 append-only and parseable:
@@ -171,15 +229,16 @@ the matching resolved marker before orphan adoption. The prose next to the
 marker names the evidence and exact external action. The
 janitor owns recovery after that action is independently observable. It may
 append a matching `status: resolved` marker and restore the issue directly from
-`Backlog` to `In Review` only when every Linear blocker is `Done`, no other
-ticket blocker remains open, the issue and acceptance criteria are still
-valid, the PR is open on the recorded branch, and `signoff/ci` succeeds on its
-unchanged exact head. This is drift restoration for retained review work, not a
-new forward-transition owner. The janitor removes `status:needs-human`, restores
-`status:needs-review-response` only when an actionable code signal remains, and
-otherwise returns ownership to the reviewer. Ambiguous evidence, a changed
-head, or work that now requires implementation leaves the issue in `Backlog`
-with the exact next action recorded.
+`Needs Human Assistance` to `In Review` only when every Linear blocker is
+`Done`, no other ticket blocker remains open, the issue and acceptance criteria
+are still valid, the PR is open on the recorded branch, and `signoff/ci`
+succeeds on its unchanged exact head. This is drift restoration for retained
+review work, not a new forward-transition owner. The janitor removes
+`status:needs-human`, restores `status:needs-review-response` only when an
+actionable code signal remains, and otherwise returns ownership to the
+reviewer. Ambiguous evidence, a changed head, or work that now requires
+implementation leaves the issue in `Needs Human Assistance` with the exact
+next action recorded.
 
 When the unchanged head instead has an unsigned `codex-published-partial`, the
 janitor follows Published Partial Recovery in `janitor-automation.md`. It makes
@@ -202,9 +261,10 @@ Shared GitHub or Linear authentication, repository access, branch writes,
 merge permission, Node/runtime setup, or exact-SHA signoff is unavailable in a
 way that prevents a role from operating safely across candidates.
 
-When Linear is writable, create or update exactly one `Backlog` issue in
-Harness Contract Enforcement for the stable `blocker_key`. Assign Connor and
-use `source:automation` with the closest type label. Include this marker:
+When Linear is writable, create or update exactly one
+`Needs Human Assistance` issue in Harness Contract Enforcement for the stable
+`blocker_key`. Assign Connor and use `source:automation` with the closest type
+label. Include this marker:
 
 ```md
 <!-- codex-systemic-blocker
@@ -352,9 +412,10 @@ flowchart LR
   RR -->|"responder fix plus new signoff"| IR
   IR -->|"independent squash merge"| DN["Done"]
   DN -->|"promote ready successors"| TD
-  IP -->|"ticket blocker"| BL
-  IR -->|"ticket blocker"| BL
-  BL -->|"resolved retained-PR blocker"| IR
+  HA["Needs Human Assistance"]
+  IP -->|"ticket blocker"| HA
+  IR -->|"ticket blocker"| HA
+  HA -->|"resolved retained-PR blocker"| IR
   CB["Systemic circuit breaker"] -. "matching roles no-op" .-> TD
   CB -. "matching roles no-op" .-> IR
 ```
