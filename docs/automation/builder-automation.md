@@ -44,6 +44,11 @@ Select at most one issue from Linear team `HAR` in `Todo`:
 3. older `Medium` issues; and
 4. `Low` cleanup when no higher-risk ready work exists.
 
+Use one state-filtered candidate query with `limit <= 25`. If it returns no
+issues, record the bounded no-work result and stop without querying Backlog,
+statuses, comments, or individual issues. Read relations and comments only for
+the single candidate selected by the ordering above.
+
 Skip issues that:
 
 - have any blocker not in `Done`;

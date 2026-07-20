@@ -28,6 +28,10 @@ change Linear state.
 
 ## Selection And Lease
 
+Use one state-filtered Linear candidate query with `limit <= 25`, then hydrate
+only the issue linked to the one selected PR. Do not scan all Backlog issues or
+issue comments during routine responder preflight.
+
 Select at most one open PR linked to a Linear issue in `In Review` with a clear
 actionable signal:
 

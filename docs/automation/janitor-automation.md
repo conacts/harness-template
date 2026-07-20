@@ -259,21 +259,31 @@ has resolved the breaker.
 For each open blocker in the bounded batch:
 
 1. read its stable `blocker_key`, scope, evidence, and recovery test;
-2. run only the named safe preflight probe;
-3. leave it open when the failure persists, updating evidence only when it
+2. when the marker has `retry_not_before`, make no provider call before that
+   time;
+3. run only the named safe preflight probe;
+4. leave it open when the failure persists, updating evidence only when it
    materially changes;
-4. when recovery is proven, append a matching marker with `status: resolved`,
+5. when recovery is proven, append a matching marker with `status: resolved`,
    comment with the successful probe, and move the blocker issue to `Done`; and
-5. record the resolution on GitHub issue #9.
+6. record the resolution on GitHub issue #9 and end the run without unrelated
+   reconciliation or promotion.
 
 Do not declare recovery because one unrelated role happened to succeed. Do not
 repeat owner notifications for an unchanged open key. Do not use the recovery
 exception to mutate any work state outside the blocker record.
 
+For `linear-rate-limit`, use the Linear response's `requestsResetAt` as
+`retry_not_before`. Linear refills request capacity continuously, so a probe
+that happens to succeed before the full-reset time does not prove recovery.
+
 ## Queue Promotion
 
-Inspect direct successors of newly completed issues first, then a bounded set of
-older `Backlog` issues in active projects.
+Inspect direct successors of newly completed issues first. Only when that set is
+empty, inspect at most 25 older `Backlog` issues in active projects. Keep the
+Linear calls serial and hydrate relations for one promotion candidate at a
+time; stop after the first valid promotion or after the bounded page is
+exhausted.
 
 Move an issue from `Backlog` to `Todo` only when:
 

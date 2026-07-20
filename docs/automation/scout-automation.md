@@ -14,6 +14,10 @@ contracts.
 Follow the common preflight and systemic circuit-breaker protocol. A matching
 open breaker makes the run a no-op.
 
+Search Linear with `limit <= 25` only after a concrete finding has been
+reproduced. Do not scan the Linear backlog to choose the code area or during a
+no-finding run.
+
 Select exactly one package or application using current risk, recent churn,
 least-recently-reviewed ledger evidence, open Linear work, and durable-state or
 authorization impact. Prefer high-risk API, auth, DB, storage, documents,

@@ -254,12 +254,13 @@ forward without changing its blocker relations or priority.
 4. Read the issue and relevant repository contracts.
 5. Reconfirm the current behavior before editing.
 6. Implement the smallest complete vertical slice.
-7. Add focused unit tests for deterministic behavior and component states.
+7. Add focused unit tests for deterministic behavior and meaningful UI state
+   selection; do not freeze incidental styling, copy, or DOM structure.
 8. Add integration tests for database, auth, transaction, provider, or package
    boundaries touched by the change.
-9. Use computer/browser control against worktree-specific canonical URLs to
-   inspect real UX, accessibility, cookies, console, network, and failure
-   behavior when the issue has a browser surface.
+9. Use available computer control or the repository browser runner against
+   worktree-specific canonical URLs to inspect real UX, accessibility, cookies,
+   console, network, and failure behavior when the issue has a browser surface.
 10. Commit deterministic API/journey/browser e2e proof for load-bearing user
    flows. Exploratory browser evidence does not replace automated regression
    coverage.

@@ -30,6 +30,10 @@ or acceptance ambiguity is ticket-specific.
 
 ## Selection And Lease
 
+Use one state-filtered Linear candidate query with `limit <= 25`, then hydrate
+only the issue linked to the one selected PR. Do not scan all Backlog issues or
+issue comments during routine reviewer preflight.
+
 Select at most one open PR that:
 
 - targets `main`;
