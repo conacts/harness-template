@@ -5,7 +5,8 @@ breakers, and promotes newly unblocked work that still satisfies the Ready
 Contract. It does not implement issues, fix PRs, review code, or merge.
 
 Read this with
-[`autonomous-development.md`](./autonomous-development.md) and
+[`autonomous-development.md`](./autonomous-development.md),
+[`durable-handoffs.md`](./durable-handoffs.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
 ## Scope
@@ -18,6 +19,7 @@ Inspect a bounded batch of:
 - open PRs with responder or reviewer leases;
 - `Backlog` issues with an open PR and `status:needs-human`;
 - deterministic `codex/har-*` branches;
+- `<!-- codex-published-partial -->` records whose blocker may be resolved;
 - open `<!-- codex-systemic-blocker -->` records; and
 - `Backlog` issues in active projects whose blockers became `Done`.
 
@@ -57,14 +59,20 @@ run, require all of these facts before appending a new marker with
 - the deterministic branch still names the exact observed head;
 - the prior `observed` marker is at least one janitor interval old; and
 - the branch has no implementation diff from its merge base with current
-  `origin/main`; empty recovery-claim commits are allowed.
+  `origin/main`, or an exact-head `codex-published-partial` marker satisfies the
+  recovery rules below; empty recovery-claim commits are allowed.
 
 The adoptable marker repeats the issue, branch, observed head, merge base, and
 observation time so a builder can reject stale evidence. Keep a `Todo` issue in
 `Todo`. For a legacy `In Progress` issue with no parseable lease, move it to
-`Todo` only together with this exact-head adoptable marker. If the branch has an
-implementation diff, diverged unexpectedly, or the issue is no longer ready,
-move the issue to `Backlog` and record the recovery evidence instead.
+`Todo` only together with this exact-head adoptable marker.
+
+An implementation diff is adoptable only when a current
+`codex-published-partial` marker names the exact branch head, its blocker is
+resolved, the changed paths remain inside the issue scope, and its focused
+checks are credible. Record that partial marker as the adoption source. Without
+that evidence, an implementation diff, unexpected divergence, or invalid issue
+moves the issue to `Backlog` with recovery evidence instead.
 
 The janitor never pushes, rewrites, or deletes the branch. The builder owns the
 atomic adoption attempt by fast-forwarding the observed head with a unique

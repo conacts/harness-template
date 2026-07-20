@@ -20,6 +20,11 @@ tools automatically.
   administrator approval for the trust store or privileged port binding.
   Run `pnpm portless:proxy:start` from an interactive terminal if a headless
   agent shell cannot answer the sudo prompt.
+  Invoke that command as the normal workspace user. Portless may elevate only
+  its proxy child to bind TCP 443 while retaining the user's `.portless` route
+  state. Do not run `sudo portless` directly, grant the Node binary broad bind
+  capabilities, or add broad passwordless sudo; those approaches widen the
+  privilege boundary and can split proxy state from route registration.
 
 ## Machine Baseline Image
 

@@ -3,6 +3,7 @@
 The builder turns one unblocked Linear `Todo` issue into one signed,
 ready-for-review pull request. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`durable-handoffs.md`](./durable-handoffs.md),
 [`../harness/linear.md`](../harness/linear.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
@@ -28,6 +29,11 @@ identity, remote fetch, branch writes, and the reviewed gh-signoff extension.
 If a matching systemic blocker is open, make no work-state changes and stop.
 If preflight discovers a new systemic failure, open or update the deduplicated
 blocker before stopping. Do not claim an issue first.
+
+This is a pre-work no-op. If a blocker appears only after a coherent focused fix
+exists, follow `durable-handoffs.md`: commit and push the fix to the owned branch,
+record `pushed_blocked`, and stop without advancing the issue or claiming
+signoff.
 
 ## Selection
 
@@ -126,8 +132,8 @@ gate.
 
 The handoff sequence is mandatory:
 
-1. commit the intended change;
-2. push the branch;
+1. after focused checks pass, commit the intended change;
+2. push the branch immediately and verify the remote head;
 3. run `pnpm signoff:ci`;
 4. read back `signoff/ci` success for the exact pushed head;
 5. open a ready PR against `main`; and
