@@ -70,8 +70,10 @@ container-compatible path.
   shell commands in the repo
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
-- agent-browser (`brew install agent-browser`) for d3k crawl and browser
-  verification workflows
+- agent-browser for d3k crawl and browser verification workflows. Install it
+  with `npm install -g agent-browser` on Linux or with the supported package
+  manager on other hosts. When Node is managed by mise, run `mise reshim` after
+  a global install if the command is not immediately visible.
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
 - Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed

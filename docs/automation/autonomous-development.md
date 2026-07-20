@@ -69,7 +69,7 @@ merge itself.
 | Builder | One unblocked `Todo` issue. | Yes, on the deterministic issue branch. | `Todo -> In Progress -> In Review`. |
 | Reviewer/merger | One open Codex PR linked to an `In Review` issue. | No. | Requests response, records a blocker, or merges and moves `In Review -> Done`. |
 | Responder | One PR with an actionable review or check signal. | Yes, on the existing PR branch. | Keeps the issue `In Review`; returns the new exact head to reviewer ownership. |
-| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked PRs to `In Review`, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
+| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked work to its valid prior state, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
 
 Roles define outcomes and forbidden actions, not implementation recipes. A
 builder or responder may choose the smallest sound design and verification set
@@ -127,16 +127,41 @@ Before selecting work, every role must:
 1. read the root and role-specific repository contracts;
 2. confirm the repository resolves to `conacts/harness-template`;
 3. confirm the active Node major satisfies the repository engine;
-4. confirm required GitHub and Linear reads work;
-5. inspect open systemic circuit breakers that match the role or `all`; and
-6. stop without work-state mutation when a matching breaker is open, except
+4. inspect GitHub issue #9 for open systemic circuit breakers that match the
+   role or `all`, before making any provider call named by a breaker;
+5. stop without work-state mutation when a matching breaker is open, except
    for the janitor's bounded recovery probe below.
+6. confirm required GitHub and Linear reads work only when no matching breaker
+   is open; and
+7. stop when any required preflight fails.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the
 breaker only to run the marker's named safe recovery test and record whether
 the breaker remains open or is resolved. While that breaker is open, it must
 not perform unrelated lease recovery, PR reconciliation, or queue promotion.
+
+### Linear request budget
+
+All automations share the authenticated Linear user's request budget. Treat it
+as a constrained control-plane resource rather than a polling surface:
+
+- keep Linear requests serial, with at most one in flight per run;
+- use one state-filtered candidate query with `limit <= 25`, and stop cheaply
+  when it is empty;
+- hydrate relations and comments only for the one selected issue or the small
+  reconciliation record being acted on;
+- reuse fields already returned by a query instead of re-reading the same
+  team, status, issue, or comments in one run;
+- never use `limit: 250` for preflight, breaker discovery, queue selection, or
+  routine reconciliation; and
+- do not retry a rate-limited request in the same run.
+
+On a Linear rate-limit response, record the server-provided request limit,
+remaining count, and reset time when available. Open or refresh the shared
+`linear-rate-limit` breaker on GitHub issue #9 with
+`retry_not_before: <requestsResetAt>`, then stop. Other roles must read that
+GitHub marker and exit without calling Linear while it remains open.
 
 The builder, reviewer, and responder must also confirm GitHub write access. The
 reviewer must confirm merge access. A missing optional provider, preview
@@ -250,10 +275,40 @@ the two-observation orphan path, without signing or claiming readiness itself.
 A transient timeout, interrupted process, isolated test flake, or expired lease
 can be retried without a new decision.
 
-- preserve the current stage when the lease still supports continuation;
-- record enough evidence for the next role or janitor;
-- do not create a systemic breaker; and
-- stop the current run.
+After a claim, immediately add a parseable `<!-- codex-run-degraded -->`
+comment to the Linear issue when a required implementation or verification
+dependency becomes unavailable. Include the failing command, redacted
+evidence, the one documented recovery action being attempted, and a recovery
+deadline no more than ten minutes in the future. Make at most one bounded
+recovery attempt unless new evidence materially changes the diagnosis.
+
+When recovery succeeds before the deadline, append a matching resolved marker
+and continue only while the existing lease remains valid. When recovery fails
+or the deadline expires, preserve the current stage when the lease still
+supports continuation, record enough evidence for the next role or janitor,
+and stop the current run. Do not create a systemic breaker for an isolated
+recoverable failure.
+
+The recoverable classification is temporary, not a way to hide environment
+failures inside a long-running agent session. After a failed recovery,
+classify the condition again. A product decision, credential, or issue-owned
+dependency is a ticket blocker. A required repository, database, runtime,
+browser, or signoff capability unavailable to the scheduled role across
+candidates is a systemic blocker. Record that blocker through the matching
+protocol and stop.
+
+Use this marker shape for the transient interval:
+
+```md
+<!-- codex-run-degraded
+issue: HAR-N
+run_id: <run-id>
+stage: implementation|verification|signoff
+failure_key: <stable-short-key>
+status: recovering|resolved
+recovery_deadline: <timestamp>
+-->
+```
 
 ### Systemic blocker
 
@@ -272,6 +327,7 @@ blocker_key: github-auth
 scope: all
 status: open
 detected_at: 2026-07-17T00:00:00Z
+retry_not_before: 2026-07-17T01:00:00Z
 -->
 ```
 
@@ -287,6 +343,13 @@ preferable to disabling the schedule because the janitor can probe the failing
 preflight. When the condition is demonstrably healthy, the janitor records a
 matching `resolved` marker, marks the blocker issue `Done`, and normal work
 resumes.
+
+For `linear-rate-limit`, the janitor must not probe before `retry_not_before`.
+The timestamp is the server-provided full-reset time, not the first moment the
+leaky bucket happens to admit one request. A successful probe resolves the
+breaker and ends that janitor run; ordinary reconciliation resumes on the next
+scheduled role pulse. This prevents one partially refilled request from being
+misclassified as a restored request budget.
 
 Notify only when a blocker key opens or materially changes. The primary notice
 is the assigned Linear issue and `@Connor Sheehan` comment. Also send a
