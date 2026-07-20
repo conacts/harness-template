@@ -18,8 +18,7 @@
         "turbo/generators/config.ts",
         "turbo/generators/check-snapshots.ts"
       ],
-      "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"],
-      "ignoreDependencies": ["effect"]
+      "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"]
     },
     "apps/api": {
       "entry": [
