@@ -3,7 +3,12 @@ import { AccessDeniedError } from "@repo/access"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext, UserActorContext } from "@repo/auth"
-import { WorkspaceOrganizationForbiddenError, type WorkspacesService } from "@repo/workspaces"
+import {
+  WorkspaceOrganizationForbiddenError,
+  WorkspaceRepositoryError,
+  type WorkspacesService,
+  type WorkspaceServiceError,
+} from "@repo/workspaces"
 import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 import { vi } from "vitest"
@@ -142,7 +147,7 @@ describe("dashboard service", () => {
     })
   )
 
-  it.effect("preserves workspace authorization failures and types audit read failures", () =>
+  it.effect("preserves workspace authorization failures and types dependency read failures", () =>
     Effect.gen(function* () {
       const workspaceError = new WorkspaceOrganizationForbiddenError({
         actorOrganizationId: "org_123",
@@ -152,6 +157,16 @@ describe("dashboard service", () => {
         createDashboardService({
           audit: createAuditService({ getRepository: () => createMemoryAuditEventRepository() }),
           workspaces: createWorkspacesServiceStub({ error: workspaceError }),
+        }).getDashboardEffect(sessionActor)
+      )
+      const repositoryError = new WorkspaceRepositoryError({
+        cause: new Error("workspace repository unavailable"),
+        operation: "listWorkspaces",
+      })
+      const workspaceFailure = yield* Effect.flip(
+        createDashboardService({
+          audit: createAuditService({ getRepository: () => createMemoryAuditEventRepository() }),
+          workspaces: createWorkspacesServiceStub({ error: repositoryError }),
         }).getDashboardEffect(sessionActor)
       )
       const auditFailure = yield* Effect.flip(
@@ -166,6 +181,9 @@ describe("dashboard service", () => {
       )
 
       assert.strictEqual(denied, workspaceError)
+      assert.instanceOf(workspaceFailure, DashboardReadError)
+      assert.strictEqual(workspaceFailure.cause, repositoryError)
+      assert.strictEqual(workspaceFailure.operation, "listWorkspaces")
       assert.instanceOf(auditFailure, DashboardReadError)
       assert.strictEqual(auditFailure.operation, "listRecentAuditEvents")
     })
@@ -174,7 +192,7 @@ describe("dashboard service", () => {
 
 function createWorkspacesServiceStub(
   options: {
-    readonly error?: WorkspaceOrganizationForbiddenError
+    readonly error?: WorkspaceServiceError
     readonly workspaces?: ReturnType<typeof buildWorkspaceRecord>[]
   } = {}
 ): WorkspacesService {

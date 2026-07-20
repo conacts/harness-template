@@ -5,7 +5,11 @@ import {
   type AuditService,
 } from "@repo/audit"
 import type { ProductActorContext } from "@repo/auth"
-import { createWorkspacesService, type WorkspacesService } from "@repo/workspaces"
+import {
+  createWorkspacesService,
+  type WorkspacesService,
+  type WorkspaceServiceError,
+} from "@repo/workspaces"
 import { Effect } from "effect"
 
 import { createWorkspaceActorContext } from "../workspaces/index.js"
@@ -58,7 +62,15 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
     organizationId,
   })
 
-  const workspaceResult = yield* dependencies.workspaces.listWorkspacesEffect(workspaceActor, {})
+  const workspaceResult = yield* dependencies.workspaces
+    .listWorkspacesEffect(workspaceActor, {})
+    .pipe(
+      Effect.mapError((cause) =>
+        isWorkspaceAuthorizationError(cause)
+          ? cause
+          : new DashboardReadError({ cause, operation: "listWorkspaces" })
+      )
+    )
   const recentActivity = yield* dependencies.audit
     .listAuditEventsEffect({
       limit: 5,
@@ -100,6 +112,28 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
     },
   } satisfies DashboardResponse
 })
+
+type WorkspaceAuthorizationError = Extract<
+  WorkspaceServiceError,
+  {
+    readonly _tag:
+      | "AccessDeniedError"
+      | "AccessInputError"
+      | "WorkspaceOrganizationForbiddenError"
+      | "WorkspaceOrganizationRequiredError"
+  }
+>
+
+function isWorkspaceAuthorizationError(
+  error: WorkspaceServiceError
+): error is WorkspaceAuthorizationError {
+  return (
+    error._tag === "AccessDeniedError" ||
+    error._tag === "AccessInputError" ||
+    error._tag === "WorkspaceOrganizationForbiddenError" ||
+    error._tag === "WorkspaceOrganizationRequiredError"
+  )
+}
 
 const parseAuditOutcomeEffect = Effect.fn("api.dashboard.service.parseAuditOutcome")(function* (
   outcome: string
