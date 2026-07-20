@@ -67,8 +67,9 @@ focused checks, checks not run, blocker evidence, and exact next action. A
 future run treats `published_head_sha` as recoverable work, not as a successful
 builder or responder handoff.
 
-After the blocker is objectively resolved, the janitor may make the unchanged
-exact-head partial adoptable. An open PR returns to the responder with
+After the blocker is objectively resolved and its matching blocker marker is
+closed, the janitor may make the unchanged exact-head partial adoptable. An
+open PR returns to the responder with
 `status:needs-review-response`; a branch-only partial enters Orphan Branch
 Recovery even when the ticket was moved to `Backlog`. The adopting
 implementation role owns any remaining broad checks, exact-head signoff, PR

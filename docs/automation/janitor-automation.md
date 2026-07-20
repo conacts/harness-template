@@ -134,14 +134,18 @@ authority.
 ## Published Partial Recovery
 
 The janitor may adopt an unsigned `codex-published-partial` only after objective
-evidence proves its recorded blocker is resolved. Require the remote branch
-head to equal `published_head_sha`, the changed paths and current issue to
-remain in scope, the recorded focused checks to be credible, and no newer lease,
-partial, blocker, or implementation handoff to supersede it.
+evidence proves its recorded blocker is resolved. First complete the matching
+Ticket Blocker Recovery or Circuit Breaker Recovery protocol and append that
+blocker's `status: resolved` marker. Require every `blockedBy` relation to be
+`Done`, no other blocker marker to remain open, the remote branch head to equal
+`published_head_sha`, the changed paths and current issue to remain in scope,
+the recorded focused checks to be credible, and no newer lease, partial, or
+implementation handoff to supersede it.
 
-For an open PR, append a recovery marker that repeats the partial's issue, PR,
-branch, head, and `blocker_key`, adds `status: adoptable`, and links the
-resolution evidence. Move a `Backlog` ticket to `In Review`, remove
+For an open PR, only after the blocker resolution marker is durable, append a
+recovery marker that repeats the partial's issue, PR, branch, head, and
+`blocker_key`, adds `status: adoptable`, and links the resolution evidence. Move
+a `Backlog` ticket to `In Review`, remove
 `status:needs-human`, add `status:needs-review-response`, and name the responder
 as next owner. The responder owns remaining verification, exact-head signoff,
 thread and label cleanup, and the ready handoff.
