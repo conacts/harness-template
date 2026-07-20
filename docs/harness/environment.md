@@ -33,8 +33,8 @@ Use T3 Env for typed environment variable contracts.
 - `packages/ai/src/env.ts` validates optional AI mode, model profile, and
   Vercel AI Gateway model/credential configuration before package AI services
   use it.
-- `packages/email/src/env.ts` validates optional Resend sender configuration
-  before sending email.
+- `packages/email/src/env.ts` validates the local-capture/Resend delivery mode
+  and optional Resend sender configuration before sending email.
 - `packages/storage/src/env.ts` validates optional Vercel Blob configuration
   before storage writes.
 - `packages/analytics/src/env.ts` validates optional PostHog and Google
@@ -93,6 +93,10 @@ Use T3 Env for typed environment variable contracts.
   makes model calls, currently `apps/api`. `AI_GATEWAY_DEFAULT_MODEL` and
   `AI_GATEWAY_MODEL_PROFILES` are non-secret policy values. `AI_GATEWAY_API_KEY`
   and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
+- Email delivery belongs to the API app. Development and tests default to
+  process-local capture. Hosted provider delivery must set
+  `EMAIL_DELIVERY_MODE=resend`, `RESEND_API_KEY`, and `RESEND_FROM`; production
+  without an explicit delivery mode fails at the send boundary.
 - Stripe server-side values belong to the deployable API app project. Use
   `pnpm payments:setup:stripe` to create or reuse the fixed monthly Price, then
   store `STRIPE_FIXED_MONTHLY_PRICE_ID` with the API env. Use `stripe listen`

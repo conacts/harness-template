@@ -3,7 +3,10 @@ import { isIP } from "node:net"
 import { z } from "zod"
 
 import { env } from "../../../env"
-import type { PasswordAuthErrorCode } from "../../../lib/password-auth-errors"
+import {
+  getPasswordAuthReturnTo,
+  type PasswordAuthErrorCode,
+} from "../../../lib/password-auth-errors"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -11,12 +14,14 @@ const passwordAuthInputSchema = z.discriminatedUnion("mode", [
     email: z.email(),
     mode: z.literal("sign-in"),
     password: passwordSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
   z.object({
     email: z.email(),
     mode: z.literal("sign-up"),
     name: z.string().trim().min(1).max(128),
     password: passwordSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
 ])
 
@@ -30,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = await parsePasswordAuthInput(request)
 
   if (!parsed.input) {
-    return redirectWithError(parsed.mode, "invalid-request", requestOrigin)
+    return redirectWithError(parsed.mode, "invalid-request", requestOrigin, parsed.returnTo)
   }
 
   const { input } = parsed
@@ -56,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
       }
     )
   } catch {
-    return redirectWithError(input.mode, "unavailable", requestOrigin)
+    return redirectWithError(input.mode, "unavailable", requestOrigin, parsed.returnTo)
   }
 
   if (!response.ok) {
@@ -67,11 +72,11 @@ export async function POST(request: Request): Promise<Response> {
           ? "account-unavailable"
           : "unavailable"
 
-    return redirectWithError(input.mode, code, requestOrigin)
+    return redirectWithError(input.mode, code, requestOrigin, parsed.returnTo)
   }
 
   const headers = new Headers({
-    location: new URL("/", requestOrigin).toString(),
+    location: new URL(getPasswordAuthReturnTo(input.returnTo) ?? "/", requestOrigin).toString(),
   })
 
   for (const cookie of response.headers.getSetCookie()) {
@@ -120,16 +125,20 @@ async function parsePasswordAuthInput(request: Request) {
       mode,
       ...(mode === "sign-up" ? { name: String(formData.get("name") ?? "").trim() } : {}),
       password: String(formData.get("password") ?? ""),
+      returnTo: String(formData.get("returnTo") ?? "") || undefined,
     }).data
+    const returnTo = getPasswordAuthReturnTo(formData.get("returnTo"))
 
     return {
       input,
       mode: mode === "sign-up" ? "sign-up" : "sign-in",
+      returnTo,
     } as const
   } catch {
     return {
       input: undefined,
       mode: "sign-in",
+      returnTo: undefined,
     } as const
   }
 }
@@ -137,10 +146,15 @@ async function parsePasswordAuthInput(request: Request) {
 function redirectWithError(
   mode: "sign-in" | "sign-up",
   code: PasswordAuthErrorCode,
-  requestOrigin: string
+  requestOrigin: string,
+  returnTo?: string
 ): Response {
   const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", requestOrigin)
   location.searchParams.set("error", code)
+
+  if (returnTo) {
+    location.searchParams.set("returnTo", returnTo)
+  }
 
   return new Response(null, {
     headers: { location: location.toString() },

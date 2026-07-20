@@ -65,7 +65,7 @@ worktree.
 | `POSTHOG_LOGS_HOST`                     | Server app/process     | `apps/api/.env.example` | Optional explicit PostHog Logs ingest host. Defaults to `https://us.i.posthog.com`. |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID`         | App/web apps           | app `.env.example`      | Optional Google Analytics integration.                                        |
 | `FLAGS_SECRET`                          | App/web/API apps       | app `.env.example`      | Shared Vercel Toolbar / Flags Explorer secret.                                |
-| `RESEND_API_KEY`, `RESEND_FROM`         | API app                | `apps/api/.env.example` | `@repo/email` validates these when sending email. API owns product delivery.  |
+| `EMAIL_DELIVERY_MODE`, `RESEND_API_KEY`, `RESEND_FROM` | API app | `apps/api/.env.example` | `@repo/email` validates the capture/Resend mode and provider values when sending email. API owns product delivery. |
 | `BLOB_READ_WRITE_TOKEN`                 | API app                | `apps/api/.env.example` | `@repo/storage` validates this before writes.                                 |
 | `STRIPE_SECRET_KEY`, `STRIPE_MCP_KEY`, `STRIPE_FIXED_MONTHLY_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | API app | `apps/api/.env.example` | `@repo/payments` validates server-side Stripe values, the fixed monthly Price, and webhook signing. |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`    | App/web apps           | app `.env.example`      | Browser-safe Stripe publishable key.                                          |

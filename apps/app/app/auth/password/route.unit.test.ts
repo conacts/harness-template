@@ -85,7 +85,7 @@ describe("password authentication browser adapter", () => {
     expect(forwardedHeaders.has("x-forwarded-for")).toBe(false)
   })
 
-  it("forwards account creation and returns to the application", async () => {
+  it("forwards invited account creation and returns to the invitation", async () => {
     const request = vi.fn<typeof fetch>(async () =>
       Response.json(
         { token: "must-not-be-forwarded" },
@@ -104,6 +104,7 @@ describe("password authentication browser adapter", () => {
         mode: "sign-up",
         name: " Harness Member ",
         password: "correct horse battery staple",
+        returnTo: "/accept-invitation?id=invite_123",
       })
     )
 
@@ -118,7 +119,9 @@ describe("password authentication browser adapter", () => {
       })
     )
     expect(response.status).toBe(303)
-    expect(response.headers.get("location")).toBe(new URL("/", env.NEXT_PUBLIC_APP_URL).toString())
+    expect(response.headers.get("location")).toBe(
+      new URL("/accept-invitation?id=invite_123", env.NEXT_PUBLIC_APP_URL).toString()
+    )
   })
 
   it("accepts the actual same-origin preview alias when it differs from the deployment URL", async () => {
@@ -145,6 +148,31 @@ describe("password authentication browser adapter", () => {
     expect(response.headers.get("location")).toBe(`${previewAlias}/`)
   })
 
+  it.each([
+    ["/accept-invitation?id=invite_123", "/accept-invitation?id=invite_123"],
+    ["https://attacker.example/steal", "/"],
+    ["http://[", "/"],
+  ])("redirects a successful sign-in with returnTo %s to %s", async (returnTo, pathname) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => Response.json({ ok: true }))
+    )
+
+    const response = await POST(
+      createPasswordRequest("/auth/password", {
+        email: "member@example.test",
+        mode: "sign-in",
+        password: "correct horse battery staple",
+        returnTo,
+      })
+    )
+
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(
+      new URL(pathname, env.NEXT_PUBLIC_APP_URL).toString()
+    )
+  })
+
   it("rejects cross-origin credential submission without calling Better Auth", async () => {
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal("fetch", request)
@@ -163,7 +191,7 @@ describe("password authentication browser adapter", () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it("redirects rejected credentials without putting credentials in the URL", async () => {
+  it("preserves the invitation after rejected credentials without putting credentials in the URL", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async () => Response.json({ message: "server detail" }, { status: 401 }))
@@ -174,15 +202,44 @@ describe("password authentication browser adapter", () => {
         email: "member@example.test",
         mode: "sign-in",
         password: "incorrect password",
+        returnTo: "/accept-invitation?id=invite_123",
       })
     )
 
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe(
-      new URL("/sign-in?error=invalid-credentials", env.NEXT_PUBLIC_APP_URL).toString()
+      new URL(
+        "/sign-in?error=invalid-credentials&returnTo=%2Faccept-invitation%3Fid%3Dinvite_123",
+        env.NEXT_PUBLIC_APP_URL
+      ).toString()
     )
     expect(response.headers.get("location")).not.toContain("member@example.test")
     expect(response.headers.get("location")).not.toContain("incorrect")
+  })
+
+  it("preserves the invitation after a rejected account-creation attempt", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => Response.json({ message: "server detail" }, { status: 422 }))
+    )
+
+    const response = await POST(
+      createPasswordRequest("/auth/password", {
+        email: "new-member@example.test",
+        mode: "sign-up",
+        name: "Harness Member",
+        password: "correct horse battery staple",
+        returnTo: "/accept-invitation?id=invite_123",
+      })
+    )
+
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(
+      new URL(
+        "/sign-up?error=account-unavailable&returnTo=%2Faccept-invitation%3Fid%3Dinvite_123",
+        env.NEXT_PUBLIC_APP_URL
+      ).toString()
+    )
   })
 })
 

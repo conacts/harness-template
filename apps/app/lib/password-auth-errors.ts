@@ -16,3 +16,30 @@ export function getPasswordAuthErrorMessage(value: unknown): string | undefined 
 
   return passwordAuthErrorMessages[code as PasswordAuthErrorCode]
 }
+
+export function getPasswordAuthReturnTo(value: unknown): string | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value
+
+  if (
+    typeof candidate !== "string" ||
+    candidate.length === 0 ||
+    candidate.length > 2048 ||
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//")
+  ) {
+    return undefined
+  }
+
+  try {
+    const baseUrl = new URL("https://app.invalid")
+    const returnUrl = new URL(candidate, baseUrl)
+
+    if (returnUrl.origin !== baseUrl.origin) {
+      return undefined
+    }
+
+    return `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`
+  } catch {
+    return undefined
+  }
+}

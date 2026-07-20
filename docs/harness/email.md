@@ -1,7 +1,7 @@
 # Email Standard
 
-Email templates and delivery helpers live in `packages/email`. The React Email
-preview surface lives in `apps/email`.
+Email templates and the typed delivery service live in `packages/email`. The
+React Email preview surface lives in `apps/email`.
 
 ## Commands
 
@@ -23,16 +23,27 @@ surface, not a production service.
 ## Package Boundary
 
 - `packages/email/src/templates`: React Email templates.
-- `packages/email/src/env.ts`: optional Resend sender configuration through T3
-  Env. This is the typed package contract, not the place to store values.
-- `packages/email/src/index.ts`: delivery client helpers and public exports.
+- `packages/email/src/env.ts`: delivery mode and optional Resend sender
+  configuration through T3 Env. This is the typed package contract, not the
+  place to store values.
+- `packages/email/src/service.ts`: Effect-backed `EmailService` behavior.
+- `packages/email/src/providers`: deterministic capture and Resend transports.
+- `packages/email/src/index.ts`: compatibility delivery boundary and public exports.
 
 The preview app should point at templates in `packages/email`; do not duplicate
 templates inside `apps/email`.
 
 ## Environment
 
-Template preview does not require Resend credentials. Sending email does:
+Template preview and local capture do not require Resend credentials.
+`EMAIL_DELIVERY_MODE` controls the delivery boundary:
+
+- unset in development/test: process-local deterministic capture;
+- `capture`: explicit local capture, including production-shaped integration tests;
+- `resend`: provider delivery through the Resend SDK; and
+- unset in production: fail the send with a typed configuration error.
+
+Provider sending requires:
 
 - `RESEND_API_KEY`: Resend API key provisioned by the Vercel Marketplace
   Resend integration.
@@ -45,6 +56,12 @@ live in `apps/api/.env.example`.
 Code that sends email must call the package helpers so missing credentials fail
 loudly at the point of delivery.
 
+Local capture renders the same HTML and text template used for provider
+delivery, deduplicates on the hashed invitation idempotency key, and stays in
+the current API process. Tests and bounded local diagnostics may read it through
+`@repo/email/testing`; application code must not expose that test surface over
+HTTP. The React Email preview remains the visual inspection surface.
+
 The API Vercel project is the local owner for Marketplace-pulled Resend values.
 Pull Development env with `pnpm vercel:env:pull:api`, which writes
 `apps/api/.env.local`. The React Email preview app does not need Resend
@@ -52,12 +69,31 @@ credentials.
 
 ## Effect Boundary
 
-Do not add `EmailService` while this package only owns templates, env
-validation, and the Resend client getter. Those pieces are already clear as
-plain TypeScript.
+`EmailService` owns organization-invitation rendering and delivery. Provider
+failures are typed, include only safe provider codes and retry classification,
+and never include recipients, rendered bodies, acceptance URLs, or invitation
+tokens. Resend receives an idempotency key derived with SHA-256 from the tenant
+and invitation identifiers; the raw invitation identifier is never used as the
+key. The service reports retryability but does not retry sends itself.
 
-Add an Effect-backed `EmailService` when the package owns its first real send
-operation. That service must model provider failures as typed email errors,
-redact recipient/template payloads where needed, and define whether the send is
-safe to retry. Retry sends only when there is a provider guarantee or an
-application idempotency key that prevents accidental duplicate delivery.
+Better Auth remains the framework boundary that runs this Effect-backed
+operation. Invitation delivery validates tenant, inviter, invitee, role,
+pending status, and future expiration before constructing a fixed
+`/accept-invitation?id=...` URL on the trusted application origin. A delivery
+failure rejects the Better Auth operation instead of being reported as email
+success.
+
+## Verification
+
+Run:
+
+```bash
+pnpm --filter @repo/email test:unit
+pnpm --filter @repo/auth test:unit
+pnpm --filter @repo/auth test:int
+pnpm --filter email export
+```
+
+The auth integration suite creates a real Better Auth invitation and inspects
+the captured rendered email. `pnpm --filter email export` is the credential-free
+template preview/export smoke.

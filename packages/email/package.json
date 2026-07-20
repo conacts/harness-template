@@ -31,6 +31,14 @@
       "types": "./src/env.ts",
       "default": "./src/env.ts"
     },
+    "./delivery": {
+      "production": {
+        "types": "./dist/src/delivery.d.ts",
+        "default": "./dist/src/delivery.js"
+      },
+      "types": "./src/delivery.ts",
+      "default": "./src/delivery.ts"
+    },
     "./templates": {
       "production": {
         "types": "./dist/src/templates/index.d.ts",
@@ -38,10 +46,20 @@
       },
       "types": "./src/templates/index.ts",
       "default": "./src/templates/index.ts"
+    },
+    "./testing": {
+      "production": {
+        "types": "./dist/src/testing/index.d.ts",
+        "default": "./dist/src/testing/index.js"
+      },
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "dependencies": {
+    "@react-email/render": "^2.0.8",
     "@t3-oss/env-core": "^0.13.11",
+    "effect": "4.0.0-beta.69",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-email": "^6.1.5",
@@ -49,6 +67,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@effect/vitest": "4.0.0-beta.69",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^25.9.0",

@@ -9,7 +9,12 @@ import { organization } from "better-auth/plugins/organization"
 
 import { apiKeyConfigs } from "./api-key/policy.js"
 import { env, trustedAppOrigins } from "./env.js"
+import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import { organizationAccessControl, organizationRoles } from "./organization/index.js"
+
+const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
+  appUrl: env.NEXT_PUBLIC_APP_URL,
+})
 
 const betterAuthOptions = {
   advanced: {
@@ -37,10 +42,11 @@ const betterAuthOptions = {
   plugins: [
     organization({
       ac: organizationAccessControl,
+      // The opaque emailed invitation ID plus Better Auth's exact session-email
+      // match is the ownership proof until the template owns email verification.
+      requireEmailVerificationOnInvitation: false,
       roles: organizationRoles,
-      async sendInvitationEmail() {
-        // Email transport is intentionally app-specific and not part of the template yet.
-      },
+      sendInvitationEmail: organizationInvitationEmailSender,
     }),
     admin(),
     apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),

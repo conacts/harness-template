@@ -725,6 +725,9 @@ importers:
       '@repo/deployment':
         specifier: workspace:*
         version: link:../deployment
+      '@repo/email':
+        specifier: workspace:*
+        version: link:../email
       '@repo/harness':
         specifier: workspace:*
         version: link:../harness
@@ -1001,9 +1004,15 @@ importers:
 
   packages/email:
     dependencies:
+      '@react-email/render':
+        specifier: ^2.0.8
+        version: 2.0.8(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@t3-oss/env-core':
         specifier: ^0.13.11
         version: 0.13.11(typescript@5.9.3)(zod@4.4.3)
+      effect:
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69
       react:
         specifier: ^19.2.6
         version: 19.2.6
@@ -1020,6 +1029,9 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@effect/vitest':
+        specifier: 4.0.0-beta.69
+        version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

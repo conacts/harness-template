@@ -67,7 +67,7 @@ The largest remaining gaps are cross-cutting:
 | `@repo/db` | Deferred | Drizzle schema/client/testing package. No domain repositories live here. | Add Effect only around future transaction helpers or reusable DB services. |
 | `@repo/deployment` | N/A | Pure deployment URL/runtime helpers. | Keep pure and fail fast through env contracts at app boundaries. |
 | `@repo/documents` | A- | Effect-backed artifact lifecycle package with repository, parser, audit, and API visibility paths. | Add a storage-backed source-input boundary before upload, connector, OCR, or AI parsing flows. |
-| `@repo/email` | Deferred | Env contract, React templates, Resend client getter. | First send operation should introduce `EmailService` with typed provider failures. |
+| `@repo/email` | B+ | Effect-backed organization-invitation delivery, local capture, React templates, and typed Resend failures. | Add message operations only with redacted errors, explicit retry classification, and provider idempotency. |
 | `@repo/feature-flags` | N/A | Mostly Vercel Flags and toolbar setup. | Keep pure unless async flag providers are abstracted here. |
 | `@repo/harness` | A | Broad Effect adoption across CLI, setup, context, MCP, cleanup, doctor, and focused platform services/layers. | Keep new runtime IO behind platform services; split services only if the single platform file becomes hard to scan. |
 | `@repo/next-config` | N/A | Pure Next.js config composition. | No Effect target. |
@@ -298,18 +298,19 @@ Targets:
 
 ### `@repo/email`
 
-Grade: `Deferred`
+Grade: `B+`
 
-Current depth: no Effect dependency. The package owns env validation, React
-Email templates, a Resend client getter, and sender address lookup.
+Current depth: the package owns an Effect-backed `EmailService`, typed input,
+configuration, render, and Resend failures, deterministic local capture, React
+Email templates, and a hashed provider idempotency key.
 
 Targets:
 
-- Add `EmailService` only when the first real send operation is introduced.
-- Provider failures should be typed as email errors with recipient/template
-  context, but without leaking API keys or full payloads.
-- Use retry only for idempotent email operations with an idempotency key or
-  provider guarantee.
+- Add new message operations only when a real product flow owns them.
+- Keep provider errors free of recipients, acceptance URLs, rendered bodies,
+  invitation tokens, API keys, and full provider payloads.
+- Keep retry decisions with the caller; the service classifies retryability and
+  supplies a provider idempotency key but does not retry sends itself.
 - Keep templates pure React. Do not push Effect into template components.
 
 ### `@repo/feature-flags`

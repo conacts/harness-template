@@ -423,7 +423,8 @@ co-located unless duplication proves a small shared primitive is necessary.
 | `packages/api` | High | Migrate after harness patterns are proven. Keep Hono and OpenAPI at the edge. |
 | `packages/db` | Medium | Keep Drizzle. Consider Effect repositories after API services are Effect-backed. |
 | `packages/auth` | Medium | Keep Better Auth. Use Effect for supporting helpers only where typed failures improve clarity. |
-| `packages/payments`, `packages/email` | Medium, deferred | Useful once real provider operations exist. Do not wrap simple env/client exports. |
+| `packages/email` | Medium, active | Owns Effect-backed organization-invitation delivery with local capture and typed Resend failures. |
+| `packages/payments` | Medium, deferred | Add Effect only when real Stripe operations replace the current env/client shell. |
 | `packages/storage` | Medium | Owns Effect-backed storage-object metadata plus typed Blob upload/delete helpers. Add read, signed URL, or listing operations only when real flows need them. |
 | `packages/deployment` | Medium | Useful for URL/environment resolution if logic grows. |
 | `packages/analytics`, `packages/seo`, `packages/next-config`, `packages/ui` | Low | Keep mostly plain unless meaningful IO or failure handling is added. |
@@ -497,10 +498,12 @@ loudly.
 
 ## Provider Package Trigger Rule
 
-Do not add placeholder Effect services to `packages/email` or
-`packages/payments`. Their current env contracts and SDK factories are already
-clear and fail loudly where credentials are required. `packages/storage` is the
-exception because it owns DB-backed storage-object metadata lifecycle.
+Do not add a placeholder Effect service to `packages/payments`; its current env
+contract and SDK factory are already clear. `packages/email` now owns its first
+real operation through the organization-invitation `EmailService`. Keep that
+service bounded to real messages, typed failures, capture/provider transports,
+and idempotency policy. `packages/storage` also owns DB-backed storage-object
+metadata lifecycle.
 
 When a real operation is added, the implementation must include:
 
