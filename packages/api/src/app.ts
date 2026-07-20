@@ -34,6 +34,7 @@ import {
   type PaymentsApiService,
 } from "./modules/payments/index.js"
 import { createWorkspaceRoutes } from "./modules/workspaces/index.js"
+import { createDashboardRoutes, type DashboardService } from "./modules/dashboard/index.js"
 // Generator insertion point: API module imports.
 import { createSystemRoutes, type ReadinessCheck } from "./modules/system/index.js"
 
@@ -65,6 +66,7 @@ export type CreateApiAppOptions = {
   resolveSessionActor?: SessionActorResolver
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
+  dashboardService?: DashboardService
   // Generator insertion point: API module options.
   verifyApiKey?: ApiKeyVerifier
 }
@@ -212,6 +214,14 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     "/webhooks",
     createPaymentWebhookRoutes({
       service: options.paymentsService,
+    })
+  )
+  app.route(
+    "/dashboard",
+    createDashboardRoutes({
+      resolveSessionActor,
+      service: options.dashboardService,
+      verifyApiKey,
     })
   )
   // Generator insertion point: API module routes.

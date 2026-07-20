@@ -575,6 +575,9 @@ importers:
       '@repo/access':
         specifier: workspace:*
         version: link:../access
+      '@repo/actions':
+        specifier: workspace:*
+        version: link:../actions
       '@repo/agents':
         specifier: workspace:*
         version: link:../agents
@@ -636,6 +639,9 @@ importers:
       '@effect/vitest':
         specifier: 4.0.0-beta.69
         version: 4.0.0-beta.69(effect@4.0.0-beta.69)(vitest@4.1.6(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(msw@2.14.6(@types/node@25.9.0)(typescript@5.9.3))(vite@8.0.13(@types/node@25.9.0)(esbuild@0.28.0)(jiti@2.7.0)(tsx@4.22.3)(yaml@2.9.0)))
+      '@repo/harness':
+        specifier: workspace:*
+        version: link:../harness
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

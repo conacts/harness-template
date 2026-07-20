@@ -1,0 +1,111 @@
+import {
+  auditOutcomes,
+  createAuditService,
+  type AuditOutcome,
+  type AuditService,
+} from "@repo/audit"
+import type { ProductActorContext } from "@repo/auth"
+import { createWorkspacesService, type WorkspacesService } from "@repo/workspaces"
+import { Effect } from "effect"
+
+import { createWorkspaceActorContext } from "../workspaces/index.js"
+import {
+  DashboardOrganizationRequiredError,
+  DashboardReadError,
+  type DashboardServiceError,
+} from "./errors.js"
+import type { DashboardResponse } from "./schemas.js"
+
+export type DashboardServiceEffect<T> = Effect.Effect<T, DashboardServiceError>
+
+export type DashboardService = {
+  readonly getDashboardEffect: (
+    actor: ProductActorContext
+  ) => DashboardServiceEffect<DashboardResponse>
+}
+
+export type CreateDashboardServiceOptions = {
+  readonly audit?: AuditService
+  readonly workspaces?: WorkspacesService
+}
+
+export function createDashboardService(
+  options: CreateDashboardServiceOptions = {}
+): DashboardService {
+  const audit = options.audit ?? createAuditService()
+  const workspaces = options.workspaces ?? createWorkspacesService()
+
+  return {
+    getDashboardEffect: (actor) => getDashboardEffect(actor, { audit, workspaces }),
+  }
+}
+
+const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
+  actor: ProductActorContext,
+  dependencies: { readonly audit: AuditService; readonly workspaces: WorkspacesService }
+) {
+  if (!actor.organizationId) {
+    return yield* Effect.fail(new DashboardOrganizationRequiredError())
+  }
+
+  const organizationId = actor.organizationId
+  const workspaceResult = yield* dependencies.workspaces.listWorkspacesEffect(
+    createWorkspaceActorContext(actor),
+    {}
+  )
+  const recentActivity = yield* dependencies.audit
+    .listAuditEventsEffect({
+      limit: 5,
+      organizationId,
+    })
+    .pipe(
+      Effect.mapError(
+        (cause) => new DashboardReadError({ cause, operation: "listRecentAuditEvents" })
+      )
+    )
+  const serializedRecentActivity = yield* Effect.forEach(recentActivity, (event) =>
+    Effect.gen(function* () {
+      const outcome = yield* parseAuditOutcomeEffect(event.outcome)
+
+      return {
+        action: event.action,
+        id: event.id,
+        occurredAt: event.occurredAt.toISOString(),
+        outcome,
+        resourceId: event.resourceId,
+        resourceType: event.resourceType,
+      }
+    })
+  )
+
+  return {
+    membershipRole: actor.actorType === "user" ? actor.membership.role : null,
+    organizationId,
+    recentActivity: serializedRecentActivity,
+    setupState: workspaceResult.total === 0 ? "needs_workspace" : "workspace_ready",
+    workspaces: {
+      recent: workspaceResult.workspaces.slice(0, 3).map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+        updatedAt: workspace.updatedAt.toISOString(),
+      })),
+      total: workspaceResult.total,
+    },
+  } satisfies DashboardResponse
+})
+
+const parseAuditOutcomeEffect = Effect.fn("api.dashboard.service.parseAuditOutcome")(function* (
+  outcome: string
+) {
+  if (!auditOutcomes.includes(outcome as AuditOutcome)) {
+    return yield* Effect.fail(
+      new DashboardReadError({
+        cause: new Error("Audit event has an unsupported outcome."),
+        operation: "serializeRecentAuditEvents",
+      })
+    )
+  }
+
+  return outcome as AuditOutcome
+})

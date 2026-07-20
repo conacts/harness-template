@@ -275,7 +275,8 @@ data:
 
 - API operation ids from the generated OpenAPI snapshot;
 - required API operation ids for these OpenAPI tags and owners:
-  `Agents` -> `@repo/agents`, `Chats` -> `@repo/chat`,
+  `Dashboard` -> `@repo/api`, `Agents` -> `@repo/agents`,
+  `Chats` -> `@repo/chat`,
   `Connectors` -> `@repo/connectors`, `Documents` -> `@repo/documents`,
   `Evidence` -> `@repo/evidence`, `Exports` -> `@repo/exports`,
   `Payments` -> `@repo/payments`, and `Workspaces` -> `@repo/workspaces`;
@@ -285,7 +286,7 @@ data:
 - journey ids for package-level durable flows;
 - required product CLI command coverage for agents, chats, connectors,
   documents, evidence, exports, and workspaces;
-- required journey coverage for connectors, documents, and exports;
+- required journey coverage for dashboard, connectors, documents, and exports;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
 - concrete tool descriptors for stable product-owned tools such as
   `exports.create_markdown`.

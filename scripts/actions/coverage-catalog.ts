@@ -10,6 +10,10 @@ import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js
 
 const repositoryJourneyCoverageByOwner = [
   {
+    journeyIds: ["dashboard.organization-overview"],
+    owner: "@repo/api",
+  },
+  {
     journeyIds: ["connectors.mock-materialization-evidence"],
     owner: "@repo/connectors",
   },
@@ -25,6 +29,7 @@ const repositoryJourneyCoverageByOwner = [
 ] as const
 
 const repositoryRequiredApiCoverageTags = [
+  { owner: "@repo/api", tag: "Dashboard" },
   { owner: "@repo/agents", tag: "Agents" },
   { owner: "@repo/ai", tag: "AI" },
   { owner: "@repo/chat", tag: "Chats" },

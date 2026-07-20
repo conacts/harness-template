@@ -26,6 +26,7 @@ export {
   createPaymentsApiService,
 } from "./modules/payments/index.js"
 export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
+export { createDashboardRoutes, createDashboardService } from "./modules/dashboard/index.js"
 // Generator insertion point: API module exports.
 export {
   createApiQueueConsumer,
@@ -151,6 +152,11 @@ export type {
   WorkspaceListResponse,
   WorkspaceResponse,
 } from "./modules/workspaces/index.js"
+export type {
+  DashboardResponse,
+  DashboardServiceEffect,
+  DashboardService,
+} from "./modules/dashboard/index.js"
 // Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,

@@ -1,4 +1,5 @@
 import type { ActionDefinition } from "./packages/actions/src/action.js"
+import { dashboardActionManifest } from "./packages/api/src/modules/dashboard/actions.js"
 import { agentActionManifest } from "./packages/agents/src/actions.js"
 import { aiActionManifest } from "./packages/ai/src/actions.js"
 import { chatActionManifest } from "./packages/chat/src/actions.js"
@@ -11,6 +12,7 @@ import { workspaceActionManifest } from "./packages/workspaces/src/actions.js"
 // Generator insertion point: action manifest imports.
 
 export const actionManifest = [
+  ...dashboardActionManifest,
   ...workspaceActionManifest,
   ...aiActionManifest,
   ...documentActionManifest,

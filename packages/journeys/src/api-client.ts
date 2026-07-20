@@ -319,6 +319,12 @@ function createJourneyApiClientWithRequester<Result>(
         path: `/chats/${encodeURIComponent(params.chatId)}`,
       })
     },
+    getDashboard() {
+      return request(options, {
+        method: "GET",
+        path: "/dashboard",
+      })
+    },
     getEvidenceClaim(
       params: OperationPathParams<"getEvidenceClaim">,
       query: EvidenceOrganizationQuery
