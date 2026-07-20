@@ -316,6 +316,14 @@ function createWorkspacesServiceStub(
     getWorkspaceEffect:
       overrides.getWorkspaceEffect ??
       vi.fn<WorkspacesService["getWorkspaceEffect"]>(() => Effect.succeed(workspace)),
+    getWorkspaceSummaryEffect:
+      overrides.getWorkspaceSummaryEffect ??
+      vi.fn<WorkspacesService["getWorkspaceSummaryEffect"]>(() =>
+        Effect.succeed({
+          workspaces: [workspace],
+          total: 1,
+        })
+      ),
     listWorkspacesEffect:
       overrides.listWorkspacesEffect ??
       vi.fn<WorkspacesService["listWorkspacesEffect"]>(() =>

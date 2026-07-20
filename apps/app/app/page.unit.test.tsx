@@ -1,0 +1,89 @@
+import type { ApplicationSessionContext } from "@repo/auth"
+import { renderToStaticMarkup } from "react-dom/server"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import Page from "./page"
+
+type MockApplicationContextState =
+  | { readonly context: ApplicationSessionContext; readonly status: "authenticated" }
+  | { readonly status: "failure" }
+
+type MockDashboardState = { readonly status: "failure" }
+
+const { loadApplicationContext, loadDashboard } = vi.hoisted(() => ({
+  loadApplicationContext: vi.fn<() => Promise<MockApplicationContextState>>(),
+  loadDashboard: vi.fn<() => Promise<MockDashboardState>>(),
+}))
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ cookie: "better-auth.session_token=redacted" }),
+}))
+vi.mock(
+  "@/components/application-status-card",
+  async () => import("../components/application-status-card")
+)
+vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
+vi.mock("@/components/organization-dashboard", () => ({ OrganizationDashboard: () => null }))
+vi.mock("@/components/organization-selection", () => ({ OrganizationSelection: () => null }))
+vi.mock("@/env", () => ({
+  env: { NEXT_PUBLIC_API_URL: "https://api.dashboard.example.test" },
+}))
+vi.mock("@/lib/application-context", () => ({ loadApplicationContext }))
+vi.mock("@/lib/dashboard", () => ({ loadDashboard }))
+
+const organization = {
+  id: "org_123",
+  logo: null,
+  name: "Acme",
+  slug: "acme",
+}
+
+const context = {
+  actor: {
+    actorType: "user",
+    membership: { id: "membership_123", role: "owner" },
+    organizationId: organization.id,
+    permissions: {},
+    userId: "user_123",
+  },
+  activeOrganization: organization,
+  organizations: [organization],
+  user: {
+    email: "owner@example.test",
+    id: "user_123",
+    image: null,
+    name: "Owner",
+  },
+} satisfies ApplicationSessionContext
+
+beforeEach(() => {
+  loadApplicationContext.mockReset()
+  loadDashboard.mockReset()
+})
+
+describe("dashboard page failure states", () => {
+  it("reports dashboard data failure after application context succeeds", async () => {
+    loadApplicationContext.mockResolvedValue({ context, status: "authenticated" })
+    loadDashboard.mockResolvedValue({ status: "failure" })
+
+    const markup = renderToStaticMarkup(await Page())
+
+    expect(markup).toContain("Dashboard unavailable")
+    expect(markup).toContain("account and organization are available")
+    expect(markup).not.toContain("Application context unavailable")
+    expect(loadDashboard).toHaveBeenCalledWith("better-auth.session_token=redacted", {
+      apiUrl: "https://api.dashboard.example.test",
+      organizationId: organization.id,
+    })
+  })
+
+  it("keeps application context failure distinct and skips the dashboard read", async () => {
+    loadApplicationContext.mockResolvedValue({ status: "failure" })
+
+    const markup = renderToStaticMarkup(await Page())
+
+    expect(markup).toContain("Application context unavailable")
+    expect(markup).not.toContain("Dashboard unavailable")
+    expect(loadDashboard).not.toHaveBeenCalled()
+  })
+})

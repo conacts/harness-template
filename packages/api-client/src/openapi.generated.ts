@@ -1038,6 +1038,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/dashboard": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get the current organization's dashboard. */
+    get: operations["getDashboard"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -1269,6 +1286,8 @@ export interface components {
       | "WORKSPACE_REPOSITORY_FAILED"
       | "WORKSPACE_SLUG_CONFLICT"
       | "WORKSPACE_UPDATE_EMPTY"
+      | "DASHBOARD_ORGANIZATION_REQUIRED"
+      | "DASHBOARD_READ_FAILED"
       | "VALIDATION_FAILED"
     ValidationIssue: {
       /** @example Expected a valid email address. */
@@ -3867,6 +3886,34 @@ export interface components {
        * @enum {boolean}
        */
       received: true
+    }
+    Dashboard: {
+      membershipRole: string | null
+      organizationId: string
+      recentActivity: components["schemas"]["DashboardActivity"][]
+      /** @enum {string} */
+      setupState: "needs_workspace" | "workspace_ready"
+      workspaces: {
+        recent: components["schemas"]["DashboardWorkspace"][]
+        total: number
+      }
+    }
+    DashboardActivity: {
+      action: string
+      id: string
+      /** Format: date-time */
+      occurredAt: string
+      /** @enum {string} */
+      outcome: "success" | "failure" | "denied" | "skipped"
+      resourceId: string
+      resourceType: string
+    }
+    DashboardWorkspace: {
+      id: string
+      name: string
+      slug: string
+      /** Format: date-time */
+      updatedAt: string
     }
   }
   responses: never
@@ -8611,6 +8658,53 @@ export interface operations {
         }
       }
       /** @description The payments operation failed unexpectedly. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  getDashboard: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Organization-scoped dashboard read model. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Dashboard"]
+        }
+      }
+      /** @description A valid API key or browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The actor cannot read this organization dashboard. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Dashboard data could not be read. */
       500: {
         headers: {
           [name: string]: unknown

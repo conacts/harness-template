@@ -264,6 +264,49 @@ describe("workspaces service", () => {
     })
   )
 
+  it.effect("summarizes the organization without materializing every workspace", () =>
+    Effect.gen(function* () {
+      const primaryWorkspaces = [
+        buildWorkspaceRecord({
+          createdAt: new Date("2026-07-20T00:00:00.000Z"),
+          id: "workspace_1",
+          organizationId: "org_123",
+        }),
+        buildWorkspaceRecord({
+          createdAt: new Date("2026-07-20T01:00:00.000Z"),
+          id: "workspace_2",
+          organizationId: "org_123",
+        }),
+        buildWorkspaceRecord({
+          createdAt: new Date("2026-07-20T02:00:00.000Z"),
+          id: "workspace_3",
+          organizationId: "org_123",
+        }),
+        buildWorkspaceRecord({
+          createdAt: new Date("2026-07-20T03:00:00.000Z"),
+          id: "workspace_4",
+          organizationId: "org_123",
+        }),
+      ]
+      const { calls, repository } = createInMemoryWorkspaceRepository([
+        ...primaryWorkspaces,
+        buildWorkspaceRecord({ id: "workspace_other", organizationId: "org_other" }),
+      ])
+      const service = createWorkspacesService({
+        getRepository: () => repository,
+      })
+
+      const result = yield* service.getWorkspaceSummaryEffect(organizationActor, {})
+
+      assert.strictEqual(result.total, 4)
+      assert.deepStrictEqual(
+        result.workspaces.map(({ id }) => id),
+        ["workspace_4", "workspace_3", "workspace_2"]
+      )
+      assert.deepStrictEqual(calls.getWorkspaceSummary, [{ organizationId: "org_123" }])
+    })
+  )
+
   it.effect("updates and deletes workspaces inside the actor organization", () =>
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService(
@@ -453,6 +496,12 @@ describe("workspaces service", () => {
         "WorkspaceOrganizationForbiddenError"
       )
       yield* expectWorkspaceError(
+        service.getWorkspaceSummaryEffect(organizationActor, {
+          organizationId: "org_other",
+        }),
+        "WorkspaceOrganizationForbiddenError"
+      )
+      yield* expectWorkspaceError(
         service.getWorkspaceEffect(userActor, {
           workspaceId: "workspace_1",
         }),
@@ -517,6 +566,10 @@ describe("workspaces service", () => {
 
       yield* expectWorkspaceError(
         service.listWorkspacesEffect(organizationOnlyActor, {}),
+        "AccessDeniedError"
+      )
+      yield* expectWorkspaceError(
+        service.getWorkspaceSummaryEffect(organizationOnlyActor, {}),
         "AccessDeniedError"
       )
       yield* expectWorkspaceError(

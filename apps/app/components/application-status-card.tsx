@@ -4,9 +4,23 @@ import { Building2, LogIn, RefreshCw, ShieldAlert, UserRoundX } from "lucide-rea
 import { Button } from "@repo/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card"
 
-type ApplicationStatus = "empty" | "failure" | "unauthenticated" | "unauthorized"
+type ApplicationStatus =
+  | "dashboard-failure"
+  | "empty"
+  | "failure"
+  | "unauthenticated"
+  | "unauthorized"
 
 const statusContent = {
+  "dashboard-failure": {
+    actionHref: "/",
+    actionLabel: "Reload",
+    description:
+      "The account and organization are available, but the latest dashboard data could not be loaded.",
+    icon: ShieldAlert,
+    actionIcon: RefreshCw,
+    title: "Dashboard unavailable",
+  },
   empty: {
     actionHref: "/",
     actionLabel: "Reload",
