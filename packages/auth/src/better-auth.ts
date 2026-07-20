@@ -10,7 +10,11 @@ import { organization } from "better-auth/plugins/organization"
 import { apiKeyConfigs } from "./api-key/policy.js"
 import { env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
-import { organizationAccessControl, organizationRoles } from "./organization/index.js"
+import {
+  createOrganizationAuditHooks,
+  organizationAccessControl,
+  organizationRoles,
+} from "./organization/index.js"
 
 const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
   appUrl: env.NEXT_PUBLIC_APP_URL,
@@ -47,6 +51,7 @@ const betterAuthOptions = {
       requireEmailVerificationOnInvitation: false,
       roles: organizationRoles,
       sendInvitationEmail: organizationInvitationEmailSender,
+      organizationHooks: createOrganizationAuditHooks(),
     }),
     admin(),
     apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),

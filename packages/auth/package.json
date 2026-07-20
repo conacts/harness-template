@@ -51,6 +51,7 @@
   "dependencies": {
     "@better-auth/api-key": "^1.6.11",
     "@better-auth/drizzle-adapter": "^1.6.11",
+    "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/deployment": "workspace:*",
     "@repo/email": "workspace:*",

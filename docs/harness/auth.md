@@ -172,6 +172,38 @@ recipient-email matching, membership creation, and active-organization state.
 The app renders separate invalid-link, signed-out, rejected, and unavailable
 states without exposing provider or persistence details.
 
+## Account And Organization Settings
+
+The product app owns `/settings` as the product-neutral account and active
+organization profile surface. It loads the same server-owned application
+context as the shell and submits supported changes through the app's
+same-origin `/api/auth/*` proxy. Better Auth remains the source of truth and
+performs the user update, organization membership check, role permission check,
+and organization update. The UI does not maintain a second profile store.
+
+The current editable fields are the account display name and active
+organization name. Email, profile-image, organization-slug, and organization-
+logo values are shown from Better Auth but remain read-only until their
+verification, external-link, or upload lifecycles have an explicit owner.
+Invitation, API-key, and billing management remain separate product surfaces.
+
+Organization profile changes emit the required
+`organization.profile.updated` audit event from the Better Auth organization
+hook. The event is organization-scoped and records only the stable user and
+organization ids. Better Auth completes its organization update before the
+post-update hook runs, so this boundary is intentionally fail-loud but not
+atomic: an audit failure returns an unavailable outcome that tells the user to
+refresh and confirm the persisted state. Do not silently make the audit
+best-effort. If organization profile mutation grows beyond this single Better
+Auth-owned row, replace this documented boundary with one authoritative
+transaction owned by `packages/auth`.
+
+Members can view the active organization profile but cannot edit it. The UI
+disables the control from the actor's real permissions, while Better Auth
+independently rejects a forged update request. Account and organization forms
+preserve unsaved values through validation, authorization, and provider
+failures; only a successful provider response advances their saved baseline.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them
@@ -199,6 +231,7 @@ pnpm --filter @repo/auth test:unit
 pnpm --filter @repo/auth test:int
 pnpm --filter @repo/api test:unit
 pnpm --filter app test:unit
+pnpm --filter app test:e2e
 ```
 
 The auth integration suite creates a real Better Auth session and organization
