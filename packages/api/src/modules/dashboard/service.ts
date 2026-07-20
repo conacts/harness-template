@@ -9,6 +9,7 @@ import { createWorkspacesService, type WorkspacesService } from "@repo/workspace
 import { Effect } from "effect"
 
 import { createWorkspaceActorContext } from "../workspaces/index.js"
+import { requireDashboardActionAccessEffect } from "./access.js"
 import {
   DashboardOrganizationRequiredError,
   DashboardReadError,
@@ -49,10 +50,15 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
   }
 
   const organizationId = actor.organizationId
-  const workspaceResult = yield* dependencies.workspaces.listWorkspacesEffect(
-    createWorkspaceActorContext(actor),
-    {}
-  )
+  const workspaceActor = createWorkspaceActorContext(actor)
+
+  yield* requireDashboardActionAccessEffect({
+    actionId: "dashboard.read",
+    authorization: workspaceActor.authorization,
+    organizationId,
+  })
+
+  const workspaceResult = yield* dependencies.workspaces.listWorkspacesEffect(workspaceActor, {})
   const recentActivity = yield* dependencies.audit
     .listAuditEventsEffect({
       limit: 5,

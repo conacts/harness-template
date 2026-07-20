@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { AccessDeniedError } from "@repo/access"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext, UserActorContext } from "@repo/auth"
@@ -110,6 +111,34 @@ describe("dashboard service", () => {
       )
 
       assert.instanceOf(error, DashboardOrganizationRequiredError)
+    })
+  )
+
+  it.effect("denies a missing declared grant before reading dashboard dependencies", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository()
+      const getAuditRepository = vi.fn(() => auditRepository)
+      const workspaces = createWorkspacesServiceStub()
+      const actor = {
+        ...sessionActor,
+        permissions: { workspace: ["read"] },
+      } satisfies UserActorContext
+
+      const error = yield* Effect.flip(
+        createDashboardService({
+          audit: createAuditService({ getRepository: getAuditRepository }),
+          workspaces,
+        }).getDashboardEffect(actor)
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(error.reasonCode, "permission_missing")
+      assert.strictEqual(
+        error.safeSummary,
+        "Actor is missing required permission organization:read."
+      )
+      assert.strictEqual(vi.mocked(workspaces.listWorkspacesEffect).mock.calls.length, 0)
+      assert.strictEqual(getAuditRepository.mock.calls.length, 0)
     })
   )
 
