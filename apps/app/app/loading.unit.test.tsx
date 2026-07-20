@@ -8,6 +8,7 @@ describe("dashboard loading state", () => {
     const markup = renderToStaticMarkup(<Loading />)
 
     expect(markup).toContain("Loading organization dashboard")
+    expect(markup).toContain('data-slot="skeleton"')
     expect(markup).not.toContain(">24<")
     expect(markup).not.toContain("Open run")
   })
