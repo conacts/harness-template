@@ -297,22 +297,60 @@ Move an issue from `Backlog` to `Todo` only when:
 - no unresolved decision remains; and
 - the issue is not an unrevalidated scout finding or systemic blocker record.
 
-Promotion is also capacity bounded. Add promoted issues to the current cycle
-only, and stop when current-cycle `Todo` plus active work reaches six. Prefer
-work on the critical dependency path, then independent roots that unlock
-different downstream branches. Never assign a `Backlog` issue to a future
-cycle; Linear treats that assignment as a promotion.
+Promotion and cycle commitment are separate decisions. Ready issues normally
+remain cycle-free in `Todo`. Add an issue to the current cycle only while
+forming a new fixed cohort or making a documented one-for-one interruption
+replacement. Prefer work on the critical dependency path, then independent
+roots that unlock different downstream branches. Never top up a cohort because
+an issue completed, and never assign a `Backlog` issue to a future cycle;
+Linear treats that assignment as a promotion.
 
 Comment with the completed blockers and evidence that made the issue ready. If
 readiness is ambiguous, keep `Backlog` and record the missing fact. Promotion
 is a judgment task; the janitor may inspect source and tests, but must not edit
 them.
 
+## Fixed Cohort And Cycle Rollover
+
+The cycle description owns the machine-readable commitment:
+
+```text
+<!-- codex-cycle-cohort
+cycle_id: <uuid>
+status: forming|open|closing|closed
+opened_at: <timestamp>
+capacity: <1-6>
+issues: HAR-1,HAR-2
+replacements: <none-or-old->new-with-reason>
+-->
+```
+
+To form a cohort, precompute one to six ready candidates, write the marker with
+`status: forming`, assign exactly those issues to the current cycle, reread the
+cycle and issue memberships, then change the marker to `status: open`. Builders
+must not claim work while formation is incomplete or inconsistent. A cohort of
+fewer than six is valid; capacity is a ceiling, not a quota.
+
+Open cohort membership is immutable except when an issue leaves delivery before
+useful work can be claimed because it enters `Has Questions`, `Needs Human
+Assistance`, or becomes dependency-blocked. Remove that issue from the cycle
+and record at most one ready replacement. Completion never creates a vacancy.
+
+When every named issue is `Done`, `Canceled`, or `Duplicate`, reconcile all
+associated PRs and require no live leases or handoffs. Write `status: closing`,
+use Linear's supported **Start cycle today** operation on the next cycle, and
+reread both cycles. Mark the prior cohort `closed`, then form the successor
+immediately. If the operation is unavailable or readback is inconsistent, stop
+and record one blocker on the operations ledger; do not approximate rollover by
+silently refilling the old cycle.
+
 ## Ledger And Completion
 
-Record recoveries, promotions, and blocker transitions on GitHub issue #9 with
-host, run id, affected issues/PRs, evidence, result, and next owner. Collapse
-unchanged no-op summaries to at most one per day.
+Record recoveries, promotions, cycle transitions, and blocker transitions on
+the Linear operations ledger with host, run id, affected issues/PRs, evidence,
+result, and next owner. Use GitHub issue #9 only as an emergency fallback while
+Linear itself is unavailable. Collapse unchanged no-op summaries to at most one
+per day.
 
 The janitor is healthy when stale work becomes recoverable, already-merged PRs
 reach `Done`, systemic roles resume only after a proven recovery, and ready

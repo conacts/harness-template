@@ -37,7 +37,8 @@ signoff.
 
 ## Selection
 
-Select at most one issue from Linear team `HAR` in `Todo`:
+Select at most one issue from Linear team `HAR` in `Todo` that is named in the
+active cycle's `codex-cycle-cohort` marker while that marker has `status: open`:
 
 1. assigned issues, when assignment meaningfully identifies a host or owner;
 2. `Urgent` and `High` issues;
@@ -51,6 +52,8 @@ the single candidate selected by the ordering above.
 
 Skip issues that:
 
+- are not named in the active fixed cohort, or the cohort marker is missing,
+  `forming`, `closing`, or inconsistent with cycle membership;
 - have any blocker not in `Done`;
 - already have an open PR, or already have a deterministic branch without a
   current exact-head `status: adoptable` orphan-branch marker;
