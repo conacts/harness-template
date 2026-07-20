@@ -34,7 +34,7 @@
     "@repo/workflows": "workspace:*",
     "@repo/workspaces": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "workflow": "4.2.4",
+    "workflow": "4.6.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -44,13 +44,13 @@
     "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
-    "@types/node": "^25.9.0",
-    "@vercel/ncc": "^0.38.4",
-    "nitro": "3.0.1-alpha.1",
-    "rollup": "^4.60.4",
-    "tsx": "^4.22.3",
+    "@types/node": "^24.13.3",
+    "@vercel/ncc": "^0.44.1",
+    "nitro": "3.0.260610-beta",
+    "rollup": "^4.62.2",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.3",
-    "vite": "^7.3.3",
-    "vitest": "^4.1.6"
+    "vite": "^8.1.5",
+    "vitest": "^4.1.10"
   }
 }

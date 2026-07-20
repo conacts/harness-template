@@ -50,7 +50,7 @@
     }
   },
   "dependencies": {
-    "@chat-adapter/state-memory": "^4.29.0",
+    "@chat-adapter/state-memory": "^4.34.0",
     "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
@@ -58,8 +58,8 @@
     "@repo/documents": "workspace:*",
     "@repo/evidence": "workspace:*",
     "@repo/storage": "workspace:*",
-    "ai": "6.0.190",
-    "chat": "^4.29.0",
+    "ai": "7.0.31",
+    "chat": "^4.34.0",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69"
   },
@@ -68,8 +68,8 @@
     "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
-    "@types/node": "^25.9.0",
+    "@types/node": "^24.13.3",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.6"
+    "vitest": "^4.1.10"
   }
 }

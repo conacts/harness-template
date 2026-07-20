@@ -150,17 +150,11 @@ It should not own:
 The chat package is not a generic comments system. It is specifically for AI
 user chats and agent-visible transcripts.
 
-`packages/chat` is also a dependency island for Vercel Chat SDK 4.29. Keep its
-direct `ai` dependency on the AI SDK v6 version required by the Chat SDK peer
-contract. Do not import raw `ai` or `@ai-sdk/*` types into the durable ledger;
-use repo-owned JSON schemas there. Chat SDK helpers, including `chat/ai`
-conversion helpers, belong under `@repo/chat/sdk`.
-
-The version split is intentional and must remain tested. `@repo/chat` can carry
-Chat SDK 4.29 and AI SDK v6 only because `@repo/chat/sdk` is isolated from the
-durable ledger and package root. `@repo/ai`, `@repo/agents`, and `@repo/tools`
-should align on the same AI SDK v7 canary version until the Chat SDK can move
-forward without pulling that dependency into the ledger.
+`packages/chat` uses Vercel Chat SDK 4.34, whose peer contract supports AI SDK
+v7. Keep its direct `ai` dependency aligned with `@repo/ai`, `@repo/agents`,
+and `@repo/tools`. Do not import raw `ai` or `@ai-sdk/*` types into the durable
+ledger; use repo-owned JSON schemas there. Chat SDK helpers, including
+`chat/ai` conversion helpers, belong under `@repo/chat/sdk`.
 
 ## packages/agents
 

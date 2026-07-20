@@ -53,18 +53,11 @@ the package that owns the product behavior.
 
 ## SDK Version Boundaries
 
-The repository intentionally uses dependency islands while Vercel Chat SDK and
-AI SDK agents are on different major tracks:
-
-- `packages/chat` uses `chat@4.29` with `ai@6.0.190` because the published Chat
-  SDK peer dependency still targets AI SDK v6.
-- `packages/ai`, `packages/tools`, and `packages/agents` use AI SDK v7 canary
-  for model execution, tool descriptors, and `WorkflowAgent`.
-
-Do not export raw AI SDK v6 types from the chat ledger. Chat should persist
-repo-owned message part JSON and expose Chat SDK helpers only from
-`@repo/chat/sdk`. Agent runtime adapters should translate durable chat
-transcripts into AI SDK v7 model messages at the boundary.
+Vercel Chat SDK 4.34 supports AI SDK v7, so `packages/chat`, `packages/ai`,
+`packages/tools`, and `packages/agents` align on the same stable AI SDK v7
+version. Chat should still persist repo-owned message part JSON and expose Chat
+SDK helpers only from `@repo/chat/sdk`; the shared version does not erase the
+durable-ledger/runtime boundary.
 
 ## Reading Order
 
@@ -78,11 +71,11 @@ transcripts into AI SDK v7 model messages at the boundary.
 ## Source References
 
 - Vercel AI SDK v7 should be treated as the agent and model execution protocol
-  reference. The current agent runtime adapter uses the canary
+  reference. The current agent runtime adapter uses the stable
   `@ai-sdk/workflow` `WorkflowAgent` API behind
   `packages/agents/src/sdk/ai-sdk`.
-- Vercel Chat SDK 4.29 should be treated as a separate v6 peer-dependency
-  island until a Chat SDK release targets AI SDK v7.
+- Vercel Chat SDK 4.34 shares the AI SDK v7 runtime contract while remaining
+  isolated behind `@repo/chat/sdk`.
 - AI SDK `UIMessage.parts` should be treated as the durable message payload
   protocol.
 - AI Elements should be the first-choice renderer for browser UI.

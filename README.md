@@ -144,13 +144,12 @@ pnpm examples:materialize --run-id local-demo
 # Pass the emitted `.data` receipt JSON back to the cleanup command.
 pnpm examples:cleanup --receipt-json '<receipt-data-json>'
 pnpm dev
+pnpm dev:all
 pnpm dev:services
 pnpm dev:cleanup
 pnpm dev:direct
 pnpm build
 pnpm start
-pnpm d3k:errors
-pnpm d3k:logs
 pnpm db:setup
 pnpm db:generate
 pnpm db:migrate
@@ -223,32 +222,36 @@ The target local lifecycle is:
    files.
 3. `pnpm db:setup`: create the isolated local worktree database if missing and
    apply migrations.
-4. `pnpm dev`: start one d3k supervisor that launches the API, product app,
-   marketing web app, React Email preview, and Drizzle Studio behind
+4. `pnpm dev`: start one lifecycle supervisor that launches the API, product
+   app, and marketing web app behind
    harness-named portless URLs such as `https://app.<workspace>.localhost:1355`
    and `https://web.<workspace>.localhost:1355`. Package service scripts own these
    portless registrations so project-level aliases such as
    `https://harness-template-<hash>.localhost:1355` do not appear in the route list.
-   The root command execs d3k without an intermediate signal trap, so one
-   Ctrl-C reaches d3k, Turbo, and the service process group directly.
+   The supervisor isolates the service process group, forwards Ctrl-C, enforces
+   bounded memory and PostCSS worker limits, and always runs current-worktree
+   cleanup before exiting.
    Open `https://localhost:1355/` manually when you want portless' built-in picker
    for all active local apps, including apps from other running worktrees.
-5. `pnpm dev:services`: start the same portless service set without the d3k
-   wrapper when debugging the supervisor itself.
-6. `pnpm dev:cleanup`: stop current-worktree portless service processes after
+5. `pnpm dev:all`: opt into the full stack, adding React Email preview and
+   Drizzle Studio when work specifically needs those tools.
+6. `pnpm dev:services`: start the lightweight portless service set without the
+   lifecycle wrapper when debugging the supervisor itself. Use
+   `pnpm dev:services:all` for the full stack.
+7. `pnpm dev:cleanup`: stop current-worktree portless service processes after
    an interrupted dev session.
-7. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
+8. `pnpm run doctor`: emit a redacted JSON report for env, resource, Postgres,
    migration, portless, app, and browser-readiness checks.
-8. `pnpm signoff:setup --check`: verify the reviewed local-CI extension
+9. `pnpm signoff:setup --check`: verify the reviewed local-CI extension
    revision. Run `pnpm signoff:setup` once per machine when it is missing.
-9. Targeted DB or e2e checks: run package-specific `test:int`, `test:e2e`, or
+10. Targeted DB or e2e checks: run package-specific `test:int`, `test:e2e`, or
    journey checks when the change touches persistence or running API flows.
-10. Commit and push the pull-request branch, then run `pnpm signoff:ci`. It
+11. Commit and push the pull-request branch, then run `pnpm signoff:ci`. It
     executes the source-owned `pnpm ci:pr` gate and publishes `signoff/ci` for
     the exact pushed SHA.
-11. `pnpm verify`: run the heavier DB/build/typecheck handoff gate when a change
+12. `pnpm verify`: run the heavier DB/build/typecheck handoff gate when a change
     needs broad local coverage.
-12. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
+13. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
 
@@ -272,12 +275,13 @@ pnpm script headers.
 
 `pnpm start` builds the workspace, then starts only the API, product app, and
 marketing web app in a production-style local run on deterministic direct
-loopback ports. It does not start d3k, portless, React Email, or Drizzle Studio.
+loopback ports. It does not start portless, React Email, or Drizzle Studio.
 
-`pnpm dev:direct` starts the same services on deterministic direct loopback
-ports from `.harness/workspace.json`, without d3k or portless. Prefer the d3k
-and portless path for normal browser, auth, cookie, and agent workflows; use
-direct URLs only for fallback diagnostics.
+`pnpm dev:direct` starts the same lightweight services on deterministic direct
+loopback ports from `.harness/workspace.json`, without portless. Prefer the
+supervised portless path for normal browser, auth, cookie, and agent workflows;
+use direct URLs only for fallback diagnostics. Use `pnpm dev:direct:all` to
+include React Email and Drizzle Studio.
 
 Start with [AGENTS.md](AGENTS.md). For a new checkout, follow
 [docs/harness/fresh-developer-setup.md](docs/harness/fresh-developer-setup.md).

@@ -230,17 +230,16 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Use Lefthook for local git hooks. The root `pre-commit` hook formats staged
   files, runs Knip, and builds. Pull-request confidence belongs to explicit
   `pnpm signoff:ci`, not a duplicated pre-push hook.
-- Use d3k/dev3000 when debugging local app behavior that benefits from unified
-  server logs, browser console output, network events, and screenshots. Root
-  `pnpm dev` is the standard d3k entrypoint. Use `pnpm dev:services` only when
-  debugging the d3k wrapper itself, then inspect `pnpm d3k:errors` or
-  `pnpm d3k:logs` before scraping ad hoc logs. Use `pnpm logs` and
-  `pnpm logs:errors` for structured evlog events from `.evlog/logs`. Use
-  `pnpm dev:cleanup` if an interrupted dev session leaves current-worktree
-  service processes running.
+- Root `pnpm dev` is the lifecycle-supervised API, app, and web entrypoint.
+  Use `pnpm dev:all` only when React Email preview and Drizzle Studio are
+  required. Inspect `pnpm logs` and `pnpm logs:errors` for structured evlog
+  events from `.evlog/logs`, and use browser/computer control or committed
+  browser automation for browser-facing investigation. Use `pnpm dev:cleanup`
+  if an interrupted dev session leaves current-worktree service processes
+  running.
 - Use `pnpm start` for production-style local runs. It builds first, then starts
-  only the API and web app on deterministic direct ports without d3k, portless,
-  or Drizzle Studio.
+  only the API and web app on deterministic direct ports without portless or
+  Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
   `.oxlintrc.json` configuration. `pnpm lint` also runs the non-failing file
   line-count advisory for non-test files above 800 lines; use

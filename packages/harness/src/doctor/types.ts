@@ -1,6 +1,6 @@
 import { type HarnessContext } from "../context.js"
 
-export type ToolName = "d3k" | "git" | "node" | "pnpm" | "portless" | "turbo"
+export type ToolName = "git" | "node" | "pnpm" | "portless" | "turbo"
 
 export type ToolSpec = {
   args: string[]

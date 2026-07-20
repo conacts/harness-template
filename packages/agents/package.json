@@ -50,13 +50,13 @@
     }
   },
   "dependencies": {
-    "@ai-sdk/workflow": "1.0.0-canary.67",
+    "@ai-sdk/workflow": "1.0.31",
     "@repo/access": "workspace:*",
     "@repo/actions": "workspace:*",
     "@repo/audit": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/tools": "workspace:*",
-    "ai": "7.0.0-canary.150",
+    "ai": "7.0.31",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",
     "zod": "^4.4.3"
@@ -66,8 +66,8 @@
     "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
-    "@types/node": "^25.9.0",
+    "@types/node": "^24.13.3",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.6"
+    "vitest": "^4.1.10"
   }
 }

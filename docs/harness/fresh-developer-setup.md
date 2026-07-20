@@ -26,7 +26,7 @@ Install the baseline tools from
 - Skills CLI for repo-pinned agent skill restoration
 - Docker or another reachable Postgres-compatible database host
 - Vercel CLI for project linking, env inspection, and deployment checks
-- agent-browser for d3k crawl and browser verification workflows
+- agent-browser for browser verification workflows
 - a modern browser
 
 For provider-specific work, install the relevant CLIs from
@@ -216,25 +216,33 @@ Use the root dev command for normal work:
 pnpm dev
 ```
 
-`pnpm dev` starts one d3k supervisor. d3k starts `pnpm dev:services`, which
-runs the API, product app, marketing web app, React Email preview, and Drizzle
-Studio behind worktree-specific portless URLs. Studio's portless URL redirects
+`pnpm dev` starts one lifecycle supervisor, which launches the API, product app,
+and marketing web app behind worktree-specific portless URLs. This lightweight
+default avoids paying the memory and watcher cost of development tools that are
+unrelated to most application work. The package service scripts own the
+canonical Portless routes. The supervisor runs current-worktree cleanup before
+launch and again after the service process tree exits, forwards termination
+signals, and enforces bounded memory and PostCSS worker limits.
+
+Opt into React Email preview and Drizzle Studio only when needed:
+
+```bash
+pnpm dev:all
+```
+
+Studio's portless URL redirects
 to the hosted Drizzle Studio UI while the local bridge stays on an isolated
 worktree port. The package service scripts own the portless registrations, so
-the route list should contain only canonical service hosts such as
+the route list should contain canonical service hosts such as
 `app.<workspace>.localhost`, `web.<workspace>.localhost`,
-`api.<workspace>.localhost`, `email.<workspace>.localhost`, and
-`studio.<workspace>.localhost` for this repo. Open `https://localhost:1355/` manually
-when you want portless' built-in active-app picker; that picker may include apps
-from other running worktrees.
+and `api.<workspace>.localhost`. Full-stack sessions also register
+`email.<workspace>.localhost` and `studio.<workspace>.localhost`. Open
+`https://localhost:1355/` manually when you want portless' built-in active-app
+picker; that picker may include apps from other running worktrees.
 
 Useful follow-up commands:
 
 ```bash
-pnpm d3k:errors
-pnpm d3k:logs
-pnpm d3k:logs:server
-pnpm d3k:logs:browser
 pnpm logs
 pnpm logs:errors
 pnpm dev:cleanup
@@ -242,14 +250,29 @@ pnpm dev:cleanup
 
 `pnpm logs` and `pnpm logs:errors` read structured evlog events from
 `.evlog/logs`. Use them when an agent needs machine-readable request or error
-context. Use the d3k commands when you need the combined server, browser,
-network, and screenshot view.
+context. Use browser/computer control or committed browser automation for
+console, network, interaction, and screenshot evidence.
 
 Use direct mode only for fallback diagnostics:
 
 ```bash
 pnpm dev:direct
 ```
+
+Use `pnpm dev:direct:all` when direct-mode diagnostics also require React Email
+and Drizzle Studio.
+
+The Next.js app and web development scripts disable framework telemetry so an
+interrupted session does not leave detached telemetry flush processes behind.
+This does not disable the repository's product analytics or application
+observability integrations.
+
+Local Next.js development explicitly uses Turbopack. A previous short-lived
+readiness-probe interaction caused unbounded PostCSS evaluator fan-out, so
+the root lifecycle supervisor enforces an 8 GiB process-tree RSS limit and a
+32-worker PostCSS limit before terminating and cleaning up the current
+worktree. Override those limits with `HARNESS_DEV_MAX_RSS_MB` and
+`HARNESS_DEV_MAX_POSTCSS_WORKERS` only for an intentional diagnostic run.
 
 Use production-style local start only when you want built API, app, and web
 artifacts on deterministic direct ports:
@@ -258,8 +281,7 @@ artifacts on deterministic direct ports:
 pnpm start
 ```
 
-`pnpm start` does not start d3k, portless, React Email preview, or Drizzle
-Studio.
+`pnpm start` does not start portless, React Email preview, or Drizzle Studio.
 
 ## Verification
 

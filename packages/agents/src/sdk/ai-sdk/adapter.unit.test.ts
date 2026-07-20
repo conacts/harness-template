@@ -718,7 +718,7 @@ function createStepFinishEvent(
       outputTokensPerSecond: undefined,
       responseTimeMs: 0,
       stepTimeMs: 0,
-      timeToFirstOutputTokenMs: undefined,
+      timeToFirstOutputMs: undefined,
       toolExecutionMs: {},
     },
     providerMetadata: undefined,

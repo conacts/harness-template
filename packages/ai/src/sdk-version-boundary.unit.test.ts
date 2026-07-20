@@ -6,15 +6,14 @@ import { fileURLToPath } from "node:url"
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 
 describe("AI SDK version boundaries", () => {
-  it("keeps Chat SDK 4.29 and AI SDK v6 isolated to @repo/chat", () => {
+  it("keeps Chat SDK runtime dependencies isolated to @repo/chat", () => {
     const chatPackage = readWorkspacePackageJson("chat")
     const aiPackage = readWorkspacePackageJson("ai")
     const agentsPackage = readWorkspacePackageJson("agents")
     const toolsPackage = readWorkspacePackageJson("tools")
 
-    expect(getDependencyVersion(chatPackage, "chat")).toMatch(/^(\^)?4\.29\./)
-    expect(getDependencyVersion(chatPackage, "@chat-adapter/state-memory")).toMatch(/^(\^)?4\.29\./)
-    expect(getDependencyVersion(chatPackage, "ai")).toMatch(/^6\./)
+    expect(getDependencyVersion(chatPackage, "chat")).toMatch(/^(\^)?4\.34\./)
+    expect(getDependencyVersion(chatPackage, "@chat-adapter/state-memory")).toMatch(/^(\^)?4\.34\./)
 
     expect(getDependencyVersion(aiPackage, "chat")).toBeUndefined()
     expect(getDependencyVersion(agentsPackage, "chat")).toBeUndefined()
@@ -24,16 +23,18 @@ describe("AI SDK version boundaries", () => {
     expect(getDependencyVersion(toolsPackage, "@chat-adapter/state-memory")).toBeUndefined()
   })
 
-  it("keeps AI SDK v7 canary aligned across AI, agents, and tools", () => {
+  it("keeps stable AI SDK v7 aligned across AI, agents, tools, and chat", () => {
     const aiPackage = readWorkspacePackageJson("ai")
     const agentsPackage = readWorkspacePackageJson("agents")
+    const chatPackage = readWorkspacePackageJson("chat")
     const toolsPackage = readWorkspacePackageJson("tools")
     const aiSdkVersion = getRequiredDependencyVersion(aiPackage, "ai")
 
-    expect(aiSdkVersion).toMatch(/^7\.0\.0-canary\./)
+    expect(aiSdkVersion).toMatch(/^7\./)
     expect(getDependencyVersion(agentsPackage, "ai")).toBe(aiSdkVersion)
+    expect(getDependencyVersion(chatPackage, "ai")).toBe(aiSdkVersion)
     expect(getDependencyVersion(toolsPackage, "ai")).toBe(aiSdkVersion)
-    expect(getDependencyVersion(agentsPackage, "@ai-sdk/workflow")).toMatch(/^1\.0\.0-canary\./)
+    expect(getDependencyVersion(agentsPackage, "@ai-sdk/workflow")).toMatch(/^1\./)
   })
 })
 

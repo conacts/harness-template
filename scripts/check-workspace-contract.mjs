@@ -183,6 +183,24 @@ function checkWorkspacePackage(relativePackagePath) {
         `${pkg.name} (${relativeDir}) build script must start with "${expectedDependencyBuild}" before its app-local build.`
       )
     }
+
+    if (
+      ["app", "web"].includes(deployableAppName) &&
+      !scripts["dev:next"]?.includes("NEXT_TELEMETRY_DISABLED=1")
+    ) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) dev:next must disable Next.js telemetry so interrupted dev sessions cannot leave detached telemetry flush processes behind.`
+      )
+    }
+
+    if (
+      ["app", "web"].includes(deployableAppName) &&
+      !scripts["dev:next"]?.includes("next dev --turbopack")
+    ) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) dev:next must explicitly use Turbopack so local development matches the supported Next.js default.`
+      )
+    }
   }
 
   return { failures, pkg, relativeDir, scripts }
@@ -205,10 +223,21 @@ function checkTurboTasks(workspaces) {
 function checkRootDevScripts() {
   const pkg = readJson("package.json")
   const scripts = pkg.scripts ?? {}
-  const d3kScripts = ["dev", "dev:d3k:servers"]
-  const lifecycleScripts = [...d3kScripts, "dev:services"]
+  const supervisedScripts = new Map([
+    ["dev", "services"],
+    ["dev:all", "all"],
+  ])
+  const lifecycleScripts = [
+    ...supervisedScripts.keys(),
+    "dev:direct",
+    "dev:direct:all",
+    "dev:services",
+    "dev:services:all",
+  ]
+  const coreFilters = ["--filter=app", "--filter=web", "--filter=api"]
+  const optionalToolFilters = ["--filter=studio", "--filter=email"]
 
-  const failures = d3kScripts.flatMap((scriptName) => {
+  const failures = [...supervisedScripts].flatMap(([scriptName, expectedMode]) => {
     const script = scripts[scriptName]
 
     if (typeof script !== "string") {
@@ -217,19 +246,9 @@ function checkRootDevScripts() {
 
     const scriptFailures = []
 
-    if (!script.includes("d3k")) {
-      scriptFailures.push(`root package script "${scriptName}" must launch d3k.`)
-    }
-
-    if (script.includes("--portless")) {
+    if (script !== `node scripts/dev-supervisor.mjs ${expectedMode}`) {
       scriptFailures.push(
-        `root package script "${scriptName}" must not pass "--portless" to d3k; package dev:services scripts own canonical portless routes.`
-      )
-    }
-
-    if (!script.includes("sh -c 'exec d3k")) {
-      scriptFailures.push(
-        `root package script "${scriptName}" must exec d3k so Ctrl-C reaches the single dev supervisor directly.`
+        `root package script "${scriptName}" must launch the lifecycle-safe service supervisor in ${expectedMode} mode.`
       )
     }
 
@@ -247,12 +266,65 @@ function checkRootDevScripts() {
     )
   }
 
+  for (const scriptName of ["dev:services", "dev:direct"]) {
+    const script = scripts[scriptName]
+
+    if (typeof script !== "string") {
+      failures.push(`root package script "${scriptName}" is required.`)
+      continue
+    }
+
+    for (const filter of coreFilters) {
+      if (!script.includes(filter)) {
+        failures.push(`root package script "${scriptName}" must include "${filter}".`)
+      }
+    }
+
+    for (const filter of optionalToolFilters) {
+      if (script.includes(filter)) {
+        failures.push(
+          `root package script "${scriptName}" must keep optional tooling "${filter}" out of the default dev stack.`
+        )
+      }
+    }
+  }
+
+  for (const scriptName of ["dev:services:all", "dev:direct:all"]) {
+    const script = scripts[scriptName]
+
+    if (typeof script !== "string") {
+      failures.push(`root package script "${scriptName}" is required.`)
+      continue
+    }
+
+    for (const filter of [...coreFilters, ...optionalToolFilters]) {
+      if (!script.includes(filter)) {
+        failures.push(`root package script "${scriptName}" must include "${filter}".`)
+      }
+    }
+  }
+
+  const supervisor = readFileSync(path.join(root, "scripts/dev-supervisor.mjs"), "utf8")
+  for (const requiredFragment of [
+    'selectedMode === "all" ? "dev:services:all" : "dev:services"',
+    'spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript]',
+    "HARNESS_DEV_MAX_RSS_MB",
+    "HARNESS_DEV_MAX_POSTCSS_WORKERS",
+    "Dev resource peak:",
+    "const preflightCleanupExitCode = await runCleanup()",
+    'spawn("pnpm", ["harness", "cleanup-dev"]',
+  ]) {
+    if (!supervisor.includes(requiredFragment)) {
+      failures.push(`scripts/dev-supervisor.mjs must include ${JSON.stringify(requiredFragment)}.`)
+    }
+  }
+
   for (const scriptName of lifecycleScripts) {
     const script = scripts[scriptName]
 
     if (typeof script === "string" && /(^|[;&| ])trap([ ;]|$)/.test(script)) {
       failures.push(
-        `root package script "${scriptName}" must not install shell signal traps; d3k and Turbo own child shutdown.`
+        `root package script "${scriptName}" must not install shell signal traps; the lifecycle supervisor and Turbo own child shutdown.`
       )
     }
   }

@@ -21,10 +21,12 @@ worktree database on the configured local Postgres server if it is missing, and
 applies Drizzle migrations. It refuses remote Postgres hosts because worktree
 database provisioning is local-only.
 
-`pnpm dev` starts the API, product app, marketing web app, React Email preview,
-and Drizzle Studio through d3k, Turbo, and portless. `pnpm dev:services` starts
-the same services without the d3k wrapper. These commands load
-`.harness/local/resolved.env` and fail loudly when that file is missing.
+`pnpm dev` starts the API, product app, and marketing web app through the root
+lifecycle supervisor, Turbo, and portless. `pnpm dev:all` also starts React
+Email preview and Drizzle Studio. The lower-level `pnpm dev:services` and
+`pnpm dev:services:all` commands run the same service sets without the
+lifecycle wrapper. These commands load `.harness/local/resolved.env` and fail
+loudly when that file is missing.
 
 Use `pnpm run doctor` to check whether the selected Postgres server, derived
 worktree database, and Drizzle migration state are ready. The harness does not

@@ -24,7 +24,7 @@ type RequiredDocumentParseSourceSpan = {
   readonly startOffset: number | null
 }
 
-export type NormalizedCompleteParseRunChunk = {
+type NormalizedCompleteParseRunChunk = {
   readonly contentHash: string | null
   readonly contentText: string
   readonly index: number

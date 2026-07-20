@@ -134,6 +134,7 @@ function createTestRequestLogger(overrides: Partial<RequestLogger> = {}): Reques
     getContext: vi.fn<RequestLogger["getContext"]>(() => ({})),
     info: vi.fn<RequestLogger["info"]>(),
     set: vi.fn<RequestLogger["set"]>(),
+    setLevel: vi.fn<RequestLogger["setLevel"]>(),
     warn: vi.fn<RequestLogger["warn"]>(),
     ...overrides,
   }
