@@ -163,14 +163,25 @@ claim review readiness.
 
 ## Ticket Blocker Recovery
 
-The janitor owns recovery for a retained open PR after a ticket-specific human
-action, decision, credential, or dependency is resolved. Select only `Backlog`
-issues with `status:needs-human` and an open
-`<!-- codex-ticket-blocker -->` marker. An exact-head unsigned partial follows
-Published Partial Recovery instead of the signed restoration below. Do not
-infer recovery from elapsed time, a removed label, or an unstructured claim.
+The janitor owns ticket-blocker marker recovery after a ticket-specific human
+action, decision, credential, or dependency is resolved. This applies to a
+retained open PR or an exact-head branch-only published partial. Select only
+`Backlog` issues with `status:needs-human` and an open
+`<!-- codex-ticket-blocker -->` marker. Do not infer recovery from elapsed time,
+a removed label, or an unstructured claim.
 
-Restore the issue directly to `In Review` only when all of these are true:
+For an unsigned branch-only partial, append the matching `status: resolved`
+blocker marker only when later objective evidence proves the requested action
+is complete, every `blockedBy` relation is `Done`, no other blocker remains
+open, the issue and scope remain valid, the deterministic remote branch still
+equals the blocker head and `published_head_sha`, and no active lease or newer
+handoff supersedes it. Do not change Linear state or labels in this step. After
+the marker is durable, continue through Published Partial Recovery and its
+two-observation Orphan Branch Recovery path. If any fact is ambiguous, leave
+the blocker open and record the exact missing evidence.
+
+For a retained open PR without an unsigned partial, restore the issue directly
+to `In Review` only when all of these are true:
 
 - later objective evidence proves the marker's exact requested action is
   complete;
@@ -193,10 +204,10 @@ otherwise leave the response label absent and name the reviewer/merger. This
 direct restoration is state repair for retained review work, not queue
 promotion and not review authority.
 
-If any condition is ambiguous or the PR head changed, keep the issue in
-`Backlog`, preserve `status:needs-human`, and record the exact missing evidence
-or recovery action. Branch-only work without an open PR follows Orphan Branch
-Recovery rather than this path.
+If any retained-PR condition is ambiguous or the PR head changed, keep the issue
+in `Backlog`, preserve `status:needs-human`, and record the exact missing
+evidence or recovery action. Branch-only work without an exact-head partial is
+not adoptable and remains in `Backlog`.
 
 ## Circuit Breaker Recovery
 
