@@ -3,7 +3,10 @@ import { isIP } from "node:net"
 import { z } from "zod"
 
 import { env } from "../../../env"
-import type { PasswordAuthErrorCode } from "../../../lib/password-auth-errors"
+import {
+  getPasswordAuthReturnTo,
+  type PasswordAuthErrorCode,
+} from "../../../lib/password-auth-errors"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -11,12 +14,14 @@ const passwordAuthInputSchema = z.discriminatedUnion("mode", [
     email: z.email(),
     mode: z.literal("sign-in"),
     password: passwordSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
   z.object({
     email: z.email(),
     mode: z.literal("sign-up"),
     name: z.string().trim().min(1).max(128),
     password: passwordSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
 ])
 
@@ -71,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const headers = new Headers({
-    location: new URL("/", requestOrigin).toString(),
+    location: new URL(getPasswordAuthReturnTo(input.returnTo) ?? "/", requestOrigin).toString(),
   })
 
   for (const cookie of response.headers.getSetCookie()) {
@@ -120,6 +125,7 @@ async function parsePasswordAuthInput(request: Request) {
       mode,
       ...(mode === "sign-up" ? { name: String(formData.get("name") ?? "").trim() } : {}),
       password: String(formData.get("password") ?? ""),
+      returnTo: String(formData.get("returnTo") ?? "") || undefined,
     }).data
 
     return {

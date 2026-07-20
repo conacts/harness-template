@@ -27,9 +27,11 @@ const authContent = {
 export function PasswordAuthForm({
   errorMessage,
   mode,
+  returnTo,
 }: {
   readonly errorMessage?: string
   readonly mode: "sign-in" | "sign-up"
+  readonly returnTo?: string
 }): React.JSX.Element {
   const content = authContent[mode]
   const isSignUp = mode === "sign-up"
@@ -47,6 +49,7 @@ export function PasswordAuthForm({
         <CardContent>
           <form action="/auth/password" method="post" className="grid gap-4">
             <input type="hidden" name="mode" value={mode} />
+            {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
             {isSignUp ? (
               <div className="grid gap-2">
                 <Label htmlFor="name">Name</Label>

@@ -39,4 +39,14 @@ describe("password authentication form", () => {
     expect(markup).toContain("Email or password is incorrect.")
     expect(markup).toContain('role="alert"')
   })
+
+  it("preserves a validated post-authentication path without putting credentials in it", () => {
+    const markup = renderToStaticMarkup(
+      <PasswordAuthForm mode="sign-in" returnTo="/accept-invitation?id=invite_123" />
+    )
+
+    expect(markup).toContain('name="returnTo" value="/accept-invitation?id=invite_123"')
+    expect(markup).not.toContain("password=")
+    expect(markup).not.toContain("email=")
+  })
 })

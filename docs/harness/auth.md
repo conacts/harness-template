@@ -152,6 +152,17 @@ cannot mistake a failed send for successful delivery. Errors, receipts, logs,
 and audit metadata must not contain the invitation id, acceptance URL, rendered
 body, or recipient email.
 
+The product app owns `/accept-invitation` as the browser entry point. It keeps
+the invitation id in the link and a hidden form field, requires a resolved
+signed-in application session before offering acceptance, and preserves the
+same relative path through sign-in. Its same-origin POST adapter forwards only
+the browser cookie and the invitation id to Better Auth's
+`/organization/accept-invitation` endpoint, then copies back only Better Auth's
+session cookie. Better Auth remains responsible for expiration, pending status,
+recipient-email matching, membership creation, and active-organization state.
+The app renders separate invalid-link, signed-out, rejected, and unavailable
+states without exposing provider or persistence details.
+
 ## Failure Contract
 
 Session resolution fails through typed auth errors. The API boundary maps them

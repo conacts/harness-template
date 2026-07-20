@@ -145,6 +145,30 @@ describe("password authentication browser adapter", () => {
     expect(response.headers.get("location")).toBe(`${previewAlias}/`)
   })
 
+  it.each([
+    ["/accept-invitation?id=invite_123", "/accept-invitation?id=invite_123"],
+    ["https://attacker.example/steal", "/"],
+  ])("redirects a successful sign-in with returnTo %s to %s", async (returnTo, pathname) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => Response.json({ ok: true }))
+    )
+
+    const response = await POST(
+      createPasswordRequest("/auth/password", {
+        email: "member@example.test",
+        mode: "sign-in",
+        password: "correct horse battery staple",
+        returnTo,
+      })
+    )
+
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(
+      new URL(pathname, env.NEXT_PUBLIC_APP_URL).toString()
+    )
+  })
+
   it("rejects cross-origin credential submission without calling Better Auth", async () => {
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal("fetch", request)
