@@ -57,7 +57,7 @@ export function OrganizationSwitcher({
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup
           value={activeOrganization?.id ?? ""}
-          onValueChange={(organizationId) => {
+          onValueChange={(organizationId: string) => {
             if (!organizations.some((organization) => organization.id === organizationId)) {
               return
             }

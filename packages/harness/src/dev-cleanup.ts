@@ -188,7 +188,7 @@ export function findStaleProjectPortlessAliases(options: {
 
     const aliasName = stripHostnameSuffix(route.hostname, options.hostnameSuffixes)
 
-    if (aliasName && isD3kProjectAlias(aliasName, projectLabel)) {
+    if (aliasName && isLegacyProjectAlias(aliasName, projectLabel)) {
       aliases.add(aliasName)
     }
   }
@@ -368,7 +368,7 @@ function stripHostnameSuffix(hostname: string, suffixes: string[]): string | und
   return undefined
 }
 
-function isD3kProjectAlias(aliasName: string, projectLabel: string): boolean {
+function isLegacyProjectAlias(aliasName: string, projectLabel: string): boolean {
   return new RegExp(`^${escapeRegExp(projectLabel)}-[a-f0-9]{6,12}$`).test(aliasName)
 }
 

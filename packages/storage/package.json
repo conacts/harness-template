@@ -52,10 +52,10 @@
   "dependencies": {
     "@repo/db": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "@vercel/blob": "^2.4.0",
+    "@vercel/blob": "^2.6.1",
     "drizzle-orm": "^0.45.2",
     "effect": "4.0.0-beta.69",
-    "files-sdk": "^1.7.0",
+    "files-sdk": "^2.2.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -63,8 +63,8 @@
     "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
-    "@types/node": "^25.9.0",
+    "@types/node": "^24.13.3",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.6"
+    "vitest": "^4.1.10"
   }
 }

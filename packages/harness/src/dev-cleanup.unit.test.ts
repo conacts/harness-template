@@ -145,7 +145,7 @@ describe("findHarnessPortListenerProcesses", () => {
 })
 
 describe("findStaleProjectPortlessAliases", () => {
-  it("matches d3k project aliases on current worktree service ports", () => {
+  it("matches legacy project aliases on current worktree service ports", () => {
     const aliases = findStaleProjectPortlessAliases({
       hostnameSuffixes: ["localhost"],
       projectName: "harness-template",

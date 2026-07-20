@@ -45,7 +45,7 @@ The image pins Node.js 24.15.0, pnpm 10.33.4 through Corepack, Codex CLI
 0.132.0, Skills CLI 1.5.19, and Vercel CLI 54.2.0. It also includes Git, GitHub
 CLI, `psql`, and common native build tools.
 
-The image intentionally does not start Postgres, portless, d3k, browsers, or
+The image intentionally does not start Postgres, portless, browsers, or
 provider emulators. Use the normal host workflow for those:
 
 ```bash
@@ -70,7 +70,7 @@ container-compatible path.
   shell commands in the repo
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
-- agent-browser for d3k crawl and browser verification workflows. Install it
+- agent-browser for browser verification workflows. Install it
   with `npm install -g agent-browser` on Linux or with the supported package
   manager on other hosts. When Node is managed by mise, run `mise reshim` after
   a global install if the command is not immediately visible.
@@ -81,8 +81,6 @@ container-compatible path.
 
 ## Common Optional Tools
 
-- dev3000/d3k for unified local server, browser, network, and screenshot
-  telemetry
 - Vercel CLI for deployment and env inspection
 - PostHog CLI or PostHog MCP for analytics inspection, SQL queries, feature
   flags, and source-map uploads

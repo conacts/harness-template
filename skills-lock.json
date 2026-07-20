@@ -13,12 +13,6 @@
       "skillPath": "security/SKILL.md",
       "computedHash": "7a230edf3a24ce18162cb4379f59b6a19b8d24ca04db530609d0f15cede556dc"
     },
-    "d3k": {
-      "source": "vercel-labs/dev3000",
-      "sourceType": "github",
-      "skillPath": "skills/d3k/SKILL.md",
-      "computedHash": "6462ff3b28aaec3ba02f8419e4a6faace3ccb69165bf0da8f55a7da93393e2d3"
-    },
     "effect-ts": {
       "source": "Effect-TS/skills",
       "sourceType": "github",

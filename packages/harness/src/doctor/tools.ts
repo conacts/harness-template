@@ -30,12 +30,6 @@ const TOOL_SPECS: ToolSpec[] = [
     name: "turbo",
   },
   {
-    args: ["exec", "d3k", "--version"],
-    command: "pnpm",
-    displayCommand: "pnpm exec d3k --version",
-    name: "d3k",
-  },
-  {
     args: ["exec", "portless", "--version"],
     command: "pnpm",
     displayCommand: "pnpm exec portless --version",

@@ -110,9 +110,9 @@ describe("createDoctorReport", () => {
       listening: false,
       status: "closed",
     })
-    expect(report.tools.d3k).toMatchObject({
+    expect(report.tools.portless).toMatchObject({
       available: true,
-      command: "pnpm exec d3k --version",
+      command: "pnpm exec portless --version",
     })
   })
 

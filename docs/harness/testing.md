@@ -56,7 +56,7 @@ recording cookies, keys, tokens, or secrets.
 
 Desktop-level computer-use control and browser automation are separate
 capabilities. Linux agents commonly lack desktop computer-use while still
-supporting headless Chromium through `agent-browser`, d3k, Playwright, or the
+supporting headless Chromium through `agent-browser`, Playwright, or the
 repository-selected browser runner. Prefer that browser runner for DOM,
 cookie, console, network, and interaction checks. If neither desktop control
 nor browser automation is available, do not replace a required functional flow

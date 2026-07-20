@@ -80,7 +80,6 @@ Root local dev commands enable the filesystem drain by default:
 
 ```bash
 pnpm dev
-pnpm dev:d3k:servers
 pnpm dev:services
 pnpm dev:direct
 ```
@@ -105,9 +104,10 @@ pnpm logs -- --path /health
 pnpm logs -- --service api
 ```
 
-The commands print JSON containing the scanned count, filters, log directory, and
-selected events. They are intended for agents and scripts. Use `pnpm d3k:logs`
-or `pnpm d3k:errors` when you need d3k's combined server/browser/network view.
+The commands print JSON containing the scanned count, filters, log directory,
+and selected events. They are intended for agents and scripts. Use supported
+browser tooling when you also need browser console, network, interaction, or
+screenshot evidence.
 
 ## Usage
 
@@ -143,19 +143,15 @@ Do not initialize logger inside low-level domain services. Run initialization at
 framework, process, CLI, queue, workflow, or provider boundaries, then pass
 request-scoped context where useful.
 
-## Relationship To d3k
+## Relationship To Browser Debugging
 
-`d3k` captures server output, browser logs, network events, and screenshots for
-local dev sessions. It is the default way to debug `pnpm dev`.
+`packages/logger` owns structured application events. When `LOGGER_DRAIN=fs`,
+agents can inspect `.evlog/logs` directly as NDJSON. Browser tooling separately
+owns console, network, interaction, and screenshot evidence; committed browser
+automation owns repeatable functional proof.
 
-`packages/logger` improves the shape of application logs that d3k and humans
-consume. It does not replace d3k. When `LOGGER_DRAIN=fs`, agents can also inspect
-`.evlog/logs` directly for structured NDJSON events.
-
-Use both tools for different jobs:
-
-- `d3k` answers "what did the local dev session do across servers and browser?"
 - `evlog` answers "what structured request or operation event did the app emit?"
+- browser tooling answers "what happened in the rendered client?"
 - `pnpm logs:errors` is the fastest first pass for API errors and failing
   requests.
 

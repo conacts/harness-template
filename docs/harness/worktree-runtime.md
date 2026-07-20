@@ -58,7 +58,7 @@ and resource derivation continue to come from the path or explicit
   worktree, record the Git checkout duration, and print where the local result
   was stored.
 - `pnpm start`: build, then start the API, product app, and marketing web app
-  on deterministic direct ports without d3k, portless, or Studio.
+  on deterministic direct ports without portless or Studio.
 - `pnpm ci:pr`: run the fast source-owned check list while iterating.
 - `pnpm signoff:ci`: after committing and pushing a PR branch, run the
   canonical gate and publish status for the exact SHA.
@@ -151,23 +151,41 @@ When Postgres is unreachable, the doctor report includes a machine-readable
 Postgres, alternate local ports, and root `.env.local` `HARNESS_POSTGRES_URL`
 overrides.
 
-`pnpm dev` starts one d3k supervisor, and d3k starts `pnpm dev:services`.
-`pnpm dev:services` starts the API, product app, marketing web app, React Email
-preview, and Studio through portless without the d3k wrapper. The service
-scripts own all portless registrations; d3k should not run with its own
-`--portless` flag because that creates an extra project-level alias such as
-`https://harness-template-<hash>.localhost` outside the canonical service map.
+`pnpm dev` starts one root lifecycle supervisor, which launches
+`pnpm dev:services`. The lower-level service command starts the API, product
+app, and marketing web app through portless. React Email preview and Studio are
+excluded from the default because each adds a separate development process and
+watcher surface. Use `pnpm dev:all` for the supervised full stack or
+`pnpm dev:services:all` without the lifecycle wrapper. The package service
+scripts own all portless registrations. The root supervisor runs worktree
+cleanup before launch and again when the service process tree exits.
 Open `https://localhost:1355/` manually when you want portless' built-in app picker.
 The picker is global to the local portless proxy, so it can show active apps
 from sibling worktrees as well as the current one.
 Local dev commands enable the evlog filesystem drain and write structured
 events to the repository root `.evlog/logs` directory for agent analysis.
-`pnpm dev:direct` starts the same services on deterministic direct loopback
-ports for fallback diagnostics.
+`pnpm dev:direct` starts the same lightweight services on deterministic direct
+loopback ports for fallback diagnostics. `pnpm dev:direct:all` adds React Email
+and Studio.
 
-Package-level `dev` scripts are intentionally service runners, not d3k
-wrappers. The root is the only place that owns d3k so Turbo does not start
-multiple supervisors in parallel.
+Package-level `dev` scripts are intentionally service runners. The root is the
+only place that owns the lifecycle supervisor so Turbo does not start multiple
+supervisors in parallel.
+
+Next.js telemetry is disabled in the product app and marketing web development
+scripts. This avoids detached telemetry flush processes surviving an
+interrupted local session and accumulating memory across repeated restarts.
+Product analytics and application observability remain separate concerns and
+are not disabled by this local process-lifecycle setting.
+
+The local app and web development scripts explicitly use Turbopack. A previous
+short-lived readiness-probe interaction caused PostCSS evaluator child
+processes to fan out without a useful bound. The root lifecycle supervisor now
+monitors its entire descendant process tree once per second and terminates the
+worktree at 8 GiB RSS or 32 PostCSS workers before running current-worktree
+cleanup. The limits can be changed with `HARNESS_DEV_MAX_RSS_MB` and
+`HARNESS_DEV_MAX_POSTCSS_WORKERS` for intentional diagnostics; normal local
+development should retain the defaults.
 
 `pnpm start` is intentionally separate from the dev contract. It starts built
 artifacts for the API, product app, and marketing web app on direct loopback
@@ -255,16 +273,18 @@ workspace slug.
 
 ## Process Lifecycle
 
-`pnpm dev` should have a single process supervisor: d3k. Stopping d3k with
-Ctrl-C should stop its child `pnpm dev:services` command, Turbo, each package
-dev task, and the app processes those tasks started. Service scripts should use
-`exec` when they introduce a shell wrapper so termination signals have a direct
-path to the long-running process. Root dev scripts must not install shell signal
-traps around d3k or Turbo: an ignored or intercepted `SIGINT` can leave the
-supervisor waiting while descendants shut down inconsistently. The root wrapper
-loads the harness environment and immediately `exec`s d3k; `dev:services` runs
-cleanup once as startup preflight and then leaves shutdown ownership to d3k and
-Turbo.
+`pnpm dev` has one root lifecycle supervisor around the service command. It
+starts the command in an isolated process group, forwards `SIGINT`, `SIGTERM`,
+and `SIGHUP`, waits for the process tree to finish, and then runs
+`harness cleanup-dev` before it exits. This final cleanup is required for
+monorepo siblings such as API and web. A repeated signal force-kills the service
+process group, while final current-worktree cleanup still runs.
+
+Service scripts should use `exec` when they introduce a shell wrapper so
+termination signals have a direct path to the long-running process. Root dev
+scripts must not install shell signal traps around Turbo; lifecycle handling
+belongs in `scripts/dev-supervisor.mjs`. The root supervisor runs cleanup as a
+startup preflight before launching the service command.
 
 If a dev session exits poorly, verify that no repo-owned `next`, `tsx`,
 `drizzle-kit`, or `turbo dev` processes remain before starting the next session.

@@ -277,8 +277,8 @@ Expected:
 
 - `pnpm run doctor` for structured diagnostics, and
   `pnpm --silent run doctor` for raw JSON parsing;
-- d3k/dev3000 for unified app logs, browser logs, network events, and
-  screenshots;
+- structured evlog files for application events and supported browser tooling
+  for console, network, interaction, and screenshot evidence;
 - clear command failures with redacted secrets;
 - Vercel Observability as the hosted baseline.
 
@@ -376,7 +376,7 @@ These are known gaps, not accidental omissions:
 - No `justfile` or Taskfile. Root `pnpm` scripts are the command surface until
   the command menu becomes too dense.
 - No Docker Compose app runtime. Local development currently expects host
-  portless, d3k, and a reachable Postgres-compatible database.
+  portless and a reachable Postgres-compatible database.
 - No broad provider emulation layer. Add emulators only when a provider path
   owns meaningful behavior that needs local tests.
 - No hosted registry, automatic upgrade/uninstall receipts, or `@repo/*` scope

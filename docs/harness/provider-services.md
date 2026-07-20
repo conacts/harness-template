@@ -34,7 +34,7 @@ Current examples:
 - `packages/harness` owns deterministic service names, ports, canonical URLs,
   generated env, redaction, and runtime diagnostics for local processes.
 - Root `pnpm dev` owns the normal local service set. Package-level scripts
-  should not start d3k.
+  should not start another root lifecycle supervisor.
 - Use portless HTTPS for canonical service URLs. Direct loopback URLs are for
   diagnostics, provider internals, or production-style direct starts.
 

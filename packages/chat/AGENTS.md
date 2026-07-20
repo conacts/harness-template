@@ -13,9 +13,9 @@ wrapper around Vercel Chat SDK runtime behavior.
   belong in apps or `packages/api`.
 - Keep reusable test builders and factories under `src/testing/`.
 - Keep Chat SDK construction helpers under `src/sdk/`.
-- Keep the Chat SDK 4.29 / AI SDK v6 dependency island isolated here. Durable
-  ledger code should use repo-owned message schemas, not raw `ai` or
-  `@ai-sdk/*` imports.
+- Keep Chat SDK and AI SDK runtime imports isolated here even though Chat SDK
+  4.34 now shares the repository's AI SDK v7 version. Durable ledger code
+  should use repo-owned message schemas, not raw `ai` or `@ai-sdk/*` imports.
 - Keep platform adapters lazy and explicit. Do not import Slack, Teams,
   Discord, GitHub, Linear, or other platform adapter packages until this
   package or an app owns the corresponding webhook surface.
