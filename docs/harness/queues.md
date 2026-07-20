@@ -122,6 +122,14 @@ attempted, then marked `completed` or `retryable`. This is deliberately not a
 Vercel Queues event because storage cleanup can be retried directly from durable
 export/storage state without publishing a product event.
 
+Outbox rows are durable product intent, not cron jobs. Dispatchers are runtime
+adapters for that intent. A package may make an immediate post-commit dispatch
+attempt, expose a bounded operator command, run through a workflow step, or add a
+platform cron when scheduling is truly required. Do not add a cron route or
+`packages/cron` metadata for an outbox drain unless the job is intentionally
+platform-scheduled and mirrored in `apps/api/vercel.json`. The template does not
+ship dormant outbox cron jobs by default.
+
 `apps/api/src/server.ts` wires Vercel Queues only in the Vercel runtime. Normal
 `pnpm dev`, `pnpm start`, and `pnpm test:e2e` runs should not require hosted
 queue credentials or publish remote queue messages. Use package/API unit tests
@@ -133,6 +141,29 @@ emits Build Output API artifacts, so source `vercel.json` queue triggers are
 copied into generated function configs by
 `apps/api/scripts/build-vercel-queue-consumers.mjs`. Keep the trigger source in
 `apps/api/vercel.json`; do not hand-edit `.vercel/output`.
+
+## Async Side-Effect Inventory
+
+This inventory classifies the current post-commit and provider-facing paths.
+Use `outbox-backed` when a committed product transition must durably request
+downstream work. Use `recomputable/direct` when an explicit operation or durable
+runtime can safely repeat work from current product state. Use
+`best-effort/compensated` only when the authoritative owner documents the
+failure boundary and compensation. A broader cross-package enforcement matrix
+remains separate work; this table records the current owners and contracts.
+
+| Area | Authoritative owner | Side-effect path | Classification | Reason |
+| --- | --- | --- | --- | --- |
+| Workspaces | `packages/workspaces` | `workspace.created` queue fan-out after workspace/audit commit, including its immediate first dispatch attempt | `outbox-backed` | Workspace creation commits the outbox row with product and audit state. Publish failures remain retryable, and the package-owned dispatcher preserves delivered as a terminal state. |
+| Exports | `packages/exports` | Render, storage reserve/upload, and final export completion | `best-effort/compensated` | Export orchestration is explicit foreground work. When upload succeeds but completion fails, exports first persists an idempotent cleanup request, then attempts provider deletion. |
+| Exports | `packages/exports` | Dispatch of `export_storage_cleanup_request` | `outbox-backed` | The cleanup request is durable product intent; failed deletes remain retryable and can resume from export/storage state without a queue event. |
+| Documents | `packages/documents` | Storage validation/read, parser or AI execution, and parse-run completion/failure | `recomputable/direct` | External work stays outside document transactions. Durable version and parse-run state supports a new explicit parse attempt, while guarded terminal transitions prevent competing results. |
+| Connectors | `packages/connectors` | Provider health, sync, and artifact fetch workflows | `recomputable/direct` | Calls are explicit service operations with durable connection, sync-job, cursor, resource, artifact, and retry-classification state. A future async runner must wrap the existing action boundary. |
+| Connectors | `packages/connectors` | Storage upload followed by connector-backed document-version creation | `best-effort/compensated` | Materialization is explicit orchestration outside connector transactions. Document-version failure triggers foreground deletion of the uploaded storage object; no connector outbox is implied. |
+| Agents | `packages/agents` | Model loop, tool execution, and storage/provider work around durable run records | `recomputable/direct` | External work stays outside short ledger transactions. The package records run, step, tool, approval, and artifact outcomes; workflow-backed orchestration owns durable scheduling when used. |
+| Workflows | `packages/workflows` | Workflow starts and step execution | `recomputable/direct` | Vercel Workflow is the durable outer runtime and owns step retries, sleeps, and replay; package services retain domain idempotency and failure rules. |
+| Queues | `packages/queues` plus the feature handler owner | Vercel queue callback delivery to API-owned handlers | `recomputable/direct` | Vercel Queues owns callback retry. Shared helpers validate the envelope, while feature packages own idempotent product handling and access handoff. |
+| Storage | `packages/storage` | Blob upload, read, and delete calls around guarded storage metadata transitions | `best-effort/compensated` | Provider calls cannot share a Postgres transaction. Storage guards lifecycle transitions; the calling product owner must compensate or provide durable retry for cross-system divergence. |
 
 ## Consuming
 
