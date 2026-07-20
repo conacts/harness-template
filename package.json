@@ -68,6 +68,8 @@
     "registry:sync": "pnpm --dir packages/harness exec tsx ../../scripts/sync-registry-manifests.ts",
     "registry:sync:check": "pnpm --silent registry:sync -- --check",
     "registry:validate": "pnpm registry:sync:check && pnpm exec shadcn registry validate --cwd .",
+    "repo:health": "node scripts/repository-health.mjs report",
+    "repo:health:benchmark": "node scripts/repository-health.mjs benchmark",
     "skills:install": "npx --yes skills@1.5.19 experimental_install",
     "start": "pnpm build && turbo start --filter=app --filter=web --filter=api",
     "test": "turbo test --concurrency=4",

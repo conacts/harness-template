@@ -7,3 +7,9 @@ pre-commit:
       run: pnpm knip
     - name: build
       run: pnpm build
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: repository health summary
+      run: node scripts/repository-health.mjs report --context push || echo "Repository health summary unavailable (non-blocking)."
