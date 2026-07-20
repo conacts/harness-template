@@ -66,7 +66,7 @@ export function SidebarUserMenu({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/">
+          <Link href="/settings">
             <Settings aria-hidden="true" />
             <span>Settings</span>
           </Link>

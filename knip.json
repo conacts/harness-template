@@ -52,9 +52,9 @@
       "ignoreDependencies": ["@tailwindcss/postcss"]
     },
     "apps/app": {
-      "entry": ["env.ts"],
+      "entry": ["env.ts", "e2e/**/*.e2e.test.ts", "e2e/run-e2e.ts", "vitest.e2e.config.ts"],
       "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
-      "ignoreDependencies": ["@tailwindcss/postcss"]
+      "ignoreDependencies": ["@tailwindcss/postcss", "tsx"]
     },
     "packages/*": {
       "entry": ["src/**/index.ts"],

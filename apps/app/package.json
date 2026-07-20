@@ -16,6 +16,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
+    "test:e2e": "pnpm --dir ../.. harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec pnpm --filter app exec tsx e2e/run-e2e.ts'",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",
@@ -37,6 +38,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@repo/db": "workspace:*",
+    "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.0",
@@ -44,6 +47,7 @@
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3",
+    "tsx": "^4.22.3",
     "vitest": "^4.1.6"
   }
 }

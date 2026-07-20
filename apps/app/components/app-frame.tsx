@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import type { ApplicationSessionContext } from "@repo/auth"
-import { Bell, Boxes, Gauge, Sparkles } from "lucide-react"
+import { Bell, Boxes, Gauge, Settings, Sparkles } from "lucide-react"
 
 import { AppCommandMenu } from "@/components/app-command-menu"
 import { OrganizationSwitcher } from "@/components/organization-switcher"
@@ -32,19 +32,24 @@ import {
 } from "@repo/ui/components/sidebar"
 
 const navigation = [
-  { active: true, href: "/", icon: Gauge, label: "Overview" },
-  { active: false, href: "/", icon: Boxes, label: "Workspaces" },
-  { active: false, href: "/", icon: Sparkles, label: "Agents" },
+  { href: "/", icon: Gauge, id: "overview", label: "Overview" },
+  { href: "/", icon: Boxes, id: "workspaces", label: "Workspaces" },
+  { href: "/", icon: Sparkles, id: "agents", label: "Agents" },
+  { href: "/settings", icon: Settings, id: "settings", label: "Settings" },
 ] as const
 
 export function AppFrame({
+  activeNavigation = "overview",
   children,
   context,
+  pageName = "Overview",
 }: {
+  readonly activeNavigation?: (typeof navigation)[number]["id"]
   readonly children: React.ReactNode
   readonly context: ApplicationSessionContext & {
     readonly activeOrganization: NonNullable<ApplicationSessionContext["activeOrganization"]>
   }
+  readonly pageName?: string
 }): React.JSX.Element {
   return (
     <SidebarProvider>
@@ -67,11 +72,12 @@ export function AppFrame({
               <SidebarMenu className="gap-1 py-1">
                 {navigation.map((item) => {
                   const Icon = item.icon
+                  const isActive = item.id === activeNavigation
 
                   return (
-                    <SidebarMenuItem key={item.label}>
-                      <SidebarMenuButton asChild isActive={item.active}>
-                        <Link href={item.href} aria-current={item.active ? "page" : undefined}>
+                    <SidebarMenuItem key={item.id}>
+                      <SidebarMenuButton asChild isActive={isActive}>
+                        <Link href={item.href} aria-current={isActive ? "page" : undefined}>
                           <Icon aria-hidden="true" />
                           <span>{item.label}</span>
                         </Link>
@@ -101,7 +107,7 @@ export function AppFrame({
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>
-                  <BreadcrumbPage>Overview</BreadcrumbPage>
+                  <BreadcrumbPage>{pageName}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

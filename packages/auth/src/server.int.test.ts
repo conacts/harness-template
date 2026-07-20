@@ -540,6 +540,81 @@ describe("Better Auth browser session actors", () => {
   })
 })
 
+describe("Better Auth application settings", () => {
+  it("persists account and organization updates, audits organization changes, and denies members", async () => {
+    const admin = await createAdminOrganizationFixture({
+      emailPrefix: "settings-admin",
+      name: "Settings Admin",
+      slugPrefix: "settings-admin",
+    })
+    const adminHeaders = await createActiveOrganizationSession(
+      admin.testUser.id,
+      admin.testOrganization.id
+    )
+
+    const accountResponse = await requestAccountUpdate("Updated Settings Admin", adminHeaders)
+    const organizationResponse = await requestOrganizationUpdate(
+      admin.testOrganization.id,
+      "Updated Settings Organization",
+      adminHeaders
+    )
+
+    expect(accountResponse.status).toBe(200)
+    expect(organizationResponse.status).toBe(200)
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
+        admin.testUser.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Updated Settings Admin" }] })
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        admin.testOrganization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Updated Settings Organization" }] })
+    await expect(
+      dbClient.pool.query<{ action: string; actor_id: string; resource_id: string }>(
+        `select "action", "actor_id", "resource_id" from "audit_event" where "organization_id" = $1`,
+        [admin.testOrganization.id]
+      )
+    ).resolves.toMatchObject({
+      rows: [
+        {
+          action: "organization.profile.updated",
+          actor_id: admin.testUser.id,
+          resource_id: admin.testOrganization.id,
+        },
+      ],
+    })
+
+    const member = await createMemberOrganizationFixture({
+      emailPrefix: "settings-member",
+      name: "Settings Member",
+      slugPrefix: "settings-member",
+    })
+    const memberHeaders = await createActiveOrganizationSession(
+      member.testUser.id,
+      member.testOrganization.id
+    )
+    const deniedResponse = await requestOrganizationUpdate(
+      member.testOrganization.id,
+      "Denied Organization Name",
+      memberHeaders
+    )
+
+    expect(deniedResponse.status).toBe(403)
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        member.testOrganization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: member.testOrganization.name }] })
+    await expect(
+      dbClient.pool.query(`select "id" from "audit_event" where "organization_id" = $1`, [
+        member.testOrganization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [] })
+  })
+})
+
 async function createAdminOrganizationFixture(options: {
   emailPrefix: string
   name: string
@@ -673,6 +748,34 @@ function requestOrganizationSwitch(options: {
   return authServer.auth.handler(
     new Request(new URL("/api/auth/organization/set-active", process.env.BETTER_AUTH_URL!), {
       body: JSON.stringify({ organizationId: options.organizationId }),
+      headers,
+      method: "POST",
+    })
+  )
+}
+
+function requestAccountUpdate(name: string, sessionHeaders: Headers) {
+  const headers = new Headers(sessionHeaders)
+  headers.set("content-type", "application/json")
+  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+
+  return authServer.auth.handler(
+    new Request(new URL("/api/auth/update-user", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({ name }),
+      headers,
+      method: "POST",
+    })
+  )
+}
+
+function requestOrganizationUpdate(organizationId: string, name: string, sessionHeaders: Headers) {
+  const headers = new Headers(sessionHeaders)
+  headers.set("content-type", "application/json")
+  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+
+  return authServer.auth.handler(
+    new Request(new URL("/api/auth/organization/update", process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify({ data: { name }, organizationId }),
       headers,
       method: "POST",
     })
