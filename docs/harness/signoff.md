@@ -181,6 +181,11 @@ The manual cloud parity workflow runs the same `pnpm ci:pr` command. It is a
 diagnostic for another operating system or machine, not a second policy source
 and not the normal pull-request gate.
 
+The Lefthook pre-push hook prints the latest local `pnpm repo:health` summary.
+That summary is advisory and reads gitignored timing logs; it does not run
+checks, benchmark the repository, publish evidence, or replace the explicit
+`pnpm signoff:ci` handoff after a push.
+
 ## Failure Handoff
 
 All harness signoff commands finish with a secret-free JSON report. Expected

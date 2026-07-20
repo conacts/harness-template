@@ -171,6 +171,8 @@ pnpm invariants:check:strict
 pnpm registry:sync
 pnpm registry:validate
 pnpm registry:check
+pnpm repo:health
+pnpm repo:health:benchmark
 pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check
 pnpm verify

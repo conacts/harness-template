@@ -56,13 +56,81 @@ if ! pnpm_matches_required_version "$pnpm_executable"; then
   exit 1
 fi
 
-"$pnpm_executable" install --frozen-lockfile
-"$pnpm_executable" skills:install
-"$pnpm_executable" codex:setup
+now_ms() {
+  now_seconds="$(date +%s)"
+  printf '%s' "$((now_seconds * 1000))"
+}
 
-if [ ! -f .env.local ] && [ -f .env.example ]; then
-  cp .env.example .env.local
-fi
+run_timed_step() {
+  current_step="$1"
+  shift
+  current_step_started_ms="$(now_ms)"
+  "$@"
+  step_finished_ms="$(now_ms)"
+  step_duration_ms="$((step_finished_ms - current_step_started_ms))"
+  current_step=""
+  current_step_started_ms=""
+}
 
-"$pnpm_executable" runtime:setup
-"$pnpm_executable" build
+bootstrap_local_env() {
+  if [ ! -f .env.local ] && [ -f .env.example ]; then
+    cp .env.example .env.local
+  fi
+}
+
+record_setup_health() {
+  setup_exit_code="$?"
+  trap - 0
+  setup_finished_ms="$(now_ms)"
+  setup_total_ms="$((setup_finished_ms - setup_started_ms))"
+
+  if [ "$setup_exit_code" -eq 0 ]; then
+    setup_status="success"
+    failed_phase=""
+  else
+    setup_status="failure"
+    failed_phase="$current_step"
+  fi
+
+  node "$repository_root/scripts/repository-health.mjs" record-setup \
+    --status "$setup_status" \
+    --failed-phase "$failed_phase" \
+    --total-ms "$setup_total_ms" \
+    --install-ms "$install_ms" \
+    --skills-install-ms "$skills_install_ms" \
+    --codex-setup-ms "$codex_setup_ms" \
+    --env-bootstrap-ms "$env_bootstrap_ms" \
+    --runtime-setup-ms "$runtime_setup_ms" \
+    --build-ms "$build_ms" || true
+
+  exit "$setup_exit_code"
+}
+
+setup_started_ms="$(now_ms)"
+current_step=""
+current_step_started_ms=""
+install_ms=""
+skills_install_ms=""
+codex_setup_ms=""
+env_bootstrap_ms=""
+runtime_setup_ms=""
+build_ms=""
+trap record_setup_health 0
+
+run_timed_step install "$pnpm_executable" install --frozen-lockfile
+install_ms="$step_duration_ms"
+
+run_timed_step skills-install "$pnpm_executable" skills:install
+skills_install_ms="$step_duration_ms"
+
+run_timed_step codex-setup "$pnpm_executable" codex:setup
+codex_setup_ms="$step_duration_ms"
+
+run_timed_step env-bootstrap bootstrap_local_env
+env_bootstrap_ms="$step_duration_ms"
+
+run_timed_step runtime-setup "$pnpm_executable" runtime:setup
+runtime_setup_ms="$step_duration_ms"
+
+run_timed_step build "$pnpm_executable" build
+build_ms="$step_duration_ms"
