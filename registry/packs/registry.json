@@ -11,8 +11,14 @@
         "conacts/harness-template/capability-actions",
         "conacts/harness-template/provider-vercel-queues"
       ],
-      "files": [],
-      "docs": "This pack composes atomic source items and owns no hidden business logic. Installed source is consumer-owned. Upgrade receipts and uninstall automation are intentionally deferred."
+      "files": [
+        {
+          "path": "source-provenance.json",
+          "type": "registry:file",
+          "target": "~/.harness/registry/pack-runtime-foundation.source.json"
+        }
+      ],
+      "docs": "This pack composes atomic source items and owns no hidden business logic. Consumers control the installed MIT-licensed copy. Source provenance is installed; automatic upgrades and uninstall remain deferred."
     }
   ]
 }

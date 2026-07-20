@@ -42,6 +42,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     adding package, product-domain, scenario, example, tool, or workflow rails.
     Read `docs/harness/registry.md` before publishing or changing source
     registry items, packs, manifests, or installation fixtures.
+    Read `docs/harness/distribution-governance.md` before changing repository
+    visibility, licensing, catalog versions, releases, provenance, support,
+    deprecation, rollback, or security-reporting policy.
     Read `docs/harness/repository-invariants.md` before changing workspace
     classification, distribution roles, registry eligibility, or invariant
     report behavior.
