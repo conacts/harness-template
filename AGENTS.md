@@ -174,6 +174,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   needs that coverage.
   Run `pnpm runtime:setup` directly because `pnpm setup` is pnpm's own setup
   command.
+- Never open a draft pull request. Push the exact intended head, open the pull
+  request ready for review, run `pnpm signoff:ci`, and require the successful
+  `signoff/ci` status on that exact head before handoff or merge. Draft pull
+  requests do not retain the canonical signoff evidence used by this
+  repository.
 - Keep `.codex/config.toml` tracked, secret-free, and disabled by default for
   optional provider MCP servers. Keep `.codex/.env.local` ignored. Run
   `pnpm codex:setup` in each worktree that needs repo-scoped MCP environment
