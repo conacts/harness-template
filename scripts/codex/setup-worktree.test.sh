@@ -16,11 +16,25 @@ cat >"$fixture_dir/bin/node" <<'EOF'
 if [ "${AMBIENT_NODE_MODE:-available}" = "unavailable" ]; then
   exit 127
 fi
+case "${1:-}" in
+  */scripts/repository-health.mjs)
+    shift
+    printf '%s\n' "$*" >>"$HEALTH_RECORD_LOG"
+    exit 0
+    ;;
+esac
 printf '%s\n' "${AMBIENT_NODE_MAJOR:-26}"
 EOF
 
 cat >"$fixture_dir/node-24/bin/node" <<'EOF'
 #!/bin/sh
+case "${1:-}" in
+  */scripts/repository-health.mjs)
+    shift
+    printf '%s\n' "$*" >>"$HEALTH_RECORD_LOG"
+    exit 0
+    ;;
+esac
 printf '24\n'
 EOF
 
@@ -89,6 +103,7 @@ run_setup_case() {
   expected_nvm_source="$5"
   case_worktree="$fixture_dir/worktree-$case_name"
   case_log="$fixture_dir/pnpm-$case_name.log"
+  health_record_log="$fixture_dir/health-$case_name.log"
   nvm_source_log="$fixture_dir/nvm-$case_name.log"
   mkdir -p "$case_worktree"
 
@@ -98,6 +113,7 @@ run_setup_case() {
       AMBIENT_NODE_MAJOR="$ambient_node_major" \
       AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
       HOME="$fixture_dir/home" \
+      HEALTH_RECORD_LOG="$health_record_log" \
       NVM_DIR="$fixture_dir/home/.nvm" \
       NVM_PNPM_MODE="$nvm_pnpm_mode" \
       NVM_SOURCE_LOG="$nvm_source_log" \
@@ -116,6 +132,11 @@ run_setup_case() {
   actual_nvm_source="$(test -f "$nvm_source_log" && cat "$nvm_source_log" || true)"
   if [ "$actual_nvm_source" != "$expected_nvm_source" ]; then
     printf 'Unexpected NVM source state for %s: %s\n' "$case_name" "$actual_nvm_source" >&2
+    exit 1
+  fi
+
+  if ! grep -q '^record-setup --status success ' "$health_record_log"; then
+    printf 'Expected a successful setup health record for %s\n' "$case_name" >&2
     exit 1
   fi
 }

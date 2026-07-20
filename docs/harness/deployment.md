@@ -155,6 +155,7 @@ Provider values:
 
 ```txt
 BLOB_READ_WRITE_TOKEN
+EMAIL_DELIVERY_MODE
 VERCEL_REGION
 RESEND_API_KEY
 RESEND_FROM
@@ -233,6 +234,9 @@ Production  -> contact@example.com
 ```
 
 Replace `example.com` with the product's verified Resend sending domain.
+Set `EMAIL_DELIVERY_MODE=resend` in Preview and Production when invitations
+should leave the process. Local development and tests default to deterministic
+capture; Production without an explicit mode fails at the send boundary.
 
 ## apps/app Env
 

@@ -3,6 +3,7 @@
 The builder turns one unblocked Linear `Todo` issue into one signed,
 ready-for-review pull request. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`durable-handoffs.md`](./durable-handoffs.md),
 [`../harness/linear.md`](../harness/linear.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
@@ -29,6 +30,11 @@ If a matching systemic blocker is open, make no work-state changes and stop.
 If preflight discovers a new systemic failure, open or update the deduplicated
 blocker before stopping. Do not claim an issue first.
 
+This is a pre-work no-op. If a blocker appears only after a coherent focused fix
+exists, follow `durable-handoffs.md`: commit and push the fix to the owned branch,
+record `pushed_blocked`, and stop without advancing the issue or claiming
+signoff.
+
 ## Selection
 
 Select at most one issue from Linear team `HAR` in `Todo`:
@@ -37,6 +43,11 @@ Select at most one issue from Linear team `HAR` in `Todo`:
 2. `Urgent` and `High` issues;
 3. older `Medium` issues; and
 4. `Low` cleanup when no higher-risk ready work exists.
+
+Use one state-filtered candidate query with `limit <= 25`. If it returns no
+issues, record the bounded no-work result and stop without querying Backlog,
+statuses, comments, or individual issues. Read relations and comments only for
+the single candidate selected by the ordering above.
 
 Skip issues that:
 
@@ -55,6 +66,19 @@ exclude `apps/app` and do not require a magic automation-ready phrase.
 If a non-ready issue is accidentally in `Todo`, explain the missing readiness
 fact, move it to `Backlog`, and record the correction. Do not silently skip it
 forever.
+
+Before creating a branch, publish one question audit on the selected issue:
+
+- list material decisions found while reading the issue, current source, and
+  relevant contracts;
+- record each answer that can be inferred, with its source;
+- batch every unanswered material question; and
+- explicitly state `material_questions: none` when the issue is safe to claim.
+
+Do not claim an issue with an unanswered material question. Move it to
+`Has Questions` with a `<!-- codex-has-questions -->` marker instead. Do not ask
+about reversible implementation details already bounded by the issue and
+repository contracts.
 
 ## Lock And Claim
 
@@ -113,9 +137,20 @@ active; do not leave a stale claim merely because the task is large.
 - Create linked Linear follow-ups for unrelated findings.
 - Use normal commits and never force-push by default.
 
-If a ticket-specific blocker appears, follow the shared blocker protocol: add
-the real relation when one exists, move the issue to `Backlog`, record the
-exact requested action with `@Connor Sheehan`, update the ledger, and stop.
+Continue until the signed PR handoff succeeds or a real interruption is
+proven. Do not stop merely because the run is long; extend the lease and leave
+durable commits and a precise handoff. If new material questions appear, batch
+all known questions in one comment and continue any independent safe work
+before stopping. Move to `Has Questions` only when the missing answers prevent
+further safe progress.
+
+If hands-on intervention is required, follow the shared blocker protocol: add
+the real relation when one exists, move the issue to `Needs Human Assistance`,
+record the exact requested action with `@Connor Sheehan`, update the ledger,
+and stop. Questions and hands-on assistance are different states; do not use
+one as a generic substitute for the other.
+When a focused fix was already pushed, record both its
+`codex-published-partial` and the branch-capable `codex-ticket-blocker` marker.
 Recoverable run failures preserve the stage and leave a useful handoff.
 
 ## Verification And Signoff
@@ -126,8 +161,8 @@ gate.
 
 The handoff sequence is mandatory:
 
-1. commit the intended change;
-2. push the branch;
+1. after focused checks pass, commit the intended change;
+2. push the branch immediately and verify the remote head;
 3. run `pnpm signoff:ci`;
 4. read back `signoff/ci` success for the exact pushed head;
 5. open a ready PR against `main`; and

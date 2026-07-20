@@ -15,11 +15,12 @@ tools automatically.
 - Skills CLI (`skills`) for restoring repo-pinned agent skills
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
-- Portless can be installed from this repo's dev dependency, but `pnpm dev`
-  expects its HTTPS proxy on port `443`. First-time setup may require local
-  administrator approval for the trust store or privileged port binding.
-  Run `pnpm portless:proxy:start` from an interactive terminal if a headless
-  agent shell cannot answer the sudo prompt.
+- Portless is installed from this repo's dev dependency. `pnpm dev` expects its
+  local HTTPS proxy on unprivileged port `1355`, so proxy startup must not use
+  `sudo`. First-time certificate trust may still require local administrator
+  approval; run `pnpm portless:proxy:start` from an interactive terminal when
+  that approval is needed. Do not run `sudo portless`, grant the Node binary
+  broad bind capabilities, or add passwordless sudo.
 
 ## Machine Baseline Image
 
@@ -59,7 +60,7 @@ pnpm dev
 If you run repository commands from inside the container, point
 `HARNESS_POSTGRES_URL` at a reachable local Postgres server. On Docker Desktop
 that is usually `host.docker.internal`; on Linux it depends on the host network
-configuration. Browser, certificate-trust, and portless port `443` workflows
+configuration. Browser, certificate-trust, and portless port `1355` workflows
 are still expected to run on the host unless a specific task documents a
 container-compatible path.
 
@@ -69,8 +70,10 @@ container-compatible path.
   shell commands in the repo
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
-- agent-browser (`brew install agent-browser`) for d3k crawl and browser
-  verification workflows
+- agent-browser for d3k crawl and browser verification workflows. Install it
+  with `npm install -g agent-browser` on Linux or with the supported package
+  manager on other hosts. When Node is managed by mise, run `mise reshim` after
+  a global install if the command is not immediately visible.
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
 - Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed

@@ -31,7 +31,7 @@ describe("writeHarnessRuntimeFiles", () => {
       assert.isTrue(fs.existsSync(result.paths.browserProfile))
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "BETTER_AUTH_URL=https://api.agent-one.localhost"
+        "BETTER_AUTH_URL=https://api.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -43,31 +43,35 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_APP_URL=https://app.agent-one.localhost"
+        "HARNESS_APP_URL=https://app.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost"
+        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost"
+        "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost"
+        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_WEB_URL=https://web.agent-one.localhost"
+        "HARNESS_WEB_URL=https://web.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_EMAIL_URL=https://email.agent-one.localhost"
+        "HARNESS_EMAIL_URL=https://email.agent-one.localhost:1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_STUDIO_URL=https://studio.agent-one.localhost"
+        "HARNESS_STUDIO_URL=https://studio.agent-one.localhost:1355"
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        "HARNESS_PORTLESS_PROXY_PORT=1355"
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -127,8 +131,8 @@ describe("writeHarnessRuntimeFiles", () => {
         resolvedEnv,
         "DATABASE_URL=postgres://postgres:postgres@localhost:5433/example_agent_one"
       )
-      assert.include(resolvedEnv, "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost")
-      assert.include(resolvedEnv, "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost")
+      assert.include(resolvedEnv, "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355")
+      assert.include(resolvedEnv, "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355")
       assert.notInclude(resolvedEnv, "RESEND_API_KEY")
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"ignoredLocalKeys": [')
     })

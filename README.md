@@ -64,7 +64,8 @@ work.
 - `packages/deployment`: Vercel/local URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
-- `packages/email`: React Email templates and Resend client helpers.
+- `packages/email`: React Email templates plus typed local-capture and opt-in
+  Resend delivery services.
 - `packages/evidence`: durable claim, citation, support-status, and source
   bundle records for evidence-backed outputs.
 - `packages/exports`: export artifact lifecycle records for stored,
@@ -98,6 +99,9 @@ work.
 - `skills-lock.json`: repository-pinned agent skill manifest. Restore installed
   skill files with `pnpm skills:install`; `.agents/skills/` is generated local
   state.
+- `.codex/automations`: private Git submodule containing the deployable Codex
+  automation prompts, host overlays, timers, and guarded deployment scripts.
+  It is the source of truth for the active `cs-box` automation installation.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions. Start with `docs/harness/harness-quality.md` when evaluating
   whether the template is agent-ready.
@@ -110,6 +114,7 @@ work.
 ## Commands
 
 ```bash
+git submodule update --init .codex/automations
 pnpm install
 pnpm skills:install
 cp .env.example .env.local
@@ -170,6 +175,8 @@ pnpm invariants:check:strict
 pnpm registry:sync
 pnpm registry:validate
 pnpm registry:check
+pnpm repo:health
+pnpm repo:health:benchmark
 pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check
 pnpm verify
@@ -186,6 +193,10 @@ pnpm vercel:env:pull:app
 pnpm vercel:env:pull:api
 pnpm vercel:env:pull:web
 ```
+
+After changing automation contracts, validate the linked control plane with
+`.codex/automations/scripts/check`. Deploy only from that repository's guarded
+host workflow; never edit installed files under `~/.codex/automations`.
 
 Vitest is the standard test runner for TypeScript and React code in this repo.
 T3 Env is the standard for typed environment variable contracts.
@@ -205,13 +216,13 @@ The target local lifecycle is:
    apply migrations.
 4. `pnpm dev`: start one d3k supervisor that launches the API, product app,
    marketing web app, React Email preview, and Drizzle Studio behind
-   harness-named portless URLs such as `https://app.<workspace>.localhost` and
-   `https://web.<workspace>.localhost`. Package service scripts own these
+   harness-named portless URLs such as `https://app.<workspace>.localhost:1355`
+   and `https://web.<workspace>.localhost:1355`. Package service scripts own these
    portless registrations so project-level aliases such as
-   `https://harness-template-<hash>.localhost` do not appear in the route list.
+   `https://harness-template-<hash>.localhost:1355` do not appear in the route list.
    The root command execs d3k without an intermediate signal trap, so one
    Ctrl-C reaches d3k, Turbo, and the service process group directly.
-   Open `https://localhost/` manually when you want portless' built-in picker
+   Open `https://localhost:1355/` manually when you want portless' built-in picker
    for all active local apps, including apps from other running worktrees.
 5. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.

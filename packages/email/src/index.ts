@@ -3,7 +3,25 @@ import { Resend } from "resend"
 import { env } from "./env.js"
 
 export { env as emailEnv } from "./env.js"
-export { WelcomeEmail } from "./templates/index.js"
+export {
+  EmailConfigurationError,
+  EmailInputError,
+  EmailProviderError,
+  EmailTemplateRenderError,
+} from "./errors.js"
+export type { EmailDeliveryError } from "./errors.js"
+export { sendOrganizationInvitationEmail } from "./default-service.js"
+export { createResendEmailTransport } from "./providers/resend.js"
+export type { ResendEmailClient } from "./providers/resend.js"
+export type { EmailDeliveryReceipt, EmailTransport } from "./providers/types.js"
+export {
+  EmailService,
+  createEmailService,
+  createEmailServiceLayer,
+  sendOrganizationInvitationEmailEffect,
+} from "./service.js"
+export type { EmailServiceShape, OrganizationInvitationEmailInput } from "./service.js"
+export { OrganizationInvitationEmail, WelcomeEmail } from "./templates/index.js"
 
 let resendClient: Resend | undefined
 

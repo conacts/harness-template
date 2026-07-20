@@ -7,12 +7,22 @@ Maintenance Review Ledger (GitHub issue 9) records automation runs. Local
 automation memory may suppress duplicate
 messages, but it is never authoritative work state.
 
+Implementation roles must also follow
+[`durable-handoffs.md`](./durable-handoffs.md). It defines the distinction
+between a preflight no-op and publishing an already-complete fix before a late
+blocker stops the run.
+
 The loop is intentionally a small pipeline of independent roles:
+
+The schedules and portfolio controls around that pipeline are defined in
+[`factory-cadence.md`](./factory-cadence.md).
 
 ```text
 Backlog --promoter--> Todo --builder--> In Progress --builder--> In Review
 In Review --reviewer/merger--> Done
 In Review --reviewer--> needs response --responder--> In Review
+Todo/In Progress/In Review --material question--> Has Questions --janitor--> recorded state
+In Progress/In Review --ticket blocker--> Needs Human Assistance --janitor--> prior state
 ```
 
 ## Linear State Machine
@@ -23,6 +33,8 @@ In Review --reviewer--> needs response --responder--> In Review
 | `Todo` | Ready for autonomous implementation. | Builder. | A deterministic remote branch lock exists and the builder lease is recorded. |
 | `In Progress` | One builder owns an active branch. | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
 | `In Review` | GitHub owns the handoff. The PR may be under review or response. | Reviewer/merger. | The reviewed PR is squash-merged and completion evidence is recorded. |
+| `Has Questions` | One or more material answers are needed; no hands-on external action is required. | Janitor after attributable answers. | Every batched question is answered and the recorded recovery state remains safe. |
+| `Needs Human Assistance` | Automation is waiting for one named human decision, credential, approval, or external action. | Janitor after objective recovery evidence. | The marker's requested action is proven complete and every blocker is Done. |
 | `Done` | The accepted implementation is merged. | Terminal. | None. |
 | `Canceled` / `Duplicate` | Work is intentionally closed elsewhere or no longer valid. | Human or bounded triage agent. | None. |
 
@@ -33,7 +45,16 @@ sub-states:
 - no response label: waiting for independent review;
 - `status:needs-review-response`: the responder owns one or more actionable
   findings;
-- `status:needs-human`: a ticket decision or external action is required.
+- `status:needs-human`: hands-on intervention or an external action is
+  required.
+
+`status:needs-human` mirrors the Linear `Needs Human Assistance` state when an
+open PR exists; it is not a substitute for the Linear state or blocker
+relations.
+
+`Has Questions` does not use `status:needs-human`. A parseable Linear question
+marker is the source of truth so an answer queue cannot be mistaken for a
+credential or external-action request.
 
 Only the listed transition owner may advance an issue. The janitor may repair a
 state after an externally completed event, such as moving an issue to `Done`
@@ -48,7 +69,7 @@ merge itself.
 | Builder | One unblocked `Todo` issue. | Yes, on the deterministic issue branch. | `Todo -> In Progress -> In Review`. |
 | Reviewer/merger | One open Codex PR linked to an `In Review` issue. | No. | Requests response, records a blocker, or merges and moves `In Review -> Done`. |
 | Responder | One PR with an actionable review or check signal. | Yes, on the existing PR branch. | Keeps the issue `In Review`; returns the new exact head to reviewer ownership. |
-| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked PRs to `In Review`, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
+| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked work to its valid prior state, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
 
 Roles define outcomes and forbidden actions, not implementation recipes. A
 builder or responder may choose the smallest sound design and verification set
@@ -106,10 +127,13 @@ Before selecting work, every role must:
 1. read the root and role-specific repository contracts;
 2. confirm the repository resolves to `conacts/harness-template`;
 3. confirm the active Node major satisfies the repository engine;
-4. confirm required GitHub and Linear reads work;
-5. inspect open systemic circuit breakers that match the role or `all`; and
-6. stop without work-state mutation when a matching breaker is open, except
+4. inspect GitHub issue #9 for open systemic circuit breakers that match the
+   role or `all`, before making any provider call named by a breaker;
+5. stop without work-state mutation when a matching breaker is open, except
    for the janitor's bounded recovery probe below.
+6. confirm required GitHub and Linear reads work only when no matching breaker
+   is open; and
+7. stop when any required preflight fails.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the
@@ -117,36 +141,107 @@ breaker only to run the marker's named safe recovery test and record whether
 the breaker remains open or is resolved. While that breaker is open, it must
 not perform unrelated lease recovery, PR reconciliation, or queue promotion.
 
+### Linear request budget
+
+All automations share the authenticated Linear user's request budget. Treat it
+as a constrained control-plane resource rather than a polling surface:
+
+- keep Linear requests serial, with at most one in flight per run;
+- use one state-filtered candidate query with `limit <= 25`, and stop cheaply
+  when it is empty;
+- hydrate relations and comments only for the one selected issue or the small
+  reconciliation record being acted on;
+- reuse fields already returned by a query instead of re-reading the same
+  team, status, issue, or comments in one run;
+- never use `limit: 250` for preflight, breaker discovery, queue selection, or
+  routine reconciliation; and
+- do not retry a rate-limited request in the same run.
+
+On a Linear rate-limit response, record the server-provided request limit,
+remaining count, and reset time when available. Open or refresh the shared
+`linear-rate-limit` breaker on GitHub issue #9 with
+`retry_not_before: <requestsResetAt>`, then stop. Other roles must read that
+GitHub marker and exit without calling Linear while it remains open.
+
 The builder, reviewer, and responder must also confirm GitHub write access. The
 reviewer must confirm merge access. A missing optional provider, preview
 deployment, or manual cloud-parity run is not systemic unless the selected
 issue explicitly requires it.
 
-## Blocker Model
+A blocker observed during this preflight is a strict no-op except for the
+janitor recovery path: do not lease, edit, commit, push, label, or change Linear
+state. Use the deduplicated ledger comment contract. If a blocker is discovered
+only after an implementation role has completed a focused, validated fix,
+follow the publish-then-stop exception in `durable-handoffs.md`.
 
-Use three blocker classes.
+## Interruption Model
+
+Use four interruption classes.
+
+### Material question
+
+A product or implementation answer would materially change the safe outcome,
+but no credential, permission, or external action is required. First infer
+reversible details from the issue, repository contracts, and current source.
+Then batch every remaining material question in one comment and move the issue
+to `Has Questions`.
+
+```md
+<!-- codex-has-questions
+linear_issue: HAR-N
+prior_state: Todo
+recovery_state: Backlog
+branch: none
+head_sha: none
+status: open
+recorded_at: <timestamp>
+-->
+
+## Inferred answers
+
+- <answer and source>
+
+## Material questions
+
+1. <one decision-ready question>
+
+## Recovery test
+
+Every numbered question has an attributable answer.
+```
+
+When work already exists, record the exact branch/head and the safe recovery
+state. Continue independent work before stopping, but do not make a choice that
+could invalidate the requested answer. `Has Questions` never receives
+`status:needs-human` merely because a reply is needed.
 
 ### Ticket blocker
 
-A product decision, credential, dependency, or external action prevents one
-issue from completing safely.
+A credential, permission, dependency, legal approval, external-system change,
+or other hands-on action prevents one issue from completing safely.
 
 - add or preserve the real Linear `blockedBy` relation when an issue owns the
   dependency;
-- move the blocked issue to `Backlog`;
+- move the blocked issue to `Needs Human Assistance`;
 - add `status:needs-human` to an open PR when human action is required;
 - comment with evidence, links, and the exact requested action;
 - mention `@Connor Sheehan`; and
 - stop the current run without pausing unrelated roles.
 
-When an open PR is involved, make the blocker append-only and parseable:
+When no PR exists, the blocker comment must still name the prior state, exact
+requested action, and objective recovery test. After recovery, the janitor may
+complete a decision-only issue or return an implementation issue to `Backlog`
+for Ready Contract revalidation and normal promotion.
+
+When a pushed deterministic branch or open PR is involved, make the blocker
+append-only and parseable:
 
 ```md
 <!-- codex-ticket-blocker
 blocker_key: HAR-N:<stable-short-key>
 linear_issue: HAR-N
-prior_state: In Review
-pr: <number>
+prior_state: In Progress|In Review
+pr: <number-or-none>
 branch: codex/har-N-short-slug
 head_sha: <sha>
 status: open
@@ -154,28 +249,66 @@ recorded_at: <timestamp>
 -->
 ```
 
-The prose next to the marker names the evidence and exact external action. The
+Use `pr: none` for branch-only pushed work so blocker recovery can still append
+the matching resolved marker before orphan adoption. The prose next to the
+marker names the evidence and exact external action. The
 janitor owns recovery after that action is independently observable. It may
 append a matching `status: resolved` marker and restore the issue directly from
-`Backlog` to `In Review` only when every Linear blocker is `Done`, no other
-ticket blocker remains open, the issue and acceptance criteria are still
-valid, the PR is open on the recorded branch, and `signoff/ci` succeeds on its
-unchanged exact head. This is drift restoration for retained review work, not a
-new forward-transition owner. The janitor removes `status:needs-human`, restores
-`status:needs-review-response` only when an actionable code signal remains, and
-otherwise returns ownership to the reviewer. Ambiguous evidence, a changed
-head, or work that now requires implementation leaves the issue in `Backlog`
-with the exact next action recorded.
+`Needs Human Assistance` to `In Review` only when every Linear blocker is
+`Done`, no other ticket blocker remains open, the issue and acceptance criteria
+are still valid, the PR is open on the recorded branch, and `signoff/ci`
+succeeds on its unchanged exact head. This is drift restoration for retained
+review work, not a new forward-transition owner. The janitor removes
+`status:needs-human`, restores `status:needs-review-response` only when an
+actionable code signal remains, and otherwise returns ownership to the
+reviewer. Ambiguous evidence, a changed head, or work that now requires
+implementation leaves the issue in `Needs Human Assistance` with the exact
+next action recorded.
+
+When the unchanged head instead has an unsigned `codex-published-partial`, the
+janitor follows Published Partial Recovery in `janitor-automation.md`. It makes
+an open PR claimable by the responder, or routes a branch-only partial through
+the two-observation orphan path, without signing or claiming readiness itself.
 
 ### Recoverable run failure
 
 A transient timeout, interrupted process, isolated test flake, or expired lease
 can be retried without a new decision.
 
-- preserve the current stage when the lease still supports continuation;
-- record enough evidence for the next role or janitor;
-- do not create a systemic breaker; and
-- stop the current run.
+After a claim, immediately add a parseable `<!-- codex-run-degraded -->`
+comment to the Linear issue when a required implementation or verification
+dependency becomes unavailable. Include the failing command, redacted
+evidence, the one documented recovery action being attempted, and a recovery
+deadline no more than ten minutes in the future. Make at most one bounded
+recovery attempt unless new evidence materially changes the diagnosis.
+
+When recovery succeeds before the deadline, append a matching resolved marker
+and continue only while the existing lease remains valid. When recovery fails
+or the deadline expires, preserve the current stage when the lease still
+supports continuation, record enough evidence for the next role or janitor,
+and stop the current run. Do not create a systemic breaker for an isolated
+recoverable failure.
+
+The recoverable classification is temporary, not a way to hide environment
+failures inside a long-running agent session. After a failed recovery,
+classify the condition again. A product decision, credential, or issue-owned
+dependency is a ticket blocker. A required repository, database, runtime,
+browser, or signoff capability unavailable to the scheduled role across
+candidates is a systemic blocker. Record that blocker through the matching
+protocol and stop.
+
+Use this marker shape for the transient interval:
+
+```md
+<!-- codex-run-degraded
+issue: HAR-N
+run_id: <run-id>
+stage: implementation|verification|signoff
+failure_key: <stable-short-key>
+status: recovering|resolved
+recovery_deadline: <timestamp>
+-->
+```
 
 ### Systemic blocker
 
@@ -183,9 +316,10 @@ Shared GitHub or Linear authentication, repository access, branch writes,
 merge permission, Node/runtime setup, or exact-SHA signoff is unavailable in a
 way that prevents a role from operating safely across candidates.
 
-When Linear is writable, create or update exactly one `Backlog` issue in
-Harness Contract Enforcement for the stable `blocker_key`. Assign Connor and
-use `source:automation` with the closest type label. Include this marker:
+When Linear is writable, create or update exactly one
+`Needs Human Assistance` issue in Harness Contract Enforcement for the stable
+`blocker_key`. Assign Connor and use `source:automation` with the closest type
+label. Include this marker:
 
 ```md
 <!-- codex-systemic-blocker
@@ -193,6 +327,7 @@ blocker_key: github-auth
 scope: all
 status: open
 detected_at: 2026-07-17T00:00:00Z
+retry_not_before: 2026-07-17T01:00:00Z
 -->
 ```
 
@@ -209,6 +344,13 @@ preflight. When the condition is demonstrably healthy, the janitor records a
 matching `resolved` marker, marks the blocker issue `Done`, and normal work
 resumes.
 
+For `linear-rate-limit`, the janitor must not probe before `retry_not_before`.
+The timestamp is the server-provided full-reset time, not the first moment the
+leaky bucket happens to admit one request. A successful probe resolves the
+breaker and ends that janitor run; ordinary reconciliation resumes on the next
+scheduled role pulse. This prevents one partially refilled request from being
+misclassified as a restored request budget.
+
 Notify only when a blocker key opens or materially changes. The primary notice
 is the assigned Linear issue and `@Connor Sheehan` comment. Also send a
 best-effort Gmail message to `me` when Gmail is available, with subject
@@ -217,7 +359,8 @@ Notification failure never changes workflow state.
 
 ## Builder Handoff
 
-A builder pushes the branch before signoff, runs `pnpm signoff:ci`, verifies
+A builder commits and pushes each coherent focused fix immediately, before
+broad signoff. It then runs `pnpm signoff:ci`, verifies
 `signoff/ci` success on the exact pushed head, opens a ready PR, and only then
 moves the issue to `In Review`. The PR body records the Linear issue, signed
 head, targeted verification, and any intentionally unrun checks.
@@ -254,8 +397,9 @@ in Linear before moving the issue to `Done`.
 
 ## Response Loop
 
-The responder selects one actionable PR, fixes only the selected signal, pushes
-a normal commit, and runs `pnpm signoff:ci` for the new exact head. It leaves
+The responder selects one actionable PR, fixes only the selected signal,
+commits and pushes the focused fix immediately, and runs `pnpm signoff:ci` for
+the new exact head. It leaves
 Linear `In Review`, removes `status:needs-review-response` only after the
 handoff is ready, and returns control to the independent reviewer. A responder
 never merges its own changes.
@@ -331,9 +475,10 @@ flowchart LR
   RR -->|"responder fix plus new signoff"| IR
   IR -->|"independent squash merge"| DN["Done"]
   DN -->|"promote ready successors"| TD
-  IP -->|"ticket blocker"| BL
-  IR -->|"ticket blocker"| BL
-  BL -->|"resolved retained-PR blocker"| IR
+  HA["Needs Human Assistance"]
+  IP -->|"ticket blocker"| HA
+  IR -->|"ticket blocker"| HA
+  HA -->|"resolved retained-PR blocker"| IR
   CB["Systemic circuit breaker"] -. "matching roles no-op" .-> TD
   CB -. "matching roles no-op" .-> IR
 ```

@@ -147,6 +147,7 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
       emailPort: context.resources.emailPort,
       emailServiceName: context.resources.emailServiceName,
       emailUrl: context.resources.emailUrl,
+      portlessProxyPort: context.resources.portlessProxyPort,
       studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
       studioBridgePort: context.resources.studioBridgePort,
       studioDrizzleUrl: context.resources.studioDrizzleUrl,

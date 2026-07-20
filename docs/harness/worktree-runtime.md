@@ -52,6 +52,11 @@ and resource derivation continue to come from the path or explicit
 - `pnpm logs`: print recent structured evlog events from `.evlog/logs`.
 - `pnpm logs:errors`: print recent error-like structured evlog events from
   `.evlog/logs`.
+- `pnpm repo:health`: print the current repository surface and the latest local
+  worktree checkout and setup timings.
+- `pnpm repo:health:benchmark`: create and remove a temporary detached
+  worktree, record the Git checkout duration, and print where the local result
+  was stored.
 - `pnpm start`: build, then start the API, product app, and marketing web app
   on deterministic direct ports without d3k, portless, or Studio.
 - `pnpm ci:pr`: run the fast source-owned check list while iterating.
@@ -97,6 +102,35 @@ worktree-creation path for this repository:
 5. `pnpm runtime:setup`
 6. `pnpm build`
 
+The setup script records its total duration and the duration of each phase in
+`.harness/logs/worktree-setup.jsonl`. The record contains only timestamps, Git
+identity, status, and durations; it does not contain environment values or
+command output. Failed setup attempts record the phase that was running when
+the script exited. These local JSONL logs are gitignored and remain specific to
+the worktree that produced them.
+
+## Repository Health Timing
+
+Use `pnpm repo:health:benchmark` when changing repository shape or checkout
+inputs. It measures the raw `git worktree add` checkout separately from Codex's
+setup script and stores the result in
+`.harness/logs/worktree-benchmark.jsonl`. This distinction makes regressions
+actionable: tracked-file growth affects checkout time, while dependency
+installation, skill restoration, runtime setup, and builds appear in the setup
+phase timings.
+
+`pnpm repo:health` reports:
+
+- workspace, locked-skill, skill-source, tracked-file, and tracked-byte counts;
+- the latest explicit Git worktree checkout benchmark, including its age and
+  commit;
+- the latest automatic Codex worktree setup total and phase breakdown.
+
+The pre-push hook prints this cached summary as advisory output. It does not run
+the benchmark or setup, does not publish telemetry, and does not replace
+`pnpm signoff:ci`. Missing or stale local timing records are reported without
+blocking the push.
+
 The script intentionally stops before `pnpm db:setup`. Database provisioning
 requires a reachable local Postgres host and should stay an explicit operator
 step for DB-dependent checks, `pnpm verify`, or local debugging. Exporting
@@ -123,7 +157,7 @@ preview, and Studio through portless without the d3k wrapper. The service
 scripts own all portless registrations; d3k should not run with its own
 `--portless` flag because that creates an extra project-level alias such as
 `https://harness-template-<hash>.localhost` outside the canonical service map.
-Open `https://localhost/` manually when you want portless' built-in app picker.
+Open `https://localhost:1355/` manually when you want portless' built-in app picker.
 The picker is global to the local portless proxy, so it can show active apps
 from sibling worktrees as well as the current one.
 Local dev commands enable the evlog filesystem drain and write structured
@@ -186,10 +220,10 @@ The canonical service names are service-first subdomains:
 - `email.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
-The canonical URLs are portless URLs and should not include application ports.
-For example, `HARNESS_APP_URL` resolves to
-`https://app.<workspace>.localhost`, while `HARNESS_WEB_URL` resolves to
-`https://web.<workspace>.localhost`. Direct URLs such as
+The canonical URLs are portless URLs on the shared HTTPS proxy port `1355`; they
+do not expose each application's direct port. For example, `HARNESS_APP_URL`
+resolves to `https://app.<workspace>.localhost:1355`, while `HARNESS_WEB_URL`
+resolves to `https://web.<workspace>.localhost:1355`. Direct URLs such as
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
@@ -205,10 +239,13 @@ Provider-backed local services should follow
 package boundaries, generated env, and portless routes stay consistent as new
 services are added.
 
-The root `pnpm dev` path starts the portless proxy with HTTPS on port `443`.
-If the machine cannot bind that port or trust the local certificate authority,
-the command should fail loudly. Do not let the harness silently switch canonical
-URLs to fallback proxy ports.
+The root `pnpm dev` path starts the portless proxy with HTTPS on unprivileged
+port `1355`. `portless.proxyPort` in `harness.config.ts` is the source of truth
+for both generated canonical URLs and proxy startup through
+`HARNESS_PORTLESS_PROXY_PORT`; changing one without the other should fail the
+workspace contract. Port `1355` avoids elevating portless through `sudo` while
+retaining local TLS and named routes. Certificate trust may still require an
+explicit first-time operator approval.
 
 Each package `dev:services` command registers its current worktree route with
 `portless --force`. A second `pnpm dev` in the same worktree should reclaim the

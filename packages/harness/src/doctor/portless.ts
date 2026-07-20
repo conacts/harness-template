@@ -24,7 +24,11 @@ export const checkPortlessStateEffect = Effect.fn("harness.doctor.checkPortlessS
   } = {}
 ) {
   const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
-  const proxy = yield* inspectPortlessProxyEffect(stateDir, options.checkPort)
+  const proxy = yield* inspectPortlessProxyEffect(
+    stateDir,
+    context.resources.portlessProxyPort,
+    options.checkPort
+  )
   const routes = yield* inspectPortlessRoutesEffect(context, stateDir, options.checkPort)
   const serviceUrls = yield* mapServicesEffect((serviceKey) =>
     checkCanonicalServiceUrlEffect(
@@ -52,6 +56,7 @@ const checkServiceUrlEffect = Effect.fn("harness.doctor.checkServiceUrl")(functi
 
 const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProxy")(function* (
   stateDir: string,
+  expectedPort: number,
   checkPort?: TcpPortChecker
 ) {
   const pidPath = path.join(stateDir, "proxy.pid")
@@ -64,8 +69,10 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
   if (pid === null && port === null) {
     const report: PortlessDoctorReport["proxy"] = {
       error: `Portless proxy state is missing at ${stateDir}.`,
+      expectedPort,
       pid: null,
       port: null,
+      portMatches: null,
       running: false,
       stateDir,
       status: "stopped",
@@ -78,8 +85,10 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
   if (pid === null || port === null) {
     const report: PortlessDoctorReport["proxy"] = {
       error: "Portless proxy state is incomplete.",
+      expectedPort,
       pid,
       port,
+      portMatches: port === null ? null : port === expectedPort,
       running: false,
       stateDir,
       status: "invalid-state",
@@ -97,15 +106,26 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
     timeoutMs: 250,
   })
   const running = pidAlive && portReport.listening
-  const status: PortlessProxyStatus = running ? "running" : pidAlive ? "unreachable" : "stale-pid"
+  const portMatches = port === expectedPort
+  const status: PortlessProxyStatus = !portMatches
+    ? "misconfigured"
+    : running
+      ? "running"
+      : pidAlive
+        ? "unreachable"
+        : "stale-pid"
   const report: PortlessDoctorReport["proxy"] = {
-    error: running
-      ? null
-      : !pidAlive
-        ? `Portless proxy PID ${pid} is not running.`
-        : portReport.error,
+    error: !portMatches
+      ? `Portless proxy is configured on port ${port}; expected ${expectedPort}.`
+      : running
+        ? null
+        : !pidAlive
+          ? `Portless proxy PID ${pid} is not running.`
+          : portReport.error,
+    expectedPort,
     pid,
     port,
+    portMatches,
     running,
     stateDir,
     status,

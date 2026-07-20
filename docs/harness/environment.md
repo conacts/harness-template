@@ -33,8 +33,8 @@ Use T3 Env for typed environment variable contracts.
 - `packages/ai/src/env.ts` validates optional AI mode, model profile, and
   Vercel AI Gateway model/credential configuration before package AI services
   use it.
-- `packages/email/src/env.ts` validates optional Resend sender configuration
-  before sending email.
+- `packages/email/src/env.ts` validates the local-capture/Resend delivery mode
+  and optional Resend sender configuration before sending email.
 - `packages/storage/src/env.ts` validates optional Vercel Blob configuration
   before storage writes.
 - `packages/analytics/src/env.ts` validates optional PostHog and Google
@@ -93,6 +93,10 @@ Use T3 Env for typed environment variable contracts.
   makes model calls, currently `apps/api`. `AI_GATEWAY_DEFAULT_MODEL` and
   `AI_GATEWAY_MODEL_PROFILES` are non-secret policy values. `AI_GATEWAY_API_KEY`
   and `VERCEL_OIDC_TOKEN` are credentials and must stay in local/Vercel env.
+- Email delivery belongs to the API app. Development and tests default to
+  process-local capture. Hosted provider delivery must set
+  `EMAIL_DELIVERY_MODE=resend`, `RESEND_API_KEY`, and `RESEND_FROM`; production
+  without an explicit delivery mode fails at the send boundary.
 - Stripe server-side values belong to the deployable API app project. Use
   `pnpm payments:setup:stripe` to create or reuse the fixed monthly Price, then
   store `STRIPE_FIXED_MONTHLY_PRICE_ID` with the API env. Use `stripe listen`
@@ -128,6 +132,9 @@ loopback URLs:
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
+- `HARNESS_PORTLESS_PROXY_PORT` is the shared HTTPS proxy port included in every
+  canonical service URL. It is generated from `portless.proxyPort` in
+  `harness.config.ts`; do not hand-author it.
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or

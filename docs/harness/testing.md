@@ -54,6 +54,22 @@ successful path and important denied or failed path in a repeatable suite.
 Record useful screenshot and log references in Linear or the PR without
 recording cookies, keys, tokens, or secrets.
 
+Desktop-level computer-use control and browser automation are separate
+capabilities. Linux agents commonly lack desktop computer-use while still
+supporting headless Chromium through `agent-browser`, d3k, Playwright, or the
+repository-selected browser runner. Prefer that browser runner for DOM,
+cookie, console, network, and interaction checks. If neither desktop control
+nor browser automation is available, do not replace a required functional flow
+with shallow component tests: keep the work blocked or add committed browser
+e2e coverage that another supported environment can execute.
+
+UI tests should be functionality-first. Unit-test deterministic state
+selection, authorization gating, data transformation, and interaction logic
+when those tests provide a fast failure signal. Avoid tests whose primary value
+is freezing incidental copy, class names, DOM nesting, or visual layout. Use
+browser e2e for load-bearing navigation, session persistence, organization
+switching, forms, and other behavior that can fail despite plausible markup.
+
 Move a feature to `In Review` only after its targeted layers pass and
 `pnpm signoff:ci` publishes evidence for the exact pushed SHA. Follow
 [`linear.md`](./linear.md) for readiness, status, and completion semantics.
@@ -318,11 +334,12 @@ the product actions happen through the public API, while harness-managed DB
 access is reserved for fixture setup, cleanup, and durable side-effect checks
 such as audit history.
 
-Use computer/browser control while implementing browser-facing work to inspect
-the application at `HARNESS_APP_URL` and related canonical worktree URLs. Check
-at least the intended happy path, empty state, authorization boundary, console,
-network failures, and accessibility-relevant interaction. Keep this exploratory
-pass distinct from the committed e2e suite so future agents can reproduce the
+Use available computer control or the repository browser runner while
+implementing browser-facing work to inspect the application at
+`HARNESS_APP_URL` and related canonical worktree URLs. Check at least the
+intended happy path, empty state, authorization boundary, console, network
+failures, and accessibility-relevant interaction. Keep this exploratory pass
+distinct from the committed e2e suite so future agents can reproduce the
 load-bearing behavior without inheriting an interactive session.
 
 Journey files should stay thin. Prefer this layering:

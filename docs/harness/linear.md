@@ -132,9 +132,11 @@ Use the current HAR states with these semantics:
 
 ```txt
 Backlog -> Todo -> In Progress -> In Review -> Done
+             \          \-> Has Questions -> recorded state
+              \----------> Needs Human Assistance -> recorded state
 ```
 
-- `Backlog`: needs triage, evidence, a decision, or a blocker.
+- `Backlog`: needs triage, evidence, revalidation, or future sequencing.
 - `Todo`: ready for an agent or developer to implement without a new product
   decision. A recovery may transition an issue into `Todo` while retaining its
   deterministic branch only when a current exact-head `status: adoptable`
@@ -142,7 +144,16 @@ Backlog -> Todo -> In Progress -> In Review -> Done
 - `In Progress`: implementation or an explicitly bounded investigation is
   active.
 - `In Review`: the branch is pushed, required targeted checks passed, and
-  `pnpm signoff:ci` published evidence for the exact pushed SHA.
+  `pnpm signoff:ci` published evidence for the exact pushed SHA, except for the
+  responder-only partial-adoption recovery state defined below.
+- `Has Questions`: automation needs one or more material answers that cannot be
+  inferred safely from repository contracts, current source, or the issue.
+  This is an answer queue, not a request for hands-on work. Batch the questions
+  in one structured comment and record the prior state and recovery state.
+- `Needs Human Assistance`: automation requires hands-on intervention such as
+  a credential, permission, external-system change, legal approval, or another
+  action it cannot perform. The blocking comment must name the prior state,
+  requested action, and objective recovery evidence.
 - `Done`: the implementation is merged and completion evidence is recorded.
   Non-code planning work may close after its Linear and repository artifacts
   are verified.
@@ -160,16 +171,21 @@ For unattended delivery, each forward transition has one owner:
 | `Todo -> In Progress` | Builder. | The deterministic remote branch lock exists and a builder lease is recorded. |
 | `In Progress -> In Review` | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
 | `In Review -> Done` | Independent reviewer/merger. | The reviewed exact head was squash-merged and completion evidence is recorded. |
+| Any nonterminal state -> `Has Questions` | Role that proves a material answer is required. | A parseable question marker batches every known material question, inferred answers, prior state, and recovery test. |
+| `Has Questions` -> prior/recovery state | Janitor/promoter. | Every material question has an attributable answer and the issue remains valid at the recorded branch/head when applicable. |
+| `In Progress` or `In Review` -> `Needs Human Assistance` | Role that proves the ticket blocker. | A parseable blocker marker names the prior state, evidence, exact requested action, and recovery test. |
+| `Needs Human Assistance` -> prior state | Janitor/promoter. | The requested action is objectively complete, every blocker is Done, and retained PR evidence still matches the recorded exact head. |
 
 The janitor may repair Linear after an event that already happened externally,
 such as reconciling an already-merged PR to `Done`; it does not gain merge
 authority. GitHub labels represent review sub-states without expanding the
 Linear workflow: `status:needs-review-response` hands the PR to the responder,
-while `status:needs-human` records a ticket decision or external action. Both
-normally keep the issue `In Review` unless the issue is moved to `Backlog` by
-the blocker protocol.
+while `status:needs-human` records hands-on intervention or an external action.
+Both normally keep the PR open; `status:needs-human` mirrors the Linear
+`Needs Human Assistance` state for GitHub routing.
 
-A retained open PR may return directly from `Backlog` to `In Review` only as
+A retained open PR may return directly from `Needs Human Assistance` to
+`In Review` only as
 janitor-owned drift restoration after a parseable ticket-blocker marker is
 resolved with objective evidence. The PR must remain on the recorded branch and
 unchanged exact signed head, every blocker must be `Done`, and the issue's
@@ -177,14 +193,30 @@ scope and acceptance criteria must still hold. This exception does not let the
 janitor review code, merge, or advance new implementation past the normal
 builder transitions.
 
-Use three blocker classes:
+An unsigned retained PR has one narrower exception: after its blocker is
+formally resolved, an exact `codex-partial-adoption` marker may restore the
+unchanged `published_head_sha` to `In Review` with
+`status:needs-review-response` and next owner `responder`. This is a routing
+state, not a ready-review claim. The responder must complete verification,
+publish `signoff/ci` for that exact head, and leave the normal ready handoff
+before the response label is removed or reviewer/merger ownership resumes.
+
+Use four interruption classes:
+
+- **Question:** a material product or implementation answer is missing, but no
+  external action is needed. Move the issue to `Has Questions`, batch all known
+  questions, and preserve real blocker relations. Reversible details that are
+  already implied by source and contracts should be inferred and recorded,
+  not escalated as preference questions.
 
 - **Ticket blocker:** affects one issue. Preserve or add the real `blockedBy`
-  relation, move the issue to `Backlog`, comment with evidence and the exact
-  requested action, add a parseable open ticket-blocker marker when a PR is
-  retained, and leave unrelated automation active. The janitor may close that
-  marker and restore the unchanged exact-head-signed PR to `In Review` only
-  after the requested action is independently proven and no blocker remains.
+  relation, move the issue to `Needs Human Assistance`, comment with evidence
+  and the exact requested action, add a parseable open ticket-blocker marker
+  when a pushed branch or PR is retained, and leave unrelated automation
+  active. The janitor may close that marker only after the requested action is
+  independently proven and no blocker remains. Signed PRs use direct
+  restoration; unsigned partials use the responder-only adoption exception
+  above.
 - **Recoverable run failure:** preserves the current stage and leaves a handoff
   for retry or janitor recovery.
 - **Systemic blocker:** shared auth, repository access, runtime, signoff, or
@@ -197,6 +229,20 @@ Use three blocker classes:
 Read [`../automation/autonomous-development.md`](../automation/autonomous-development.md)
 for the marker, notification, lease, and role contracts.
 
+## Cycles
+
+HAR uses one-week cycles starting Monday in the team timezone, with no cooldown
+and a six-cycle planning horizon. Active work is auto-added to the applicable
+cycle.
+
+Cycles are bounded commitments, not the roadmap, and they never grant
+implementation readiness. Keep `Backlog` issues out of cycles because Linear
+promotes cycle-assigned backlog work to `Todo`. Use projects, milestones,
+priority, and blocker relations for future dependency waves. Sprint planning
+promotes only revalidated work into the current cycle, targeting a ready queue
+of three to six issues including active work. Unfinished active work may roll
+forward without changing its blocker relations or priority.
+
 ## Standard Delivery Loop
 
 1. Choose the highest-priority unblocked `Todo` issue in the active project,
@@ -208,12 +254,13 @@ for the marker, notification, lease, and role contracts.
 4. Read the issue and relevant repository contracts.
 5. Reconfirm the current behavior before editing.
 6. Implement the smallest complete vertical slice.
-7. Add focused unit tests for deterministic behavior and component states.
+7. Add focused unit tests for deterministic behavior and meaningful UI state
+   selection; do not freeze incidental styling, copy, or DOM structure.
 8. Add integration tests for database, auth, transaction, provider, or package
    boundaries touched by the change.
-9. Use computer/browser control against worktree-specific canonical URLs to
-   inspect real UX, accessibility, cookies, console, network, and failure
-   behavior when the issue has a browser surface.
+9. Use available computer control or the repository browser runner against
+   worktree-specific canonical URLs to inspect real UX, accessibility, cookies,
+   console, network, and failure behavior when the issue has a browser surface.
 10. Commit deterministic API/journey/browser e2e proof for load-bearing user
    flows. Exploratory browser evidence does not replace automated regression
    coverage.
