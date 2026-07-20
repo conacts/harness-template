@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   Actor["Normalized product actor"] --> Auth["Dashboard API authorization"]
-  Auth --> Workspaces["WorkspacesService.listWorkspacesEffect"]
+  Auth --> Workspaces["WorkspacesService.getWorkspaceSummaryEffect"]
   Auth --> Audit["AuditService.listAuditEventsEffect"]
   Workspaces --> Model["Organization-scoped dashboard model"]
   Audit --> Model

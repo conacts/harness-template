@@ -75,7 +75,7 @@ describe("dashboard service", () => {
           resourceType: "workspace",
         },
       ])
-      const calls = vi.mocked(workspaces.listWorkspacesEffect).mock.calls
+      const calls = vi.mocked(workspaces.getWorkspaceSummaryEffect).mock.calls
 
       assert.strictEqual(calls.length, 1)
       assert.strictEqual(calls[0]?.[0].actorId, "user_123")
@@ -142,7 +142,7 @@ describe("dashboard service", () => {
         error.safeSummary,
         "Actor is missing required permission organization:read."
       )
-      assert.strictEqual(vi.mocked(workspaces.listWorkspacesEffect).mock.calls.length, 0)
+      assert.strictEqual(vi.mocked(workspaces.getWorkspaceSummaryEffect).mock.calls.length, 0)
       assert.strictEqual(getAuditRepository.mock.calls.length, 0)
     })
   )
@@ -206,10 +206,13 @@ function createWorkspacesServiceStub(
       Effect.die("unused")
     ),
     getWorkspaceEffect: vi.fn<WorkspacesService["getWorkspaceEffect"]>(() => Effect.die("unused")),
-    listWorkspacesEffect: vi.fn<WorkspacesService["listWorkspacesEffect"]>(() =>
+    getWorkspaceSummaryEffect: vi.fn<WorkspacesService["getWorkspaceSummaryEffect"]>(() =>
       options.error
         ? Effect.fail(options.error)
-        : Effect.succeed({ workspaces: records, total: records.length })
+        : Effect.succeed({ workspaces: records.slice(0, 3), total: records.length })
+    ),
+    listWorkspacesEffect: vi.fn<WorkspacesService["listWorkspacesEffect"]>(() =>
+      Effect.die("unused")
     ),
     updateWorkspaceEffect: vi.fn<WorkspacesService["updateWorkspaceEffect"]>(() =>
       Effect.die("unused")

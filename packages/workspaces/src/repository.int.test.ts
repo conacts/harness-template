@@ -1,5 +1,5 @@
-import { cleanupTestDatabaseResources, buildOrganization } from "@repo/db/testing"
-import { organization } from "@repo/db/schema"
+import { organization, workspace } from "@repo/db/schema"
+import { buildOrganization, buildWorkspace, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -188,6 +188,68 @@ describe("Drizzle workspace repository", () => {
         })
       )
     ).resolves.toBeNull()
+  })
+
+  it("returns the organization total with only its three most recent workspaces", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const primaryOrganization = buildOrganization({
+      id: `org_workspace_summary_${runId}_primary`,
+      slug: `workspace-summary-${runId}-primary`,
+    })
+    const otherOrganization = buildOrganization({
+      id: `org_workspace_summary_${runId}_other`,
+      slug: `workspace-summary-${runId}-other`,
+    })
+    const primaryWorkspaces = [
+      buildWorkspace({
+        createdAt: new Date("2026-07-20T00:00:00.000Z"),
+        id: `workspace_summary_${runId}_1`,
+        organizationId: primaryOrganization.id,
+        slug: `summary-${runId}-1`,
+      }),
+      buildWorkspace({
+        createdAt: new Date("2026-07-20T01:00:00.000Z"),
+        id: `workspace_summary_${runId}_2`,
+        organizationId: primaryOrganization.id,
+        slug: `summary-${runId}-2`,
+      }),
+      buildWorkspace({
+        createdAt: new Date("2026-07-20T02:00:00.000Z"),
+        id: `workspace_summary_${runId}_3`,
+        organizationId: primaryOrganization.id,
+        slug: `summary-${runId}-3`,
+      }),
+      buildWorkspace({
+        createdAt: new Date("2026-07-20T03:00:00.000Z"),
+        id: `workspace_summary_${runId}_4`,
+        organizationId: primaryOrganization.id,
+        slug: `summary-${runId}-4`,
+      }),
+    ]
+    const otherWorkspace = buildWorkspace({
+      createdAt: new Date("2026-07-20T04:00:00.000Z"),
+      id: `workspace_summary_${runId}_other`,
+      organizationId: otherOrganization.id,
+      slug: `summary-${runId}-other`,
+    })
+
+    createdOrganizationIds.push(primaryOrganization.id, otherOrganization.id)
+    createdWorkspaceIds.push(...primaryWorkspaces.map(({ id }) => id), otherWorkspace.id)
+
+    await dbClient.db.insert(organization).values([primaryOrganization, otherOrganization])
+    await dbClient.db.insert(workspace).values([...primaryWorkspaces, otherWorkspace])
+
+    const summary = await Effect.runPromise(
+      repository.getWorkspaceSummaryEffect({ organizationId: primaryOrganization.id })
+    )
+
+    expect(summary.total).toBe(4)
+    expect(summary.workspaces.map(({ id }) => id)).toEqual([
+      `workspace_summary_${runId}_4`,
+      `workspace_summary_${runId}_3`,
+      `workspace_summary_${runId}_2`,
+    ])
+    expect(summary.workspaces.map(({ id }) => id)).not.toContain(otherWorkspace.id)
   })
 })
 

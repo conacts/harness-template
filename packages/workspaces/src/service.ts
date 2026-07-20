@@ -76,6 +76,10 @@ export type WorkspacesService = {
     actor: WorkspaceActorContext,
     input: { readonly workspaceId: string }
   ) => WorkspaceServiceEffect<WorkspaceRecord>
+  readonly getWorkspaceSummaryEffect: (
+    actor: WorkspaceActorContext,
+    input: ListWorkspacesInput
+  ) => WorkspaceServiceEffect<ListWorkspacesResult>
   readonly listWorkspacesEffect: (
     actor: WorkspaceActorContext,
     input: ListWorkspacesInput
@@ -100,6 +104,8 @@ export function createWorkspacesService(
       Effect.provide(deleteWorkspaceEffect(actor, input), dependenciesLayer),
     getWorkspaceEffect: (actor, input) =>
       Effect.provide(getWorkspaceEffect(actor, input), dependenciesLayer),
+    getWorkspaceSummaryEffect: (actor, input) =>
+      Effect.provide(getWorkspaceSummaryEffect(actor, input), dependenciesLayer),
     listWorkspacesEffect: (actor, input) =>
       Effect.provide(listWorkspacesEffect(actor, input), dependenciesLayer),
     updateWorkspaceEffect: (actor, input) =>
@@ -299,6 +305,41 @@ const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
     workspaces,
     total: workspaces.length,
   } satisfies ListWorkspacesResult
+})
+
+const getWorkspaceSummaryEffect = Effect.fn("workspaces.service.getSummary")(function* (
+  actor: WorkspaceActorContext,
+  input: ListWorkspacesInput
+) {
+  const organizationId = input.organizationId ?? (yield* requireOrganizationActorEffect(actor))
+  const scopedWorkspaceId = getActorWorkspaceScope(actor)
+
+  yield* assertOrganizationAccessEffect(actor, organizationId)
+  const repositoryProvider = yield* WorkspacesRepositoryProvider
+  const repository = yield* repositoryProvider.getRepositoryEffect()
+
+  yield* requireWorkspaceActionAccessEffect({
+    actionId: "workspaces.list",
+    authorization: actor.authorization,
+    getRepositoryEffect: repositoryProvider.getRepositoryEffect,
+    organizationId,
+    workspaceId: scopedWorkspaceId,
+  })
+
+  if (scopedWorkspaceId) {
+    const workspace = yield* repository.findWorkspaceByIdEffect({
+      organizationId,
+      workspaceId: scopedWorkspaceId,
+    })
+    const workspaces = workspace ? [workspace] : []
+
+    return {
+      workspaces,
+      total: workspaces.length,
+    } satisfies ListWorkspacesResult
+  }
+
+  return yield* repository.getWorkspaceSummaryEffect({ organizationId })
 })
 
 const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (

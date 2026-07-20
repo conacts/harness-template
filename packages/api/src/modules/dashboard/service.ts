@@ -63,7 +63,7 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
   })
 
   const workspaceResult = yield* dependencies.workspaces
-    .listWorkspacesEffect(workspaceActor, {})
+    .getWorkspaceSummaryEffect(workspaceActor, {})
     .pipe(
       Effect.mapError((cause) =>
         isWorkspaceAuthorizationError(cause)
@@ -102,7 +102,7 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
     recentActivity: serializedRecentActivity,
     setupState: workspaceResult.total === 0 ? "needs_workspace" : "workspace_ready",
     workspaces: {
-      recent: workspaceResult.workspaces.slice(0, 3).map((workspace) => ({
+      recent: workspaceResult.workspaces.map((workspace) => ({
         id: workspace.id,
         name: workspace.name,
         slug: workspace.slug,
