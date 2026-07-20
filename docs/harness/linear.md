@@ -142,7 +142,8 @@ Backlog -> Todo -> In Progress -> In Review -> Done
 - `In Progress`: implementation or an explicitly bounded investigation is
   active.
 - `In Review`: the branch is pushed, required targeted checks passed, and
-  `pnpm signoff:ci` published evidence for the exact pushed SHA.
+  `pnpm signoff:ci` published evidence for the exact pushed SHA, except for the
+  responder-only partial-adoption recovery state defined below.
 - `Done`: the implementation is merged and completion evidence is recorded.
   Non-code planning work may close after its Linear and repository artifacts
   are verified.
@@ -177,14 +178,23 @@ scope and acceptance criteria must still hold. This exception does not let the
 janitor review code, merge, or advance new implementation past the normal
 builder transitions.
 
+An unsigned retained PR has one narrower exception: after its blocker is
+formally resolved, an exact `codex-partial-adoption` marker may restore the
+unchanged `published_head_sha` to `In Review` with
+`status:needs-review-response` and next owner `responder`. This is a routing
+state, not a ready-review claim. The responder must complete verification,
+publish `signoff/ci` for that exact head, and leave the normal ready handoff
+before the response label is removed or reviewer/merger ownership resumes.
+
 Use three blocker classes:
 
 - **Ticket blocker:** affects one issue. Preserve or add the real `blockedBy`
   relation, move the issue to `Backlog`, comment with evidence and the exact
-  requested action, add a parseable open ticket-blocker marker when a PR is
-  retained, and leave unrelated automation active. The janitor may close that
-  marker and restore the unchanged exact-head-signed PR to `In Review` only
-  after the requested action is independently proven and no blocker remains.
+  requested action, add a parseable open ticket-blocker marker when a pushed
+  branch or PR is retained, and leave unrelated automation active. The janitor
+  may close that marker only after the requested action is independently proven
+  and no blocker remains. Signed PRs use direct restoration; unsigned partials
+  use the responder-only adoption exception above.
 - **Recoverable run failure:** preserves the current stage and leaves a handoff
   for retry or janitor recovery.
 - **Systemic blocker:** shared auth, repository access, runtime, signoff, or
