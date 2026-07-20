@@ -166,9 +166,10 @@ claim review readiness.
 The janitor owns ticket-blocker marker recovery after a ticket-specific human
 action, decision, credential, or dependency is resolved. This applies to a
 retained open PR or an exact-head branch-only published partial. Select only
-`Backlog` issues with `status:needs-human` and an open
-`<!-- codex-ticket-blocker -->` marker. Do not infer recovery from elapsed time,
-a removed label, or an unstructured claim.
+`Backlog` issues with an open `<!-- codex-ticket-blocker -->` marker. A retained
+PR must also have `status:needs-human`; a branch-only partial has no PR to carry
+that routing label. Do not infer recovery from elapsed time, a removed label, or
+an unstructured claim.
 
 For an unsigned branch-only partial, append the matching `status: resolved`
 blocker marker only when later objective evidence proves the requested action
