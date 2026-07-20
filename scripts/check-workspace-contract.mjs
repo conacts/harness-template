@@ -236,6 +236,17 @@ function checkRootDevScripts() {
     return scriptFailures
   })
 
+  const portlessProxyScript = scripts["portless:proxy:start"]
+
+  if (
+    typeof portlessProxyScript !== "string" ||
+    !portlessProxyScript.includes('portless proxy start --https -p "$HARNESS_PORTLESS_PROXY_PORT"')
+  ) {
+    failures.push(
+      'root package script "portless:proxy:start" must use the harness-generated HARNESS_PORTLESS_PROXY_PORT so proxy startup and canonical URLs cannot drift.'
+    )
+  }
+
   for (const scriptName of lifecycleScripts) {
     const script = scripts[scriptName]
 

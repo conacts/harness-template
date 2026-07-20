@@ -27,6 +27,7 @@ export type HarnessSetupResult = {
     databaseUrl: string
     emailDirectUrl: string
     emailUrl: string
+    portlessProxyPort: number
     slug: string
     studioBridgeDirectUrl: string
     studioDrizzleUrl: string
@@ -117,6 +118,7 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         emailPort: context.resources.emailPort,
         emailServiceName: context.resources.emailServiceName,
         emailUrl: context.resources.emailUrl,
+        portlessProxyPort: context.resources.portlessProxyPort,
         studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
         studioBridgePort: context.resources.studioBridgePort,
         studioDrizzleUrl: context.resources.studioDrizzleUrl,
@@ -160,6 +162,7 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       databaseUrl: redactUrl(context.resources.databaseUrl),
       emailDirectUrl: context.resources.emailDirectUrl,
       emailUrl: context.resources.emailUrl,
+      portlessProxyPort: context.resources.portlessProxyPort,
       slug: context.workspace.slug,
       studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
       studioDrizzleUrl: context.resources.studioDrizzleUrl,

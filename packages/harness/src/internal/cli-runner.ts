@@ -292,6 +292,7 @@ const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: Harnes
       `Web direct URL: ${result.workspace.webDirectUrl}`,
       `Email URL: ${result.workspace.emailUrl}`,
       `Email direct URL: ${result.workspace.emailDirectUrl}`,
+      `Portless proxy port: ${result.workspace.portlessProxyPort}`,
       `Studio URL: ${result.workspace.studioUrl}`,
       `Studio Drizzle URL: ${result.workspace.studioDrizzleUrl}`,
       `Studio direct URL: ${result.workspace.studioDirectUrl}`,

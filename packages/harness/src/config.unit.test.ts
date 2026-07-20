@@ -10,6 +10,16 @@ import { loadHarnessConfigEffect, resolveHarnessConfig } from "./config.js"
 import { HarnessConfigLoadError } from "./errors.js"
 
 describe("resolveHarnessConfig", () => {
+  it("defaults portless to the unprivileged HTTPS proxy port", () => {
+    expect(resolveHarnessConfig().portless.proxyPort).toBe(1355)
+  })
+
+  it("fails loudly when the portless proxy port is invalid", () => {
+    expect(() => resolveHarnessConfig({ portless: { proxyPort: 70_000 } })).toThrow(
+      /portless\.proxyPort must be a TCP port between 1 and 65535/
+    )
+  })
+
   it("fails loudly when service names collide after normalization", () => {
     expect(() =>
       resolveHarnessConfig({

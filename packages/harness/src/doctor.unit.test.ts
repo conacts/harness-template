@@ -286,7 +286,7 @@ describe("createDoctorReport", () => {
 
     writeHarnessRuntimeFilesOrThrow(context)
     fs.writeFileSync(path.join(portlessStateDir, "proxy.pid"), `${process.pid}`)
-    fs.writeFileSync(path.join(portlessStateDir, "proxy.port"), "443")
+    fs.writeFileSync(path.join(portlessStateDir, "proxy.port"), "1355")
     fs.writeFileSync(path.join(portlessStateDir, "proxy.tls"), "1")
     fs.writeFileSync(
       path.join(portlessStateDir, "routes.json"),
@@ -306,7 +306,7 @@ describe("createDoctorReport", () => {
     try {
       process.env.PORTLESS_STATE_DIR = portlessStateDir
       const report = await createDoctorReport(context, {
-        checkTcpPort: async ({ port }) => (port === 443 ? listeningPort : closedPort),
+        checkTcpPort: async ({ port }) => (port === 1355 ? listeningPort : closedPort),
         checkPostgres: async () => connectedPostgres,
         checkMigrations: async () => currentMigrations,
         checkTool,
@@ -314,7 +314,9 @@ describe("createDoctorReport", () => {
 
       expect(report.ok).toBe(true)
       expect(report.portless.proxy).toMatchObject({
-        port: 443,
+        expectedPort: 1355,
+        port: 1355,
+        portMatches: true,
         running: true,
         status: "running",
         tls: true,
