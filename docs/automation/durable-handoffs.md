@@ -79,7 +79,8 @@ open PR returns to the responder with
 Recovery even when the ticket was moved to `Backlog`. The adopting
 implementation role owns any remaining broad checks, exact-head signoff, PR
 creation or readiness, and normal handoff. Janitor adoption never signs the
-commit or claims that it is review-ready.
+commit or claims that it is review-ready. Open-PR adoption uses the parseable
+`codex-partial-adoption` schema in `janitor-automation.md`.
 
 This exception is unavailable when the blocker is GitHub authentication,
 branch writes, remote divergence, possible secret exposure, failed focused

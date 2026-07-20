@@ -142,10 +142,24 @@ blocker's `status: resolved` marker. Require every `blockedBy` relation to be
 the recorded focused checks to be credible, and no newer lease, partial, or
 implementation handoff to supersede it.
 
-For an open PR, only after the blocker resolution marker is durable, append a
-recovery marker that repeats the partial's issue, PR, branch, head, and
-`blocker_key`, adds `status: adoptable`, and links the resolution evidence. Move
-a `Backlog` ticket to `In Review`, remove
+For an open PR, only after the blocker resolution marker is durable, append this
+exact-head adoption event:
+
+```md
+<!-- codex-partial-adoption
+linear_issue: HAR-N
+pr: <number>
+branch: codex/har-N-short-slug
+published_head_sha: <pushed-fix-head>
+blocker_key: <stable-key>
+status: adoptable
+resolution_evidence: <url-or-stable-id>
+adopted_at: <timestamp>
+-->
+```
+
+The marker must repeat the selected partial's exact values; conflicting or
+stale markers are not adoptable. Then move a `Backlog` ticket to `In Review`, remove
 `status:needs-human`, add `status:needs-review-response`, and name the responder
 as next owner. The responder owns remaining verification, exact-head signoff,
 thread and label cleanup, and the ready handoff.
