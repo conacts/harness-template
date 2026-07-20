@@ -15,13 +15,33 @@ roles racing on the same artifact:
 | `:05` | Builder | One claimed issue or one signed ready PR. |
 | `:20` and `:50` | Reviewer/merger | Exact-head decision or merge. |
 | `:35` | Responder | One review signal resolved and re-signed. |
-| `:55` | Janitor/promoter | Recovery, reconciliation, and bounded queue refill. |
+| `:55` | Janitor/promoter | Recovery, reconciliation, and bounded promotion. |
 
 Each role processes at most one implementation or PR transition per run. This
 keeps claims atomic and lets more hosts increase throughput without weakening
-ownership. The queue target is three to six current-cycle issues across
-`Todo`, `In Progress`, and `In Review`; `Has Questions` and
+ownership. Each cycle commits to at most six delivery issues across `Todo`,
+`In Progress`, and `In Review`; `Has Questions` and
 `Needs Human Assistance` are visible interruption queues, not hidden WIP.
+
+## Fixed Cohorts And Immediate Rollover
+
+The current cycle is a fixed delivery cohort, not a queue that is refilled as
+work completes. Before a builder can claim work, the cycle description records
+the committed issue identifiers in a `codex-cycle-cohort` marker. Completing an
+issue shrinks remaining work; it does not create a vacancy.
+
+Membership changes only when an issue leaves delivery before useful work can be
+claimed because it enters `Has Questions`, `Needs Human Assistance`, or becomes
+dependency-blocked. Remove that interrupted issue from the cycle and, when a
+ready replacement exists, record a one-for-one replacement in the marker. Do
+not replace completed work or expand the original capacity.
+
+As soon as every named cohort issue is terminal and PR reconciliation is
+complete, close the cycle and use Linear's **Start cycle today** operation on
+the next cycle. Form its fixed cohort immediately with up to six ready issues;
+fewer is healthy when fewer are truly ready. Keep future cycles empty. The
+one-week schedule is a maximum time envelope, not a minimum duration or a
+reason to wait.
 
 ## Working Day
 
@@ -38,9 +58,10 @@ management controls, not gates that idle an otherwise healthy pipeline.
 
 ## Working Week
 
-- Monday `07:30`, sprint planning: reconcile the prior cycle, revalidate
-  blockers, and fill the current cycle to the capacity target. Prefer the
-  critical dependency path, then independent roots that unlock separate areas.
+- Monday `07:30`, sprint planning: audit the active fixed cohort and prepare the
+  cycle-free ready horizon. Form a cohort only when the current cycle is empty
+  or explicitly `forming`; never top up an open cohort. Prefer the critical
+  dependency path, then independent roots that unlock separate areas.
 - Wednesday `12:00`, mid-cycle risk review: rebalance priority only when
   evidence changes; do not churn scope to make charts look healthy.
 - Friday `16:00`, sprint review and retrospective: summarize merged outcomes,

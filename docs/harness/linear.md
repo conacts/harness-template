@@ -231,17 +231,24 @@ for the marker, notification, lease, and role contracts.
 
 ## Cycles
 
-HAR uses one-week cycles starting Monday in the team timezone, with no cooldown
-and a six-cycle planning horizon. Active work is auto-added to the applicable
-cycle.
+HAR keeps a one-week Linear schedule as a maximum time envelope, with no
+cooldown and a six-cycle planning horizon. A cycle may finish early; when its
+fixed cohort is terminal, use Linear's [Start cycle today](https://linear.app/docs/use-cycles#start-a-cycle-today)
+operation to complete it and begin the next cycle immediately.
 
 Cycles are bounded commitments, not the roadmap, and they never grant
-implementation readiness. Keep `Backlog` issues out of cycles because Linear
-promotes cycle-assigned backlog work to `Todo`. Use projects, milestones,
-priority, and blocker relations for future dependency waves. Sprint planning
-promotes only revalidated work into the current cycle, targeting a ready queue
-of three to six issues including active work. Unfinished active work may roll
-forward without changing its blocker relations or priority.
+implementation readiness. The active cycle description contains a
+`codex-cycle-cohort` marker naming at most six committed issues. Keep `Backlog`
+and cycle-free ready `Todo` inventory outside cycles, and do not populate future
+cycles. Use projects, milestones, priority, and blocker relations for future
+dependency waves.
+
+An open cohort is never topped up when work completes. Replace at most one
+issue only when the original leaves delivery before useful work is claimed due
+to questions, required human intervention, or a newly discovered dependency;
+record that replacement in the marker. When all named issues are terminal and
+their PRs are reconciled, close the cohort and form the next one immediately
+with one to six ready issues.
 
 ## Standard Delivery Loop
 
