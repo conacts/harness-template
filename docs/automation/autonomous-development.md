@@ -7,6 +7,11 @@ Maintenance Review Ledger (GitHub issue 9) records automation runs. Local
 automation memory may suppress duplicate
 messages, but it is never authoritative work state.
 
+Implementation roles must also follow
+[`durable-handoffs.md`](./durable-handoffs.md). It defines the distinction
+between a preflight no-op and publishing an already-complete fix before a late
+blocker stops the run.
+
 The loop is intentionally a small pipeline of independent roles:
 
 ```text
@@ -122,6 +127,12 @@ reviewer must confirm merge access. A missing optional provider, preview
 deployment, or manual cloud-parity run is not systemic unless the selected
 issue explicitly requires it.
 
+A blocker observed during this preflight is a strict no-op except for the
+janitor recovery path: do not lease, edit, commit, push, label, or change Linear
+state. Use the deduplicated ledger comment contract. If a blocker is discovered
+only after an implementation role has completed a focused, validated fix,
+follow the publish-then-stop exception in `durable-handoffs.md`.
+
 ## Blocker Model
 
 Use three blocker classes.
@@ -139,14 +150,15 @@ issue from completing safely.
 - mention `@Connor Sheehan`; and
 - stop the current run without pausing unrelated roles.
 
-When an open PR is involved, make the blocker append-only and parseable:
+When a pushed deterministic branch or open PR is involved, make the blocker
+append-only and parseable:
 
 ```md
 <!-- codex-ticket-blocker
 blocker_key: HAR-N:<stable-short-key>
 linear_issue: HAR-N
-prior_state: In Review
-pr: <number>
+prior_state: In Progress|In Review
+pr: <number-or-none>
 branch: codex/har-N-short-slug
 head_sha: <sha>
 status: open
@@ -154,7 +166,9 @@ recorded_at: <timestamp>
 -->
 ```
 
-The prose next to the marker names the evidence and exact external action. The
+Use `pr: none` for branch-only pushed work so blocker recovery can still append
+the matching resolved marker before orphan adoption. The prose next to the
+marker names the evidence and exact external action. The
 janitor owns recovery after that action is independently observable. It may
 append a matching `status: resolved` marker and restore the issue directly from
 `Backlog` to `In Review` only when every Linear blocker is `Done`, no other
@@ -166,6 +180,11 @@ new forward-transition owner. The janitor removes `status:needs-human`, restores
 otherwise returns ownership to the reviewer. Ambiguous evidence, a changed
 head, or work that now requires implementation leaves the issue in `Backlog`
 with the exact next action recorded.
+
+When the unchanged head instead has an unsigned `codex-published-partial`, the
+janitor follows Published Partial Recovery in `janitor-automation.md`. It makes
+an open PR claimable by the responder, or routes a branch-only partial through
+the two-observation orphan path, without signing or claiming readiness itself.
 
 ### Recoverable run failure
 
@@ -217,7 +236,8 @@ Notification failure never changes workflow state.
 
 ## Builder Handoff
 
-A builder pushes the branch before signoff, runs `pnpm signoff:ci`, verifies
+A builder commits and pushes each coherent focused fix immediately, before
+broad signoff. It then runs `pnpm signoff:ci`, verifies
 `signoff/ci` success on the exact pushed head, opens a ready PR, and only then
 moves the issue to `In Review`. The PR body records the Linear issue, signed
 head, targeted verification, and any intentionally unrun checks.
@@ -254,8 +274,9 @@ in Linear before moving the issue to `Done`.
 
 ## Response Loop
 
-The responder selects one actionable PR, fixes only the selected signal, pushes
-a normal commit, and runs `pnpm signoff:ci` for the new exact head. It leaves
+The responder selects one actionable PR, fixes only the selected signal,
+commits and pushes the focused fix immediately, and runs `pnpm signoff:ci` for
+the new exact head. It leaves
 Linear `In Review`, removes `status:needs-review-response` only after the
 handoff is ready, and returns control to the independent reviewer. A responder
 never merges its own changes.

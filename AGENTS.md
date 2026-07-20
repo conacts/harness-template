@@ -85,12 +85,14 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     step IO, or workflow dependency services.
 36. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-37. `docs/harness/linear.md` before creating, triaging, or automating Linear
+37. `docs/automation/durable-handoffs.md` before running or changing unattended
+    builder, responder, blocker, publication, or handoff behavior.
+38. `docs/harness/linear.md` before creating, triaging, or automating Linear
     issues for this repository.
-38. `docs/harness/deployment.md` before changing Vercel deployment, project
+39. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
-39. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-40. `docs/harness/effect.md` before introducing or migrating Effect-based
+40. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+41. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
@@ -108,6 +110,12 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   no-finding reports, and follow-up status. Open or update separate GitHub
   issues only for concrete actionable findings, then summarize the run on
   Ledger issue #9.
+- Unattended builders and responders must make a coherent validated fix durable
+  by committing and pushing it immediately to their already-owned branch. If a
+  later blocker prevents signoff or handoff, publish a parseable partial comment
+  and stop without claiming readiness. A blocker known before work begins is a
+  no-op: do not lease, edit, commit, push, or mutate work state. Follow
+  `docs/automation/durable-handoffs.md`.
 - Directory-local `AGENTS.md` files add package-specific rules. Read the
   nearest one before editing files under that directory.
 - Every local resource used by a worktree must be derivable, inspectable, and

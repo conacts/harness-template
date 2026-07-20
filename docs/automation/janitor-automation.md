@@ -5,7 +5,8 @@ breakers, and promotes newly unblocked work that still satisfies the Ready
 Contract. It does not implement issues, fix PRs, review code, or merge.
 
 Read this with
-[`autonomous-development.md`](./autonomous-development.md) and
+[`autonomous-development.md`](./autonomous-development.md),
+[`durable-handoffs.md`](./durable-handoffs.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
 ## Scope
@@ -18,6 +19,7 @@ Inspect a bounded batch of:
 - open PRs with responder or reviewer leases;
 - `Backlog` issues with an open PR and `status:needs-human`;
 - deterministic `codex/har-*` branches;
+- `<!-- codex-published-partial -->` records whose blocker may be resolved;
 - open `<!-- codex-systemic-blocker -->` records; and
 - `Backlog` issues in active projects whose blockers became `Done`.
 
@@ -30,9 +32,11 @@ implementation PR, resolve a review finding, or perform a merge.
 
 Recover the non-atomic gap between the builder's remote branch push and its
 Linear lease, and make retained branches claimable after an abandoned builder
-lease. This path applies when the linked issue is `Todo`, or when it is an
-`In Progress` claim with no active lease, the deterministic branch exists, and
-no PR exists. An expired parseable lease is inactive for this purpose.
+lease. This path applies when the linked issue is `Todo`, when it is an
+`In Progress` claim with no active lease, or when it is a `Backlog` issue with
+an exact-head `codex-published-partial` whose blocker is objectively resolved.
+The deterministic branch must exist and no PR may exist. An expired parseable
+lease is inactive for this purpose.
 
 On the first safe observation, append this parseable comment to the Linear
 issue:
@@ -57,14 +61,21 @@ run, require all of these facts before appending a new marker with
 - the deterministic branch still names the exact observed head;
 - the prior `observed` marker is at least one janitor interval old; and
 - the branch has no implementation diff from its merge base with current
-  `origin/main`; empty recovery-claim commits are allowed.
+  `origin/main`, or an exact-head `codex-published-partial` marker satisfies the
+  recovery rules below; empty recovery-claim commits are allowed.
 
 The adoptable marker repeats the issue, branch, observed head, merge base, and
 observation time so a builder can reject stale evidence. Keep a `Todo` issue in
-`Todo`. For a legacy `In Progress` issue with no parseable lease, move it to
-`Todo` only together with this exact-head adoptable marker. If the branch has an
-implementation diff, diverged unexpectedly, or the issue is no longer ready,
-move the issue to `Backlog` and record the recovery evidence instead.
+`Todo`. Move a legacy `In Progress` issue with no parseable lease, or a
+`Backlog` issue recovered from an exact-head partial, to `Todo` only together
+with this exact-head adoptable marker.
+
+An implementation diff is adoptable only when a current
+`codex-published-partial` marker names the exact branch head, its blocker is
+resolved, the changed paths remain inside the issue scope, and its focused
+checks are credible. Record that partial marker as the adoption source. Without
+that evidence, an implementation diff, unexpected divergence, or invalid issue
+moves the issue to `Backlog` with recovery evidence instead.
 
 The janitor never pushes, rewrites, or deletes the branch. The builder owns the
 atomic adoption attempt by fast-forwarding the observed head with a unique
@@ -120,15 +131,76 @@ For Linear issues in `In Review`:
 Moving an already-merged issue to `Done` is drift repair, not janitor merge
 authority.
 
+## Published Partial Recovery
+
+The janitor may adopt an unsigned `codex-published-partial` only after objective
+evidence proves its recorded blocker is resolved. First complete the matching
+Ticket Blocker Recovery or Circuit Breaker Recovery protocol and append that
+blocker's `status: resolved` marker. Require every `blockedBy` relation to be
+`Done`, no other blocker marker to remain open, the remote branch head to equal
+`published_head_sha`, the changed paths and current issue to remain in scope,
+the recorded focused checks to be credible, and no newer lease, partial, or
+implementation handoff to supersede it.
+
+For an open PR, only after the blocker resolution marker is durable, append this
+exact-head adoption event:
+
+```md
+<!-- codex-partial-adoption
+linear_issue: HAR-N
+pr: <number>
+branch: codex/har-N-short-slug
+published_head_sha: <pushed-fix-head>
+blocker_key: <stable-key>
+status: adoptable
+resolution_evidence: <url-or-stable-id>
+adopted_at: <timestamp>
+-->
+```
+
+The marker must repeat the selected partial's exact values; conflicting or
+stale markers are not adoptable. Then move a `Backlog` ticket to `In Review`, remove
+`status:needs-human`, add `status:needs-review-response`, and name the responder
+as next owner. The responder owns remaining verification, exact-head signoff,
+thread and label cleanup, and the ready handoff.
+
+For a branch-only partial, use Orphan Branch Recovery even when the issue is in
+`Backlog`. Its two observations and exact-head adoptable marker return the issue
+to `Todo`; the builder then owns the atomic recovery claim, remaining checks,
+signoff, and PR handoff.
+
+Do not adopt a partial when the blocker remains open, the head or scope changed,
+focused checks are missing or failed, or ownership is ambiguous. Keep the issue
+in `Backlog` and record the exact missing recovery fact. Adoption makes pushed
+work claimable; it does not publish `signoff/ci`, resolve review findings, or
+claim review readiness.
+
 ## Ticket Blocker Recovery
 
-The janitor owns recovery for a retained open PR after a ticket-specific human
-action, decision, credential, or dependency is resolved. Select only `Backlog`
-issues with `status:needs-human` and an open
-`<!-- codex-ticket-blocker -->` marker. Do not infer recovery from elapsed time,
-a removed label, or an unstructured claim.
+The janitor owns ticket-blocker marker recovery after a ticket-specific human
+action, decision, credential, or dependency is resolved. This applies to a
+retained signed PR or an exact-head unsigned published partial with or without
+an open PR. Select only
+`Backlog` issues with an open `<!-- codex-ticket-blocker -->` marker. A retained
+PR must also have `status:needs-human`; a branch-only partial has no PR to carry
+that routing label. Do not infer recovery from elapsed time, a removed label, or
+an unstructured claim.
 
-Restore the issue directly to `In Review` only when all of these are true:
+For any unsigned partial, append the matching `status: resolved` blocker marker
+only when later objective evidence proves the requested action is complete,
+every `blockedBy` relation is `Done`, no other blocker remains open, the issue
+and scope remain valid, the deterministic remote branch still equals the
+blocker head and `published_head_sha`, and no active lease or newer handoff
+supersedes it. When the partial names a PR, also require that PR to remain open,
+target `main`, use the recorded branch, and have the same exact head. Do not
+change Linear state or labels in this step. After the marker is durable,
+continue through Published Partial Recovery, which routes an open PR to the
+responder and branch-only work through two-observation Orphan Branch Recovery.
+If any fact is ambiguous, leave the blocker open and record the exact missing
+evidence.
+
+For a retained open PR without an unsigned partial, restore the issue directly
+to `In Review` only when all of these are true:
 
 - later objective evidence proves the marker's exact requested action is
   complete;
@@ -151,10 +223,10 @@ otherwise leave the response label absent and name the reviewer/merger. This
 direct restoration is state repair for retained review work, not queue
 promotion and not review authority.
 
-If any condition is ambiguous or the PR head changed, keep the issue in
-`Backlog`, preserve `status:needs-human`, and record the exact missing evidence
-or recovery action. Branch-only work without an open PR follows Orphan Branch
-Recovery rather than this path.
+If any retained-PR condition is ambiguous or the PR head changed, keep the issue
+in `Backlog`, preserve `status:needs-human`, and record the exact missing
+evidence or recovery action. Branch-only work without an exact-head partial is
+not adoptable and remains in `Backlog`.
 
 ## Circuit Breaker Recovery
 

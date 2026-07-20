@@ -3,6 +3,7 @@
 The responder repairs one actionable signal on an existing Codex PR and
 returns a newly signed exact head to independent review. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`durable-handoffs.md`](./durable-handoffs.md),
 [`reviewer-automation.md`](./reviewer-automation.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
@@ -21,7 +22,9 @@ merges, or moves the issue to `Done`.
 
 Follow the common preflight and systemic circuit-breaker protocol. Confirm
 GitHub and Linear reads, branch write access, repository identity, Node, and
-gh-signoff. A matching breaker makes the run a no-op.
+gh-signoff. A matching breaker makes the run a strict pre-work no-op: leave the
+deduplicated blocked comment and do not lease, edit, commit, push, label, or
+change Linear state.
 
 ## Selection And Lease
 
@@ -80,17 +83,21 @@ The responder retains autonomy over the sound implementation and focused test
 set inside the review finding. It must not reinterpret acceptance criteria to
 avoid an actionable reviewer finding.
 
-If a ticket blocker appears, follow the shared blocker protocol and stop. If a
-recoverable run failure occurs, leave a handoff and preserve `In Review`. A
+If a ticket blocker appears, follow the shared blocker protocol. If the focused
+fix already passes, first commit and push it under the
+`codex-published-partial` contract, append the matching
+`codex-ticket-blocker`, then stop without clearing the signal. If a recoverable
+run failure occurs, leave a handoff and preserve `In Review`. A
 shared authentication, signoff, or branch-write failure uses the systemic
-circuit breaker.
+circuit breaker; when the blocker itself prevents safe publication, preserve
+the worktree and do not claim a pushed partial.
 
 ## Verification And Return To Review
 
 Run the issue's relevant checks and any verification needed for the selected
 signal. Then:
 
-1. commit and push the response;
+1. after focused checks pass, commit and push the response immediately;
 2. run `pnpm signoff:ci`;
 3. confirm `signoff/ci` success for the new exact head;
 4. leave a responder handoff with signal key, source decision or event, files
