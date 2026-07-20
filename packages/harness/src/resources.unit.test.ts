@@ -83,6 +83,7 @@ describe("buildHarnessResources", () => {
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
+      portlessProxyPort: 1355,
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
     })
@@ -93,22 +94,22 @@ describe("buildHarnessResources", () => {
     )
     expect(resources.appServiceName).toBe("app.codex-harness")
     expect(resources.appHost).toBe("app.codex-harness.localhost")
-    expect(resources.appUrl).toBe("https://app.codex-harness.localhost")
+    expect(resources.appUrl).toBe("https://app.codex-harness.localhost:1355")
     expect(resources.appDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:3\d{3}$/)
     expect(resources.webServiceName).toBe("web.codex-harness")
     expect(resources.webHost).toBe("web.codex-harness.localhost")
-    expect(resources.webUrl).toBe("https://web.codex-harness.localhost")
+    expect(resources.webUrl).toBe("https://web.codex-harness.localhost:1355")
     expect(resources.webDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:7\d{3}$/)
     expect(resources.apiServiceName).toBe("api.codex-harness")
     expect(resources.apiHost).toBe("api.codex-harness.localhost")
-    expect(resources.apiUrl).toBe("https://api.codex-harness.localhost")
+    expect(resources.apiUrl).toBe("https://api.codex-harness.localhost:1355")
     expect(resources.apiDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:4\d{3}$/)
     expect(resources.emailServiceName).toBe("email.codex-harness")
     expect(resources.emailHost).toBe("email.codex-harness.localhost")
-    expect(resources.emailUrl).toBe("https://email.codex-harness.localhost")
+    expect(resources.emailUrl).toBe("https://email.codex-harness.localhost:1355")
     expect(resources.emailDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:6\d{3}$/)
     expect(resources.studioServiceName).toBe("studio.codex-harness")
-    expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost")
+    expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost:1355")
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
     expect(resources.studioBridgeDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:55\d{3}$/)
     expect(resources.studioDrizzleUrl).toBe(
@@ -117,6 +118,7 @@ describe("buildHarnessResources", () => {
     expect(resources.studioBridgePort).not.toBe(resources.studioPort)
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
+    expect(resources.portlessProxyPort).toBe(1355)
     expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
     expect(resources.services.api).toMatchObject({
       directUrl: resources.apiDirectUrl,
@@ -167,6 +169,7 @@ describe("buildHarnessResources", () => {
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
+      portlessProxyPort: 1355,
       stateDir: "/repo/.harness",
       workspaceSlug: "agent-" + "a".repeat(100),
     })

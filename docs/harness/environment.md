@@ -132,6 +132,9 @@ loopback URLs:
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
+- `HARNESS_PORTLESS_PROXY_PORT` is the shared HTTPS proxy port included in every
+  canonical service URL. It is generated from `portless.proxyPort` in
+  `harness.config.ts`; do not hand-author it.
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or

@@ -14,6 +14,9 @@ import { slugify } from "./workspace.js"
 
 export type HarnessConfig = {
   projectName?: string
+  portless?: {
+    proxyPort?: number
+  }
   app?: {
     basePort?: number
     hostnameSuffix?: string
@@ -65,6 +68,9 @@ export type HarnessConfig = {
 
 export type ResolvedHarnessConfig = {
   projectName: string
+  portless: {
+    proxyPort: number
+  }
   app: {
     basePort: number
     hostnameSuffix: string
@@ -118,6 +124,9 @@ export type HarnessConfigEffect = Effect.Effect<ResolvedHarnessConfig, HarnessCo
 
 export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
   projectName: "harness",
+  portless: {
+    proxyPort: 1355,
+  },
   app: {
     basePort: 3000,
     hostnameSuffix: "localhost",
@@ -196,6 +205,10 @@ export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessCon
     paths: {
       ...DEFAULT_HARNESS_CONFIG.paths,
       ...config?.paths,
+    },
+    portless: {
+      ...DEFAULT_HARNESS_CONFIG.portless,
+      ...config?.portless,
     },
     postgres: {
       ...DEFAULT_HARNESS_CONFIG.postgres,
@@ -286,7 +299,17 @@ function isHarnessConfig(value: unknown): value is HarnessConfig {
     return false
   }
 
-  const nestedKeys = ["api", "app", "email", "paths", "postgres", "studio", "web", "workspace"]
+  const nestedKeys = [
+    "api",
+    "app",
+    "email",
+    "paths",
+    "portless",
+    "postgres",
+    "studio",
+    "web",
+    "workspace",
+  ]
 
   return nestedKeys.every((key) => value[key] === undefined || isRecord(value[key]))
 }
@@ -314,6 +337,7 @@ function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {
   validateName("postgres.databasePrefix", config.postgres.databasePrefix, issues)
   validatePostgresUrl("postgres.defaultBaseUrl", config.postgres.defaultBaseUrl, issues)
   validateRequiredString("paths.stateDir", config.paths.stateDir, issues)
+  validateTcpPort("portless.proxyPort", config.portless.proxyPort, issues)
 
   for (const serviceKey of HARNESS_SERVICE_KEYS) {
     validateServiceConfig(serviceKey, config[serviceKey], issues)
@@ -365,6 +389,12 @@ function validatePortRange(
 
   if (service.basePort + service.portRange - 1 > 65535) {
     issues.push(`${key}.basePort + ${key}.portRange must stay within TCP port 65535.`)
+  }
+}
+
+function validateTcpPort(label: string, port: number, issues: string[]): void {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    issues.push(`${label} must be a TCP port between 1 and 65535.`)
   }
 }
 

@@ -46,6 +46,7 @@ export type HarnessResources = {
   emailPort: number
   emailServiceName: string
   emailUrl: string
+  portlessProxyPort: number
   studioBridgeDirectUrl: string
   studioBridgePort: number
   studioDrizzleUrl: string
@@ -118,28 +119,34 @@ export function buildHarnessResources(options: {
   studio: HarnessServiceConfig
   baseDatabaseUrl: string
   databasePrefix: string
+  portlessProxyPort: number
   stateDir: string
   workspaceSlug: string
 }): HarnessResources {
   const services: HarnessServiceResourceMap = {
     api: buildHarnessServiceResources({
       config: options.api,
+      proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     app: buildHarnessServiceResources({
       config: options.app,
+      proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     web: buildHarnessServiceResources({
       config: options.web,
+      proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     email: buildHarnessServiceResources({
       config: options.email,
+      proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     studio: buildHarnessServiceResources({
       config: options.studio,
+      proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
   }
@@ -188,6 +195,7 @@ export function buildHarnessResources(options: {
     emailPort: services.email.port,
     emailServiceName: services.email.serviceName,
     emailUrl: services.email.url,
+    portlessProxyPort: options.portlessProxyPort,
     studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
     studioBridgePort,
     studioDrizzleUrl: buildDrizzleStudioUrl(studioBridgePort),
@@ -207,6 +215,7 @@ export function buildHarnessResources(options: {
 
 function buildHarnessServiceResources(options: {
   config: HarnessServiceConfig
+  proxyPort: number
   workspaceSlug: string
 }): HarnessServiceResources {
   const name = slugify(options.config.name)
@@ -227,8 +236,23 @@ function buildHarnessServiceResources(options: {
     name,
     port,
     serviceName,
-    url: `${options.config.protocol}://${host}`,
+    url: buildPortlessUrl({
+      host,
+      port: options.proxyPort,
+      protocol: options.config.protocol,
+    }),
   }
+}
+
+function buildPortlessUrl(options: {
+  host: string
+  port: number
+  protocol: "http" | "https"
+}): string {
+  const url = new URL(`${options.protocol}://${options.host}`)
+  url.port = String(options.port)
+
+  return url.toString().replace(/\/$/, "")
 }
 
 function assertUniqueServiceValues(label: string, values: string[]): void {

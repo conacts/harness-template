@@ -208,13 +208,13 @@ The target local lifecycle is:
    apply migrations.
 4. `pnpm dev`: start one d3k supervisor that launches the API, product app,
    marketing web app, React Email preview, and Drizzle Studio behind
-   harness-named portless URLs such as `https://app.<workspace>.localhost` and
-   `https://web.<workspace>.localhost`. Package service scripts own these
+   harness-named portless URLs such as `https://app.<workspace>.localhost:1355`
+   and `https://web.<workspace>.localhost:1355`. Package service scripts own these
    portless registrations so project-level aliases such as
-   `https://harness-template-<hash>.localhost` do not appear in the route list.
+   `https://harness-template-<hash>.localhost:1355` do not appear in the route list.
    The root command execs d3k without an intermediate signal trap, so one
    Ctrl-C reaches d3k, Turbo, and the service process group directly.
-   Open `https://localhost/` manually when you want portless' built-in picker
+   Open `https://localhost:1355/` manually when you want portless' built-in picker
    for all active local apps, including apps from other running worktrees.
 5. `pnpm dev:services`: start the same portless service set without the d3k
    wrapper when debugging the supervisor itself.

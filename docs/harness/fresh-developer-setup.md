@@ -142,10 +142,10 @@ needs raw JSON without pnpm script headers.
 The canonical local service URLs are portless HTTPS URLs:
 
 ```txt
-https://web.<workspace>.localhost
-https://api.<workspace>.localhost
-https://email.<workspace>.localhost
-https://studio.<workspace>.localhost
+https://web.<workspace>.localhost:1355
+https://api.<workspace>.localhost:1355
+https://email.<workspace>.localhost:1355
+https://studio.<workspace>.localhost:1355
 ```
 
 Drizzle Studio is split between a hosted UI and a local bridge. The
@@ -154,9 +154,10 @@ hosted `https://local.drizzle.studio?port=<bridge-port>` UI. The direct bridge
 URL is available in `HARNESS_STUDIO_BRIDGE_DIRECT_URL` for diagnostics, but its
 root route returning `404 Not Found` is expected.
 
-If the portless HTTPS proxy has not been trusted or cannot bind port `443`, run
-the proxy start command from an interactive terminal so the machine can prompt
-for approval:
+The portless HTTPS proxy uses unprivileged port `1355`, so starting it does not
+require `sudo`. If its local certificate authority has not been trusted yet,
+run the proxy start command from an interactive terminal so the machine can
+prompt for certificate approval:
 
 ```bash
 pnpm portless:proxy:start
@@ -223,7 +224,7 @@ worktree port. The package service scripts own the portless registrations, so
 the route list should contain only canonical service hosts such as
 `app.<workspace>.localhost`, `web.<workspace>.localhost`,
 `api.<workspace>.localhost`, `email.<workspace>.localhost`, and
-`studio.<workspace>.localhost` for this repo. Open `https://localhost/` manually
+`studio.<workspace>.localhost` for this repo. Open `https://localhost:1355/` manually
 when you want portless' built-in active-app picker; that picker may include apps
 from other running worktrees.
 
@@ -449,7 +450,8 @@ Only pull Production env when intentionally debugging a Production-only issue.
   check whether Postgres is listening on another local port, and confirm root
   `.env.local` has the correct `HARNESS_POSTGRES_URL`.
 - Portless certificate or port error: run `pnpm portless:proxy:start` from an
-  interactive terminal.
+  interactive terminal. The proxy uses HTTPS port `1355` and should not request
+  `sudo`; a first-time certificate trust prompt may still require approval.
 - Stale local service registrations: run `pnpm dev:cleanup`.
 - CLI JSON mixed with pnpm lifecycle banners: use `pnpm --silent cli ...`.
 - Generated OpenAPI drift: run `pnpm openapi:generate`, then

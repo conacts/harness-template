@@ -27,6 +27,7 @@ export type MigrationDoctorStatus =
 
 export type PortlessProxyStatus =
   | "invalid-state"
+  | "misconfigured"
   | "running"
   | "stale-pid"
   | "stopped"
@@ -90,6 +91,7 @@ export type HarnessDoctorReport = {
     emailPort: number
     emailServiceName: string
     emailUrl: string
+    portlessProxyPort: number
     studioBridgeDirectUrl: string
     studioBridgePort: number
     studioDrizzleUrl: string
@@ -145,8 +147,10 @@ export type MigrationDoctorReport = {
 export type PortlessDoctorReport = {
   proxy: {
     error: string | null
+    expectedPort: number
     pid: number | null
     port: number | null
+    portMatches: boolean | null
     running: boolean
     stateDir: string
     status: PortlessProxyStatus

@@ -1,5 +1,8 @@
 export default {
   projectName: "harness-template",
+  portless: {
+    proxyPort: 1355,
+  },
   app: {
     name: "app",
     basePort: 3000,

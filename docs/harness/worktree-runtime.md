@@ -157,7 +157,7 @@ preview, and Studio through portless without the d3k wrapper. The service
 scripts own all portless registrations; d3k should not run with its own
 `--portless` flag because that creates an extra project-level alias such as
 `https://harness-template-<hash>.localhost` outside the canonical service map.
-Open `https://localhost/` manually when you want portless' built-in app picker.
+Open `https://localhost:1355/` manually when you want portless' built-in app picker.
 The picker is global to the local portless proxy, so it can show active apps
 from sibling worktrees as well as the current one.
 Local dev commands enable the evlog filesystem drain and write structured
@@ -220,10 +220,10 @@ The canonical service names are service-first subdomains:
 - `email.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
-The canonical URLs are portless URLs and should not include application ports.
-For example, `HARNESS_APP_URL` resolves to
-`https://app.<workspace>.localhost`, while `HARNESS_WEB_URL` resolves to
-`https://web.<workspace>.localhost`. Direct URLs such as
+The canonical URLs are portless URLs on the shared HTTPS proxy port `1355`; they
+do not expose each application's direct port. For example, `HARNESS_APP_URL`
+resolves to `https://app.<workspace>.localhost:1355`, while `HARNESS_WEB_URL`
+resolves to `https://web.<workspace>.localhost:1355`. Direct URLs such as
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
@@ -239,10 +239,13 @@ Provider-backed local services should follow
 package boundaries, generated env, and portless routes stay consistent as new
 services are added.
 
-The root `pnpm dev` path starts the portless proxy with HTTPS on port `443`.
-If the machine cannot bind that port or trust the local certificate authority,
-the command should fail loudly. Do not let the harness silently switch canonical
-URLs to fallback proxy ports.
+The root `pnpm dev` path starts the portless proxy with HTTPS on unprivileged
+port `1355`. `portless.proxyPort` in `harness.config.ts` is the source of truth
+for both generated canonical URLs and proxy startup through
+`HARNESS_PORTLESS_PROXY_PORT`; changing one without the other should fail the
+workspace contract. Port `1355` avoids elevating portless through `sudo` while
+retaining local TLS and named routes. Certificate trust may still require an
+explicit first-time operator approval.
 
 Each package `dev:services` command registers its current worktree route with
 `portless --force`. A second `pnpm dev` in the same worktree should reclaim the

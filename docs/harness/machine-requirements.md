@@ -15,16 +15,12 @@ tools automatically.
 - Skills CLI (`skills`) for restoring repo-pinned agent skills
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
-- Portless can be installed from this repo's dev dependency, but `pnpm dev`
-  expects its HTTPS proxy on port `443`. First-time setup may require local
-  administrator approval for the trust store or privileged port binding.
-  Run `pnpm portless:proxy:start` from an interactive terminal if a headless
-  agent shell cannot answer the sudo prompt.
-  Invoke that command as the normal workspace user. Portless may elevate only
-  its proxy child to bind TCP 443 while retaining the user's `.portless` route
-  state. Do not run `sudo portless` directly, grant the Node binary broad bind
-  capabilities, or add broad passwordless sudo; those approaches widen the
-  privilege boundary and can split proxy state from route registration.
+- Portless is installed from this repo's dev dependency. `pnpm dev` expects its
+  local HTTPS proxy on unprivileged port `1355`, so proxy startup must not use
+  `sudo`. First-time certificate trust may still require local administrator
+  approval; run `pnpm portless:proxy:start` from an interactive terminal when
+  that approval is needed. Do not run `sudo portless`, grant the Node binary
+  broad bind capabilities, or add passwordless sudo.
 
 ## Machine Baseline Image
 
@@ -64,7 +60,7 @@ pnpm dev
 If you run repository commands from inside the container, point
 `HARNESS_POSTGRES_URL` at a reachable local Postgres server. On Docker Desktop
 that is usually `host.docker.internal`; on Linux it depends on the host network
-configuration. Browser, certificate-trust, and portless port `443` workflows
+configuration. Browser, certificate-trust, and portless port `1355` workflows
 are still expected to run on the host unless a specific task documents a
 container-compatible path.
 
