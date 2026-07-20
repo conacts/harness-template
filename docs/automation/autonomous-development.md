@@ -178,6 +178,11 @@ otherwise returns ownership to the reviewer. Ambiguous evidence, a changed
 head, or work that now requires implementation leaves the issue in `Backlog`
 with the exact next action recorded.
 
+When the unchanged head instead has an unsigned `codex-published-partial`, the
+janitor follows Published Partial Recovery in `janitor-automation.md`. It makes
+an open PR claimable by the responder, or routes a branch-only partial through
+the two-observation orphan path, without signing or claiming readiness itself.
+
 ### Recoverable run failure
 
 A transient timeout, interrupted process, isolated test flake, or expired lease
