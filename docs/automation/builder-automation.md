@@ -122,6 +122,8 @@ active; do not leave a stale claim merely because the task is large.
 If a ticket-specific blocker appears, follow the shared blocker protocol: add
 the real relation when one exists, move the issue to `Backlog`, record the
 exact requested action with `@Connor Sheehan`, update the ledger, and stop.
+When a focused fix was already pushed, record both its
+`codex-published-partial` and the branch-capable `codex-ticket-blocker` marker.
 Recoverable run failures preserve the stage and leave a useful handoff.
 
 ## Verification And Signoff

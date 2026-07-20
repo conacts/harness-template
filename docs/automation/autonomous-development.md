@@ -150,14 +150,15 @@ issue from completing safely.
 - mention `@Connor Sheehan`; and
 - stop the current run without pausing unrelated roles.
 
-When an open PR is involved, make the blocker append-only and parseable:
+When a pushed deterministic branch or open PR is involved, make the blocker
+append-only and parseable:
 
 ```md
 <!-- codex-ticket-blocker
 blocker_key: HAR-N:<stable-short-key>
 linear_issue: HAR-N
-prior_state: In Review
-pr: <number>
+prior_state: In Progress|In Review
+pr: <number-or-none>
 branch: codex/har-N-short-slug
 head_sha: <sha>
 status: open
@@ -165,7 +166,9 @@ recorded_at: <timestamp>
 -->
 ```
 
-The prose next to the marker names the evidence and exact external action. The
+Use `pr: none` for branch-only pushed work so blocker recovery can still append
+the matching resolved marker before orphan adoption. The prose next to the
+marker names the evidence and exact external action. The
 janitor owns recovery after that action is independently observable. It may
 append a matching `status: resolved` marker and restore the issue directly from
 `Backlog` to `In Review` only when every Linear blocker is `Done`, no other

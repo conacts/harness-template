@@ -67,6 +67,11 @@ focused checks, checks not run, blocker evidence, and exact next action. A
 future run treats `published_head_sha` as recoverable work, not as a successful
 builder or responder handoff.
 
+For a ticket blocker, the role must also append the shared
+`codex-ticket-blocker` marker. This applies before a PR exists; use `pr: none`
+with the pushed branch and head so the janitor can later close the blocker
+before making the partial adoptable.
+
 After the blocker is objectively resolved and its matching blocker marker is
 closed, the janitor may make the unchanged exact-head partial adoptable. An
 open PR returns to the responder with

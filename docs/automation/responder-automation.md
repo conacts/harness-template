@@ -85,8 +85,9 @@ avoid an actionable reviewer finding.
 
 If a ticket blocker appears, follow the shared blocker protocol. If the focused
 fix already passes, first commit and push it under the
-`codex-published-partial` contract, then stop without clearing the signal. If a
-recoverable run failure occurs, leave a handoff and preserve `In Review`. A
+`codex-published-partial` contract, append the matching
+`codex-ticket-blocker`, then stop without clearing the signal. If a recoverable
+run failure occurs, leave a handoff and preserve `In Review`. A
 shared authentication, signoff, or branch-write failure uses the systemic
 circuit breaker; when the blocker itself prevents safe publication, preserve
 the worktree and do not claim a pushed partial.
