@@ -33,6 +33,10 @@ export default async function Page(): Promise<React.JSX.Element> {
     organizationId: context.activeOrganization.id,
   })
 
+  if (dashboardState.status === "failure") {
+    return <ApplicationStatusCard status="dashboard-failure" />
+  }
+
   if (dashboardState.status !== "ready") {
     return <ApplicationStatusCard status={dashboardState.status} />
   }
