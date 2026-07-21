@@ -30,7 +30,12 @@ const memberActor: UserActorContext = {
 }
 
 const browserRequestContext = {
-  headers: new Headers({ cookie: "better-auth.session_token=test" }),
+  headers: new Headers({
+    authorization: "Bearer must-not-forward",
+    cookie: "better-auth.session_token=test",
+    origin: "https://attacker.example.test",
+    "x-api-key": "must-not-forward",
+  }),
 }
 
 describe("organization API key service", () => {
@@ -200,11 +205,31 @@ describe("organization API key service", () => {
       )
 
       assert.strictEqual(listed.apiKeys.length, 2)
-      assert.deepStrictEqual(receivedHeaders, [
-        browserRequestContext.headers,
-        browserRequestContext.headers,
-      ])
+      assert.deepStrictEqual(
+        receivedHeaders.map((headers) => (headers ? Object.fromEntries(headers) : null)),
+        [{ cookie: "better-auth.session_token=test" }, { cookie: "better-auth.session_token=test" }]
+      )
       assert.strictEqual(error.code, "AUTH_ORGANIZATION_API_KEY_PERMISSION_DENIED")
+    })
+  )
+
+  it.effect("fails closed when a management dependency returns another organization's key", () =>
+    Effect.gen(function* () {
+      const service = createOrganizationApiKeyService({
+        managedApiKeys: createManagedService({
+          listManagedApiKeysEffect: () =>
+            Effect.succeed({
+              apiKeys: [{ ...apiKeyRecord, referenceId: "org_other" }],
+              limit: 50,
+              offset: 0,
+              total: 1,
+            }),
+        }),
+      })
+
+      const error = yield* Effect.flip(service.listEffect(memberActor, browserRequestContext))
+
+      assert.strictEqual(error.code, "AUTH_API_KEY_OPERATION_FAILED")
     })
   )
 
@@ -242,7 +267,9 @@ describe("organization API key service", () => {
       })
 
       assert.isFalse(revoked.enabled)
-      assert.strictEqual(getHeaders, browserRequestContext.headers)
+      assert.deepStrictEqual(Object.fromEntries(getHeaders ?? []), {
+        cookie: "better-auth.session_token=test",
+      })
       assert.deepStrictEqual(calls, [
         { keyId: "key_test", organizationId: "org_test" },
         { configId: "org_test", keyId: "key_test", userId: "user_admin" },
@@ -293,7 +320,9 @@ describe("organization API key service", () => {
         organizationId: adminActor.organizationId,
       })
 
-      assert.strictEqual(getHeaders, browserRequestContext.headers)
+      assert.deepStrictEqual(Object.fromEntries(getHeaders ?? []), {
+        cookie: "better-auth.session_token=test",
+      })
       assert.deepStrictEqual(calls, [
         {
           configId: "org_test",
@@ -345,6 +374,34 @@ describe("organization API key service", () => {
     })
   )
 
+  it.effect("rejects mutated key identity before audit", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository()
+      const service = createOrganizationApiKeyService({
+        audit: createAuditService({ getRepository: () => repository }),
+        managedApiKeys: createManagedService({
+          updateManagedApiKeyEffect: () =>
+            Effect.succeed({ ...apiKeyRecord, referenceId: "org_other" }),
+        }),
+      })
+
+      const error = yield* Effect.flip(
+        service.updateEffect(
+          adminActor,
+          { keyId: "key_test", name: "Provider mismatch" },
+          browserRequestContext
+        )
+      )
+      const events = yield* repository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: adminActor.organizationId,
+      })
+
+      assert.strictEqual(error.code, "AUTH_API_KEY_OPERATION_FAILED")
+      assert.strictEqual(events.length, 0)
+    })
+  )
+
   it.effect("fails loudly when audit recording fails after update", () =>
     Effect.gen(function* () {
       const service = createOrganizationApiKeyService({
@@ -385,6 +442,24 @@ describe("organization API key service", () => {
           name: "Audit failure",
           permissions: { organization: ["read"] },
         })
+      )
+
+      assert.strictEqual(error.code, "AUTH_ORGANIZATION_API_KEY_AUDIT_FAILED")
+    })
+  )
+
+  it.effect("fails loudly when audit recording fails after revocation", () =>
+    Effect.gen(function* () {
+      const service = createOrganizationApiKeyService({
+        audit: createAuditService({
+          getRepository: () => {
+            throw new Error("audit unavailable")
+          },
+        }),
+        managedApiKeys: createManagedService(),
+      })
+      const error = yield* Effect.flip(
+        service.revokeEffect(adminActor, { keyId: "key_test" }, browserRequestContext)
       )
 
       assert.strictEqual(error.code, "AUTH_ORGANIZATION_API_KEY_AUDIT_FAILED")

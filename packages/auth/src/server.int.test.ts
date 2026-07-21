@@ -63,6 +63,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   emailTesting.clearLocalCapturedEmails()
+  await dbClient.pool.query('delete from "rate_limit"')
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: createdOrganizationIds,
     userIds: createdUserIds,
@@ -195,6 +196,62 @@ describe("Better Auth API keys", () => {
         { action: "api_key.updated" },
         { action: "api_key.revoked" },
       ],
+    })
+  })
+
+  it("keeps organization management isolated across real Better Auth sessions", async () => {
+    const owner = await createAdminOrganizationFixture({
+      emailPrefix: "api-key-owner-a",
+      name: "API Key Owner A",
+      slugPrefix: "api-key-owner-a",
+    })
+    const other = await createAdminOrganizationFixture({
+      emailPrefix: "api-key-owner-b",
+      name: "API Key Owner B",
+      slugPrefix: "api-key-owner-b",
+    })
+    const ownerHeaders = await createActiveOrganizationSession(
+      owner.testUser.id,
+      owner.testOrganization.id
+    )
+    const ownerActor = await authServer.resolveSessionActor({
+      cookie: ownerHeaders.get("cookie"),
+      organizationId: owner.testOrganization.id,
+      permissions: { apiKey: ["delete", "read", "update"] },
+    })
+    const otherKey = await authServer.createManagedApiKey({
+      configId: apiKeyConfigIds.orgTest,
+      name: "Other organization key",
+      organizationId: other.testOrganization.id,
+      permissions: { organization: ["read"] },
+      userId: other.testUser.id,
+    })
+
+    await expect(
+      authServer.listOrganizationApiKeys(ownerActor, { headers: ownerHeaders })
+    ).resolves.toMatchObject({ apiKeys: [], total: 0 })
+    await expect(
+      authServer.updateOrganizationApiKey(
+        ownerActor,
+        { keyId: otherKey.id, name: "Cross-organization update" },
+        { headers: ownerHeaders }
+      )
+    ).rejects.toMatchObject({ code: "AUTH_API_KEY_NOT_FOUND" })
+    await expect(
+      authServer.revokeOrganizationApiKey(
+        ownerActor,
+        { keyId: otherKey.id },
+        { headers: ownerHeaders }
+      )
+    ).rejects.toMatchObject({ code: "AUTH_API_KEY_NOT_FOUND" })
+    await expect(
+      authServer.verifyApiKey({
+        key: otherKey.key,
+        permissions: { organization: ["read"] },
+      })
+    ).resolves.toMatchObject({
+      apiKeyId: otherKey.id,
+      organizationId: other.testOrganization.id,
     })
   })
 
@@ -423,6 +480,12 @@ describe("Better Auth email and password", () => {
     expect(signUpResponse.status).toBe(200)
     const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
     createdUserIds.push(signUpBody.user.id)
+
+    const rateLimitRows = await dbClient.pool.query<{ count: number }>(
+      'select "count" from "rate_limit"'
+    )
+
+    expect(rateLimitRows.rows.some((row) => row.count >= 1)).toBe(true)
 
     const signInResponse = await authServer.auth.handler(
       new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {

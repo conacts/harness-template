@@ -87,6 +87,32 @@ describe("managed API key Effect API", () => {
     })
   )
 
+  it.effect("rejects a created secret whose prefix does not match its configuration", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createManagedApiKeyEffect(
+          {
+            configId: apiKeyConfigIds.orgTest,
+            name: "Mismatched key",
+            organizationId: "org_test",
+            userId: "user_test",
+          },
+          {
+            authApi: {
+              ...createFailingAuthApi(),
+              createApiKey: async () => ({
+                ...betterAuthApiKey,
+                key: "usr_dev_secret",
+              }),
+            },
+          }
+        )
+      )
+
+      assert.strictEqual(error.code, "AUTH_API_KEY_OPERATION_FAILED")
+    })
+  )
+
   it.effect("rejects unknown API key configs before provider calls", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
@@ -142,6 +168,26 @@ describe("managed API key Effect API", () => {
     })
   )
 
+  it.effect("rejects owner filters that conflict with the selected configuration", () =>
+    Effect.gen(function* () {
+      const organizationError = yield* Effect.flip(
+        listManagedApiKeysEffect({
+          configId: apiKeyConfigIds.userDev,
+          organizationId: "org_test",
+        })
+      )
+      const userError = yield* Effect.flip(
+        listManagedApiKeysEffect({
+          configId: apiKeyConfigIds.orgTest,
+          userId: "user_test",
+        })
+      )
+
+      assert.strictEqual(organizationError.code, "AUTH_API_KEY_OWNER_TYPE_MISMATCH")
+      assert.strictEqual(userError.code, "AUTH_API_KEY_OWNER_TYPE_MISMATCH")
+    })
+  )
+
   it.effect("lists organization keys through Better Auth when session headers are present", () =>
     Effect.gen(function* () {
       const headers = new Headers({ cookie: "better-auth.session_token=test" })
@@ -183,6 +229,31 @@ describe("managed API key Effect API", () => {
       const firstApiKey = listed.apiKeys[0]
       assert.isDefined(firstApiKey)
       if (firstApiKey) assert.isFalse("key" in firstApiKey)
+    })
+  )
+
+  it.effect("fails closed when Better Auth returns another organization's key", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        listManagedApiKeysEffect(
+          {
+            configId: apiKeyConfigIds.orgTest,
+            organizationId: "org_test",
+          },
+          {
+            authApi: {
+              ...createFailingAuthApi(),
+              listApiKeys: async () => ({
+                apiKeys: [{ ...betterAuthApiKey, referenceId: "org_other" }],
+                total: 1,
+              }),
+            },
+            headers: new Headers({ cookie: "better-auth.session_token=test" }),
+          }
+        )
+      )
+
+      assert.strictEqual(error.code, "AUTH_API_KEY_OPERATION_FAILED")
     })
   )
 
@@ -240,6 +311,25 @@ describe("managed API key Effect API", () => {
 
       assert.isTrue(isAuthError(error))
       assert.strictEqual(error.code, "AUTH_API_KEY_NOT_FOUND")
+    })
+  )
+
+  it.effect("fails closed when a lookup returns a different configuration", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        getManagedApiKeyEffect(
+          { keyId: "key_test", organizationId: "org_test" },
+          {
+            authApi: {
+              ...createFailingAuthApi(),
+              getApiKey: async () => betterAuthApiKey,
+            },
+            headers: new Headers({ cookie: "better-auth.session_token=test" }),
+          }
+        )
+      )
+
+      assert.strictEqual(error.code, "AUTH_API_KEY_OPERATION_FAILED")
     })
   )
 

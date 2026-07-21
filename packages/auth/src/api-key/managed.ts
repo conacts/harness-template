@@ -1,6 +1,6 @@
 import type { db as databaseClient } from "@repo/db/client"
 import * as schema from "@repo/db/schema"
-import { and, count, desc, eq, type SQL } from "drizzle-orm"
+import { and, count, desc, eq, inArray, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 import { APIError } from "better-auth"
 
@@ -11,6 +11,7 @@ import {
   createApiKeyOwnerConflictError,
   createApiKeyOwnerFilterConflictError,
   createApiKeyOwnerRequiredError,
+  createApiKeyOwnerTypeMismatchError,
   createApiKeyPaginationInvalidError,
   createApiKeyRawKeyMissingError,
   createUnknownApiKeyConfigError,
@@ -19,6 +20,7 @@ import { normalizeApiPermissionSet } from "./permissions.js"
 import {
   apiKeyConfigIds,
   isApiKeyConfigId,
+  resolveApiKeyConfigIdFromKey,
   resolveApiKeyReferenceType,
   type ApiKeyConfigId,
   type ApiKeyReferenceType,
@@ -31,6 +33,7 @@ const organizationManagedApiKeyConfigIds = [
   apiKeyConfigIds.orgLive,
   apiKeyConfigIds.orgTest,
 ] as const
+const userManagedApiKeyConfigIds = [apiKeyConfigIds.userDev] as const
 
 export type ManagedApiKey = {
   configId: string
@@ -204,7 +207,24 @@ export const createManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.create")
     catch: (cause) => createApiKeyOperationFailedError("createApiKey", cause),
   })
 
-  return yield* serializeCreatedApiKeyEffect(created)
+  const serialized = yield* serializeCreatedApiKeyEffect(created)
+  const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
+  const referenceId = referenceType === "organization" ? input.organizationId : input.userId
+
+  yield* assertManagedApiKeyIdentityEffect(serialized, {
+    configId,
+    referenceId,
+    referenceType,
+  })
+
+  if (resolveApiKeyConfigIdFromKey(serialized.key) !== configId) {
+    return yield* failProviderInvariantEffect(
+      "createApiKey",
+      "Created API key prefix did not match its requested configuration."
+    )
+  }
+
+  return serialized
 })
 
 export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(function* (
@@ -216,7 +236,7 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
   const configId = yield* parseOptionalApiKeyConfigIdEffect(input.configId)
   const headers = options.headers
 
-  yield* assertListOwnerFiltersEffect(input)
+  yield* assertListOwnerFiltersEffect(input, configId)
 
   if (headers && !input.userId) {
     const authApi = yield* resolveManagedApiKeyAuthApiEffect(options.authApi)
@@ -236,8 +256,12 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
       catch: (cause) => createApiKeyOperationFailedError("listApiKeys", cause),
     })
 
+    const apiKeys = yield* serializeApiKeysEffect(listed.apiKeys)
+
+    yield* assertListedApiKeysMatchFiltersEffect(apiKeys, { ...input, configId })
+
     return {
-      apiKeys: yield* serializeApiKeysEffect(listed.apiKeys),
+      apiKeys,
       limit: listed.limit ?? limit,
       offset: listed.offset ?? offset,
       total: listed.total,
@@ -270,6 +294,8 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
     catch: (cause) => createApiKeyOperationFailedError("listApiKeys", cause),
   })
   const apiKeys = yield* serializeApiKeysEffect(rows)
+
+  yield* assertListedApiKeysMatchFiltersEffect(apiKeys, { ...input, configId })
 
   return {
     apiKeys,
@@ -309,12 +335,21 @@ export const getManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.get")(funct
 
     const serialized = yield* serializeManagedApiKeyEffect(apiKey)
 
-    if (
-      serialized.referenceType === "organization" &&
-      serialized.referenceId === input.organizationId
-    ) {
-      return serialized
+    if (serialized.configId !== configId) {
+      return yield* failProviderInvariantEffect(
+        "getApiKey",
+        "Better Auth returned an API key from a different configuration."
+      )
     }
+
+    if (
+      serialized.referenceType !== "organization" ||
+      serialized.referenceId !== input.organizationId
+    ) {
+      continue
+    }
+
+    return serialized
   }
 
   return yield* Effect.fail(createApiKeyNotFoundError(input.keyId))
@@ -339,7 +374,14 @@ export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")
     catch: (cause) => createApiKeyOperationFailedError("revokeApiKey", cause),
   })
 
-  return yield* serializeManagedApiKeyEffect(updated)
+  const serialized = yield* serializeManagedApiKeyEffect(updated)
+
+  yield* assertManagedApiKeyIdentityEffect(serialized, {
+    configId,
+    keyId: input.keyId,
+  })
+
+  return serialized
 })
 
 export const updateManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.update")(function* (
@@ -363,7 +405,14 @@ export const updateManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.update")
     catch: (cause) => createApiKeyOperationFailedError("updateApiKey", cause),
   })
 
-  return yield* serializeManagedApiKeyEffect(updated)
+  const serialized = yield* serializeManagedApiKeyEffect(updated)
+
+  yield* assertManagedApiKeyIdentityEffect(serialized, {
+    configId,
+    keyId: input.keyId,
+  })
+
+  return serialized
 })
 
 const resolveManagedApiKeyAuthApiEffect = Effect.fn("auth.managedApiKeys.resolveAuthApi")(
@@ -473,20 +522,106 @@ const createApiKeyFiltersEffect = Effect.fn("auth.managedApiKeys.createFilters")
 
   if (input.organizationId) {
     filters.push(eq(schema.apikey.referenceId, input.organizationId))
+    if (!input.configId) {
+      filters.push(inArray(schema.apikey.configId, organizationManagedApiKeyConfigIds))
+    }
   }
 
   if (input.userId) {
     filters.push(eq(schema.apikey.referenceId, input.userId))
+    if (!input.configId) {
+      filters.push(inArray(schema.apikey.configId, userManagedApiKeyConfigIds))
+    }
   }
 
   return filters
 })
 
 const assertListOwnerFiltersEffect = Effect.fn("auth.managedApiKeys.assertListOwnerFilters")(
-  function* (input: ListManagedApiKeysInput) {
+  function* (input: ListManagedApiKeysInput, configId: ApiKeyConfigId | undefined) {
     if (input.organizationId && input.userId) {
       return yield* Effect.fail(createApiKeyOwnerFilterConflictError())
     }
+
+    if (!configId) return
+
+    const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
+
+    if (input.organizationId && referenceType !== "organization") {
+      return yield* Effect.fail(
+        createApiKeyOwnerTypeMismatchError(configId, referenceType, "organization")
+      )
+    }
+
+    if (input.userId && referenceType !== "user") {
+      return yield* Effect.fail(createApiKeyOwnerTypeMismatchError(configId, referenceType, "user"))
+    }
+  }
+)
+
+const assertListedApiKeysMatchFiltersEffect = Effect.fn("auth.managedApiKeys.assertListedIdentity")(
+  function* (
+    apiKeys: readonly ManagedApiKey[],
+    input: ListManagedApiKeysInput & { readonly configId?: ApiKeyConfigId }
+  ) {
+    for (const apiKey of apiKeys) {
+      if (input.configId && apiKey.configId !== input.configId) {
+        return yield* failProviderInvariantEffect(
+          "listApiKeys",
+          "Better Auth returned an API key from a different configuration."
+        )
+      }
+
+      if (
+        input.organizationId &&
+        (apiKey.referenceType !== "organization" || apiKey.referenceId !== input.organizationId)
+      ) {
+        return yield* failProviderInvariantEffect(
+          "listApiKeys",
+          "Better Auth returned an API key from a different organization."
+        )
+      }
+
+      if (
+        input.userId &&
+        (apiKey.referenceType !== "user" || apiKey.referenceId !== input.userId)
+      ) {
+        return yield* failProviderInvariantEffect(
+          "listApiKeys",
+          "API key storage returned an API key for a different user."
+        )
+      }
+    }
+  }
+)
+
+const assertManagedApiKeyIdentityEffect = Effect.fn("auth.managedApiKeys.assertIdentity")(
+  function* (
+    apiKey: ManagedApiKey,
+    expected: {
+      readonly configId: ApiKeyConfigId
+      readonly keyId?: string
+      readonly referenceId?: string
+      readonly referenceType?: ApiKeyReferenceType
+    }
+  ) {
+    if (
+      apiKey.configId !== expected.configId ||
+      (expected.keyId !== undefined && apiKey.id !== expected.keyId) ||
+      (expected.referenceId !== undefined && apiKey.referenceId !== expected.referenceId) ||
+      (expected.referenceType !== undefined && apiKey.referenceType !== expected.referenceType)
+    ) {
+      return yield* failProviderInvariantEffect(
+        "validateApiKeyIdentity",
+        "Better Auth returned API key identity outside the requested owner or configuration."
+      )
+    }
+  }
+)
+
+const failProviderInvariantEffect = Effect.fn("auth.managedApiKeys.failProviderInvariant")(
+  function* (operation: string, message: string) {
+    return yield* Effect.fail(createApiKeyOperationFailedError(operation, new Error(message)))
   }
 )
 
@@ -508,6 +643,13 @@ const serializeCreatedApiKeyEffect = Effect.fn("auth.managedApiKeys.serializeCre
 const serializeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.serialize")(function* (
   apiKey: BetterAuthApiKey
 ) {
+  if (!apiKey.id.trim() || !apiKey.referenceId.trim()) {
+    return yield* failProviderInvariantEffect(
+      "serializeApiKey",
+      "Better Auth returned API key identity with a missing stable id."
+    )
+  }
+
   const referenceType = yield* readApiKeyReferenceTypeEffect(apiKey.configId)
 
   return {

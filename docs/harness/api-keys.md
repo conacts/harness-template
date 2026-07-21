@@ -34,8 +34,10 @@ mutations must use the product routes above so creation, settings updates, and
 revocation cannot bypass the required audit lifecycle. Other Better Auth routes
 continue through the shared auth handler.
 
-Authenticated product listing and ownership lookup forward the original browser
-session headers to Better Auth's `listApiKeys` and `getApiKey` server methods.
+Authenticated product listing and ownership lookup forward only the browser
+session cookie, bounded by the same 16 KiB limit as session resolution, to
+Better Auth's `listApiKeys` and `getApiKey` server methods. Authorization,
+API-key, origin, forwarding, and unrelated request headers are not forwarded.
 This keeps organization RBAC, expired-key cleanup, metadata migration, and the
 configured Better Auth storage backend authoritative. The sessionless local CLI
 list command retains a database-backed operator path because Better Auth does not
@@ -74,6 +76,13 @@ prefix, configuration, permissions, timestamps, and status. Update accepts one
 or more of name, expiry, and permissions. It does not expose `enabled`; revoked
 keys cannot be re-enabled through the product surface. Cross-organization
 update and revoke attempts return not found.
+
+Every Better Auth management response is checked against the requested key id,
+configuration, owner type, and owner id before metadata is returned or audited.
+Verification also requires the raw key prefix, requested configuration, and
+verified record configuration to agree. Provider or adapter mismatches fail
+closed as unavailable outcomes instead of becoming cross-organization metadata
+or environment confusion.
 
 The settings edit form initializes from sanitized key metadata and submits only
 fields the user changed. Choosing a new expiry renews it from the time of the

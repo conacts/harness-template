@@ -15,6 +15,7 @@ import {
   organizationAccessControl,
   organizationRoles,
 } from "./organization/index.js"
+import { betterAuthRateLimitOptions } from "./rate-limit.js"
 
 const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
   appUrl: env.NEXT_PUBLIC_APP_URL,
@@ -56,6 +57,7 @@ const betterAuthOptions = {
     admin(),
     apiKey(betterAuthApiKeyConfigurations),
   ] as const,
+  rateLimit: betterAuthRateLimitOptions,
 } satisfies BetterAuthOptions
 
 export const auth = betterAuth(betterAuthOptions)

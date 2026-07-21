@@ -98,6 +98,32 @@ describe("organization API key routes", () => {
     expect(manager.create).not.toHaveBeenCalled()
   })
 
+  it("denies member updates and revocation before the credential manager runs", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => memberActor,
+    })
+    const updateResponse = await app.request("/api-keys/key_test", {
+      body: JSON.stringify({ name: "Denied update" }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "PATCH",
+    })
+    const revokeResponse = await app.request("/api-keys/key_test/revoke", {
+      headers: { cookie: "better-auth.session_token=test" },
+      method: "POST",
+    })
+
+    expect(updateResponse.status).toBe(403)
+    expect(revokeResponse.status).toBe(403)
+    expect(manager.update).not.toHaveBeenCalled()
+    expect(manager.revoke).not.toHaveBeenCalled()
+  })
+
   it("rejects grants outside the canonical vocabulary before dispatch", async () => {
     const manager = createManager()
     const app = createApiApp({

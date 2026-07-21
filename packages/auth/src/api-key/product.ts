@@ -2,6 +2,8 @@ import { createAuditService, type AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import { hasProductPermission, type UserActorContext } from "../actor.js"
+import { createSessionHeaders } from "../session/resolve.js"
+import { createApiKeyOperationFailedError } from "./errors.js"
 import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "./managed.js"
 import {
   OrganizationApiKeyAuditError,
@@ -96,6 +98,7 @@ export function createOrganizationApiKeyService(
     context: OrganizationApiKeyRequestContext
   ) {
     yield* requireApiKeyPermissionEffect(actor, "read")
+    const headers = yield* createManagementSessionHeadersEffect(context.headers)
     const lists = yield* Effect.all(
       organizationApiKeyConfigIds.map((configId) =>
         options.managedApiKeys.listManagedApiKeysEffect(
@@ -103,13 +106,17 @@ export function createOrganizationApiKeyService(
             configId,
             organizationId: actor.organizationId,
           },
-          { headers: context.headers }
+          { headers }
         )
       )
     )
     const apiKeys = lists
       .flatMap((list) => list.apiKeys)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+
+    yield* Effect.all(
+      apiKeys.map((apiKey) => assertOrganizationManagedApiKeyEffect(actor, apiKey, "listApiKeys"))
+    )
 
     return {
       apiKeys,
@@ -137,6 +144,8 @@ export function createOrganizationApiKeyService(
       userId: actor.userId,
     })
 
+    yield* assertOrganizationManagedApiKeyEffect(actor, created, "createApiKey")
+
     yield* recordAuditEffect(audit, {
       action: organizationApiKeyAuditActions.created,
       actor,
@@ -153,18 +162,23 @@ export function createOrganizationApiKeyService(
   ) {
     yield* requireApiKeyPermissionEffect(actor, "delete")
     const keyId = yield* normalizeKeyIdEffect(input.keyId)
+    const headers = yield* createManagementSessionHeadersEffect(context.headers)
     const existing = yield* options.managedApiKeys.getManagedApiKeyEffect(
       {
         keyId,
         organizationId: actor.organizationId,
       },
-      { headers: context.headers }
+      { headers }
     )
+
+    yield* assertOrganizationManagedApiKeyEffect(actor, existing, "revokeApiKey")
     const revoked = yield* options.managedApiKeys.revokeManagedApiKeyEffect({
       configId: existing.configId,
       keyId,
       userId: actor.userId,
     })
+
+    yield* assertSameManagedApiKeyIdentityEffect(existing, revoked, "revokeApiKey")
 
     yield* recordAuditEffect(audit, {
       action: organizationApiKeyAuditActions.revoked,
@@ -182,13 +196,16 @@ export function createOrganizationApiKeyService(
   ) {
     yield* requireApiKeyPermissionEffect(actor, "update")
     const update = yield* normalizeUpdateInputEffect(input)
+    const headers = yield* createManagementSessionHeadersEffect(context.headers)
     const existing = yield* options.managedApiKeys.getManagedApiKeyEffect(
       {
         keyId: update.keyId,
         organizationId: actor.organizationId,
       },
-      { headers: context.headers }
+      { headers }
     )
+
+    yield* assertOrganizationManagedApiKeyEffect(actor, existing, "updateApiKey")
     const updated = yield* options.managedApiKeys.updateManagedApiKeyEffect({
       configId: existing.configId,
       expiresIn: update.expiresIn,
@@ -197,6 +214,8 @@ export function createOrganizationApiKeyService(
       permissions: update.permissions,
       userId: actor.userId,
     })
+
+    yield* assertSameManagedApiKeyIdentityEffect(existing, updated, "updateApiKey")
 
     yield* recordAuditEffect(audit, {
       action: organizationApiKeyAuditActions.updated,
@@ -218,6 +237,49 @@ const requireApiKeyPermissionEffect = Effect.fn("auth.organizationApiKeys.requir
     }
   }
 )
+
+const createManagementSessionHeadersEffect = Effect.fn(
+  "auth.organizationApiKeys.createSessionHeaders"
+)(function* (headers: Headers) {
+  return yield* createSessionHeaders(headers.get("cookie")).pipe(
+    Effect.mapError((cause) => createApiKeyOperationFailedError("createSessionHeaders", cause))
+  )
+})
+
+const assertSameManagedApiKeyIdentityEffect = Effect.fn(
+  "auth.organizationApiKeys.assertManagedIdentity"
+)(function* (existing: ManagedApiKey, mutated: ManagedApiKey, operation: string) {
+  if (
+    existing.id !== mutated.id ||
+    existing.configId !== mutated.configId ||
+    existing.referenceId !== mutated.referenceId ||
+    existing.referenceType !== mutated.referenceType
+  ) {
+    return yield* Effect.fail(
+      createApiKeyOperationFailedError(
+        operation,
+        new Error("Better Auth returned API key identity outside the verified owner boundary.")
+      )
+    )
+  }
+})
+
+const assertOrganizationManagedApiKeyEffect = Effect.fn(
+  "auth.organizationApiKeys.assertOrganizationOwner"
+)(function* (actor: UserActorContext, apiKey: ManagedApiKey, operation: string) {
+  if (
+    apiKey.referenceType !== "organization" ||
+    apiKey.referenceId !== actor.organizationId ||
+    !organizationApiKeyConfigIds.some((configId) => configId === apiKey.configId)
+  ) {
+    return yield* Effect.fail(
+      createApiKeyOperationFailedError(
+        operation,
+        new Error("Better Auth returned API key identity outside the active organization.")
+      )
+    )
+  }
+})
 
 const normalizeUpdateInputEffect = Effect.fn("auth.organizationApiKeys.normalizeUpdate")(function* (
   input: UpdateOrganizationApiKeyInput

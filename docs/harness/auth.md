@@ -112,6 +112,14 @@ returns to this same selection state with only the current authorized list. Do
 not persist a second active-organization cookie or client-only organization
 list.
 
+Better Auth's global request limiter is explicitly enabled in every environment
+and stores counters in the worktree-local Postgres `rate_limit` table. This
+keeps enforcement consistent across serverless instances and local processes
+instead of relying on per-process memory. Better Auth's endpoint-specific rules
+still take precedence over the 100-request, 60-second baseline. HTTP requests
+are rate limited; trusted server-side `auth.api` calls remain outside that
+boundary as defined by Better Auth.
+
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
 browser `Origin` to match the actual request-target origin. The route therefore

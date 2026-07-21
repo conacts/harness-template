@@ -7,6 +7,7 @@ export const authErrorCodes = [
   "AUTH_API_KEY_OWNER_CONFLICT",
   "AUTH_API_KEY_OWNER_FILTER_CONFLICT",
   "AUTH_API_KEY_OWNER_REQUIRED",
+  "AUTH_API_KEY_OWNER_TYPE_MISMATCH",
   "AUTH_API_KEY_OPERATION_FAILED",
   "AUTH_API_KEY_PAGINATION_INVALID",
   "AUTH_API_KEY_RAW_KEY_MISSING",
@@ -79,6 +80,29 @@ export class ApiKeyOwnerRequiredError extends Schema.TaggedErrorClass<ApiKeyOwne
       ...args,
       code: "AUTH_API_KEY_OWNER_REQUIRED",
       message: `organizationId is required when creating ${args.configId} API keys.`,
+    })
+  }
+}
+
+export class ApiKeyOwnerTypeMismatchError extends Schema.TaggedErrorClass<ApiKeyOwnerTypeMismatchError>()(
+  "ApiKeyOwnerTypeMismatchError",
+  {
+    code: Schema.Literal("AUTH_API_KEY_OWNER_TYPE_MISMATCH"),
+    configId: Schema.String,
+    expectedOwnerType: Schema.Literals(["organization", "user"]),
+    message: Schema.String,
+    receivedOwnerType: Schema.Literals(["organization", "user"]),
+  }
+) {
+  constructor(args: {
+    readonly configId: string
+    readonly expectedOwnerType: "organization" | "user"
+    readonly receivedOwnerType: "organization" | "user"
+  }) {
+    super({
+      ...args,
+      code: "AUTH_API_KEY_OWNER_TYPE_MISMATCH",
+      message: `API key config ${args.configId} is ${args.expectedOwnerType}-owned, not ${args.receivedOwnerType}-owned.`,
     })
   }
 }
@@ -193,6 +217,7 @@ export type AuthError =
   | ApiKeyOwnerConflictError
   | ApiKeyOwnerFilterConflictError
   | ApiKeyOwnerRequiredError
+  | ApiKeyOwnerTypeMismatchError
   | ApiKeyPaginationInvalidError
   | ApiKeyRawKeyMissingError
   | ApiKeyVerificationFailedError
@@ -222,6 +247,14 @@ export function createApiKeyOwnerFilterConflictError() {
 
 export function createApiKeyOwnerRequiredError(configId: string) {
   return new ApiKeyOwnerRequiredError({ configId })
+}
+
+export function createApiKeyOwnerTypeMismatchError(
+  configId: string,
+  expectedOwnerType: "organization" | "user",
+  receivedOwnerType: "organization" | "user"
+) {
+  return new ApiKeyOwnerTypeMismatchError({ configId, expectedOwnerType, receivedOwnerType })
 }
 
 export function createApiKeyLimitExceededError(limit: number, maximum: number) {

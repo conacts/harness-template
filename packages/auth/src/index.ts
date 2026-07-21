@@ -5,6 +5,7 @@ export {
   ApiKeyOwnerConflictError,
   ApiKeyOwnerFilterConflictError,
   ApiKeyOwnerRequiredError,
+  ApiKeyOwnerTypeMismatchError,
   ApiKeyPaginationInvalidError,
   ApiKeyRawKeyMissingError,
   ApiKeyVerificationFailedError,
