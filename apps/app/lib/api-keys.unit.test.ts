@@ -40,6 +40,11 @@ describe("API key settings data", () => {
     })
   })
 
+  it("fails closed when a selection is outside the shared issuance vocabulary", () => {
+    expect(composeApiKeyPermissionSet(new Set(["document:read"]))).toEqual({})
+    expect(composeApiKeyPermissionSet(new Set(["workspace:publish"]))).toEqual({})
+  })
+
   it("loads only validated redacted metadata with the forwarded browser session", async () => {
     const request = vi
       .fn<typeof fetch>()
@@ -110,6 +115,34 @@ describe("API key settings data", () => {
       "/api/product/api-keys/key_123/revoke",
       expect.objectContaining({ credentials: "same-origin", method: "POST" })
     )
+  })
+
+  it("does not submit resources or actions outside the organization-key grant vocabulary", async () => {
+    const request = vi.fn<typeof fetch>()
+
+    await expect(
+      createOrganizationApiKey(
+        {
+          configId: "org_test",
+          expiresIn: 2_592_000,
+          name: "Unsupported grant",
+          permissions: { document: ["read"] },
+        },
+        request
+      )
+    ).resolves.toMatchObject({ status: "validation" })
+    await expect(
+      createOrganizationApiKey(
+        {
+          configId: "org_test",
+          expiresIn: 2_592_000,
+          name: "Unsupported action",
+          permissions: { organization: ["delete"] },
+        },
+        request
+      )
+    ).resolves.toMatchObject({ status: "validation" })
+    expect(request).not.toHaveBeenCalled()
   })
 
   it("strips an unexpected raw secret from list responses", async () => {

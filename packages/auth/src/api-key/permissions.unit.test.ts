@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { isApiPermissionSet, normalizeApiPermissionSet } from "./permissions.js"
+import {
+  isApiPermissionSet,
+  normalizeApiPermissionSet,
+  normalizeOrganizationApiKeyGrant,
+} from "./permissions.js"
 
 describe("api permission sets", () => {
   it("accepts permission sets as objects or encoded JSON", () => {
@@ -32,5 +36,29 @@ describe("api permission sets", () => {
         organization: ["read", 1],
       })
     ).toBeNull()
+  })
+
+  it("normalizes supported organization grants and adds workspace tenant gates", () => {
+    expect(
+      normalizeOrganizationApiKeyGrant({
+        workspace: [" read ", "create", "read"],
+      })
+    ).toEqual({
+      organization: ["read", "write"],
+      workspace: ["create", "read"],
+    })
+    expect(
+      normalizeOrganizationApiKeyGrant({
+        member: ["read"],
+        organization: ["read"],
+      })
+    ).toEqual({ member: ["read"], organization: ["read"] })
+  })
+
+  it("rejects empty grants and resources or actions outside the issuance vocabulary", () => {
+    expect(normalizeOrganizationApiKeyGrant({})).toBeNull()
+    expect(normalizeOrganizationApiKeyGrant({ document: ["read"] })).toBeNull()
+    expect(normalizeOrganizationApiKeyGrant({ organization: ["delete"] })).toBeNull()
+    expect(normalizeOrganizationApiKeyGrant({ workspace: [] })).toBeNull()
   })
 })

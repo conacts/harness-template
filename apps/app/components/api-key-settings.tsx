@@ -2,7 +2,11 @@
 
 import { useState, type FormEvent } from "react"
 import { AlertCircle, CheckCircle2, Copy, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react"
-import { apiKeyConstraints } from "@repo/auth/api-key-policy"
+import {
+  apiKeyConstraints,
+  organizationApiKeySelectableGrants,
+  type OrganizationApiKeySelectableGrant,
+} from "@repo/auth/api-key-policy"
 
 import {
   createOrganizationApiKey,
@@ -35,14 +39,14 @@ type ApiKeySettingsProps = {
   readonly membershipRole: string
 }
 
-const permissionOptions = [
-  { action: "read", label: "Read organization", resource: "organization" },
-  { action: "read", label: "Read members", resource: "member" },
-  { action: "read", label: "Read workspaces", resource: "workspace" },
-  { action: "create", label: "Create workspaces", resource: "workspace" },
-  { action: "update", label: "Update workspaces", resource: "workspace" },
-  { action: "delete", label: "Delete workspaces", resource: "workspace" },
-] as const
+const permissionLabels = {
+  "member:read": "Read members",
+  "organization:read": "Read organization",
+  "workspace:create": "Create workspaces",
+  "workspace:delete": "Delete workspaces",
+  "workspace:read": "Read workspaces",
+  "workspace:update": "Update workspaces",
+} as const
 
 export function ApiKeySettings({
   canCreate,
@@ -206,7 +210,7 @@ export function ApiKeySettings({
             <fieldset className="grid gap-3 rounded-lg border p-3">
               <legend className="px-1 text-sm font-medium">Permissions</legend>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {permissionOptions.map((permission) => {
+                {organizationApiKeySelectableGrants.map((permission) => {
                   const id = `${permission.resource}:${permission.action}`
                   return (
                     <div className="flex items-center gap-2" key={id}>
@@ -219,7 +223,9 @@ export function ApiKeySettings({
                           )
                         }
                       />
-                      <Label htmlFor={`permission-${id}`}>{permission.label}</Label>
+                      <Label htmlFor={`permission-${id}`}>
+                        {permissionLabels[grantSelectionId(permission)]}
+                      </Label>
                     </div>
                   )
                 })}
@@ -331,6 +337,19 @@ export function ApiKeySettings({
       </CardContent>
     </Card>
   )
+}
+
+function grantSelectionId(
+  permission: OrganizationApiKeySelectableGrant
+): keyof typeof permissionLabels {
+  switch (permission.resource) {
+    case "member":
+      return "member:read"
+    case "organization":
+      return "organization:read"
+    case "workspace":
+      return `workspace:${permission.action}`
+  }
 }
 
 function RevokeButton({

@@ -29,6 +29,32 @@ export const defaultApiKeyPermissions = {
   organization: ["read"],
 } satisfies ApiPermissionSet
 
+export const organizationApiKeyGrantVocabulary = {
+  member: ["read"],
+  organization: ["read", "write"],
+  workspace: ["create", "delete", "read", "update"],
+} as const
+
+export type OrganizationApiKeyGrantResource = keyof typeof organizationApiKeyGrantVocabulary
+
+export type OrganizationApiKeyGrantSelection = {
+  [Resource in OrganizationApiKeyGrantResource]: {
+    readonly action: (typeof organizationApiKeyGrantVocabulary)[Resource][number]
+    readonly resource: Resource
+  }
+}[OrganizationApiKeyGrantResource]
+
+export const organizationApiKeySelectableGrants = [
+  { action: "read", resource: "organization" },
+  { action: "read", resource: "member" },
+  { action: "read", resource: "workspace" },
+  { action: "create", resource: "workspace" },
+  { action: "update", resource: "workspace" },
+  { action: "delete", resource: "workspace" },
+] satisfies readonly OrganizationApiKeyGrantSelection[]
+
+export type OrganizationApiKeySelectableGrant = (typeof organizationApiKeySelectableGrants)[number]
+
 type ApiKeyRateLimitConfig = {
   enabled: true
   maxRequests: number

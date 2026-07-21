@@ -13,7 +13,11 @@ export {
   authErrorCodes,
   isAuthError,
 } from "./errors.js"
-export { isApiPermissionSet, normalizeApiPermissionSet } from "./permissions.js"
+export {
+  isApiPermissionSet,
+  normalizeApiPermissionSet,
+  normalizeOrganizationApiKeyGrant,
+} from "./permissions.js"
 export {
   createOrganizationApiKeyService,
   organizationApiKeyAuditActions,
@@ -37,6 +41,8 @@ export {
   apiKeyPrefixes,
   defaultApiKeyPermissions,
   isApiKeyConfigId,
+  organizationApiKeyGrantVocabulary,
+  organizationApiKeySelectableGrants,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
@@ -48,6 +54,9 @@ export type {
   ApiKeyEnvironment,
   ApiKeyReferenceType,
   ApiPermissionSet,
+  OrganizationApiKeyGrantResource,
+  OrganizationApiKeyGrantSelection,
+  OrganizationApiKeySelectableGrant,
 } from "./policy.js"
 export type {
   CreateOrganizationApiKeyInput,

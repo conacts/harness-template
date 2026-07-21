@@ -10,7 +10,12 @@ import {
   OrganizationApiKeyInputError,
   OrganizationApiKeyPermissionDeniedError,
 } from "./product-errors.js"
-import { apiKeyConfigIds, apiKeyConstraints, type ApiPermissionSet } from "./policy.js"
+import {
+  apiKeyConfigIds,
+  apiKeyConstraints,
+  normalizeOrganizationApiKeyGrant,
+  type ApiPermissionSet,
+} from "./policy.js"
 import type { AuthServerService } from "./service.js"
 
 export const organizationApiKeyAuditActions = {
@@ -227,47 +232,18 @@ const normalizeExpiryEffect = Effect.fn("auth.organizationApiKeys.normalizeExpir
 
 const normalizePermissionGrantEffect = Effect.fn("auth.organizationApiKeys.normalizePermissions")(
   function* (input: ApiPermissionSet) {
-    const entries = Object.entries(input)
+    const normalized = normalizeOrganizationApiKeyGrant(input)
 
-    if (entries.length === 0 || entries.length > 32) {
+    if (!normalized) {
       return yield* Effect.fail(
         new OrganizationApiKeyInputError(
           "permissions",
-          "Select between 1 and 32 permission resources."
+          "Select at least one supported organization, member, or workspace permission."
         )
       )
     }
 
-    const normalized: ApiPermissionSet = {}
-
-    for (const [rawResource, rawActions] of entries) {
-      const resource = rawResource.trim()
-      const actions = [...new Set(rawActions.map((action) => action.trim()))].filter(Boolean).sort()
-
-      if (!resource || resource.length > 64 || actions.length === 0 || actions.length > 32) {
-        return yield* Effect.fail(
-          new OrganizationApiKeyInputError(
-            "permissions",
-            "Permission resources and actions must be non-empty and at most 64 characters."
-          )
-        )
-      }
-
-      if (actions.some((action) => action.length > 64)) {
-        return yield* Effect.fail(
-          new OrganizationApiKeyInputError(
-            "permissions",
-            "Permission resources and actions must be non-empty and at most 64 characters."
-          )
-        )
-      }
-
-      normalized[resource] = actions
-    }
-
-    return Object.fromEntries(
-      Object.entries(normalized).sort(([left], [right]) => left.localeCompare(right))
-    )
+    return normalized
   }
 )
 

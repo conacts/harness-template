@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { betterAuthApiKeyConfigurations } from "./better-auth-config.js"
-import { apiKeyConfigDefinitions, apiKeyConstraints } from "./config.js"
+import { apiKeyConfigDefinitions, apiKeyConstraints, defaultApiKeyPermissions } from "./config.js"
 
 describe("Better Auth API key configuration", () => {
   it("aligns every configuration with the product limits and security contract", () => {
@@ -18,6 +18,9 @@ describe("Better Auth API key configuration", () => {
         },
         maximumNameLength: apiKeyConstraints.name.maximumLength,
         minimumNameLength: apiKeyConstraints.name.minimumLength,
+        permissions: {
+          defaultPermissions: defaultApiKeyPermissions,
+        },
         requireName: true,
         startingCharactersConfig: {
           charactersLength: apiKeyConstraints.startingCharactersLength,

@@ -1428,7 +1428,9 @@ export interface components {
       expiresIn: number
       name: string
       permissions: {
-        [key: string]: string[]
+        member?: "read"[]
+        organization?: ("read" | "write")[]
+        workspace?: ("create" | "delete" | "read" | "update")[]
       }
     }
     WorkspaceListResponse: {

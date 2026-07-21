@@ -600,12 +600,33 @@
           },
           "permissions": {
             "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
+            "properties": {
+              "member": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["read"]
+                },
+                "minItems": 1
+              },
+              "organization": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["read", "write"]
+                },
+                "minItems": 1
+              },
+              "workspace": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["create", "delete", "read", "update"]
+                },
+                "minItems": 1
               }
-            }
+            },
+            "additionalProperties": false
           }
         },
         "required": ["configId", "expiresIn", "name", "permissions"]

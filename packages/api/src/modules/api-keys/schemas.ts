@@ -1,7 +1,16 @@
 import { z } from "@hono/zod-openapi"
-import { apiKeyConstraints } from "@repo/auth/api-key-policy"
+import { apiKeyConstraints, organizationApiKeyGrantVocabulary } from "@repo/auth/api-key-policy"
 
 const organizationApiKeyPermissionSetSchema = z.record(z.string(), z.array(z.string()))
+const organizationApiKeyGrantSchema = z
+  .strictObject({
+    member: z.array(z.enum(organizationApiKeyGrantVocabulary.member)).min(1).optional(),
+    organization: z.array(z.enum(organizationApiKeyGrantVocabulary.organization)).min(1).optional(),
+    workspace: z.array(z.enum(organizationApiKeyGrantVocabulary.workspace)).min(1).optional(),
+  })
+  .refine((permissions) => Object.keys(permissions).length > 0, {
+    message: "Select at least one permission.",
+  })
 
 export const organizationApiKeyResponseSchema = z
   .object({
@@ -42,7 +51,7 @@ export const createOrganizationApiKeyRequestSchema = z
       .trim()
       .min(apiKeyConstraints.name.minimumLength)
       .max(apiKeyConstraints.name.maximumLength),
-    permissions: organizationApiKeyPermissionSetSchema,
+    permissions: organizationApiKeyGrantSchema,
   })
   .openapi("CreateOrganizationApiKeyRequest")
 

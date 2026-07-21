@@ -1,8 +1,6 @@
-export type ApiKeyPermissionSet = Record<string, string[]>
+import { normalizeOrganizationApiKeyGrant, type ApiPermissionSet } from "@repo/auth/api-key-policy"
 
-const workspaceMutationActions = new Set(["create", "delete", "update"])
-
-export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiKeyPermissionSet {
+export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiPermissionSet {
   const permissions = new Map<string, Set<string>>()
 
   for (const value of selected) {
@@ -12,21 +10,11 @@ export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiKe
     addPermission(permissions, resource, action)
   }
 
-  const workspaceActions = permissions.get("workspace")
-
-  if (workspaceActions?.has("read")) {
-    addPermission(permissions, "organization", "read")
-  }
-
-  if ([...(workspaceActions ?? [])].some((action) => workspaceMutationActions.has(action))) {
-    addPermission(permissions, "organization", "write")
-  }
-
-  return Object.fromEntries(
-    [...permissions.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([resource, actions]) => [resource, [...actions].sort()])
+  const input = Object.fromEntries(
+    [...permissions.entries()].map(([resource, actions]) => [resource, [...actions]])
   )
+
+  return normalizeOrganizationApiKeyGrant(input) ?? {}
 }
 
 function addPermission(permissions: Map<string, Set<string>>, resource: string, action: string) {

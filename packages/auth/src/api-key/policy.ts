@@ -2,6 +2,8 @@ import { apiKeyConfigs, findApiKeyConfig } from "./config.js"
 import type { ApiKeyConfigId, ApiKeyEnvironment, ApiKeyReferenceType } from "./config.js"
 import type { ApiKeyActorContext } from "../actor.js"
 
+export { normalizeOrganizationApiKeyGrant } from "./permissions.js"
+
 export {
   apiKeyConfigDefinitions,
   apiKeyConstraints,
@@ -11,6 +13,8 @@ export {
   apiKeyPermissions,
   apiKeyPrefixes,
   defaultApiKeyPermissions,
+  organizationApiKeyGrantVocabulary,
+  organizationApiKeySelectableGrants,
 } from "./config.js"
 
 export type {
@@ -18,6 +22,9 @@ export type {
   ApiKeyEnvironment,
   ApiKeyReferenceType,
   ApiPermissionSet,
+  OrganizationApiKeyGrantResource,
+  OrganizationApiKeyGrantSelection,
+  OrganizationApiKeySelectableGrant,
 } from "./config.js"
 
 export type ApiActorContext = ApiKeyActorContext

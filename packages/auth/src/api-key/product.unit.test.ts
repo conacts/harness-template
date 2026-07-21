@@ -30,7 +30,7 @@ const browserRequestContext = {
 }
 
 describe("organization API key service", () => {
-  it.effect("normalizes grants and records redacted creation audit", () =>
+  it.effect("normalizes grants, adds tenant gates, and records redacted creation audit", () =>
     Effect.gen(function* () {
       const auditRepository = createMemoryAuditEventRepository()
       const calls: CreateManagedApiKeyInput[] = []
@@ -42,7 +42,11 @@ describe("organization API key service", () => {
         managedApiKeys: createManagedService({
           createManagedApiKeyEffect: (input) => {
             calls.push(input)
-            return Effect.succeed({ ...apiKeyRecord, key: "org_test_secret" })
+            return Effect.succeed({
+              ...apiKeyRecord,
+              key: "org_test_secret",
+              permissions: input.permissions ?? null,
+            })
           },
         }),
       })
@@ -68,7 +72,7 @@ describe("organization API key service", () => {
         name: "CI key",
         organizationId: "org_test",
         permissions: {
-          organization: ["read"],
+          organization: ["read", "write"],
           workspace: ["create", "read"],
         },
         userId: "user_admin",
@@ -81,10 +85,45 @@ describe("organization API key service", () => {
       assert.deepStrictEqual(createdEvent.metadataJson, {
         configId: "org_test",
         expiresAt: "2026-08-20T00:00:00.000Z",
-        permissionCount: 2,
+        permissionCount: 4,
         prefix: "org_test",
       })
       assert.isFalse(JSON.stringify(createdEvent.metadataJson).includes("secret"))
+    })
+  )
+
+  it.effect("rejects grants outside the product issuance vocabulary before key creation", () =>
+    Effect.gen(function* () {
+      const calls: CreateManagedApiKeyInput[] = []
+      const service = createOrganizationApiKeyService({
+        managedApiKeys: createManagedService({
+          createManagedApiKeyEffect: (input) => {
+            calls.push(input)
+            return Effect.succeed({ ...apiKeyRecord, key: "org_test_secret" })
+          },
+        }),
+      })
+
+      const resourceError = yield* Effect.flip(
+        service.createEffect(adminActor, {
+          configId: "org_test",
+          expiresIn: 2_592_000,
+          name: "Unknown resource",
+          permissions: { document: ["read"] },
+        })
+      )
+      const actionError = yield* Effect.flip(
+        service.createEffect(adminActor, {
+          configId: "org_test",
+          expiresIn: 2_592_000,
+          name: "Unknown action",
+          permissions: { organization: ["delete"] },
+        })
+      )
+
+      assert.strictEqual(resourceError.code, "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID")
+      assert.strictEqual(actionError.code, "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID")
+      assert.strictEqual(calls.length, 0)
     })
   )
 

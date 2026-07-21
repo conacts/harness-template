@@ -98,6 +98,32 @@ describe("organization API key routes", () => {
     expect(manager.create).not.toHaveBeenCalled()
   })
 
+  it("rejects grants outside the canonical vocabulary before dispatch", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => adminActor,
+    })
+    const response = await app.request("/api-keys", {
+      body: JSON.stringify({
+        configId: "org_test",
+        expiresIn: 2_592_000,
+        name: "Unsupported grant",
+        permissions: { document: ["read"] },
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "POST",
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ code: "VALIDATION_FAILED" })
+    expect(manager.create).not.toHaveBeenCalled()
+  })
+
   it("maps cross-organization revoke attempts to not found", async () => {
     const manager = createManager({
       revoke: vi.fn<OrganizationApiKeyManager["revoke"]>(async () => {

@@ -42,8 +42,11 @@ provide a privileged server-only list operation; that path is not used by produc
 HTTP routes.
 
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
-name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
-resources and actions are trimmed, deduplicated, and sorted before persistence.
+name, expiry of 1 through 365 days, and a non-empty permission grant. Product
+issuance accepts only the canonical `organization`, `member`, and `workspace`
+resource/action vocabulary exported by `@repo/auth/api-key-policy`. The app and
+API validate against that vocabulary, and the auth service validates again,
+then trims, deduplicates, and sorts the grant before Better Auth receives it.
 The auth package exports those name and expiration limits as the canonical
 product constraints and passes the same values to Better Auth. Better Auth is
 also configured explicitly to hash keys, prevent API-key-backed sessions, and
@@ -51,8 +54,9 @@ store 12 starting characters so the safe identifier extends beyond each fixed
 environment prefix.
 Selecting workspace read access also grants the adapter's required
 `organization:read` tenant gate. Selecting workspace create, update, or delete
-access also grants `organization:write`. Unselected workspace actions remain
-absent and are denied by the workspace service.
+access also grants `organization:write`. These prerequisites are composed by
+the auth-owned policy even when a caller bypasses the settings UI. Unselected
+workspace actions remain absent and are denied by the workspace service.
 Members may list sanitized metadata, while the `apiKey:create` and
 `apiKey:delete` permissions restrict creation and revocation to administrators
 and owners.
@@ -90,6 +94,18 @@ API key permissions use Better Auth's resource/action shape:
   member: ["read"]
 }
 ```
+
+Organization keys issued through the authenticated product settings surface
+use this grant vocabulary:
+
+- `organization`: `read`, `write`
+- `member`: `read`
+- `workspace`: `create`, `delete`, `read`, `update`
+
+Keep this issuance vocabulary in `@repo/auth/api-key-policy`; UI options and API
+request schemas must derive from it instead of declaring independent strings.
+Sessionless operator and test helpers may still create broader grants for
+product domains whose action manifests require other resource/action pairs.
 
 Organization members need Better Auth organization permissions to manage
 organization-owned keys:

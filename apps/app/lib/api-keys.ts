@@ -1,7 +1,20 @@
 import { z } from "zod"
-import { apiKeyConstraints } from "@repo/auth/api-key-policy"
+import {
+  apiKeyConstraints,
+  organizationApiKeyGrantVocabulary,
+  type ApiPermissionSet,
+} from "@repo/auth/api-key-policy"
 
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
+const organizationApiKeyGrantSchema = z
+  .strictObject({
+    member: z.array(z.enum(organizationApiKeyGrantVocabulary.member)).min(1).optional(),
+    organization: z.array(z.enum(organizationApiKeyGrantVocabulary.organization)).min(1).optional(),
+    workspace: z.array(z.enum(organizationApiKeyGrantVocabulary.workspace)).min(1).optional(),
+  })
+  .refine((permissions) => Object.keys(permissions).length > 0, {
+    message: "Select at least one permission.",
+  })
 
 const organizationApiKeySchema = z.object({
   configId: z.enum(["org_live", "org_test"]),
@@ -36,17 +49,18 @@ const createOrganizationApiKeySchema = z.object({
       apiKeyConstraints.name.maximumLength,
       `Use ${apiKeyConstraints.name.maximumLength} characters or fewer.`
     ),
-  permissions: permissionSetSchema.refine(
-    (permissions) =>
-      Object.keys(permissions).length > 0 &&
-      Object.values(permissions).every((actions) => actions.length > 0),
-    "Select at least one permission."
-  ),
+  permissions: organizationApiKeyGrantSchema,
 })
 const apiErrorSchema = z.object({ error: z.string().optional() })
 
 export type OrganizationApiKey = z.infer<typeof organizationApiKeySchema>
-export type CreateOrganizationApiKeyInput = z.infer<typeof createOrganizationApiKeySchema>
+type ParsedCreateOrganizationApiKeyInput = z.infer<typeof createOrganizationApiKeySchema>
+export type CreateOrganizationApiKeyInput = Omit<
+  ParsedCreateOrganizationApiKeyInput,
+  "permissions"
+> & {
+  readonly permissions: ApiPermissionSet
+}
 export type CreatedOrganizationApiKey = z.infer<typeof createdOrganizationApiKeySchema>
 
 export type ApiKeyListState =
