@@ -181,7 +181,7 @@ publication and deeper product guarantees remain follow-up work.
 | --- | --- | --- |
 | Package and variant selection | Phase 5A candidate classification | A selected candidate has an explicit atomic item or pack role; variant metadata is added only for a non-derivable supported distinction. |
 | Public authorization boundary | Phase 5A, HAR-43 and HAR-49 | Public methods are classified, access setup is consistent, and deny paths fail before side effects. |
-| Durable resource links | Phase 5A/5B, HAR-54 | Non-chat resource references verify tenant and workspace ownership with focused and journey proof. |
+| Durable resource links | Phase 5A/5B, HAR-54 | [`resource-links.md`](./resource-links.md) classifies every retained reference; caller-substitutable tenant data verifies organization and workspace ownership with focused and journey proof. |
 | Connector cleanup and materialization | Phase 5A, HAR-45 and HAR-55 | Fetch, materialize, reconcile, and cleanup ownership is explicit before a connector pack is stable. |
 | Durable side effects | Phase 5A, HAR-32 then HAR-53 | Outbox ownership is classified and the action-to-side-effect matrix is mechanically inspectable. |
 | Minimum-permission journeys | Phase 5B, HAR-42 then HAR-48 | Required mature actions have allow/deny journey coverage at the least privilege they promise. |
