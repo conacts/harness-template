@@ -34,12 +34,6 @@ const validApiActor = {
     workspace: ["create", "delete", "read", "update"],
   },
 } satisfies ApiActorContext
-const organizationOnlyApiActor = {
-  ...validApiActor,
-  permissions: {
-    organization: ["read", "write"],
-  },
-} satisfies ApiActorContext
 const validSessionActor = {
   actorType: "user",
   membership: {
@@ -63,7 +57,93 @@ const sessionWorkspaceActor = {
   organizationId: "org_123",
 } satisfies WorkspaceActorContext
 
+const workspaceCapabilityCases = [
+  {
+    action: "read",
+    method: "GET",
+    path: "/",
+    serviceMethod: "listWorkspacesEffect",
+    successStatus: 200,
+  },
+  {
+    action: "create",
+    body: {
+      name: "Control Plane",
+      organizationId: "org_123",
+      slug: "control-plane-created",
+    },
+    method: "POST",
+    path: "/",
+    serviceMethod: "createWorkspaceEffect",
+    successStatus: 201,
+  },
+  {
+    action: "update",
+    body: { name: "Updated Control Plane" },
+    method: "PATCH",
+    path: "/workspace_123",
+    serviceMethod: "updateWorkspaceEffect",
+    successStatus: 200,
+  },
+  {
+    action: "delete",
+    method: "DELETE",
+    path: "/workspace_123",
+    serviceMethod: "deleteWorkspaceEffect",
+    successStatus: 200,
+  },
+] as const
+
 describe("workspaces routes", () => {
+  it.each(workspaceCapabilityCases)(
+    "lets a Settings-composed workspace:$action key reach its route",
+    async (capability) => {
+      const actor = createWorkspaceCapabilityActor(capability)
+      const service = createWorkspacesServiceStub()
+      const app = createTestWorkspaceApp({
+        service,
+        verifyApiKey: async () => actor,
+      })
+
+      const response = await app.request(
+        capability.path,
+        createWorkspaceCapabilityRequest(capability)
+      )
+
+      expect(response.status).toBe(capability.successStatus)
+      expect(service[capability.serviceMethod]).toHaveBeenCalledOnce()
+      expect(service[capability.serviceMethod]).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authorization: createExpectedWorkspaceAuthorization(actor),
+        }),
+        expect.anything()
+      )
+    }
+  )
+
+  it.each(workspaceCapabilityCases)(
+    "denies a broad organization key when it omits workspace:$action",
+    async (capability) => {
+      const service = createWorkspacesServiceStub()
+      const app = createTestWorkspaceApp({
+        service,
+        verifyApiKey: async () => createBroadOrganizationActor(),
+      })
+
+      const response = await app.request(
+        capability.path,
+        createWorkspaceCapabilityRequest(capability)
+      )
+
+      await expect(response.json()).resolves.toEqual({
+        code: "API_KEY_FORBIDDEN",
+        error: "API key is missing required permissions.",
+      })
+      expect(response.status).toBe(403)
+      expect(service[capability.serviceMethod]).not.toHaveBeenCalled()
+    }
+  )
+
   it("returns workspaces from the service", async () => {
     const service = createWorkspacesServiceStub()
     const app = createTestWorkspaceApp({
@@ -139,35 +219,9 @@ describe("workspaces routes", () => {
       cookie: "better-auth.session_token=redacted",
       organizationId: undefined,
       permissions: {
-        organization: ["read"],
+        workspace: ["read"],
       },
     })
-  })
-
-  it("denies organization-only API keys before workspace creation", async () => {
-    const app = createTestWorkspaceApp({
-      service: createWorkspacesService(),
-      verifyApiKey: async () => organizationOnlyApiActor,
-    })
-
-    const response = await app.request("/", {
-      body: JSON.stringify({
-        name: "Control Plane",
-        organizationId: "org_123",
-        slug: "control-plane",
-      }),
-      headers: {
-        [apiKeyHeaderName]: "valid-key",
-        "content-type": "application/json",
-      },
-      method: "POST",
-    })
-
-    await expect(response.json()).resolves.toEqual({
-      code: "WORKSPACE_ACCESS_DENIED",
-      error: "API key is missing required permission workspace:create.",
-    })
-    expect(response.status).toBe(403)
   })
 
   it("rejects absent credentials before calling the service", async () => {
@@ -341,6 +395,13 @@ function createWorkspacesServiceStub(
 function createExpectedWorkspaceAuthorization(
   actor: ProductActorContext
 ): WorkspaceActorContext["authorization"] {
+  const permissionGrants = Object.entries(actor.permissions)
+    .map(([resource, permissions]) => ({
+      permissions: [...new Set(permissions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
+
   if (actor.actorType === "user") {
     return {
       actor: {
@@ -348,10 +409,7 @@ function createExpectedWorkspaceAuthorization(
         type: "user",
         userId: actor.userId,
       },
-      permissionGrants: [
-        { permissions: ["read", "write"], resource: "organization" },
-        { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
-      ],
+      permissionGrants,
     }
   }
 
@@ -363,10 +421,48 @@ function createExpectedWorkspaceAuthorization(
       organizationId: actor.organizationId,
       type: "api_key",
     },
-    permissionGrants: [
-      { permissions: ["read", "write"], resource: "organization" },
-      { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
-    ],
+    permissionGrants,
+  }
+}
+
+function createWorkspaceCapabilityActor(
+  capability: (typeof workspaceCapabilityCases)[number]
+): ApiActorContext {
+  return {
+    ...validApiActor,
+    permissions: {
+      workspace: [capability.action],
+    },
+  }
+}
+
+function createBroadOrganizationActor(): ApiActorContext {
+  return {
+    ...validApiActor,
+    permissions: {
+      organization: ["read", "write"],
+    },
+  }
+}
+
+function createWorkspaceCapabilityRequest(
+  capability: (typeof workspaceCapabilityCases)[number]
+): RequestInit {
+  return {
+    ...(Reflect.has(capability, "body")
+      ? {
+          body: JSON.stringify(Reflect.get(capability, "body")),
+          headers: {
+            [apiKeyHeaderName]: "settings-created-key",
+            "content-type": "application/json",
+          },
+        }
+      : {
+          headers: {
+            [apiKeyHeaderName]: "settings-created-key",
+          },
+        }),
+    method: capability.method,
   }
 }
 

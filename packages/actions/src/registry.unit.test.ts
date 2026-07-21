@@ -213,6 +213,21 @@ describe("defineActionRegistry", () => {
     })
   )
 
+  it.effect("accepts canonical camelCase permission resources", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "api_keys.list",
+        kind: "query",
+        owner: "@repo/auth",
+        requiredPermissions: [{ permissions: ["read"], resource: "apiKey" }],
+        surfaces: ["api"],
+      })
+      const registry = yield* defineActionRegistry({ actions: [action] })
+
+      assert.deepStrictEqual(yield* registry.getActionEffect("api_keys.list"), action)
+    })
+  )
+
   it.effect("rejects trusted actor metadata outside workflow and system actors", () =>
     Effect.gen(function* () {
       const disallowedActorTypes = ["user", "api_key", "agent"] as const

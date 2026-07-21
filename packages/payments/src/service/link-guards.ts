@@ -39,6 +39,8 @@ export const ensureBillingCustomerBelongsToOrganizationEffect = Effect.fn(
       })
     )
   }
+
+  return customer
 })
 
 export const ensureProviderSubscriptionBelongsToOrganizationEffect = Effect.fn(

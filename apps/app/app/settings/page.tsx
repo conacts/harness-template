@@ -1,6 +1,7 @@
 import { headers } from "next/headers"
 
 import { AppFrame } from "@/components/app-frame"
+import { ApiKeySettings } from "@/components/api-key-settings"
 import { ApplicationStatusCard } from "@/components/application-status-card"
 import { OrganizationSelection } from "@/components/organization-selection"
 import { OrganizationAccessSettings } from "@/components/organization-access-settings"
@@ -8,6 +9,7 @@ import { SettingsForms } from "@/components/settings-forms"
 import { env } from "@/env"
 import { loadApplicationContext } from "@/lib/application-context"
 import { loadOrganizationAccessSettings } from "@/lib/organization-access-settings.server"
+import { loadOrganizationApiKeys } from "@/lib/api-keys"
 
 export default async function SettingsPage(): Promise<React.JSX.Element> {
   const cookie = (await headers()).get("cookie") ?? ""
@@ -37,39 +39,52 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
   const memberPermissions = context.actor.permissions.member ?? []
   const canInvite = invitationPermissions.includes("create")
   const canCancelInvitations = invitationPermissions.includes("cancel")
-  const organizationAccessState = await loadOrganizationAccessSettings(
-    cookie,
-    context.activeOrganization.id,
-    {
+  const [organizationAccessState, apiKeyState] = await Promise.all([
+    loadOrganizationAccessSettings(cookie, context.activeOrganization.id, {
       apiUrl: env.NEXT_PUBLIC_API_URL,
       includeInvitations: canInvite || canCancelInvitations,
-    }
-  )
+    }),
+    loadOrganizationApiKeys(cookie, {
+      apiUrl: env.NEXT_PUBLIC_API_URL,
+    }),
+  ])
 
   return (
     <AppFrame activeNavigation="settings" context={activeContext} pageName="Settings">
-      <SettingsForms
-        canUpdateOrganization={context.actor.permissions.organization?.includes("update") ?? false}
-        identity={{
-          organization: context.activeOrganization,
-          role: context.actor.membership.role,
-          user: context.user,
-        }}
-        key={context.activeOrganization.id}
-      />
-      <OrganizationAccessSettings
-        actor={{
-          role: context.actor.membership.role,
-          userId: context.actor.userId,
-        }}
-        canCancelInvitations={canCancelInvitations}
-        canInvite={canInvite}
-        canRemoveMembers={memberPermissions.includes("delete")}
-        canUpdateMembers={memberPermissions.includes("update")}
-        key={`access-${context.activeOrganization.id}`}
-        organizationId={context.activeOrganization.id}
-        state={organizationAccessState}
-      />
+      <div className="grid gap-5">
+        <SettingsForms
+          canUpdateOrganization={
+            context.actor.permissions.organization?.includes("update") ?? false
+          }
+          identity={{
+            organization: context.activeOrganization,
+            role: context.actor.membership.role,
+            user: context.user,
+          }}
+          key={context.activeOrganization.id}
+        />
+        <OrganizationAccessSettings
+          actor={{
+            role: context.actor.membership.role,
+            userId: context.actor.userId,
+          }}
+          canCancelInvitations={canCancelInvitations}
+          canInvite={canInvite}
+          canRemoveMembers={memberPermissions.includes("delete")}
+          canUpdateMembers={memberPermissions.includes("update")}
+          key={`access-${context.activeOrganization.id}`}
+          organizationId={context.activeOrganization.id}
+          state={organizationAccessState}
+        />
+        <ApiKeySettings
+          canCreate={context.actor.permissions.apiKey?.includes("create") ?? false}
+          canRevoke={context.actor.permissions.apiKey?.includes("delete") ?? false}
+          canUpdate={context.actor.permissions.apiKey?.includes("update") ?? false}
+          initialState={apiKeyState}
+          key={context.activeOrganization.id}
+          membershipRole={context.actor.membership.role}
+        />
+      </div>
     </AppFrame>
   )
 }

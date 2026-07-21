@@ -8,6 +8,8 @@ import {
   apiKeyPrefixes,
   defaultApiKeyPermissions,
   isApiKeyConfigId,
+  organizationApiKeyGrantVocabulary,
+  organizationApiKeySelectableGrants,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
@@ -108,5 +110,14 @@ describe("auth policy", () => {
       member: ["read"],
       organization: ["read"],
     })
+  })
+
+  it("publishes one organization-key grant vocabulary for every product boundary", () => {
+    expect(organizationApiKeyGrantVocabulary).toEqual({
+      member: ["read"],
+      organization: ["read", "write"],
+      workspace: ["create", "delete", "read", "update"],
+    })
+    expect(organizationApiKeySelectableGrants).toHaveLength(6)
   })
 })

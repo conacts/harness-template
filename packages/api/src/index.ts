@@ -27,6 +27,7 @@ export {
 } from "./modules/payments/index.js"
 export { createWorkspaceRoutes } from "./modules/workspaces/index.js"
 export { createDashboardRoutes, createDashboardService } from "./modules/dashboard/index.js"
+export { createOrganizationApiKeyRoutes } from "./modules/api-keys/index.js"
 // Generator insertion point: API module exports.
 export {
   createApiQueueConsumer,
@@ -157,6 +158,14 @@ export type {
   DashboardServiceEffect,
   DashboardService,
 } from "./modules/dashboard/index.js"
+export type {
+  CreatedOrganizationApiKeyResponse,
+  CreateOrganizationApiKeyRequest,
+  OrganizationApiKeyListResponse,
+  OrganizationApiKeyManager,
+  OrganizationApiKeyResponse,
+  UpdateOrganizationApiKeyRequest,
+} from "./modules/api-keys/index.js"
 // Generator insertion point: API module type exports.
 export type {
   ApiQueueEventDispatcher,

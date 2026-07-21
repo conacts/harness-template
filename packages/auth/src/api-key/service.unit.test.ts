@@ -30,6 +30,12 @@ describe("auth server service", () => {
             start: null,
             updatedAt: "2026-05-21T00:00:00.000Z",
           }),
+          getApiKey: async () => {
+            throw new Error("Get should not be called.")
+          },
+          listApiKeys: async () => {
+            throw new Error("List should not be called.")
+          },
           updateApiKey: async () => {
             throw new Error("Update should not be called.")
           },
@@ -59,6 +65,12 @@ describe("auth server service", () => {
         managedApiKeyAuthApi: {
           createApiKey: async () => {
             throw new Error("Create should not be called.")
+          },
+          getApiKey: async () => {
+            throw new Error("Get should not be called.")
+          },
+          listApiKeys: async () => {
+            throw new Error("List should not be called.")
           },
           updateApiKey: async () => {
             throw new Error("Update should not be called.")

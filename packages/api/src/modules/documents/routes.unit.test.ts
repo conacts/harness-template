@@ -40,6 +40,13 @@ const parseOnlyActor = {
   },
 } satisfies ApiActorContext
 
+const workspaceOnlyActor = {
+  ...validActor,
+  permissions: {
+    workspace: ["create"],
+  },
+} satisfies ApiActorContext
+
 describe("document routes", () => {
   it("creates documents through the service", async () => {
     const service = createDocumentsServiceStub()
@@ -65,6 +72,32 @@ describe("document routes", () => {
       organizationId: "org_123",
       title: "Security Policy",
     })
+  })
+
+  it("does not let a workspace-only API key create documents", async () => {
+    const service = createDocumentsServiceStub()
+    const app = createTestDocumentApp({
+      service,
+      verifyApiKey: async () => workspaceOnlyActor,
+    })
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        organizationId: "org_123",
+        title: "Security Policy",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "workspace-only-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "API_KEY_FORBIDDEN",
+      error: "API key is missing required permissions.",
+    })
+    expect(response.status).toBe(403)
+    expect(service.createDocumentEffect).not.toHaveBeenCalled()
   })
 
   it("creates text versions and parses document versions through the service", async () => {

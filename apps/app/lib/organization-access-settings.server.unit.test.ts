@@ -89,6 +89,39 @@ describe("organization access settings loader", () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
+  it("loads every member page when the organization exceeds the provider page size", async () => {
+    const request = vi.fn<typeof fetch>(async (input) => {
+      const offset = Number(new URL(input.toString()).searchParams.get("offset"))
+
+      return Response.json({
+        members:
+          offset === 0
+            ? Array.from({ length: 100 }, (_, index) => createRawMember(index))
+            : [createRawMember(100)],
+        total: 101,
+      })
+    })
+
+    const state = await loadOrganizationAccessSettings("session=redacted", organizationId, {
+      apiUrl: "https://api.example.test",
+      fetch: request,
+      includeInvitations: false,
+    })
+
+    expect(state).toMatchObject({
+      data: {
+        members: expect.arrayContaining([
+          expect.objectContaining({ id: "member_100", userId: "user_100" }),
+        ]),
+        totalMembers: 101,
+      },
+      status: "ready",
+    })
+    expect(
+      request.mock.calls.map(([input]) => new URL(input.toString()).searchParams.get("offset"))
+    ).toEqual(["0", "100"])
+  })
+
   it("fails closed for authorization, malformed provider data, and network failure", async () => {
     const forbidden = await loadOrganizationAccessSettings("session=redacted", organizationId, {
       apiUrl: "https://api.example.test",
@@ -158,3 +191,19 @@ describe("organization access settings loader", () => {
     })
   })
 })
+
+function createRawMember(index: number) {
+  return {
+    createdAt: new Date(Date.UTC(2030, 0, 1, 0, index)).toISOString(),
+    id: `member_${index}`,
+    organizationId,
+    role: "member",
+    user: {
+      email: `member-${index}@example.test`,
+      id: `user_${index}`,
+      image: null,
+      name: `Harness Member ${index}`,
+    },
+    userId: `user_${index}`,
+  }
+}

@@ -84,7 +84,7 @@ Codex app local environment configuration lives in the tracked
 automatically when it creates a new worktree at the start of a worktree-backed
 thread.
 
-The tracked setup points to `scripts/codex/setup-worktree.sh`. The script first
+The tracked setup points to `.codex/setup-worktree.sh`. The script first
 requires Node.js 24.x. When the ambient Codex process selected another Node
 version, it preserves an already-working pnpm executable matching the
 `packageManager` version pinned in `package.json` before using an installed
@@ -97,10 +97,12 @@ worktree-creation path for this repository:
 
 1. `pnpm install --frozen-lockfile`
 2. `pnpm skills:install`
-3. `pnpm codex:setup`
-4. copy root `.env.example` to `.env.local` when the local file is missing
-5. `pnpm runtime:setup`
-6. `pnpm build`
+3. validate the Effect source reference or replace an interrupted checkout with
+   a complete clone in ignored `.repos/effect`
+4. `pnpm codex:setup`
+5. copy root `.env.example` to `.env.local` when the local file is missing
+6. `pnpm runtime:setup`
+7. `pnpm build`
 
 The setup script records its total duration and the duration of each phase in
 `.harness/logs/worktree-setup.jsonl`. The record contains only timestamps, Git

@@ -1,17 +1,27 @@
+import { defaultApiKeyPermissions, type ApiPermissionSet } from "./organization-policy.js"
+
+export {
+  apiKeyConstraints,
+  defaultApiKeyPermissions,
+  organizationApiKeyGrantVocabulary,
+  organizationApiKeySelectableGrants,
+} from "./organization-policy.js"
+export type {
+  ApiPermissionSet,
+  OrganizationApiKeyGrantResource,
+  OrganizationApiKeyGrantSelection,
+  OrganizationApiKeySelectableGrant,
+} from "./organization-policy.js"
+
 export const apiKeyPermissions = {
   apiKey: ["create", "read", "update", "delete"],
   member: ["read", "write"],
   organization: ["read", "write"],
 } as const
 
-export type ApiPermissionSet = Record<string, string[]>
-
 export type ApiKeyReferenceType = "organization" | "user"
 
-export const defaultApiKeyPermissions = {
-  member: ["read"],
-  organization: ["read"],
-} satisfies ApiPermissionSet
+const secondsPerDay = 60 * 60 * 24
 
 type ApiKeyRateLimitConfig = {
   enabled: true
@@ -46,7 +56,7 @@ export const apiKeyConfigDefinitions = {
     configId: "org_test",
     defaultPermissions: defaultApiKeyPermissions,
     environment: "test",
-    keyExpirationSeconds: 60 * 60 * 24 * 30,
+    keyExpirationSeconds: secondsPerDay * 30,
     prefix: "org_test_",
     rateLimit: {
       enabled: true,
@@ -59,7 +69,7 @@ export const apiKeyConfigDefinitions = {
     configId: "user_dev",
     defaultPermissions: defaultApiKeyPermissions,
     environment: "dev",
-    keyExpirationSeconds: 60 * 60 * 24 * 14,
+    keyExpirationSeconds: secondsPerDay * 14,
     prefix: "usr_dev_",
     rateLimit: {
       enabled: true,

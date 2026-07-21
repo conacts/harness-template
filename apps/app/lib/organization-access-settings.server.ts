@@ -35,6 +35,13 @@ const rawInvitationSchema = z.object({
   status: z.enum(["pending", "accepted", "rejected", "canceled"]),
 })
 
+const memberPageSize = 100
+
+type MemberListLoadResult =
+  | { readonly status: "failure" }
+  | { readonly status: "unauthorized" }
+  | { readonly data: z.infer<typeof rawMemberListSchema>; readonly status: "ready" }
+
 type LoadOrganizationAccessSettingsOptions = {
   readonly apiUrl: string
   readonly fetch?: typeof fetch
@@ -60,38 +67,31 @@ export async function loadOrganizationAccessSettings(
   const headers = cookie ? { cookie } : undefined
 
   try {
-    const memberUrl = new URL("/api/auth/organization/list-members", options.apiUrl)
-    memberUrl.searchParams.set("organizationId", organizationId)
-    memberUrl.searchParams.set("limit", "100")
-    memberUrl.searchParams.set("sortBy", "createdAt")
-    memberUrl.searchParams.set("sortDirection", "asc")
-
     const invitationUrl = new URL("/api/auth/organization/list-invitations", options.apiUrl)
     invitationUrl.searchParams.set("organizationId", organizationId)
 
-    const [membersResponse, invitationsResponse] = await Promise.all([
-      request(memberUrl, { cache: "no-store", headers }),
+    const [membersState, invitationsResponse] = await Promise.all([
+      loadAllOrganizationMembers(request, headers, options.apiUrl, organizationId),
       options.includeInvitations
         ? request(invitationUrl, { cache: "no-store", headers })
         : Promise.resolve(Response.json([])),
     ])
 
-    if ([membersResponse.status, invitationsResponse.status].includes(401)) {
+    if (membersState.status === "unauthorized" || invitationsResponse.status === 401) {
       return { status: "unauthorized" }
     }
 
-    if ([membersResponse.status, invitationsResponse.status].includes(403)) {
+    if (invitationsResponse.status === 403) {
       return { status: "unauthorized" }
     }
 
-    if (!membersResponse.ok || !invitationsResponse.ok) {
+    if (membersState.status === "failure" || !invitationsResponse.ok) {
       return { status: "failure" }
     }
 
-    const members = rawMemberListSchema.safeParse(await membersResponse.json())
     const invitations = z.array(rawInvitationSchema).safeParse(await invitationsResponse.json())
 
-    if (!members.success || !invitations.success) {
+    if (!invitations.success) {
       return { status: "failure" }
     }
 
@@ -105,14 +105,62 @@ export async function loadOrganizationAccessSettings(
             new Date(invitation.expiresAt).getTime() <= Date.now(),
           reference: createOrganizationInvitationReference(id),
         })),
-      members: members.data.members.filter((member) => member.organizationId === organizationId),
-      totalMembers: members.data.total,
+      members: membersState.data.members.filter(
+        (member) => member.organizationId === organizationId
+      ),
+      totalMembers: membersState.data.total,
     })
 
     return { data, status: "ready" }
   } catch {
     return { status: "failure" }
   }
+}
+
+async function loadAllOrganizationMembers(
+  request: typeof fetch,
+  headers: { readonly cookie: string } | undefined,
+  apiUrl: string,
+  organizationId: string
+): Promise<MemberListLoadResult> {
+  const members: z.infer<typeof rawMemberListSchema>["members"] = []
+  let offset = 0
+  let total = 0
+
+  do {
+    const memberUrl = new URL("/api/auth/organization/list-members", apiUrl)
+    memberUrl.searchParams.set("organizationId", organizationId)
+    memberUrl.searchParams.set("limit", String(memberPageSize))
+    memberUrl.searchParams.set("offset", String(offset))
+    memberUrl.searchParams.set("sortBy", "createdAt")
+    memberUrl.searchParams.set("sortDirection", "asc")
+
+    const response = await request(memberUrl, { cache: "no-store", headers })
+
+    if (response.status === 401 || response.status === 403) {
+      return { status: "unauthorized" }
+    }
+
+    if (!response.ok) {
+      return { status: "failure" }
+    }
+
+    const page = rawMemberListSchema.safeParse(await response.json())
+
+    if (!page.success) {
+      return { status: "failure" }
+    }
+
+    total = page.data.total
+    members.push(...page.data.members)
+    offset += page.data.members.length
+
+    if (page.data.members.length === 0 && offset < total) {
+      return { status: "failure" }
+    }
+  } while (offset < total)
+
+  return { data: { members, total }, status: "ready" }
 }
 
 export async function resolveOrganizationInvitationId(

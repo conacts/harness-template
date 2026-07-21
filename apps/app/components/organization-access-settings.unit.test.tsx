@@ -27,6 +27,35 @@ describe("organization access settings", () => {
     expect(markup).not.toContain('<option value="owner"')
   })
 
+  it("renders invitation dates in UTC when the host timezone crosses a day boundary", () => {
+    const previousTimezone = process.env.TZ
+    process.env.TZ = "America/Chicago"
+
+    try {
+      const markup = renderToStaticMarkup(
+        <OrganizationAccessSettingsView
+          actor={{ role: "admin", userId: "user_admin" }}
+          canCancelInvitations
+          canInvite
+          canRemoveMembers
+          canUpdateMembers
+          organizationId="org_123"
+          refresh={vi.fn<() => void>()}
+          state={createReadyState()}
+        />
+      )
+
+      expect(markup).toContain("Jan 1, 2030")
+      expect(markup).not.toContain("Dec 31, 2029")
+    } finally {
+      if (previousTimezone) {
+        process.env.TZ = previousTimezone
+      } else {
+        delete process.env.TZ
+      }
+    }
+  })
+
   it("gives a member a read-only roster without invitation history", () => {
     const markup = renderToStaticMarkup(
       <OrganizationAccessSettingsView
@@ -76,7 +105,7 @@ function createReadyState() {
           createdAt: "2030-01-01T00:00:00.000Z",
           email: "invitee@example.test",
           expired: false,
-          expiresAt: "2030-01-03T00:00:00.000Z",
+          expiresAt: "2030-01-01T00:30:00.000Z",
           reference: "a".repeat(64),
           role: "member",
           status: "pending" as const,

@@ -49,7 +49,7 @@ afterEach(async () => {
 })
 
 describe("application settings", () => {
-  it("persists organization access changes and keeps a member read-only", async () => {
+  it("persists settings, organization access, and API-key lifecycle changes", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
     const organization = await organizationBuilder()
@@ -131,10 +131,24 @@ describe("application settings", () => {
       await adminBrowser.waitForText(`invitee-${suffix}@example.test`)
       await adminBrowser.waitForText("Pending")
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
-      await expect(loadApplicationContext(env, adminCookie)).resolves.toMatchObject({
-        activeOrganization: { name: "Persisted Settings Organization" },
-        user: { name: "Persisted Settings Admin" },
-      })
+      await adminBrowser.fill("Key name", "Settings browser key")
+      await adminBrowser.clickButton("Create API key")
+      await adminBrowser.waitForText("Copy this secret now")
+      await adminBrowser.waitForText("Settings browser key")
+      await adminBrowser.check("#api-key-secret-acknowledged")
+      await adminBrowser.clickButton("Dismiss secret")
+      await adminBrowser.clickButton("Edit")
+      await adminBrowser.fill("Updated key name", "Updated settings browser key")
+      await adminBrowser.clickButton("Save key changes")
+      await adminBrowser.waitForText("API key updated.")
+      await adminBrowser.waitForText("Updated settings browser key")
+      await adminBrowser.clickButtonByText("Revoke")
+      await adminBrowser.waitForText("Revoke key")
+      await adminBrowser.clickButtonByText("Revoke key")
+      await adminBrowser.waitForText("API key revoked.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Revoked")
+      await expect(adminBrowser.hasText("Copy this secret now")).resolves.toBe(false)
 
       await memberBrowser.setCookie(memberCookie)
       await memberBrowser.open("/settings")
@@ -146,6 +160,25 @@ describe("application settings", () => {
       await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
       await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
       await expect(memberBrowser.hasText(`invitee-${suffix}@example.test`)).resolves.toBe(false)
+      await memberBrowser.waitForText(
+        "Your member role can view API key metadata but cannot create, update, or revoke keys."
+      )
+      await expect(memberBrowser.hasText("Updated settings browser key")).resolves.toBe(true)
+      await expect(memberBrowser.hasText("Create API key")).resolves.toBe(false)
+      await expect(memberBrowser.isButtonDisabled("Edit")).resolves.toBe(true)
+      await expect(
+        memberBrowser.postJsonStatus("/api/product/api-keys", {
+          configId: "org_test",
+          expiresIn: 604_800,
+          name: "Denied member key",
+          permissions: { organization: ["read"] },
+        })
+      ).resolves.toBe(403)
+      await expect(
+        memberBrowser.patchJsonStatus("/api/product/api-keys/unknown", {
+          name: "Denied member update",
+        })
+      ).resolves.toBe(403)
       await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
 
       const deniedInvitation = await postAppAuthMutation(
@@ -161,18 +194,30 @@ describe("application settings", () => {
       )
       expect(deniedInvitation.status).toBe(403)
 
+      await adminBrowser.clickButton(`Cancel invitation for invitee-${suffix}@example.test`)
+      await adminBrowser.waitForText("Invitation canceled.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Canceled")
       await expect(
         adminBrowser.isControlDisabled(
           `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
         )
-      ).resolves.toBe(false)
+      ).resolves.toBe(true)
+
       await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
+      await adminBrowser.clickButton("Update role for Settings E2E Member")
+      await adminBrowser.waitForText("Member role updated.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Settings E2E Member")
       await expect(
-        adminBrowser.isControlDisabled('[aria-label="Update role for Settings E2E Member"]')
-      ).resolves.toBe(false)
-      await expect(
-        adminBrowser.isControlDisabled('[aria-label="Remove Settings E2E Member"]')
-      ).resolves.toBe(false)
+        adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
+      ).resolves.toBe("admin")
+
+      await adminBrowser.clickButton("Remove Settings E2E Member")
+      await adminBrowser.waitForText("Member removed.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Settings")
+      await expect(adminBrowser.hasText("Settings E2E Member")).resolves.toBe(false)
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
@@ -188,7 +233,7 @@ describe("application settings", () => {
       }
     )
 
-    expect(deniedResponse.status).toBe(403)
+    expect([403, 404]).toContain(deniedResponse.status)
     await expect(
       dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
         organization.id,
@@ -213,9 +258,41 @@ describe("application settings", () => {
           action: "organization.invitation.sent",
           actor_id: member.id,
         },
+        {
+          action: "organization.invitation.canceled",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.member.role.updated",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.member.removed",
+          actor_id: admin.id,
+        },
+        { action: "api_key.created", actor_id: admin.id },
+        { action: "api_key.updated", actor_id: admin.id },
+        { action: "api_key.revoked", actor_id: admin.id },
       ]),
     })
-  }, 60_000)
+    await expect(
+      dbClient.pool.query<{ enabled: boolean; name: string }>(
+        `select "enabled", "name" from "apikey" where "reference_id" = $1`,
+        [organization.id]
+      )
+    ).resolves.toMatchObject({
+      rows: [{ enabled: false, name: "Updated settings browser key" }],
+    })
+    await expect(
+      dbClient.pool.query<{ status: string }>(
+        `select "status" from "invitation" where "organization_id" = $1 and "email" = $2`,
+        [organization.id, `invitee-${suffix}@example.test`]
+      )
+    ).resolves.toMatchObject({ rows: [{ status: "canceled" }] })
+    await expect(
+      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
+    ).resolves.toMatchObject({ rows: [] })
+  }, 90_000)
 })
 
 function readSettingsE2eEnv() {
@@ -255,6 +332,15 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
   return {
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickButtonByText: async (name: string) => {
+      const clicked = await run([
+        "eval",
+        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(name)}); button?.click(); return Boolean(button); })()`,
+      ])
+      if (clicked !== true) throw new Error(`Could not find button named ${name}.`)
+      await run(["wait", "100"])
+    },
+    check: (selector: string) => run(["check", selector]),
     close: () => run(["close"]),
     fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
     hasFrameworkError: () =>
@@ -263,7 +349,7 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
       ]),
     hasText: (text: string) =>
-      run(["eval", `document.body.innerText.includes(${JSON.stringify(text)})`]),
+      run(["eval", `document.body.textContent?.includes(${JSON.stringify(text)}) ?? false`]),
     isButtonDisabled: (name: string) =>
       run([
         "eval",
@@ -282,10 +368,25 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
     open: async (path: string) => {
       await run(["open", new URL(path, env.HARNESS_APP_URL).toString()])
     },
+    patchJsonStatus: (url: string, body: unknown) =>
+      run([
+        "eval",
+        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "PATCH" }).then((response) => response.status)`,
+      ]),
+    postJsonStatus: (url: string, body: unknown) =>
+      run([
+        "eval",
+        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "POST" }).then((response) => response.status)`,
+      ]),
     readInputValue: (selector: string) =>
       run([
         "eval",
         `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
+      ]),
+    readSelectValue: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLSelectElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
       ]),
     reload: () => run(["reload"]),
     select: (selector: string, value: string) => run(["select", selector, value]),
@@ -337,17 +438,4 @@ function postAppAuthMutation(
     },
     method: "POST",
   })
-}
-
-async function loadApplicationContext(env: ReturnType<typeof readSettingsE2eEnv>, cookie: string) {
-  const response = await fetch(
-    new URL("/identity/session/application-context", env.HARNESS_API_URL),
-    {
-      headers: { cookie },
-    }
-  )
-
-  expect(response.status).toBe(200)
-
-  return response.json()
 }

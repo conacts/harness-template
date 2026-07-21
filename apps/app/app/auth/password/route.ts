@@ -7,6 +7,7 @@ import {
   getPasswordAuthReturnTo,
   type PasswordAuthErrorCode,
 } from "../../../lib/password-auth-errors"
+import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -26,9 +27,9 @@ const passwordAuthInputSchema = z.discriminatedUnion("mode", [
 ])
 
 export async function POST(request: Request): Promise<Response> {
-  const requestOrigin = new URL(request.url).origin
+  const requestOrigin = getTrustedRequestOrigin(request)
 
-  if (request.headers.get("origin") !== requestOrigin) {
+  if (!requestOrigin) {
     return new Response(null, { status: 403 })
   }
 
@@ -105,7 +106,7 @@ function createBetterAuthHeaders(request: Request, requestOrigin: string): Heade
   const userAgent = request.headers.get("user-agent")?.trim()
 
   if (clientIp && isIP(clientIp)) {
-    headers.set("x-forwarded-for", clientIp)
+    headers.set("x-vercel-forwarded-for", clientIp)
   }
 
   if (userAgent) {

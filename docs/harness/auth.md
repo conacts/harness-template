@@ -112,16 +112,32 @@ returns to this same selection state with only the current authorized list. Do
 not persist a second active-organization cookie or client-only organization
 list.
 
+Better Auth's global request limiter is explicitly enabled in every environment
+and stores counters in the worktree-local Postgres `rate_limit` table. This
+keeps enforcement consistent across serverless instances and local processes
+instead of relying on per-process memory. Better Auth's endpoint-specific rules
+still take precedence over the 100-request, 60-second baseline. HTTP requests
+are rate limited; trusted server-side `auth.api` calls remain outside that
+boundary as defined by Better Auth.
+
+Client-IP resolution is pinned to Vercel's `x-vercel-forwarded-for` header.
+Vercel overwrites that header at ingress, so public clients cannot select their
+own rate-limit bucket. Non-Vercel deployments must provide an equivalently
+trusted, proxy-overwritten header and update the auth configuration rather than
+accepting arbitrary forwarded chains.
+
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
-browser `Origin` to match the actual request-target origin. The route therefore
-supports the app's Vercel preview aliases without accepting a foreign origin or
-trusting caller-controlled forwarding metadata. It forwards that validated
-origin and the credential body once to the canonical Better Auth API, copies
+browser `Origin` to match either the actual request-target origin or the
+explicitly configured canonical app origin. The canonical-origin allowance is
+only for trusted local reverse proxies that present an internal request URL;
+it does not trust caller-controlled forwarding metadata. The route therefore
+supports the app's Vercel preview aliases without accepting a foreign origin.
+It forwards that validated origin and the credential body once to the canonical Better Auth API, copies
 only Better Auth's session cookie, and redirects on the same validated origin
 to the server-rendered application context. That adapter
 forwards the browser user agent and maps Vercel's platform-owned
-`x-vercel-forwarded-for` value to Better Auth's `x-forwarded-for` client-IP
+`x-vercel-forwarded-for` value to Better Auth's identically named client-IP
 input only when the value is one valid IP. It never trusts an incoming
 `x-forwarded-for` chain or forwards browser cookies, authorization or API-key
 headers, or unrelated request metadata. Non-Vercel deployments must define an
@@ -184,19 +200,23 @@ and organization update. The UI does not maintain a second profile store.
 The profile fields are the account display name and active organization name.
 Email, profile-image, organization-slug, and organization-logo values are shown
 from Better Auth but remain read-only until their verification, external-link,
-or upload lifecycles have an explicit owner. API-key and billing management
-remain separate product surfaces.
+or upload lifecycles have an explicit owner. The same settings page composes
+the separate auth-owned organization API-key surface documented in
+[`api-keys.md`](./api-keys.md); billing management remains a separate product
+surface.
 
 The same page exposes an active-organization member roster to every member.
 Invitation history and invitation, role-update, cancellation, and removal
 controls are rendered only from the normalized actor's real permissions;
 Better Auth independently checks the membership and permission on every
-mutation. The server page reads Better Auth's bounded member and invitation
-lists and refreshes them after successful changes, so the UI does not maintain
-a second membership store or optimistically claim an unknown provider result.
-Pending invitations are shown with their persisted role, creation, expiration,
-and status. An expired pending invitation is displayed as expired, while
-accepted, rejected, and canceled records retain their real lifecycle status.
+mutation. The server page follows Better Auth's paginated member list through
+its reported total, reads the bounded invitation list, and refreshes both after
+successful changes, so the UI does not maintain a second membership store or
+optimistically claim an unknown provider result. Pending invitations are shown
+with their persisted role, creation, expiration, and status. Invitation dates
+use UTC as the stable server/browser display timezone. An expired pending
+invitation is displayed as expired, while accepted, rejected, and canceled
+records retain their real lifecycle status.
 
 Invitation ids are acceptance capabilities and must not enter settings props,
 HTML, mutation bodies, logs, errors, or audit metadata. Before rendering, the

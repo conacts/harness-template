@@ -110,6 +110,58 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api-keys": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List active-organization API keys. */
+    get: operations["listOrganizationApiKeys"]
+    put?: never
+    /** Create an active-organization API key. */
+    post: operations["createOrganizationApiKey"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api-keys/{keyId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Update an active-organization API key. */
+    patch: operations["updateOrganizationApiKey"]
+    trace?: never
+  }
+  "/api-keys/{keyId}/revoke": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Revoke an active-organization API key. */
+    post: operations["revokeOrganizationApiKey"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/workspaces": {
     parameters: {
       query?: never
@@ -1254,6 +1306,11 @@ export interface components {
       | "HTTP_ERROR"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
+      | "ORGANIZATION_API_KEY_AUDIT_FAILED"
+      | "ORGANIZATION_API_KEY_NOT_FOUND"
+      | "ORGANIZATION_API_KEY_OPERATION_FAILED"
+      | "ORGANIZATION_API_KEY_PERMISSION_DENIED"
+      | "ORGANIZATION_API_KEY_VALIDATION_FAILED"
       | "PAYMENTS_ACCESS_DENIED"
       | "PAYMENTS_ACCESS_INVALID"
       | "PAYMENTS_ACCESS_READER_FAILED"
@@ -1269,6 +1326,7 @@ export interface components {
       | "SESSION_MEMBERSHIP_INACTIVE"
       | "SESSION_ORGANIZATION_MISMATCH"
       | "SESSION_ORGANIZATION_REQUIRED"
+      | "SESSION_ORIGIN_DENIED"
       | "SESSION_PERMISSION_DENIED"
       | "SESSION_RESOLUTION_FAILED"
       | "SESSION_UNAUTHENTICATED"
@@ -1354,6 +1412,52 @@ export interface components {
         id: string
         image: string | null
         name: string
+      }
+    }
+    OrganizationApiKeyListResponse: {
+      apiKeys: components["schemas"]["OrganizationApiKeyResponse"][]
+      total: number
+    }
+    OrganizationApiKeyResponse: {
+      /** @enum {string} */
+      configId: "org_live" | "org_test"
+      /** Format: date-time */
+      createdAt: string
+      enabled: boolean
+      /** Format: date-time */
+      expiresAt: string | null
+      id: string
+      /** Format: date-time */
+      lastRequest: string | null
+      name: string | null
+      permissions: {
+        [key: string]: string[]
+      } | null
+      prefix: string | null
+      /** Format: date-time */
+      updatedAt: string
+    }
+    CreatedOrganizationApiKeyResponse: components["schemas"]["OrganizationApiKeyResponse"] & {
+      key: string
+    }
+    CreateOrganizationApiKeyRequest: {
+      /** @enum {string} */
+      configId: "org_live" | "org_test"
+      expiresIn: number
+      name: string
+      permissions: {
+        member?: "read"[]
+        organization?: ("read" | "write")[]
+        workspace?: ("create" | "delete" | "read" | "update")[]
+      }
+    }
+    UpdateOrganizationApiKeyRequest: {
+      expiresIn?: number
+      name?: string
+      permissions?: {
+        member?: "read"[]
+        organization?: ("read" | "write")[]
+        workspace?: ("create" | "delete" | "read" | "update")[]
       }
     }
     WorkspaceListResponse: {
@@ -4132,6 +4236,269 @@ export interface operations {
       }
       /** @description The application session context could not be resolved. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  listOrganizationApiKeys: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redacted API keys for the active organization. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OrganizationApiKeyListResponse"]
+        }
+      }
+      /** @description A valid browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The membership cannot read API keys. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description API key settings are unavailable. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  createOrganizationApiKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["CreateOrganizationApiKeyRequest"]
+      }
+    }
+    responses: {
+      /** @description Created API key with its one-time raw secret. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["CreatedOrganizationApiKeyResponse"]
+        }
+      }
+      /** @description The API key request is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description A valid browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The membership cannot create API keys. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description API key creation failed. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The key may exist but required audit history failed. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  updateOrganizationApiKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        keyId: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["UpdateOrganizationApiKeyRequest"]
+      }
+    }
+    responses: {
+      /** @description Updated API key metadata. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OrganizationApiKeyResponse"]
+        }
+      }
+      /** @description The API key update is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description A valid browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The membership cannot update API keys. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key does not belong to the active organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description API key update failed. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The key may be updated but required audit history failed. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  revokeOrganizationApiKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        keyId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Revoked API key metadata. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OrganizationApiKeyResponse"]
+        }
+      }
+      /** @description A valid browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The membership cannot revoke API keys. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key does not belong to the active organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description API key revocation failed. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The key may be revoked but required audit history failed. */
+      503: {
         headers: {
           [name: string]: unknown
         }

@@ -40,6 +40,22 @@
       "types": "./src/invitation-reference.ts",
       "default": "./src/invitation-reference.ts"
     },
+    "./api-key-policy": {
+      "production": {
+        "types": "./dist/src/api-key/policy.d.ts",
+        "default": "./dist/src/api-key/policy.js"
+      },
+      "types": "./src/api-key/policy.ts",
+      "default": "./src/api-key/policy.ts"
+    },
+    "./organization-api-key-policy": {
+      "production": {
+        "types": "./dist/src/api-key/organization-policy.d.ts",
+        "default": "./dist/src/api-key/organization-policy.js"
+      },
+      "types": "./src/api-key/organization-policy.ts",
+      "default": "./src/api-key/organization-policy.ts"
+    },
     "./server": {
       "production": {
         "types": "./dist/src/server.d.ts",
@@ -61,6 +77,7 @@
     "@better-auth/api-key": "^1.6.23",
     "@better-auth/drizzle-adapter": "^1.6.23",
     "@repo/audit": "workspace:*",
+    "@repo/actions": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/deployment": "workspace:*",
     "@repo/email": "workspace:*",
@@ -73,6 +90,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.0.0-beta.69",
+    "@repo/access": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "typescript": "^5.9.3",

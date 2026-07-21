@@ -1,5 +1,6 @@
 import type { ActionDefinition } from "./packages/actions/src/action.js"
 import { dashboardActionManifest } from "./packages/api/src/modules/dashboard/actions.js"
+import { authActionManifest } from "./packages/auth/src/actions.js"
 import { agentActionManifest } from "./packages/agents/src/actions.js"
 import { aiActionManifest } from "./packages/ai/src/actions.js"
 import { chatActionManifest } from "./packages/chat/src/actions.js"
@@ -13,6 +14,7 @@ import { workspaceActionManifest } from "./packages/workspaces/src/actions.js"
 
 export const actionManifest = [
   ...dashboardActionManifest,
+  ...authActionManifest,
   ...workspaceActionManifest,
   ...aiActionManifest,
   ...documentActionManifest,

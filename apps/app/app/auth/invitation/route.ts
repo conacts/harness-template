@@ -5,15 +5,16 @@ import {
   getInvitationReturnTo,
   type InvitationAcceptanceErrorCode,
 } from "../../../lib/invitation-acceptance"
+import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 
 const invitationInputSchema = z.object({
   invitationId: z.string().trim().min(1).max(512),
 })
 
 export async function POST(request: Request): Promise<Response> {
-  const requestOrigin = new URL(request.url).origin
+  const requestOrigin = getTrustedRequestOrigin(request)
 
-  if (request.headers.get("origin") !== requestOrigin) {
+  if (!requestOrigin) {
     return new Response(null, { status: 403 })
   }
 

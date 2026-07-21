@@ -26,6 +26,8 @@ const actionJourneyIdPattern = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/
 
 const actionMetadataSegmentPattern = /^[a-z][a-z0-9]*(?:[-_:][a-z0-9]+)*$/
 
+const actionPermissionResourcePattern = /^[a-z][A-Za-z0-9]*(?:[-_:][a-z][A-Za-z0-9]*)*$/
+
 const actionToolNamePattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
 const actionOperationIdPattern = /^[A-Za-z][A-Za-z0-9_]*$/
@@ -486,7 +488,7 @@ function assertUnhandledStructuredSurface(surface: never): never {
 const validatePermissionRequirementEffect = Effect.fn(
   "actions.registry.validatePermissionRequirement"
 )(function* (actionId: string, requirement: ActionDefinition["requiredPermissions"][number]) {
-  if (!actionMetadataSegmentPattern.test(requirement.resource)) {
+  if (!actionPermissionResourcePattern.test(requirement.resource)) {
     return yield* Effect.fail(
       new ActionDefinitionError({
         actionId,

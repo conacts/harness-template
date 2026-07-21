@@ -50,10 +50,16 @@ const productActorSecurity: Array<Record<string, string[]>> = [
   },
 ]
 const readWorkspacePermissions = {
-  organization: ["read"],
+  workspace: ["read"],
 }
-const writeWorkspacePermissions = {
-  organization: ["write"],
+const createWorkspacePermissions = {
+  workspace: ["create"],
+}
+const updateWorkspacePermissions = {
+  workspace: ["update"],
+}
+const deleteWorkspacePermissions = {
+  workspace: ["delete"],
 }
 
 const missingCredentialResponse = jsonResponse(
@@ -224,7 +230,7 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
     {
       ...createWorkspaceRoute,
       middleware: requireProductActor({
-        permissions: writeWorkspacePermissions,
+        permissions: createWorkspacePermissions,
         resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
@@ -264,7 +270,7 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
     {
       ...updateWorkspaceRoute,
       middleware: requireProductActor({
-        permissions: writeWorkspacePermissions,
+        permissions: updateWorkspacePermissions,
         resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
@@ -286,7 +292,7 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
     {
       ...deleteWorkspaceRoute,
       middleware: requireProductActor({
-        permissions: writeWorkspacePermissions,
+        permissions: deleteWorkspacePermissions,
         resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
       }),
