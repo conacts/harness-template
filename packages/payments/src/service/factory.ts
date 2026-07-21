@@ -72,6 +72,7 @@ import {
 import { createHandledWebhookResult, createUnhandledWebhookResult } from "./webhook-results.js"
 
 const stripeCheckoutSessionLifetimeMs = 23 * 60 * 60 * 1_000
+const stripeCheckoutSessionMinimumCreationHorizonMs = 30 * 60 * 1_000
 
 export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
   const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
@@ -881,7 +882,8 @@ function isResumableCheckoutIntent(
     checkoutSession.providerCheckoutSessionId ||
     !checkoutSession.idempotencyKey ||
     !checkoutSession.expiresAt ||
-    checkoutSession.expiresAt.getTime() <= requestedAt.getTime()
+    checkoutSession.expiresAt.getTime() <=
+      requestedAt.getTime() + stripeCheckoutSessionMinimumCreationHorizonMs
   ) {
     return null
   }
@@ -899,6 +901,7 @@ function isStaleProviderlessCheckoutIntent(
     !checkoutSession.providerCheckoutSessionId &&
     checkoutSession.idempotencyKey &&
     checkoutSession.expiresAt &&
-    checkoutSession.expiresAt.getTime() <= requestedAt.getTime()
+    checkoutSession.expiresAt.getTime() <=
+      requestedAt.getTime() + stripeCheckoutSessionMinimumCreationHorizonMs
   )
 }
