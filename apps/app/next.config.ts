@@ -13,6 +13,14 @@ const nextConfig = {
         source: "/api/auth/:path*",
         destination: `${env.NEXT_PUBLIC_API_URL}/api/auth/:path*`,
       },
+      {
+        source: "/api/product/api-keys",
+        destination: `${env.NEXT_PUBLIC_API_URL}/api-keys`,
+      },
+      {
+        source: "/api/product/api-keys/:path*",
+        destination: `${env.NEXT_PUBLIC_API_URL}/api-keys/:path*`,
+      },
       ...createPostHogProxyRewrites({
         path: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
         postHogHost: env.NEXT_PUBLIC_POSTHOG_HOST,

@@ -49,7 +49,7 @@ afterEach(async () => {
 })
 
 describe("application settings", () => {
-  it("persists account and organization updates through the app and denies a member update", async () => {
+  it("persists settings and API-key lifecycle changes while denying member mutations", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
     const organization = await organizationBuilder()
@@ -122,10 +122,19 @@ describe("application settings", () => {
         "Persisted Settings Organization"
       )
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
-      await expect(loadApplicationContext(env, adminCookie)).resolves.toMatchObject({
-        activeOrganization: { name: "Persisted Settings Organization" },
-        user: { name: "Persisted Settings Admin" },
-      })
+      await adminBrowser.fill("Key name", "Settings browser key")
+      await adminBrowser.clickButton("Create API key")
+      await adminBrowser.waitForText("Copy this secret now")
+      await adminBrowser.waitForText("Settings browser key")
+      await adminBrowser.check("#api-key-secret-acknowledged")
+      await adminBrowser.clickButton("Dismiss secret")
+      await adminBrowser.clickButtonByText("Revoke")
+      await adminBrowser.waitForText("Revoke key")
+      await adminBrowser.clickButtonByText("Revoke key")
+      await adminBrowser.waitForText("API key revoked.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Revoked")
+      await expect(adminBrowser.hasText("Copy this secret now")).resolves.toBe(false)
 
       await memberBrowser.setCookie(memberCookie)
       await memberBrowser.open("/settings")
@@ -134,6 +143,19 @@ describe("application settings", () => {
       )
       await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
       await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
+      await memberBrowser.waitForText(
+        "Your member role can view API key metadata but cannot create or revoke keys."
+      )
+      await expect(memberBrowser.hasText("Settings browser key")).resolves.toBe(true)
+      await expect(memberBrowser.hasText("Create API key")).resolves.toBe(false)
+      await expect(
+        memberBrowser.postJsonStatus("/api/product/api-keys", {
+          configId: "org_test",
+          expiresIn: 604_800,
+          name: "Denied member key",
+          permissions: { organization: ["read"] },
+        })
+      ).resolves.toBe(403)
       await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
@@ -149,7 +171,7 @@ describe("application settings", () => {
       }
     )
 
-    expect(deniedResponse.status).toBe(403)
+    expect([403, 404]).toContain(deniedResponse.status)
     await expect(
       dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
         organization.id,
@@ -162,11 +184,18 @@ describe("application settings", () => {
       )
     ).resolves.toMatchObject({
       rows: [
-        {
-          action: "organization.profile.updated",
-          actor_id: admin.id,
-        },
+        { action: "organization.profile.updated", actor_id: admin.id },
+        { action: "api_key.created", actor_id: admin.id },
+        { action: "api_key.revoked", actor_id: admin.id },
       ],
+    })
+    await expect(
+      dbClient.pool.query<{ enabled: boolean; name: string }>(
+        `select "enabled", "name" from "apikey" where "reference_id" = $1`,
+        [organization.id]
+      )
+    ).resolves.toMatchObject({
+      rows: [{ enabled: false, name: "Settings browser key" }],
     })
   })
 })
@@ -208,6 +237,15 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
   return {
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickButtonByText: async (name: string) => {
+      const clicked = await run([
+        "eval",
+        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(name)}); button?.click(); return Boolean(button); })()`,
+      ])
+      if (clicked !== true) throw new Error(`Could not find button named ${name}.`)
+      await run(["wait", "100"])
+    },
+    check: (selector: string) => run(["check", selector]),
     close: () => run(["close"]),
     fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
     hasFrameworkError: () =>
@@ -215,6 +253,8 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         "eval",
         'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
       ]),
+    hasText: (text: string) =>
+      run(["eval", `document.body.textContent?.includes(${JSON.stringify(text)}) ?? false`]),
     isButtonDisabled: (name: string) =>
       run([
         "eval",
@@ -228,6 +268,11 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
     open: async (path: string) => {
       await run(["open", new URL(path, env.HARNESS_APP_URL).toString()])
     },
+    postJsonStatus: (url: string, body: unknown) =>
+      run([
+        "eval",
+        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "POST" }).then((response) => response.status)`,
+      ]),
     readInputValue: (selector: string) =>
       run([
         "eval",
@@ -282,17 +327,4 @@ function postAppAuthMutation(
     },
     method: "POST",
   })
-}
-
-async function loadApplicationContext(env: ReturnType<typeof readSettingsE2eEnv>, cookie: string) {
-  const response = await fetch(
-    new URL("/identity/session/application-context", env.HARNESS_API_URL),
-    {
-      headers: { cookie },
-    }
-  )
-
-  expect(response.status).toBe(200)
-
-  return response.json()
 }

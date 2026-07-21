@@ -278,6 +278,11 @@
           "HTTP_ERROR",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
+          "ORGANIZATION_API_KEY_AUDIT_FAILED",
+          "ORGANIZATION_API_KEY_NOT_FOUND",
+          "ORGANIZATION_API_KEY_OPERATION_FAILED",
+          "ORGANIZATION_API_KEY_PERMISSION_DENIED",
+          "ORGANIZATION_API_KEY_VALIDATION_FAILED",
           "PAYMENTS_ACCESS_DENIED",
           "PAYMENTS_ACCESS_INVALID",
           "PAYMENTS_ACCESS_READER_FAILED",
@@ -480,6 +485,130 @@
           }
         },
         "required": ["actor", "activeOrganization", "organizations", "user"]
+      },
+      "OrganizationApiKeyListResponse": {
+        "type": "object",
+        "properties": {
+          "apiKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationApiKeyResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["apiKeys", "total"]
+      },
+      "OrganizationApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "configId": {
+            "type": "string",
+            "enum": ["org_live", "org_test"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastRequest": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "permissions": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "prefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "configId",
+          "createdAt",
+          "enabled",
+          "expiresAt",
+          "id",
+          "lastRequest",
+          "name",
+          "permissions",
+          "prefix",
+          "updatedAt"
+        ]
+      },
+      "CreatedOrganizationApiKeyResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrganizationApiKeyResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": ["key"]
+          }
+        ]
+      },
+      "CreateOrganizationApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "configId": {
+            "type": "string",
+            "enum": ["org_live", "org_test"]
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 86400,
+            "maximum": 31536000
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": ["configId", "expiresIn", "name", "permissions"]
       },
       "WorkspaceListResponse": {
         "type": "object",
@@ -5858,6 +5987,226 @@
           },
           "500": {
             "description": "The application session context could not be resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api-keys": {
+      "get": {
+        "operationId": "listOrganizationApiKeys",
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "summary": "List active-organization API keys.",
+        "tags": ["API Keys"],
+        "responses": {
+          "200": {
+            "description": "Redacted API keys for the active organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationApiKeyListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid browser session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The membership cannot read API keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API key settings are unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrganizationApiKey",
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "summary": "Create an active-organization API key.",
+        "tags": ["API Keys"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationApiKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created API key with its one-time raw secret.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOrganizationApiKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The API key request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid browser session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The membership cannot create API keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API key creation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The key may exist but required audit history failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api-keys/{keyId}/revoke": {
+      "post": {
+        "operationId": "revokeOrganizationApiKey",
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "summary": "Revoke an active-organization API key.",
+        "tags": ["API Keys"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path",
+            "name": "keyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked API key metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationApiKeyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid browser session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The membership cannot revoke API keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The API key does not belong to the active organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API key revocation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The key may be revoked but required audit history failed.",
             "content": {
               "application/json": {
                 "schema": {

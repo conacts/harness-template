@@ -1,5 +1,6 @@
 export {
   ApiKeyLimitExceededError,
+  ApiKeyNotFoundError,
   ApiKeyOperationFailedError,
   ApiKeyOwnerConflictError,
   ApiKeyOwnerFilterConflictError,
@@ -22,6 +23,15 @@ export {
   isApiPermissionSet,
   isAuthError,
   normalizeApiPermissionSet,
+  createOrganizationApiKeyService,
+  organizationApiKeyAuditActions,
+  organizationApiKeyConfigIds,
+  OrganizationApiKeyAuditError,
+  OrganizationApiKeyConfigUnsupportedError,
+  OrganizationApiKeyInputError,
+  OrganizationApiKeyPermissionDeniedError,
+  isOrganizationApiKeyError,
+  organizationApiKeyErrorCodes,
   resolveApiKeyConfigIdFromKey,
   resolveApiKeyEnvironment,
   resolveApiKeyReferenceType,
@@ -34,6 +44,13 @@ export type {
   ApiPermissionSet,
   AuthError,
   AuthErrorCode,
+  CreateOrganizationApiKeyInput,
+  OrganizationApiKeyConfigId,
+  OrganizationApiKeyError,
+  OrganizationApiKeyErrorCode,
+  OrganizationApiKeyService,
+  OrganizationApiKeyServiceEffect,
+  RevokeOrganizationApiKeyInput,
 } from "./api-key/index.js"
 export { getProductActorId, hasProductPermission } from "./actor.js"
 export type {

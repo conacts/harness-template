@@ -1,0 +1,216 @@
+import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
+import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
+import type { SessionActorResolver, UserActorContext } from "@repo/auth"
+
+import {
+  getSessionActor,
+  requireSessionActor,
+  type SessionAuthVariables,
+} from "../../middleware/product-auth.js"
+import { validationErrorHook } from "../../middleware/validation.js"
+import { jsonResponse } from "../../openapi.js"
+import { errorResponseSchema } from "../../schemas.js"
+
+import { mapOrganizationApiKeyRouteError } from "./route-errors.js"
+import {
+  createdOrganizationApiKeyResponseSchema,
+  createOrganizationApiKeyRequestSchema,
+  organizationApiKeyListResponseSchema,
+  organizationApiKeyParamsSchema,
+  organizationApiKeyResponseSchema,
+  type CreateOrganizationApiKeyRequest,
+  type CreatedOrganizationApiKeyResponse,
+  type OrganizationApiKeyListResponse,
+  type OrganizationApiKeyResponse,
+} from "./schemas.js"
+
+export type OrganizationApiKeyManager = {
+  readonly create: (
+    actor: UserActorContext,
+    input: CreateOrganizationApiKeyRequest
+  ) => Promise<CreatedManagedApiKey>
+  readonly list: (actor: UserActorContext) => Promise<ManagedApiKeyList>
+  readonly revoke: (
+    actor: UserActorContext,
+    input: { readonly keyId: string }
+  ) => Promise<ManagedApiKey>
+}
+
+type CreateOrganizationApiKeyRoutesOptions = {
+  readonly manager?: OrganizationApiKeyManager
+  readonly resolveSessionActor: SessionActorResolver
+}
+
+const browserSecurity = [{ BrowserSessionAuth: [] }]
+
+const listRoute = createRoute({
+  method: "get",
+  operationId: "listOrganizationApiKeys",
+  path: "/",
+  responses: {
+    200: jsonResponse(
+      "Redacted API keys for the active organization.",
+      organizationApiKeyListResponseSchema
+    ),
+    401: jsonResponse("A valid browser session is required.", errorResponseSchema),
+    403: jsonResponse("The membership cannot read API keys.", errorResponseSchema),
+    500: jsonResponse("API key settings are unavailable.", errorResponseSchema),
+  },
+  security: browserSecurity,
+  summary: "List active-organization API keys.",
+  tags: ["API Keys"],
+})
+
+const createRouteDefinition = createRoute({
+  method: "post",
+  operationId: "createOrganizationApiKey",
+  path: "/",
+  request: {
+    body: { content: { "application/json": { schema: createOrganizationApiKeyRequestSchema } } },
+  },
+  responses: {
+    201: jsonResponse(
+      "Created API key with its one-time raw secret.",
+      createdOrganizationApiKeyResponseSchema
+    ),
+    400: jsonResponse("The API key request is invalid.", errorResponseSchema),
+    401: jsonResponse("A valid browser session is required.", errorResponseSchema),
+    403: jsonResponse("The membership cannot create API keys.", errorResponseSchema),
+    500: jsonResponse("API key creation failed.", errorResponseSchema),
+    503: jsonResponse("The key may exist but required audit history failed.", errorResponseSchema),
+  },
+  security: browserSecurity,
+  summary: "Create an active-organization API key.",
+  tags: ["API Keys"],
+})
+
+const revokeRoute = createRoute({
+  method: "post",
+  operationId: "revokeOrganizationApiKey",
+  path: "/{keyId}/revoke",
+  request: { params: organizationApiKeyParamsSchema },
+  responses: {
+    200: jsonResponse("Revoked API key metadata.", organizationApiKeyResponseSchema),
+    401: jsonResponse("A valid browser session is required.", errorResponseSchema),
+    403: jsonResponse("The membership cannot revoke API keys.", errorResponseSchema),
+    404: jsonResponse(
+      "The API key does not belong to the active organization.",
+      errorResponseSchema
+    ),
+    500: jsonResponse("API key revocation failed.", errorResponseSchema),
+    503: jsonResponse(
+      "The key may be revoked but required audit history failed.",
+      errorResponseSchema
+    ),
+  },
+  security: browserSecurity,
+  summary: "Revoke an active-organization API key.",
+  tags: ["API Keys"],
+})
+
+export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKeyRoutesOptions) {
+  const manager = options.manager ?? createDefaultOrganizationApiKeyManager()
+  const app = new OpenAPIHono<{ Variables: SessionAuthVariables }>({
+    defaultHook: validationErrorHook,
+  })
+
+  app.openapi(
+    {
+      ...listRoute,
+      middleware: requireSessionActor({
+        permissions: { apiKey: ["read"] },
+        resolveSessionActor: options.resolveSessionActor,
+      }),
+    },
+    async (c) => {
+      try {
+        const listed = await manager.list(getSessionActor(c))
+        return c.json(toListResponse(listed), 200)
+      } catch (error) {
+        throw mapOrganizationApiKeyRouteError(error)
+      }
+    }
+  )
+
+  app.openapi(
+    {
+      ...createRouteDefinition,
+      middleware: requireSessionActor({
+        permissions: { apiKey: ["create"] },
+        resolveSessionActor: options.resolveSessionActor,
+      }),
+    },
+    async (c) => {
+      try {
+        const created = await manager.create(getSessionActor(c), c.req.valid("json"))
+        return c.json(toCreatedResponse(created), 201)
+      } catch (error) {
+        throw mapOrganizationApiKeyRouteError(error)
+      }
+    }
+  )
+
+  app.openapi(
+    {
+      ...revokeRoute,
+      middleware: requireSessionActor({
+        permissions: { apiKey: ["delete"] },
+        resolveSessionActor: options.resolveSessionActor,
+      }),
+    },
+    async (c) => {
+      try {
+        const revoked = await manager.revoke(getSessionActor(c), c.req.valid("param"))
+        return c.json(toResponse(revoked), 200)
+      } catch (error) {
+        throw mapOrganizationApiKeyRouteError(error)
+      }
+    }
+  )
+
+  return app
+}
+
+function createDefaultOrganizationApiKeyManager(): OrganizationApiKeyManager {
+  return {
+    create: async (actor, input) => {
+      const server = await import("@repo/auth/server")
+      return server.createOrganizationApiKey(actor, input)
+    },
+    list: async (actor) => {
+      const server = await import("@repo/auth/server")
+      return server.listOrganizationApiKeys(actor)
+    },
+    revoke: async (actor, input) => {
+      const server = await import("@repo/auth/server")
+      return server.revokeOrganizationApiKey(actor, input)
+    },
+  }
+}
+
+function toListResponse(input: ManagedApiKeyList): OrganizationApiKeyListResponse {
+  return { apiKeys: input.apiKeys.map(toResponse), total: input.total }
+}
+
+function toCreatedResponse(input: CreatedManagedApiKey): CreatedOrganizationApiKeyResponse {
+  return { ...toResponse(input), key: input.key }
+}
+
+function toResponse(input: ManagedApiKey): OrganizationApiKeyResponse {
+  if (input.configId !== "org_live" && input.configId !== "org_test") {
+    throw new Error("Organization API key response contained an unsupported configuration.")
+  }
+
+  return {
+    configId: input.configId,
+    createdAt: input.createdAt,
+    enabled: input.enabled,
+    expiresAt: input.expiresAt,
+    id: input.id,
+    lastRequest: input.lastRequest,
+    name: input.name,
+    permissions: input.permissions,
+    prefix: input.prefix,
+    updatedAt: input.updatedAt,
+  }
+}

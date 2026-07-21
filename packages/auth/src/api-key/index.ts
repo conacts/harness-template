@@ -1,6 +1,7 @@
 export { createApiActorContext, hasApiPermission } from "./context.js"
 export {
   ApiKeyLimitExceededError,
+  ApiKeyNotFoundError,
   ApiKeyOperationFailedError,
   ApiKeyOwnerConflictError,
   ApiKeyOwnerFilterConflictError,
@@ -13,6 +14,19 @@ export {
   isAuthError,
 } from "./errors.js"
 export { isApiPermissionSet, normalizeApiPermissionSet } from "./permissions.js"
+export {
+  createOrganizationApiKeyService,
+  organizationApiKeyAuditActions,
+  organizationApiKeyConfigIds,
+} from "./product.js"
+export {
+  OrganizationApiKeyAuditError,
+  OrganizationApiKeyConfigUnsupportedError,
+  OrganizationApiKeyInputError,
+  OrganizationApiKeyPermissionDeniedError,
+  isOrganizationApiKeyError,
+  organizationApiKeyErrorCodes,
+} from "./product-errors.js"
 export {
   apiKeyConfigDefinitions,
   apiKeyConfigIds,
@@ -34,3 +48,11 @@ export type {
   ApiKeyReferenceType,
   ApiPermissionSet,
 } from "./policy.js"
+export type {
+  CreateOrganizationApiKeyInput,
+  OrganizationApiKeyConfigId,
+  OrganizationApiKeyService,
+  OrganizationApiKeyServiceEffect,
+  RevokeOrganizationApiKeyInput,
+} from "./product.js"
+export type { OrganizationApiKeyError, OrganizationApiKeyErrorCode } from "./product-errors.js"

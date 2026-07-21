@@ -18,6 +18,34 @@ API keys are owned by Better Auth through `packages/auth`.
 - Local bootstrap commands can call `packages/auth/server` directly. Do not add
   unauthenticated HTTP routes for creating or revoking credentials.
 
+## Product Management Surface
+
+Authenticated browser sessions manage active-organization credentials through
+`GET /api-keys`, `POST /api-keys`, and `POST /api-keys/{keyId}/revoke`. These
+routes use `requireSessionActor`; they never accept an API key as authority to
+create another API key. `packages/auth` owns the Better Auth operation,
+organization scoping, permission checks, validation, and required audit write.
+`packages/api` is only the browser-session and OpenAPI adapter.
+
+The settings UI supports only `org_live` and `org_test`. It requires an explicit
+name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
+resources and actions are trimmed, deduplicated, and sorted before persistence.
+Members may list sanitized metadata, while the `apiKey:create` and
+`apiKey:delete` permissions restrict creation and revocation to administrators
+and owners.
+
+Creation is the only response that includes the raw secret. The UI keeps it in
+memory, requires copy acknowledgement before dismissal, and does not persist it
+in browser storage. List and revoke responses contain only name, prefix,
+configuration, permissions, timestamps, and status. Cross-organization revoke
+attempts return not found.
+
+Successful creation and revocation emit `api_key.created` and
+`api_key.revoked`. Audit metadata is limited to configuration id, expiry,
+permission count, and prefix. It must never include the raw key or key name.
+Because Better Auth mutates before the audit write, audit failure is fail-loud
+and returns a refresh-to-confirm message rather than claiming rollback.
+
 ## Configurations
 
 The initial config IDs are:
@@ -110,6 +138,6 @@ The canonical credential table is `apikey`. Better Auth stores the hashed key
 there. Product-specific audit, profile, rotation, or usage tables can be added
 later, but should not replace Better Auth verification.
 
-The first implementation intentionally does not add service accounts, usage
-rollups, network restrictions, or rotation tables. Add those when there is a
-product workflow that needs them.
+The implementation intentionally does not add service accounts, usage rollups,
+network restrictions, or rotation tables. Add those when there is a product
+workflow that needs them.

@@ -3,6 +3,7 @@ import { Schema } from "effect"
 export const authErrorCodes = [
   "AUTH_API_KEY_CONFIG_UNKNOWN",
   "AUTH_API_KEY_LIMIT_EXCEEDED",
+  "AUTH_API_KEY_NOT_FOUND",
   "AUTH_API_KEY_OWNER_CONFLICT",
   "AUTH_API_KEY_OWNER_FILTER_CONFLICT",
   "AUTH_API_KEY_OWNER_REQUIRED",
@@ -100,6 +101,23 @@ export class ApiKeyLimitExceededError extends Schema.TaggedErrorClass<ApiKeyLimi
   }
 }
 
+export class ApiKeyNotFoundError extends Schema.TaggedErrorClass<ApiKeyNotFoundError>()(
+  "ApiKeyNotFoundError",
+  {
+    code: Schema.Literal("AUTH_API_KEY_NOT_FOUND"),
+    keyId: Schema.String,
+    message: Schema.String,
+  }
+) {
+  constructor(args: { readonly keyId: string }) {
+    super({
+      ...args,
+      code: "AUTH_API_KEY_NOT_FOUND",
+      message: "API key was not found for the active organization.",
+    })
+  }
+}
+
 export class ApiKeyPaginationInvalidError extends Schema.TaggedErrorClass<ApiKeyPaginationInvalidError>()(
   "ApiKeyPaginationInvalidError",
   {
@@ -170,6 +188,7 @@ export class ApiKeyVerificationFailedError extends Schema.TaggedErrorClass<ApiKe
 
 export type AuthError =
   | ApiKeyLimitExceededError
+  | ApiKeyNotFoundError
   | ApiKeyOperationFailedError
   | ApiKeyOwnerConflictError
   | ApiKeyOwnerFilterConflictError
@@ -207,6 +226,10 @@ export function createApiKeyOwnerRequiredError(configId: string) {
 
 export function createApiKeyLimitExceededError(limit: number, maximum: number) {
   return new ApiKeyLimitExceededError({ limit, maximum })
+}
+
+export function createApiKeyNotFoundError(keyId: string) {
+  return new ApiKeyNotFoundError({ keyId })
 }
 
 export function createApiKeyPaginationInvalidError(field: string, value: number) {

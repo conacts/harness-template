@@ -53,6 +53,7 @@
     "@better-auth/api-key": "^1.6.23",
     "@better-auth/drizzle-adapter": "^1.6.23",
     "@repo/audit": "workspace:*",
+    "@repo/actions": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/deployment": "workspace:*",
     "@repo/email": "workspace:*",

@@ -3,10 +3,12 @@ import { Effect } from "effect"
 import type { AuthError } from "./errors.js"
 import {
   createManagedApiKeyEffect as createManagedApiKeyBaseEffect,
+  getManagedApiKeyEffect as getManagedApiKeyBaseEffect,
   listManagedApiKeysEffect as listManagedApiKeysBaseEffect,
   revokeManagedApiKeyEffect as revokeManagedApiKeyBaseEffect,
   type CreatedManagedApiKey,
   type CreateManagedApiKeyInput,
+  type GetManagedApiKeyInput,
   type ListManagedApiKeysInput,
   type ManagedApiKey,
   type ManagedApiKeyDatabase,
@@ -31,6 +33,10 @@ export type AuthServerService = {
     input: ListManagedApiKeysInput,
     options?: AuthServerManagedApiKeyOptions
   ) => Effect.Effect<ManagedApiKeyList, AuthError>
+  readonly getManagedApiKeyEffect: (
+    input: GetManagedApiKeyInput,
+    options?: AuthServerManagedApiKeyOptions
+  ) => Effect.Effect<ManagedApiKey, AuthError>
   readonly revokeManagedApiKeyEffect: (
     input: RevokeManagedApiKeyInput,
     options?: AuthServerManagedApiKeyOptions
@@ -52,6 +58,7 @@ export function createAuthServerService(dependencies: AuthServerDependencies): A
       Effect.provide(createManagedApiKeyEffect(input, options), dependenciesLayer),
     listManagedApiKeysEffect: (input, options) =>
       Effect.provide(listManagedApiKeysEffect(input, options), dependenciesLayer),
+    getManagedApiKeyEffect: (input, options) => getManagedApiKeyEffect(input, options),
     revokeManagedApiKeyEffect: (input, options) =>
       Effect.provide(revokeManagedApiKeyEffect(input, options), dependenciesLayer),
     verifyApiKeyEffect: (input) => Effect.provide(verifyApiKeyEffect(input), dependenciesLayer),
@@ -80,6 +87,13 @@ const listManagedApiKeysEffect = Effect.fn("auth.server.service.listManagedApiKe
     ...options,
     authApi,
   })
+})
+
+const getManagedApiKeyEffect = Effect.fn("auth.server.service.getManagedApiKey")(function* (
+  input: GetManagedApiKeyInput,
+  options: AuthServerManagedApiKeyOptions = {}
+) {
+  return yield* getManagedApiKeyBaseEffect(input, options)
 })
 
 const revokeManagedApiKeyEffect = Effect.fn("auth.server.service.revokeManagedApiKey")(function* (

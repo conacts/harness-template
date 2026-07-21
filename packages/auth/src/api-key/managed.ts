@@ -5,6 +5,7 @@ import { Effect } from "effect"
 
 import {
   createApiKeyLimitExceededError,
+  createApiKeyNotFoundError,
   createApiKeyOperationFailedError,
   createApiKeyOwnerConflictError,
   createApiKeyOwnerFilterConflictError,
@@ -66,6 +67,11 @@ export type ListManagedApiKeysInput = {
   offset?: number
   organizationId?: string
   userId?: string
+}
+
+export type GetManagedApiKeyInput = {
+  keyId: string
+  organizationId: string
 }
 
 export type ManagedApiKeyList = {
@@ -198,6 +204,40 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
     offset,
     total: totalRows[0]?.value ?? 0,
   }
+})
+
+export const getManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.get")(function* (
+  input: GetManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const database = yield* resolveManagedApiKeyDatabaseEffect(options.database)
+  const rows = yield* Effect.tryPromise({
+    try: () =>
+      database
+        .select()
+        .from(schema.apikey)
+        .where(
+          and(
+            eq(schema.apikey.id, input.keyId),
+            eq(schema.apikey.referenceId, input.organizationId)
+          )
+        )
+        .limit(1),
+    catch: (cause) => createApiKeyOperationFailedError("getApiKey", cause),
+  })
+  const apiKey = rows[0]
+
+  if (!apiKey) {
+    return yield* Effect.fail(createApiKeyNotFoundError(input.keyId))
+  }
+
+  const serialized = yield* serializeManagedApiKeyEffect(apiKey)
+
+  if (serialized.referenceType !== "organization") {
+    return yield* Effect.fail(createApiKeyNotFoundError(input.keyId))
+  }
+
+  return serialized
 })
 
 export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")(function* (

@@ -181,11 +181,13 @@ same-origin `/api/auth/*` proxy. Better Auth remains the source of truth and
 performs the user update, organization membership check, role permission check,
 and organization update. The UI does not maintain a second profile store.
 
-The current editable fields are the account display name and active
+The profile fields are the account display name and active
 organization name. Email, profile-image, organization-slug, and organization-
 logo values are shown from Better Auth but remain read-only until their
 verification, external-link, or upload lifecycles have an explicit owner.
-Invitation, API-key, and billing management remain separate product surfaces.
+The same settings page composes the separate auth-owned organization API-key
+surface documented in [`api-keys.md`](./api-keys.md); billing management remains
+a separate product surface.
 
 Organization profile changes emit the required
 `organization.profile.updated` audit event from the Better Auth organization

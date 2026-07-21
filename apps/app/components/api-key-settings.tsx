@@ -1,0 +1,414 @@
+"use client"
+
+import { useState, type FormEvent } from "react"
+import { AlertCircle, CheckCircle2, Copy, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react"
+
+import {
+  createOrganizationApiKey,
+  revokeOrganizationApiKey,
+  type ApiKeyListState,
+  type OrganizationApiKey,
+} from "../lib/api-keys"
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert"
+import { Badge } from "@repo/ui/components/badge"
+import { Button } from "@repo/ui/components/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@repo/ui/components/card"
+import { Checkbox } from "@repo/ui/components/checkbox"
+import { Input } from "@repo/ui/components/input"
+import { Label } from "@repo/ui/components/label"
+import { NativeSelect, NativeSelectOption } from "@repo/ui/components/native-select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@repo/ui/components/table"
+
+type ApiKeySettingsProps = {
+  readonly canCreate: boolean
+  readonly canRevoke: boolean
+  readonly initialState: ApiKeyListState
+  readonly membershipRole: string
+}
+
+const permissionOptions = [
+  { action: "read", label: "Read organization", resource: "organization" },
+  { action: "read", label: "Read members", resource: "member" },
+  { action: "read", label: "Read workspaces", resource: "workspace" },
+  { action: "create", label: "Create workspaces", resource: "workspace" },
+  { action: "update", label: "Update workspaces", resource: "workspace" },
+  { action: "delete", label: "Delete workspaces", resource: "workspace" },
+] as const
+
+export function ApiKeySettings({
+  canCreate,
+  canRevoke,
+  initialState,
+  membershipRole,
+}: ApiKeySettingsProps): React.JSX.Element {
+  const [apiKeys, setApiKeys] = useState<readonly OrganizationApiKey[]>(
+    initialState.status === "ready" ? initialState.apiKeys : []
+  )
+  const [name, setName] = useState("")
+  const [configId, setConfigId] = useState<"org_live" | "org_test">("org_test")
+  const [expiresIn, setExpiresIn] = useState(2_592_000)
+  const [selectedPermissions, setSelectedPermissions] = useState<ReadonlySet<string>>(
+    new Set(["organization:read"])
+  )
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState<{ message: string; success: boolean } | null>(null)
+  const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
+  const [secretAcknowledged, setSecretAcknowledged] = useState(false)
+
+  async function submitCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (oneTimeSecret) {
+      setNotice({
+        message: "Acknowledge and dismiss the current secret before creating another key.",
+        success: false,
+      })
+      return
+    }
+
+    setPending(true)
+    setNotice(null)
+
+    try {
+      const result = await createOrganizationApiKey({
+        configId,
+        expiresIn,
+        name,
+        permissions: toPermissionSet(selectedPermissions),
+      })
+
+      if (result.status !== "success") {
+        setNotice({ message: result.message, success: false })
+        return
+      }
+
+      const { key, ...metadata } = result.value
+      setApiKeys((current) => [metadata, ...current])
+      setName("")
+      setOneTimeSecret(key)
+      setSecretAcknowledged(false)
+      setNotice({ message: result.message, success: true })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function copySecret() {
+    if (!oneTimeSecret) return
+
+    try {
+      await navigator.clipboard.writeText(oneTimeSecret)
+      setSecretAcknowledged(true)
+    } catch {
+      setNotice({
+        message:
+          "Copy was blocked by the browser. Select the secret manually before dismissing it.",
+        success: false,
+      })
+    }
+  }
+
+  async function revoke(keyId: string) {
+    setPending(true)
+    setNotice(null)
+
+    try {
+      const result = await revokeOrganizationApiKey(keyId)
+
+      if (result.status !== "success") {
+        setNotice({ message: result.message, success: false })
+        return
+      }
+
+      setApiKeys((current) => current.map((key) => (key.id === keyId ? result.value : key)))
+      setNotice({ message: result.message, success: true })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <KeyRound aria-hidden="true" /> Organization API keys
+        </CardTitle>
+        <CardDescription>
+          Create scoped credentials for the active organization. Secret values appear only once.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-6">
+        {initialState.status !== "ready" ? (
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>
+              API key metadata could not be loaded. Refresh before making changes.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {!canCreate ? (
+          <Alert>
+            <LockKeyhole aria-hidden="true" />
+            <AlertDescription>
+              Your {membershipRole} role can view API key metadata but cannot create or revoke keys.
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <form aria-busy={pending} className="grid gap-4" onSubmit={submitCreate}>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-2 md:col-span-2">
+                <Label htmlFor="api-key-name">Key name</Label>
+                <Input
+                  id="api-key-name"
+                  maxLength={128}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="CI workspace automation"
+                  required
+                  value={name}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="api-key-environment">Environment</Label>
+                <NativeSelect
+                  className="w-full"
+                  id="api-key-environment"
+                  onChange={(event) => setConfigId(event.target.value as "org_live" | "org_test")}
+                  value={configId}
+                >
+                  <NativeSelectOption value="org_test">Test</NativeSelectOption>
+                  <NativeSelectOption value="org_live">Live</NativeSelectOption>
+                </NativeSelect>
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="api-key-expiry">Expires after</Label>
+              <NativeSelect
+                className="w-full md:w-64"
+                id="api-key-expiry"
+                onChange={(event) => setExpiresIn(Number(event.target.value))}
+                value={expiresIn}
+              >
+                <NativeSelectOption value={604_800}>7 days</NativeSelectOption>
+                <NativeSelectOption value={2_592_000}>30 days</NativeSelectOption>
+                <NativeSelectOption value={7_776_000}>90 days</NativeSelectOption>
+              </NativeSelect>
+            </div>
+            <fieldset className="grid gap-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">Permissions</legend>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {permissionOptions.map((permission) => {
+                  const id = `${permission.resource}:${permission.action}`
+                  return (
+                    <div className="flex items-center gap-2" key={id}>
+                      <Checkbox
+                        checked={selectedPermissions.has(id)}
+                        id={`permission-${id}`}
+                        onCheckedChange={(checked) =>
+                          setSelectedPermissions((current) =>
+                            togglePermission(current, id, checked === true)
+                          )
+                        }
+                      />
+                      <Label htmlFor={`permission-${id}`}>{permission.label}</Label>
+                    </div>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <div className="flex justify-end">
+              <Button
+                disabled={pending || oneTimeSecret !== null || initialState.status !== "ready"}
+                type="submit"
+              >
+                {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+                Create API key
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {oneTimeSecret ? (
+          <Alert>
+            <KeyRound aria-hidden="true" />
+            <AlertTitle>Copy this secret now</AlertTitle>
+            <AlertDescription className="grid gap-3">
+              <p>This value cannot be shown again after you dismiss it.</p>
+              <code
+                className="overflow-x-auto rounded-md bg-muted p-3 text-xs"
+                data-testid="api-key-secret"
+              >
+                {oneTimeSecret}
+              </code>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={copySecret} size="sm" type="button" variant="outline">
+                  <Copy aria-hidden="true" /> Copy secret
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={secretAcknowledged}
+                    id="api-key-secret-acknowledged"
+                    onCheckedChange={(checked) => setSecretAcknowledged(checked === true)}
+                  />
+                  <Label htmlFor="api-key-secret-acknowledged">I have copied this secret</Label>
+                </div>
+                <Button
+                  disabled={!secretAcknowledged}
+                  onClick={() => setOneTimeSecret(null)}
+                  size="sm"
+                  type="button"
+                >
+                  Dismiss secret
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {notice ? (
+          <Alert aria-live="polite" variant={notice.success ? "default" : "destructive"}>
+            {notice.success ? (
+              <CheckCircle2 aria-hidden="true" />
+            ) : (
+              <AlertCircle aria-hidden="true" />
+            )}
+            <AlertDescription>{notice.message}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-2">
+          <h3 className="text-sm font-medium">Issued keys</h3>
+          {apiKeys.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              No API keys exist for this organization.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Prefix</TableHead>
+                  <TableHead>Environment</TableHead>
+                  <TableHead>Expires</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {apiKeys.map((apiKey) => (
+                  <TableRow key={apiKey.id}>
+                    <TableCell>{apiKey.name ?? "Unnamed key"}</TableCell>
+                    <TableCell>
+                      <code>{apiKey.prefix ?? "—"}</code>
+                    </TableCell>
+                    <TableCell>{apiKey.configId === "org_live" ? "Live" : "Test"}</TableCell>
+                    <TableCell>{formatDate(apiKey.expiresAt)}</TableCell>
+                    <TableCell>
+                      <KeyStatus apiKey={apiKey} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <RevokeButton
+                        apiKey={apiKey}
+                        disabled={!canRevoke || pending}
+                        onRevoke={() => revoke(apiKey.id)}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function RevokeButton({
+  apiKey,
+  disabled,
+  onRevoke,
+}: {
+  readonly apiKey: OrganizationApiKey
+  readonly disabled: boolean
+  readonly onRevoke: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+
+  if (!apiKey.enabled || isExpired(apiKey)) return <span className="text-muted-foreground">—</span>
+
+  if (!confirming) {
+    return (
+      <Button
+        disabled={disabled}
+        onClick={() => setConfirming(true)}
+        size="sm"
+        variant="destructive"
+      >
+        Revoke
+      </Button>
+    )
+  }
+
+  return (
+    <fieldset className="flex items-center justify-end gap-2">
+      <legend className="sr-only">
+        Confirm revocation of {apiKey.name ?? "API key"}. This immediately disables the secret.
+      </legend>
+      <Button onClick={() => setConfirming(false)} size="sm" variant="outline">
+        Cancel
+      </Button>
+      <Button
+        onClick={() => {
+          setConfirming(false)
+          onRevoke()
+        }}
+        size="sm"
+        variant="destructive"
+      >
+        Revoke key
+      </Button>
+    </fieldset>
+  )
+}
+
+function KeyStatus({ apiKey }: { readonly apiKey: OrganizationApiKey }) {
+  if (!apiKey.enabled) return <Badge variant="secondary">Revoked</Badge>
+  if (isExpired(apiKey)) return <Badge variant="secondary">Expired</Badge>
+  return <Badge>Active</Badge>
+}
+
+function isExpired(apiKey: OrganizationApiKey) {
+  return apiKey.expiresAt ? Date.parse(apiKey.expiresAt) <= Date.now() : false
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "Never"
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(value)
+  )
+}
+
+function togglePermission(current: ReadonlySet<string>, id: string, checked: boolean) {
+  const next = new Set(current)
+  if (checked) next.add(id)
+  else next.delete(id)
+  return next
+}
+
+function toPermissionSet(selected: ReadonlySet<string>) {
+  const permissions: Record<string, string[]> = {}
+  for (const value of selected) {
+    const [resource, action] = value.split(":")
+    if (!resource || !action) continue
+    permissions[resource] = [...(permissions[resource] ?? []), action]
+  }
+  return permissions
+}

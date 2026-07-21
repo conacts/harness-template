@@ -258,6 +258,9 @@ rejected before the product service runs. Audit identity should use the stable
 user id or API key id from the normalized actor, never a session id or token.
 
 Use `requireSessionActor` for browser-only routes such as the normalized
-session-context diagnostic. Keep `requireApiKey` for integration routes that
-are intentionally API-key-only. See [`auth.md`](./auth.md) for the actor,
-failure, role, and credential-selection contracts.
+session-context diagnostic and the `/api-keys` credential-management routes.
+Credential-management routes must remain browser-session-only so one API key
+cannot mint another. Keep `requireApiKey` for integration routes that are
+intentionally API-key-only. See [`auth.md`](./auth.md) and
+[`api-keys.md`](./api-keys.md) for the actor, failure, role, and credential-
+selection contracts.

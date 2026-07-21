@@ -1,0 +1,160 @@
+import { ApiKeyNotFoundError, type UserActorContext } from "@repo/auth"
+import { describe, expect, it, vi } from "vitest"
+
+import { createApiApp } from "../../app.js"
+import type { OrganizationApiKeyManager } from "./routes.js"
+
+const adminActor: UserActorContext = {
+  actorType: "user",
+  membership: { id: "member_admin", role: "admin" },
+  organizationId: "org_test",
+  permissions: { apiKey: ["create", "delete", "read"] },
+  userId: "user_admin",
+}
+
+const memberActor: UserActorContext = {
+  ...adminActor,
+  membership: { id: "member_user", role: "member" },
+  permissions: { apiKey: ["read"] },
+  userId: "user_member",
+}
+
+describe("organization API key routes", () => {
+  it("lists only redacted metadata for the active organization", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => memberActor,
+    })
+    const response = await app.request("/api-keys", {
+      headers: { cookie: "better-auth.session_token=test" },
+    })
+
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body).toMatchObject({
+      apiKeys: [{ id: "key_test", permissions: { organization: ["read"] } }],
+      total: 1,
+    })
+    expect(JSON.stringify(body)).not.toContain("org_test_secret")
+    expect(manager.list).toHaveBeenCalledWith(memberActor)
+  })
+
+  it("returns the raw key only from the creation response", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => adminActor,
+    })
+    const response = await app.request("/api-keys", {
+      body: JSON.stringify({
+        configId: "org_test",
+        expiresIn: 2_592_000,
+        name: "CI key",
+        permissions: { organization: ["read"] },
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "POST",
+    })
+
+    expect(response.status).toBe(201)
+    await expect(response.json()).resolves.toMatchObject({
+      id: "key_test",
+      key: "org_test_secret",
+    })
+  })
+
+  it("denies member creation before the credential manager runs", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => memberActor,
+    })
+    const response = await app.request("/api-keys", {
+      body: JSON.stringify({
+        configId: "org_test",
+        expiresIn: 2_592_000,
+        name: "Denied key",
+        permissions: { organization: ["read"] },
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "POST",
+    })
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({ code: "SESSION_PERMISSION_DENIED" })
+    expect(manager.create).not.toHaveBeenCalled()
+  })
+
+  it("maps cross-organization revoke attempts to not found", async () => {
+    const manager = createManager({
+      revoke: vi.fn<OrganizationApiKeyManager["revoke"]>(async () => {
+        throw new ApiKeyNotFoundError({ keyId: "key_other" })
+      }),
+    })
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => adminActor,
+    })
+    const response = await app.request("/api-keys/key_other/revoke", {
+      headers: { cookie: "better-auth.session_token=test" },
+      method: "POST",
+    })
+
+    expect(response.status).toBe(404)
+    await expect(response.json()).resolves.toMatchObject({
+      code: "ORGANIZATION_API_KEY_NOT_FOUND",
+    })
+  })
+})
+
+const apiKey = {
+  configId: "org_test",
+  createdAt: "2026-07-21T00:00:00.000Z",
+  enabled: true,
+  expiresAt: "2026-08-20T00:00:00.000Z",
+  id: "key_test",
+  lastRequest: null,
+  metadata: { never: "returned" },
+  name: "CI key",
+  permissions: { organization: ["read"] },
+  prefix: "org_test",
+  rateLimitMax: 300,
+  rateLimitTimeWindow: 60_000,
+  referenceId: "org_test",
+  referenceType: "organization" as const,
+  remaining: null,
+  requestCount: null,
+  start: null,
+  updatedAt: "2026-07-21T00:00:00.000Z",
+}
+
+function createManager(overrides: Partial<OrganizationApiKeyManager> = {}) {
+  return {
+    create: vi.fn<OrganizationApiKeyManager["create"]>(async () => ({
+      ...apiKey,
+      key: "org_test_secret",
+    })),
+    list: vi.fn<OrganizationApiKeyManager["list"]>(async () => ({
+      apiKeys: [apiKey],
+      limit: 50,
+      offset: 0,
+      total: 1,
+    })),
+    revoke: vi.fn<OrganizationApiKeyManager["revoke"]>(async () => ({
+      ...apiKey,
+      enabled: false,
+    })),
+    ...overrides,
+  } satisfies OrganizationApiKeyManager
+}

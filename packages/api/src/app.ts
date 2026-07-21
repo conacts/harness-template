@@ -30,6 +30,10 @@ import { createEvidenceRoutes, type EvidenceApiService } from "./modules/evidenc
 import { createExportRoutes, type ExportsApiService } from "./modules/exports/index.js"
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
+  createOrganizationApiKeyRoutes,
+  type OrganizationApiKeyManager,
+} from "./modules/api-keys/index.js"
+import {
   createPaymentRoutes,
   createPaymentWebhookRoutes,
   type PaymentsApiService,
@@ -67,6 +71,7 @@ export type CreateApiAppOptions = {
   exportsService?: ExportsApiService
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
+  organizationApiKeyManager?: OrganizationApiKeyManager
   paymentsService?: PaymentsApiService
   resolveApplicationSessionContext?: ApplicationSessionContextResolver
   resolveSessionActor?: SessionActorResolver
@@ -149,6 +154,13 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       resolveApplicationSessionContext,
       resolveSessionActor,
       verifyApiKey,
+    })
+  )
+  app.route(
+    "/api-keys",
+    createOrganizationApiKeyRoutes({
+      manager: options.organizationApiKeyManager,
+      resolveSessionActor,
     })
   )
   app.route(

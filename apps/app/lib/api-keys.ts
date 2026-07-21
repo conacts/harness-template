@@ -1,0 +1,155 @@
+import { z } from "zod"
+
+const permissionSetSchema = z.record(z.string(), z.array(z.string()))
+
+const organizationApiKeySchema = z.object({
+  configId: z.enum(["org_live", "org_test"]),
+  createdAt: z.iso.datetime(),
+  enabled: z.boolean(),
+  expiresAt: z.iso.datetime().nullable(),
+  id: z.string(),
+  lastRequest: z.iso.datetime().nullable(),
+  name: z.string().nullable(),
+  permissions: permissionSetSchema.nullable(),
+  prefix: z.string().nullable(),
+  updatedAt: z.iso.datetime(),
+})
+
+const createdOrganizationApiKeySchema = organizationApiKeySchema.extend({ key: z.string().min(1) })
+const organizationApiKeyListSchema = z.object({
+  apiKeys: z.array(organizationApiKeySchema),
+  total: z.number().int().nonnegative(),
+})
+const createOrganizationApiKeySchema = z.object({
+  configId: z.enum(["org_live", "org_test"]),
+  expiresIn: z.number().int().min(86_400).max(31_536_000),
+  name: z.string().trim().min(1, "Enter a key name.").max(128, "Use 128 characters or fewer."),
+  permissions: permissionSetSchema.refine(
+    (permissions) =>
+      Object.keys(permissions).length > 0 &&
+      Object.values(permissions).every((actions) => actions.length > 0),
+    "Select at least one permission."
+  ),
+})
+const apiErrorSchema = z.object({ error: z.string().optional() })
+
+export type OrganizationApiKey = z.infer<typeof organizationApiKeySchema>
+export type CreateOrganizationApiKeyInput = z.infer<typeof createOrganizationApiKeySchema>
+export type CreatedOrganizationApiKey = z.infer<typeof createdOrganizationApiKeySchema>
+
+export type ApiKeyListState =
+  | { readonly apiKeys: readonly OrganizationApiKey[]; readonly status: "ready" }
+  | { readonly status: "authorization" | "failure" }
+
+export type ApiKeyMutationResult<T> =
+  | { readonly message: string; readonly status: "authorization" | "failure" | "validation" }
+  | { readonly message: string; readonly status: "success"; readonly value: T }
+
+export async function loadOrganizationApiKeys(
+  cookie: string,
+  options: { readonly apiUrl: string; readonly fetch?: typeof fetch }
+): Promise<ApiKeyListState> {
+  const request = options.fetch ?? fetch
+  const response = await request(new URL("/api-keys", options.apiUrl), {
+    cache: "no-store",
+    headers: cookie ? { cookie } : undefined,
+  }).catch(() => null)
+
+  if (!response) return { status: "failure" }
+  if (response.status === 401 || response.status === 403) return { status: "authorization" }
+  if (!response.ok) return { status: "failure" }
+
+  try {
+    const parsed = organizationApiKeyListSchema.safeParse(await response.json())
+    return parsed.success
+      ? { apiKeys: parsed.data.apiKeys, status: "ready" }
+      : { status: "failure" }
+  } catch {
+    return { status: "failure" }
+  }
+}
+
+export async function createOrganizationApiKey(
+  input: CreateOrganizationApiKeyInput,
+  request: typeof fetch = fetch
+): Promise<ApiKeyMutationResult<CreatedOrganizationApiKey>> {
+  const parsed = createOrganizationApiKeySchema.safeParse(input)
+
+  if (!parsed.success) return validationFailure(parsed.error.issues[0]?.message)
+
+  const response = await request("/api/product/api-keys", {
+    body: JSON.stringify(parsed.data),
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  }).catch(() => null)
+
+  return response
+    ? mapMutationResponse(response, createdOrganizationApiKeySchema, "API key created.")
+    : providerFailure()
+}
+
+export async function revokeOrganizationApiKey(
+  keyId: string,
+  request: typeof fetch = fetch
+): Promise<ApiKeyMutationResult<OrganizationApiKey>> {
+  const normalizedId = keyId.trim()
+
+  if (!normalizedId) return validationFailure("API key id is required.")
+
+  const response = await request(
+    `/api/product/api-keys/${encodeURIComponent(normalizedId)}/revoke`,
+    { credentials: "same-origin", method: "POST" }
+  ).catch(() => null)
+
+  return response
+    ? mapMutationResponse(response, organizationApiKeySchema, "API key revoked.")
+    : providerFailure()
+}
+
+async function mapMutationResponse<T>(
+  response: Response,
+  schema: z.ZodType<T>,
+  message: string
+): Promise<ApiKeyMutationResult<T>> {
+  if (response.ok) {
+    try {
+      const parsed = schema.safeParse(await response.json())
+      return parsed.success ? { message, status: "success", value: parsed.data } : providerFailure()
+    } catch {
+      return providerFailure()
+    }
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    return {
+      message: "You do not have permission to manage API keys for this organization.",
+      status: "authorization",
+    }
+  }
+
+  if (response.status === 400 || response.status === 404 || response.status === 422) {
+    return validationFailure(await readError(response))
+  }
+
+  return providerFailure()
+}
+
+async function readError(response: Response) {
+  try {
+    return apiErrorSchema.safeParse(await response.json()).data?.error
+  } catch {
+    return undefined
+  }
+}
+
+function validationFailure(message = "Check the API key details and try again.") {
+  return { message, status: "validation" } as const
+}
+
+function providerFailure() {
+  return {
+    message: "API key settings are temporarily unavailable. Refresh to confirm persisted state.",
+    status: "failure",
+  } as const
+}
