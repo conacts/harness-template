@@ -47,3 +47,7 @@ export type OrganizationAccessMutationResult =
   | { readonly message: string; readonly status: "failure" }
   | { readonly message: string; readonly status: "success" }
   | { readonly message: string; readonly status: "validation" }
+
+export function hasOrganizationRole(role: string, expectedRole: OrganizationRole): boolean {
+  return role.split(",").some((roleName) => roleName.trim() === expectedRole)
+}

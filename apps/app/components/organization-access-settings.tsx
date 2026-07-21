@@ -11,6 +11,7 @@ import type {
   OrganizationMember,
   OrganizationRole,
 } from "../lib/organization-access-settings"
+import { hasOrganizationRole } from "../lib/organization-access-settings"
 import { Alert, AlertDescription } from "@repo/ui/components/alert"
 import { Badge } from "@repo/ui/components/badge"
 import { Button } from "@repo/ui/components/button"
@@ -94,8 +95,10 @@ export function OrganizationAccessSettingsView({
     )
   }
 
-  const availableRoles: readonly OrganizationRole[] =
-    actor.role === "owner" ? ["owner", "admin", "member"] : ["admin", "member"]
+  const actorIsOwner = hasOrganizationRole(actor.role, "owner")
+  const availableRoles: readonly OrganizationRole[] = actorIsOwner
+    ? ["owner", "admin", "member"]
+    : ["admin", "member"]
 
   async function runMutation(
     actionKey: string,
@@ -162,6 +165,7 @@ export function OrganizationAccessSettingsView({
                 {state.data.members.map((member) => (
                   <MemberRow
                     actor={actor}
+                    actorIsOwner={actorIsOwner}
                     availableRoles={availableRoles}
                     canRemoveMembers={canRemoveMembers}
                     canUpdateMembers={canUpdateMembers}
@@ -331,6 +335,7 @@ export function OrganizationAccessSettingsView({
 
 function MemberRow({
   actor,
+  actorIsOwner,
   availableRoles,
   canRemoveMembers,
   canUpdateMembers,
@@ -340,6 +345,7 @@ function MemberRow({
   runMutation,
 }: {
   readonly actor: OrganizationAccessSettingsProps["actor"]
+  readonly actorIsOwner: boolean
   readonly availableRoles: readonly OrganizationRole[]
   readonly canRemoveMembers: boolean
   readonly canUpdateMembers: boolean
@@ -354,7 +360,7 @@ function MemberRow({
   const currentRole = isOrganizationRole(member.role) ? member.role : "member"
   const [role, setRole] = useState<OrganizationRole>(currentRole)
   const isSelf = member.userId === actor.userId
-  const canManageTarget = actor.role === "owner" || member.role !== "owner"
+  const canManageTarget = actorIsOwner || !hasOrganizationRole(member.role, "owner")
   const updateKey = `role:${member.id}`
   const removeKey = `remove:${member.id}`
   const busy = pendingAction !== null

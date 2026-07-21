@@ -56,6 +56,52 @@ describe("organization access settings", () => {
     }
   })
 
+  it("grants owner-only controls to an actor with a composite owner role", () => {
+    const state = createReadyState()
+    const ownerMember = state.data.members[0]
+
+    if (!ownerMember) {
+      throw new Error("Expected the organization fixture to include an owner target")
+    }
+
+    const markup = renderToStaticMarkup(
+      <OrganizationAccessSettingsView
+        actor={{ role: "owner,admin", userId: "user_owner" }}
+        canCancelInvitations
+        canInvite
+        canRemoveMembers
+        canUpdateMembers
+        organizationId="org_123"
+        refresh={vi.fn<() => void>()}
+        state={{
+          ...state,
+          data: {
+            ...state.data,
+            members: [
+              {
+                ...ownerMember,
+                role: "owner",
+                user: { ...ownerMember.user, name: "Harness Owner" },
+              },
+            ],
+            totalMembers: 1,
+          },
+        }}
+      />
+    )
+
+    const ownerRoleSelect = markup.match(/<select[^>]*id="member-role-member_admin"[^>]*>/)?.[0]
+    const removeOwnerButton = markup.match(
+      /<button[^>]*aria-label="Remove Harness Owner"[^>]*>/
+    )?.[0]
+
+    expect(markup).toContain('value="owner"')
+    expect(ownerRoleSelect).toBeDefined()
+    expect(ownerRoleSelect).not.toContain('disabled=""')
+    expect(removeOwnerButton).toBeDefined()
+    expect(removeOwnerButton).not.toContain('disabled=""')
+  })
+
   it("gives a member a read-only roster without invitation history", () => {
     const markup = renderToStaticMarkup(
       <OrganizationAccessSettingsView
