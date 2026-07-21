@@ -145,6 +145,16 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
 
+For a completed Checkout event that names a subscription, the webhook flow
+retrieves the Stripe subscription outside every database transaction, commits
+the subscription snapshot plus required `billing.subscription.updated` audit,
+and only then commits the Checkout completion plus required
+`billing.checkout.completed` audit. Until the subscription transition is
+durable, the Checkout remains `pending` and continues to block another hosted
+Checkout. A retrieval, subscription persistence, or required-audit failure is
+therefore safe to retry: the same webhook can finish reconciliation without a
+duplicate provider Checkout in the failure window.
+
 Checkout completion is idempotent for replayed provider notifications: if the
 session is already `completed`, the service returns the existing row and does
 not emit another `billing.checkout.completed` audit event. Completing

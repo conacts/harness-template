@@ -708,21 +708,34 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         return createUnhandledWebhookResult(event)
       }
 
-      const completed = yield* markCheckoutSessionCompletedEffect({
-        actor: {
-          id: "stripe",
-          type: "system",
-        },
+      const repository = yield* resolveRepositoryEffect()
+      const durableCheckoutSession = yield* repository.findCheckoutSessionByIdEffect({
         checkoutSessionId: checkoutSession.billingCheckoutSessionId,
-        completedAt: checkoutSession.completedAt,
-        context: {
-          idempotencyKey: event.eventId,
-          requestId: event.eventId,
-        },
-        metadataJson: checkoutSession.metadataJson,
         organizationId: checkoutSession.organizationId,
-        providerCheckoutSessionId: checkoutSession.providerCheckoutSessionId,
       })
+
+      if (!durableCheckoutSession) {
+        return yield* Effect.fail(
+          new PaymentsNotFoundError({
+            resourceId: checkoutSession.billingCheckoutSessionId,
+            resourceType: "checkout_session",
+          })
+        )
+      }
+
+      if (
+        durableCheckoutSession.status !== "pending" &&
+        durableCheckoutSession.status !== "completed"
+      ) {
+        return yield* Effect.fail(
+          new PaymentsStateError({
+            action: "completed",
+            resourceId: checkoutSession.billingCheckoutSessionId,
+            resourceType: "checkout_session",
+            status: durableCheckoutSession.status,
+          })
+        )
+      }
 
       if (checkoutSession.providerSubscriptionId) {
         const subscription = yield* stripeProvider.retrieveSubscriptionEffect({
@@ -740,7 +753,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           billingCustomerId:
             subscription.billingCustomerId ??
             checkoutSession.billingCustomerId ??
-            completed.billingCustomerId,
+            durableCheckoutSession.billingCustomerId,
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
           canceledAt: subscription.canceledAt,
           context: {
@@ -760,6 +773,22 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           trialStart: subscription.trialStart,
         })
       }
+
+      yield* markCheckoutSessionCompletedEffect({
+        actor: {
+          id: "stripe",
+          type: "system",
+        },
+        checkoutSessionId: checkoutSession.billingCheckoutSessionId,
+        completedAt: checkoutSession.completedAt,
+        context: {
+          idempotencyKey: event.eventId,
+          requestId: event.eventId,
+        },
+        metadataJson: checkoutSession.metadataJson,
+        organizationId: checkoutSession.organizationId,
+        providerCheckoutSessionId: checkoutSession.providerCheckoutSessionId,
+      })
 
       return createHandledWebhookResult(event)
     })

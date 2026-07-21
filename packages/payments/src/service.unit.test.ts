@@ -783,8 +783,175 @@ describe("PaymentsService", () => {
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
       paymentsAuditActions.checkoutStarted,
-      paymentsAuditActions.checkoutCompleted,
       paymentsAuditActions.subscriptionUpdated,
+      paymentsAuditActions.checkoutCompleted,
+    ])
+  })
+
+  it("keeps checkout pending through subscription reconciliation failures and webhook retry", async () => {
+    const memoryRepository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const completedAt = new Date("2026-05-22T12:00:00.000Z")
+    let subscriptionUpsertAttempt = 0
+    const repository = {
+      ...memoryRepository,
+      upsertSubscriptionSnapshotEffect: vi.fn<
+        PaymentsRepository["upsertSubscriptionSnapshotEffect"]
+      >((input) => {
+        subscriptionUpsertAttempt += 1
+
+        if (subscriptionUpsertAttempt === 1) {
+          return Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("subscription persistence unavailable"),
+              operation: "upsertSubscriptionSnapshot",
+            })
+          )
+        }
+
+        return memoryRepository.upsertSubscriptionSnapshotEffect(input)
+      }),
+    } satisfies PaymentsRepository
+    let subscriptionRetrieveAttempt = 0
+    const retrieveSubscriptionEffect = vi.fn<StripeBillingProvider["retrieveSubscriptionEffect"]>(
+      (input) => {
+        subscriptionRetrieveAttempt += 1
+
+        if (subscriptionRetrieveAttempt === 1) {
+          return Effect.fail(
+            new PaymentsProviderError({
+              cause: new Error("subscription retrieval unavailable"),
+              operation: "stripe.subscriptions.retrieve",
+            })
+          )
+        }
+
+        return Effect.succeed(
+          createStripeSubscriptionSnapshot({
+            billingCustomerId: "billing_customer_reconciliation",
+            providerSubscriptionId: input.providerSubscriptionId,
+          })
+        )
+      }
+    )
+    const stripe = createStripeBillingProviderStub({
+      constructWebhookEventEffect: vi.fn<StripeBillingProvider["constructWebhookEventEffect"]>(() =>
+        Effect.succeed({
+          checkoutSession: {
+            billingCheckoutSessionId: "billing_checkout_reconciliation",
+            billingCustomerId: "billing_customer_reconciliation",
+            completedAt,
+            metadataJson: { source: "stripe_webhook" },
+            organizationId: "org_123",
+            providerCheckoutSessionId: "cs_reconciliation",
+            providerCustomerId: "cus_reconciliation",
+            providerSubscriptionId: "sub_reconciliation",
+          },
+          eventCreatedAt: completedAt,
+          eventId: "evt_reconciliation",
+          eventType: "checkout.session.completed",
+          kind: "checkout_session_completed",
+        })
+      ),
+      retrieveSubscriptionEffect,
+    })
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_duplicate",
+      createSubscriptionId: () => "billing_subscription_reconciliation",
+      getRepository: () => repository,
+      stripe,
+    })
+    const customer = await Effect.runPromise(
+      service.createBillingCustomerRecordEffect({
+        id: "billing_customer_reconciliation",
+        organizationId: "org_123",
+        providerCustomerId: "cus_reconciliation",
+      })
+    )
+    await Effect.runPromise(
+      service.createCheckoutSessionRecordEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        id: "billing_checkout_reconciliation",
+        mode: "subscription",
+        organizationId: "org_123",
+        providerCheckoutSessionId: "cs_reconciliation",
+        successUrl: "https://example.com/success",
+      })
+    )
+    const hostedCheckoutInput = {
+      authorization: createPaymentsAuthorization("org_123", [
+        { permissions: ["create"], resource: "billing_checkout_session" },
+      ]),
+      cancelUrl: "https://example.com/cancel",
+      organizationId: "org_123",
+      successUrl: "https://example.com/success",
+    } as const
+    const webhookInput = {
+      payload: '{"id":"evt_reconciliation"}',
+      signature: "stripe-signature",
+    } as const
+
+    const retrieveFailure = await Effect.runPromiseExit(
+      service.syncStripeWebhookEventEffect(webhookInput)
+    )
+    const createAfterRetrieveFailure = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect(hostedCheckoutInput)
+    )
+    const upsertFailure = await Effect.runPromiseExit(
+      service.syncStripeWebhookEventEffect(webhookInput)
+    )
+    const createAfterUpsertFailure = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect(hostedCheckoutInput)
+    )
+    const reconciled = await Effect.runPromise(service.syncStripeWebhookEventEffect(webhookInput))
+    const checkout = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_reconciliation",
+        organizationId: "org_123",
+      })
+    )
+    const status = await Effect.runPromise(
+      service.getBillingStatusEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["read"], resource: "billing_status" },
+        ]),
+        organizationId: "org_123",
+      })
+    )
+
+    expect(findFailedError(retrieveFailure)).toBeInstanceOf(PaymentsProviderError)
+    expect(findFailedError(upsertFailure)).toBeInstanceOf(PaymentsRepositoryError)
+    expect(findFailedError(createAfterRetrieveFailure)).toMatchObject({
+      resourceId: "billing_checkout_reconciliation",
+      status: "pending",
+    })
+    expect(findFailedError(createAfterUpsertFailure)).toMatchObject({
+      resourceId: "billing_checkout_reconciliation",
+      status: "pending",
+    })
+    expect(stripe.createCheckoutSessionEffect).not.toHaveBeenCalled()
+    expect(retrieveSubscriptionEffect).toHaveBeenCalledTimes(3)
+    expect(repository.upsertSubscriptionSnapshotEffect).toHaveBeenCalledTimes(2)
+    expect(reconciled.handled).toBe(true)
+    expect(checkout).toMatchObject({
+      providerCheckoutSessionId: "cs_reconciliation",
+      status: "completed",
+    })
+    expect(status.subscription).toMatchObject({
+      id: "billing_subscription_reconciliation",
+      providerSubscriptionId: "sub_reconciliation",
+      status: "active",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+      paymentsAuditActions.subscriptionUpdated,
+      paymentsAuditActions.checkoutCompleted,
     ])
   })
 
@@ -894,10 +1061,13 @@ describe("PaymentsService", () => {
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
       paymentsAuditActions.checkoutStarted,
-      paymentsAuditActions.checkoutCompleted,
       paymentsAuditActions.subscriptionUpdated,
+      paymentsAuditActions.checkoutCompleted,
     ])
-    expect(audit.events.at(-1)?.context).toEqual({
+    expect(
+      audit.events.find((event) => event.action === paymentsAuditActions.subscriptionUpdated)
+        ?.context
+    ).toEqual({
       idempotencyKey: "evt_test_webhook",
       requestId: "evt_test_webhook",
     })
