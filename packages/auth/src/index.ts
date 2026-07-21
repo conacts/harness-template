@@ -10,6 +10,7 @@ export {
   ApiKeyVerificationFailedError,
   UnknownApiKeyConfigError,
   apiKeyConfigDefinitions,
+  apiKeyConstraints,
   apiKeyConfigIds,
   apiKeyConfigs,
   apiKeyEnvironments,

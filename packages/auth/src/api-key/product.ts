@@ -10,7 +10,7 @@ import {
   OrganizationApiKeyInputError,
   OrganizationApiKeyPermissionDeniedError,
 } from "./product-errors.js"
-import { apiKeyConfigIds, type ApiPermissionSet } from "./policy.js"
+import { apiKeyConfigIds, apiKeyConstraints, type ApiPermissionSet } from "./policy.js"
 import type { AuthServerService } from "./service.js"
 
 export const organizationApiKeyAuditActions = {
@@ -60,9 +60,6 @@ export type CreateOrganizationApiKeyServiceOptions = {
     | "revokeManagedApiKeyEffect"
   >
 }
-
-const minimumExpirySeconds = 60 * 60 * 24
-const maximumExpirySeconds = 60 * 60 * 24 * 365
 
 export function createOrganizationApiKeyService(
   options: CreateOrganizationApiKeyServiceOptions
@@ -171,7 +168,10 @@ const normalizeNameEffect = Effect.fn("auth.organizationApiKeys.normalizeName")(
 ) {
   const name = value.trim()
 
-  if (!name || name.length > 128) {
+  if (
+    name.length < apiKeyConstraints.name.minimumLength ||
+    name.length > apiKeyConstraints.name.maximumLength
+  ) {
     return yield* Effect.fail(
       new OrganizationApiKeyInputError("name", "API key name must be 1 through 128 characters.")
     )
@@ -197,8 +197,8 @@ const normalizeExpiryEffect = Effect.fn("auth.organizationApiKeys.normalizeExpir
 ) {
   if (
     !Number.isSafeInteger(value) ||
-    value < minimumExpirySeconds ||
-    value > maximumExpirySeconds
+    value < apiKeyConstraints.expiration.minimumSeconds ||
+    value > apiKeyConstraints.expiration.maximumSeconds
   ) {
     return yield* Effect.fail(
       new OrganizationApiKeyInputError(

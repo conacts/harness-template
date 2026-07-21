@@ -7,7 +7,7 @@ import type { BetterAuthOptions } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
-import { apiKeyConfigs } from "./api-key/policy.js"
+import { betterAuthApiKeyConfigurations } from "./api-key/better-auth-config.js"
 import { env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import {
@@ -54,7 +54,7 @@ const betterAuthOptions = {
       organizationHooks: createOrganizationAuditHooks(),
     }),
     admin(),
-    apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),
+    apiKey(betterAuthApiKeyConfigurations),
   ] as const,
 } satisfies BetterAuthOptions
 
@@ -62,28 +62,3 @@ export const auth = betterAuth(betterAuthOptions)
 
 export type Auth = typeof auth
 export type AuthSession = typeof auth.$Infer.Session
-
-function createBetterAuthApiKeyConfig(config: (typeof apiKeyConfigs)[number]) {
-  const baseConfig = {
-    configId: config.configId,
-    defaultPrefix: config.prefix,
-    enableMetadata: true,
-    permissions: {
-      defaultPermissions: config.defaultPermissions,
-    },
-    rateLimit: config.rateLimit,
-    references: config.referenceType,
-    requireName: true,
-  }
-
-  if (!("keyExpirationSeconds" in config)) {
-    return baseConfig
-  }
-
-  return {
-    ...baseConfig,
-    keyExpiration: {
-      defaultExpiresIn: config.keyExpirationSeconds,
-    },
-  }
-}

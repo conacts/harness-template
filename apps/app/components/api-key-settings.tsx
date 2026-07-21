@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { AlertCircle, CheckCircle2, Copy, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react"
+import { apiKeyConstraints } from "@repo/auth/api-key-policy"
 
 import {
   createOrganizationApiKey,
@@ -169,7 +170,7 @@ export function ApiKeySettings({
                 <Label htmlFor="api-key-name">Key name</Label>
                 <Input
                   id="api-key-name"
-                  maxLength={128}
+                  maxLength={apiKeyConstraints.name.maximumLength}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="CI workspace automation"
                   required

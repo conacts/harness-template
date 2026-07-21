@@ -4,7 +4,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import type { UserActorContext } from "../actor.js"
-import type { ManagedApiKey } from "./managed.js"
+import { apiKeyConstraints } from "./config.js"
+import type { CreateManagedApiKeyInput, ManagedApiKey } from "./managed.js"
 import { createOrganizationApiKeyService, organizationApiKeyAuditActions } from "./product.js"
 import type { AuthServerService } from "./service.js"
 
@@ -28,7 +29,7 @@ describe("organization API key service", () => {
   it.effect("normalizes grants and records redacted creation audit", () =>
     Effect.gen(function* () {
       const auditRepository = createMemoryAuditEventRepository()
-      const calls: unknown[] = []
+      const calls: CreateManagedApiKeyInput[] = []
       const service = createOrganizationApiKeyService({
         audit: createAuditService({
           createId: () => "audit_created",
@@ -76,6 +77,52 @@ describe("organization API key service", () => {
         prefix: "org_test",
       })
       assert.isFalse(JSON.stringify(events[0]!.metadataJson).includes("secret"))
+    })
+  )
+
+  it.effect("accepts the Better Auth name and expiration limits and rejects overflow", () =>
+    Effect.gen(function* () {
+      const calls: CreateManagedApiKeyInput[] = []
+      const service = createOrganizationApiKeyService({
+        audit: createAuditService({
+          getRepository: () => createMemoryAuditEventRepository(),
+        }),
+        managedApiKeys: createManagedService({
+          createManagedApiKeyEffect: (input) => {
+            calls.push(input)
+            return Effect.succeed({ ...apiKeyRecord, key: "org_test_secret" })
+          },
+        }),
+      })
+      const maximumName = "k".repeat(apiKeyConstraints.name.maximumLength)
+
+      yield* service.createEffect(adminActor, {
+        configId: "org_test",
+        expiresIn: apiKeyConstraints.expiration.minimumSeconds,
+        name: maximumName,
+        permissions: { organization: ["read"] },
+      })
+      const nameError = yield* Effect.flip(
+        service.createEffect(adminActor, {
+          configId: "org_test",
+          expiresIn: apiKeyConstraints.expiration.minimumSeconds,
+          name: `${maximumName}k`,
+          permissions: { organization: ["read"] },
+        })
+      )
+      const expiryError = yield* Effect.flip(
+        service.createEffect(adminActor, {
+          configId: "org_test",
+          expiresIn: apiKeyConstraints.expiration.maximumSeconds + 1,
+          name: "Overflow expiry",
+          permissions: { organization: ["read"] },
+        })
+      )
+
+      assert.strictEqual(calls.length, 1)
+      assert.strictEqual(calls[0]?.name.length, apiKeyConstraints.name.maximumLength)
+      assert.strictEqual(nameError.code, "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID")
+      assert.strictEqual(expiryError.code, "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID")
     })
   )
 

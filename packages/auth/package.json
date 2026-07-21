@@ -32,6 +32,14 @@
       "types": "./src/env.ts",
       "default": "./src/env.ts"
     },
+    "./api-key-policy": {
+      "production": {
+        "types": "./dist/src/api-key/policy.d.ts",
+        "default": "./dist/src/api-key/policy.js"
+      },
+      "types": "./src/api-key/policy.ts",
+      "default": "./src/api-key/policy.ts"
+    },
     "./server": {
       "production": {
         "types": "./dist/src/server.d.ts",

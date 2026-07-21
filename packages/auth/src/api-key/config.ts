@@ -8,6 +8,22 @@ export type ApiPermissionSet = Record<string, string[]>
 
 export type ApiKeyReferenceType = "organization" | "user"
 
+const secondsPerDay = 60 * 60 * 24
+
+export const apiKeyConstraints = {
+  expiration: {
+    maximumDays: 365,
+    maximumSeconds: secondsPerDay * 365,
+    minimumDays: 1,
+    minimumSeconds: secondsPerDay,
+  },
+  name: {
+    maximumLength: 128,
+    minimumLength: 1,
+  },
+  startingCharactersLength: 12,
+} as const
+
 export const defaultApiKeyPermissions = {
   member: ["read"],
   organization: ["read"],
@@ -46,7 +62,7 @@ export const apiKeyConfigDefinitions = {
     configId: "org_test",
     defaultPermissions: defaultApiKeyPermissions,
     environment: "test",
-    keyExpirationSeconds: 60 * 60 * 24 * 30,
+    keyExpirationSeconds: secondsPerDay * 30,
     prefix: "org_test_",
     rateLimit: {
       enabled: true,
@@ -59,7 +75,7 @@ export const apiKeyConfigDefinitions = {
     configId: "user_dev",
     defaultPermissions: defaultApiKeyPermissions,
     environment: "dev",
-    keyExpirationSeconds: 60 * 60 * 24 * 14,
+    keyExpirationSeconds: secondsPerDay * 14,
     prefix: "usr_dev_",
     rateLimit: {
       enabled: true,

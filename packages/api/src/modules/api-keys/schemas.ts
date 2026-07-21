@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi"
+import { apiKeyConstraints } from "@repo/auth/api-key-policy"
 
 const organizationApiKeyPermissionSetSchema = z.record(z.string(), z.array(z.string()))
 
@@ -31,8 +32,16 @@ export const organizationApiKeyListResponseSchema = z
 export const createOrganizationApiKeyRequestSchema = z
   .object({
     configId: z.enum(["org_live", "org_test"]),
-    expiresIn: z.number().int().min(86_400).max(31_536_000),
-    name: z.string().trim().min(1).max(128),
+    expiresIn: z
+      .number()
+      .int()
+      .min(apiKeyConstraints.expiration.minimumSeconds)
+      .max(apiKeyConstraints.expiration.maximumSeconds),
+    name: z
+      .string()
+      .trim()
+      .min(apiKeyConstraints.name.minimumLength)
+      .max(apiKeyConstraints.name.maximumLength),
     permissions: organizationApiKeyPermissionSetSchema,
   })
   .openapi("CreateOrganizationApiKeyRequest")

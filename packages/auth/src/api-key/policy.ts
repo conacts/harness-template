@@ -4,6 +4,7 @@ import type { ApiKeyActorContext } from "../actor.js"
 
 export {
   apiKeyConfigDefinitions,
+  apiKeyConstraints,
   apiKeyConfigIds,
   apiKeyConfigs,
   apiKeyEnvironments,

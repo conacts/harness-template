@@ -29,6 +29,7 @@ export {
 } from "./product-errors.js"
 export {
   apiKeyConfigDefinitions,
+  apiKeyConstraints,
   apiKeyConfigIds,
   apiKeyConfigs,
   apiKeyEnvironments,

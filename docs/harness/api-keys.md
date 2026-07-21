@@ -36,6 +36,11 @@ the shared auth handler.
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
 name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
 resources and actions are trimmed, deduplicated, and sorted before persistence.
+The auth package exports those name and expiration limits as the canonical
+product constraints and passes the same values to Better Auth. Better Auth is
+also configured explicitly to hash keys, prevent API-key-backed sessions, and
+store 12 starting characters so the safe identifier extends beyond each fixed
+environment prefix.
 Selecting workspace read access also grants the adapter's required
 `organization:read` tenant gate. Selecting workspace create, update, or delete
 access also grants `organization:write`. Unselected workspace actions remain

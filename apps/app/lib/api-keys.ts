@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { apiKeyConstraints } from "@repo/auth/api-key-policy"
 
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
 
@@ -22,8 +23,19 @@ const organizationApiKeyListSchema = z.object({
 })
 const createOrganizationApiKeySchema = z.object({
   configId: z.enum(["org_live", "org_test"]),
-  expiresIn: z.number().int().min(86_400).max(31_536_000),
-  name: z.string().trim().min(1, "Enter a key name.").max(128, "Use 128 characters or fewer."),
+  expiresIn: z
+    .number()
+    .int()
+    .min(apiKeyConstraints.expiration.minimumSeconds)
+    .max(apiKeyConstraints.expiration.maximumSeconds),
+  name: z
+    .string()
+    .trim()
+    .min(apiKeyConstraints.name.minimumLength, "Enter a key name.")
+    .max(
+      apiKeyConstraints.name.maximumLength,
+      `Use ${apiKeyConstraints.name.maximumLength} characters or fewer.`
+    ),
   permissions: permissionSetSchema.refine(
     (permissions) =>
       Object.keys(permissions).length > 0 &&
