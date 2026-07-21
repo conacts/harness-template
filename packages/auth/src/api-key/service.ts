@@ -48,6 +48,7 @@ export type AuthServerService = {
 
 export type AuthServerManagedApiKeyOptions = {
   readonly database?: ManagedApiKeyDatabase
+  readonly headers?: Headers
 }
 
 export function createAuthServerService(dependencies: AuthServerDependencies): AuthServerService {
@@ -58,7 +59,8 @@ export function createAuthServerService(dependencies: AuthServerDependencies): A
       Effect.provide(createManagedApiKeyEffect(input, options), dependenciesLayer),
     listManagedApiKeysEffect: (input, options) =>
       Effect.provide(listManagedApiKeysEffect(input, options), dependenciesLayer),
-    getManagedApiKeyEffect: (input, options) => getManagedApiKeyEffect(input, options),
+    getManagedApiKeyEffect: (input, options) =>
+      Effect.provide(getManagedApiKeyEffect(input, options), dependenciesLayer),
     revokeManagedApiKeyEffect: (input, options) =>
       Effect.provide(revokeManagedApiKeyEffect(input, options), dependenciesLayer),
     verifyApiKeyEffect: (input) => Effect.provide(verifyApiKeyEffect(input), dependenciesLayer),
@@ -93,7 +95,12 @@ const getManagedApiKeyEffect = Effect.fn("auth.server.service.getManagedApiKey")
   input: GetManagedApiKeyInput,
   options: AuthServerManagedApiKeyOptions = {}
 ) {
-  return yield* getManagedApiKeyBaseEffect(input, options)
+  const authApi = yield* ManagedApiKeyAuthApiService
+
+  return yield* getManagedApiKeyBaseEffect(input, {
+    ...options,
+    authApi,
+  })
 })
 
 const revokeManagedApiKeyEffect = Effect.fn("auth.server.service.revokeManagedApiKey")(function* (

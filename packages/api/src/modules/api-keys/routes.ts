@@ -1,5 +1,10 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
-import type { CreatedManagedApiKey, ManagedApiKey, ManagedApiKeyList } from "@repo/auth/server"
+import type {
+  CreatedManagedApiKey,
+  ManagedApiKey,
+  ManagedApiKeyList,
+  OrganizationApiKeyRequestContext,
+} from "@repo/auth/server"
 import type { SessionActorResolver, UserActorContext } from "@repo/auth"
 
 import {
@@ -29,10 +34,14 @@ export type OrganizationApiKeyManager = {
     actor: UserActorContext,
     input: CreateOrganizationApiKeyRequest
   ) => Promise<CreatedManagedApiKey>
-  readonly list: (actor: UserActorContext) => Promise<ManagedApiKeyList>
+  readonly list: (
+    actor: UserActorContext,
+    context: OrganizationApiKeyRequestContext
+  ) => Promise<ManagedApiKeyList>
   readonly revoke: (
     actor: UserActorContext,
-    input: { readonly keyId: string }
+    input: { readonly keyId: string },
+    context: OrganizationApiKeyRequestContext
   ) => Promise<ManagedApiKey>
 }
 
@@ -124,7 +133,9 @@ export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKey
     },
     async (c) => {
       try {
-        const listed = await manager.list(getSessionActor(c))
+        const listed = await manager.list(getSessionActor(c), {
+          headers: c.req.raw.headers,
+        })
         return c.json(toListResponse(listed), 200)
       } catch (error) {
         throw mapOrganizationApiKeyRouteError(error)
@@ -160,7 +171,9 @@ export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKey
     },
     async (c) => {
       try {
-        const revoked = await manager.revoke(getSessionActor(c), c.req.valid("param"))
+        const revoked = await manager.revoke(getSessionActor(c), c.req.valid("param"), {
+          headers: c.req.raw.headers,
+        })
         return c.json(toResponse(revoked), 200)
       } catch (error) {
         throw mapOrganizationApiKeyRouteError(error)
@@ -177,13 +190,13 @@ function createDefaultOrganizationApiKeyManager(): OrganizationApiKeyManager {
       const server = await import("@repo/auth/server")
       return server.createOrganizationApiKey(actor, input)
     },
-    list: async (actor) => {
+    list: async (actor, context) => {
       const server = await import("@repo/auth/server")
-      return server.listOrganizationApiKeys(actor)
+      return server.listOrganizationApiKeys(actor, context)
     },
-    revoke: async (actor, input) => {
+    revoke: async (actor, input, context) => {
       const server = await import("@repo/auth/server")
-      return server.revokeOrganizationApiKey(actor, input)
+      return server.revokeOrganizationApiKey(actor, input, context)
     },
   }
 }

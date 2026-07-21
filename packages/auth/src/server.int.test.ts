@@ -101,7 +101,7 @@ describe("Better Auth API keys", () => {
       organization: ["read"],
     })
 
-    const listed = await authServer.listOrganizationApiKeys(actor)
+    const listed = await authServer.listOrganizationApiKeys(actor, { headers })
 
     expect(listed.apiKeys).toHaveLength(1)
     expect(listed.apiKeys[0]).toMatchObject({
@@ -160,7 +160,11 @@ describe("Better Auth API keys", () => {
       consoleError.mockRestore()
     }
 
-    const revoked = await authServer.revokeOrganizationApiKey(actor, { keyId: created.id })
+    const revoked = await authServer.revokeOrganizationApiKey(
+      actor,
+      { keyId: created.id },
+      { headers }
+    )
 
     expect(revoked.enabled).toBe(false)
     await expect(

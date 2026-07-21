@@ -1,11 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { APIError } from "better-auth"
 
 import { isAuthError } from "./errors.js"
 import {
   createManagedApiKeyEffect,
   listManagedApiKeysEffect,
+  getManagedApiKeyEffect,
   revokeManagedApiKeyEffect,
+  type BetterAuthApiKey,
   type ManagedApiKeyAuthApi,
 } from "./managed.js"
 import { apiKeyConfigIds } from "./policy.js"
@@ -44,6 +47,12 @@ describe("managed API key Effect API", () => {
               start: null,
               updatedAt: "2026-05-19T00:00:00.000Z",
             }),
+            getApiKey: async () => {
+              throw new Error("Auth API get should not be called.")
+            },
+            listApiKeys: async () => {
+              throw new Error("Auth API list should not be called.")
+            },
             updateApiKey: async () => {
               throw new Error("Auth API update should not be called.")
             },
@@ -132,6 +141,107 @@ describe("managed API key Effect API", () => {
     })
   )
 
+  it.effect("lists organization keys through Better Auth when session headers are present", () =>
+    Effect.gen(function* () {
+      const headers = new Headers({ cookie: "better-auth.session_token=test" })
+      let receivedInput: Parameters<ManagedApiKeyAuthApi["listApiKeys"]>[0] | undefined
+      const listed = yield* listManagedApiKeysEffect(
+        {
+          configId: apiKeyConfigIds.orgTest,
+          limit: 20,
+          offset: 10,
+          organizationId: "org_test",
+        },
+        {
+          authApi: {
+            ...createFailingAuthApi(),
+            listApiKeys: async (input) => {
+              receivedInput = input
+              return {
+                apiKeys: [betterAuthApiKey],
+                limit: 20,
+                offset: 10,
+                total: 31,
+              }
+            },
+          },
+          headers,
+        }
+      )
+
+      assert.strictEqual(receivedInput?.headers, headers)
+      assert.deepStrictEqual(receivedInput?.query, {
+        configId: apiKeyConfigIds.orgTest,
+        limit: 20,
+        offset: 10,
+        organizationId: "org_test",
+        sortBy: "createdAt",
+        sortDirection: "desc",
+      })
+      assert.strictEqual(listed.total, 31)
+      const firstApiKey = listed.apiKeys[0]
+      assert.isDefined(firstApiKey)
+      if (firstApiKey) assert.isFalse("key" in firstApiKey)
+    })
+  )
+
+  it.effect("gets organization keys through the matching Better Auth configuration", () =>
+    Effect.gen(function* () {
+      const attemptedConfigIds: string[] = []
+      const headers = new Headers({ cookie: "better-auth.session_token=test" })
+      const found = yield* getManagedApiKeyEffect(
+        { keyId: "key_test", organizationId: "org_test" },
+        {
+          authApi: {
+            ...createFailingAuthApi(),
+            getApiKey: async (input) => {
+              attemptedConfigIds.push(input.query.configId)
+
+              if (input.query.configId === apiKeyConfigIds.orgLive) {
+                throw APIError.from("NOT_FOUND", {
+                  code: "KEY_NOT_FOUND",
+                  message: "API key not found.",
+                })
+              }
+
+              return betterAuthApiKey
+            },
+          },
+          headers,
+        }
+      )
+
+      assert.deepStrictEqual(attemptedConfigIds, [apiKeyConfigIds.orgLive, apiKeyConfigIds.orgTest])
+      assert.strictEqual(found.id, "key_test")
+      assert.strictEqual(found.referenceId, "org_test")
+    })
+  )
+
+  it.effect("hides Better Auth organization lookup denials as not found", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        getManagedApiKeyEffect(
+          { keyId: "key_other", organizationId: "org_test" },
+          {
+            authApi: {
+              ...createFailingAuthApi(),
+              getApiKey: async () => {
+                throw APIError.from("FORBIDDEN", {
+                  code: "USER_NOT_MEMBER_OF_ORGANIZATION",
+                  message: "User is not a member of the organization.",
+                })
+              },
+            },
+            headers: new Headers({ cookie: "better-auth.session_token=test" }),
+          }
+        )
+      )
+
+      assert.isTrue(isAuthError(error))
+      assert.strictEqual(error.code, "AUTH_API_KEY_NOT_FOUND")
+    })
+  )
+
   it.effect("revokes keys through an explicit API key config", () =>
     Effect.gen(function* () {
       let updateBody:
@@ -152,6 +262,12 @@ describe("managed API key Effect API", () => {
           authApi: {
             createApiKey: async () => {
               throw new Error("Auth API create should not be called.")
+            },
+            getApiKey: async () => {
+              throw new Error("Auth API get should not be called.")
+            },
+            listApiKeys: async () => {
+              throw new Error("Auth API list should not be called.")
             },
             updateApiKey: async (input) => {
               updateBody = input.body
@@ -218,9 +334,10 @@ describe("managed API key Effect API", () => {
       const error = yield* Effect.flip(
         revokeManagedApiKeyEffect(
           {
+            configId: undefined,
             keyId: "key_test",
             userId: "user_test",
-          } as Parameters<typeof revokeManagedApiKeyEffect>[0],
+          },
           {
             authApi: createFailingAuthApi(),
           }
@@ -229,7 +346,9 @@ describe("managed API key Effect API", () => {
 
       assert.isTrue(isAuthError(error))
       assert.strictEqual(error.code, "AUTH_API_KEY_CONFIG_UNKNOWN")
-      assert.strictEqual((error as { readonly configId: string }).configId, "<missing>")
+      if (error.code === "AUTH_API_KEY_CONFIG_UNKNOWN") {
+        assert.strictEqual(error.configId, "<missing>")
+      }
     })
   )
 })
@@ -239,8 +358,34 @@ function createFailingAuthApi(): ManagedApiKeyAuthApi {
     createApiKey: async () => {
       throw new Error("Auth API should not be called.")
     },
+    getApiKey: async () => {
+      throw new Error("Auth API should not be called.")
+    },
+    listApiKeys: async () => {
+      throw new Error("Auth API should not be called.")
+    },
     updateApiKey: async () => {
       throw new Error("Auth API should not be called.")
     },
   }
+}
+
+const betterAuthApiKey: BetterAuthApiKey = {
+  configId: apiKeyConfigIds.orgTest,
+  createdAt: "2026-05-19T00:00:00.000Z",
+  enabled: true,
+  expiresAt: null,
+  id: "key_test",
+  lastRequest: null,
+  metadata: null,
+  name: "Injected API key",
+  permissions: { organization: ["read"] },
+  prefix: "org_test",
+  rateLimitMax: 300,
+  rateLimitTimeWindow: 60_000,
+  referenceId: "org_test",
+  remaining: null,
+  requestCount: null,
+  start: "org_test_ab1",
+  updatedAt: "2026-05-19T00:00:00.000Z",
 }

@@ -25,6 +25,10 @@ const memberActor: UserActorContext = {
   userId: "user_member",
 }
 
+const browserRequestContext = {
+  headers: new Headers({ cookie: "better-auth.session_token=test" }),
+}
+
 describe("organization API key service", () => {
   it.effect("normalizes grants and records redacted creation audit", () =>
     Effect.gen(function* () {
@@ -69,14 +73,18 @@ describe("organization API key service", () => {
         },
         userId: "user_admin",
       })
-      assert.strictEqual(events[0]?.action, organizationApiKeyAuditActions.created)
-      assert.deepStrictEqual(events[0]!.metadataJson, {
+      const createdEvent = events[0]
+      assert.isDefined(createdEvent)
+      if (!createdEvent) return
+
+      assert.strictEqual(createdEvent.action, organizationApiKeyAuditActions.created)
+      assert.deepStrictEqual(createdEvent.metadataJson, {
         configId: "org_test",
         expiresAt: "2026-08-20T00:00:00.000Z",
         permissionCount: 2,
         prefix: "org_test",
       })
-      assert.isFalse(JSON.stringify(events[0]!.metadataJson).includes("secret"))
+      assert.isFalse(JSON.stringify(createdEvent.metadataJson).includes("secret"))
     })
   )
 
@@ -128,11 +136,17 @@ describe("organization API key service", () => {
 
   it.effect("allows members to list redacted organization keys but denies creation", () =>
     Effect.gen(function* () {
+      const receivedHeaders: Array<Headers | undefined> = []
       const service = createOrganizationApiKeyService({
-        managedApiKeys: createManagedService(),
+        managedApiKeys: createManagedService({
+          listManagedApiKeysEffect: (_input, options) => {
+            receivedHeaders.push(options?.headers)
+            return Effect.succeed({ apiKeys: [apiKeyRecord], limit: 50, offset: 0, total: 1 })
+          },
+        }),
       })
 
-      const listed = yield* service.listEffect(memberActor)
+      const listed = yield* service.listEffect(memberActor, browserRequestContext)
       const error = yield* Effect.flip(
         service.createEffect(memberActor, {
           configId: "org_test",
@@ -143,6 +157,10 @@ describe("organization API key service", () => {
       )
 
       assert.strictEqual(listed.apiKeys.length, 2)
+      assert.deepStrictEqual(receivedHeaders, [
+        browserRequestContext.headers,
+        browserRequestContext.headers,
+      ])
       assert.strictEqual(error.code, "AUTH_ORGANIZATION_API_KEY_PERMISSION_DENIED")
     })
   )
@@ -150,6 +168,7 @@ describe("organization API key service", () => {
   it.effect("looks up organization ownership before revoking and records audit", () =>
     Effect.gen(function* () {
       const calls: unknown[] = []
+      let getHeaders: Headers | undefined
       const repository = createMemoryAuditEventRepository()
       const service = createOrganizationApiKeyService({
         audit: createAuditService({
@@ -157,8 +176,9 @@ describe("organization API key service", () => {
           getRepository: () => repository,
         }),
         managedApiKeys: createManagedService({
-          getManagedApiKeyEffect: (input) => {
+          getManagedApiKeyEffect: (input, options) => {
             calls.push(input)
+            getHeaders = options?.headers
             return Effect.succeed(apiKeyRecord)
           },
           revokeManagedApiKeyEffect: (input) => {
@@ -168,13 +188,18 @@ describe("organization API key service", () => {
         }),
       })
 
-      const revoked = yield* service.revokeEffect(adminActor, { keyId: " key_test " })
+      const revoked = yield* service.revokeEffect(
+        adminActor,
+        { keyId: " key_test " },
+        browserRequestContext
+      )
       const events = yield* repository.listAuditEventsEffect({
         limit: 10,
         organizationId: adminActor.organizationId,
       })
 
       assert.isFalse(revoked.enabled)
+      assert.strictEqual(getHeaders, browserRequestContext.headers)
       assert.deepStrictEqual(calls, [
         { keyId: "key_test", organizationId: "org_test" },
         { configId: "org_test", keyId: "key_test", userId: "user_admin" },

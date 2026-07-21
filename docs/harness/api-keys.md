@@ -33,6 +33,14 @@ mutations must use the product routes above so creation and revocation cannot
 bypass the required audit lifecycle. Other Better Auth routes continue through
 the shared auth handler.
 
+Authenticated product listing and ownership lookup forward the original browser
+session headers to Better Auth's `listApiKeys` and `getApiKey` server methods.
+This keeps organization RBAC, expired-key cleanup, metadata migration, and the
+configured Better Auth storage backend authoritative. The sessionless local CLI
+list command retains a database-backed operator path because Better Auth does not
+provide a privileged server-only list operation; that path is not used by product
+HTTP routes.
+
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
 name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
 resources and actions are trimmed, deduplicated, and sorted before persistence.

@@ -36,17 +36,23 @@ export type RevokeOrganizationApiKeyInput = {
   readonly keyId: string
 }
 
+export type OrganizationApiKeyRequestContext = {
+  readonly headers: Headers
+}
+
 export type OrganizationApiKeyService = {
   readonly createEffect: (
     actor: UserActorContext,
     input: CreateOrganizationApiKeyInput
   ) => Effect.Effect<CreatedManagedApiKey, OrganizationApiKeyError>
   readonly listEffect: (
-    actor: UserActorContext
+    actor: UserActorContext,
+    context: OrganizationApiKeyRequestContext
   ) => Effect.Effect<ManagedApiKeyList, OrganizationApiKeyError>
   readonly revokeEffect: (
     actor: UserActorContext,
-    input: RevokeOrganizationApiKeyInput
+    input: RevokeOrganizationApiKeyInput,
+    context: OrganizationApiKeyRequestContext
   ) => Effect.Effect<ManagedApiKey, OrganizationApiKeyError>
 }
 
@@ -67,15 +73,19 @@ export function createOrganizationApiKeyService(
   const audit = options.audit ?? createAuditService()
 
   const listEffect = Effect.fn("auth.organizationApiKeys.list")(function* (
-    actor: UserActorContext
+    actor: UserActorContext,
+    context: OrganizationApiKeyRequestContext
   ) {
     yield* requireApiKeyPermissionEffect(actor, "read")
     const lists = yield* Effect.all(
       organizationApiKeyConfigIds.map((configId) =>
-        options.managedApiKeys.listManagedApiKeysEffect({
-          configId,
-          organizationId: actor.organizationId,
-        })
+        options.managedApiKeys.listManagedApiKeysEffect(
+          {
+            configId,
+            organizationId: actor.organizationId,
+          },
+          { headers: context.headers }
+        )
       )
     )
     const apiKeys = lists
@@ -119,14 +129,18 @@ export function createOrganizationApiKeyService(
 
   const revokeEffect = Effect.fn("auth.organizationApiKeys.revoke")(function* (
     actor: UserActorContext,
-    input: RevokeOrganizationApiKeyInput
+    input: RevokeOrganizationApiKeyInput,
+    context: OrganizationApiKeyRequestContext
   ) {
     yield* requireApiKeyPermissionEffect(actor, "delete")
     const keyId = yield* normalizeKeyIdEffect(input.keyId)
-    const existing = yield* options.managedApiKeys.getManagedApiKeyEffect({
-      keyId,
-      organizationId: actor.organizationId,
-    })
+    const existing = yield* options.managedApiKeys.getManagedApiKeyEffect(
+      {
+        keyId,
+        organizationId: actor.organizationId,
+      },
+      { headers: context.headers }
+    )
     const revoked = yield* options.managedApiKeys.revokeManagedApiKeyEffect({
       configId: existing.configId,
       keyId,
@@ -155,8 +169,8 @@ const requireApiKeyPermissionEffect = Effect.fn("auth.organizationApiKeys.requir
 
 const normalizeOrganizationConfigIdEffect = Effect.fn("auth.organizationApiKeys.normalizeConfig")(
   function* (configId: string) {
-    if (organizationApiKeyConfigIds.some((candidate) => candidate === configId)) {
-      return configId as OrganizationApiKeyConfigId
+    if (configId === apiKeyConfigIds.orgLive || configId === apiKeyConfigIds.orgTest) {
+      return configId
     }
 
     return yield* Effect.fail(new OrganizationApiKeyConfigUnsupportedError(configId))

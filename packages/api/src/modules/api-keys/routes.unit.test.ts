@@ -1,4 +1,5 @@
 import { ApiKeyNotFoundError, type UserActorContext } from "@repo/auth"
+import type { ManagedApiKey } from "@repo/auth/server"
 import { describe, expect, it, vi } from "vitest"
 
 import { createApiApp } from "../../app.js"
@@ -38,7 +39,9 @@ describe("organization API key routes", () => {
       total: 1,
     })
     expect(JSON.stringify(body)).not.toContain("org_test_secret")
-    expect(manager.list).toHaveBeenCalledWith(memberActor)
+    expect(manager.list).toHaveBeenCalledWith(memberActor, {
+      headers: expect.any(Headers),
+    })
   })
 
   it("returns the raw key only from the creation response", async () => {
@@ -132,12 +135,12 @@ const apiKey = {
   rateLimitMax: 300,
   rateLimitTimeWindow: 60_000,
   referenceId: "org_test",
-  referenceType: "organization" as const,
+  referenceType: "organization",
   remaining: null,
   requestCount: null,
   start: null,
   updatedAt: "2026-07-21T00:00:00.000Z",
-}
+} satisfies ManagedApiKey
 
 function createManager(overrides: Partial<OrganizationApiKeyManager> = {}) {
   return {

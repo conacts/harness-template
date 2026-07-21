@@ -20,6 +20,7 @@ import { createAuthServerService, type AuthServerService } from "./api-key/servi
 import {
   createOrganizationApiKeyService,
   type CreateOrganizationApiKeyInput,
+  type OrganizationApiKeyRequestContext,
   type RevokeOrganizationApiKeyInput,
 } from "./api-key/product.js"
 import type { UserActorContext } from "./actor.js"
@@ -95,8 +96,10 @@ export const getManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.get"
   input: GetManagedApiKeyInput,
   options: ManagedApiKeyEffectOptions = {}
 ) {
-  return yield* authServerService.getManagedApiKeyEffect(input, {
-    database: options.database,
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.getManagedApiKeyEffect(input, {
+    headers: options.headers,
   })
 })
 
@@ -107,15 +110,19 @@ export async function createOrganizationApiKey(
   return runPromiseEffectOrThrow(organizationApiKeyService.createEffect(actor, input))
 }
 
-export async function listOrganizationApiKeys(actor: UserActorContext) {
-  return runPromiseEffectOrThrow(organizationApiKeyService.listEffect(actor))
+export async function listOrganizationApiKeys(
+  actor: UserActorContext,
+  context: OrganizationApiKeyRequestContext
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.listEffect(actor, context))
 }
 
 export async function revokeOrganizationApiKey(
   actor: UserActorContext,
-  input: RevokeOrganizationApiKeyInput
+  input: RevokeOrganizationApiKeyInput,
+  context: OrganizationApiKeyRequestContext
 ) {
-  return runPromiseEffectOrThrow(organizationApiKeyService.revokeEffect(actor, input))
+  return runPromiseEffectOrThrow(organizationApiKeyService.revokeEffect(actor, input, context))
 }
 
 export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.list")(function* (
@@ -126,6 +133,7 @@ export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.li
 
   return yield* service.listManagedApiKeysEffect(input, {
     database: options.database,
+    headers: options.headers,
   })
 })
 
@@ -260,6 +268,7 @@ export type {
   CreateOrganizationApiKeyInput,
   OrganizationApiKeyService,
   OrganizationApiKeyServiceEffect,
+  OrganizationApiKeyRequestContext,
   RevokeOrganizationApiKeyInput,
 } from "./api-key/product.js"
 export type {
