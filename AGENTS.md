@@ -22,6 +22,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
    `docs/harness/tool-action-journey-closure.md` explains the closure loop
    linking action manifests, tool adapters, agent invocation, audit, and
    journey proof.
+   Read `docs/harness/resource-links.md` before adding or changing durable
+   cross-package resource identifiers, source pointers, or owner-validation
+   behavior.
 9. `docs/harness/documents.md` before changing document, version, parse-run,
    chunk, source-span, or parser behavior.
 10. `docs/harness/ai.md` before changing AI operation, provider, model profile,

@@ -91,6 +91,7 @@ Primary references:
 - `docs/harness/actions.md`
 - `docs/harness/architecture.md`
 - `docs/harness/feature-decision-guide.md`
+- `docs/harness/resource-links.md`
 
 Current known issues:
 
