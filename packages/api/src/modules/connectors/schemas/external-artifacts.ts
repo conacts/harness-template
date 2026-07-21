@@ -9,6 +9,7 @@ import {
   documentStorageObjectResponseSchema,
   documentVersionResponseSchema,
 } from "../../documents/schemas.js"
+import { errorResponseSchema } from "../../../schemas.js"
 
 import { connectorJsonObjectSchema, nonBlankStringSchema } from "./shared.js"
 
@@ -122,6 +123,36 @@ export const materializeConnectorArtifactResponseSchema = z
     storageObject: documentStorageObjectResponseSchema,
   })
   .openapi("MaterializeConnectorArtifactResponse")
+
+export const connectorMaterializationErrorDetailsSchema = z
+  .object({
+    storageObjectId: z.string().openapi({
+      description:
+        "The reserved storage object that must be reconciled before retrying the materialization.",
+      example: "obj_123",
+    }),
+  })
+  .openapi("ConnectorMaterializationErrorDetails")
+
+const connectorMaterializationRecoveryErrorSchema = z.object({
+  code: z
+    .enum([
+      "CONNECTOR_MATERIALIZATION_FAILED",
+      "CONNECTOR_MATERIALIZATION_FORBIDDEN",
+      "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
+    ])
+    .openapi({
+      example: "CONNECTOR_MATERIALIZATION_FAILED",
+    }),
+  details: connectorMaterializationErrorDetailsSchema,
+  error: z.string().openapi({
+    example: "Connector materialization failed: uploadStorageObject.",
+  }),
+})
+
+export const connectorMaterializationErrorResponseSchema = z
+  .union([errorResponseSchema, connectorMaterializationRecoveryErrorSchema])
+  .openapi("ConnectorMaterializationErrorResponse")
 
 export type ConnectorExternalArtifactResponse = z.infer<
   typeof connectorExternalArtifactResponseSchema

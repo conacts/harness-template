@@ -1,7 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
-import { ConnectorsProviderError } from "@repo/connectors"
+import { ConnectorsMaterializationError, ConnectorsProviderError } from "@repo/connectors"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -215,6 +215,48 @@ describe("connector routes", () => {
         syncJobId: "connsync_123",
       },
     })
+  })
+
+  it("returns the materialization recovery id without exposing nested causes", async () => {
+    const service = createConnectorsServiceStub({
+      materializeArtifactEffect: vi.fn<ConnectorsApiService["materializeArtifactEffect"]>(() =>
+        Effect.fail(
+          new ConnectorsMaterializationError({
+            cause: {
+              providerResponse: "must remain internal",
+              repositoryOperation: "markStorageObjectAvailable",
+            },
+            operation: "uploadStorageObject",
+            storageObjectId: "obj_test_1",
+          })
+        )
+      ),
+    })
+    const app = createTestConnectorsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/resources/connres_123/materialize", {
+      body: JSON.stringify({
+        documentId: "doc_123",
+        organizationId: "org_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "CONNECTOR_MATERIALIZATION_FAILED",
+      details: {
+        storageObjectId: "obj_test_1",
+      },
+      error: "Connector materialization failed: uploadStorageObject.",
+    })
+    expect(response.status).toBe(500)
   })
 
   it("maps provider failures to JSON responses", async () => {

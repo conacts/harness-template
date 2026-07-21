@@ -3666,6 +3666,28 @@ export interface components {
       documentVersion: components["schemas"]["DocumentVersion"]
       storageObject: components["schemas"]["DocumentStorageObject"]
     }
+    ConnectorMaterializationErrorResponse:
+      | components["schemas"]["ErrorResponse"]
+      | {
+          /**
+           * @example CONNECTOR_MATERIALIZATION_FAILED
+           * @enum {string}
+           */
+          code:
+            | "CONNECTOR_MATERIALIZATION_FAILED"
+            | "CONNECTOR_MATERIALIZATION_FORBIDDEN"
+            | "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND"
+          details: components["schemas"]["ConnectorMaterializationErrorDetails"]
+          /** @example Connector materialization failed: uploadStorageObject. */
+          error: string
+        }
+    ConnectorMaterializationErrorDetails: {
+      /**
+       * @description The reserved storage object that must be reconciled before retrying the materialization.
+       * @example obj_123
+       */
+      storageObjectId: string
+    }
     MaterializeConnectorArtifactRequest: {
       /** @example doc_123 */
       documentId: string
@@ -8421,13 +8443,13 @@ export interface operations {
           "application/json": components["schemas"]["MaterializeConnectorArtifactResponse"]
         }
       }
-      /** @description The request body is invalid. */
+      /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       400: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ErrorResponse"]
+          "application/json": components["schemas"]["ConnectorMaterializationErrorResponse"]
         }
       }
       /** @description The request is missing a valid API key. */
@@ -8439,22 +8461,22 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access the requested organization. */
+      /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       403: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ErrorResponse"]
+          "application/json": components["schemas"]["ConnectorMaterializationErrorResponse"]
         }
       }
-      /** @description The requested connector resource does not exist for the current organization. */
+      /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       404: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ErrorResponse"]
+          "application/json": components["schemas"]["ConnectorMaterializationErrorResponse"]
         }
       }
       /** @description The connector operation conflicts with the current resource state. */
@@ -8466,13 +8488,13 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The connector operation failed unexpectedly. */
+      /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       500: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ErrorResponse"]
+          "application/json": components["schemas"]["ConnectorMaterializationErrorResponse"]
         }
       }
       /** @description The connector provider operation failed. */
