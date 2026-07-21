@@ -2,6 +2,8 @@ import { OpenAPIHono } from "@hono/zod-openapi"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import {
   SessionPermissionDeniedError,
   SessionUnauthenticatedError,
@@ -11,12 +13,17 @@ import {
   type UserActorContext,
 } from "@repo/auth"
 import {
+  createNoopWorkspaceQueuePublisher,
   createWorkspacesService,
   type WorkspaceActorContext,
   type WorkspaceRecord,
   type WorkspacesService,
 } from "@repo/workspaces"
-import { buildWorkspaceActorContext, buildWorkspaceRecord } from "@repo/workspaces/testing"
+import {
+  buildWorkspaceActorContext,
+  buildWorkspaceRecord,
+  createInMemoryWorkspaceRepository,
+} from "@repo/workspaces/testing"
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
 
@@ -63,7 +70,95 @@ const sessionWorkspaceActor = {
   organizationId: "org_123",
 } satisfies WorkspaceActorContext
 
+const workspaceCapabilityCases = [
+  {
+    action: "read",
+    method: "GET",
+    organizationAction: "read",
+    path: "/",
+    serviceMethod: "listWorkspacesEffect",
+    successStatus: 200,
+  },
+  {
+    action: "create",
+    body: {
+      name: "Control Plane",
+      organizationId: "org_123",
+      slug: "control-plane-created",
+    },
+    method: "POST",
+    organizationAction: "write",
+    path: "/",
+    serviceMethod: "createWorkspaceEffect",
+    successStatus: 201,
+  },
+  {
+    action: "update",
+    body: { name: "Updated Control Plane" },
+    method: "PATCH",
+    organizationAction: "write",
+    path: "/workspace_123",
+    serviceMethod: "updateWorkspaceEffect",
+    successStatus: 200,
+  },
+  {
+    action: "delete",
+    method: "DELETE",
+    organizationAction: "write",
+    path: "/workspace_123",
+    serviceMethod: "deleteWorkspaceEffect",
+    successStatus: 200,
+  },
+] as const
+
 describe("workspaces routes", () => {
+  it.each(workspaceCapabilityCases)(
+    "lets a Settings-composed workspace:$action key reach its route",
+    async (capability) => {
+      const actor = createWorkspaceCapabilityActor(capability)
+      const service = createWorkspacesServiceStub()
+      const app = createTestWorkspaceApp({
+        service,
+        verifyApiKey: async () => actor,
+      })
+
+      const response = await app.request(
+        capability.path,
+        createWorkspaceCapabilityRequest(capability)
+      )
+
+      expect(response.status).toBe(capability.successStatus)
+      expect(service[capability.serviceMethod]).toHaveBeenCalledOnce()
+      expect(service[capability.serviceMethod]).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authorization: createExpectedWorkspaceAuthorization(actor),
+        }),
+        expect.anything()
+      )
+    }
+  )
+
+  it.each(workspaceCapabilityCases)(
+    "denies workspace:$action when the Settings-created key omits that capability",
+    async (capability) => {
+      const app = createTestWorkspaceApp({
+        service: createAuthorizationEnforcingWorkspacesService(),
+        verifyApiKey: async () => createOrganizationPrerequisiteActor(capability),
+      })
+
+      const response = await app.request(
+        capability.path,
+        createWorkspaceCapabilityRequest(capability)
+      )
+
+      await expect(response.json()).resolves.toEqual({
+        code: "WORKSPACE_ACCESS_DENIED",
+        error: `API key is missing required permission workspace:${capability.action}.`,
+      })
+      expect(response.status).toBe(403)
+    }
+  )
+
   it("returns workspaces from the service", async () => {
     const service = createWorkspacesServiceStub()
     const app = createTestWorkspaceApp({
@@ -341,6 +436,13 @@ function createWorkspacesServiceStub(
 function createExpectedWorkspaceAuthorization(
   actor: ProductActorContext
 ): WorkspaceActorContext["authorization"] {
+  const permissionGrants = Object.entries(actor.permissions)
+    .map(([resource, permissions]) => ({
+      permissions: [...new Set(permissions)].sort(),
+      resource,
+    }))
+    .sort((left, right) => left.resource.localeCompare(right.resource))
+
   if (actor.actorType === "user") {
     return {
       actor: {
@@ -348,10 +450,7 @@ function createExpectedWorkspaceAuthorization(
         type: "user",
         userId: actor.userId,
       },
-      permissionGrants: [
-        { permissions: ["read", "write"], resource: "organization" },
-        { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
-      ],
+      permissionGrants,
     }
   }
 
@@ -363,11 +462,65 @@ function createExpectedWorkspaceAuthorization(
       organizationId: actor.organizationId,
       type: "api_key",
     },
-    permissionGrants: [
-      { permissions: ["read", "write"], resource: "organization" },
-      { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
-    ],
+    permissionGrants,
   }
+}
+
+function createWorkspaceCapabilityActor(
+  capability: (typeof workspaceCapabilityCases)[number]
+): ApiActorContext {
+  return {
+    ...validApiActor,
+    permissions: {
+      organization: [capability.organizationAction],
+      workspace: [capability.action],
+    },
+  }
+}
+
+function createOrganizationPrerequisiteActor(
+  capability: (typeof workspaceCapabilityCases)[number]
+): ApiActorContext {
+  return {
+    ...validApiActor,
+    permissions: {
+      organization: [capability.organizationAction],
+    },
+  }
+}
+
+function createWorkspaceCapabilityRequest(
+  capability: (typeof workspaceCapabilityCases)[number]
+): RequestInit {
+  return {
+    ...(Reflect.has(capability, "body")
+      ? {
+          body: JSON.stringify(Reflect.get(capability, "body")),
+          headers: {
+            [apiKeyHeaderName]: "settings-created-key",
+            "content-type": "application/json",
+          },
+        }
+      : {
+          headers: {
+            [apiKeyHeaderName]: "settings-created-key",
+          },
+        }),
+    method: capability.method,
+  }
+}
+
+function createAuthorizationEnforcingWorkspacesService() {
+  const auditRepository = createMemoryAuditEventRepository()
+  const { repository } = createInMemoryWorkspaceRepository([
+    buildWorkspaceRecord({ id: "workspace_123", organizationId: "org_123" }),
+  ])
+
+  return createWorkspacesService({
+    audit: createAuditService({ getRepository: () => auditRepository }),
+    getRepository: () => repository,
+    queuePublisher: createNoopWorkspaceQueuePublisher(),
+  })
 }
 
 function buildWorkspaceResponse(overrides: Partial<WorkspaceResponse> = {}): WorkspaceResponse {

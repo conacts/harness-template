@@ -9,6 +9,7 @@ import {
   type ApiKeyListState,
   type OrganizationApiKey,
 } from "../lib/api-keys"
+import { composeApiKeyPermissionSet } from "../lib/api-key-permissions"
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert"
 import { Badge } from "@repo/ui/components/badge"
 import { Button } from "@repo/ui/components/button"
@@ -81,7 +82,7 @@ export function ApiKeySettings({
         configId,
         expiresIn,
         name,
-        permissions: toPermissionSet(selectedPermissions),
+        permissions: composeApiKeyPermissionSet(selectedPermissions),
       })
 
       if (result.status !== "success") {
@@ -401,14 +402,4 @@ function togglePermission(current: ReadonlySet<string>, id: string, checked: boo
   if (checked) next.add(id)
   else next.delete(id)
   return next
-}
-
-function toPermissionSet(selected: ReadonlySet<string>) {
-  const permissions: Record<string, string[]> = {}
-  for (const value of selected) {
-    const [resource, action] = value.split(":")
-    if (!resource || !action) continue
-    permissions[resource] = [...(permissions[resource] ?? []), action]
-  }
-  return permissions
 }

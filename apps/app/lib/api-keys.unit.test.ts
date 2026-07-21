@@ -5,6 +5,7 @@ import {
   loadOrganizationApiKeys,
   revokeOrganizationApiKey,
 } from "./api-keys"
+import { composeApiKeyPermissionSet } from "./api-key-permissions"
 
 const metadata = {
   configId: "org_test" as const,
@@ -20,6 +21,25 @@ const metadata = {
 }
 
 describe("API key settings data", () => {
+  it.each([
+    ["read", "read"],
+    ["create", "write"],
+    ["update", "write"],
+    ["delete", "write"],
+  ])("adds the route prerequisite for workspace:%s", (workspaceAction, organizationAction) => {
+    expect(composeApiKeyPermissionSet(new Set([`workspace:${workspaceAction}`]))).toEqual({
+      organization: [organizationAction],
+      workspace: [workspaceAction],
+    })
+  })
+
+  it("keeps unselected workspace capabilities out of the grant", () => {
+    expect(composeApiKeyPermissionSet(new Set(["organization:read", "workspace:create"]))).toEqual({
+      organization: ["read", "write"],
+      workspace: ["create"],
+    })
+  })
+
   it("loads only validated redacted metadata with the forwarded browser session", async () => {
     const request = vi
       .fn<typeof fetch>()

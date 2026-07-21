@@ -30,6 +30,10 @@ organization scoping, permission checks, validation, and required audit write.
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
 name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
 resources and actions are trimmed, deduplicated, and sorted before persistence.
+Selecting workspace read access also grants the adapter's required
+`organization:read` tenant gate. Selecting workspace create, update, or delete
+access also grants `organization:write`. Unselected workspace actions remain
+absent and are denied by the workspace service.
 Members may list sanitized metadata, while the `apiKey:create` and
 `apiKey:delete` permissions restrict creation and revocation to administrators
 and owners.
