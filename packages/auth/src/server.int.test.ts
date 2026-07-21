@@ -10,6 +10,7 @@ import { testUtils } from "better-auth/plugins"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./api-key/policy.js"
+import { apiKeyConfigDefinitions } from "./api-key/config.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
@@ -292,6 +293,9 @@ describe("Better Auth API keys", () => {
     })
 
     expect(createdKey.key).toMatch(/^org_test_/)
+    expect(
+      new Date(createdKey.expiresAt ?? 0).getTime() - new Date(createdKey.createdAt).getTime()
+    ).toBe(apiKeyConfigDefinitions.orgTest.keyExpirationSeconds * 1_000)
 
     const actor = await authServer.verifyApiKey({
       configId: apiKeyConfigIds.orgTest,

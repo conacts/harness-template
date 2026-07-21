@@ -63,7 +63,11 @@ The auth package exports those name and expiration limits as the canonical
 product constraints and passes the same values to Better Auth. Better Auth is
 also configured explicitly to hash keys, prevent API-key-backed sessions, and
 store 12 starting characters so the safe identifier extends beyond each fixed
-environment prefix.
+environment prefix. Policy default lifetimes remain in seconds because the
+installed Better Auth API Key runtime applies `defaultExpiresIn` with its
+seconds-based date helper; DB-backed integration proof locks the resulting
+calendar duration to prevent a declaration/runtime unit mismatch from silently
+shortening or lengthening keys.
 Selecting workspace read access also grants the adapter's required
 `organization:read` tenant gate. Selecting workspace create, update, or delete
 access also grants `organization:write`. These prerequisites are composed by
