@@ -192,10 +192,11 @@ automatically.
 
 Codex app worktrees also use the tracked local environment config at
 `.codex/environments/environment.toml`. When Codex creates a worktree-backed
-thread, it runs `scripts/codex/setup-worktree.sh`. The script verifies Node.js
+thread, it runs `.codex/setup-worktree.sh`. The script verifies Node.js
 24.x first and selects an installed NVM Node 24 runtime when the ambient Codex
 process uses another version. It then installs dependencies, restores
-repo-pinned skills, prepares `.codex/.env.local`, seeds root
+repo-pinned skills, clones the ignored `.repos/effect` source reference when
+missing, prepares `.codex/.env.local`, seeds root
 `.env.local` from `.env.example` when missing, derives the worktree runtime env
 with `pnpm runtime:setup`, and builds. It does not run
 `pnpm db:setup`; run that explicitly when the task needs a migrated local

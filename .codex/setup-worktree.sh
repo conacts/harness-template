@@ -2,7 +2,7 @@
 set -eu
 
 required_node_major=24
-repository_root="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+repository_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 required_pnpm_version="$(
   sed -n 's/^[[:space:]]*"packageManager": "pnpm@\([^"]*\)".*/\1/p' \
     "$repository_root/package.json"
@@ -78,6 +78,31 @@ bootstrap_local_env() {
   fi
 }
 
+checkout_effect_source() {
+  effect_repo_dir=".repos/effect"
+
+  if [ -e "$effect_repo_dir/.git" ] && git -C "$effect_repo_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    return
+  fi
+
+  mkdir -p .repos
+
+  # A previous direct clone can be interrupted after creating the target
+  # directory. This setup owns the ignored reference checkout, so discard only
+  # an invalid target before installing a complete clone atomically.
+  if [ -e "$effect_repo_dir" ] || [ -L "$effect_repo_dir" ]; then
+    rm -rf "$effect_repo_dir"
+  fi
+
+  effect_clone_dir="$(mktemp -d "${effect_repo_dir}.tmp.XXXXXX")"
+  if ! git clone https://github.com/Effect-TS/effect-smol "$effect_clone_dir"; then
+    rm -rf "$effect_clone_dir"
+    return 1
+  fi
+
+  mv "$effect_clone_dir" "$effect_repo_dir"
+}
+
 record_setup_health() {
   setup_exit_code="$?"
   trap - 0
@@ -98,6 +123,7 @@ record_setup_health() {
     --total-ms "$setup_total_ms" \
     --install-ms "$install_ms" \
     --skills-install-ms "$skills_install_ms" \
+    --effect-source-ms "$effect_source_ms" \
     --codex-setup-ms "$codex_setup_ms" \
     --env-bootstrap-ms "$env_bootstrap_ms" \
     --runtime-setup-ms "$runtime_setup_ms" \
@@ -111,6 +137,7 @@ current_step=""
 current_step_started_ms=""
 install_ms=""
 skills_install_ms=""
+effect_source_ms=""
 codex_setup_ms=""
 env_bootstrap_ms=""
 runtime_setup_ms=""
@@ -122,6 +149,9 @@ install_ms="$step_duration_ms"
 
 run_timed_step skills-install "$pnpm_executable" skills:install
 skills_install_ms="$step_duration_ms"
+
+run_timed_step effect-source checkout_effect_source
+effect_source_ms="$step_duration_ms"
 
 run_timed_step codex-setup "$pnpm_executable" codex:setup
 codex_setup_ms="$step_duration_ms"
