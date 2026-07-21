@@ -73,6 +73,7 @@ export type StripeCreateCheckoutSessionInput = {
   readonly billingCheckoutSessionId: string
   readonly billingCustomerId: string
   readonly cancelUrl: string
+  readonly expiresAt: Date
   readonly idempotencyKey: string
   readonly organizationId: string
   readonly priceId?: StripePriceId
@@ -209,6 +210,7 @@ export function createStripeBillingProvider(
             cancel_url: input.cancelUrl,
             client_reference_id: input.billingCheckoutSessionId,
             customer: input.providerCustomerId,
+            expires_at: Math.floor(input.expiresAt.getTime() / 1_000),
             line_items: [
               {
                 price: priceId,

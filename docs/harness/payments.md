@@ -81,8 +81,10 @@ sequence around provider calls and durable record writes:
 1. validate package input;
 2. derive durable record ids;
 3. derive the Stripe idempotency key for any Stripe mutation;
-4. call the Stripe provider helper;
-5. persist the durable billing record or terminal failure state.
+4. persist the audited providerless intent when recovery needs a durable
+   pre-provider anchor;
+5. call the Stripe provider helper outside the transaction; and
+6. attach safe provider identity or persist a terminal local transition.
 
 Do not call the Stripe SDK from API routes, product packages, workflows, or the
 payments repository. Provider code should return safe provider identifiers and
@@ -138,7 +140,7 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 | Transition | Service Method | Mode | Atomic Writes | External Work |
 |---|---|---|---|---|
 | Create billing customer | `createBillingCustomerRecordEffect` | transactional | `billing_customer`, `audit_event` | Stripe customer creation before local record, when used |
-| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Stripe Checkout Session creation before local record, when used |
+| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Hosted Checkout writes the providerless intent before Stripe, then attaches safe provider identity after the call |
 | Mark checkout completed | `markCheckoutSessionCompletedEffect` | transactional | `billing_checkout_session`, `audit_event` | webhook verification before local commit |
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
@@ -174,13 +176,21 @@ after that checkout reaches a terminal state.
 
 The hosted flow records a providerless pending checkout intent and required
 `billing.checkout.started` audit event before calling Stripe. The intent owns
-the stable checkout id, customer link, hosted URLs, and Stripe idempotency key.
-If Stripe succeeds but attaching its safe session id fails, a retry of the same
-hosted request resumes that providerless intent and reuses the key, so Stripe
-returns the original Checkout Session instead of creating another one. A
-provider-attached pending checkout remains a conflict. Stripe calls stay outside
-the intent transaction, and webhook metadata carries the durable checkout id so
-completion can reconcile the intent during the attachment failure window.
+the stable checkout id, customer link, hosted URLs, Stripe idempotency key, and
+an explicit Checkout expiration 23 hours after the request. The service sends
+that same expiration to Stripe. This keeps the complete retry window inside
+Stripe's documented minimum 24-hour idempotency retention while making the
+provider Session's terminal boundary durable locally.
+
+If Stripe succeeds but its response or the safe session-id attachment is lost,
+a matching retry before that expiration resumes the providerless intent with
+the exact same parameters and key. Different URLs remain blocked while the
+possible prior Session is usable. At or after the persisted expiration, the
+service never reissues the old key: it retains the ambiguous intent so a late
+webhook can still reconcile its stable checkout id, but lets a corrected or
+matching request create a fresh audited intent and key. A provider-attached
+pending checkout remains a conflict. Stripe calls stay outside the intent
+transaction.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
@@ -248,10 +258,11 @@ subscription mutation APIs, or manage invoices.
 
 Stripe provider calls must stay outside `service/transactions/`. The
 transaction runner is only for durable billing rows and required audit events.
-If a future API route or workflow calls Stripe before creating a local record,
-the Stripe call happens before the transaction; if a future post-commit action
-must be reliable, write an outbox row inside the billing transaction and
-dispatch it after commit.
+Hosted Checkout persists its audited providerless intent first, calls Stripe
+after commit, and then attaches the safe provider id. Any future sequence must
+document whether its durable anchor precedes or follows the provider call. If a
+future post-commit action must be dispatched reliably, write an outbox row
+inside the billing transaction and dispatch it after commit.
 
 Mutating Stripe calls must define their idempotency key strategy before adding
 retries. Typed payment failures should include operation names and safe provider

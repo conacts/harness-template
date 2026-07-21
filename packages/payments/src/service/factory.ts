@@ -40,6 +40,7 @@ import {
   readStripeWebhookEventCreatedAt,
 } from "./stripe-webhook-metadata.js"
 import type {
+  BillingCheckoutSessionRecord,
   CreateBillingCustomerRecordInput as CreateBillingCustomerRepositoryRecordInput,
   CreateCheckoutSessionRecordInput as CreateCheckoutSessionRepositoryRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
@@ -69,6 +70,8 @@ import {
   normalizeRequiredUrlEffect,
 } from "./validation.js"
 import { createHandledWebhookResult, createUnhandledWebhookResult } from "./webhook-results.js"
+
+const stripeCheckoutSessionLifetimeMs = 23 * 60 * 60 * 1_000
 
 export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
   const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
@@ -225,13 +228,19 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       }
     )
 
+    const requestedAt = now()
+    const resumableCheckoutIntent = isResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
+    const staleCheckoutIntent = isStaleProviderlessCheckoutIntent(
+      pendingCheckoutSession,
+      requestedAt
+    )
+
     if (
-      pendingCheckoutSession?.providerCheckoutSessionId ||
-      (pendingCheckoutSession &&
-        (pendingCheckoutSession.mode !== "subscription" ||
-          pendingCheckoutSession.cancelUrl !== cancelUrl ||
-          pendingCheckoutSession.successUrl !== successUrl ||
-          !pendingCheckoutSession.idempotencyKey))
+      pendingCheckoutSession &&
+      (!resumableCheckoutIntent ||
+        resumableCheckoutIntent.cancelUrl !== cancelUrl ||
+        resumableCheckoutIntent.successUrl !== successUrl) &&
+      !staleCheckoutIntent
     ) {
       return yield* Effect.fail(
         new PaymentsStateError({
@@ -243,9 +252,9 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       )
     }
 
-    const customer = pendingCheckoutSession
+    const customer = resumableCheckoutIntent
       ? yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
-          billingCustomerId: pendingCheckoutSession.billingCustomerId,
+          billingCustomerId: resumableCheckoutIntent.billingCustomerId,
           expectedOrganizationId: organizationId,
           expectedProvider: "stripe",
         })
@@ -256,23 +265,26 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
           customerName: input.customerName,
           organizationId,
         })
-    const billingCheckoutSessionId = pendingCheckoutSession
-      ? pendingCheckoutSession.id
+    const billingCheckoutSessionId = resumableCheckoutIntent
+      ? resumableCheckoutIntent.id
       : yield* normalizeRequiredTextEffect("billingCheckoutSessionId", createCheckoutSessionId())
     const idempotencyKey =
-      pendingCheckoutSession?.idempotencyKey ??
+      resumableCheckoutIntent?.idempotencyKey ??
       createStripeCheckoutSessionIdempotencyKey({
         billingCheckoutSessionId,
         organizationId,
       })
+    const expiresAt =
+      resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
     const checkoutIntent =
-      pendingCheckoutSession ??
+      resumableCheckoutIntent ??
       (yield* createCheckoutSessionRecordEffect({
         actor: input.actor,
         authorization: input.authorization,
         billingCustomerId: customer.id,
         cancelUrl,
         context: input.context,
+        expiresAt,
         id: billingCheckoutSessionId,
         idempotencyKey,
         metadataJson: {
@@ -286,6 +298,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       billingCheckoutSessionId,
       billingCustomerId: customer.id,
       cancelUrl: checkoutIntent.cancelUrl,
+      expiresAt,
       idempotencyKey,
       organizationId,
       providerCustomerId: customer.providerCustomerId,
@@ -850,4 +863,42 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       })
     })
   }
+}
+
+function createStripeCheckoutSessionExpiresAt(requestedAt: Date): Date {
+  return new Date(
+    Math.floor((requestedAt.getTime() + stripeCheckoutSessionLifetimeMs) / 1_000) * 1_000
+  )
+}
+
+function isResumableCheckoutIntent(
+  checkoutSession: BillingCheckoutSessionRecord | null,
+  requestedAt: Date
+): BillingCheckoutSessionRecord | null {
+  if (
+    !checkoutSession ||
+    checkoutSession.mode !== "subscription" ||
+    checkoutSession.providerCheckoutSessionId ||
+    !checkoutSession.idempotencyKey ||
+    !checkoutSession.expiresAt ||
+    checkoutSession.expiresAt.getTime() <= requestedAt.getTime()
+  ) {
+    return null
+  }
+
+  return checkoutSession
+}
+
+function isStaleProviderlessCheckoutIntent(
+  checkoutSession: BillingCheckoutSessionRecord | null,
+  requestedAt: Date
+): boolean {
+  return Boolean(
+    checkoutSession &&
+    checkoutSession.mode === "subscription" &&
+    !checkoutSession.providerCheckoutSessionId &&
+    checkoutSession.idempotencyKey &&
+    checkoutSession.expiresAt &&
+    checkoutSession.expiresAt.getTime() <= requestedAt.getTime()
+  )
 }

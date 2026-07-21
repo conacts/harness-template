@@ -32,6 +32,9 @@ import type {
   PaymentsRepository,
 } from "./repository.js"
 
+const hostedCheckoutRequestedAt = new Date("2026-05-21T13:30:00.000Z")
+const hostedCheckoutExpiresAt = new Date("2026-05-22T12:30:00.000Z")
+
 describe("PaymentsService", () => {
   it("creates and finds active billing customers", async () => {
     const repository = createMemoryPaymentsRepository()
@@ -170,6 +173,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId: () => "billing_checkout_hosted",
       createCustomerId: () => "billing_customer_hosted",
       getRepository: () => repository,
+      now: () => hostedCheckoutRequestedAt,
       stripe,
     })
 
@@ -219,6 +223,7 @@ describe("PaymentsService", () => {
       billingCheckoutSessionId: "billing_checkout_hosted",
       billingCustomerId: "billing_customer_hosted",
       cancelUrl: "https://example.com/cancel",
+      expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_hosted",
       organizationId: "org_123",
       providerCustomerId: "cus_test_123",
@@ -400,6 +405,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId: () => "billing_checkout_after_customer_race",
       createCustomerId: () => "billing_customer_losing_race",
       getRepository: () => repository,
+      now: () => hostedCheckoutRequestedAt,
       stripe,
     })
 
@@ -419,6 +425,7 @@ describe("PaymentsService", () => {
       billingCheckoutSessionId: "billing_checkout_after_customer_race",
       billingCustomerId: existingCustomer.id,
       cancelUrl: "https://example.com/cancel",
+      expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey:
         "harness:billing.checkout_session.create:org_123:billing_checkout_after_customer_race",
       organizationId: "org_123",
@@ -449,6 +456,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId: () => "billing_checkout_provider_failed",
       createCustomerId: () => "billing_customer_provider_failed",
       getRepository: () => repository,
+      now: () => hostedCheckoutRequestedAt,
       stripe,
     })
 
@@ -473,11 +481,124 @@ describe("PaymentsService", () => {
     expect(createCheckoutRecord).toHaveBeenCalledTimes(1)
     expect(persistedCheckout).toMatchObject({
       id: "billing_checkout_provider_failed",
+      expiresAt: hostedCheckoutExpiresAt,
       providerCheckoutSessionId: null,
       status: "pending",
     })
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
+    ])
+  })
+
+  it("replaces an ambiguous providerless intent only after its Checkout retry window expires", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const currentTime = { value: hostedCheckoutRequestedAt }
+    const createCheckoutSessionId = vi
+      .fn<() => string>()
+      .mockReturnValueOnce("billing_checkout_ambiguous")
+      .mockReturnValueOnce("billing_checkout_replacement")
+    let providerAttempt = 0
+    const createCheckoutSessionEffect = vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(
+      (input) => {
+        providerAttempt += 1
+
+        if (providerAttempt === 1) {
+          return Effect.fail(
+            new PaymentsProviderError({
+              cause: new Error("provider outcome unavailable"),
+              operation: "stripe.checkout.sessions.create",
+            })
+          )
+        }
+
+        return Effect.succeed({
+          expiresAt: input.expiresAt,
+          providerCheckoutSessionId: "cs_replacement",
+          providerSubscriptionId: null,
+          url: "https://checkout.stripe.com/cs_replacement",
+        })
+      }
+    )
+    const stripe = createStripeBillingProviderStub({ createCheckoutSessionEffect })
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId,
+      createCustomerId: () => "billing_customer_ambiguous",
+      getRepository: () => repository,
+      now: () => currentTime.value,
+      stripe,
+    })
+    const authorization = createPaymentsAuthorization("org_123", [
+      { permissions: ["create"], resource: "billing_checkout_session" },
+    ])
+
+    const firstExit = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect({
+        authorization,
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+    currentTime.value = new Date("2026-05-21T14:30:00.000Z")
+    const changedBeforeExpiryExit = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect({
+        authorization,
+        cancelUrl: "https://example.com/corrected-cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/corrected-success",
+      })
+    )
+    currentTime.value = hostedCheckoutExpiresAt
+    const replacement = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization,
+        cancelUrl: "https://example.com/corrected-cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/corrected-success",
+      })
+    )
+    const ambiguousIntent = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_ambiguous",
+        organizationId: "org_123",
+      })
+    )
+    const providerCalls = createCheckoutSessionEffect.mock.calls
+
+    expect(findFailedError(firstExit)).toBeInstanceOf(PaymentsProviderError)
+    expect(findFailedError(changedBeforeExpiryExit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_ambiguous",
+      status: "pending",
+    })
+    expect(createCheckoutSessionId).toHaveBeenCalledTimes(2)
+    expect(providerCalls).toHaveLength(2)
+    expect(providerCalls[0]?.[0]).toMatchObject({
+      billingCheckoutSessionId: "billing_checkout_ambiguous",
+      expiresAt: hostedCheckoutExpiresAt,
+      idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_ambiguous",
+    })
+    expect(providerCalls[1]?.[0]).toMatchObject({
+      billingCheckoutSessionId: "billing_checkout_replacement",
+      expiresAt: new Date("2026-05-23T11:30:00.000Z"),
+      idempotencyKey:
+        "harness:billing.checkout_session.create:org_123:billing_checkout_replacement",
+    })
+    expect(replacement.checkoutSession).toMatchObject({
+      id: "billing_checkout_replacement",
+      providerCheckoutSessionId: "cs_replacement",
+    })
+    expect(ambiguousIntent).toMatchObject({
+      expiresAt: hostedCheckoutExpiresAt,
+      providerCheckoutSessionId: null,
+      status: "pending",
+    })
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.customerCreated,
+      paymentsAuditActions.checkoutStarted,
       paymentsAuditActions.checkoutStarted,
     ])
   })
@@ -516,6 +637,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId,
       createCustomerId: () => "billing_customer_recovery",
       getRepository: () => repository,
+      now: () => hostedCheckoutRequestedAt,
       stripe,
     })
     const input = {
@@ -538,6 +660,7 @@ describe("PaymentsService", () => {
     expect(providerCalls[1]?.[0]).toEqual(providerCalls[0]?.[0])
     expect(providerCalls[0]?.[0]).toMatchObject({
       billingCheckoutSessionId: "billing_checkout_recovery",
+      expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_recovery",
     })
     expect(recovered.checkoutSession).toMatchObject({
