@@ -24,12 +24,19 @@ const initialState = {
 describe("API key settings", () => {
   it("renders creation controls and redacted key metadata for an administrator", () => {
     const markup = renderToStaticMarkup(
-      <ApiKeySettings canCreate canRevoke initialState={initialState} membershipRole="admin" />
+      <ApiKeySettings
+        canCreate
+        canRevoke
+        canUpdate
+        initialState={initialState}
+        membershipRole="admin"
+      />
     )
 
     expect(markup).toContain("Create API key")
     expect(markup).toContain("CI key")
     expect(markup).toContain("org_test_abcd")
+    expect(markup).toContain("Edit")
     expect(markup).toContain("Revoke")
     expect(markup).not.toContain("org_test_secret")
   })
@@ -39,14 +46,18 @@ describe("API key settings", () => {
       <ApiKeySettings
         canCreate={false}
         canRevoke={false}
+        canUpdate={false}
         initialState={initialState}
         membershipRole="member"
       />
     )
 
-    expect(markup).toContain("Your member role can view API key metadata")
+    expect(markup).toContain(
+      "Your member role can view API key metadata but cannot create, update, or revoke keys."
+    )
     expect(markup).toContain("CI key")
     expect(markup).not.toContain("Create API key")
+    expect(markup).toContain("Edit")
     expect(markup).toContain('disabled=""')
   })
 })

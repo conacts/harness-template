@@ -1,20 +1,28 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { AlertCircle, CheckCircle2, Copy, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react"
 import {
-  apiKeyConstraints,
-  organizationApiKeySelectableGrants,
-  type OrganizationApiKeySelectableGrant,
-} from "@repo/auth/api-key-policy"
+  AlertCircle,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  LoaderCircle,
+  LockKeyhole,
+  Pencil,
+} from "lucide-react"
+import { apiKeyConstraints } from "@repo/auth/organization-api-key-policy"
 
+import { ApiKeyEditForm } from "./api-key-edit-form"
+import { ApiKeyPermissionFields } from "./api-key-permission-fields"
+import { composeApiKeyPermissionSet } from "../lib/api-key-permissions"
 import {
   createOrganizationApiKey,
   revokeOrganizationApiKey,
+  updateOrganizationApiKey,
   type ApiKeyListState,
   type OrganizationApiKey,
+  type UpdateOrganizationApiKeyInput,
 } from "../lib/api-keys"
-import { composeApiKeyPermissionSet } from "../lib/api-key-permissions"
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert"
 import { Badge } from "@repo/ui/components/badge"
 import { Button } from "@repo/ui/components/button"
@@ -35,22 +43,15 @@ import {
 type ApiKeySettingsProps = {
   readonly canCreate: boolean
   readonly canRevoke: boolean
+  readonly canUpdate: boolean
   readonly initialState: ApiKeyListState
   readonly membershipRole: string
 }
 
-const permissionLabels = {
-  "member:read": "Read members",
-  "organization:read": "Read organization",
-  "workspace:create": "Create workspaces",
-  "workspace:delete": "Delete workspaces",
-  "workspace:read": "Read workspaces",
-  "workspace:update": "Update workspaces",
-} as const
-
 export function ApiKeySettings({
   canCreate,
   canRevoke,
+  canUpdate,
   initialState,
   membershipRole,
 }: ApiKeySettingsProps): React.JSX.Element {
@@ -61,12 +62,14 @@ export function ApiKeySettings({
   const [configId, setConfigId] = useState<"org_live" | "org_test">("org_test")
   const [expiresIn, setExpiresIn] = useState(2_592_000)
   const [selectedPermissions, setSelectedPermissions] = useState<ReadonlySet<string>>(
-    new Set(["organization:read"])
+    () => new Set(["organization:read"])
   )
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<{ message: string; success: boolean } | null>(null)
   const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
   const [secretAcknowledged, setSecretAcknowledged] = useState(false)
+  const [editingKeyId, setEditingKeyId] = useState<string | null>(null)
+  const editingKey = apiKeys.find((apiKey) => apiKey.id === editingKeyId) ?? null
 
   async function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -134,7 +137,28 @@ export function ApiKeySettings({
       }
 
       setApiKeys((current) => current.map((key) => (key.id === keyId ? result.value : key)))
+      if (editingKeyId === keyId) setEditingKeyId(null)
       setNotice({ message: result.message, success: true })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function update(keyId: string, input: UpdateOrganizationApiKeyInput): Promise<boolean> {
+    setPending(true)
+    setNotice(null)
+
+    try {
+      const result = await updateOrganizationApiKey(keyId, input)
+
+      if (result.status !== "success") {
+        setNotice({ message: result.message, success: false })
+        return false
+      }
+
+      setApiKeys((current) => current.map((key) => (key.id === keyId ? result.value : key)))
+      setNotice({ message: result.message, success: true })
+      return true
     } finally {
       setPending(false)
     }
@@ -147,7 +171,8 @@ export function ApiKeySettings({
           <KeyRound aria-hidden="true" /> Organization API keys
         </CardTitle>
         <CardDescription>
-          Create scoped credentials for the active organization. Secret values appear only once.
+          Create and manage scoped credentials for the active organization. Secret values appear
+          only once.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
@@ -160,14 +185,17 @@ export function ApiKeySettings({
           </Alert>
         ) : null}
 
-        {!canCreate ? (
+        {!canCreate && !canUpdate && !canRevoke ? (
           <Alert>
             <LockKeyhole aria-hidden="true" />
             <AlertDescription>
-              Your {membershipRole} role can view API key metadata but cannot create or revoke keys.
+              Your {membershipRole} role can view API key metadata but cannot create, update, or
+              revoke keys.
             </AlertDescription>
           </Alert>
-        ) : (
+        ) : null}
+
+        {canCreate ? (
           <form aria-busy={pending} className="grid gap-4" onSubmit={submitCreate}>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="grid gap-2 md:col-span-2">
@@ -186,7 +214,7 @@ export function ApiKeySettings({
                 <NativeSelect
                   className="w-full"
                   id="api-key-environment"
-                  onChange={(event) => setConfigId(event.target.value as "org_live" | "org_test")}
+                  onChange={(event) => updateConfigId(event.target.value, setConfigId)}
                   value={configId}
                 >
                   <NativeSelectOption value="org_test">Test</NativeSelectOption>
@@ -207,30 +235,12 @@ export function ApiKeySettings({
                 <NativeSelectOption value={7_776_000}>90 days</NativeSelectOption>
               </NativeSelect>
             </div>
-            <fieldset className="grid gap-3 rounded-lg border p-3">
-              <legend className="px-1 text-sm font-medium">Permissions</legend>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {organizationApiKeySelectableGrants.map((permission) => {
-                  const id = `${permission.resource}:${permission.action}`
-                  return (
-                    <div className="flex items-center gap-2" key={id}>
-                      <Checkbox
-                        checked={selectedPermissions.has(id)}
-                        id={`permission-${id}`}
-                        onCheckedChange={(checked) =>
-                          setSelectedPermissions((current) =>
-                            togglePermission(current, id, checked === true)
-                          )
-                        }
-                      />
-                      <Label htmlFor={`permission-${id}`}>
-                        {permissionLabels[grantSelectionId(permission)]}
-                      </Label>
-                    </div>
-                  )
-                })}
-              </div>
-            </fieldset>
+            <ApiKeyPermissionFields
+              disabled={pending}
+              idPrefix="permission"
+              onChange={setSelectedPermissions}
+              selected={selectedPermissions}
+            />
             <div className="flex justify-end">
               <Button
                 disabled={pending || oneTimeSecret !== null || initialState.status !== "ready"}
@@ -241,7 +251,7 @@ export function ApiKeySettings({
               </Button>
             </div>
           </form>
-        )}
+        ) : null}
 
         {oneTimeSecret ? (
           <Alert>
@@ -291,7 +301,7 @@ export function ApiKeySettings({
           </Alert>
         ) : null}
 
-        <div className="grid gap-2">
+        <div className="grid gap-3">
           <h3 className="text-sm font-medium">Issued keys</h3>
           {apiKeys.length === 0 ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
@@ -321,35 +331,45 @@ export function ApiKeySettings({
                     <TableCell>
                       <KeyStatus apiKey={apiKey} />
                     </TableCell>
-                    <TableCell className="text-right">
-                      <RevokeButton
-                        apiKey={apiKey}
-                        disabled={!canRevoke || pending}
-                        onRevoke={() => revoke(apiKey.id)}
-                      />
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          disabled={!canUpdate || pending}
+                          onClick={() => {
+                            setEditingKeyId(apiKey.id)
+                            setNotice(null)
+                          }}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <Pencil aria-hidden="true" /> Edit
+                        </Button>
+                        <RevokeButton
+                          apiKey={apiKey}
+                          disabled={!canRevoke || pending}
+                          onRevoke={() => revoke(apiKey.id)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
+          {editingKey ? (
+            <ApiKeyEditForm
+              apiKey={editingKey}
+              disabled={pending}
+              key={editingKey.id}
+              onCancel={() => setEditingKeyId(null)}
+              onSave={(input) => update(editingKey.id, input)}
+            />
+          ) : null}
         </div>
       </CardContent>
     </Card>
   )
-}
-
-function grantSelectionId(
-  permission: OrganizationApiKeySelectableGrant
-): keyof typeof permissionLabels {
-  switch (permission.resource) {
-    case "member":
-      return "member:read"
-    case "organization":
-      return "organization:read"
-    case "workspace":
-      return `workspace:${permission.action}`
-  }
 }
 
 function RevokeButton({
@@ -371,6 +391,7 @@ function RevokeButton({
         disabled={disabled}
         onClick={() => setConfirming(true)}
         size="sm"
+        type="button"
         variant="destructive"
       >
         Revoke
@@ -383,7 +404,7 @@ function RevokeButton({
       <legend className="sr-only">
         Confirm revocation of {apiKey.name ?? "API key"}. This immediately disables the secret.
       </legend>
-      <Button onClick={() => setConfirming(false)} size="sm" variant="outline">
+      <Button onClick={() => setConfirming(false)} size="sm" type="button" variant="outline">
         Cancel
       </Button>
       <Button
@@ -392,6 +413,7 @@ function RevokeButton({
           onRevoke()
         }}
         size="sm"
+        type="button"
         variant="destructive"
       >
         Revoke key
@@ -417,9 +439,6 @@ function formatDate(value: string | null) {
   )
 }
 
-function togglePermission(current: ReadonlySet<string>, id: string, checked: boolean) {
-  const next = new Set(current)
-  if (checked) next.add(id)
-  else next.delete(id)
-  return next
+function updateConfigId(value: string, update: (configId: "org_live" | "org_test") => void): void {
+  if (value === "org_live" || value === "org_test") update(value)
 }

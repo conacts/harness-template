@@ -40,6 +40,14 @@
       "types": "./src/api-key/policy.ts",
       "default": "./src/api-key/policy.ts"
     },
+    "./organization-api-key-policy": {
+      "production": {
+        "types": "./dist/src/api-key/organization-policy.d.ts",
+        "default": "./dist/src/api-key/organization-policy.js"
+      },
+      "types": "./src/api-key/organization-policy.ts",
+      "default": "./src/api-key/organization-policy.ts"
+    },
     "./server": {
       "production": {
         "types": "./dist/src/server.d.ts",

@@ -1,59 +1,27 @@
+import { defaultApiKeyPermissions, type ApiPermissionSet } from "./organization-policy.js"
+
+export {
+  apiKeyConstraints,
+  defaultApiKeyPermissions,
+  organizationApiKeyGrantVocabulary,
+  organizationApiKeySelectableGrants,
+} from "./organization-policy.js"
+export type {
+  ApiPermissionSet,
+  OrganizationApiKeyGrantResource,
+  OrganizationApiKeyGrantSelection,
+  OrganizationApiKeySelectableGrant,
+} from "./organization-policy.js"
+
 export const apiKeyPermissions = {
   apiKey: ["create", "read", "update", "delete"],
   member: ["read", "write"],
   organization: ["read", "write"],
 } as const
 
-export type ApiPermissionSet = Record<string, string[]>
-
 export type ApiKeyReferenceType = "organization" | "user"
 
 const secondsPerDay = 60 * 60 * 24
-
-export const apiKeyConstraints = {
-  expiration: {
-    maximumDays: 365,
-    maximumSeconds: secondsPerDay * 365,
-    minimumDays: 1,
-    minimumSeconds: secondsPerDay,
-  },
-  name: {
-    maximumLength: 128,
-    minimumLength: 1,
-  },
-  startingCharactersLength: 12,
-} as const
-
-export const defaultApiKeyPermissions = {
-  member: ["read"],
-  organization: ["read"],
-} satisfies ApiPermissionSet
-
-export const organizationApiKeyGrantVocabulary = {
-  member: ["read"],
-  organization: ["read", "write"],
-  workspace: ["create", "delete", "read", "update"],
-} as const
-
-export type OrganizationApiKeyGrantResource = keyof typeof organizationApiKeyGrantVocabulary
-
-export type OrganizationApiKeyGrantSelection = {
-  [Resource in OrganizationApiKeyGrantResource]: {
-    readonly action: (typeof organizationApiKeyGrantVocabulary)[Resource][number]
-    readonly resource: Resource
-  }
-}[OrganizationApiKeyGrantResource]
-
-export const organizationApiKeySelectableGrants = [
-  { action: "read", resource: "organization" },
-  { action: "read", resource: "member" },
-  { action: "read", resource: "workspace" },
-  { action: "create", resource: "workspace" },
-  { action: "update", resource: "workspace" },
-  { action: "delete", resource: "workspace" },
-] satisfies readonly OrganizationApiKeyGrantSelection[]
-
-export type OrganizationApiKeySelectableGrant = (typeof organizationApiKeySelectableGrants)[number]
 
 type ApiKeyRateLimitConfig = {
   enabled: true

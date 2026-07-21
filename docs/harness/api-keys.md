@@ -45,7 +45,11 @@ HTTP routes.
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
 name, expiry of 1 through 365 days, and a non-empty permission grant. Product
 issuance accepts only the canonical `organization`, `member`, and `workspace`
-resource/action vocabulary exported by `@repo/auth/api-key-policy`. The app and
+resource/action vocabulary exported by
+`@repo/auth/organization-api-key-policy`. This client-safe entrypoint has no
+server configuration dependencies, so the Next.js settings bundle consumes the
+same constraints and normalization logic without pulling in Better Auth server
+internals. The app and
 API validate against that vocabulary, and the auth service validates again,
 then trims, deduplicates, and sorts the grant before Better Auth receives it.
 The auth package exports those name and expiration limits as the canonical
@@ -70,6 +74,12 @@ prefix, configuration, permissions, timestamps, and status. Update accepts one
 or more of name, expiry, and permissions. It does not expose `enabled`; revoked
 keys cannot be re-enabled through the product surface. Cross-organization
 update and revoke attempts return not found.
+
+The settings edit form initializes from sanitized key metadata and submits only
+fields the user changed. Choosing a new expiry renews it from the time of the
+update; leaving the expiry selector unchanged preserves the existing value.
+Validation, authorization, and provider failures keep the edit form open with
+its unsaved values so the user can correct or retry the mutation.
 
 Successful creation, update, and revocation emit `api_key.created`,
 `api_key.updated`, and `api_key.revoked`. Audit metadata is limited to
@@ -110,8 +120,9 @@ use this grant vocabulary:
 - `member`: `read`
 - `workspace`: `create`, `delete`, `read`, `update`
 
-Keep this issuance vocabulary in `@repo/auth/api-key-policy`; UI options and API
-request schemas must derive from it instead of declaring independent strings.
+Keep this issuance vocabulary in the auth-owned organization API-key policy;
+UI options and API request schemas must derive from it instead of declaring
+independent strings.
 Sessionless operator and test helpers may still create broader grants for
 product domains whose action manifests require other resource/action pairs.
 

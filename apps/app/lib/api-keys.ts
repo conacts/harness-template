@@ -3,7 +3,7 @@ import {
   apiKeyConstraints,
   organizationApiKeyGrantVocabulary,
   type ApiPermissionSet,
-} from "@repo/auth/api-key-policy"
+} from "@repo/auth/organization-api-key-policy"
 
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
 const organizationApiKeyGrantSchema = z
@@ -51,6 +51,28 @@ const createOrganizationApiKeySchema = z.object({
     ),
   permissions: organizationApiKeyGrantSchema,
 })
+const updateOrganizationApiKeySchema = z
+  .strictObject({
+    expiresIn: z
+      .number()
+      .int()
+      .min(apiKeyConstraints.expiration.minimumSeconds)
+      .max(apiKeyConstraints.expiration.maximumSeconds)
+      .optional(),
+    name: z
+      .string()
+      .trim()
+      .min(apiKeyConstraints.name.minimumLength, "Enter a key name.")
+      .max(
+        apiKeyConstraints.name.maximumLength,
+        `Use ${apiKeyConstraints.name.maximumLength} characters or fewer.`
+      )
+      .optional(),
+    permissions: organizationApiKeyGrantSchema.optional(),
+  })
+  .refine((update) => Object.values(update).some((value) => value !== undefined), {
+    message: "Change at least one API key setting.",
+  })
 const apiErrorSchema = z.object({ error: z.string().optional() })
 
 export type OrganizationApiKey = z.infer<typeof organizationApiKeySchema>
@@ -62,6 +84,13 @@ export type CreateOrganizationApiKeyInput = Omit<
   readonly permissions: ApiPermissionSet
 }
 export type CreatedOrganizationApiKey = z.infer<typeof createdOrganizationApiKeySchema>
+type ParsedUpdateOrganizationApiKeyInput = z.infer<typeof updateOrganizationApiKeySchema>
+export type UpdateOrganizationApiKeyInput = Omit<
+  ParsedUpdateOrganizationApiKeyInput,
+  "permissions"
+> & {
+  readonly permissions?: ApiPermissionSet
+}
 
 export type ApiKeyListState =
   | { readonly apiKeys: readonly OrganizationApiKey[]; readonly status: "ready" }
@@ -130,6 +159,31 @@ export async function revokeOrganizationApiKey(
 
   return response
     ? mapMutationResponse(response, organizationApiKeySchema, "API key revoked.")
+    : providerFailure()
+}
+
+export async function updateOrganizationApiKey(
+  keyId: string,
+  input: UpdateOrganizationApiKeyInput,
+  request: typeof fetch = fetch
+): Promise<ApiKeyMutationResult<OrganizationApiKey>> {
+  const normalizedId = keyId.trim()
+
+  if (!normalizedId) return validationFailure("API key id is required.")
+
+  const parsed = updateOrganizationApiKeySchema.safeParse(input)
+
+  if (!parsed.success) return validationFailure(parsed.error.issues[0]?.message)
+
+  const response = await request(`/api/product/api-keys/${encodeURIComponent(normalizedId)}`, {
+    body: JSON.stringify(parsed.data),
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    method: "PATCH",
+  }).catch(() => null)
+
+  return response
+    ? mapMutationResponse(response, organizationApiKeySchema, "API key updated.")
     : providerFailure()
 }
 

@@ -57,7 +57,7 @@ function authenticatedContext(
         actorType: "user",
         membership: { id: `membership_${activeOrganization.id}`, role: "owner" },
         organizationId: activeOrganization.id,
-        permissions: { apiKey: ["create", "delete"] },
+        permissions: { apiKey: ["create", "delete", "update"] },
         userId: "user_123",
       },
       activeOrganization,

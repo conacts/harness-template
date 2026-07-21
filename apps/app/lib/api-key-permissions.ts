@@ -1,4 +1,8 @@
-import { normalizeOrganizationApiKeyGrant, type ApiPermissionSet } from "@repo/auth/api-key-policy"
+import {
+  normalizeOrganizationApiKeyGrant,
+  organizationApiKeySelectableGrants,
+  type ApiPermissionSet,
+} from "@repo/auth/organization-api-key-policy"
 
 export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiPermissionSet {
   const permissions = new Map<string, Set<string>>()
@@ -15,6 +19,33 @@ export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiPe
   )
 
   return normalizeOrganizationApiKeyGrant(input) ?? {}
+}
+
+export function readApiKeyPermissionSelection(
+  permissions: ApiPermissionSet | null
+): ReadonlySet<string> {
+  const selected = new Set<string>()
+
+  for (const grant of organizationApiKeySelectableGrants) {
+    if (permissions?.[grant.resource]?.includes(grant.action)) {
+      selected.add(`${grant.resource}:${grant.action}`)
+    }
+  }
+
+  return selected
+}
+
+export function haveSameApiKeyPermissionSelection(
+  left: ReadonlySet<string>,
+  right: ReadonlySet<string>
+): boolean {
+  if (left.size !== right.size) return false
+
+  for (const permission of left) {
+    if (!right.has(permission)) return false
+  }
+
+  return true
 }
 
 function addPermission(permissions: Map<string, Set<string>>, resource: string, action: string) {

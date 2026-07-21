@@ -54,6 +54,7 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
         <ApiKeySettings
           canCreate={context.actor.permissions.apiKey?.includes("create") ?? false}
           canRevoke={context.actor.permissions.apiKey?.includes("delete") ?? false}
+          canUpdate={context.actor.permissions.apiKey?.includes("update") ?? false}
           initialState={apiKeyState}
           key={context.activeOrganization.id}
           membershipRole={context.actor.membership.role}

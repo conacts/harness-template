@@ -4,8 +4,9 @@ import {
   createOrganizationApiKey,
   loadOrganizationApiKeys,
   revokeOrganizationApiKey,
+  updateOrganizationApiKey,
 } from "./api-keys"
-import { composeApiKeyPermissionSet } from "./api-key-permissions"
+import { composeApiKeyPermissionSet, readApiKeyPermissionSelection } from "./api-key-permissions"
 
 const metadata = {
   configId: "org_test" as const,
@@ -38,6 +39,15 @@ describe("API key settings data", () => {
       organization: ["read", "write"],
       workspace: ["create"],
     })
+  })
+
+  it("restores only product-selectable permissions from a normalized grant", () => {
+    expect(
+      readApiKeyPermissionSelection({
+        organization: ["read", "write"],
+        workspace: ["create", "read"],
+      })
+    ).toEqual(new Set(["organization:read", "workspace:create", "workspace:read"]))
   })
 
   it("fails closed when a selection is outside the shared issuance vocabulary", () => {
@@ -141,6 +151,49 @@ describe("API key settings data", () => {
         },
         request
       )
+    ).resolves.toMatchObject({ status: "validation" })
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it("submits only validated API key update fields through PATCH", async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ ...metadata, name: "Renamed key" }))
+
+    await expect(
+      updateOrganizationApiKey(
+        " key_123 ",
+        {
+          name: "  Renamed key  ",
+          permissions: { workspace: ["read"] },
+        },
+        request
+      )
+    ).resolves.toMatchObject({
+      status: "success",
+      value: { id: "key_123", name: "Renamed key" },
+    })
+    expect(request).toHaveBeenCalledWith(
+      "/api/product/api-keys/key_123",
+      expect.objectContaining({
+        body: JSON.stringify({
+          name: "Renamed key",
+          permissions: { workspace: ["read"] },
+        }),
+        credentials: "same-origin",
+        method: "PATCH",
+      })
+    )
+  })
+
+  it("rejects empty or unsupported API key updates before dispatch", async () => {
+    const request = vi.fn<typeof fetch>()
+
+    await expect(updateOrganizationApiKey("key_123", {}, request)).resolves.toMatchObject({
+      status: "validation",
+    })
+    await expect(
+      updateOrganizationApiKey("key_123", { permissions: { workspace: ["publish"] } }, request)
     ).resolves.toMatchObject({ status: "validation" })
     expect(request).not.toHaveBeenCalled()
   })

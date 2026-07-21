@@ -128,6 +128,11 @@ describe("application settings", () => {
       await adminBrowser.waitForText("Settings browser key")
       await adminBrowser.check("#api-key-secret-acknowledged")
       await adminBrowser.clickButton("Dismiss secret")
+      await adminBrowser.clickButton("Edit")
+      await adminBrowser.fill("Updated key name", "Updated settings browser key")
+      await adminBrowser.clickButton("Save key changes")
+      await adminBrowser.waitForText("API key updated.")
+      await adminBrowser.waitForText("Updated settings browser key")
       await adminBrowser.clickButtonByText("Revoke")
       await adminBrowser.waitForText("Revoke key")
       await adminBrowser.clickButtonByText("Revoke key")
@@ -144,16 +149,22 @@ describe("application settings", () => {
       await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
       await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
       await memberBrowser.waitForText(
-        "Your member role can view API key metadata but cannot create or revoke keys."
+        "Your member role can view API key metadata but cannot create, update, or revoke keys."
       )
-      await expect(memberBrowser.hasText("Settings browser key")).resolves.toBe(true)
+      await expect(memberBrowser.hasText("Updated settings browser key")).resolves.toBe(true)
       await expect(memberBrowser.hasText("Create API key")).resolves.toBe(false)
+      await expect(memberBrowser.isButtonDisabled("Edit")).resolves.toBe(true)
       await expect(
         memberBrowser.postJsonStatus("/api/product/api-keys", {
           configId: "org_test",
           expiresIn: 604_800,
           name: "Denied member key",
           permissions: { organization: ["read"] },
+        })
+      ).resolves.toBe(403)
+      await expect(
+        memberBrowser.patchJsonStatus("/api/product/api-keys/unknown", {
+          name: "Denied member update",
         })
       ).resolves.toBe(403)
       await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
@@ -186,6 +197,7 @@ describe("application settings", () => {
       rows: [
         { action: "organization.profile.updated", actor_id: admin.id },
         { action: "api_key.created", actor_id: admin.id },
+        { action: "api_key.updated", actor_id: admin.id },
         { action: "api_key.revoked", actor_id: admin.id },
       ],
     })
@@ -195,7 +207,7 @@ describe("application settings", () => {
         [organization.id]
       )
     ).resolves.toMatchObject({
-      rows: [{ enabled: false, name: "Settings browser key" }],
+      rows: [{ enabled: false, name: "Updated settings browser key" }],
     })
   })
 })
@@ -268,6 +280,11 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
     open: async (path: string) => {
       await run(["open", new URL(path, env.HARNESS_APP_URL).toString()])
     },
+    patchJsonStatus: (url: string, body: unknown) =>
+      run([
+        "eval",
+        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "PATCH" }).then((response) => response.status)`,
+      ]),
     postJsonStatus: (url: string, body: unknown) =>
       run([
         "eval",
