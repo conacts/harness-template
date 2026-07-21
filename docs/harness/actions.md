@@ -49,6 +49,22 @@ Action manifests do not authorize requests by themselves. The
 `requiredPermissions` field is metadata that `@repo/access` and checker tooling
 can read; it is not a substitute for a service-layer access check.
 
+Exported service methods that are not standalone product actions must still be
+classified explicitly. Use the `ServiceMethodAccessClassifications` vocabulary
+from `@repo/access` to keep an exhaustive package-owned map:
+
+- product operations are `public-action` entries tied to their stable action
+  ids and runtime enforcement mechanism;
+- provider, workflow, callback, and diagnostic helpers are `internal-port`
+  entries with named caller constraints;
+- raw owner-scoped reads used to validate or compose another action are
+  `resource-reader` entries with the enclosing authorization requirement; and
+- helpers exported only for tests are `test-only` entries.
+
+Classification does not grant access and does not replace an action manifest.
+It makes the absence of a standalone action deliberate and reviewable while the
+service or its authorized caller continues to enforce the recorded boundary.
+
 API middleware remains useful as a transport gate. For example, a route can
 require an API key with coarse `organization:write` permission before it parses
 or routes a request. That gate is not enough for product authorization because

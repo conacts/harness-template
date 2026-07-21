@@ -280,6 +280,14 @@ actor plus permission grants. Internal lifecycle completion/failure helpers stay
 authorization-free so provider workflows do not double-authorize terminal state
 updates they own.
 
+`connectorServiceAccessClassifications` makes this boundary exhaustive.
+Action-facing methods name the connector action enforced in the service. Sync
+completion/failure are internal workflow ports restricted to the provider
+workflow that authorized and started the sync. Raw sync-job/resource/artifact
+reads are resource-reader ports restricted to connector-owned orchestration or
+tests, which must retain organization ownership and the enclosing action's
+authorization.
+
 Materialization into storage and documents remains a separate staged boundary so
 provider bytes and document creation do not run inside connector lifecycle
 transactions.

@@ -220,6 +220,15 @@ customer-portal behavior.
 - `syncStripeWebhookEventEffect`;
 - `upsertSubscriptionSnapshotEffect`.
 
+`paymentsServiceAccessClassifications` exhaustively records which of those
+methods are product actions and which are payment-owned ports. Hosted checkout,
+checkout-record creation, and billing status require service authorization.
+Stripe webhook sync is the declared system action and is enforced by provider
+signature verification. Customer creation/lookup, checkout completion, and
+subscription snapshot writes are internal provider, callback, or
+resource-reader ports restricted to the authorized hosted-checkout or verified
+webhook workflow.
+
 The service is intentionally provider-light but no longer provider-empty. It
 creates the one template-owned hosted Checkout Session, verifies Stripe webhook
 events through the Stripe provider boundary, and records safe billing state.

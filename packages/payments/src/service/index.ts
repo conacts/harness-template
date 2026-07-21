@@ -1,4 +1,5 @@
 export { createPaymentsService } from "./factory.js"
+export { paymentsServiceAccessClassifications } from "./access-classification.js"
 export type {
   BillingAccessStatus,
   BillingStatus,

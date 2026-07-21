@@ -61,6 +61,7 @@ export {
 } from "./repository.js"
 export {
   createPaymentsService,
+  paymentsServiceAccessClassifications,
   type BillingAccessStatus,
   type BillingStatus,
   type CreateBillingCustomerRecordInput,

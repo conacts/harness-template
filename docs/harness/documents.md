@@ -192,6 +192,15 @@ Use `createDocumentsService` for document lifecycle behavior:
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
 
+The exported service is exhaustively described by
+`documentServiceAccessClassifications`. Public lifecycle methods name the
+document actions whose authorization they enforce. Raw document, version,
+chunk, source-span, list, and citation-validation reads are resource-reader
+ports rather than standalone product actions; their caller must authorize the
+enclosing API, Chat, workflow, or example operation and preserve organization
+ownership. `checkHealthEffect` is an internal diagnostic port and must not
+expose organization product state.
+
 ## Audit Integration
 
 Product-visible document lifecycle transitions should emit audit events through
