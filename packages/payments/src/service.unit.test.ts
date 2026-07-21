@@ -493,7 +493,7 @@ describe("PaymentsService", () => {
     ])
   })
 
-  it("replaces an ambiguous intent at Stripe's minimum Checkout creation horizon", async () => {
+  it("keeps an ambiguous intent authoritative until its Checkout expires", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const currentTime = { value: hostedCheckoutRequestedAt }
@@ -563,6 +563,15 @@ describe("PaymentsService", () => {
       })
     )
     currentTime.value = new Date("2026-05-22T12:00:00.000Z")
+    const retryAtMinimumHorizonExit = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect({
+        authorization,
+        cancelUrl: "https://example.com/corrected-cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/corrected-success",
+      })
+    )
+    currentTime.value = hostedCheckoutExpiresAt
     const replacement = await Effect.runPromise(
       service.createHostedCheckoutSessionEffect({
         authorization,
@@ -586,6 +595,11 @@ describe("PaymentsService", () => {
       status: "pending",
     })
     expect(findFailedError(retryBeforeMinimumHorizonExit)).toBeInstanceOf(PaymentsProviderError)
+    expect(findFailedError(retryAtMinimumHorizonExit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_ambiguous",
+      status: "pending",
+    })
     expect(createCheckoutSessionId).toHaveBeenCalledTimes(2)
     expect(providerCalls).toHaveLength(3)
     expect(providerCalls[0]?.[0]).toMatchObject({
@@ -596,7 +610,7 @@ describe("PaymentsService", () => {
     expect(providerCalls[1]?.[0]).toEqual(providerCalls[0]?.[0])
     expect(providerCalls[2]?.[0]).toMatchObject({
       billingCheckoutSessionId: "billing_checkout_replacement",
-      expiresAt: new Date("2026-05-23T11:00:00.000Z"),
+      expiresAt: new Date("2026-05-23T11:30:00.000Z"),
       idempotencyKey:
         "harness:billing.checkout_session.create:org_123:billing_checkout_replacement",
     })

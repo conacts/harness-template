@@ -234,7 +234,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     const requestedAt = now()
     const resumableCheckout = resolveResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
     const resumableCheckoutIntent = resumableCheckout?.checkoutSession ?? null
-    const staleCheckoutIntent = isStaleProviderlessCheckoutIntent(
+    const expiredCheckoutIntent = isExpiredProviderlessCheckoutIntent(
       pendingCheckoutSession,
       requestedAt
     )
@@ -244,7 +244,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       (!resumableCheckoutIntent ||
         resumableCheckoutIntent.cancelUrl !== cancelUrl ||
         resumableCheckoutIntent.successUrl !== successUrl) &&
-      !staleCheckoutIntent
+      !expiredCheckoutIntent
     ) {
       return yield* Effect.fail(
         new PaymentsStateError({
@@ -918,7 +918,7 @@ function readCheckoutIntentProviderPriceId(
   return value as StripePriceId
 }
 
-function isStaleProviderlessCheckoutIntent(
+function isExpiredProviderlessCheckoutIntent(
   checkoutSession: BillingCheckoutSessionRecord | null,
   requestedAt: Date
 ): boolean {
@@ -928,7 +928,6 @@ function isStaleProviderlessCheckoutIntent(
     !checkoutSession.providerCheckoutSessionId &&
     checkoutSession.idempotencyKey &&
     checkoutSession.expiresAt &&
-    checkoutSession.expiresAt.getTime() <=
-      requestedAt.getTime() + stripeCheckoutSessionMinimumCreationHorizonMs
+    checkoutSession.expiresAt.getTime() <= requestedAt.getTime()
   )
 }

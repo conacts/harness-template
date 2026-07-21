@@ -189,10 +189,12 @@ parameters, and key only while its persisted expiration remains more than
 Stripe's 30-minute minimum Checkout creation horizon away. Different URLs
 remain blocked during that reusable interval. Once the remaining expiration
 reaches 30 minutes, the service never sends the old cutoff or key to a new
-Stripe create call: it retains the ambiguous intent so a late webhook can still
-reconcile its stable checkout id, but lets a corrected or matching request
-create a fresh audited intent, cutoff, and key. A provider-attached pending
-checkout remains a conflict. Stripe calls stay outside the intent transaction.
+Stripe create call and returns the typed pending-state failure instead. The
+ambiguous intent remains authoritative while its original Session can still be
+paid and stays available for late webhook reconciliation. Only at or after the
+persisted Session expiry may a corrected or matching request create a fresh
+audited intent, cutoff, and key. A provider-attached pending checkout remains a
+conflict. Stripe calls stay outside the intent transaction.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
