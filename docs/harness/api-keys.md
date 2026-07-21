@@ -30,10 +30,12 @@ browser-session and OpenAPI adapter.
 
 Better Auth disables its direct `/api/auth/api-key/create`,
 `/api/auth/api-key/update`, `/api/auth/api-key/delete`,
-`/api/auth/api-key/get`, and `/api/auth/api-key/list` endpoints. Browser API-key
-management must use the product routes above so organization scoping, settings
-updates, and required audit lifecycle cannot be bypassed. Other Better Auth
-routes continue through the shared auth handler.
+`/api/auth/api-key/get`, `/api/auth/api-key/list`, and
+`/api/auth/api-key/verify` endpoints. Browser API-key management must use the
+product routes above, and first-party credential verification must use the
+`x-api-key` middleware surface, so organization scoping, sanitized metadata,
+settings updates, and required audit lifecycle cannot be bypassed. Other Better
+Auth routes continue through the shared auth handler.
 
 Authenticated product listing and ownership lookup forward only the browser
 session cookie, bounded by the same 16 KiB limit as session resolution, to

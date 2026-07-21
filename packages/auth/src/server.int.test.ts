@@ -81,7 +81,8 @@ describe("Better Auth API keys", () => {
     ["GET", "/api-key/get"],
     ["GET", "/api-key/list"],
     ["POST", "/api-key/update"],
-  ])("disables the raw %s %s management endpoint", async (method, path) => {
+    ["POST", "/api-key/verify"],
+  ])("disables the raw %s %s API key endpoint", async (method, path) => {
     for (const suffix of ["", "/"]) {
       const response = await authServer.auth.handler(
         new Request(new URL(`/api/auth${path}${suffix}`, process.env.BETTER_AUTH_URL), { method })

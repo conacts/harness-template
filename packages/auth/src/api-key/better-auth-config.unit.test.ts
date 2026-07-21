@@ -7,13 +7,14 @@ import {
 import { apiKeyConfigDefinitions, apiKeyConstraints, defaultApiKeyPermissions } from "./config.js"
 
 describe("Better Auth API key configuration", () => {
-  it("disables every raw browser management endpoint", () => {
+  it("disables every raw API key plugin endpoint owned by the product", () => {
     expect(disabledBetterAuthApiKeyManagementPaths).toEqual([
       "/api-key/create",
       "/api-key/delete",
       "/api-key/get",
       "/api-key/list",
       "/api-key/update",
+      "/api-key/verify",
     ])
   })
 

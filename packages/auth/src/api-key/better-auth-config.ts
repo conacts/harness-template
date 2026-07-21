@@ -8,6 +8,7 @@ export const disabledBetterAuthApiKeyManagementPaths: string[] = [
   "/api-key/get",
   "/api-key/list",
   "/api-key/update",
+  "/api-key/verify",
 ]
 
 export const betterAuthApiKeyConfigurations = apiKeyConfigs.map(createBetterAuthApiKeyConfig)
