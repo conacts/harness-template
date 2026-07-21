@@ -3,6 +3,7 @@ import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { createDocumentsService } from "@repo/documents"
 import { createMemoryDocumentsRepository } from "@repo/documents/testing"
+import { StorageObjectRepositoryError, type StorageService } from "@repo/storage"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
@@ -268,6 +269,92 @@ describe("connectors service materialization", () => {
     expect(storageObjects[0]).toMatchObject({
       id: "obj_test_1",
       status: "deleted",
+    })
+  })
+
+  it("preserves both failures and the storage object id when foreground cleanup fails", async () => {
+    const storage = createMemoryStorageService({
+      createId: createSequenceIdFactory("obj_test"),
+    })
+    const cleanupCause = new StorageObjectRepositoryError({
+      cause: new Error("cleanup repository unavailable"),
+      operation: "deleteStorageObject",
+    })
+    const storageWithFailedCleanup = {
+      ...storage.service,
+      deleteStorageObjectEffect: () => Effect.fail(cleanupCause),
+    } satisfies StorageService
+    const documentsRepository = createMemoryDocumentsRepository()
+    const auditService = createAuditService({
+      getRepository: () => createMemoryAuditEventRepository(),
+      now: () => connectorsTestDate,
+    })
+    const documents = createDocumentsService({
+      audit: auditService,
+      createDocumentId: createSequenceIdFactory("doc_test"),
+      createVersionId: createSequenceIdFactory("docver_test"),
+      getRepository: () => documentsRepository,
+      now: () => connectorsTestDate,
+      storage: storageWithFailedCleanup,
+    })
+    const { service } = createTestConnectorsService({
+      audit: auditService,
+      documents,
+      storage: storageWithFailedCleanup,
+    })
+    const connection = await createConnection(service, { status: "active" })
+    await Effect.runPromise(
+      service.syncConnectionEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        mode: "full",
+        organizationId: connection.organizationId,
+      })
+    )
+    const [resource] = await Effect.runPromise(
+      service.listExternalResourcesEffect({
+        authorization: createConnectorAuthorization(connection.organizationId),
+        connectionId: connection.id,
+        organizationId: connection.organizationId,
+      })
+    )
+    if (!resource) {
+      throw new Error("Expected mock resource to be created.")
+    }
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.materializeArtifactEffect({
+          authorization: createConnectorAuthorization(connection.organizationId),
+          documentAuthorization: createDocumentAuthorization(connection.organizationId),
+          documentId: "doc_missing",
+          externalResourceId: resource.id,
+          organizationId: connection.organizationId,
+        })
+      )
+    )
+    const storageObjects = await Effect.runPromise(
+      storage.service.listStorageObjectsEffect({
+        owner: {
+          organizationId: connection.organizationId,
+          type: "organization",
+        },
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsMaterializationError)
+    expect(error).toMatchObject({
+      cause: {
+        cleanupCause,
+        materializationCause: expect.anything(),
+        storageObjectId: "obj_test_1",
+      },
+      operation: "cleanupStorageObjectAfterDocumentVersionFailure",
+    })
+    expect(storageObjects).toHaveLength(1)
+    expect(storageObjects[0]).toMatchObject({
+      id: "obj_test_1",
+      status: "available",
     })
   })
 })
