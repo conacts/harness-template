@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import { runPromiseEffectOrThrow } from "../../effect.js"
-import { ApiError } from "../../errors.js"
+import { ApiError, type ApiErrorCode } from "../../errors.js"
 
 import type { ConnectorsApiServiceError } from "./errors.js"
 import type { ConnectorsApiServiceEffect } from "./service.js"
@@ -50,30 +50,59 @@ function toConnectorMaterializationApiError(
     hasErrorTag(error.cause, "DocumentsInputError") ||
     hasErrorTag(error.cause, "AccessInputError")
   ) {
-    return new ApiError(
+    return createConnectorMaterializationApiError(
       400,
       "CONNECTOR_MATERIALIZATION_FAILED",
-      getCauseMessage(error.cause, error.message)
+      getCauseMessage(error.cause, error.message),
+      error
     )
   }
 
   if (hasErrorTag(error.cause, "AccessDeniedError")) {
-    return new ApiError(
+    return createConnectorMaterializationApiError(
       403,
       "CONNECTOR_MATERIALIZATION_FORBIDDEN",
-      getCauseMessage(error.cause, error.message)
+      getCauseMessage(error.cause, error.message),
+      error
     )
   }
 
   if (hasErrorTag(error.cause, "DocumentsNotFoundError")) {
-    return new ApiError(
+    return createConnectorMaterializationApiError(
       404,
       "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
-      getCauseMessage(error.cause, error.message)
+      getCauseMessage(error.cause, error.message),
+      error
     )
   }
 
-  return new ApiError(500, "CONNECTOR_MATERIALIZATION_FAILED", error.message)
+  return createConnectorMaterializationApiError(
+    500,
+    "CONNECTOR_MATERIALIZATION_FAILED",
+    error.message,
+    error
+  )
+}
+
+function createConnectorMaterializationApiError(
+  status: 400 | 403 | 404 | 500,
+  code: Extract<
+    ApiErrorCode,
+    | "CONNECTOR_MATERIALIZATION_FAILED"
+    | "CONNECTOR_MATERIALIZATION_FORBIDDEN"
+    | "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND"
+  >,
+  message: string,
+  error: Extract<ConnectorsApiServiceError, { readonly _tag: "ConnectorsMaterializationError" }>
+): ApiError {
+  return new ApiError(status, code, message, {
+    details:
+      error.storageObjectId === null
+        ? undefined
+        : {
+            storageObjectId: error.storageObjectId,
+          },
+  })
 }
 
 function hasErrorTag(cause: unknown, tag: string): boolean {

@@ -109,12 +109,18 @@ export class ConnectorsMaterializationError extends Schema.TaggedErrorClass<Conn
     cause: Schema.Unknown,
     message: Schema.String,
     operation: Schema.String,
+    storageObjectId: Schema.NullOr(Schema.String),
   }
 ) {
-  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly storageObjectId?: string | null
+  }) {
     super({
       ...args,
       message: `Connector materialization failed: ${args.operation}.`,
+      storageObjectId: args.storageObjectId ?? null,
     })
   }
 }

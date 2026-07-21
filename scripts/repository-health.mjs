@@ -146,6 +146,7 @@ function recordWorktreeSetup() {
     phases: {
       installMs: numberOption("install-ms"),
       skillsInstallMs: numberOption("skills-install-ms"),
+      effectSourceMs: numberOption("effect-source-ms"),
       codexSetupMs: numberOption("codex-setup-ms"),
       envBootstrapMs: numberOption("env-bootstrap-ms"),
       runtimeSetupMs: numberOption("runtime-setup-ms"),
@@ -293,6 +294,7 @@ function formatSetupSummary(record) {
   const phaseEntries = [
     ["install", record.phases?.installMs],
     ["skills", record.phases?.skillsInstallMs],
+    ["effect", record.phases?.effectSourceMs],
     ["codex", record.phases?.codexSetupMs],
     ["env", record.phases?.envBootstrapMs],
     ["runtime", record.phases?.runtimeSetupMs],

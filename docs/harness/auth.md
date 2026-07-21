@@ -128,10 +128,12 @@ accepting arbitrary forwarded chains.
 
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
-browser `Origin` to match the actual request-target origin. The route therefore
-supports the app's Vercel preview aliases without accepting a foreign origin or
-trusting caller-controlled forwarding metadata. It forwards that validated
-origin and the credential body once to the canonical Better Auth API, copies
+browser `Origin` to match either the actual request-target origin or the
+explicitly configured canonical app origin. The canonical-origin allowance is
+only for trusted local reverse proxies that present an internal request URL;
+it does not trust caller-controlled forwarding metadata. The route therefore
+supports the app's Vercel preview aliases without accepting a foreign origin.
+It forwards that validated origin and the credential body once to the canonical Better Auth API, copies
 only Better Auth's session cookie, and redirects on the same validated origin
 to the server-rendered application context. That adapter
 forwards the browser user agent and maps Vercel's platform-owned

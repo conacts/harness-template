@@ -222,6 +222,84 @@ explicit opt-in diagnostics.
 - Queue/workflow-backed sync remains optional wrapper behavior around the
   package service; do not add `src/queues/` until a real async runner exists.
 
+## Materialization Durability Contract
+
+`materializeArtifactEffect` is a connector-owned orchestration boundary, not
+one cross-package transaction. Each phase keeps its authoritative state and
+failure semantics with the package that owns that resource:
+
+| Phase | Authoritative owner | Durable result |
+| --- | --- | --- |
+| Authorize and fetch | `@repo/connectors` | Connector access is checked before provider work. The fetched artifact row and required `connector.artifact.fetched` audit event commit or roll back together. |
+| Reserve and upload bytes | `@repo/storage` | An organization-owned storage object moves through the storage lifecycle. Provider bytes and storage metadata are deliberately non-atomic and follow the reconciliation contract in `docs/harness/storage.md`. |
+| Create the connector version | `@repo/documents` | An immutable `sourceType: "connector"` document version and required `document.version.created` audit event commit or roll back together after storage validation. |
+| Compensate a version failure | `@repo/connectors` orchestrating `@repo/storage` | Connectors synchronously asks storage to delete the uploaded object. Success leaves a storage tombstone; failure returns both causes and the storage object id for repair. |
+| Parse and cite | `@repo/documents`, then `@repo/evidence` | Parsing, chunks, source spans, claims, and citations occur after materialization and are not part of this operation. |
+
+Provider fetches, byte operations, and document service calls never run inside
+a connector lifecycle transaction. There is no connector materialization row
+or cross-package rollback that can make those external phases atomic.
+
+### Rematerialization, idempotency, and retries
+
+`create_new_version` is the only supported re-materialization policy. Omitting
+the input selects that policy. Every successful call creates a new storage
+object and immutable connector-backed document version, even when the provider
+resource, fetched bytes, and target document match an earlier call.
+Materialization is therefore append-only, not idempotent across client retries.
+
+Use these retry rules:
+
+| Last proven outcome | Retry contract |
+| --- | --- |
+| Authorization, provider fetch, or body validation failed before a storage reservation | Retry only when the typed error or provider classification permits it. No materialization storage object or document version exists. |
+| Storage reported an upload or metadata-transition failure | The in-process `ConnectorsMaterializationError.storageObjectId` identifies the reserved object; API and CLI failures return the same non-secret value as `details.storageObjectId` without serializing the nested cause. Preserve it and follow the storage reconciliation matrix. Do not blindly upload again while provider bytes or metadata state are ambiguous. |
+| Document-version creation failed and foreground deletion succeeded | The failed attempt left a deleted storage tombstone and no version. A new call may start a fresh append-only attempt. |
+| Document-version creation and foreground deletion both failed | The returned `cleanupStorageObjectAfterDocumentVersionFailure` error exposes `storageObjectId` and preserves the materialization and cleanup causes. Reconcile that object before retrying. |
+| The call succeeded, or the response was lost after success | Treat the version as potentially committed. Repeating the call intentionally creates another version; callers that need exactly-once behavior must first read their durable document state or introduce a separately reviewed idempotency ledger. |
+
+### Foreground cleanup and durable compensation
+
+The synchronous delete after document-version failure is foreground cleanup.
+It minimizes ordinary orphaning but is not a durable compensation mechanism.
+The storage package owns provider/database reconciliation facts; connectors
+owns deciding whether its product workflow can accept operator repair.
+
+No connector cleanup record, queue, workflow, cron, or outbox exists today. A
+product that cannot tolerate operator repair must add a focused connector-owned
+compensation record before dispatching cleanup, then have an explicit worker or
+workflow reconcile that record. Do not infer reliable cleanup from a returned
+error, and do not add a generic storage queue to hide product ownership.
+
+### Audit and proof map
+
+The current audit guarantee follows authoritative writes rather than pretending
+the complete orchestration is atomic:
+
+- artifact fetch success or failure records `connector.artifact.fetched` with
+  the connector artifact row in one connector lifecycle transaction;
+- successful connector-backed version creation records
+  `document.version.created` with the immutable version in one documents
+  transaction;
+- storage reservation, upload, delete, and reconciliation do not claim a
+  standalone product audit event; and
+- a post-fetch materialization failure is returned as a typed
+  `ConnectorsMaterializationError`. There is no durable connector failure event
+  after a successful fetch because no connector materialization lifecycle
+  record exists. A future requirement for durable failure history must add that
+  owned lifecycle explicitly rather than treating the fetched-artifact event as
+  proof of materialization success or failure.
+
+| Proof | Boundary covered |
+| --- | --- |
+| `service/materialization.unit.test.ts` | Successful storage/document linkage, `create_new_version`, agent action delegation, foreground cleanup success, and composed cleanup-failure evidence. |
+| `service.int.test.ts` | DB-backed action authorization and persisted connector document-version linkage. |
+| `packages/journeys/src/journeys/connectors.e2e.test.ts` | API-live mock-provider flow through storage, parsing, evidence, and the connector/document audit events. |
+
+This proof intentionally does not claim exactly-once client retries, durable
+cleanup dispatch, or post-fetch failure audit history. Those guarantees require
+new owned durable state and a separately reviewed implementation issue.
+
 ## Target Product Loop
 
 ```txt

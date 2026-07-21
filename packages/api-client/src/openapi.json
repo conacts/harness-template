@@ -5375,6 +5375,46 @@
         },
         "required": ["artifact", "documentVersion", "storageObject"]
       },
+      "ConnectorMaterializationErrorResponse": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ErrorResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "CONNECTOR_MATERIALIZATION_FAILED",
+                  "CONNECTOR_MATERIALIZATION_FORBIDDEN",
+                  "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND"
+                ],
+                "example": "CONNECTOR_MATERIALIZATION_FAILED"
+              },
+              "details": {
+                "$ref": "#/components/schemas/ConnectorMaterializationErrorDetails"
+              },
+              "error": {
+                "type": "string",
+                "example": "Connector materialization failed: uploadStorageObject."
+              }
+            },
+            "required": ["code", "details", "error"]
+          }
+        ]
+      },
+      "ConnectorMaterializationErrorDetails": {
+        "type": "object",
+        "properties": {
+          "storageObjectId": {
+            "type": "string",
+            "description": "The reserved storage object that must be reconciled before retrying the materialization.",
+            "example": "obj_123"
+          }
+        },
+        "required": ["storageObjectId"]
+      },
       "MaterializeConnectorArtifactRequest": {
         "type": "object",
         "properties": {
@@ -12290,11 +12330,11 @@
             }
           },
           "400": {
-            "description": "The request body is invalid.",
+            "description": "The connector materialization failed. A recovery object id is returned when reconciliation is required.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ConnectorMaterializationErrorResponse"
                 }
               }
             }
@@ -12310,21 +12350,21 @@
             }
           },
           "403": {
-            "description": "The API key cannot access the requested organization.",
+            "description": "The connector materialization failed. A recovery object id is returned when reconciliation is required.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ConnectorMaterializationErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "The requested connector resource does not exist for the current organization.",
+            "description": "The connector materialization failed. A recovery object id is returned when reconciliation is required.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ConnectorMaterializationErrorResponse"
                 }
               }
             }
@@ -12340,11 +12380,11 @@
             }
           },
           "500": {
-            "description": "The connector operation failed unexpectedly.",
+            "description": "The connector materialization failed. A recovery object id is returned when reconciliation is required.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/ConnectorMaterializationErrorResponse"
                 }
               }
             }

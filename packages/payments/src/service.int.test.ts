@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import {
   auditEvent,
@@ -14,6 +14,7 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { paymentsAuditActions } from "./audit/index.js"
 import { PaymentsAuditRecordError, PaymentsLinkMismatchError } from "./errors.js"
+import type { StripeBillingProvider } from "./providers/stripe/index.js"
 import { createDrizzlePaymentsRepository } from "./repository.js"
 import { createPaymentsService, type PaymentsAccessAuthorizationInput } from "./service.js"
 
@@ -120,6 +121,56 @@ describe("payments service transaction integration", () => {
     expect(error).toBeInstanceOf(PaymentsAuditRecordError)
     expect(persistedCheckoutSession).toBeNull()
     expect(auditEvents).toEqual([])
+  })
+
+  it("rolls back the hosted checkout intent before Stripe when required audit fails", async () => {
+    const organizationRecord = await createTestOrganization("hosted_checkout_rollback")
+    await createBillingCustomerFixture(organizationRecord.id)
+    const checkoutSessionId = `billing_checkout_tx_${crypto.randomUUID().slice(0, 8)}`
+    const createCheckoutSessionEffect = vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(
+      () =>
+        Effect.succeed({
+          expiresAt: new Date("2026-05-22T12:30:00.000Z"),
+          providerCheckoutSessionId: "cs_should_not_be_created",
+          providerSubscriptionId: null,
+          url: "https://checkout.stripe.com/cs_should_not_be_created",
+        })
+    )
+    const stripe = {
+      constructWebhookEventEffect: () => Effect.die("webhook should not run"),
+      createCheckoutSessionEffect,
+      createCustomerEffect: () => Effect.die("customer creation should not run"),
+      getFixedMonthlyPriceId: () => "price_test_fixed_monthly",
+      retrieveSubscriptionEffect: () => Effect.die("subscription retrieval should not run"),
+    } satisfies StripeBillingProvider
+    const service = createPaymentsService({
+      createCheckoutSessionId: () => checkoutSessionId,
+      stripe,
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createHostedCheckoutSessionEffect({
+          authorization: createPaymentsAuthorization(organizationRecord.id),
+          cancelUrl: "https://example.com/cancel",
+          context: {
+            requestId: " ",
+          },
+          organizationId: organizationRecord.id,
+          successUrl: "https://example.com/success",
+        })
+      )
+    )
+    const persistedCheckoutSession = await getBillingCheckoutSession(
+      checkoutSessionId,
+      organizationRecord.id
+    )
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    expect(persistedCheckoutSession).toBeNull()
+    expect(auditEvents).toEqual([])
+    expect(createCheckoutSessionEffect).not.toHaveBeenCalled()
   })
 
   it("rejects checkout session creation for another organization's customer", async () => {

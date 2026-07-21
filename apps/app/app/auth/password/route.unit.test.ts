@@ -4,6 +4,7 @@ import { POST } from "./route"
 
 const { env } = vi.hoisted(() => ({
   env: {
+    HARNESS_APP_URL: "https://app.password-auth.example.test",
     NEXT_PUBLIC_API_URL: "https://api.password-auth.example.test",
     NEXT_PUBLIC_APP_URL: "https://app.password-auth.example.test",
   } as const,
@@ -147,6 +148,28 @@ describe("password authentication browser adapter", () => {
     expect(forwardedHeaders.get("origin")).toBe(previewAlias)
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe(`${previewAlias}/`)
+  })
+
+  it("accepts the configured canonical origin when a trusted local proxy changes request.url", async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({ ok: true }))
+    vi.stubGlobal("fetch", request)
+    const passwordRequest = createPasswordRequest(
+      "/auth/password",
+      {
+        email: "member@example.test",
+        mode: "sign-in",
+        password: "correct horse battery staple",
+      },
+      "http://localhost:3216"
+    )
+    passwordRequest.headers.set("origin", env.NEXT_PUBLIC_APP_URL)
+
+    const response = await POST(passwordRequest)
+    const forwardedHeaders = new Headers(request.mock.calls[0]?.[1]?.headers)
+
+    expect(forwardedHeaders.get("origin")).toBe(env.NEXT_PUBLIC_APP_URL)
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${env.NEXT_PUBLIC_APP_URL}/`)
   })
 
   it.each([

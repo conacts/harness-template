@@ -4,6 +4,7 @@ import { POST } from "./route"
 
 const { env } = vi.hoisted(() => ({
   env: {
+    HARNESS_APP_URL: "https://app.invitation.example.test",
     NEXT_PUBLIC_API_URL: "https://api.invitation.example.test",
     NEXT_PUBLIC_APP_URL: "https://app.invitation.example.test",
   } as const,
@@ -85,6 +86,25 @@ describe("organization invitation browser adapter", () => {
 
     expect(response.status).toBe(403)
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it("accepts the configured canonical origin when a trusted local proxy changes request.url", async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({ member: { id: "member_123" } }))
+    vi.stubGlobal("fetch", request)
+    const proxiedRequest = new Request("http://localhost:3216/auth/invitation", {
+      body: new URLSearchParams({ invitationId: "invite_123" }),
+      headers: {
+        origin: env.NEXT_PUBLIC_APP_URL,
+      },
+      method: "POST",
+    })
+
+    const response = await POST(proxiedRequest)
+    const forwardedHeaders = new Headers(request.mock.calls[0]?.[1]?.headers)
+
+    expect(forwardedHeaders.get("origin")).toBe(env.NEXT_PUBLIC_APP_URL)
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(new URL("/", env.NEXT_PUBLIC_APP_URL).toString())
   })
 
   it("rejects a missing invitation id before calling Better Auth", async () => {
