@@ -292,6 +292,55 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("surfaces a failed metadata transition after provider upload failure", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failStorageObjectStatusUpdate(memoryRepository, "failed")
+      const blobService = createMemoryStorageBlobService({
+        uploadError: new Error("blob unavailable"),
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const pendingRecord = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(error, StorageObjectRepositoryError)
+      assert.strictEqual(error.operation, "updateStorageObjectStatus:failed")
+      assert.strictEqual(pendingRecord.status, "pending")
+      assert.deepStrictEqual(pendingRecord.availableAt, null)
+    })
+  )
+
   it.effect("deletes provider bytes by reserved key before marking metadata deleted", () =>
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()

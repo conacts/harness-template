@@ -135,6 +135,7 @@ The current reconciliation contract is:
 | --- | --- | --- | --- | --- |
 | Upload validation | not called | remains `pending` | no provider write was attempted | caller fixes input or explicitly marks the abandoned reservation `failed` |
 | Upload | reported failure | `pending -> failed` succeeds | provider outcome can still be ambiguous after a transport failure; metadata records that the upload did not complete normally | caller stops; a product flow that must prove byte absence owns provider verification or durable cleanup |
+| Upload | reported failure | `pending -> failed` fails or loses a status race | the surfaced metadata error and a fresh owner-scoped row read are authoritative; the original provider error may be superseded and byte presence remains ambiguous | caller preserves the storage object id, rereads metadata, and escalates provider verification or durable cleanup to the owning product flow; blind upload retry is unsafe |
 | Upload | succeeds | `pending -> available` succeeds | row and deterministic object key agree | none |
 | Upload | succeeds | availability transition loses to a concurrent delete | service synchronously deletes the deterministic key and returns the lifecycle error | storage owns the foreground cleanup; a cleanup failure is returned and requires operator or durable product compensation |
 | Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` | caller must preserve the storage object id and escalate repair; blind upload retry is unsafe because overwrite is disabled |
@@ -152,10 +153,11 @@ failure. Those product workflows must not move their compensation state into
 the storage primitive.
 
 There is no silent best-effort upload or delete path in the high-level storage
-effects. Provider and repository failures remain typed and visible. If a
-product correctness requirement cannot tolerate operator repair, its owning
-package must persist a deterministic compensation record before treating the
-workflow as recoverable. Classification alone is not permission to add a
+effects. The surfaced failure remains typed, but a failed attempt to record an
+upload failure can supersede the original provider error as classified above.
+If a product correctness requirement cannot tolerate operator repair, its
+owning package must persist a deterministic compensation record before treating
+the workflow as recoverable. Classification alone is not permission to add a
 generic storage queue, scheduler, or cleanup table.
 
 ## Blob Writes
