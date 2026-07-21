@@ -123,6 +123,7 @@ run_setup_case() {
   ambient_pnpm_mode="$3"
   nvm_pnpm_mode="$4"
   expected_nvm_source="$5"
+  setup_script="${6:-$repository_root/.codex/setup-worktree.sh}"
   case_worktree="$fixture_dir/worktree-$case_name"
   case_log="$fixture_dir/pnpm-$case_name.log"
   git_log="$fixture_dir/git-$case_name.log"
@@ -144,7 +145,7 @@ run_setup_case() {
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
-      sh "$repository_root/.codex/setup-worktree.sh"
+      sh "$setup_script"
   )
 
   actual_commands="$(cat "$case_log")"
@@ -193,7 +194,7 @@ run_setup_case() {
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
-      sh "$repository_root/.codex/setup-worktree.sh"
+      sh "$setup_script"
   )
 
   if [ "$(wc -l <"$git_log" | tr -d ' ')" != "1" ]; then
@@ -279,6 +280,8 @@ run_setup_case "direct-node24" "24" "working" "broken" ""
 run_setup_case "ambient-pnpm" "26" "working" "broken" "sourced"
 run_setup_case "nvm-pnpm" "26" "broken" "working" "sourced"
 run_setup_case "wrong-version-pnpm" "26" "wrong-version" "working" "sourced"
+run_setup_case "legacy-entrypoint" "24" "working" "broken" "" \
+  "$repository_root/scripts/codex/setup-worktree.sh"
 run_partial_effect_checkout_case
 run_node_unavailable_case
 
