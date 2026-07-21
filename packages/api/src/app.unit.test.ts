@@ -257,6 +257,24 @@ describe("api app", () => {
     expect(response.status).toBe(200)
   })
 
+  it.each(["create", "delete", "update"])(
+    "blocks the unaudited Better Auth API key %s endpoint",
+    async (operation) => {
+      const authRequestHandler = vi.fn(() => Response.json({ forwarded: true }))
+      const app = createApiTestApp({ authRequestHandler })
+      const response = await app.request(`/api/auth/api-key/${operation}`, {
+        method: "POST",
+      })
+
+      await expect(response.json()).resolves.toEqual({
+        code: "NOT_FOUND",
+        error: "Not found",
+      })
+      expect(response.status).toBe(404)
+      expect(authRequestHandler).not.toHaveBeenCalled()
+    }
+  )
+
   it("routes workspace requests through API key auth and the injected service", async () => {
     const workspacesService = createWorkspacesServiceStub()
     const app = createApiTestApp({

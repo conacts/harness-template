@@ -27,6 +27,12 @@ create another API key. `packages/auth` owns the Better Auth operation,
 organization scoping, permission checks, validation, and required audit write.
 `packages/api` is only the browser-session and OpenAPI adapter.
 
+The API boundary does not expose Better Auth's direct `/api/auth/api-key/create`,
+`/api/auth/api-key/update`, or `/api/auth/api-key/delete` endpoints. Browser
+mutations must use the product routes above so creation and revocation cannot
+bypass the required audit lifecycle. Other Better Auth routes continue through
+the shared auth handler.
+
 The settings UI supports only `org_live` and `org_test`. It requires an explicit
 name, expiry of 1 through 365 days, and a non-empty permission grant. Permission
 resources and actions are trimmed, deduplicated, and sorted before persistence.

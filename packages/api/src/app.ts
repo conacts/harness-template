@@ -82,6 +82,12 @@ export type CreateApiAppOptions = {
   verifyApiKey?: ApiKeyVerifier
 }
 
+const unauditedBetterAuthApiKeyMutationPaths = [
+  "/api/auth/api-key/create",
+  "/api/auth/api-key/delete",
+  "/api/auth/api-key/update",
+]
+
 async function defaultAuthRequestHandler(request: Request): Promise<Response> {
   const { auth } = await import("@repo/auth/server")
 
@@ -249,6 +255,9 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   // Generator insertion point: API module routes.
+  for (const path of unauditedBetterAuthApiKeyMutationPaths) {
+    app.post(path, notFoundHandler)
+  }
   app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",
