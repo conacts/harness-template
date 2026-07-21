@@ -225,7 +225,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       }
     )
 
-    if (pendingCheckoutSession) {
+    if (
+      pendingCheckoutSession?.providerCheckoutSessionId ||
+      (pendingCheckoutSession &&
+        (pendingCheckoutSession.mode !== "subscription" ||
+          pendingCheckoutSession.cancelUrl !== cancelUrl ||
+          pendingCheckoutSession.successUrl !== successUrl ||
+          !pendingCheckoutSession.idempotencyKey))
+    ) {
       return yield* Effect.fail(
         new PaymentsStateError({
           action: "create hosted checkout session",
@@ -236,47 +243,67 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       )
     }
 
-    const customer = yield* findOrCreateStripeBillingCustomerEffect({
-      actor: input.actor,
-      context: input.context,
-      customerEmail: input.customerEmail,
-      customerName: input.customerName,
-      organizationId,
-    })
-    const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
-      "billingCheckoutSessionId",
-      createCheckoutSessionId()
-    )
-    const idempotencyKey = createStripeCheckoutSessionIdempotencyKey({
-      billingCheckoutSessionId,
-      organizationId,
-    })
+    const customer = pendingCheckoutSession
+      ? yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
+          billingCustomerId: pendingCheckoutSession.billingCustomerId,
+          expectedOrganizationId: organizationId,
+          expectedProvider: "stripe",
+        })
+      : yield* findOrCreateStripeBillingCustomerEffect({
+          actor: input.actor,
+          context: input.context,
+          customerEmail: input.customerEmail,
+          customerName: input.customerName,
+          organizationId,
+        })
+    const billingCheckoutSessionId = pendingCheckoutSession
+      ? pendingCheckoutSession.id
+      : yield* normalizeRequiredTextEffect("billingCheckoutSessionId", createCheckoutSessionId())
+    const idempotencyKey =
+      pendingCheckoutSession?.idempotencyKey ??
+      createStripeCheckoutSessionIdempotencyKey({
+        billingCheckoutSessionId,
+        organizationId,
+      })
+    const checkoutIntent =
+      pendingCheckoutSession ??
+      (yield* createCheckoutSessionRecordEffect({
+        actor: input.actor,
+        authorization: input.authorization,
+        billingCustomerId: customer.id,
+        cancelUrl,
+        context: input.context,
+        id: billingCheckoutSessionId,
+        idempotencyKey,
+        metadataJson: {
+          checkoutUrlRequested: true,
+        },
+        mode: "subscription",
+        organizationId,
+        successUrl,
+      }))
     const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
       billingCheckoutSessionId,
       billingCustomerId: customer.id,
-      cancelUrl,
+      cancelUrl: checkoutIntent.cancelUrl,
       idempotencyKey,
       organizationId,
       providerCustomerId: customer.providerCustomerId,
-      successUrl,
+      successUrl: checkoutIntent.successUrl,
     })
-    const checkoutSession = yield* createCheckoutSessionRecordEffect({
-      actor: input.actor,
-      authorization: input.authorization,
-      billingCustomerId: customer.id,
-      cancelUrl,
-      context: input.context,
+    const attachedCheckoutSession = yield* repository.attachCheckoutSessionProviderEffect({
+      checkoutSessionId: checkoutIntent.id,
       expiresAt: providerCheckoutSession.expiresAt,
-      id: billingCheckoutSessionId,
-      idempotencyKey,
-      metadataJson: {
-        checkoutUrlRequested: true,
-      },
-      mode: "subscription",
       organizationId,
       providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
-      successUrl,
     })
+    const checkoutSession =
+      attachedCheckoutSession ??
+      (yield* resolveAttachedCheckoutSessionEffect({
+        checkoutSessionId: checkoutIntent.id,
+        organizationId,
+        providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
+      }))
 
     return {
       checkoutSession,
@@ -626,6 +653,33 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       }
 
       return activeProviderCustomer
+    })
+  }
+
+  function resolveAttachedCheckoutSessionEffect(input: {
+    readonly checkoutSessionId: string
+    readonly organizationId: string
+    readonly providerCheckoutSessionId: string
+  }) {
+    return Effect.gen(function* () {
+      const repository = yield* resolveRepositoryEffect()
+      const current = yield* repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: input.checkoutSessionId,
+        organizationId: input.organizationId,
+      })
+
+      if (current?.providerCheckoutSessionId === input.providerCheckoutSessionId) {
+        return current
+      }
+
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "attach provider checkout session",
+          resourceId: input.checkoutSessionId,
+          resourceType: "checkout_session",
+          status: current?.status ?? "missing",
+        })
+      )
     })
   }
 

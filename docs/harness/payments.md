@@ -168,8 +168,19 @@ keeps the fixed monthly template flow from creating duplicate provider
 subscriptions for one organization.
 
 Hosted checkout creation also rejects a new Checkout Session while the
-organization already has a pending Stripe checkout. Clients may retry after
-that checkout reaches a terminal state.
+organization already has a provider-attached pending Stripe checkout or a
+providerless intent for a different hosted request. Clients may retry new work
+after that checkout reaches a terminal state.
+
+The hosted flow records a providerless pending checkout intent and required
+`billing.checkout.started` audit event before calling Stripe. The intent owns
+the stable checkout id, customer link, hosted URLs, and Stripe idempotency key.
+If Stripe succeeds but attaching its safe session id fails, a retry of the same
+hosted request resumes that providerless intent and reuses the key, so Stripe
+returns the original Checkout Session instead of creating another one. A
+provider-attached pending checkout remains a conflict. Stripe calls stay outside
+the intent transaction, and webhook metadata carries the durable checkout id so
+completion can reconcile the intent during the attachment failure window.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
