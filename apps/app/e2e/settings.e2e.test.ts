@@ -194,6 +194,17 @@ describe("application settings", () => {
       )
       expect(deniedInvitation.status).toBe(403)
 
+      const deniedOrganizationUpdate = await postAppAuthMutation(
+        env,
+        "/api/auth/organization/update",
+        memberCookie,
+        {
+          data: { name: "Denied Settings Organization" },
+          organizationId: organization.id,
+        }
+      )
+      expect(deniedOrganizationUpdate.status).toBe(403)
+
       await adminBrowser.clickButton(`Cancel invitation for invitee-${suffix}@example.test`)
       await adminBrowser.waitForText("Invitation canceled.")
       await adminBrowser.reload()
@@ -222,18 +233,6 @@ describe("application settings", () => {
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
     }
-
-    const deniedResponse = await postAppAuthMutation(
-      env,
-      "/api/auth/organization/update",
-      memberCookie,
-      {
-        data: { name: "Denied Settings Organization" },
-        organizationId: organization.id,
-      }
-    )
-
-    expect([403, 404]).toContain(deniedResponse.status)
     await expect(
       dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
         organization.id,
