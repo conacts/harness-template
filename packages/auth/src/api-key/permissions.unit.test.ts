@@ -38,13 +38,12 @@ describe("api permission sets", () => {
     ).toBeNull()
   })
 
-  it("normalizes supported organization grants and adds workspace tenant gates", () => {
+  it("normalizes supported organization grants without widening workspace access", () => {
     expect(
       normalizeOrganizationApiKeyGrant({
         workspace: [" read ", "create", "read"],
       })
     ).toEqual({
-      organization: ["read", "write"],
       workspace: ["create", "read"],
     })
     expect(

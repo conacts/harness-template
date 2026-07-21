@@ -68,12 +68,14 @@ installed Better Auth API Key runtime applies `defaultExpiresIn` with its
 seconds-based date helper; DB-backed integration proof locks the resulting
 calendar duration to prevent a declaration/runtime unit mismatch from silently
 shortening or lengthening keys.
-Selecting workspace read access also grants the adapter's required
-`organization:read` tenant gate. Selecting workspace create, update, or delete
-access also grants `organization:write`. These prerequisites are composed by
-the auth-owned policy even when a caller bypasses the settings UI. The same
-normalization applies when updating permissions. Unselected workspace actions
-remain absent and are denied by the workspace service. Members may list
+Workspace routes preflight the exact `workspace:read`, `workspace:create`,
+`workspace:update`, or `workspace:delete` action, and the workspace service
+rechecks that same domain permission. Selecting a workspace action does not
+implicitly grant `organization:read` or `organization:write`; those grants stay
+separate so a workspace-only key cannot cross into unrelated domains guarded by
+organization-wide permissions. The same normalization applies when updating
+permissions. Unselected workspace actions remain absent and are denied before
+the workspace service runs. Members may list
 sanitized metadata, while the `apiKey:create`, `apiKey:update`, and
 `apiKey:delete` permissions restrict creation, update, and revocation to
 administrators and owners.

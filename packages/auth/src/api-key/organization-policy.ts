@@ -87,20 +87,6 @@ export function normalizeOrganizationApiKeyGrant(input: unknown): ApiPermissionS
     return null
   }
 
-  const workspaceActions = permissions.get("workspace")
-
-  if (workspaceActions?.has("read")) {
-    addPermission(permissions, "organization", "read")
-  }
-
-  if (
-    workspaceActions?.has("create") ||
-    workspaceActions?.has("delete") ||
-    workspaceActions?.has("update")
-  ) {
-    addPermission(permissions, "organization", "write")
-  }
-
   return Object.fromEntries(
     [...permissions.entries()]
       .sort(([left], [right]) => left.localeCompare(right))

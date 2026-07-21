@@ -165,7 +165,7 @@ describe("Better Auth API keys", () => {
     expect(updated).toMatchObject({
       id: created.id,
       name: "Renamed product integration key",
-      permissions: { organization: ["read"], workspace: ["read"] },
+      permissions: { workspace: ["read"] },
     })
 
     const expiring = await authServer.createManagedApiKey({

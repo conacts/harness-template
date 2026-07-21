@@ -39,7 +39,7 @@ const browserRequestContext = {
 }
 
 describe("organization API key service", () => {
-  it.effect("normalizes grants, adds tenant gates, and records redacted creation audit", () =>
+  it.effect("normalizes narrow grants and records redacted creation audit", () =>
     Effect.gen(function* () {
       const auditRepository = createMemoryAuditEventRepository()
       const calls: CreateManagedApiKeyInput[] = []
@@ -81,7 +81,7 @@ describe("organization API key service", () => {
         name: "CI key",
         organizationId: "org_test",
         permissions: {
-          organization: ["read", "write"],
+          organization: ["read"],
           workspace: ["create", "read"],
         },
         userId: "user_admin",
@@ -94,7 +94,7 @@ describe("organization API key service", () => {
       assert.deepStrictEqual(createdEvent.metadataJson, {
         configId: "org_test",
         expiresAt: "2026-08-20T00:00:00.000Z",
-        permissionCount: 4,
+        permissionCount: 3,
         prefix: "org_test",
       })
       assert.isFalse(JSON.stringify(createdEvent.metadataJson).includes("secret"))
@@ -368,7 +368,7 @@ describe("organization API key service", () => {
           expiresIn: 172_800,
           keyId: "key_test",
           name: "Renamed key",
-          permissions: { organization: ["read"], workspace: ["read"] },
+          permissions: { workspace: ["read"] },
           userId: "user_admin",
         },
       ])
@@ -377,7 +377,7 @@ describe("organization API key service", () => {
         changedFields: ["name", "expiresIn", "permissions"],
         configId: "org_test",
         expiresAt: "2026-07-23T00:00:00.000Z",
-        permissionCount: 2,
+        permissionCount: 1,
         prefix: "org_test",
       })
       assert.isFalse(JSON.stringify(events[0]?.metadataJson).includes("Renamed key"))

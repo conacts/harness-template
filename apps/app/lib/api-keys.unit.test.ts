@@ -22,21 +22,18 @@ const metadata = {
 }
 
 describe("API key settings data", () => {
-  it.each([
-    ["read", "read"],
-    ["create", "write"],
-    ["update", "write"],
-    ["delete", "write"],
-  ])("adds the route prerequisite for workspace:%s", (workspaceAction, organizationAction) => {
-    expect(composeApiKeyPermissionSet(new Set([`workspace:${workspaceAction}`]))).toEqual({
-      organization: [organizationAction],
-      workspace: [workspaceAction],
-    })
-  })
+  it.each(["read", "create", "update", "delete"])(
+    "keeps workspace:%s scoped to the workspace resource",
+    (workspaceAction) => {
+      expect(composeApiKeyPermissionSet(new Set([`workspace:${workspaceAction}`]))).toEqual({
+        workspace: [workspaceAction],
+      })
+    }
+  )
 
   it("keeps unselected workspace capabilities out of the grant", () => {
     expect(composeApiKeyPermissionSet(new Set(["organization:read", "workspace:create"]))).toEqual({
-      organization: ["read", "write"],
+      organization: ["read"],
       workspace: ["create"],
     })
   })
