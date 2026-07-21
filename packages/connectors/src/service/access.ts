@@ -12,7 +12,7 @@ import { Effect } from "effect"
 import { connectorActionManifest } from "../actions.js"
 import type { ConnectorAccessAuthorizationInput } from "./types.js"
 
-type ConnectorActionId =
+export type ConnectorActionId =
   | "connectors.artifact.fetch"
   | "connectors.artifact.materialize"
   | "connectors.connection.create"

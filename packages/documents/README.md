@@ -44,6 +44,13 @@ Use `createDocumentsService` for lifecycle behavior:
 Repository calls are package-local implementation details. Consumers should use
 the service unless they are testing repository behavior directly.
 
+`documentServiceAccessClassifications` exhaustively classifies that exported
+service surface. Product lifecycle methods map to their document action ids and
+require authorization in the service. Raw document/version/chunk/source-span
+reads and citation validation are resource-reader ports: their API, Chat,
+workflow, or example caller must authorize the enclosing product action and
+preserve organization ownership before exposing results.
+
 The public `src/service.ts` file is a compatibility re-export. Service
 implementation lives under `src/service/`: factory/dependency wiring, lifecycle
 operation groups, record lookups, parse-run state checks, and normalization.

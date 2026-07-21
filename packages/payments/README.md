@@ -33,3 +33,12 @@ invoice history, customer-portal behavior, or subscription mutation APIs.
 Stripe SDK calls, webhook verification, and provider retries must stay outside
 `src/service/transactions/`. The transaction runner persists safe local billing
 state and required audit events only.
+
+## Service Access Classification
+
+`paymentsServiceAccessClassifications` exhaustively separates public payment
+actions from payment-owned ports. Hosted checkout and billing status require
+service authorization. Stripe webhook sync is a public system action enforced
+by provider signature verification. Customer creation/lookup, checkout
+completion, and subscription snapshot writes are internal provider, callback,
+or resource-reader ports callable only from those authorized payment workflows.

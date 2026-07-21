@@ -108,6 +108,21 @@ readers should plug into the same `AccessReaders` ports through injected
 repository/read ports instead of importing product repositories into
 `@repo/access`.
 
+This package also owns the source-readable service-method classification
+vocabulary. Product packages use `ServiceMethodAccessClassifications` to map
+every exported service method to one of four explicit boundaries:
+
+- `public-action`, with the action ids and enforcement mechanism;
+- `internal-port`, with a workflow/provider/callback/diagnostic boundary and
+  named allowed callers;
+- `resource-reader`, with the enclosing authorization and ownership constraint;
+- `test-only`, with the test surface that may call it.
+
+The classification is exhaustive metadata, not an authorization decision. A
+`public-action` service still calls `@repo/access` or performs the declared
+provider verification, while an internal or resource-reader caller remains
+responsible for the recorded constraint.
+
 ## Vocabulary Rules
 
 Keep the vocabulary small and explicit. Do not introduce a broad policy DSL

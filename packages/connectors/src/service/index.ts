@@ -1,4 +1,5 @@
 export { createConnectorsService } from "./factory.js"
+export { connectorServiceAccessClassifications } from "./access-classification.js"
 export {
   createConnectorConnectionId,
   createConnectorExternalArtifactId,

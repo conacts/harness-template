@@ -1,4 +1,5 @@
 export { createDocumentsService } from "./factory.js"
+export { documentServiceAccessClassifications } from "./access-classification.js"
 export {
   requireDocumentAccessEffect,
   type DocumentActionId,

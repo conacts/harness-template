@@ -174,6 +174,13 @@ materialization require an `authorization` input carrying the caller's real
 API-key transport gate; the package service is the durable authorization
 boundary for connector actions.
 
+`connectorServiceAccessClassifications` exhaustively records the distinction.
+Action entrypoints name the connector action they enforce. Sync completion and
+failure are internal workflow ports callable only by the provider workflow that
+authorized and started the sync. Raw sync-job, resource, artifact, and artifact
+list reads are resource-reader ports for connector-owned orchestration and
+tests; they are not standalone transport actions.
+
 Implemented transport surfaces:
 
 - API routes under `/connectors` for connection, health, sync, resource, and
