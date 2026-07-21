@@ -16,6 +16,8 @@ export {
   connectorConnectionResponseSchema,
   connectorCredentialRefSchema,
   connectorExternalArtifactResponseSchema,
+  connectorMaterializationErrorDetailsSchema,
+  connectorMaterializationErrorResponseSchema,
   connectorExternalResourceListQuerySchema,
   connectorExternalResourceListResponseSchema,
   connectorExternalResourceParamsSchema,

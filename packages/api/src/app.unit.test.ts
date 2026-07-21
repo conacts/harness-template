@@ -747,6 +747,24 @@ describe("api app", () => {
     })
     expect(document.components.schemas.ApiErrorCode.enum).toContain("API_KEY_INVALID")
     expect(document.components.schemas.ErrorResponse.required).toEqual(["code", "error"])
+    expect(document.components.schemas.ConnectorMaterializationErrorDetails).toEqual({
+      properties: {
+        storageObjectId: {
+          description:
+            "The reserved storage object that must be reconciled before retrying the materialization.",
+          example: "obj_123",
+          type: "string",
+        },
+      },
+      required: ["storageObjectId"],
+      type: "object",
+    })
+    expect(
+      document.paths["/connectors/resources/{externalResourceId}/materialize"].post.responses[500]
+        .content["application/json"].schema
+    ).toEqual({
+      $ref: "#/components/schemas/ConnectorMaterializationErrorResponse",
+    })
     expect(document.paths["/identity/api-key/context"].get.security).toEqual([
       {
         ApiKeyAuth: [],

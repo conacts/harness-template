@@ -4,6 +4,7 @@ import type { ApiAuthVariables, ApiKeyVerifier } from "../../../middleware/api-k
 import { jsonResponse } from "../../../openapi.js"
 import { errorResponseSchema } from "../../../schemas.js"
 
+import { connectorMaterializationErrorResponseSchema } from "../schemas.js"
 import type { ConnectorsApiService } from "../service.js"
 
 export type CreateConnectorsRoutesOptions = {
@@ -75,4 +76,8 @@ export const connectorProviderFailureResponse = jsonResponse(
 export const connectorUnexpectedFailureResponse = jsonResponse(
   "The connector operation failed unexpectedly.",
   errorResponseSchema
+)
+export const connectorMaterializationFailureResponse = jsonResponse(
+  "The connector materialization failed. A recovery object id is returned when reconciliation is required.",
+  connectorMaterializationErrorResponseSchema
 )
