@@ -7,7 +7,7 @@ export const authActionManifest = [
     id: "api_keys.list",
     kind: "query",
     owner: "@repo/auth",
-    requiredPermissions: [{ permissions: ["read"], resource: "api_key" }],
+    requiredPermissions: [{ permissions: ["read"], resource: "apiKey" }],
     surfaces: [{ operationId: "listOrganizationApiKeys", type: "api" }],
   }),
   defineAction({
@@ -15,7 +15,7 @@ export const authActionManifest = [
     id: "api_keys.create",
     kind: "mutation",
     owner: "@repo/auth",
-    requiredPermissions: [{ permissions: ["create"], resource: "api_key" }],
+    requiredPermissions: [{ permissions: ["create"], resource: "apiKey" }],
     surfaces: [{ operationId: "createOrganizationApiKey", type: "api" }],
   }),
   defineAction({
@@ -23,7 +23,7 @@ export const authActionManifest = [
     id: "api_keys.revoke",
     kind: "mutation",
     owner: "@repo/auth",
-    requiredPermissions: [{ permissions: ["delete"], resource: "api_key" }],
+    requiredPermissions: [{ permissions: ["delete"], resource: "apiKey" }],
     surfaces: [{ operationId: "revokeOrganizationApiKey", type: "api" }],
   }),
 ] satisfies readonly ActionDefinition[]
