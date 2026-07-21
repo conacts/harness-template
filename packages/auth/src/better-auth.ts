@@ -15,7 +15,7 @@ import {
   organizationAccessControl,
   organizationRoles,
 } from "./organization/index.js"
-import { betterAuthRateLimitOptions } from "./rate-limit.js"
+import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
 const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
   appUrl: env.NEXT_PUBLIC_APP_URL,
@@ -25,6 +25,7 @@ const betterAuthOptions = {
   advanced: {
     disableCSRFCheck: false,
     disableOriginCheck: false,
+    ipAddress: betterAuthIpAddressOptions,
   },
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,

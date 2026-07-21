@@ -48,7 +48,6 @@ async function run(selectedMode) {
   let peakRssMb = 0
   let peakPostcssWorkers = 0
   let finalizing = false
-  let monitorTimer
   const signalHandlers = new Map(
     supportedSignals.map((signal) => [signal, () => forwardSignal(signal)])
   )
@@ -65,11 +64,11 @@ async function run(selectedMode) {
     forceKillTimer = setTimeout(() => terminateChild(child, "SIGKILL"), 12_000)
   }
 
+  const monitorTimer = setInterval(() => void monitorProcessTree(), monitorIntervalMs)
+
   for (const [signal, handler] of signalHandlers) {
     process.on(signal, handler)
   }
-
-  monitorTimer = setInterval(() => void monitorProcessTree(), monitorIntervalMs)
 
   child.on("error", (error) => {
     process.stderr.write(`Unable to start dev services: ${error.message}\n`)

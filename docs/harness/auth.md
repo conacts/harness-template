@@ -120,6 +120,12 @@ still take precedence over the 100-request, 60-second baseline. HTTP requests
 are rate limited; trusted server-side `auth.api` calls remain outside that
 boundary as defined by Better Auth.
 
+Client-IP resolution is pinned to Vercel's `x-vercel-forwarded-for` header.
+Vercel overwrites that header at ingress, so public clients cannot select their
+own rate-limit bucket. Non-Vercel deployments must provide an equivalently
+trusted, proxy-overwritten header and update the auth configuration rather than
+accepting arbitrary forwarded chains.
+
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
 browser `Origin` to match the actual request-target origin. The route therefore
@@ -129,7 +135,7 @@ origin and the credential body once to the canonical Better Auth API, copies
 only Better Auth's session cookie, and redirects on the same validated origin
 to the server-rendered application context. That adapter
 forwards the browser user agent and maps Vercel's platform-owned
-`x-vercel-forwarded-for` value to Better Auth's `x-forwarded-for` client-IP
+`x-vercel-forwarded-for` value to Better Auth's identically named client-IP
 input only when the value is one valid IP. It never trusts an incoming
 `x-forwarded-for` chain or forwards browser cookies, authorization or API-key
 headers, or unrelated request metadata. Non-Vercel deployments must define an
