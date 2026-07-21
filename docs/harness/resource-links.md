@@ -10,6 +10,11 @@ referenced record belongs to the same organization or workspace. A service that
 will expose, navigate to, mutate, or otherwise rely on linked tenant data must
 verify the target through its owning package before persisting the link.
 
+A narrower scope-constrained reference check may validate stable identity and
+parentage without calling the target owner. It is safe only under the strict
+limits below; it does not count as owner verification and must not interpret
+the target package's lifecycle state.
+
 ## Classifications
 
 Use exactly one of these classifications for each durable link surface:
@@ -23,6 +28,13 @@ Use exactly one of these classifications for each durable link surface:
 - **Same-owner**: the target is owned by the same package and its repository
   lookup proves the enclosing organization/workspace relationship before the
   link is stored.
+- **Scope-constrained reference**: a caller can supply the identifier, and the
+  consumer performs a read-only query against stable target identity, tenant,
+  workspace, and parent keys before writing the link. This is allowed only when
+  the query returns no target content, grants no target capability, and does
+  not interpret target lifecycle state. Lifecycle eligibility belongs in an
+  owner-published reader or an explicitly shared reader that the target owner
+  defines.
 - **Descriptive**: the value records opaque lineage only. No service may
   dereference it, expose target data from it, use it for authorization, or turn
   it into navigation. If a descriptive type later gains a resolver, it must
@@ -41,15 +53,15 @@ owner verification.
 | Surface | Durable fields | Input origin | Classification | Owner and validation path | Required proof or disposition |
 | --- | --- | --- | --- | --- | --- |
 | Chat attachment and citation links | `resourceType`, `resourceId`, optional document/chunk/span and storage IDs | Public chat actions | Owner-verified for supported Documents, Evidence, and Storage types; unknown types remain descriptive | `packages/chat/src/service/resource-validation.ts` composes the Documents, Evidence, and Storage services before the chat write | HAR-38 is the completed comparison slice. Keep its focused missing/foreign-resource tests; a new journey is unnecessary unless a new transport path can bypass the same validator. |
-| Agent run chat relationships | `chatId`, `triggerMessageId`, `chatStreamId`, artifact `chatMessageId` | Public agent actions | Same-owner | `packages/agents/src/service/links.ts` resolves the mirrored chat records and checks organization/workspace and parent-chat consistency before lifecycle writes | Package service tests are sufficient because the relationship is resolved inside the same repository boundary before persistence. |
+| Agent run chat relationships | `chatId`, `triggerMessageId`, `chatStreamId`, artifact `chatMessageId` | Public agent actions | Scope-constrained reference | `packages/agents/src/repository/drizzle.ts` queries Chat-owned `chat`, `chatMessage`, and `chatStream` identity/scope columns; `packages/agents/src/service/links.ts` then checks organization, workspace, and parent-chat consistency before lifecycle writes | This narrow consumer query is allowed because it reads stable identity and relationship keys only. Existing package service and repository tests are sufficient; it must move to a Chat-owned reader if it begins interpreting Chat lifecycle state or exposing Chat content. |
 | Agent artifact primary link | `resourceType`, `resourceId` | Public `recordAgentArtifact` input, including values copied from tool output | Unverified typed link when the type resolves to tenant data; otherwise descriptive | `packages/agents` must own an injected artifact-link validator that dispatches supported types to their owner readers without making Agents a repository owner for those records | Add allow, missing, other-organization, and other-workspace service proof. The agent-export journey must include a substituted foreign ID denial because the transport action can otherwise pass. |
 | Agent artifact document and storage links | optional `documentId`, `storageObjectId` | Public `recordAgentArtifact` input | Unverified typed links | Documents and Storage owner readers, invoked through the Agents artifact-link validator before the artifact/audit transaction | Cover each optional field independently and together; reject before the artifact row and audit event are written. Include the load-bearing cross-package denial in the agent-export journey. |
 | Connector artifact relationships | `externalResourceId`, optional `syncJobId`, derived `connectionId` | Connector provider workflow or authorized artifact action | Same-owner | `packages/connectors/src/service/artifacts.ts` reloads the external resource in the organization and validates any sync-job relationship before creating the artifact | Existing focused connector service tests are sufficient; these IDs never leave the connector ownership boundary for validation. |
 | Connector materialization inputs and outputs | input `externalResourceId`, input `documentId`, returned storage object and document-version IDs | Authorized materialization action plus owner service results | Owner-verified for the input document; same-owner for the external resource; owner-produced for storage/document outputs | `packages/connectors/src/service/materialization.ts` reads the connector resource, creates Storage bytes through `StorageService`, and creates the version through `DocumentsService` with organization scope | Connector materialization unit tests plus `packages/journeys/src/journeys/connectors.e2e.test.ts` prove the composed owner path. No additional generic link validator is needed. |
 | Export source pointer | `sourceResourceType`, `sourceResourceId` | Public export create/render input | Unverified typed link when the type resolves to tenant data; otherwise descriptive | `packages/exports` must own an injected source-resource validator. Application composition dispatches supported source types to owner readers so Exports and Agents do not form a package dependency cycle | Add focused missing/foreign source denial before the export/audit transaction. Exports and agent-export journeys must prove a foreign source cannot be persisted through the public route. |
-| Export storage result | completed `storageObjectId` | Public completion rail or owner-produced render/store orchestration | Owner-verified on the public rail; owner-produced in render/store | `packages/exports/src/service/factory.ts` reads Storage and requires the export organization, export purpose, available status, byte size, and checksum before completion | Existing Export unit/integration tests cover foreign and invalid storage objects; current export journeys prove the owner-produced render/store path. |
+| Export storage result | completed `storageObjectId` | Public completion rail or owner-produced render/store orchestration | Owner-validation gap on the public rail; owner-produced in render/store | `packages/exports/src/repository/drizzle.ts` currently embeds a scoped `storageObject` subquery in the guarded Export update. It correctly requires organization, `available` status, `export` purpose, byte size, and checksum, but those are Storage lifecycle semantics rather than stable reference keys. | Existing Export integration tests prove the current query rejects foreign and ineligible objects, so this is not a demonstrated tenant side door. [HAR-93](https://linear.app/coldets/issue/HAR-93/exports-move-storage-completion-validation-behind-a-storage-owned) moves the predicates behind a Storage-owned, transaction-capable reader without weakening the atomic completion guard. Current journeys remain sufficient for the owner-produced render/store path. |
 | Evidence claim source pointer | optional `sourceResourceType`, `sourceResourceId` | Public evidence claim input | Descriptive | `packages/evidence` stores lineage and filters claims by the opaque pair, but does not dereference it or expose target data | Keep it descriptive. A future resolver, target navigation, or target-derived read must add an owner validator and deny proof before changing this contract. |
-| Evidence citation source | document, version, chunk, and source-span IDs | Public citation input | Owner-verified | `packages/evidence/src/service/citations.ts` resolves one matching citation source under the claim organization before persistence | Existing focused Evidence citation tests are sufficient because the public action and source check meet in the service boundary. |
+| Evidence citation source | document, version, chunk, and source-span IDs | Public citation input | Scope-constrained reference | `packages/evidence/src/repository/drizzle.ts` queries Documents-owned chunk and source-span identity, organization, and complete parent-chain keys; `packages/evidence/src/service/citations.ts` requires that exact scoped match before persistence | This narrow consumer query is allowed because chunks and spans are append-oriented references and Evidence does not interpret document lifecycle state or expose source content through the check. Existing focused Evidence citation tests are sufficient; lifecycle-sensitive validation must move to a Documents-owned reader. |
 | Document version storage link | `storageObjectId` | Public document-version actions or connector composition | Owner-verified | `packages/documents/src/service/storage.ts` loads Storage with the document organization and requires an eligible object before the version write | Existing Documents focused tests and connector/document journeys cover the direct and composed paths. |
 | Journey step/result IDs | in-memory IDs under `packages/journeys/src/steps` and `flows` | Test orchestration | Not durable links | Journeys pass owner-created IDs between public actions and inspect returned durable rows | Equality assertions prove successful composition. They do not replace an owner-mismatch denial when a public payload can substitute the ID. |
 
@@ -73,6 +85,15 @@ and the application composition layer wires owner services into it. The port
 must fail closed for every type declared resolvable; unknown types remain
 explicitly descriptive and must never be dereferenced accidentally.
 
+A scope-constrained reference query is not a shortcut around this rule. It is
+limited to stable identity, organization/workspace scope, and complete parent
+relationships. The moment a consumer needs status, purpose, visibility,
+eligibility, mutable ownership rules, or other target lifecycle semantics, the
+target owner must publish the reader contract. When the validation must share a
+transaction with the consuming write, that owner-published reader may accept a
+structural query executor so the target semantics remain owner-defined without
+opening a check-then-write race.
+
 ## Proof Standard
 
 Every new owner-verified surface needs focused tests for:
@@ -85,8 +106,9 @@ Every new owner-verified surface needs focused tests for:
 
 Add a cross-package API or journey denial when transport authorization can pass
 while a caller substitutes the linked identifier. Service tests are sufficient
-for same-owner repository edges and package-private owner-produced IDs because
-there is no independently caller-controlled seam to exercise.
+for same-owner repository edges, allowed scope-constrained references, and
+package-private owner-produced IDs when there is no independently
+caller-controlled transport seam beyond the tested scope check.
 
 ## Change Checklist
 
