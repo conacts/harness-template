@@ -6,6 +6,52 @@ import { createStripeBillingProvider } from "./billing.js"
 import { createStripeClient } from "./client.js"
 
 describe("createStripeBillingProvider", () => {
+  it("pins the provider Checkout expiration to the durable retry cutoff", async () => {
+    const client = createStripeClient("sk_test_checkout_expiration")
+    const createSession = vi.spyOn(client.checkout.sessions, "create").mockResolvedValue({
+      expires_at: 1_779_489_000,
+      id: "cs_test_expiration",
+      subscription: null,
+      url: "https://checkout.stripe.com/cs_test_expiration",
+    } as never)
+    const getFixedMonthlyPriceId = vi.fn(() => "price_test_reconfigured" as const)
+    const provider = createStripeBillingProvider({
+      getClient: () => client,
+      getFixedMonthlyPriceId,
+    })
+    const expiresAt = new Date("2026-05-22T12:30:00.000Z")
+
+    await Effect.runPromise(
+      provider.createCheckoutSessionEffect({
+        billingCheckoutSessionId: "billing_checkout_expiration",
+        billingCustomerId: "billing_customer_expiration",
+        cancelUrl: "https://example.com/cancel",
+        expiresAt,
+        idempotencyKey: "checkout-expiration-key",
+        organizationId: "org_expiration",
+        priceId: "price_test_persisted",
+        providerCustomerId: "cus_test_expiration",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(createSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expires_at: Math.floor(expiresAt.getTime() / 1_000),
+        line_items: [
+          {
+            price: "price_test_persisted",
+            quantity: 1,
+          },
+        ],
+      }),
+      {
+        idempotencyKey: "checkout-expiration-key",
+      }
+    )
+    expect(getFixedMonthlyPriceId).not.toHaveBeenCalled()
+  })
+
   it("verifies webhook payloads through Stripe's async verifier", async () => {
     const client = createStripeClient("sk_test_async_verifier")
     const payload = JSON.stringify({

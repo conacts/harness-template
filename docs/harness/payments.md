@@ -81,8 +81,10 @@ sequence around provider calls and durable record writes:
 1. validate package input;
 2. derive durable record ids;
 3. derive the Stripe idempotency key for any Stripe mutation;
-4. call the Stripe provider helper;
-5. persist the durable billing record or terminal failure state.
+4. persist the audited providerless intent when recovery needs a durable
+   pre-provider anchor;
+5. call the Stripe provider helper outside the transaction; and
+6. attach safe provider identity or persist a terminal local transition.
 
 Do not call the Stripe SDK from API routes, product packages, workflows, or the
 payments repository. Provider code should return safe provider identifiers and
@@ -138,10 +140,20 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 | Transition | Service Method | Mode | Atomic Writes | External Work |
 |---|---|---|---|---|
 | Create billing customer | `createBillingCustomerRecordEffect` | transactional | `billing_customer`, `audit_event` | Stripe customer creation before local record, when used |
-| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Stripe Checkout Session creation before local record, when used |
+| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Hosted Checkout writes the providerless intent before Stripe, then attaches safe provider identity after the call |
 | Mark checkout completed | `markCheckoutSessionCompletedEffect` | transactional | `billing_checkout_session`, `audit_event` | webhook verification before local commit |
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
+
+For a completed Checkout event that names a subscription, the webhook flow
+retrieves the Stripe subscription outside every database transaction, commits
+the subscription snapshot plus required `billing.subscription.updated` audit,
+and only then commits the Checkout completion plus required
+`billing.checkout.completed` audit. Until the subscription transition is
+durable, the Checkout remains `pending` and continues to block another hosted
+Checkout. A retrieval, subscription persistence, or required-audit failure is
+therefore safe to retry: the same webhook can finish reconciliation without a
+duplicate provider Checkout in the failure window.
 
 Checkout completion is idempotent for replayed provider notifications: if the
 session is already `completed`, the service returns the existing row and does
@@ -168,8 +180,34 @@ keeps the fixed monthly template flow from creating duplicate provider
 subscriptions for one organization.
 
 Hosted checkout creation also rejects a new Checkout Session while the
-organization already has a pending Stripe checkout. Clients may retry after
-that checkout reaches a terminal state.
+organization already has a provider-attached pending Stripe checkout or a
+providerless intent for a different hosted request. Clients may retry new work
+after that checkout reaches a terminal state.
+
+The hosted flow records a providerless pending checkout intent and required
+`billing.checkout.started` audit event before calling Stripe. The intent owns
+the stable checkout id, customer link, hosted URLs, selected fixed Stripe Price
+id, Stripe idempotency key, and an explicit Checkout expiration 23 hours after
+the request. The service sends that same Price and expiration to Stripe. This
+keeps the complete retry window inside
+Stripe's documented minimum 24-hour idempotency retention while making the
+provider Session's terminal boundary durable locally.
+
+If Stripe succeeds but its response or the safe session-id attachment is lost,
+a matching retry resumes the providerless intent with the exact same Price,
+parameters, and key only while its persisted expiration remains more than
+Stripe's 30-minute minimum Checkout creation horizon away. Different URLs
+remain blocked during that reusable interval. Once the remaining expiration
+reaches 30 minutes, the service never sends the old cutoff or key to a new
+Stripe create call and returns the typed pending-state failure instead. The
+ambiguous intent remains authoritative while its original Session can still be
+paid and stays available for late webhook reconciliation. Local Session expiry
+alone does not prove an ambiguous provider side effect is terminal: a
+completion webhook can arrive after the customer finishes Checkout. At and
+after the persisted expiry, the providerless intent therefore continues to
+block replacement until a verified webhook reconciles it or another explicit
+provider-backed transition proves it terminal. A provider-attached pending
+checkout remains a conflict. Stripe calls stay outside the intent transaction.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit
@@ -237,10 +275,11 @@ subscription mutation APIs, or manage invoices.
 
 Stripe provider calls must stay outside `service/transactions/`. The
 transaction runner is only for durable billing rows and required audit events.
-If a future API route or workflow calls Stripe before creating a local record,
-the Stripe call happens before the transaction; if a future post-commit action
-must be reliable, write an outbox row inside the billing transaction and
-dispatch it after commit.
+Hosted Checkout persists its audited providerless intent first, calls Stripe
+after commit, and then attaches the safe provider id. Any future sequence must
+document whether its durable anchor precedes or follows the provider call. If a
+future post-commit action must be dispatched reliably, write an outbox row
+inside the billing transaction and dispatch it after commit.
 
 Mutating Stripe calls must define their idempotency key strategy before adding
 retries. Typed payment failures should include operation names and safe provider
