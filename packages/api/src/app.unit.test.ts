@@ -30,6 +30,7 @@ const workspaceActor = {
   permissions: {
     export_artifact: ["create"],
     organization: ["read", "write"],
+    workspace: ["create", "delete", "read", "update"],
   },
 } satisfies ApiActorContext
 const dashboardActor = {
@@ -53,6 +54,7 @@ const workspaceDomainActor = {
     permissionGrants: [
       { permissions: ["create"], resource: "export_artifact" },
       { permissions: ["read", "write"], resource: "organization" },
+      { permissions: ["create", "delete", "read", "update"], resource: "workspace" },
     ],
   },
   configId: workspaceActor.configId,
@@ -469,7 +471,7 @@ describe("api app", () => {
     })
   })
 
-  it("rejects workspace writes without write permissions", async () => {
+  it("rejects workspace creation without workspace:create", async () => {
     const workspacesService = createWorkspacesServiceStub()
     const app = createApiTestApp({
       workspacesService,

@@ -1,19 +1,11 @@
-import type { ApiPermissionSet } from "./policy.js"
+import { isApiPermissionSet, type ApiPermissionSet } from "./organization-policy.js"
+
+export { isApiPermissionSet, normalizeOrganizationApiKeyGrant } from "./organization-policy.js"
 
 export function normalizeApiPermissionSet(value: unknown): ApiPermissionSet | null {
   const normalized = normalizeJson(value)
 
   return isApiPermissionSet(normalized) ? normalized : null
-}
-
-export function isApiPermissionSet(value: unknown): value is ApiPermissionSet {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false
-  }
-
-  return Object.values(value).every(
-    (actions) => Array.isArray(actions) && actions.every((action) => typeof action === "string")
-  )
 }
 
 function normalizeJson(value: unknown): unknown {

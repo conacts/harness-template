@@ -10,6 +10,7 @@ import { testUtils } from "better-auth/plugins"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./api-key/policy.js"
+import { apiKeyConfigDefinitions } from "./api-key/config.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
@@ -63,6 +64,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   emailTesting.clearLocalCapturedEmails()
+  await dbClient.pool.query('delete from "rate_limit"')
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: createdOrganizationIds,
     userIds: createdUserIds,
@@ -73,6 +75,204 @@ afterEach(async () => {
 })
 
 describe("Better Auth API keys", () => {
+  it.each([
+    ["POST", "/api-key/create"],
+    ["POST", "/api-key/delete"],
+    ["GET", "/api-key/get"],
+    ["GET", "/api-key/list"],
+    ["POST", "/api-key/update"],
+    ["POST", "/api-key/verify"],
+  ])("disables the raw %s %s API key endpoint", async (method, path) => {
+    for (const suffix of ["", "/"]) {
+      const response = await authServer.auth.handler(
+        new Request(new URL(`/api/auth${path}${suffix}`, process.env.BETTER_AUTH_URL), { method })
+      )
+
+      expect(response.status).toBe(404)
+    }
+  })
+
+  it("persists, audits, expires, and revokes product-managed organization keys", async () => {
+    const { testOrganization, testUser } = await createAdminOrganizationFixture({
+      emailPrefix: "product-api-key",
+      name: "Product API Key Admin",
+      slugPrefix: "product-api-key",
+    })
+    const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
+    const actor = await authServer.resolveSessionActor({
+      cookie: headers.get("cookie"),
+      organizationId: testOrganization.id,
+      permissions: { apiKey: ["create", "delete", "read", "update"] },
+    })
+    const created = await authServer.createOrganizationApiKey(actor, {
+      configId: apiKeyConfigIds.orgTest,
+      expiresIn: 86_400,
+      name: "Product integration key",
+      permissions: {
+        member: ["read", "read"],
+        organization: ["read"],
+      },
+    })
+
+    expect(created.key).toMatch(/^org_test_/)
+    expect(created.permissions).toEqual({
+      member: ["read"],
+      organization: ["read"],
+    })
+
+    const listed = await authServer.listOrganizationApiKeys(actor, { headers })
+
+    expect(listed.apiKeys).toHaveLength(1)
+    expect(listed.apiKeys[0]).toMatchObject({
+      configId: apiKeyConfigIds.orgTest,
+      enabled: true,
+      id: created.id,
+      referenceId: testOrganization.id,
+    })
+    expect("key" in listed.apiKeys[0]!).toBe(false)
+
+    const auditAfterCreate = await dbClient.pool.query<{
+      action: string
+      metadata: Record<string, unknown>
+    }>(
+      `select "action", "metadata_json" as "metadata" from "audit_event" where "organization_id" = $1 order by "created_at"`,
+      [testOrganization.id]
+    )
+
+    expect(auditAfterCreate.rows).toEqual([
+      {
+        action: "api_key.created",
+        metadata: {
+          configId: apiKeyConfigIds.orgTest,
+          expiresAt: created.expiresAt,
+          permissionCount: 2,
+          prefix: created.prefix,
+        },
+      },
+    ])
+    expect(JSON.stringify(auditAfterCreate.rows)).not.toContain(created.key)
+
+    const updated = await authServer.updateOrganizationApiKey(
+      actor,
+      {
+        expiresIn: 172_800,
+        keyId: created.id,
+        name: "Renamed product integration key",
+        permissions: { workspace: ["read"] },
+      },
+      { headers }
+    )
+
+    expect(updated).toMatchObject({
+      id: created.id,
+      name: "Renamed product integration key",
+      permissions: { workspace: ["read"] },
+    })
+
+    const expiring = await authServer.createManagedApiKey({
+      configId: apiKeyConfigIds.orgTest,
+      expiresIn: 86_400,
+      name: "Expiring integration key",
+      organizationId: testOrganization.id,
+      permissions: { organization: ["read"] },
+      userId: testUser.id,
+    })
+    await dbClient.pool.query(
+      `update "apikey" set "expires_at" = now() - interval '1 minute' where "id" = $1`,
+      [expiring.id]
+    )
+
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+
+    try {
+      await expect(
+        authServer.verifyApiKey({
+          configId: apiKeyConfigIds.orgTest,
+          key: expiring.key,
+          permissions: { organization: ["read"] },
+        })
+      ).resolves.toBeNull()
+    } finally {
+      consoleError.mockRestore()
+    }
+
+    const revoked = await authServer.revokeOrganizationApiKey(
+      actor,
+      { keyId: created.id },
+      { headers }
+    )
+
+    expect(revoked.enabled).toBe(false)
+    await expect(
+      dbClient.pool.query<{ action: string }>(
+        `select "action" from "audit_event" where "organization_id" = $1 order by "created_at"`,
+        [testOrganization.id]
+      )
+    ).resolves.toMatchObject({
+      rows: [
+        { action: "api_key.created" },
+        { action: "api_key.updated" },
+        { action: "api_key.revoked" },
+      ],
+    })
+  })
+
+  it("keeps organization management isolated across real Better Auth sessions", async () => {
+    const owner = await createAdminOrganizationFixture({
+      emailPrefix: "api-key-owner-a",
+      name: "API Key Owner A",
+      slugPrefix: "api-key-owner-a",
+    })
+    const other = await createAdminOrganizationFixture({
+      emailPrefix: "api-key-owner-b",
+      name: "API Key Owner B",
+      slugPrefix: "api-key-owner-b",
+    })
+    const ownerHeaders = await createActiveOrganizationSession(
+      owner.testUser.id,
+      owner.testOrganization.id
+    )
+    const ownerActor = await authServer.resolveSessionActor({
+      cookie: ownerHeaders.get("cookie"),
+      organizationId: owner.testOrganization.id,
+      permissions: { apiKey: ["delete", "read", "update"] },
+    })
+    const otherKey = await authServer.createManagedApiKey({
+      configId: apiKeyConfigIds.orgTest,
+      name: "Other organization key",
+      organizationId: other.testOrganization.id,
+      permissions: { organization: ["read"] },
+      userId: other.testUser.id,
+    })
+
+    await expect(
+      authServer.listOrganizationApiKeys(ownerActor, { headers: ownerHeaders })
+    ).resolves.toMatchObject({ apiKeys: [], total: 0 })
+    await expect(
+      authServer.updateOrganizationApiKey(
+        ownerActor,
+        { keyId: otherKey.id, name: "Cross-organization update" },
+        { headers: ownerHeaders }
+      )
+    ).rejects.toMatchObject({ code: "AUTH_API_KEY_NOT_FOUND" })
+    await expect(
+      authServer.revokeOrganizationApiKey(
+        ownerActor,
+        { keyId: otherKey.id },
+        { headers: ownerHeaders }
+      )
+    ).rejects.toMatchObject({ code: "AUTH_API_KEY_NOT_FOUND" })
+    await expect(
+      authServer.verifyApiKey({
+        key: otherKey.key,
+        permissions: { organization: ["read"] },
+      })
+    ).resolves.toMatchObject({
+      apiKeyId: otherKey.id,
+      organizationId: other.testOrganization.id,
+    })
+  })
+
   it("creates and verifies an organization-owned API key", async () => {
     const { testOrganization, testUser } = await createAdminOrganizationFixture({
       emailPrefix: "api-key",
@@ -94,6 +294,9 @@ describe("Better Auth API keys", () => {
     })
 
     expect(createdKey.key).toMatch(/^org_test_/)
+    expect(
+      new Date(createdKey.expiresAt ?? 0).getTime() - new Date(createdKey.createdAt).getTime()
+    ).toBe(apiKeyConfigDefinitions.orgTest.keyExpirationSeconds * 1_000)
 
     const actor = await authServer.verifyApiKey({
       configId: apiKeyConfigIds.orgTest,
@@ -298,6 +501,12 @@ describe("Better Auth email and password", () => {
     expect(signUpResponse.status).toBe(200)
     const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
     createdUserIds.push(signUpBody.user.id)
+
+    const rateLimitRows = await dbClient.pool.query<{ count: number }>(
+      'select "count" from "rate_limit"'
+    )
+
+    expect(rateLimitRows.rows.some((row) => row.count >= 1)).toBe(true)
 
     const signInResponse = await authServer.auth.handler(
       new Request(new URL("/api/auth/sign-in/email", authBaseUrl), {

@@ -112,6 +112,20 @@ returns to this same selection state with only the current authorized list. Do
 not persist a second active-organization cookie or client-only organization
 list.
 
+Better Auth's global request limiter is explicitly enabled in every environment
+and stores counters in the worktree-local Postgres `rate_limit` table. This
+keeps enforcement consistent across serverless instances and local processes
+instead of relying on per-process memory. Better Auth's endpoint-specific rules
+still take precedence over the 100-request, 60-second baseline. HTTP requests
+are rate limited; trusted server-side `auth.api` calls remain outside that
+boundary as defined by Better Auth.
+
+Client-IP resolution is pinned to Vercel's `x-vercel-forwarded-for` header.
+Vercel overwrites that header at ingress, so public clients cannot select their
+own rate-limit bucket. Non-Vercel deployments must provide an equivalently
+trusted, proxy-overwritten header and update the auth configuration rather than
+accepting arbitrary forwarded chains.
+
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
 browser `Origin` to match either the actual request-target origin or the
@@ -123,7 +137,7 @@ It forwards that validated origin and the credential body once to the canonical 
 only Better Auth's session cookie, and redirects on the same validated origin
 to the server-rendered application context. That adapter
 forwards the browser user agent and maps Vercel's platform-owned
-`x-vercel-forwarded-for` value to Better Auth's `x-forwarded-for` client-IP
+`x-vercel-forwarded-for` value to Better Auth's identically named client-IP
 input only when the value is one valid IP. It never trusts an incoming
 `x-forwarded-for` chain or forwards browser cookies, authorization or API-key
 headers, or unrelated request metadata. Non-Vercel deployments must define an
@@ -183,11 +197,13 @@ same-origin `/api/auth/*` proxy. Better Auth remains the source of truth and
 performs the user update, organization membership check, role permission check,
 and organization update. The UI does not maintain a second profile store.
 
-The current editable fields are the account display name and active
+The profile fields are the account display name and active
 organization name. Email, profile-image, organization-slug, and organization-
 logo values are shown from Better Auth but remain read-only until their
 verification, external-link, or upload lifecycles have an explicit owner.
-Invitation, API-key, and billing management remain separate product surfaces.
+The same settings page composes the separate auth-owned organization API-key
+surface documented in [`api-keys.md`](./api-keys.md); billing management remains
+a separate product surface.
 
 Organization profile changes emit the required
 `organization.profile.updated` audit event from the Better Auth organization

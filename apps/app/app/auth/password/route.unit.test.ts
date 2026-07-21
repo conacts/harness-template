@@ -53,7 +53,7 @@ describe("password authentication browser adapter", () => {
           "content-type": "application/json",
           origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
           "user-agent": "Harness Browser/1.0",
-          "x-forwarded-for": "203.0.113.42",
+          "x-vercel-forwarded-for": "203.0.113.42",
         }),
         method: "POST",
         redirect: "manual",
@@ -84,6 +84,7 @@ describe("password authentication browser adapter", () => {
 
     expect(forwardedHeaders.get("user-agent")).toBe("Harness Browser/1.0")
     expect(forwardedHeaders.has("x-forwarded-for")).toBe(false)
+    expect(forwardedHeaders.has("x-vercel-forwarded-for")).toBe(false)
   })
 
   it("forwards invited account creation and returns to the invitation", async () => {

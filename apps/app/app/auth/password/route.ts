@@ -106,7 +106,7 @@ function createBetterAuthHeaders(request: Request, requestOrigin: string): Heade
   const userAgent = request.headers.get("user-agent")?.trim()
 
   if (clientIp && isIP(clientIp)) {
-    headers.set("x-forwarded-for", clientIp)
+    headers.set("x-vercel-forwarded-for", clientIp)
   }
 
   if (userAgent) {

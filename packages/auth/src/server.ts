@@ -5,10 +5,12 @@ import { auth } from "./better-auth.js"
 import { runPromiseEffectOrThrow } from "./effect.js"
 import {
   type CreateManagedApiKeyInput,
+  type GetManagedApiKeyInput,
   type ListManagedApiKeysInput,
   type ManagedApiKeyAuthApi,
   type ManagedApiKeyEffectOptions,
   type RevokeManagedApiKeyInput,
+  type UpdateManagedApiKeyInput,
 } from "./api-key/managed.js"
 import {
   type VerifyApiKeyAuthApi,
@@ -16,6 +18,14 @@ import {
   type VerifyApiKeyInput,
 } from "./api-key/verify.js"
 import { createAuthServerService, type AuthServerService } from "./api-key/service.js"
+import {
+  createOrganizationApiKeyService,
+  type CreateOrganizationApiKeyInput,
+  type OrganizationApiKeyRequestContext,
+  type RevokeOrganizationApiKeyInput,
+  type UpdateOrganizationApiKeyInput,
+} from "./api-key/product.js"
+import type { UserActorContext } from "./actor.js"
 import {
   resolveApplicationSessionContextEffect as resolveApplicationSessionContextBaseEffect,
   type ApplicationContextAuthApi,
@@ -30,6 +40,7 @@ import { createSessionMembershipReader } from "./session/reader.js"
 import type { SessionActorResolverInput } from "./actor.js"
 
 export { auth }
+export { isTrustedAppRequestOrigin } from "./trusted-request-origin.js"
 export { createAuthServerService } from "./api-key/service.js"
 export {
   createAuthServerDependenciesLayer,
@@ -45,6 +56,9 @@ export type {
 export const authServerService = createAuthServerService({
   managedApiKeyAuthApi: auth.api,
   verifyApiKeyAuthApi: auth.api,
+})
+export const organizationApiKeyService = createOrganizationApiKeyService({
+  managedApiKeys: authServerService,
 })
 
 const sessionMembershipReader = createSessionMembershipReader(db)
@@ -74,6 +88,54 @@ export async function listManagedApiKeys(
   return runPromiseEffectOrThrow(listManagedApiKeysEffect(input, options))
 }
 
+export async function getManagedApiKey(
+  input: GetManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return runPromiseEffectOrThrow(getManagedApiKeyEffect(input, options))
+}
+
+export const getManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.get")(function* (
+  input: GetManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.getManagedApiKeyEffect(input, {
+    headers: options.headers,
+  })
+})
+
+export async function createOrganizationApiKey(
+  actor: UserActorContext,
+  input: CreateOrganizationApiKeyInput
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.createEffect(actor, input))
+}
+
+export async function listOrganizationApiKeys(
+  actor: UserActorContext,
+  context: OrganizationApiKeyRequestContext
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.listEffect(actor, context))
+}
+
+export async function revokeOrganizationApiKey(
+  actor: UserActorContext,
+  input: RevokeOrganizationApiKeyInput,
+  context: OrganizationApiKeyRequestContext
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.revokeEffect(actor, input, context))
+}
+
+export async function updateOrganizationApiKey(
+  actor: UserActorContext,
+  input: UpdateOrganizationApiKeyInput,
+  context: OrganizationApiKeyRequestContext
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.updateEffect(actor, input, context))
+}
+
 export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.list")(function* (
   input: ListManagedApiKeysInput,
   options: ManagedApiKeyEffectOptions = {}
@@ -82,6 +144,7 @@ export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.li
 
   return yield* service.listManagedApiKeysEffect(input, {
     database: options.database,
+    headers: options.headers,
   })
 })
 
@@ -99,6 +162,24 @@ export const revokeManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.r
   const service = createManagedApiKeyService(options.authApi)
 
   return yield* service.revokeManagedApiKeyEffect(input, {
+    database: options.database,
+  })
+})
+
+export async function updateManagedApiKey(
+  input: UpdateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return runPromiseEffectOrThrow(updateManagedApiKeyEffect(input, options))
+}
+
+export const updateManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.update")(function* (
+  input: UpdateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.updateManagedApiKeyEffect(input, {
     database: options.database,
   })
 })
@@ -203,6 +284,7 @@ export type {
   BetterAuthApiKey,
   CreatedManagedApiKey,
   CreateManagedApiKeyInput,
+  GetManagedApiKeyInput,
   ListManagedApiKeysInput,
   ManagedApiKey,
   ManagedApiKeyAuthApi,
@@ -210,7 +292,16 @@ export type {
   ManagedApiKeyEffectOptions,
   ManagedApiKeyList,
   RevokeManagedApiKeyInput,
+  UpdateManagedApiKeyInput,
 } from "./api-key/managed.js"
+export type {
+  CreateOrganizationApiKeyInput,
+  OrganizationApiKeyService,
+  OrganizationApiKeyServiceEffect,
+  OrganizationApiKeyRequestContext,
+  RevokeOrganizationApiKeyInput,
+  UpdateOrganizationApiKeyInput,
+} from "./api-key/product.js"
 export type {
   VerifyApiKeyAuthApi,
   VerifyApiKeyEffectOptions,

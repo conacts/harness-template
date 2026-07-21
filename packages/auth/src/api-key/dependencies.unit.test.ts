@@ -14,6 +14,12 @@ describe("auth server dependencies", () => {
         createApiKey: async () => {
           throw new Error("createApiKey should not be called.")
         },
+        getApiKey: async () => {
+          throw new Error("getApiKey should not be called.")
+        },
+        listApiKeys: async () => {
+          throw new Error("listApiKeys should not be called.")
+        },
         updateApiKey: async () => {
           throw new Error("updateApiKey should not be called.")
         },

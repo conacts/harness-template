@@ -76,8 +76,10 @@ The initial identity schema follows Better Auth model names:
 - `member`
 - `invitation`
 - `apikey`
+- `rateLimit` (stored as `rate_limit`)
 
 Better Auth owns user, organization, member, session, and API key behavior.
+It also owns the persistent global request-rate counters in `rate_limit`.
 Application-specific tables should reference these canonical tables instead of
 creating parallel identity models.
 

@@ -77,4 +77,52 @@ describe("verify API key Effect API", () => {
       assert.strictEqual(actor, null)
     })
   )
+
+  it.effect("rejects explicit configuration and key-prefix mismatches before verification", () =>
+    Effect.gen(function* () {
+      let calls = 0
+      const actor = yield* verifyApiKeyEffect(
+        {
+          configId: "org_live",
+          key: "org_test_secret",
+        },
+        {
+          authApi: {
+            verifyApiKey: async () => {
+              calls += 1
+              return { valid: false }
+            },
+          },
+        }
+      )
+
+      assert.strictEqual(actor, null)
+      assert.strictEqual(calls, 0)
+    })
+  )
+
+  it.effect("rejects verified identity from a different configuration", () =>
+    Effect.gen(function* () {
+      const actor = yield* verifyApiKeyEffect(
+        {
+          key: "org_test_secret",
+        },
+        {
+          authApi: {
+            verifyApiKey: async () => ({
+              key: {
+                configId: "org_live",
+                id: "key_test",
+                permissions: { organization: ["read"] },
+                referenceId: "org_test",
+              },
+              valid: true,
+            }),
+          },
+        }
+      )
+
+      assert.strictEqual(actor, null)
+    })
+  )
 })

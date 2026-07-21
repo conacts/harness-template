@@ -7,7 +7,10 @@ import type { BetterAuthOptions } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
-import { apiKeyConfigs } from "./api-key/policy.js"
+import {
+  betterAuthApiKeyConfigurations,
+  disabledBetterAuthApiKeyManagementPaths,
+} from "./api-key/better-auth-config.js"
 import { env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import {
@@ -15,6 +18,7 @@ import {
   organizationAccessControl,
   organizationRoles,
 } from "./organization/index.js"
+import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
 const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
   appUrl: env.NEXT_PUBLIC_APP_URL,
@@ -24,9 +28,11 @@ const betterAuthOptions = {
   advanced: {
     disableCSRFCheck: false,
     disableOriginCheck: false,
+    ipAddress: betterAuthIpAddressOptions,
   },
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,
+  disabledPaths: disabledBetterAuthApiKeyManagementPaths,
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: trustedAppOrigins,
   emailAndPassword: {
@@ -54,36 +60,12 @@ const betterAuthOptions = {
       organizationHooks: createOrganizationAuditHooks(),
     }),
     admin(),
-    apiKey(apiKeyConfigs.map(createBetterAuthApiKeyConfig)),
+    apiKey(betterAuthApiKeyConfigurations),
   ] as const,
+  rateLimit: betterAuthRateLimitOptions,
 } satisfies BetterAuthOptions
 
 export const auth = betterAuth(betterAuthOptions)
 
 export type Auth = typeof auth
 export type AuthSession = typeof auth.$Infer.Session
-
-function createBetterAuthApiKeyConfig(config: (typeof apiKeyConfigs)[number]) {
-  const baseConfig = {
-    configId: config.configId,
-    defaultPrefix: config.prefix,
-    enableMetadata: true,
-    permissions: {
-      defaultPermissions: config.defaultPermissions,
-    },
-    rateLimit: config.rateLimit,
-    references: config.referenceType,
-    requireName: true,
-  }
-
-  if (!("keyExpirationSeconds" in config)) {
-    return baseConfig
-  }
-
-  return {
-    ...baseConfig,
-    keyExpiration: {
-      defaultExpiresIn: config.keyExpirationSeconds,
-    },
-  }
-}

@@ -38,11 +38,13 @@ export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
   input: VerifyApiKeyInput,
   options: VerifyApiKeyEffectOptions = {}
 ) {
-  const configId = input.configId
+  const inferredConfigId = resolveApiKeyConfigIdFromKey(input.key)
+  const explicitConfigId = input.configId
     ? yield* parseExplicitApiKeyConfigIdEffect(input.configId)
-    : resolveApiKeyConfigIdFromKey(input.key)
+    : null
+  const configId = explicitConfigId ?? inferredConfigId
 
-  if (!configId) {
+  if (!configId || !inferredConfigId || inferredConfigId !== configId) {
     return null
   }
 
@@ -59,7 +61,13 @@ export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
     catch: (cause) => createApiKeyVerificationFailedError(cause),
   })
 
-  if (!result.valid || !result.key) {
+  if (
+    !result.valid ||
+    !result.key ||
+    result.key.configId !== configId ||
+    !result.key.id.trim() ||
+    !result.key.referenceId.trim()
+  ) {
     return null
   }
 
