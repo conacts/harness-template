@@ -122,6 +122,44 @@ Storage lifecycle transitions are intentionally narrow. `pending` can become
 can become `deleted`. Do not add broad state rewrites unless a product flow
 needs a documented retry or quarantine policy.
 
+## Provider And Database Reconciliation
+
+Provider byte operations and storage metadata transitions are deliberately
+non-atomic. `StorageService` must fail loudly when either side fails; a caller
+must not interpret a typed failure as proof that provider bytes are absent or
+that metadata reached the requested state.
+
+The current reconciliation contract is:
+
+| Operation | Provider outcome | Metadata outcome | Authoritative observation | Retry or repair owner |
+| --- | --- | --- | --- | --- |
+| Upload validation | not called | remains `pending` | no provider write was attempted | caller fixes input or explicitly marks the abandoned reservation `failed` |
+| Upload | reported failure | `pending -> failed` succeeds | provider outcome can still be ambiguous after a transport failure; metadata records that the upload did not complete normally | caller stops; a product flow that must prove byte absence owns provider verification or durable cleanup |
+| Upload | reported failure | `pending -> failed` fails or loses a status race | the surfaced metadata error and a fresh owner-scoped row read are authoritative; the original provider error may be superseded and byte presence remains ambiguous | caller preserves the storage object id, rereads metadata, and escalates provider verification or durable cleanup to the owning product flow; blind upload retry is unsafe |
+| Upload | succeeds | `pending -> available` succeeds | row and deterministic object key agree | none |
+| Upload | succeeds | availability transition loses to a concurrent delete | service synchronously deletes the deterministic key and returns the lifecycle error | storage owns the foreground cleanup; a cleanup failure is returned and requires operator or durable product compensation |
+| Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` | caller must preserve the storage object id and escalate repair; blind upload retry is unsafe because overwrite is disabled |
+| Delete a proven byte-free reservation | not called | `pending -> deleted` succeeds | tombstone is authoritative only when no provider upload was attempted | caller must not use this shortcut for a reservation with an ambiguous upload outcome |
+| Delete an object that may have bytes | reported failure | unchanged | the prior row remains authoritative; byte presence is unknown | retry only when the provider delete contract is idempotent, otherwise verify provider state or use durable product compensation |
+| Delete an object that may have bytes | succeeds | `available`, `failed`, or `quarantined` -> `deleted` succeeds | tombstone and provider agree | none |
+| Delete an object that may have bytes | succeeds | tombstone transition fails | bytes are absent or deletion was accepted while metadata remains non-deleted | retry the idempotent delete-and-tombstone operation or use operator repair |
+
+`markStorageObjectDeletedEffect` is a metadata-only escape hatch, not a
+best-effort provider cleanup. It is accepted only when the caller owns and
+documents byte deletion elsewhere. Exports is the current durable example: it
+persists an `export_storage_cleanup_request` before dispatching byte deletion.
+Connector materialization owns its foreground cleanup after document-version
+failure. Those product workflows must not move their compensation state into
+the storage primitive.
+
+There is no silent best-effort upload or delete path in the high-level storage
+effects. The surfaced failure remains typed, but a failed attempt to record an
+upload failure can supersede the original provider error as classified above.
+If a product correctness requirement cannot tolerate operator repair, its
+owning package must persist a deterministic compensation record before treating
+the workflow as recoverable. Classification alone is not permission to add a
+generic storage queue, scheduler, or cleanup table.
+
 ## Blob Writes
 
 Vercel Blob is the default provider. Server-side Blob operations go through the
