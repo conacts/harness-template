@@ -87,7 +87,11 @@ export function createConnectorMaterializationOperations(
         owner,
         storageObjectId: reserved.id,
       })
-      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "uploadStorageObject")))
+      .pipe(
+        Effect.mapError((cause) =>
+          createMaterializationError(cause, "uploadStorageObject", reserved.id)
+        )
+      )
     const documentVersion = yield* documents
       .createStorageBackedDocumentVersionEffect({
         actionId: "documents.version.create",
@@ -178,11 +182,13 @@ const createArtifactBodyEffect = Effect.fn("connectors.service.createArtifactBod
 
 function createMaterializationError(
   cause: unknown,
-  operation: string
+  operation: string,
+  storageObjectId?: string
 ): ConnectorsMaterializationError {
   return new ConnectorsMaterializationError({
     cause,
     operation,
+    storageObjectId,
   })
 }
 
@@ -207,7 +213,8 @@ function deleteUploadedStorageObjectAfterDocumentFailureEffect(
             materializationCause: input.error.cause,
             storageObjectId: input.storageObjectId,
           },
-          "cleanupStorageObjectAfterDocumentVersionFailure"
+          "cleanupStorageObjectAfterDocumentVersionFailure",
+          input.storageObjectId
         )
       ),
       Effect.flatMap(() => Effect.fail(input.error))

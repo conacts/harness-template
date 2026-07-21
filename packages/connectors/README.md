@@ -253,9 +253,9 @@ Use these retry rules:
 | Last proven outcome | Retry contract |
 | --- | --- |
 | Authorization, provider fetch, or body validation failed before a storage reservation | Retry only when the typed error or provider classification permits it. No materialization storage object or document version exists. |
-| Storage reported an upload or metadata-transition failure | Preserve the storage object id and follow the storage reconciliation matrix. Do not blindly upload again while provider bytes or metadata state are ambiguous. |
+| Storage reported an upload or metadata-transition failure | The returned `ConnectorsMaterializationError.storageObjectId` identifies the reserved object. Preserve it and follow the storage reconciliation matrix. Do not blindly upload again while provider bytes or metadata state are ambiguous. |
 | Document-version creation failed and foreground deletion succeeded | The failed attempt left a deleted storage tombstone and no version. A new call may start a fresh append-only attempt. |
-| Document-version creation and foreground deletion both failed | The returned `cleanupStorageObjectAfterDocumentVersionFailure` error preserves the materialization cause, cleanup cause, and storage object id. Reconcile that object before retrying. |
+| Document-version creation and foreground deletion both failed | The returned `cleanupStorageObjectAfterDocumentVersionFailure` error exposes `storageObjectId` and preserves the materialization and cleanup causes. Reconcile that object before retrying. |
 | The call succeeded, or the response was lost after success | Treat the version as potentially committed. Repeating the call intentionally creates another version; callers that need exactly-once behavior must first read their durable document state or introduce a separately reviewed idempotency ledger. |
 
 ### Foreground cleanup and durable compensation
