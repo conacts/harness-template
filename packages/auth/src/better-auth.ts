@@ -7,7 +7,10 @@ import type { BetterAuthOptions } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
 import { organization } from "better-auth/plugins/organization"
 
-import { betterAuthApiKeyConfigurations } from "./api-key/better-auth-config.js"
+import {
+  betterAuthApiKeyConfigurations,
+  disabledBetterAuthApiKeyManagementPaths,
+} from "./api-key/better-auth-config.js"
 import { env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import {
@@ -29,6 +32,7 @@ const betterAuthOptions = {
   },
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,
+  disabledPaths: disabledBetterAuthApiKeyManagementPaths,
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: trustedAppOrigins,
   emailAndPassword: {

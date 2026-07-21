@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest"
 
-import { betterAuthApiKeyConfigurations } from "./better-auth-config.js"
+import {
+  betterAuthApiKeyConfigurations,
+  disabledBetterAuthApiKeyManagementPaths,
+} from "./better-auth-config.js"
 import { apiKeyConfigDefinitions, apiKeyConstraints, defaultApiKeyPermissions } from "./config.js"
 
 describe("Better Auth API key configuration", () => {
+  it("disables every raw browser management endpoint", () => {
+    expect(disabledBetterAuthApiKeyManagementPaths).toEqual([
+      "/api-key/create",
+      "/api-key/delete",
+      "/api-key/get",
+      "/api-key/list",
+      "/api-key/update",
+    ])
+  })
+
   it("aligns every configuration with the product limits and security contract", () => {
     expect(betterAuthApiKeyConfigurations).toHaveLength(3)
 

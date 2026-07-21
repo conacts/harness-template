@@ -12,6 +12,7 @@ import {
   requireSessionActor,
   type SessionAuthVariables,
 } from "../../middleware/product-auth.js"
+import { ApiError } from "../../errors.js"
 import { validationErrorHook } from "../../middleware/validation.js"
 import { jsonResponse } from "../../openapi.js"
 import { errorResponseSchema } from "../../schemas.js"
@@ -55,7 +56,10 @@ export type OrganizationApiKeyManager = {
 type CreateOrganizationApiKeyRoutesOptions = {
   readonly manager?: OrganizationApiKeyManager
   readonly resolveSessionActor: SessionActorResolver
+  readonly validateMutationOrigin?: ApiKeyMutationOriginValidator
 }
+
+export type ApiKeyMutationOriginValidator = (request: Request) => boolean | Promise<boolean>
 
 const browserSecurity = [{ BrowserSessionAuth: [] }]
 
@@ -154,8 +158,17 @@ const updateRoute = createRoute({
 
 export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKeyRoutesOptions) {
   const manager = options.manager ?? createDefaultOrganizationApiKeyManager()
+  const validateMutationOrigin = options.validateMutationOrigin ?? defaultValidateMutationOrigin
   const app = new OpenAPIHono<{ Variables: SessionAuthVariables }>({
     defaultHook: validationErrorHook,
+  })
+
+  app.use("*", async (c, next) => {
+    if (c.req.method !== "GET" && !(await validateMutationOrigin(c.req.raw))) {
+      throw new ApiError(403, "SESSION_ORIGIN_DENIED", "A trusted application origin is required.")
+    }
+
+    await next()
   })
 
   app.openapi(
@@ -239,6 +252,12 @@ export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKey
   )
 
   return app
+}
+
+async function defaultValidateMutationOrigin(request: Request): Promise<boolean> {
+  const server = await import("@repo/auth/server")
+
+  return server.isTrustedAppRequestOrigin(request)
 }
 
 function createDefaultOrganizationApiKeyManager(): OrganizationApiKeyManager {

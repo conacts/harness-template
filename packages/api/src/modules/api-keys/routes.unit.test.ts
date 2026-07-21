@@ -1,8 +1,8 @@
-import { ApiKeyNotFoundError, type UserActorContext } from "@repo/auth"
+import { ApiKeyNotFoundError, type SessionActorResolver, type UserActorContext } from "@repo/auth"
 import type { ManagedApiKey } from "@repo/auth/server"
 import { describe, expect, it, vi } from "vitest"
 
-import { createApiApp } from "../../app.js"
+import { createApiApp as createBaseApiApp } from "../../app.js"
 import type { OrganizationApiKeyManager } from "./routes.js"
 
 const adminActor: UserActorContext = {
@@ -20,7 +20,49 @@ const memberActor: UserActorContext = {
   userId: "user_member",
 }
 
+const createApiApp = (options: Parameters<typeof createBaseApiApp>[0] = {}) =>
+  createBaseApiApp({
+    ...options,
+    validateApiKeyMutationOrigin: options.validateApiKeyMutationOrigin ?? (() => true),
+  })
+
 describe("organization API key routes", () => {
+  it.each([undefined, "https://attacker.example.test"])(
+    "rejects a mutation from an untrusted origin: %s",
+    async (origin) => {
+      const manager = createManager()
+      const resolveSessionActor = vi.fn<SessionActorResolver>(async () => adminActor)
+      const app = createApiApp({
+        logger: false,
+        organizationApiKeyManager: manager,
+        resolveSessionActor,
+        validateApiKeyMutationOrigin: (request) =>
+          request.headers.get("origin") === "https://app.example.test",
+      })
+      const response = await app.request("/api-keys", {
+        body: JSON.stringify({
+          configId: "org_test",
+          expiresIn: 2_592_000,
+          name: "Denied key",
+          permissions: { organization: ["read"] },
+        }),
+        headers: {
+          "content-type": "application/json",
+          cookie: "better-auth.session_token=test",
+          ...(origin ? { origin } : {}),
+        },
+        method: "POST",
+      })
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toMatchObject({
+        code: "SESSION_ORIGIN_DENIED",
+      })
+      expect(resolveSessionActor).not.toHaveBeenCalled()
+      expect(manager.create).not.toHaveBeenCalled()
+    }
+  )
+
   it("lists only redacted metadata for the active organization", async () => {
     const manager = createManager()
     const app = createApiApp({

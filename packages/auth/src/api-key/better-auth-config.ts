@@ -2,6 +2,14 @@ import type { ApiKeyConfigurationOptions } from "@better-auth/api-key"
 
 import { apiKeyConfigs, apiKeyConstraints, type ApiKeyConfig } from "./config.js"
 
+export const disabledBetterAuthApiKeyManagementPaths: string[] = [
+  "/api-key/create",
+  "/api-key/delete",
+  "/api-key/get",
+  "/api-key/list",
+  "/api-key/update",
+]
+
 export const betterAuthApiKeyConfigurations = apiKeyConfigs.map(createBetterAuthApiKeyConfig)
 
 function createBetterAuthApiKeyConfig(config: ApiKeyConfig): ApiKeyConfigurationOptions {

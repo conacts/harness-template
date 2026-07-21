@@ -31,6 +31,8 @@ export const organizationApiKeyConfigIds = [
   apiKeyConfigIds.orgTest,
 ] as const
 
+const organizationApiKeyPageSize = 100
+
 export type OrganizationApiKeyConfigId = (typeof organizationApiKeyConfigIds)[number]
 
 export type CreateOrganizationApiKeyInput = {
@@ -101,13 +103,7 @@ export function createOrganizationApiKeyService(
     const headers = yield* createManagementSessionHeadersEffect(context.headers)
     const lists = yield* Effect.all(
       organizationApiKeyConfigIds.map((configId) =>
-        options.managedApiKeys.listManagedApiKeysEffect(
-          {
-            configId,
-            organizationId: actor.organizationId,
-          },
-          { headers }
-        )
+        listAllOrganizationApiKeysForConfigEffect(options.managedApiKeys, actor, configId, headers)
       )
     )
     const apiKeys = lists
@@ -229,6 +225,67 @@ export function createOrganizationApiKeyService(
 
   return { createEffect, listEffect, revokeEffect, updateEffect }
 }
+
+const listAllOrganizationApiKeysForConfigEffect = Effect.fn(
+  "auth.organizationApiKeys.listAllForConfig"
+)(function* (
+  managedApiKeys: CreateOrganizationApiKeyServiceOptions["managedApiKeys"],
+  actor: UserActorContext,
+  configId: OrganizationApiKeyConfigId,
+  headers: Headers
+) {
+  const apiKeys: ManagedApiKey[] = []
+  const seenKeyIds = new Set<string>()
+  let offset = 0
+  let reportedTotal = 0
+
+  while (true) {
+    const page = yield* managedApiKeys.listManagedApiKeysEffect(
+      {
+        configId,
+        limit: organizationApiKeyPageSize,
+        offset,
+        organizationId: actor.organizationId,
+      },
+      { headers }
+    )
+    reportedTotal = page.total
+
+    for (const apiKey of page.apiKeys) {
+      if (seenKeyIds.has(apiKey.id)) {
+        return yield* Effect.fail(
+          createApiKeyOperationFailedError(
+            "listApiKeys",
+            new Error("Better Auth returned a duplicate API key while paginating.")
+          )
+        )
+      }
+
+      seenKeyIds.add(apiKey.id)
+      apiKeys.push(apiKey)
+    }
+
+    offset += page.apiKeys.length
+
+    if (offset >= reportedTotal) {
+      return {
+        apiKeys,
+        limit: organizationApiKeyPageSize,
+        offset: 0,
+        total: apiKeys.length,
+      }
+    }
+
+    if (page.apiKeys.length === 0) {
+      return yield* Effect.fail(
+        createApiKeyOperationFailedError(
+          "listApiKeys",
+          new Error("Better Auth returned an empty API key page before the reported total.")
+        )
+      )
+    }
+  }
+})
 
 const requireApiKeyPermissionEffect = Effect.fn("auth.organizationApiKeys.requirePermission")(
   function* (actor: UserActorContext, permission: "create" | "delete" | "read" | "update") {

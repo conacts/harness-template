@@ -28,16 +28,21 @@ owns the Better Auth operation, organization scoping, permission checks,
 validation, and required audit write. `packages/api` is only the
 browser-session and OpenAPI adapter.
 
-The API boundary does not expose Better Auth's direct `/api/auth/api-key/create`,
-`/api/auth/api-key/update`, or `/api/auth/api-key/delete` endpoints. Browser
-mutations must use the product routes above so creation, settings updates, and
-revocation cannot bypass the required audit lifecycle. Other Better Auth routes
-continue through the shared auth handler.
+Better Auth disables its direct `/api/auth/api-key/create`,
+`/api/auth/api-key/update`, `/api/auth/api-key/delete`,
+`/api/auth/api-key/get`, and `/api/auth/api-key/list` endpoints. Browser API-key
+management must use the product routes above so organization scoping, settings
+updates, and required audit lifecycle cannot be bypassed. Other Better Auth
+routes continue through the shared auth handler.
 
 Authenticated product listing and ownership lookup forward only the browser
 session cookie, bounded by the same 16 KiB limit as session resolution, to
 Better Auth's `listApiKeys` and `getApiKey` server methods. Authorization,
 API-key, origin, forwarding, and unrelated request headers are not forwarded.
+The product service drains Better Auth's bounded 100-row pages for both
+organization configurations before merging the result, so older keys remain
+visible. Browser mutations additionally require an exact trusted application
+`Origin` before session resolution or credential management runs.
 This keeps organization RBAC, expired-key cleanup, metadata migration, and the
 configured Better Auth storage backend authoritative. The sessionless local CLI
 list command retains a database-backed operator path because Better Auth does not

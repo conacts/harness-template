@@ -40,6 +40,7 @@ import { createSessionMembershipReader } from "./session/reader.js"
 import type { SessionActorResolverInput } from "./actor.js"
 
 export { auth }
+export { isTrustedAppRequestOrigin } from "./trusted-request-origin.js"
 export { createAuthServerService } from "./api-key/service.js"
 export {
   createAuthServerDependenciesLayer,

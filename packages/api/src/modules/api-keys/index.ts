@@ -1,5 +1,5 @@
 export { createOrganizationApiKeyRoutes } from "./routes.js"
-export type { OrganizationApiKeyManager } from "./routes.js"
+export type { ApiKeyMutationOriginValidator, OrganizationApiKeyManager } from "./routes.js"
 export type {
   CreatedOrganizationApiKeyResponse,
   CreateOrganizationApiKeyRequest,

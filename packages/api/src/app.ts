@@ -31,6 +31,7 @@ import { createExportRoutes, type ExportsApiService } from "./modules/exports/in
 import { createIdentityRoutes } from "./modules/identity/index.js"
 import {
   createOrganizationApiKeyRoutes,
+  type ApiKeyMutationOriginValidator,
   type OrganizationApiKeyManager,
 } from "./modules/api-keys/index.js"
 import {
@@ -72,6 +73,7 @@ export type CreateApiAppOptions = {
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   organizationApiKeyManager?: OrganizationApiKeyManager
+  validateApiKeyMutationOrigin?: ApiKeyMutationOriginValidator
   paymentsService?: PaymentsApiService
   resolveApplicationSessionContext?: ApplicationSessionContextResolver
   resolveSessionActor?: SessionActorResolver
@@ -81,12 +83,6 @@ export type CreateApiAppOptions = {
   // Generator insertion point: API module options.
   verifyApiKey?: ApiKeyVerifier
 }
-
-const unauditedBetterAuthApiKeyMutationPaths = [
-  "/api/auth/api-key/create",
-  "/api/auth/api-key/delete",
-  "/api/auth/api-key/update",
-]
 
 async function defaultAuthRequestHandler(request: Request): Promise<Response> {
   const { auth } = await import("@repo/auth/server")
@@ -167,6 +163,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     createOrganizationApiKeyRoutes({
       manager: options.organizationApiKeyManager,
       resolveSessionActor,
+      validateMutationOrigin: options.validateApiKeyMutationOrigin,
     })
   )
   app.route(
@@ -255,9 +252,6 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   // Generator insertion point: API module routes.
-  for (const path of unauditedBetterAuthApiKeyMutationPaths) {
-    app.post(path, notFoundHandler)
-  }
   app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",

@@ -213,6 +213,45 @@ describe("organization API key service", () => {
     })
   )
 
+  it.effect("retrieves every Better Auth page for each organization key configuration", () =>
+    Effect.gen(function* () {
+      const calls: Array<{ configId?: string; limit?: number; offset?: number }> = []
+      const service = createOrganizationApiKeyService({
+        managedApiKeys: createManagedService({
+          listManagedApiKeysEffect: (input) => {
+            calls.push(input)
+
+            if (input.configId === "org_live") {
+              return Effect.succeed({ apiKeys: [], limit: 100, offset: 0, total: 0 })
+            }
+
+            const offset = input.offset ?? 0
+            const count = offset === 0 ? 100 : 1
+            const apiKeys = Array.from({ length: count }, (_, index) => ({
+              ...apiKeyRecord,
+              id: `key_${offset + index}`,
+            }))
+
+            return Effect.succeed({ apiKeys, limit: 100, offset, total: 101 })
+          },
+        }),
+      })
+
+      const listed = yield* service.listEffect(memberActor, browserRequestContext)
+
+      assert.strictEqual(listed.apiKeys.length, 101)
+      assert.strictEqual(listed.total, 101)
+      assert.deepStrictEqual(
+        calls.map(({ configId, limit, offset }) => ({ configId, limit, offset })),
+        [
+          { configId: "org_live", limit: 100, offset: 0 },
+          { configId: "org_test", limit: 100, offset: 0 },
+          { configId: "org_test", limit: 100, offset: 100 },
+        ]
+      )
+    })
+  )
+
   it.effect("fails closed when a management dependency returns another organization's key", () =>
     Effect.gen(function* () {
       const service = createOrganizationApiKeyService({
