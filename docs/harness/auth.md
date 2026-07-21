@@ -181,11 +181,31 @@ same-origin `/api/auth/*` proxy. Better Auth remains the source of truth and
 performs the user update, organization membership check, role permission check,
 and organization update. The UI does not maintain a second profile store.
 
-The current editable fields are the account display name and active
-organization name. Email, profile-image, organization-slug, and organization-
-logo values are shown from Better Auth but remain read-only until their
-verification, external-link, or upload lifecycles have an explicit owner.
-Invitation, API-key, and billing management remain separate product surfaces.
+The profile fields are the account display name and active organization name.
+Email, profile-image, organization-slug, and organization-logo values are shown
+from Better Auth but remain read-only until their verification, external-link,
+or upload lifecycles have an explicit owner. API-key and billing management
+remain separate product surfaces.
+
+The same page exposes an active-organization member roster to every member.
+Invitation history and invitation, role-update, cancellation, and removal
+controls are rendered only from the normalized actor's real permissions;
+Better Auth independently checks the membership and permission on every
+mutation. The server page reads Better Auth's bounded member and invitation
+lists and refreshes them after successful changes, so the UI does not maintain
+a second membership store or optimistically claim an unknown provider result.
+Pending invitations are shown with their persisted role, creation, expiration,
+and status. An expired pending invitation is displayed as expired, while
+accepted, rejected, and canceled records retain their real lifecycle status.
+
+Invitation ids are acceptance capabilities and must not enter settings props,
+HTML, mutation bodies, logs, errors, or audit metadata. Before rendering, the
+server replaces each id with a namespaced SHA-256 management reference. The
+same-origin mutation adapter resolves that reference against the authenticated
+active organization's current invitation list and passes the raw id only to
+Better Auth. Mutation responses are reduced to a success marker or stable
+authorization, validation, and unavailable outcomes; Better Auth response
+bodies are not forwarded to the browser.
 
 Organization profile changes emit the required
 `organization.profile.updated` audit event from the Better Auth organization
@@ -197,6 +217,16 @@ refresh and confirm the persisted state. Do not silently make the audit
 best-effort. If organization profile mutation grows beyond this single Better
 Auth-owned row, replace this documented boundary with one authoritative
 transaction owned by `packages/auth`.
+
+Membership and invitation mutations emit organization-scoped
+`organization.invitation.sent`, `organization.invitation.canceled`,
+`organization.invitation.accepted`, `organization.member.role.updated`, and
+`organization.member.removed` audit actions. Successful member events identify
+the member record; successful invitation events use only the one-way management
+reference. Denied mutations identify the active organization rather than an
+unverified target, and invitation delivery failures emit a failed sent event
+without recipient or invitation secrets. These hooks share the same documented
+fail-loud, non-atomic Better Auth boundary as profile changes.
 
 Members can view the active organization profile but cannot edit it. The UI
 disables the control from the actor's real permissions, while Better Auth

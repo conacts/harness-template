@@ -49,7 +49,7 @@ afterEach(async () => {
 })
 
 describe("application settings", () => {
-  it("persists account and organization updates through the app and denies a member update", async () => {
+  it("persists organization access changes and keeps a member read-only", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
     const organization = await organizationBuilder()
@@ -121,6 +121,15 @@ describe("application settings", () => {
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
         "Persisted Settings Organization"
       )
+      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.fill("Email address", `invitee-${suffix}@example.test`)
+      await adminBrowser.select("#invitation-role", "member")
+      await adminBrowser.clickButton("Send invitation")
+      await adminBrowser.waitForText("Invitation sent.")
+      await adminBrowser.waitForText(`invitee-${suffix}@example.test`)
+      await adminBrowser.reload()
+      await adminBrowser.waitForText(`invitee-${suffix}@example.test`)
+      await adminBrowser.waitForText("Pending")
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
       await expect(loadApplicationContext(env, adminCookie)).resolves.toMatchObject({
         activeOrganization: { name: "Persisted Settings Organization" },
@@ -132,9 +141,39 @@ describe("application settings", () => {
       await memberBrowser.waitForText(
         "Your member role can view this profile but cannot update it."
       )
+      await memberBrowser.waitForText("Your member role can view members but cannot change access.")
+      await memberBrowser.waitForText("Your member role cannot create or manage invitations.")
       await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
       await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
+      await expect(memberBrowser.hasText(`invitee-${suffix}@example.test`)).resolves.toBe(false)
       await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
+
+      const deniedInvitation = await postAppAuthMutation(
+        env,
+        "/auth/organization-settings",
+        memberCookie,
+        {
+          action: "invite",
+          email: `denied-${suffix}@example.test`,
+          organizationId: organization.id,
+          role: "member",
+        }
+      )
+      expect(deniedInvitation.status).toBe(403)
+
+      await expect(
+        adminBrowser.isControlDisabled(
+          `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
+        )
+      ).resolves.toBe(false)
+      await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
+      await expect(
+        adminBrowser.isControlDisabled('[aria-label="Update role for Settings E2E Member"]')
+      ).resolves.toBe(false)
+      await expect(
+        adminBrowser.isControlDisabled('[aria-label="Remove Settings E2E Member"]')
+      ).resolves.toBe(false)
+      await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
     }
@@ -161,14 +200,22 @@ describe("application settings", () => {
         [organization.id]
       )
     ).resolves.toMatchObject({
-      rows: [
+      rows: expect.arrayContaining([
         {
           action: "organization.profile.updated",
           actor_id: admin.id,
         },
-      ],
+        {
+          action: "organization.invitation.sent",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.invitation.sent",
+          actor_id: member.id,
+        },
+      ]),
     })
-  })
+  }, 60_000)
 })
 
 function readSettingsE2eEnv() {
@@ -215,10 +262,17 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         "eval",
         'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
       ]),
+    hasText: (text: string) =>
+      run(["eval", `document.body.innerText.includes(${JSON.stringify(text)})`]),
     isButtonDisabled: (name: string) =>
       run([
         "eval",
         `Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === ${JSON.stringify(name)} && button.disabled)`,
+      ]),
+    isControlDisabled: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLButtonElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
       ]),
     isDisabled: (selector: string) =>
       run([
@@ -234,6 +288,7 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
       ]),
     reload: () => run(["reload"]),
+    select: (selector: string, value: string) => run(["select", selector, value]),
     setCookie: async (cookieHeader: string) => {
       const cookie = readCookie(cookieHeader)
       await run([
