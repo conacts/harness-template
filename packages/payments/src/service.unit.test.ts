@@ -493,35 +493,19 @@ describe("PaymentsService", () => {
     ])
   })
 
-  it("keeps an ambiguous intent authoritative until its Checkout expires", async () => {
+  it("keeps an ambiguous intent authoritative after its local Checkout expiry", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const currentTime = { value: hostedCheckoutRequestedAt }
-    const createCheckoutSessionId = vi
-      .fn<() => string>()
-      .mockReturnValueOnce("billing_checkout_ambiguous")
-      .mockReturnValueOnce("billing_checkout_replacement")
-    let providerAttempt = 0
+    const createCheckoutSessionId = vi.fn<() => string>(() => "billing_checkout_ambiguous")
     const createCheckoutSessionEffect = vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(
-      (input) => {
-        providerAttempt += 1
-
-        if (providerAttempt <= 2) {
-          return Effect.fail(
-            new PaymentsProviderError({
-              cause: new Error("provider outcome unavailable"),
-              operation: "stripe.checkout.sessions.create",
-            })
-          )
-        }
-
-        return Effect.succeed({
-          expiresAt: input.expiresAt,
-          providerCheckoutSessionId: "cs_replacement",
-          providerSubscriptionId: null,
-          url: "https://checkout.stripe.com/cs_replacement",
-        })
-      }
+      () =>
+        Effect.fail(
+          new PaymentsProviderError({
+            cause: new Error("provider outcome unavailable"),
+            operation: "stripe.checkout.sessions.create",
+          })
+        )
     )
     const stripe = createStripeBillingProviderStub({ createCheckoutSessionEffect })
     const service = createPaymentsService({
@@ -572,7 +556,7 @@ describe("PaymentsService", () => {
       })
     )
     currentTime.value = hostedCheckoutExpiresAt
-    const replacement = await Effect.runPromise(
+    const retryAfterExpiryExit = await Effect.runPromiseExit(
       service.createHostedCheckoutSessionEffect({
         authorization,
         cancelUrl: "https://example.com/corrected-cancel",
@@ -600,24 +584,19 @@ describe("PaymentsService", () => {
       resourceId: "billing_checkout_ambiguous",
       status: "pending",
     })
-    expect(createCheckoutSessionId).toHaveBeenCalledTimes(2)
-    expect(providerCalls).toHaveLength(3)
+    expect(findFailedError(retryAfterExpiryExit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_ambiguous",
+      status: "pending",
+    })
+    expect(createCheckoutSessionId).toHaveBeenCalledTimes(1)
+    expect(providerCalls).toHaveLength(2)
     expect(providerCalls[0]?.[0]).toMatchObject({
       billingCheckoutSessionId: "billing_checkout_ambiguous",
       expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_ambiguous",
     })
     expect(providerCalls[1]?.[0]).toEqual(providerCalls[0]?.[0])
-    expect(providerCalls[2]?.[0]).toMatchObject({
-      billingCheckoutSessionId: "billing_checkout_replacement",
-      expiresAt: new Date("2026-05-23T11:30:00.000Z"),
-      idempotencyKey:
-        "harness:billing.checkout_session.create:org_123:billing_checkout_replacement",
-    })
-    expect(replacement.checkoutSession).toMatchObject({
-      id: "billing_checkout_replacement",
-      providerCheckoutSessionId: "cs_replacement",
-    })
     expect(ambiguousIntent).toMatchObject({
       expiresAt: hostedCheckoutExpiresAt,
       providerCheckoutSessionId: null,
@@ -625,7 +604,6 @@ describe("PaymentsService", () => {
     })
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
-      paymentsAuditActions.checkoutStarted,
       paymentsAuditActions.checkoutStarted,
     ])
   })
@@ -715,10 +693,12 @@ describe("PaymentsService", () => {
     ])
   })
 
-  it("reconciles a completed webhook after provider attachment fails", async () => {
+  it("blocks an expired ambiguous intent until its delayed completion webhook reconciles", async () => {
     const memoryRepository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
-    const completedAt = new Date("2026-05-22T13:00:00.000Z")
+    const currentTime = { value: hostedCheckoutRequestedAt }
+    const completedAt = new Date(hostedCheckoutExpiresAt.getTime() - 1)
+    const createCheckoutSessionId = vi.fn<() => string>(() => "billing_checkout_webhook_recovery")
     const repository = {
       ...memoryRepository,
       attachCheckoutSessionProviderEffect: vi.fn<
@@ -743,7 +723,7 @@ describe("PaymentsService", () => {
             organizationId: "org_123",
             providerCheckoutSessionId: "cs_test_123",
             providerCustomerId: "cus_test_123",
-            providerSubscriptionId: null,
+            providerSubscriptionId: "sub_test_webhook_recovery",
           },
           eventCreatedAt: completedAt,
           eventId: "evt_test_webhook_recovery",
@@ -754,21 +734,25 @@ describe("PaymentsService", () => {
     })
     const service = createPaymentsService({
       audit,
-      createCheckoutSessionId: () => "billing_checkout_webhook_recovery",
+      createCheckoutSessionId,
       createCustomerId: () => "billing_customer_webhook_recovery",
       getRepository: () => repository,
+      now: () => currentTime.value,
       stripe,
     })
+    const input = {
+      authorization: createPaymentsAuthorization("org_123", [
+        { permissions: ["create"], resource: "billing_checkout_session" },
+      ]),
+      cancelUrl: "https://example.com/cancel",
+      organizationId: "org_123",
+      successUrl: "https://example.com/success",
+    } as const
 
-    const createExit = await Effect.runPromiseExit(
-      service.createHostedCheckoutSessionEffect({
-        authorization: createPaymentsAuthorization("org_123", [
-          { permissions: ["create"], resource: "billing_checkout_session" },
-        ]),
-        cancelUrl: "https://example.com/cancel",
-        organizationId: "org_123",
-        successUrl: "https://example.com/success",
-      })
+    const createExit = await Effect.runPromiseExit(service.createHostedCheckoutSessionEffect(input))
+    currentTime.value = hostedCheckoutExpiresAt
+    const retryBeforeWebhookExit = await Effect.runPromiseExit(
+      service.createHostedCheckoutSessionEffect(input)
     )
     const sync = await Effect.runPromise(
       service.syncStripeWebhookEventEffect({
@@ -784,6 +768,13 @@ describe("PaymentsService", () => {
     )
 
     expect(findFailedError(createExit)).toBeInstanceOf(PaymentsRepositoryError)
+    expect(findFailedError(retryBeforeWebhookExit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_webhook_recovery",
+      status: "pending",
+    })
+    expect(createCheckoutSessionId).toHaveBeenCalledTimes(1)
+    expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
     expect(sync.handled).toBe(true)
     expect(completed).toMatchObject({
       providerCheckoutSessionId: "cs_test_123",
@@ -793,6 +784,7 @@ describe("PaymentsService", () => {
       paymentsAuditActions.customerCreated,
       paymentsAuditActions.checkoutStarted,
       paymentsAuditActions.checkoutCompleted,
+      paymentsAuditActions.subscriptionUpdated,
     ])
   })
 
