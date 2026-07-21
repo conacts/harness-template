@@ -9,7 +9,7 @@ const adminActor: UserActorContext = {
   actorType: "user",
   membership: { id: "member_admin", role: "admin" },
   organizationId: "org_test",
-  permissions: { apiKey: ["create", "delete", "read"] },
+  permissions: { apiKey: ["create", "delete", "read", "update"] },
   userId: "user_admin",
 }
 
@@ -145,6 +145,59 @@ describe("organization API key routes", () => {
       code: "ORGANIZATION_API_KEY_NOT_FOUND",
     })
   })
+
+  it("updates key settings through the active organization manager", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => adminActor,
+    })
+    const response = await app.request("/api-keys/key_test", {
+      body: JSON.stringify({
+        expiresIn: 172_800,
+        name: "Renamed key",
+        permissions: { workspace: ["read"] },
+      }),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "PATCH",
+    })
+
+    expect(response.status).toBe(200)
+    expect(manager.update).toHaveBeenCalledWith(
+      adminActor,
+      {
+        expiresIn: 172_800,
+        keyId: "key_test",
+        name: "Renamed key",
+        permissions: { workspace: ["read"] },
+      },
+      { headers: expect.any(Headers) }
+    )
+  })
+
+  it("rejects empty updates before the manager runs", async () => {
+    const manager = createManager()
+    const app = createApiApp({
+      logger: false,
+      organizationApiKeyManager: manager,
+      resolveSessionActor: async () => adminActor,
+    })
+    const response = await app.request("/api-keys/key_test", {
+      body: JSON.stringify({}),
+      headers: {
+        "content-type": "application/json",
+        cookie: "better-auth.session_token=test",
+      },
+      method: "PATCH",
+    })
+
+    expect(response.status).toBe(400)
+    expect(manager.update).not.toHaveBeenCalled()
+  })
 })
 
 const apiKey = {
@@ -183,6 +236,12 @@ function createManager(overrides: Partial<OrganizationApiKeyManager> = {}) {
     revoke: vi.fn<OrganizationApiKeyManager["revoke"]>(async () => ({
       ...apiKey,
       enabled: false,
+    })),
+    update: vi.fn<OrganizationApiKeyManager["update"]>(async (_actor, input) => ({
+      ...apiKey,
+      expiresAt: input.expiresIn ? "2026-07-23T00:00:00.000Z" : apiKey.expiresAt,
+      name: input.name ?? apiKey.name,
+      permissions: input.permissions ?? apiKey.permissions,
     })),
     ...overrides,
   } satisfies OrganizationApiKeyManager

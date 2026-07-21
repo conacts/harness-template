@@ -629,7 +629,54 @@
             "additionalProperties": false
           }
         },
-        "required": ["configId", "expiresIn", "name", "permissions"]
+        "required": ["configId", "expiresIn", "name", "permissions"],
+        "additionalProperties": false
+      },
+      "UpdateOrganizationApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 86400,
+            "maximum": 31536000
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "permissions": {
+            "type": "object",
+            "properties": {
+              "member": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["read"]
+                },
+                "minItems": 1
+              },
+              "organization": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["read", "write"]
+                },
+                "minItems": 1
+              },
+              "workspace": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["create", "delete", "read", "update"]
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
       },
       "WorkspaceListResponse": {
         "type": "object",
@@ -6143,6 +6190,110 @@
           },
           "503": {
             "description": "The key may exist but required audit history failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api-keys/{keyId}": {
+      "patch": {
+        "operationId": "updateOrganizationApiKey",
+        "security": [
+          {
+            "BrowserSessionAuth": []
+          }
+        ],
+        "summary": "Update an active-organization API key.",
+        "tags": ["API Keys"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path",
+            "name": "keyId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationApiKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated API key metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationApiKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The API key update is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid browser session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The membership cannot update API keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The API key does not belong to the active organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "API key update failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The key may be updated but required audit history failed.",
             "content": {
               "application/json": {
                 "schema": {

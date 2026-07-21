@@ -5,4 +5,5 @@ export type {
   CreateOrganizationApiKeyRequest,
   OrganizationApiKeyListResponse,
   OrganizationApiKeyResponse,
+  UpdateOrganizationApiKeyRequest,
 } from "./schemas.js"

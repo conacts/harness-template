@@ -8,6 +8,7 @@ import {
   listManagedApiKeysEffect,
   getManagedApiKeyEffect,
   revokeManagedApiKeyEffect,
+  updateManagedApiKeyEffect,
   type BetterAuthApiKey,
   type ManagedApiKeyAuthApi,
 } from "./managed.js"
@@ -244,14 +245,7 @@ describe("managed API key Effect API", () => {
 
   it.effect("revokes keys through an explicit API key config", () =>
     Effect.gen(function* () {
-      let updateBody:
-        | {
-            readonly configId: string
-            readonly enabled: boolean
-            readonly keyId: string
-            readonly userId: string
-          }
-        | undefined
+      let updateBody: Parameters<ManagedApiKeyAuthApi["updateApiKey"]>[0]["body"] | undefined
       const revoked = yield* revokeManagedApiKeyEffect(
         {
           configId: apiKeyConfigIds.orgTest,
@@ -306,6 +300,50 @@ describe("managed API key Effect API", () => {
       })
       assert.strictEqual(revoked.enabled, false)
       assert.strictEqual(revoked.configId, apiKeyConfigIds.orgTest)
+    })
+  )
+
+  it.effect("updates key settings through Better Auth with explicit actor context", () =>
+    Effect.gen(function* () {
+      let updateBody: Parameters<ManagedApiKeyAuthApi["updateApiKey"]>[0]["body"] | undefined
+      const updated = yield* updateManagedApiKeyEffect(
+        {
+          configId: apiKeyConfigIds.orgTest,
+          expiresIn: 172_800,
+          keyId: "key_test",
+          name: "Renamed key",
+          permissions: { organization: ["read", "write"], workspace: ["read"] },
+          userId: "user_test",
+        },
+        {
+          authApi: {
+            ...createFailingAuthApi(),
+            updateApiKey: async (input) => {
+              updateBody = input.body
+              return {
+                ...betterAuthApiKey,
+                expiresAt: "2026-05-21T00:00:00.000Z",
+                name: input.body.name ?? null,
+                permissions: input.body.permissions ?? null,
+              }
+            },
+          },
+        }
+      )
+
+      assert.deepStrictEqual(updateBody, {
+        configId: apiKeyConfigIds.orgTest,
+        expiresIn: 172_800,
+        keyId: "key_test",
+        name: "Renamed key",
+        permissions: { organization: ["read", "write"], workspace: ["read"] },
+        userId: "user_test",
+      })
+      assert.strictEqual(updated.name, "Renamed key")
+      assert.deepStrictEqual(updated.permissions, {
+        organization: ["read", "write"],
+        workspace: ["read"],
+      })
     })
   )
 

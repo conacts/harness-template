@@ -93,6 +93,15 @@ export type RevokeManagedApiKeyInput = {
   userId: string
 }
 
+export type UpdateManagedApiKeyInput = {
+  configId: string
+  expiresIn?: number
+  keyId: string
+  name?: string
+  permissions?: ApiPermissionSet
+  userId: string
+}
+
 export type BetterAuthApiKey = {
   configId: string
   createdAt: Date | string
@@ -154,8 +163,11 @@ export type ManagedApiKeyAuthApi = {
   readonly updateApiKey: (input: {
     readonly body: {
       readonly configId: ApiKeyConfigId
-      readonly enabled: boolean
+      readonly enabled?: boolean
+      readonly expiresIn?: number
       readonly keyId: string
+      readonly name?: string
+      readonly permissions?: ApiPermissionSet
       readonly userId: string
     }
   }) => Promise<BetterAuthApiKey>
@@ -325,6 +337,30 @@ export const revokeManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.revoke")
         },
       }),
     catch: (cause) => createApiKeyOperationFailedError("revokeApiKey", cause),
+  })
+
+  return yield* serializeManagedApiKeyEffect(updated)
+})
+
+export const updateManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.update")(function* (
+  input: UpdateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const configId = yield* parseRequiredApiKeyConfigIdEffect(input.configId)
+  const authApi = yield* resolveManagedApiKeyAuthApiEffect(options.authApi)
+  const updated = yield* Effect.tryPromise({
+    try: () =>
+      authApi.updateApiKey({
+        body: {
+          configId,
+          expiresIn: input.expiresIn,
+          keyId: input.keyId,
+          name: input.name,
+          permissions: input.permissions,
+          userId: input.userId,
+        },
+      }),
+    catch: (cause) => createApiKeyOperationFailedError("updateApiKey", cause),
   })
 
   return yield* serializeManagedApiKeyEffect(updated)

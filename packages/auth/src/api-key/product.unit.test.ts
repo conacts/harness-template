@@ -5,7 +5,11 @@ import { Effect } from "effect"
 
 import type { UserActorContext } from "../actor.js"
 import { apiKeyConstraints } from "./config.js"
-import type { CreateManagedApiKeyInput, ManagedApiKey } from "./managed.js"
+import type {
+  CreateManagedApiKeyInput,
+  ManagedApiKey,
+  UpdateManagedApiKeyInput,
+} from "./managed.js"
 import { createOrganizationApiKeyService, organizationApiKeyAuditActions } from "./product.js"
 import type { AuthServerService } from "./service.js"
 
@@ -13,7 +17,7 @@ const adminActor: UserActorContext = {
   actorType: "user",
   membership: { id: "member_admin", role: "admin" },
   organizationId: "org_test",
-  permissions: { apiKey: ["create", "delete", "read"] },
+  permissions: { apiKey: ["create", "delete", "read", "update"] },
   userId: "user_admin",
 }
 
@@ -247,6 +251,123 @@ describe("organization API key service", () => {
     })
   )
 
+  it.effect("normalizes updates, verifies ownership, and records changed fields", () =>
+    Effect.gen(function* () {
+      const calls: UpdateManagedApiKeyInput[] = []
+      let getHeaders: Headers | undefined
+      const repository = createMemoryAuditEventRepository()
+      const service = createOrganizationApiKeyService({
+        audit: createAuditService({
+          createId: () => "audit_updated",
+          getRepository: () => repository,
+        }),
+        managedApiKeys: createManagedService({
+          getManagedApiKeyEffect: (_input, options) => {
+            getHeaders = options?.headers
+            return Effect.succeed(apiKeyRecord)
+          },
+          updateManagedApiKeyEffect: (input) => {
+            calls.push(input)
+            return Effect.succeed({
+              ...apiKeyRecord,
+              expiresAt: "2026-07-23T00:00:00.000Z",
+              name: input.name ?? null,
+              permissions: input.permissions ?? null,
+            })
+          },
+        }),
+      })
+
+      const updated = yield* service.updateEffect(
+        adminActor,
+        {
+          expiresIn: 172_800,
+          keyId: " key_test ",
+          name: "  Renamed key  ",
+          permissions: { workspace: ["read", "read"] },
+        },
+        browserRequestContext
+      )
+      const events = yield* repository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: adminActor.organizationId,
+      })
+
+      assert.strictEqual(getHeaders, browserRequestContext.headers)
+      assert.deepStrictEqual(calls, [
+        {
+          configId: "org_test",
+          expiresIn: 172_800,
+          keyId: "key_test",
+          name: "Renamed key",
+          permissions: { organization: ["read"], workspace: ["read"] },
+          userId: "user_admin",
+        },
+      ])
+      assert.strictEqual(updated.name, "Renamed key")
+      assert.deepStrictEqual(events[0]?.metadataJson, {
+        changedFields: ["name", "expiresIn", "permissions"],
+        configId: "org_test",
+        expiresAt: "2026-07-23T00:00:00.000Z",
+        permissionCount: 2,
+        prefix: "org_test",
+      })
+      assert.isFalse(JSON.stringify(events[0]?.metadataJson).includes("Renamed key"))
+    })
+  )
+
+  it.effect("rejects empty updates and member updates before provider calls", () =>
+    Effect.gen(function* () {
+      let calls = 0
+      const service = createOrganizationApiKeyService({
+        managedApiKeys: createManagedService({
+          updateManagedApiKeyEffect: () => {
+            calls += 1
+            return Effect.succeed(apiKeyRecord)
+          },
+        }),
+      })
+
+      const emptyError = yield* Effect.flip(
+        service.updateEffect(adminActor, { keyId: "key_test" }, browserRequestContext)
+      )
+      const permissionError = yield* Effect.flip(
+        service.updateEffect(
+          memberActor,
+          { keyId: "key_test", name: "Denied" },
+          browserRequestContext
+        )
+      )
+
+      assert.strictEqual(emptyError.code, "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID")
+      assert.strictEqual(permissionError.code, "AUTH_ORGANIZATION_API_KEY_PERMISSION_DENIED")
+      assert.strictEqual(calls, 0)
+    })
+  )
+
+  it.effect("fails loudly when audit recording fails after update", () =>
+    Effect.gen(function* () {
+      const service = createOrganizationApiKeyService({
+        audit: createAuditService({
+          getRepository: () => {
+            throw new Error("audit unavailable")
+          },
+        }),
+        managedApiKeys: createManagedService(),
+      })
+
+      const error = yield* Effect.flip(
+        service.updateEffect(
+          adminActor,
+          { keyId: "key_test", name: "Updated before audit failure" },
+          browserRequestContext
+        )
+      )
+
+      assert.strictEqual(error.code, "AUTH_ORGANIZATION_API_KEY_AUDIT_FAILED")
+    })
+  )
+
   it.effect("fails loudly when audit recording fails after creation", () =>
     Effect.gen(function* () {
       const service = createOrganizationApiKeyService({
@@ -299,6 +420,7 @@ function createManagedService(overrides: Partial<AuthServerService> = {}): AuthS
     listManagedApiKeysEffect: () =>
       Effect.succeed({ apiKeys: [apiKeyRecord], limit: 50, offset: 0, total: 1 }),
     revokeManagedApiKeyEffect: () => Effect.succeed({ ...apiKeyRecord, enabled: false }),
+    updateManagedApiKeyEffect: () => Effect.succeed(apiKeyRecord),
     verifyApiKeyEffect: () => Effect.succeed(null),
     ...overrides,
   }

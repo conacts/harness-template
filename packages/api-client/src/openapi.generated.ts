@@ -128,6 +128,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api-keys/{keyId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Update an active-organization API key. */
+    patch: operations["updateOrganizationApiKey"]
+    trace?: never
+  }
   "/api-keys/{keyId}/revoke": {
     parameters: {
       query?: never
@@ -1428,6 +1445,15 @@ export interface components {
       expiresIn: number
       name: string
       permissions: {
+        member?: "read"[]
+        organization?: ("read" | "write")[]
+        workspace?: ("create" | "delete" | "read" | "update")[]
+      }
+    }
+    UpdateOrganizationApiKeyRequest: {
+      expiresIn?: number
+      name?: string
+      permissions?: {
         member?: "read"[]
         organization?: ("read" | "write")[]
         workspace?: ("create" | "delete" | "read" | "update")[]
@@ -4302,6 +4328,86 @@ export interface operations {
         }
       }
       /** @description The key may exist but required audit history failed. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  updateOrganizationApiKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        keyId: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["UpdateOrganizationApiKeyRequest"]
+      }
+    }
+    responses: {
+      /** @description Updated API key metadata. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OrganizationApiKeyResponse"]
+        }
+      }
+      /** @description The API key update is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description A valid browser session is required. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The membership cannot update API keys. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The API key does not belong to the active organization. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description API key update failed. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The key may be updated but required audit history failed. */
       503: {
         headers: {
           [name: string]: unknown

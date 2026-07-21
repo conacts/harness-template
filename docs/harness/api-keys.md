@@ -21,17 +21,18 @@ API keys are owned by Better Auth through `packages/auth`.
 ## Product Management Surface
 
 Authenticated browser sessions manage active-organization credentials through
-`GET /api-keys`, `POST /api-keys`, and `POST /api-keys/{keyId}/revoke`. These
-routes use `requireSessionActor`; they never accept an API key as authority to
-create another API key. `packages/auth` owns the Better Auth operation,
-organization scoping, permission checks, validation, and required audit write.
-`packages/api` is only the browser-session and OpenAPI adapter.
+`GET /api-keys`, `POST /api-keys`, `PATCH /api-keys/{keyId}`, and
+`POST /api-keys/{keyId}/revoke`. These routes use `requireSessionActor`; they
+never accept an API key as authority to manage another API key. `packages/auth`
+owns the Better Auth operation, organization scoping, permission checks,
+validation, and required audit write. `packages/api` is only the
+browser-session and OpenAPI adapter.
 
 The API boundary does not expose Better Auth's direct `/api/auth/api-key/create`,
 `/api/auth/api-key/update`, or `/api/auth/api-key/delete` endpoints. Browser
-mutations must use the product routes above so creation and revocation cannot
-bypass the required audit lifecycle. Other Better Auth routes continue through
-the shared auth handler.
+mutations must use the product routes above so creation, settings updates, and
+revocation cannot bypass the required audit lifecycle. Other Better Auth routes
+continue through the shared auth handler.
 
 Authenticated product listing and ownership lookup forward the original browser
 session headers to Better Auth's `listApiKeys` and `getApiKey` server methods.
@@ -55,23 +56,30 @@ environment prefix.
 Selecting workspace read access also grants the adapter's required
 `organization:read` tenant gate. Selecting workspace create, update, or delete
 access also grants `organization:write`. These prerequisites are composed by
-the auth-owned policy even when a caller bypasses the settings UI. Unselected
-workspace actions remain absent and are denied by the workspace service.
-Members may list sanitized metadata, while the `apiKey:create` and
-`apiKey:delete` permissions restrict creation and revocation to administrators
-and owners.
+the auth-owned policy even when a caller bypasses the settings UI. The same
+normalization applies when updating permissions. Unselected workspace actions
+remain absent and are denied by the workspace service. Members may list
+sanitized metadata, while the `apiKey:create`, `apiKey:update`, and
+`apiKey:delete` permissions restrict creation, update, and revocation to
+administrators and owners.
 
 Creation is the only response that includes the raw secret. The UI keeps it in
 memory, requires copy acknowledgement before dismissal, and does not persist it
-in browser storage. List and revoke responses contain only name, prefix,
-configuration, permissions, timestamps, and status. Cross-organization revoke
-attempts return not found.
+in browser storage. List, update, and revoke responses contain only name,
+prefix, configuration, permissions, timestamps, and status. Update accepts one
+or more of name, expiry, and permissions. It does not expose `enabled`; revoked
+keys cannot be re-enabled through the product surface. Cross-organization
+update and revoke attempts return not found.
 
-Successful creation and revocation emit `api_key.created` and
-`api_key.revoked`. Audit metadata is limited to configuration id, expiry,
-permission count, and prefix. It must never include the raw key or key name.
-Because Better Auth mutates before the audit write, audit failure is fail-loud
-and returns a refresh-to-confirm message rather than claiming rollback.
+Successful creation, update, and revocation emit `api_key.created`,
+`api_key.updated`, and `api_key.revoked`. Audit metadata is limited to
+configuration id, expiry, permission count, prefix, and, for updates, the names
+of changed fields. It must never include the raw key or key name. Better Auth
+owns these credential mutations and does not expose a transaction hook shared
+with the harness audit repository. The subsequent required audit write is
+therefore deliberately fail-loud but non-atomic: failure returns a
+refresh-to-confirm message rather than claiming the Better Auth mutation rolled
+back.
 
 ## Configurations
 

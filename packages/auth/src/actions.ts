@@ -19,6 +19,14 @@ export const authActionManifest = [
     surfaces: [{ operationId: "createOrganizationApiKey", type: "api" }],
   }),
   defineAction({
+    auditExpectations: [{ action: organizationApiKeyAuditActions.updated, outcomes: ["success"] }],
+    id: "api_keys.update",
+    kind: "mutation",
+    owner: "@repo/auth",
+    requiredPermissions: [{ permissions: ["update"], resource: "apiKey" }],
+    surfaces: [{ operationId: "updateOrganizationApiKey", type: "api" }],
+  }),
+  defineAction({
     auditExpectations: [{ action: organizationApiKeyAuditActions.revoked, outcomes: ["success"] }],
     id: "api_keys.revoke",
     kind: "mutation",

@@ -42,7 +42,7 @@ export class OrganizationApiKeyInputError extends Error {
 export class OrganizationApiKeyPermissionDeniedError extends Error {
   readonly code = "AUTH_ORGANIZATION_API_KEY_PERMISSION_DENIED"
 
-  constructor(readonly permission: "create" | "delete" | "read") {
+  constructor(readonly permission: "create" | "delete" | "read" | "update") {
     super("The active organization membership cannot perform this API key operation.")
     this.name = "OrganizationApiKeyPermissionDeniedError"
   }

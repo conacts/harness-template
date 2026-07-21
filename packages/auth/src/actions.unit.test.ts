@@ -18,6 +18,7 @@ import { authActionManifest } from "./actions.js"
 const apiKeyActionCases = [
   { actionId: "api_keys.list", permission: "read" },
   { actionId: "api_keys.create", permission: "create" },
+  { actionId: "api_keys.update", permission: "update" },
   { actionId: "api_keys.revoke", permission: "delete" },
 ] as const
 

@@ -64,5 +64,6 @@ export type {
   OrganizationApiKeyService,
   OrganizationApiKeyServiceEffect,
   RevokeOrganizationApiKeyInput,
+  UpdateOrganizationApiKeyInput,
 } from "./product.js"
 export type { OrganizationApiKeyError, OrganizationApiKeyErrorCode } from "./product-errors.js"

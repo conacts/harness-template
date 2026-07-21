@@ -21,6 +21,7 @@ import type { AuthServerService } from "./service.js"
 export const organizationApiKeyAuditActions = {
   created: "api_key.created",
   revoked: "api_key.revoked",
+  updated: "api_key.updated",
 } as const
 
 export const organizationApiKeyConfigIds = [
@@ -41,6 +42,13 @@ export type RevokeOrganizationApiKeyInput = {
   readonly keyId: string
 }
 
+export type UpdateOrganizationApiKeyInput = {
+  readonly expiresIn?: number
+  readonly keyId: string
+  readonly name?: string
+  readonly permissions?: ApiPermissionSet
+}
+
 export type OrganizationApiKeyRequestContext = {
   readonly headers: Headers
 }
@@ -59,6 +67,11 @@ export type OrganizationApiKeyService = {
     input: RevokeOrganizationApiKeyInput,
     context: OrganizationApiKeyRequestContext
   ) => Effect.Effect<ManagedApiKey, OrganizationApiKeyError>
+  readonly updateEffect: (
+    actor: UserActorContext,
+    input: UpdateOrganizationApiKeyInput,
+    context: OrganizationApiKeyRequestContext
+  ) => Effect.Effect<ManagedApiKey, OrganizationApiKeyError>
 }
 
 export type CreateOrganizationApiKeyServiceOptions = {
@@ -69,6 +82,7 @@ export type CreateOrganizationApiKeyServiceOptions = {
     | "getManagedApiKeyEffect"
     | "listManagedApiKeysEffect"
     | "revokeManagedApiKeyEffect"
+    | "updateManagedApiKeyEffect"
   >
 }
 
@@ -161,16 +175,75 @@ export function createOrganizationApiKeyService(
     return revoked
   })
 
-  return { createEffect, listEffect, revokeEffect }
+  const updateEffect = Effect.fn("auth.organizationApiKeys.update")(function* (
+    actor: UserActorContext,
+    input: UpdateOrganizationApiKeyInput,
+    context: OrganizationApiKeyRequestContext
+  ) {
+    yield* requireApiKeyPermissionEffect(actor, "update")
+    const update = yield* normalizeUpdateInputEffect(input)
+    const existing = yield* options.managedApiKeys.getManagedApiKeyEffect(
+      {
+        keyId: update.keyId,
+        organizationId: actor.organizationId,
+      },
+      { headers: context.headers }
+    )
+    const updated = yield* options.managedApiKeys.updateManagedApiKeyEffect({
+      configId: existing.configId,
+      expiresIn: update.expiresIn,
+      keyId: update.keyId,
+      name: update.name,
+      permissions: update.permissions,
+      userId: actor.userId,
+    })
+
+    yield* recordAuditEffect(audit, {
+      action: organizationApiKeyAuditActions.updated,
+      actor,
+      apiKey: updated,
+      changedFields: update.changedFields,
+    })
+
+    return updated
+  })
+
+  return { createEffect, listEffect, revokeEffect, updateEffect }
 }
 
 const requireApiKeyPermissionEffect = Effect.fn("auth.organizationApiKeys.requirePermission")(
-  function* (actor: UserActorContext, permission: "create" | "delete" | "read") {
+  function* (actor: UserActorContext, permission: "create" | "delete" | "read" | "update") {
     if (!hasProductPermission(actor, { apiKey: [permission] })) {
       return yield* Effect.fail(new OrganizationApiKeyPermissionDeniedError(permission))
     }
   }
 )
+
+const normalizeUpdateInputEffect = Effect.fn("auth.organizationApiKeys.normalizeUpdate")(function* (
+  input: UpdateOrganizationApiKeyInput
+) {
+  const keyId = yield* normalizeKeyIdEffect(input.keyId)
+  const name = input.name === undefined ? undefined : yield* normalizeNameEffect(input.name)
+  const expiresIn =
+    input.expiresIn === undefined ? undefined : yield* normalizeExpiryEffect(input.expiresIn)
+  const permissions =
+    input.permissions === undefined
+      ? undefined
+      : yield* normalizePermissionGrantEffect(input.permissions)
+  const changedFields = [
+    ...(name === undefined ? [] : ["name"]),
+    ...(expiresIn === undefined ? [] : ["expiresIn"]),
+    ...(permissions === undefined ? [] : ["permissions"]),
+  ]
+
+  if (changedFields.length === 0) {
+    return yield* Effect.fail(
+      new OrganizationApiKeyInputError("update", "Provide at least one API key field to update.")
+    )
+  }
+
+  return { changedFields, expiresIn, keyId, name, permissions }
+})
 
 const normalizeOrganizationConfigIdEffect = Effect.fn("auth.organizationApiKeys.normalizeConfig")(
   function* (configId: string) {
@@ -253,6 +326,7 @@ const recordAuditEffect = Effect.fn("auth.organizationApiKeys.recordAudit")(func
     readonly action: string
     readonly actor: UserActorContext
     readonly apiKey: ManagedApiKey
+    readonly changedFields?: readonly string[]
   }
 ) {
   // architecture-allow required-audit-outside-transaction -- Better Auth owns the preceding
@@ -262,6 +336,7 @@ const recordAuditEffect = Effect.fn("auth.organizationApiKeys.recordAudit")(func
       action: input.action,
       actor: { id: input.actor.userId, type: "user" },
       metadata: {
+        ...(input.changedFields ? { changedFields: input.changedFields } : {}),
         configId: input.apiKey.configId,
         expiresAt: input.apiKey.expiresAt,
         permissionCount: Object.values(input.apiKey.permissions ?? {}).reduce(

@@ -11,6 +11,16 @@ const organizationApiKeyGrantSchema = z
   .refine((permissions) => Object.keys(permissions).length > 0, {
     message: "Select at least one permission.",
   })
+const organizationApiKeyExpirySchema = z
+  .number()
+  .int()
+  .min(apiKeyConstraints.expiration.minimumSeconds)
+  .max(apiKeyConstraints.expiration.maximumSeconds)
+const organizationApiKeyNameSchema = z
+  .string()
+  .trim()
+  .min(apiKeyConstraints.name.minimumLength)
+  .max(apiKeyConstraints.name.maximumLength)
 
 export const organizationApiKeyResponseSchema = z
   .object({
@@ -39,21 +49,24 @@ export const organizationApiKeyListResponseSchema = z
   .openapi("OrganizationApiKeyListResponse")
 
 export const createOrganizationApiKeyRequestSchema = z
-  .object({
+  .strictObject({
     configId: z.enum(["org_live", "org_test"]),
-    expiresIn: z
-      .number()
-      .int()
-      .min(apiKeyConstraints.expiration.minimumSeconds)
-      .max(apiKeyConstraints.expiration.maximumSeconds),
-    name: z
-      .string()
-      .trim()
-      .min(apiKeyConstraints.name.minimumLength)
-      .max(apiKeyConstraints.name.maximumLength),
+    expiresIn: organizationApiKeyExpirySchema,
+    name: organizationApiKeyNameSchema,
     permissions: organizationApiKeyGrantSchema,
   })
   .openapi("CreateOrganizationApiKeyRequest")
+
+export const updateOrganizationApiKeyRequestSchema = z
+  .strictObject({
+    expiresIn: organizationApiKeyExpirySchema.optional(),
+    name: organizationApiKeyNameSchema.optional(),
+    permissions: organizationApiKeyGrantSchema.optional(),
+  })
+  .refine((update) => Object.values(update).some((value) => value !== undefined), {
+    message: "Provide at least one API key field to update.",
+  })
+  .openapi("UpdateOrganizationApiKeyRequest")
 
 export const organizationApiKeyParamsSchema = z.object({
   keyId: z
@@ -63,6 +76,7 @@ export const organizationApiKeyParamsSchema = z.object({
 })
 
 export type CreateOrganizationApiKeyRequest = z.infer<typeof createOrganizationApiKeyRequestSchema>
+export type UpdateOrganizationApiKeyRequest = z.infer<typeof updateOrganizationApiKeyRequestSchema>
 export type OrganizationApiKeyResponse = z.infer<typeof organizationApiKeyResponseSchema>
 export type CreatedOrganizationApiKeyResponse = z.infer<
   typeof createdOrganizationApiKeyResponseSchema

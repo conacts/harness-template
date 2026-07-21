@@ -164,6 +164,7 @@ export type {
   OrganizationApiKeyListResponse,
   OrganizationApiKeyManager,
   OrganizationApiKeyResponse,
+  UpdateOrganizationApiKeyRequest,
 } from "./modules/api-keys/index.js"
 // Generator insertion point: API module type exports.
 export type {

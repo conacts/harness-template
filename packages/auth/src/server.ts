@@ -10,6 +10,7 @@ import {
   type ManagedApiKeyAuthApi,
   type ManagedApiKeyEffectOptions,
   type RevokeManagedApiKeyInput,
+  type UpdateManagedApiKeyInput,
 } from "./api-key/managed.js"
 import {
   type VerifyApiKeyAuthApi,
@@ -22,6 +23,7 @@ import {
   type CreateOrganizationApiKeyInput,
   type OrganizationApiKeyRequestContext,
   type RevokeOrganizationApiKeyInput,
+  type UpdateOrganizationApiKeyInput,
 } from "./api-key/product.js"
 import type { UserActorContext } from "./actor.js"
 import {
@@ -125,6 +127,14 @@ export async function revokeOrganizationApiKey(
   return runPromiseEffectOrThrow(organizationApiKeyService.revokeEffect(actor, input, context))
 }
 
+export async function updateOrganizationApiKey(
+  actor: UserActorContext,
+  input: UpdateOrganizationApiKeyInput,
+  context: OrganizationApiKeyRequestContext
+) {
+  return runPromiseEffectOrThrow(organizationApiKeyService.updateEffect(actor, input, context))
+}
+
 export const listManagedApiKeysEffect = Effect.fn("auth.server.managedApiKeys.list")(function* (
   input: ListManagedApiKeysInput,
   options: ManagedApiKeyEffectOptions = {}
@@ -151,6 +161,24 @@ export const revokeManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.r
   const service = createManagedApiKeyService(options.authApi)
 
   return yield* service.revokeManagedApiKeyEffect(input, {
+    database: options.database,
+  })
+})
+
+export async function updateManagedApiKey(
+  input: UpdateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  return runPromiseEffectOrThrow(updateManagedApiKeyEffect(input, options))
+}
+
+export const updateManagedApiKeyEffect = Effect.fn("auth.server.managedApiKeys.update")(function* (
+  input: UpdateManagedApiKeyInput,
+  options: ManagedApiKeyEffectOptions = {}
+) {
+  const service = createManagedApiKeyService(options.authApi)
+
+  return yield* service.updateManagedApiKeyEffect(input, {
     database: options.database,
   })
 })
@@ -263,6 +291,7 @@ export type {
   ManagedApiKeyEffectOptions,
   ManagedApiKeyList,
   RevokeManagedApiKeyInput,
+  UpdateManagedApiKeyInput,
 } from "./api-key/managed.js"
 export type {
   CreateOrganizationApiKeyInput,
@@ -270,6 +299,7 @@ export type {
   OrganizationApiKeyServiceEffect,
   OrganizationApiKeyRequestContext,
   RevokeOrganizationApiKeyInput,
+  UpdateOrganizationApiKeyInput,
 } from "./api-key/product.js"
 export type {
   VerifyApiKeyAuthApi,

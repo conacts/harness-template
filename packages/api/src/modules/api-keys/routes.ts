@@ -23,10 +23,12 @@ import {
   organizationApiKeyListResponseSchema,
   organizationApiKeyParamsSchema,
   organizationApiKeyResponseSchema,
+  updateOrganizationApiKeyRequestSchema,
   type CreateOrganizationApiKeyRequest,
   type CreatedOrganizationApiKeyResponse,
   type OrganizationApiKeyListResponse,
   type OrganizationApiKeyResponse,
+  type UpdateOrganizationApiKeyRequest,
 } from "./schemas.js"
 
 export type OrganizationApiKeyManager = {
@@ -41,6 +43,11 @@ export type OrganizationApiKeyManager = {
   readonly revoke: (
     actor: UserActorContext,
     input: { readonly keyId: string },
+    context: OrganizationApiKeyRequestContext
+  ) => Promise<ManagedApiKey>
+  readonly update: (
+    actor: UserActorContext,
+    input: UpdateOrganizationApiKeyRequest & { readonly keyId: string },
     context: OrganizationApiKeyRequestContext
   ) => Promise<ManagedApiKey>
 }
@@ -117,6 +124,34 @@ const revokeRoute = createRoute({
   tags: ["API Keys"],
 })
 
+const updateRoute = createRoute({
+  method: "patch",
+  operationId: "updateOrganizationApiKey",
+  path: "/{keyId}",
+  request: {
+    body: { content: { "application/json": { schema: updateOrganizationApiKeyRequestSchema } } },
+    params: organizationApiKeyParamsSchema,
+  },
+  responses: {
+    200: jsonResponse("Updated API key metadata.", organizationApiKeyResponseSchema),
+    400: jsonResponse("The API key update is invalid.", errorResponseSchema),
+    401: jsonResponse("A valid browser session is required.", errorResponseSchema),
+    403: jsonResponse("The membership cannot update API keys.", errorResponseSchema),
+    404: jsonResponse(
+      "The API key does not belong to the active organization.",
+      errorResponseSchema
+    ),
+    500: jsonResponse("API key update failed.", errorResponseSchema),
+    503: jsonResponse(
+      "The key may be updated but required audit history failed.",
+      errorResponseSchema
+    ),
+  },
+  security: browserSecurity,
+  summary: "Update an active-organization API key.",
+  tags: ["API Keys"],
+})
+
 export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKeyRoutesOptions) {
   const manager = options.manager ?? createDefaultOrganizationApiKeyManager()
   const app = new OpenAPIHono<{ Variables: SessionAuthVariables }>({
@@ -163,6 +198,28 @@ export function createOrganizationApiKeyRoutes(options: CreateOrganizationApiKey
 
   app.openapi(
     {
+      ...updateRoute,
+      middleware: requireSessionActor({
+        permissions: { apiKey: ["update"] },
+        resolveSessionActor: options.resolveSessionActor,
+      }),
+    },
+    async (c) => {
+      try {
+        const updated = await manager.update(
+          getSessionActor(c),
+          { ...c.req.valid("json"), ...c.req.valid("param") },
+          { headers: c.req.raw.headers }
+        )
+        return c.json(toResponse(updated), 200)
+      } catch (error) {
+        throw mapOrganizationApiKeyRouteError(error)
+      }
+    }
+  )
+
+  app.openapi(
+    {
       ...revokeRoute,
       middleware: requireSessionActor({
         permissions: { apiKey: ["delete"] },
@@ -197,6 +254,10 @@ function createDefaultOrganizationApiKeyManager(): OrganizationApiKeyManager {
     revoke: async (actor, input, context) => {
       const server = await import("@repo/auth/server")
       return server.revokeOrganizationApiKey(actor, input, context)
+    },
+    update: async (actor, input, context) => {
+      const server = await import("@repo/auth/server")
+      return server.updateOrganizationApiKey(actor, input, context)
     },
   }
 }

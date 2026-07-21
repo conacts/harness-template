@@ -6,6 +6,7 @@ import {
   getManagedApiKeyEffect as getManagedApiKeyBaseEffect,
   listManagedApiKeysEffect as listManagedApiKeysBaseEffect,
   revokeManagedApiKeyEffect as revokeManagedApiKeyBaseEffect,
+  updateManagedApiKeyEffect as updateManagedApiKeyBaseEffect,
   type CreatedManagedApiKey,
   type CreateManagedApiKeyInput,
   type GetManagedApiKeyInput,
@@ -14,6 +15,7 @@ import {
   type ManagedApiKeyDatabase,
   type ManagedApiKeyList,
   type RevokeManagedApiKeyInput,
+  type UpdateManagedApiKeyInput,
 } from "./managed.js"
 import type { ApiActorContext } from "./policy.js"
 import { verifyApiKeyEffect as verifyApiKeyBaseEffect, type VerifyApiKeyInput } from "./verify.js"
@@ -41,6 +43,10 @@ export type AuthServerService = {
     input: RevokeManagedApiKeyInput,
     options?: AuthServerManagedApiKeyOptions
   ) => Effect.Effect<ManagedApiKey, AuthError>
+  readonly updateManagedApiKeyEffect: (
+    input: UpdateManagedApiKeyInput,
+    options?: AuthServerManagedApiKeyOptions
+  ) => Effect.Effect<ManagedApiKey, AuthError>
   readonly verifyApiKeyEffect: (
     input: VerifyApiKeyInput
   ) => Effect.Effect<ApiActorContext | null, AuthError>
@@ -63,6 +69,8 @@ export function createAuthServerService(dependencies: AuthServerDependencies): A
       Effect.provide(getManagedApiKeyEffect(input, options), dependenciesLayer),
     revokeManagedApiKeyEffect: (input, options) =>
       Effect.provide(revokeManagedApiKeyEffect(input, options), dependenciesLayer),
+    updateManagedApiKeyEffect: (input, options) =>
+      Effect.provide(updateManagedApiKeyEffect(input, options), dependenciesLayer),
     verifyApiKeyEffect: (input) => Effect.provide(verifyApiKeyEffect(input), dependenciesLayer),
   }
 }
@@ -110,6 +118,18 @@ const revokeManagedApiKeyEffect = Effect.fn("auth.server.service.revokeManagedAp
   const authApi = yield* ManagedApiKeyAuthApiService
 
   return yield* revokeManagedApiKeyBaseEffect(input, {
+    ...options,
+    authApi,
+  })
+})
+
+const updateManagedApiKeyEffect = Effect.fn("auth.server.service.updateManagedApiKey")(function* (
+  input: UpdateManagedApiKeyInput,
+  options: AuthServerManagedApiKeyOptions = {}
+) {
+  const authApi = yield* ManagedApiKeyAuthApiService
+
+  return yield* updateManagedApiKeyBaseEffect(input, {
     ...options,
     authApi,
   })

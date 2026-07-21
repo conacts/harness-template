@@ -83,7 +83,7 @@ describe("Better Auth API keys", () => {
     const actor = await authServer.resolveSessionActor({
       cookie: headers.get("cookie"),
       organizationId: testOrganization.id,
-      permissions: { apiKey: ["create", "delete", "read"] },
+      permissions: { apiKey: ["create", "delete", "read", "update"] },
     })
     const created = await authServer.createOrganizationApiKey(actor, {
       configId: apiKeyConfigIds.orgTest,
@@ -133,6 +133,23 @@ describe("Better Auth API keys", () => {
     ])
     expect(JSON.stringify(auditAfterCreate.rows)).not.toContain(created.key)
 
+    const updated = await authServer.updateOrganizationApiKey(
+      actor,
+      {
+        expiresIn: 172_800,
+        keyId: created.id,
+        name: "Renamed product integration key",
+        permissions: { workspace: ["read"] },
+      },
+      { headers }
+    )
+
+    expect(updated).toMatchObject({
+      id: created.id,
+      name: "Renamed product integration key",
+      permissions: { organization: ["read"], workspace: ["read"] },
+    })
+
     const expiring = await authServer.createManagedApiKey({
       configId: apiKeyConfigIds.orgTest,
       expiresIn: 86_400,
@@ -173,7 +190,11 @@ describe("Better Auth API keys", () => {
         [testOrganization.id]
       )
     ).resolves.toMatchObject({
-      rows: [{ action: "api_key.created" }, { action: "api_key.revoked" }],
+      rows: [
+        { action: "api_key.created" },
+        { action: "api_key.updated" },
+        { action: "api_key.revoked" },
+      ],
     })
   })
 
