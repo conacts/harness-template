@@ -176,22 +176,23 @@ after that checkout reaches a terminal state.
 
 The hosted flow records a providerless pending checkout intent and required
 `billing.checkout.started` audit event before calling Stripe. The intent owns
-the stable checkout id, customer link, hosted URLs, Stripe idempotency key, and
-an explicit Checkout expiration 23 hours after the request. The service sends
-that same expiration to Stripe. This keeps the complete retry window inside
+the stable checkout id, customer link, hosted URLs, selected fixed Stripe Price
+id, Stripe idempotency key, and an explicit Checkout expiration 23 hours after
+the request. The service sends that same Price and expiration to Stripe. This
+keeps the complete retry window inside
 Stripe's documented minimum 24-hour idempotency retention while making the
 provider Session's terminal boundary durable locally.
 
 If Stripe succeeds but its response or the safe session-id attachment is lost,
-a matching retry resumes the providerless intent with the exact same parameters
-and key only while its persisted expiration remains more than Stripe's 30-minute
-minimum Checkout creation horizon away. Different URLs remain blocked during
-that reusable interval. Once the remaining expiration reaches 30 minutes, the
-service never sends the old cutoff or key to a new Stripe create call: it
-retains the ambiguous intent so a late webhook can still reconcile its stable
-checkout id, but lets a corrected or matching request create a fresh audited
-intent, cutoff, and key. A provider-attached pending checkout remains a
-conflict. Stripe calls stay outside the intent transaction.
+a matching retry resumes the providerless intent with the exact same Price,
+parameters, and key only while its persisted expiration remains more than
+Stripe's 30-minute minimum Checkout creation horizon away. Different URLs
+remain blocked during that reusable interval. Once the remaining expiration
+reaches 30 minutes, the service never sends the old cutoff or key to a new
+Stripe create call: it retains the ambiguous intent so a late webhook can still
+reconcile its stable checkout id, but lets a corrected or matching request
+create a fresh audited intent, cutoff, and key. A provider-attached pending
+checkout remains a conflict. Stripe calls stay outside the intent transaction.
 
 Custom repository or audit-service injection uses the direct transaction runner
 for memory tests and explicit adapters. That path still fails loudly on audit

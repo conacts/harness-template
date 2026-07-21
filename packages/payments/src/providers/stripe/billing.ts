@@ -30,6 +30,7 @@ export type StripeBillingProvider = {
   readonly createCustomerEffect: (
     input: StripeCreateCustomerInput
   ) => Effect.Effect<StripeCustomerResult, PaymentsProviderError>
+  readonly getFixedMonthlyPriceId: () => StripePriceId
   readonly retrieveSubscriptionEffect: (
     input: StripeRetrieveSubscriptionInput
   ) => Effect.Effect<StripeSubscriptionSnapshot, PaymentsProviderError>
@@ -290,6 +291,7 @@ export function createStripeBillingProvider(
     constructWebhookEventEffect,
     createCheckoutSessionEffect,
     createCustomerEffect,
+    getFixedMonthlyPriceId,
     retrieveSubscriptionEffect,
   }
 }

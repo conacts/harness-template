@@ -226,6 +226,7 @@ describe("PaymentsService", () => {
       expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_hosted",
       organizationId: "org_123",
+      priceId: "price_test_fixed_monthly",
       providerCustomerId: "cus_test_123",
       successUrl: "https://example.com/success",
     })
@@ -429,6 +430,7 @@ describe("PaymentsService", () => {
       idempotencyKey:
         "harness:billing.checkout_session.create:org_123:billing_checkout_after_customer_race",
       organizationId: "org_123",
+      priceId: "price_test_fixed_monthly",
       providerCustomerId: existingCustomer.providerCustomerId,
       successUrl: "https://example.com/success",
     })
@@ -617,7 +619,9 @@ describe("PaymentsService", () => {
   it("reuses a providerless checkout intent after Stripe succeeds but local attachment fails", async () => {
     const memoryRepository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
-    const stripe = createStripeBillingProviderStub()
+    let fixedPriceId: "price_original" | "price_reconfigured" = "price_original"
+    const getFixedMonthlyPriceId = vi.fn(() => fixedPriceId)
+    const stripe = createStripeBillingProviderStub({ getFixedMonthlyPriceId })
     const createCheckoutSessionId = vi
       .fn<() => string>()
       .mockReturnValueOnce("billing_checkout_recovery")
@@ -661,18 +665,30 @@ describe("PaymentsService", () => {
     } as const
 
     const firstExit = await Effect.runPromiseExit(service.createHostedCheckoutSessionEffect(input))
+    const durableIntent = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_recovery",
+        organizationId: "org_123",
+      })
+    )
+    fixedPriceId = "price_reconfigured"
     const recovered = await Effect.runPromise(service.createHostedCheckoutSessionEffect(input))
     const providerCalls = vi.mocked(stripe.createCheckoutSessionEffect).mock.calls
 
     expect(findFailedError(firstExit)).toBeInstanceOf(PaymentsRepositoryError)
     expect(createCheckoutSessionId).toHaveBeenCalledTimes(1)
     expect(createCheckoutRecord).toHaveBeenCalledTimes(1)
+    expect(getFixedMonthlyPriceId).toHaveBeenCalledTimes(1)
     expect(providerCalls).toHaveLength(2)
     expect(providerCalls[1]?.[0]).toEqual(providerCalls[0]?.[0])
     expect(providerCalls[0]?.[0]).toMatchObject({
       billingCheckoutSessionId: "billing_checkout_recovery",
       expiresAt: hostedCheckoutExpiresAt,
       idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_recovery",
+      priceId: "price_original",
+    })
+    expect(durableIntent?.metadataJson).toMatchObject({
+      providerPriceId: "price_original",
     })
     expect(recovered.checkoutSession).toMatchObject({
       id: "billing_checkout_recovery",
@@ -1872,6 +1888,9 @@ function createStripeBillingProviderStub(
           providerCustomerId: "cus_test_123",
         })
       ),
+    getFixedMonthlyPriceId:
+      overrides.getFixedMonthlyPriceId ??
+      vi.fn<StripeBillingProvider["getFixedMonthlyPriceId"]>(() => "price_test_fixed_monthly"),
     retrieveSubscriptionEffect:
       overrides.retrieveSubscriptionEffect ??
       vi.fn<StripeBillingProvider["retrieveSubscriptionEffect"]>((input) =>

@@ -14,9 +14,10 @@ describe("createStripeBillingProvider", () => {
       subscription: null,
       url: "https://checkout.stripe.com/cs_test_expiration",
     } as never)
+    const getFixedMonthlyPriceId = vi.fn(() => "price_test_reconfigured" as const)
     const provider = createStripeBillingProvider({
       getClient: () => client,
-      getFixedMonthlyPriceId: () => "price_test_expiration",
+      getFixedMonthlyPriceId,
     })
     const expiresAt = new Date("2026-05-22T12:30:00.000Z")
 
@@ -28,6 +29,7 @@ describe("createStripeBillingProvider", () => {
         expiresAt,
         idempotencyKey: "checkout-expiration-key",
         organizationId: "org_expiration",
+        priceId: "price_test_persisted",
         providerCustomerId: "cus_test_expiration",
         successUrl: "https://example.com/success",
       })
@@ -36,11 +38,18 @@ describe("createStripeBillingProvider", () => {
     expect(createSession).toHaveBeenCalledWith(
       expect.objectContaining({
         expires_at: Math.floor(expiresAt.getTime() / 1_000),
+        line_items: [
+          {
+            price: "price_test_persisted",
+            quantity: 1,
+          },
+        ],
       }),
       {
         idempotencyKey: "checkout-expiration-key",
       }
     )
+    expect(getFixedMonthlyPriceId).not.toHaveBeenCalled()
   })
 
   it("verifies webhook payloads through Stripe's async verifier", async () => {

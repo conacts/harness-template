@@ -140,6 +140,7 @@ describe("payments service transaction integration", () => {
       constructWebhookEventEffect: () => Effect.die("webhook should not run"),
       createCheckoutSessionEffect,
       createCustomerEffect: () => Effect.die("customer creation should not run"),
+      getFixedMonthlyPriceId: () => "price_test_fixed_monthly",
       retrieveSubscriptionEffect: () => Effect.die("subscription retrieval should not run"),
     } satisfies StripeBillingProvider
     const service = createPaymentsService({

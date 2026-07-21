@@ -14,6 +14,7 @@ import {
   PaymentsRepositoryError,
   PaymentsStateError,
 } from "../errors.js"
+import type { StripePriceId } from "../env.js"
 import {
   createBillingCheckoutSessionId,
   createBillingCustomerId,
@@ -73,6 +74,7 @@ import { createHandledWebhookResult, createUnhandledWebhookResult } from "./webh
 
 const stripeCheckoutSessionLifetimeMs = 23 * 60 * 60 * 1_000
 const stripeCheckoutSessionMinimumCreationHorizonMs = 30 * 60 * 1_000
+const checkoutIntentProviderPriceIdMetadataKey = "providerPriceId"
 
 export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
   const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
@@ -230,7 +232,8 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     )
 
     const requestedAt = now()
-    const resumableCheckoutIntent = isResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
+    const resumableCheckout = resolveResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
+    const resumableCheckoutIntent = resumableCheckout?.checkoutSession ?? null
     const staleCheckoutIntent = isStaleProviderlessCheckoutIntent(
       pendingCheckoutSession,
       requestedAt
@@ -277,6 +280,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       })
     const expiresAt =
       resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
+    const priceId = resumableCheckout?.priceId ?? stripeProvider.getFixedMonthlyPriceId()
     const checkoutIntent =
       resumableCheckoutIntent ??
       (yield* createCheckoutSessionRecordEffect({
@@ -290,6 +294,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         idempotencyKey,
         metadataJson: {
           checkoutUrlRequested: true,
+          [checkoutIntentProviderPriceIdMetadataKey]: priceId,
         },
         mode: "subscription",
         organizationId,
@@ -302,6 +307,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       expiresAt,
       idempotencyKey,
       organizationId,
+      priceId,
       providerCustomerId: customer.providerCustomerId,
       successUrl: checkoutIntent.successUrl,
     })
@@ -872,23 +878,44 @@ function createStripeCheckoutSessionExpiresAt(requestedAt: Date): Date {
   )
 }
 
-function isResumableCheckoutIntent(
+function resolveResumableCheckoutIntent(
   checkoutSession: BillingCheckoutSessionRecord | null,
   requestedAt: Date
-): BillingCheckoutSessionRecord | null {
+): {
+  readonly checkoutSession: BillingCheckoutSessionRecord
+  readonly priceId: StripePriceId
+} | null {
+  const priceId = readCheckoutIntentProviderPriceId(checkoutSession)
+
   if (
     !checkoutSession ||
     checkoutSession.mode !== "subscription" ||
     checkoutSession.providerCheckoutSessionId ||
     !checkoutSession.idempotencyKey ||
     !checkoutSession.expiresAt ||
+    !priceId ||
     checkoutSession.expiresAt.getTime() <=
       requestedAt.getTime() + stripeCheckoutSessionMinimumCreationHorizonMs
   ) {
     return null
   }
 
-  return checkoutSession
+  return {
+    checkoutSession,
+    priceId,
+  }
+}
+
+function readCheckoutIntentProviderPriceId(
+  checkoutSession: BillingCheckoutSessionRecord | null
+): StripePriceId | null {
+  const value = checkoutSession?.metadataJson?.[checkoutIntentProviderPriceIdMetadataKey]
+
+  if (typeof value !== "string" || !value.startsWith("price_") || value.length <= "price_".length) {
+    return null
+  }
+
+  return value as StripePriceId
 }
 
 function isStaleProviderlessCheckoutIntent(
