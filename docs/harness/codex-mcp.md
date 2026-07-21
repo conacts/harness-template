@@ -11,8 +11,9 @@ disabled by default.
 
 Codex app local environment setup is separate from MCP server configuration.
 The tracked `.codex/environments/environment.toml` points to
-`scripts/codex/setup-worktree.sh` so newly created Codex worktrees install
-dependencies, restore repo skills, create the local Codex env placeholder,
+`.codex/setup-worktree.sh` so newly created Codex worktrees install
+dependencies, restore repo skills, clone the ignored Effect source reference,
+create the local Codex env placeholder,
 seed root `.env.local` from `.env.example` when missing, derive
 `.harness/local/resolved.env`, and build before the thread starts.
 

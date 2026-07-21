@@ -70,6 +70,27 @@ printf 'ambient pnpm is unusable\n' >&2
 exit 1
 EOF
 
+cat >"$fixture_dir/bin/git" <<'EOF'
+#!/bin/sh
+case "${1:-}" in
+  clone)
+    printf '%s\n' "$*" >>"$GIT_LOG"
+    mkdir -p "$3/.git"
+    ;;
+  -C)
+    if [ "${3:-}" = "rev-parse" ] && [ "${4:-}" = "--is-inside-work-tree" ] && [ -d "$2/.git" ]; then
+      printf 'true\n'
+      exit 0
+    fi
+    exit 1
+    ;;
+  *)
+    printf 'unexpected git command: %s\n' "$*" >&2
+    exit 1
+    ;;
+esac
+EOF
+
 cat >"$fixture_dir/home/.nvm/nvm.sh" <<'EOF'
 : "${CODEX_NVM_NOUNSET_PROBE}"
 if [ -n "${NVM_SOURCE_LOG:-}" ]; then
@@ -84,6 +105,7 @@ nvm() {
 EOF
 
 chmod +x \
+  "$fixture_dir/bin/git" \
   "$fixture_dir/bin/node" \
   "$fixture_dir/bin/pnpm" \
   "$fixture_dir/node-24/bin/node" \
@@ -103,6 +125,7 @@ run_setup_case() {
   expected_nvm_source="$5"
   case_worktree="$fixture_dir/worktree-$case_name"
   case_log="$fixture_dir/pnpm-$case_name.log"
+  git_log="$fixture_dir/git-$case_name.log"
   health_record_log="$fixture_dir/health-$case_name.log"
   nvm_source_log="$fixture_dir/nvm-$case_name.log"
   mkdir -p "$case_worktree"
@@ -113,6 +136,7 @@ run_setup_case() {
       AMBIENT_NODE_MAJOR="$ambient_node_major" \
       AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
       HOME="$fixture_dir/home" \
+      GIT_LOG="$git_log" \
       HEALTH_RECORD_LOG="$health_record_log" \
       NVM_DIR="$fixture_dir/home/.nvm" \
       NVM_PNPM_MODE="$nvm_pnpm_mode" \
@@ -120,7 +144,7 @@ run_setup_case() {
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
-      sh "$repository_root/scripts/codex/setup-worktree.sh"
+      sh "$repository_root/.codex/setup-worktree.sh"
   )
 
   actual_commands="$(cat "$case_log")"
@@ -137,6 +161,82 @@ run_setup_case() {
 
   if ! grep -q '^record-setup --status success ' "$health_record_log"; then
     printf 'Expected a successful setup health record for %s\n' "$case_name" >&2
+    exit 1
+  fi
+
+  expected_git_command_prefix='clone https://github.com/Effect-TS/effect-smol .repos/effect.tmp.'
+  actual_git_command="$(cat "$git_log")"
+  case "$actual_git_command" in
+    "$expected_git_command_prefix"*) ;;
+    *)
+      printf 'Unexpected Effect checkout command for %s: %s\n' "$case_name" "$actual_git_command" >&2
+      exit 1
+      ;;
+  esac
+
+  if [ ! -d "$case_worktree/.repos/effect/.git" ]; then
+    printf 'Expected a complete Effect checkout for %s\n' "$case_name" >&2
+    exit 1
+  fi
+
+  (
+    cd "$case_worktree"
+    env -i \
+      AMBIENT_NODE_MAJOR="$ambient_node_major" \
+      AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
+      HOME="$fixture_dir/home" \
+      GIT_LOG="$git_log" \
+      HEALTH_RECORD_LOG="$health_record_log" \
+      NVM_DIR="$fixture_dir/home/.nvm" \
+      NVM_PNPM_MODE="$nvm_pnpm_mode" \
+      NVM_SOURCE_LOG="$nvm_source_log" \
+      PATH="$fixture_dir/bin:/usr/bin:/bin" \
+      SETUP_LOG="$case_log" \
+      SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
+      sh "$repository_root/.codex/setup-worktree.sh"
+  )
+
+  if [ "$(wc -l <"$git_log" | tr -d ' ')" != "1" ]; then
+    printf 'Expected the Effect checkout to be idempotent for %s\n' "$case_name" >&2
+    exit 1
+  fi
+}
+
+run_partial_effect_checkout_case() {
+  case_worktree="$fixture_dir/worktree-partial-effect"
+  case_log="$fixture_dir/pnpm-partial-effect.log"
+  git_log="$fixture_dir/git-partial-effect.log"
+  health_record_log="$fixture_dir/health-partial-effect.log"
+  mkdir -p "$case_worktree/.repos/effect"
+  : >"$case_worktree/.repos/effect/partial-clone"
+
+  (
+    cd "$case_worktree"
+    env -i \
+      AMBIENT_NODE_MAJOR="24" \
+      AMBIENT_PNPM_MODE="working" \
+      GIT_LOG="$git_log" \
+      HEALTH_RECORD_LOG="$health_record_log" \
+      HOME="$fixture_dir/home" \
+      NVM_DIR="$fixture_dir/home/.nvm" \
+      PATH="$fixture_dir/bin:/usr/bin:/bin" \
+      SETUP_LOG="$case_log" \
+      SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
+      sh "$repository_root/.codex/setup-worktree.sh"
+  )
+
+  if [ ! -d "$case_worktree/.repos/effect/.git" ]; then
+    printf 'Expected setup to replace a partial Effect checkout\n' >&2
+    exit 1
+  fi
+
+  if [ -e "$case_worktree/.repos/effect/partial-clone" ]; then
+    printf 'Expected setup to discard the partial Effect checkout\n' >&2
+    exit 1
+  fi
+
+  if [ "$(wc -l <"$git_log" | tr -d ' ')" != "1" ]; then
+    printf 'Expected one Effect checkout attempt for a partial directory\n' >&2
     exit 1
   fi
 }
@@ -158,7 +258,7 @@ run_node_unavailable_case() {
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
-      sh "$repository_root/scripts/codex/setup-worktree.sh"
+      sh "$repository_root/.codex/setup-worktree.sh"
   ) >"$case_output" 2>&1; then
     printf 'Expected setup to fail when Node.js 24 is unavailable\n' >&2
     exit 1
@@ -179,6 +279,7 @@ run_setup_case "direct-node24" "24" "working" "broken" ""
 run_setup_case "ambient-pnpm" "26" "working" "broken" "sourced"
 run_setup_case "nvm-pnpm" "26" "broken" "working" "sourced"
 run_setup_case "wrong-version-pnpm" "26" "wrong-version" "working" "sourced"
+run_partial_effect_checkout_case
 run_node_unavailable_case
 
 printf 'setup-worktree Node and pnpm selection regressions passed\n'
