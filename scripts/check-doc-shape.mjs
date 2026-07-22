@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const readmePath = path.join(root, "README.md")
+const queuesDocPath = path.join(root, "docs/harness/queues.md")
 const workspaceRoots = ["apps", "packages"]
 const allowedDocOnlyShapeEntries = new Set(["packages/observability"])
 
@@ -52,6 +53,33 @@ const expectedShapeEntries = new Set([...workspaceShapeEntries, ...allowedDocOnl
 const documentedShapeEntries = collectDocumentedShapeEntries(readCurrentShapeSection())
 const documentedShapeEntrySet = new Set(documentedShapeEntries)
 const failures = []
+const queuesDoc = readFileSync(queuesDocPath, "utf8")
+const asyncInventory = /^## Async Side-Effect Inventory\n(?<section>[\s\S]*?)^## Consuming$/m.exec(
+  queuesDoc
+)?.groups?.section
+
+if (!asyncInventory) {
+  failures.push("docs/harness/queues.md is missing the Async Side-Effect Inventory.")
+} else {
+  const authRow = /^\| Auth \(`packages\/auth`\) \|.*$/m.exec(asyncInventory)?.[0]
+  const emailRow = /^\| Email \(`packages\/email`\) \|.*$/m.exec(asyncInventory)?.[0]
+
+  if (
+    !asyncInventory.includes("`required non-atomic audit`") ||
+    !authRow?.includes("organization.profile.updated") ||
+    !authRow.includes("@repo/email") ||
+    !authRow.includes("`required non-atomic audit`") ||
+    !authRow.includes("`recomputable/direct`")
+  ) {
+    failures.push(
+      "Async Side-Effect Inventory must classify Auth invitation delivery and required non-atomic profile audit boundaries."
+    )
+  }
+
+  if (!emailRow?.includes("`packages/auth` owns")) {
+    failures.push("Async Side-Effect Inventory must name Auth as the email recovery owner.")
+  }
+}
 
 for (const entry of allowedDocOnlyShapeEntries) {
   if (!existsSync(path.join(root, entry))) {
