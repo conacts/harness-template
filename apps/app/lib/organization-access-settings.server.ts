@@ -100,9 +100,7 @@ export async function loadOrganizationAccessSettings(
         .filter((invitation) => invitation.organizationId === organizationId)
         .map(({ id, organizationId: _organizationId, ...invitation }) => ({
           ...invitation,
-          expired:
-            invitation.status === "pending" &&
-            new Date(invitation.expiresAt).getTime() <= Date.now(),
+          expired: isPendingInvitationExpired(invitation),
           reference: createOrganizationInvitationReference(id),
         })),
       members: membersState.data.members.filter(
@@ -211,7 +209,14 @@ export async function resolveOrganizationInvitationId(
       (invitation) =>
         invitation.organizationId === organizationId &&
         invitation.status === "pending" &&
+        !isPendingInvitationExpired(invitation) &&
         createOrganizationInvitationReference(invitation.id) === reference
     )?.id ?? null
   )
+}
+
+function isPendingInvitationExpired(
+  invitation: Pick<z.infer<typeof rawInvitationSchema>, "expiresAt" | "status">
+): boolean {
+  return invitation.status === "pending" && new Date(invitation.expiresAt).getTime() <= Date.now()
 }

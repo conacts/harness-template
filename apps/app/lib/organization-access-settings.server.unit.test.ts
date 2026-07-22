@@ -201,6 +201,38 @@ describe("organization access settings loader", () => {
     }
   )
 
+  it("does not resolve an expired pending invitation for cancellation", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2030-01-03T00:00:00.000Z"))
+
+    try {
+      await expect(
+        resolveOrganizationInvitationId(
+          "session=redacted",
+          organizationId,
+          createOrganizationInvitationReference(invitationId),
+          {
+            apiUrl: "https://api.example.test",
+            fetch: async () =>
+              Response.json([
+                {
+                  createdAt: "2030-01-01T00:00:00.000Z",
+                  email: "invitee@example.test",
+                  expiresAt: "2030-01-03T00:00:00.000Z",
+                  id: invitationId,
+                  organizationId,
+                  role: "member",
+                  status: "pending",
+                },
+              ]),
+          }
+        )
+      ).resolves.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.each([
     [403, "authorization"],
     [500, "failure"],
