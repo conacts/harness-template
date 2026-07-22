@@ -323,6 +323,7 @@ export function createMemoryStorageService(options: { readonly createId: () => s
           provider: input.provider ?? "vercel_blob",
           purpose: input.purpose,
           status: "pending",
+          uploadAttemptedAt: null,
           updatedAt: connectorsTestDate,
           visibility: input.visibility ?? "organization",
         } satisfies StorageObjectRecord

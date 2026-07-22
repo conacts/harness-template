@@ -107,6 +107,9 @@ Storage metadata has database-level checks for owner/provider/status/visibility
 and purpose values, non-empty object keys and content types, non-negative byte
 sizes, and organization-owner consistency. Keep those constraints aligned with
 the storage package constants when adding lifecycle states or providers.
+`storage_object.upload_attempted_at` is the conservative durable marker written
+before a provider upload; a pending row with that timestamp must use the
+Storage-owned repair path instead of byte-free reservation deletion.
 
 `document`, `document_version`, `document_parse_run`, `document_chunk`, and
 `document_source_span` are the template-level artifact workflow tables.

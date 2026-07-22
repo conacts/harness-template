@@ -73,6 +73,7 @@ export function buildStorageObjectRecord(
     provider: input.provider ?? "local_fake",
     purpose: input.purpose,
     status: input.status ?? "pending",
+    uploadAttemptedAt: null,
     updatedAt: storageTestDate,
     visibility: input.visibility ?? "private",
     ...overrides,

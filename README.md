@@ -151,6 +151,7 @@ pnpm dev:direct
 pnpm build
 pnpm start
 pnpm db:setup
+pnpm storage:repair --owner-type organization --organization-id org_123 --storage-object-id obj_123
 pnpm db:generate
 pnpm db:migrate
 pnpm db:studio

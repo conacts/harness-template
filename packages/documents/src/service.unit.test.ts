@@ -1610,6 +1610,7 @@ function createStorageObjectRecord(input: {
     provider: "vercel_blob",
     purpose: "document",
     status: input.status,
+    uploadAttemptedAt: null,
     updatedAt: documentsTestDate,
     visibility: "organization",
   }

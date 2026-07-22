@@ -53,6 +53,7 @@ export type UpdateStorageObjectStatusInput = StorageObjectScopeInput & {
   readonly deletedAt?: Date | null
   readonly expectedStatus?: StorageObjectRecord["status"]
   readonly status: StorageObjectStatus
+  readonly uploadAttemptedAt?: Date | null
 }
 
 export type StorageObjectRepository = {
@@ -146,6 +147,7 @@ export function createDrizzleStorageObjectRepository(
             checksumSha256: input.checksumSha256,
             deletedAt: input.deletedAt,
             status: input.status,
+            uploadAttemptedAt: input.uploadAttemptedAt,
           })
           .where(storageObjectUpdateWhere(input))
           .returning()

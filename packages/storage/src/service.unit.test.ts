@@ -67,6 +67,7 @@ describe("createStorageService", () => {
         provider: "vercel_blob",
         purpose: "document",
         status: "pending",
+        uploadAttemptedAt: null,
         updatedAt: stableDate,
         visibility: "organization",
       })
@@ -421,6 +422,42 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("reports an unattempted reservation disposition without provider deletion", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const result = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(result.disposition, "abandoned_unattempted_reservation")
+      assert.strictEqual(result.providerDeleteAttempted, false)
+      assert.strictEqual(result.storageObject.status, "deleted")
+      assert.strictEqual(blobService.deleteCalls.length, 0)
+    })
+  )
+
   it.effect("deletes provider bytes when a pending delete loses its claim to an upload", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
@@ -556,6 +593,209 @@ describe("createStorageService", () => {
       assert.strictEqual(blobService.uploadCalls.length, 1)
       assert.strictEqual(blobService.deleteCalls.length, 0)
       assert.strictEqual(pendingRecord.status, "pending")
+      assert.deepStrictEqual(pendingRecord.uploadAttemptedAt, stableDate)
+    })
+  )
+
+  it.effect("repairs a possible uploaded orphan by deleting bytes and tombstoning metadata", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      const result = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const repeated = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(result.disposition, "deleted_possible_bytes")
+      assert.strictEqual(result.providerDeleteAttempted, true)
+      assert.strictEqual(result.storageObject.status, "deleted")
+      assert.strictEqual(repeated.disposition, "already_deleted")
+      assert.strictEqual(repeated.providerDeleteAttempted, false)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
+    })
+  )
+
+  it.effect("keeps possible bytes discoverable when repair deletion fails", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
+      const blobService = createMemoryStorageBlobService({
+        deleteError: new Error("provider unavailable"),
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      const error = yield* Effect.flip(
+        service.repairStorageObjectEffect({
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+      const record = yield* service.getStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(error, StorageBlobProviderError)
+      assert.strictEqual(record.status, "failed")
+      assert.deepStrictEqual(record.uploadAttemptedAt, stableDate)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
+    })
+  )
+
+  it.effect("does not call the provider when upload-attempt persistence fails", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failStorageObjectStatusUpdate(memoryRepository, "pending")
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageObjectRepositoryError)
+      assert.strictEqual(error.operation, "updateStorageObjectStatus:pending")
+      assert.strictEqual(blobService.uploadCalls.length, 0)
+    })
+  )
+
+  it.effect("rejects a blind upload retry while possible bytes require repair", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner: {
+            organizationId: "org_1",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageObjectInputError)
+      assert.strictEqual(error.field, "uploadAttemptedAt")
+      assert.strictEqual(blobService.uploadCalls.length, 1)
     })
   )
 
@@ -1406,6 +1646,7 @@ function createStorageObjectRecord(input: CreateStorageObjectRecordInput): Stora
     provider: input.provider ?? "vercel_blob",
     purpose: input.purpose,
     status: input.status ?? "pending",
+    uploadAttemptedAt: null,
     updatedAt: stableDate,
     visibility: input.visibility ?? "private",
   }
@@ -1422,6 +1663,8 @@ function updateStorageObjectRecord(
       input.checksumSha256 === undefined ? record.checksumSha256 : input.checksumSha256,
     deletedAt: input.deletedAt === undefined ? record.deletedAt : input.deletedAt,
     status: input.status,
+    uploadAttemptedAt:
+      input.uploadAttemptedAt === undefined ? record.uploadAttemptedAt : input.uploadAttemptedAt,
     updatedAt: stableDate,
   }
 }

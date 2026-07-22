@@ -83,6 +83,11 @@ use. `deleted` means the object should no longer be served. `quarantined` is for
 future security or policy checks. `failed` is for failed upload or generation
 attempts.
 
+`upload_attempted_at` distinguishes a byte-free reservation from a reservation
+whose deterministic provider key may contain bytes. Storage records it before
+calling the provider. A non-null value is deliberately conservative: it means
+the provider mutation may have happened, not that availability was proven.
+
 Lifecycle metadata updates must include the expected current status at the
 repository layer. Service prechecks are not enough: concurrent `available`,
 `failed`, and `deleted` transitions must not overwrite each other after both
@@ -98,18 +103,25 @@ with full audit history.
   object key. Custom object keys are allowed only after passing the same
   provider object-key validation used by byte operations.
 - `uploadReservedStorageObjectEffect` loads the reserved row by owner scope,
-  uploads bytes to the reserved key, and marks the row `available` after the
-  provider write succeeds. The upload body must have a known byte length and
-  checksum before the provider call; the service verifies byte size and any
-  supplied reserved checksum before marking metadata available.
+  persists `upload_attempted_at`, uploads bytes to the reserved key, and marks
+  the row `available` after the provider write succeeds. The upload body must
+  have a known byte length and checksum before the provider call; the service
+  verifies byte size and any supplied reserved checksum before recording the
+  attempt. A second upload is rejected while possible bytes require repair.
 - `markStorageObjectAvailableEffect` is available for non-Blob flows that have
   already made bytes durable and need to complete the metadata transition.
 - `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
   or generation does not produce durable bytes.
-- `deleteStorageObjectEffect` marks `pending` rows `deleted` before any provider
-  delete, because bytes may not exist yet and concurrent uploads must not be
-  orphaned. For `available`, `failed`, or `quarantined` rows, it deletes
-  provider bytes by object key, then marks the row `deleted`.
+- `deleteStorageObjectEffect` marks never-attempted `pending` rows `deleted`
+  without a provider call. For an upload-attempted `pending` row it first
+  claims repair by moving the row to `failed`, then deletes the deterministic
+  provider key and tombstones metadata. `available`, `failed`, and
+  `quarantined` rows follow the same delete-then-tombstone path. This ordering
+  keeps a concurrent upload from becoming available after repair claimed it.
+- `repairStorageObjectEffect` exposes the same idempotent path with typed,
+  secret-free disposition evidence for operators. It reports whether the
+  reservation was abandoned without a provider call, possible bytes were
+  deleted, or the object was already tombstoned.
 - `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
   documented reason to handle byte deletion elsewhere.
 - `readStorageObjectTextEffect` loads an `available` row by owner scope, reads
@@ -138,8 +150,11 @@ The current reconciliation contract is:
 | Upload | reported failure | `pending -> failed` fails or loses a status race | the surfaced metadata error and a fresh owner-scoped row read are authoritative; the original provider error may be superseded and byte presence remains ambiguous | caller preserves the storage object id, rereads metadata, and escalates provider verification or durable cleanup to the owning product flow; blind upload retry is unsafe |
 | Upload | succeeds | `pending -> available` succeeds | row and deterministic object key agree | none |
 | Upload | succeeds | availability transition loses to a concurrent delete | service synchronously deletes the deterministic key and returns the lifecycle error | storage owns the foreground cleanup; a cleanup failure is returned and requires operator or durable product compensation |
-| Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` | caller must preserve the storage object id and escalate repair; blind upload retry is unsafe because overwrite is disabled |
+| Upload attempt record | repository write fails | remains never-attempted `pending` | provider has not been called | caller may retry after the repository is healthy |
+| Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` with `upload_attempted_at` | caller preserves the storage object id and runs delete-and-tombstone repair; blind upload retry is rejected because overwrite is disabled |
 | Delete a proven byte-free reservation | not called | `pending -> deleted` succeeds | tombstone is authoritative only when no provider upload was attempted | caller must not use this shortcut for a reservation with an ambiguous upload outcome |
+| Repair an upload-attempted reservation | deterministic delete succeeds | `pending -> failed -> deleted` succeeds | provider key and tombstone agree | none; repeating repair returns the existing tombstone |
+| Repair an upload-attempted reservation | deterministic delete fails | remains `failed` | possible bytes remain discoverable and ordinary pending deletion cannot skip the provider | retry the same repair after provider recovery |
 | Delete an object that may have bytes | reported failure | unchanged | the prior row remains authoritative; byte presence is unknown | retry only when the provider delete contract is idempotent, otherwise verify provider state or use durable product compensation |
 | Delete an object that may have bytes | succeeds | `available`, `failed`, or `quarantined` -> `deleted` succeeds | tombstone and provider agree | none |
 | Delete an object that may have bytes | succeeds | tombstone transition fails | bytes are absent or deletion was accepted while metadata remains non-deleted | retry the idempotent delete-and-tombstone operation or use operator repair |
@@ -159,6 +174,27 @@ If a product correctness requirement cannot tolerate operator repair, its
 owning package must persist a deterministic compensation record before treating
 the workflow as recoverable. Classification alone is not permission to add a
 generic storage queue, scheduler, or cleanup table.
+
+## Operator Repair
+
+Run repair only against the current worktree's derived local database and
+provider environment. The command is owner-scoped, emits JSON without object
+keys or provider secrets, and is safe to repeat:
+
+```bash
+pnpm storage:repair \
+  --owner-type organization \
+  --organization-id org_123 \
+  --storage-object-id obj_123
+```
+
+Use `--owner-type user --owner-id user_123` for a user-owned object and
+`--owner-type system` for a system object; either may include
+`--organization-id` when the row is organization-scoped. The command delegates
+to `repairStorageObjectEffect`. It does not scan, schedule, or choose product
+compensation. Documents, Connectors, and Exports must preserve the storage
+object id from a surfaced upload failure so an operator can make this bounded
+repair.
 
 ## Blob Writes
 
