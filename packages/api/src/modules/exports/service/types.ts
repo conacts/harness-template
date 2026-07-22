@@ -4,6 +4,7 @@ import type { StorageService } from "@repo/storage"
 import type { Effect } from "effect"
 
 import type { ExportsApiServiceError } from "../errors.js"
+import type { ApiExportSourceResourceOwnerServices } from "../source-resources.js"
 import type {
   CompleteExportRequest,
   CreateExportRequest,
@@ -57,5 +58,6 @@ export type ExportsApiService = {
 
 export type CreateExportsApiServiceOptions = {
   readonly exports?: ExportsService
+  readonly sourceResourceOwners?: Partial<ApiExportSourceResourceOwnerServices>
   readonly storage?: StorageService
 }

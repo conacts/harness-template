@@ -1,6 +1,7 @@
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
+import * as exportsPackage from "@repo/exports"
 import {
   createExportSourceResourceValidator,
   createExportsService,
@@ -9,6 +10,7 @@ import {
 import { createFakeExportStorageService } from "@repo/exports/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { vi } from "vitest"
 
 import { createExportsApiService } from "./service.js"
 
@@ -25,6 +27,61 @@ const validActor = {
 } satisfies ApiActorContext
 
 describe("createExportsApiService", () => {
+  it.effect("uses owner validation for recognized sources through the package default", () =>
+    Effect.gen(function* () {
+      const ownerReads: unknown[] = []
+      const createExportsServiceSpy = vi.spyOn(exportsPackage, "createExportsService")
+
+      try {
+        createExportsApiService({
+          sourceResourceOwners: {
+            evidence: {
+              getClaimLinkTargetEffect: (input) => {
+                ownerReads.push(input)
+                return Effect.succeed(null)
+              },
+            },
+          },
+        })
+        const sourceResources = createExportsServiceSpy.mock.calls.at(-1)?.[0]?.sourceResources
+
+        if (!sourceResources) {
+          throw new Error("Expected the package default to configure source-resource validation.")
+        }
+
+        const error = yield* Effect.flip(
+          sourceResources.validateEffect({
+            authorization: {
+              actor: {
+                apiKeyId: "key_123",
+                configId: "org_test",
+                environment: "test",
+                organizationId: "org_123",
+                type: "api_key",
+              },
+            },
+            organizationId: "org_123",
+            sourceResource: {
+              id: "eclaim_missing",
+              type: "evidence_claim",
+            },
+            workspaceId: null,
+          })
+        )
+
+        assert.strictEqual(error._tag, "ExportSourceResourceNotFoundError")
+        assert.deepStrictEqual(ownerReads, [
+          {
+            evidenceClaimId: "eclaim_missing",
+            organizationId: "org_123",
+          },
+        ])
+      } finally {
+        createExportsServiceSpy.mockRestore()
+      }
+    })
+  )
+
   it.effect("renders and stores generic markdown exports", () =>
     Effect.gen(function* () {
       const exportsRepository = createMemoryExportsRepository()
