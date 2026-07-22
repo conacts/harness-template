@@ -508,10 +508,10 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("deletes provider bytes when a pending delete loses its claim to an upload", () =>
+  it.effect("deletes provider bytes when a byte-free delete loses to an upload attempt", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
-      const repository = rejectPendingDeleteTransitionAsAvailable(memoryRepository)
+      const repository = racePendingDeleteWithUploadAttempt(memoryRepository)
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -1661,7 +1661,7 @@ function rejectAvailableTransitionAsDeleted(
   }
 }
 
-function rejectPendingDeleteTransitionAsAvailable(
+function racePendingDeleteWithUploadAttempt(
   repository: StorageObjectRepository
 ): StorageObjectRepository {
   return {
@@ -1674,12 +1674,14 @@ function rejectPendingDeleteTransitionAsAvailable(
       return Effect.gen(function* () {
         yield* repository.updateStorageObjectStatusEffect({
           ...input,
-          availableAt: stableDate,
+          availableAt: null,
           deletedAt: null,
-          status: "available",
+          expectedUploadAttemptedAt: null,
+          status: "pending",
+          uploadAttemptedAt: stableDate,
         })
 
-        return null
+        return yield* repository.updateStorageObjectStatusEffect(input)
       })
     },
   }

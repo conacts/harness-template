@@ -511,6 +511,7 @@ export function createStorageService(
           availableAt: null,
           deletedAt: now(),
           expectedStatus: "pending",
+          expectedUploadAttemptedAt: null,
           status: "deleted",
         })
 
