@@ -21,6 +21,37 @@ export function createAgentArtifactOperations(
     yield* assertNonEmptyStringEffect(input.resourceType, "resourceType")
     yield* assertNonEmptyStringEffect(input.resourceId, "resourceId")
 
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const run = yield* getNonTerminalRunRecordEffect(
+      repository,
+      context,
+      input.agentRunId,
+      "record artifact"
+    )
+
+    yield* requireAgentActionAccessEffect({
+      actionId: "agents.artifact.record",
+      context,
+      repository,
+      resource: agentArtifactAccessResource({
+        organizationId: run.organizationId,
+        workspaceId: run.workspaceId,
+      }),
+      workspaceId: run.workspaceId,
+    })
+
+    yield* assertChatMessageLinkEffect(repository, context, input.chatMessageId ?? null, run.chatId)
+
+    yield* dependencies.artifactLinks.validateEffect({
+      authorization: context.authorization,
+      documentId: input.documentId,
+      organizationId: run.organizationId,
+      resourceId: input.resourceId,
+      resourceType: input.resourceType,
+      storageObjectId: input.storageObjectId,
+      workspaceId: run.workspaceId,
+    })
+
     const artifactId = dependencies.createArtifactId()
 
     const artifact = yield* dependencies.runLifecycleTransactionEffect(

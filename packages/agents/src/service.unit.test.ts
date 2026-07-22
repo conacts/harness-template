@@ -8,6 +8,7 @@ import { createToolsService, type RegisteredTool } from "@repo/tools"
 
 import type { AgentOrganizationContext } from "./agents.js"
 import {
+  AgentsArtifactLinkNotFoundError,
   AgentsAuditRecordError,
   AgentsInputError,
   AgentsLinkMismatchError,
@@ -17,6 +18,10 @@ import {
   AgentsToolPermissionError,
 } from "./errors.js"
 import { createAgentsService } from "./service.js"
+import {
+  createAgentArtifactLinkValidator,
+  type AgentArtifactLinkValidator,
+} from "./service/artifact-links.js"
 import { createMemoryAgentsRepository } from "./testing/repository.js"
 
 const testDate = new Date("2026-01-01T00:00:00.000Z")
@@ -769,6 +774,36 @@ describe("createAgentsService", () => {
     })
   )
 
+  it.effect("rejects unresolved artifact links before the artifact and audit transaction", () =>
+    Effect.gen(function* () {
+      const artifactLinks = createAgentArtifactLinkValidator({
+        exportArtifact: () => Effect.succeed(null),
+      })
+      const { audit, repository, service } = createTestService(
+        {},
+        createTestAuditService(),
+        artifactLinks
+      )
+      const result = yield* startBasicRunEffect(service)
+      const error = yield* Effect.flip(
+        service.recordAgentArtifactEffect(testContext, {
+          agentRunId: result.run.id,
+          artifactType: "markdown_export",
+          resourceId: "export_foreign",
+          resourceType: "export_artifact",
+        })
+      )
+      const auditEvents = yield* audit.listAuditEventsEffect({
+        limit: 20,
+        organizationId: testContext.organizationId,
+      })
+
+      assert.instanceOf(error, AgentsArtifactLinkNotFoundError)
+      assert.deepStrictEqual(repository.listArtifacts(), [])
+      assert.isFalse(auditEvents.some((event) => event.action === "agent.artifact.recorded"))
+    })
+  )
+
   it.effect("completes, fails, and cancels active runs", () =>
     Effect.gen(function* () {
       const completed = createTestService()
@@ -866,13 +901,15 @@ function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
 
 function createTestService(
   options: TestServiceOptions = {},
-  audit: AuditService = createTestAuditService()
+  audit: AuditService = createTestAuditService(),
+  artifactLinks: AgentArtifactLinkValidator = createAllowAllArtifactLinkValidator()
 ) {
   const repository = createMemoryAgentsRepository({
     now: () => testDate,
     ...options,
   })
   const service = createAgentsService({
+    artifactLinks,
     createApprovalRequestId: createSequenceIdFactory("agent_approval"),
     createArtifactId: createSequenceIdFactory("agent_artifact"),
     createPermissionSnapshotId: createSequenceIdFactory("agent_perm"),
@@ -891,6 +928,18 @@ function createTestService(
     repository,
     service,
   }
+}
+
+function createAllowAllArtifactLinkValidator(): AgentArtifactLinkValidator {
+  return createAgentArtifactLinkValidator({
+    document: (input) => Effect.succeed({ organizationId: input.organizationId }),
+    exportArtifact: (input) =>
+      Effect.succeed({
+        organizationId: input.organizationId,
+        workspaceId: input.workspaceId,
+      }),
+    storageObject: (input) => Effect.succeed({ organizationId: input.organizationId }),
+  })
 }
 
 function createTestAuditService(): AuditService {

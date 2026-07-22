@@ -67,6 +67,9 @@ importers:
       '@repo/deployment':
         specifier: workspace:*
         version: link:../../packages/deployment
+      '@repo/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@repo/exports':
         specifier: workspace:*
         version: link:../../packages/exports

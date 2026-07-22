@@ -67,6 +67,10 @@ approval/tool transitions are recorded as durable state changes.
 - `src/service/types.ts` owns public service input and option types.
 - `src/service/records.ts` owns run/profile/tool/approval record lookups.
 - `src/service/links.ts` owns chat chat/message/stream link checks.
+- `src/service/artifact-links.ts` owns the structural owner-reader port for
+  resolvable artifact links. The default is fail-closed for declared resource
+  types; application composition supplies Documents, Storage, and Exports
+  readers, while unknown types remain descriptive.
 - `src/service/tool-policy.ts` owns registered tool descriptor enforcement,
   permissions, approval policy, hashing, and error sanitization.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and
@@ -106,6 +110,14 @@ or roll back together:
 - tool invocation recording;
 - approval request and resolution;
 - artifact recording.
+
+Artifact owner validation runs after the enclosing run/action checks and before
+the short artifact/audit transaction. Missing, foreign-organization, and
+sibling-workspace targets share the non-disclosing
+`AgentsArtifactLinkNotFoundError`; owner-reader or composition failures use
+`AgentsArtifactLinkValidationError`. The API adapter exposes stable
+`AGENT_ARTIFACT_LINK_NOT_FOUND` and
+`AGENT_ARTIFACT_LINK_VALIDATION_FAILED` codes without returning owner details.
 
 The direct runner is used only for injected repositories or custom audit
 services in tests. Runtime work stays outside these transactions: AI SDK agent

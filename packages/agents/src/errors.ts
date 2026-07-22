@@ -97,6 +97,42 @@ export class AgentsLinkMismatchError extends Schema.TaggedErrorClass<AgentsLinkM
   }
 }
 
+export class AgentsArtifactLinkNotFoundError extends Schema.TaggedErrorClass<AgentsArtifactLinkNotFoundError>()(
+  "AgentsArtifactLinkNotFoundError",
+  {
+    message: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly resourceType: string }) {
+    super({
+      ...args,
+      message: "Agent artifact linked resource was not found or is unavailable.",
+    })
+  }
+}
+
+export class AgentsArtifactLinkValidationError extends Schema.TaggedErrorClass<AgentsArtifactLinkValidationError>()(
+  "AgentsArtifactLinkValidationError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly resourceType: string
+  }) {
+    super({
+      ...args,
+      message: "Agent artifact linked resource validation failed.",
+    })
+  }
+}
+
 export class AgentsStateError extends Schema.TaggedErrorClass<AgentsStateError>()(
   "AgentsStateError",
   {
@@ -208,6 +244,8 @@ export type AgentsSdkError = AgentsSdkAdapterError
 
 export type AgentsServiceError =
   | AccessError
+  | AgentsArtifactLinkNotFoundError
+  | AgentsArtifactLinkValidationError
   | AgentsAuditRecordError
   | AgentsInputError
   | AgentsLinkMismatchError

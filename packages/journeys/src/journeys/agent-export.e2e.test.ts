@@ -2,6 +2,9 @@ import { exportToolSurfaceIds } from "@repo/exports"
 import { Effect } from "effect"
 
 import { createAgentMarkdownExportToolFlow, expectAuditActionsFlow } from "../flows/index.js"
+import type { JourneyHttpError } from "../errors.js"
+import { createOrganizationAdminWorkspaceJourney } from "../scenario.js"
+import { createAgentProfileStep, startAgentRunStep } from "../steps/index.js"
 import { describe, expect, test } from "../test.js"
 
 describe("agent export tool journey", () => {
@@ -72,5 +75,45 @@ describe("agent export tool journey", () => {
         "workspace.created",
       ])
     )
+  })
+
+  test("denies a substituted foreign export artifact before recording the agent artifact", async ({
+    scenario,
+  }) => {
+    const foreignScenario = await createOrganizationAdminWorkspaceJourney()
+
+    try {
+      const foreign = await Effect.runPromise(
+        createAgentMarkdownExportToolFlow({ scenario: foreignScenario })
+      )
+      const profile = await createAgentProfileStep(scenario.api, {
+        defaultModelProfile: "fast",
+        name: "Link Validation Agent",
+        slug: `link-validation-${scenario.organizationId.slice(-8)}`,
+      })
+      const run = await startAgentRunStep(scenario.api, {
+        agentProfileId: profile.id,
+        objective: "Validate a caller-supplied artifact link.",
+        origin: "api",
+        workspaceId: scenario.workspaceId,
+      })
+
+      await expect(
+        scenario.api.recordAgentArtifact(
+          { agentRunId: run.id },
+          {
+            artifactType: "markdown_export",
+            resourceId: foreign.exportArtifact.id,
+            resourceType: "export_artifact",
+            storageObjectId: foreign.storageObject.id,
+          }
+        )
+      ).rejects.toMatchObject({
+        body: expect.stringContaining('"code":"AGENT_ARTIFACT_LINK_NOT_FOUND"'),
+        status: 404,
+      } satisfies Partial<JourneyHttpError>)
+    } finally {
+      await foreignScenario.cleanup()
+    }
   })
 })

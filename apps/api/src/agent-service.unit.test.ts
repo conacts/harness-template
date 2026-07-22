@@ -62,7 +62,10 @@ describe("API agent service", () => {
       packageName: "apps/api",
       tools: [tools.exportTool],
     })
-    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools: tools.toolsService })
+    expect(modules.createAgentsService).toHaveBeenCalledWith({
+      artifactLinks: modules.artifactLinks,
+      tools: tools.toolsService,
+    })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
   })
 
@@ -84,12 +87,16 @@ describe("API agent service", () => {
       packageName: "apps/api",
       tools: [tools.exportTool, harnessTool],
     })
-    expect(modules.createAgentsService).toHaveBeenCalledWith({ tools: tools.toolsService })
+    expect(modules.createAgentsService).toHaveBeenCalledWith({
+      artifactLinks: modules.artifactLinks,
+      tools: tools.toolsService,
+    })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
   })
 })
 
 type MockAgentsServiceOptions = {
+  readonly artifactLinks?: unknown
   readonly tools?: unknown
 }
 
@@ -98,6 +105,8 @@ type MockAgentsApiServiceOptions = {
 }
 
 function mockAgentServiceModules() {
+  const artifactLinks = { kind: "artifact-links" }
+  const createApiAgentArtifactLinkValidator = vi.fn<() => typeof artifactLinks>(() => artifactLinks)
   const createAgentsService = vi.fn<
     (options?: MockAgentsServiceOptions) => {
       readonly kind: string
@@ -123,8 +132,13 @@ function mockAgentServiceModules() {
   vi.doMock("@repo/api", () => ({
     createAgentsApiService,
   }))
+  vi.doMock("./agent-artifact-links.js", () => ({
+    createApiAgentArtifactLinkValidator,
+  }))
 
   return {
+    artifactLinks,
+    createApiAgentArtifactLinkValidator,
     createAgentsApiService,
     createAgentsService,
   }

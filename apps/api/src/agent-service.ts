@@ -8,17 +8,26 @@ export type CreateApiAgentsServiceOptions = {
 export async function createApiAgentsService(
   options: CreateApiAgentsServiceOptions = {}
 ): Promise<AgentsApiService> {
-  const [{ createAgentsService }, { createAgentsApiService }, tools] = await Promise.all([
-    import("@repo/agents"),
-    import("@repo/api"),
-    createApiToolsService(options),
-  ])
+  const [{ createAgentsService }, { createAgentsApiService }, tools, artifactLinks] =
+    await Promise.all([
+      import("@repo/agents"),
+      import("@repo/api"),
+      createApiToolsService(options),
+      createApiAgentArtifactLinkValidator(),
+    ])
 
   return createAgentsApiService({
     agents: createAgentsService({
+      artifactLinks,
       tools,
     }),
   })
+}
+
+async function createApiAgentArtifactLinkValidator() {
+  const artifactLinks = await import("./agent-artifact-links.js")
+
+  return artifactLinks.createApiAgentArtifactLinkValidator()
 }
 
 export function shouldIncludeHarnessDevTools(input: {
