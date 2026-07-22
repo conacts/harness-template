@@ -94,14 +94,20 @@ if (!asyncInventory) {
 
   if (
     !paymentsRow?.includes("providerless checkout intent") ||
-    !paymentsRow.includes("matching retry reuses") ||
+    !paymentsRow.includes("Customer provisioning calls Stripe before the local customer") ||
+    !paymentsRow.includes("provider-before-record") ||
+    !paymentsRow.includes("organization-scoped Stripe customer idempotency key") ||
+    !paymentsRow.includes("refetches and reuses") ||
+    !paymentsRow.includes("create conflict") ||
+    !paymentsRow.includes("no local customer or checkout intent") ||
+    !paymentsRow.includes("matching Session retry reuses") ||
     !paymentsRow.includes("idempotency key") ||
     !paymentsRow.includes("`transactional write`; `recomputable/direct`") ||
     paymentsRow.includes("unresolved provider-to-record handoff") ||
     paymentsRow.includes("HAR-89")
   ) {
     failures.push(
-      "Async Side-Effect Inventory must classify the recoverable Payments providerless intent with the defined taxonomy."
+      "Async Side-Effect Inventory must distinguish Payments customer provisioning recovery from the providerless Checkout intent."
     )
   }
 }
