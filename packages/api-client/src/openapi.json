@@ -8473,6 +8473,16 @@
               }
             }
           },
+          "404": {
+            "description": "The requested export source resource does not exist for the current organization or workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The export operation failed unexpectedly.",
             "content": {

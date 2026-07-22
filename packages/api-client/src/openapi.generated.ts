@@ -6049,6 +6049,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The requested export source resource does not exist for the current organization or workspace. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
