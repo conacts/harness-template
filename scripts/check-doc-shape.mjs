@@ -64,6 +64,7 @@ if (!asyncInventory) {
   const aiRow = /^\| AI \(`packages\/ai`\) \|.*$/m.exec(asyncInventory)?.[0]
   const authRow = /^\| Auth \(`packages\/auth`\) \|.*$/m.exec(asyncInventory)?.[0]
   const emailRow = /^\| Email \(`packages\/email`\) \|.*$/m.exec(asyncInventory)?.[0]
+  const paymentsRow = /^\| Payments \(`packages\/payments`\) \|.*$/m.exec(asyncInventory)?.[0]
 
   if (
     !aiRow?.includes("maxRetries") ||
@@ -89,6 +90,19 @@ if (!asyncInventory) {
 
   if (!emailRow?.includes("`packages/auth` owns")) {
     failures.push("Async Side-Effect Inventory must name Auth as the email recovery owner.")
+  }
+
+  if (
+    !paymentsRow?.includes("providerless checkout intent") ||
+    !paymentsRow.includes("matching retry reuses") ||
+    !paymentsRow.includes("idempotency key") ||
+    !paymentsRow.includes("`transactional write`; `recomputable/direct`") ||
+    paymentsRow.includes("unresolved provider-to-record handoff") ||
+    paymentsRow.includes("HAR-89")
+  ) {
+    failures.push(
+      "Async Side-Effect Inventory must classify the recoverable Payments providerless intent with the defined taxonomy."
+    )
   }
 }
 
