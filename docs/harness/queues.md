@@ -144,26 +144,62 @@ copied into generated function configs by
 
 ## Async Side-Effect Inventory
 
-This inventory classifies the current post-commit and provider-facing paths.
-Use `outbox-backed` when a committed product transition must durably request
-downstream work. Use `recomputable/direct` when an explicit operation or durable
-runtime can safely repeat work from current product state. Use
-`best-effort/compensated` only when the authoritative owner documents the
-failure boundary and compensation. A broader cross-package enforcement matrix
-remains separate work; this table records the current owners and contracts.
+This is the source of truth for current post-commit and provider-facing paths.
+It classifies behavior; it does not authorize a generic outbox, queue, workflow,
+or retry loop. Use these classifications consistently:
 
-| Area | Authoritative owner | Side-effect path | Classification | Reason |
+- `transactional write`: product state and every required audit row commit or
+  roll back in one short owner-package transaction;
+- `outbox-backed`: the product transaction also persists deterministic intent
+  that remains dispatchable after a crash or provider failure;
+- `process-local compensation`: foreground orchestration attempts to undo a
+  completed provider effect, but the attempt itself is not crash durable;
+- `recomputable/direct`: an explicit operation or durable outer runtime can
+  repeat the work from authoritative state, subject to the owner package's
+  idempotency rules; and
+- `required non-atomic audit`: a framework-owned product write commits before
+  its required audit hook runs. Audit failure remains fail-loud but cannot roll
+  back the product row, so recovery must reconcile the persisted state instead
+  of blindly retrying the mutation; and
+- `accepted best-effort`: loss is explicitly acceptable to the owner. This is
+  never an implicit fallback for failed audit, provider, storage, payment, or
+  product-correctness work.
+
+### Mature durable package matrix
+
+Each mature durable package has an explicit row below. A row may name more than
+one classification because lifecycle persistence and external work occupy
+different phases.
+
+| Package | Authoritative lifecycle and required audit | External, provider, or storage work | Classification | Failure disposition |
 | --- | --- | --- | --- | --- |
-| Workspaces | `packages/workspaces` | `workspace.created` queue fan-out after workspace/audit commit, including its immediate first dispatch attempt | `outbox-backed` | Workspace creation commits the outbox row with product and audit state. Publish failures remain retryable, and the package-owned dispatcher preserves delivered as a terminal state. |
-| Exports | `packages/exports` | Render, storage reserve/upload, and final export completion | `best-effort/compensated` | Export orchestration is explicit foreground work. When upload succeeds but completion fails, exports first persists an idempotent cleanup request, then attempts provider deletion. |
-| Exports | `packages/exports` | Dispatch of `export_storage_cleanup_request` | `outbox-backed` | The cleanup request is durable product intent; failed deletes remain retryable and can resume from export/storage state without a queue event. |
-| Documents | `packages/documents` | Storage validation/read, parser or AI execution, and parse-run completion/failure | `recomputable/direct` | External work stays outside document transactions. Durable version and parse-run state supports a new explicit parse attempt, while guarded terminal transitions prevent competing results. |
-| Connectors | `packages/connectors` | Provider health, sync, and artifact fetch workflows | `recomputable/direct` | Calls are explicit service operations with durable connection, sync-job, cursor, resource, artifact, and retry-classification state. A future async runner must wrap the existing action boundary. |
-| Connectors | `packages/connectors` | Storage upload followed by connector-backed document-version creation | `best-effort/compensated` | Materialization is explicit orchestration outside connector transactions. Document-version failure triggers foreground deletion of the uploaded storage object; no connector outbox is implied. |
-| Agents | `packages/agents` | Model loop, tool execution, and storage/provider work around durable run records | `recomputable/direct` | External work stays outside short ledger transactions. The package records run, step, tool, approval, and artifact outcomes; workflow-backed orchestration owns durable scheduling when used. |
-| Workflows | `packages/workflows` | Workflow starts and step execution | `recomputable/direct` | Vercel Workflow is the durable outer runtime and owns step retries, sleeps, and replay; package services retain domain idempotency and failure rules. |
-| Queues | `packages/queues` plus the feature handler owner | Vercel queue callback delivery to API-owned handlers | `recomputable/direct` | Vercel Queues owns callback retry. Shared helpers validate the envelope, while feature packages own idempotent product handling and access handoff. |
-| Storage | `packages/storage` | Blob upload, read, and delete calls around guarded storage metadata transitions | `best-effort/compensated` | Provider calls cannot share a Postgres transaction. Storage guards lifecycle transitions; the calling product owner must compensate or provide durable retry for cross-system divergence. |
+| Agents (`packages/agents`) | Profile, run, step, tool-invocation, approval, artifact, and terminal run writes commit with their required `agent.*` audit event. | Model loops, tool execution, chat commits, storage writes, and provider calls run outside ledger transactions. Workflow-backed execution supplies the durable outer runtime when selected. | `transactional write`; `recomputable/direct` | Accepted owner split: the product tool owns mutation idempotency and audit. The agent ledger records the result and must not blindly replay a tool merely because result recording failed. |
+| AI (`packages/ai`) | A pending generation plus `ai.generation.started` commits before provider work; completion or failure plus its required audit event commits afterward. | Fake, recorded, or live model execution and output validation occur between lifecycle transactions. Live calls omit `maxRetries`, so the installed AI SDK's default retry policy applies within that one recorded generation. | `transactional write`; `recomputable/direct` | Accepted explicit-operation boundary: after any SDK-internal retries are exhausted, provider failures become terminal failed generations. A terminal-record failure fails loudly. The package has no generation outbox and does not automatically replay or create another generation; callers may explicitly start a new one. |
+| Auth (`packages/auth`) | Better Auth owns invitation and organization-profile rows. An organization profile update commits before the required `organization.profile.updated` audit hook, so the product row and audit event are intentionally not atomic. | Invitation creation invokes the Auth-owned callback, which validates the persisted pending invitation before `@repo/email` renders and sends it. Provider failure propagates through Better Auth; the email service supplies a deterministic idempotency key and retry classification but does not retry. | `required non-atomic audit`; `recomputable/direct` | Accepted documented framework boundary. Profile-audit failure returns an unavailable outcome and requires the caller to refresh and confirm persisted state. Invitation recovery remains Auth-owned and must inspect the pending invitation instead of treating request failure as proof that no row or provider effect exists. Neither path is best-effort. |
+| Chat (`packages/chat`) | Chat, participant, message, citation, and stream lifecycle writes commit with required `chat.*` audit events. Message attachment is an explicitly direct ledger write with no required audit event in the current contract. | Chat SDK adapters, AI/agent work, and streaming happen outside the ledger transaction and before the matching message or terminal stream commit. | `transactional write`; `recomputable/direct` | Accepted owner split: the chat ledger is durable, while a platform adapter or durable agent/workflow runtime owns delivery and retry. The package does not treat Chat SDK memory state as production durability. |
+| Connectors (`packages/connectors`) | Connection, sync, resource, and artifact lifecycle transitions commit with their required connector audit events. | Provider health, sync, and fetch operations are explicit calls. Materialization uploads storage bytes, then creates a connector-backed document version; document failure triggers foreground storage deletion. | `transactional write`; `recomputable/direct`; `process-local compensation` | Accepted explicit orchestration: sync state and provider retry classification support a new bounded run. Materialization cleanup failure returns the non-secret storage object id for targeted recovery; it does not imply a connector outbox. |
+| Documents (`packages/documents`) | Document, version, and guarded parse-run start/complete/fail transitions commit with required document audit events; completion also commits chunks and source spans. | Owner-scoped storage reads, parser execution, and optional AI extraction run outside the document transaction. | `transactional write`; `recomputable/direct` | Accepted explicit-attempt boundary: parser/storage failures mark the started parse run failed when control returns. A later parse is a new explicit attempt; no parser or AI call is silently retried from a database transaction. |
+| Evidence (`packages/evidence`) | Claim creation, citation attachment, and support-status updates commit with their required evidence audit events. | The package performs organization-consistent durable lookups only; it does not call storage, providers, queues, workflows, or AI. | `transactional write` | Covered. There is no cross-system side effect or best-effort path in the current evidence lifecycle. |
+| Exports (`packages/exports`) | Export create/complete/fail transitions commit with required export audit events. A cleanup request is persisted before uploaded-byte deletion is attempted. | Rendering and storage reserve/upload occur in foreground orchestration. Completion failure after upload triggers immediate deletion; failed deletion leaves the cleanup request retryable. | `transactional write`; `process-local compensation`; `outbox-backed` | Covered durable compensation. `export_storage_cleanup_request` is durable product intent and can be dispatched from export/storage state without publishing a queue event. |
+| Payments (`packages/payments`) | Customer, providerless checkout intent, completion, and subscription snapshot writes commit with required billing audit events. The safe provider Session id is attached to the existing pending intent after Stripe returns. | Customer provisioning calls Stripe before the local customer and audit records. That provider-before-record path uses an organization-scoped Stripe customer idempotency key; after Stripe returns, local persistence refetches and reuses the active organization or provider customer on create conflict. Hosted Checkout then persists its audited providerless intent before Session creation. A matching Session retry reuses its checkout id, Price, URLs, expiration, and idempotency key while the safe creation horizon remains; webhook verification and subscription retrieval also stay outside payment transactions. | `transactional write`; `recomputable/direct` | Customer creation failure or a lost response leaves no local customer or checkout intent; retry reuses the organization key before local customer persistence and conflict recovery. Session creation failure or a lost response leaves the providerless intent authoritative and resumable with the same parameters and key; an ambiguous intent continues to block replacement until provider-backed reconciliation proves it terminal. |
+| Workspaces (`packages/workspaces`) | Create commits the workspace, required `workspace.created` audit event, and `workspace.created` outbox row together. Update and delete commit their row and required audit event together. | The package makes an immediate queue dispatch attempt after commit; provider failure leaves the outbox row retryable. | `transactional write`; `outbox-backed` | Covered durable fan-out. A deterministic queue idempotency key and guarded delivered/retryable transitions make dispatch recoverable without weakening the workspace commit. |
+
+### Supporting runtime and provider primitives
+
+These packages support the mature owners above but do not replace their product
+durability decisions.
+
+| Primitive | Current side-effect boundary | Classification | Owner rule or follow-up |
+| --- | --- | --- | --- |
+| Queues (`packages/queues`) | Publishing is a direct Vercel Queues provider call; callback delivery is retried by Vercel and dispatched to a feature-owned idempotent handler with an explicit access handoff. | `accepted best-effort` only for owner-declared losable or recomputable fan-out; otherwise `outbox-backed`; callback execution is `recomputable/direct` | The feature package, not `packages/queues`, decides whether product intent needs an outbox. Direct post-commit publishing is forbidden when loss would violate product correctness. |
+| Workflows (`packages/workflows`) | Vercel Workflow owns durable step scheduling, retry, sleep, and replay; package services still own domain lifecycle and idempotency. | `recomputable/direct` | Retry only idempotent operations or operations with a real idempotency key. A workflow does not make a non-idempotent package mutation safe by itself. |
+| Email (`packages/email`) | Local capture is process-local test state. Resend delivery is an explicit provider call with a deterministic invitation idempotency key; the service reports retryability and fails the calling Better Auth operation on delivery failure. | `recomputable/direct`; local capture is accepted process-local test behavior | `packages/auth` owns the current invitation-delivery and recovery boundary; a provider failure cannot be reported as successful delivery. No product email outbox exists. A future flow that must preserve delivery intent independently of the request must add that intent in its product owner rather than retry inside the provider adapter. |
+| Storage (`packages/storage`) | Blob upload/delete and metadata transitions cannot share a transaction. The service uses deterministic keys, guarded lifecycle transitions, and foreground cleanup where it owns enough context. | `process-local compensation` | [HAR-90](https://linear.app/coldets/issue/HAR-90/storage-persist-repair-state-for-uploadmetadata-divergence) owns durable repair state for successful upload followed by metadata persistence failure. A product owner may need its own durable compensation intent; blind upload retry remains unsafe. |
+
+No mature package above currently declares a correctness-bearing provider,
+audit, storage, payment, or fan-out effect as accepted best-effort. The only
+accepted best-effort provider path is feature-declared direct queue fan-out whose
+loss is explicitly safe or whose work is recomputable from authoritative state.
 
 ## Consuming
 
