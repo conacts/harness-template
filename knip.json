@@ -169,12 +169,8 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/storage": {
-      "entry": [
-        "src/**/index.ts",
-        "src/repair-cli.ts",
-        "src/**/*.unit.test.ts",
-        "src/**/*.int.test.ts"
-      ],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "ignoreDependencies": ["tsx"],
       "project": ["src/**/*.ts"]
     },
     "packages/workflows": {
