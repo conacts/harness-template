@@ -344,6 +344,66 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("keeps provider-failure settlement write failures terminally repairable", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = failFirstStorageObjectUploadSettlementUpdate(memoryRepository)
+      const uploadCause = new Error("blob unavailable")
+      const blobService = createMemoryStorageBlobService({
+        uploadError: uploadCause,
+      })
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+      const owner = {
+        organizationId: "org_1",
+        type: "organization" as const,
+      }
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner,
+        purpose: "document",
+      })
+
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner,
+          storageObjectId: "obj_1",
+        })
+      )
+      const repairableRecord = yield* service.getStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+      const repaired = yield* service.repairStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+      const repeated = yield* service.repairStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+
+      assert.instanceOf(error, StorageBlobProviderError)
+      assert.strictEqual(error.operation, "uploadStorageObjectBlob")
+      assert.strictEqual(error.cause, uploadCause)
+      assert.strictEqual(repairableRecord.status, "failed")
+      assert.deepStrictEqual(repairableRecord.uploadAttemptedAt, stableDate)
+      assert.deepStrictEqual(repairableRecord.uploadSettledAt, stableDate)
+      assert.strictEqual(repaired.disposition, "deleted_possible_bytes")
+      assert.strictEqual(repaired.storageObject.status, "deleted")
+      assert.strictEqual(repeated.disposition, "already_deleted")
+      assert.strictEqual(repeated.providerDeleteAttempted, false)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
+    })
+  )
+
   it.effect("surfaces a failed metadata transition after provider upload failure", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
