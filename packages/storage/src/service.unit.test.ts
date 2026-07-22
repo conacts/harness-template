@@ -509,6 +509,61 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("tombstones failed rows without upload markers and makes repair idempotent", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        purpose: "document",
+      })
+      const failedRecord = yield* service.markStorageObjectFailedEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      const completedRepair = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+      const repeatedRepair = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(failedRecord.status, "failed")
+      assert.strictEqual(failedRecord.uploadAttemptedAt, null)
+      assert.strictEqual(failedRecord.uploadSettledAt, null)
+      assert.strictEqual(completedRepair.disposition, "deleted_possible_bytes")
+      assert.strictEqual(completedRepair.providerDeleteAttempted, true)
+      assert.strictEqual(completedRepair.storageObject.status, "deleted")
+      assert.strictEqual(repeatedRepair.disposition, "already_deleted")
+      assert.strictEqual(repeatedRepair.providerDeleteAttempted, false)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
+    })
+  )
+
   it.effect("keeps a raced unsettled upload repairable across repeated deletes", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()

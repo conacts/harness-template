@@ -132,10 +132,13 @@ with full audit history.
   uploader records `upload_settled_at`: a repeated repair before settlement
   returns without another provider call or tombstone. Successful uploader
   cleanup tombstones the row, while failed cleanup leaves settled `failed`
-  state for a later delete-and-tombstone retry. `available`, settled `failed`,
-  and `quarantined` rows follow the normal delete-then-tombstone path. This
-  ordering keeps a concurrent upload from becoming available or leaving bytes
-  behind an undiscoverable tombstone after repair claimed it.
+  state for a later delete-and-tombstone retry. A `failed` row with no upload
+  marker also follows the normal delete-then-tombstone path instead of waiting
+  for settlement; provider deletion is conservative because legacy failed rows
+  cannot prove that bytes are absent. `available`, settled `failed`, and
+  `quarantined` rows follow the same normal path. This ordering keeps a
+  concurrent upload from becoming available or leaving bytes behind an
+  undiscoverable tombstone after repair claimed it.
 - `repairStorageObjectEffect` exposes the same idempotent path with typed,
   secret-free disposition evidence for operators. It reports whether the
   reservation was abandoned without a provider call, a possible in-flight

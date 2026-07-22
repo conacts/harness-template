@@ -630,6 +630,7 @@ export function createStorageService(
       if (
         !claimedUnsettledUpload &&
         storageObject.status === "failed" &&
+        storageObject.uploadAttemptedAt !== null &&
         storageObject.uploadSettledAt === null
       ) {
         return {
