@@ -106,6 +106,10 @@ Stage 6 keeps hardening package-owned and deterministic:
 - Re-materialization policy is explicit and currently limited to
   `create_new_version`, which creates a fresh storage object and connector
   document version for each materialization.
+- Materialization validates the caller-supplied target through the Documents
+  organization-scoped resource reader before Storage reservation or upload.
+  Missing and foreign targets share the same typed Connector failure and leave
+  no Storage, document-version, or document-version audit side effect.
 - Queue or workflow-backed sync should wrap the existing service/action
   boundary when a real async runner is introduced. Do not add empty connector
   queue folders before that behavior exists.
@@ -327,6 +331,7 @@ not hide a cross-package transaction behind a provider adapter.
 Connector imports should use the storage-backed model:
 
 ```txt
+validate target document through Documents
 reserve storage object
 upload fetched artifact bytes
 mark storage object available

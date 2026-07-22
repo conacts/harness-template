@@ -62,8 +62,14 @@ export function createConnectorMaterializationOperations(
       )
     }
 
-    const storage = yield* dependencies.resolveStorageServiceEffect()
     const documents = yield* dependencies.resolveDocumentsServiceEffect()
+    yield* documents
+      .getDocumentEffect({
+        documentId: input.documentId,
+        organizationId: fetched.artifact.organizationId,
+      })
+      .pipe(Effect.mapError((cause) => createMaterializationError(cause, "validateDocumentTarget")))
+    const storage = yield* dependencies.resolveStorageServiceEffect()
     const owner = {
       organizationId: fetched.artifact.organizationId,
       type: "organization",

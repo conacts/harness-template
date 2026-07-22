@@ -231,6 +231,7 @@ failure semantics with the package that owns that resource:
 | Phase | Authoritative owner | Durable result |
 | --- | --- | --- |
 | Authorize and fetch | `@repo/connectors` | Connector access is checked before provider work. The fetched artifact row and required `connector.artifact.fetched` audit event commit or roll back together. |
+| Validate the target | `@repo/documents` | The caller-supplied document is read with the effective organization before Storage is resolved or invoked. Missing and foreign targets fail through the same Connector materialization error without a Storage, version, or version-audit side effect. |
 | Reserve and upload bytes | `@repo/storage` | An organization-owned storage object moves through the storage lifecycle. Provider bytes and storage metadata are deliberately non-atomic and follow the reconciliation contract in `docs/harness/storage.md`. |
 | Create the connector version | `@repo/documents` | An immutable `sourceType: "connector"` document version and required `document.version.created` audit event commit or roll back together after storage validation. |
 | Compensate a version failure | `@repo/connectors` orchestrating `@repo/storage` | Connectors synchronously asks storage to delete the uploaded object. Success leaves a storage tombstone; failure returns both causes and the storage object id for repair. |

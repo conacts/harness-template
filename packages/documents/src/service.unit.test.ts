@@ -87,6 +87,18 @@ describe("createDocumentsService", () => {
         documentId: " doc_1 ",
         organizationId: " org_1 ",
       })
+      const missingError = yield* Effect.flip(
+        service.getDocumentEffect({
+          documentId: "doc_missing",
+          organizationId: "org_1",
+        })
+      )
+      const foreignError = yield* Effect.flip(
+        service.getDocumentEffect({
+          documentId: "doc_2",
+          organizationId: "org_1",
+        })
+      )
       const documents = yield* service.listDocumentsEffect({
         limit: 10,
         organizationId: " org_1 ",
@@ -104,6 +116,10 @@ describe("createDocumentsService", () => {
         updatedAt: documentsTestDate,
       })
       assert.strictEqual(fetched.id, document.id)
+      assert.instanceOf(missingError, DocumentsNotFoundError)
+      assert.instanceOf(foreignError, DocumentsNotFoundError)
+      assert.strictEqual(missingError.resourceType, "document")
+      assert.strictEqual(foreignError.resourceType, "document")
       assert.deepStrictEqual(
         documents.map((record) => record.id),
         ["doc_1"]

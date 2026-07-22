@@ -192,6 +192,11 @@ Use `createDocumentsService` for document lifecycle behavior:
 Repository calls are implementation details. Consumers should call the service
 unless they are testing repository behavior directly.
 
+`getDocumentEffect` is also the Documents-owned resource reader for authorized
+cross-package validators. Connector materialization uses it with the effective
+organization before Storage work; missing and foreign identifiers intentionally
+produce the same `DocumentsNotFoundError` without exposing a foreign record.
+
 The exported service is exhaustively described by
 `documentServiceAccessClassifications`. Public lifecycle methods name the
 document actions whose authorization they enforce. Raw document, version,
