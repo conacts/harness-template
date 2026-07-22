@@ -35,6 +35,7 @@ import {
   normalizeSupportStatusEffect,
   normalizeUpdateSupportStatusInputEffect,
   normalizeRequiredTextEffect,
+  requireExpectedWorkspaceEffect,
 } from "./validation.js"
 
 export function createEvidenceClaimOperations(
@@ -100,6 +101,10 @@ export function createEvidenceClaimOperations(
       "organizationId",
       input.organizationId
     )
+    const expectedWorkspaceId =
+      input.expectedWorkspaceId === undefined
+        ? undefined
+        : yield* normalizeOptionalTextEffect("expectedWorkspaceId", input.expectedWorkspaceId)
 
     const accessDecision = yield* requireGetClaimAccessEffect({
       authorization: input.authorization,
@@ -108,11 +113,18 @@ export function createEvidenceClaimOperations(
       resource: evidenceClaimScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
-    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? expectedWorkspaceId ?? undefined
 
     const claim = yield* getEvidenceClaimRecordEffect(repository, {
       ...input,
       workspaceId: effectiveWorkspaceId,
+    })
+
+    yield* requireExpectedWorkspaceEffect({
+      actualWorkspaceId: claim.workspaceId,
+      expectedWorkspaceId,
+      resourceId: claim.id,
+      resourceType: "evidence_claim",
     })
 
     yield* requireGetClaimAccessEffect({
@@ -137,6 +149,10 @@ export function createEvidenceClaimOperations(
       "organizationId",
       input.organizationId
     )
+    const expectedWorkspaceId =
+      input.expectedWorkspaceId === undefined
+        ? undefined
+        : yield* normalizeOptionalTextEffect("expectedWorkspaceId", input.expectedWorkspaceId)
 
     const accessDecision = yield* requireGetClaimBundleAccessEffect({
       authorization: input.authorization,
@@ -145,11 +161,18 @@ export function createEvidenceClaimOperations(
       resource: evidenceClaimScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
-    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? expectedWorkspaceId ?? undefined
 
     const claim = yield* getEvidenceClaimRecordEffect(repository, {
       ...input,
       workspaceId: effectiveWorkspaceId,
+    })
+
+    yield* requireExpectedWorkspaceEffect({
+      actualWorkspaceId: claim.workspaceId,
+      expectedWorkspaceId,
+      resourceId: claim.id,
+      resourceType: "evidence_claim",
     })
 
     yield* requireGetClaimBundleAccessEffect({

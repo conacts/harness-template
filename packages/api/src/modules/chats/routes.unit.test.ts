@@ -1,6 +1,16 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
-import { ChatInvalidStateError, ChatNotFoundError } from "@repo/chat"
+import {
+  ChatInvalidStateError,
+  ChatNotFoundError,
+  createChatService,
+  createOwnerPackageChatLinkedResourceValidator,
+} from "@repo/chat"
+import { chatTestDate, createMemoryChatRepository } from "@repo/chat/testing"
+import { createEvidenceService } from "@repo/evidence"
+import { buildEvidenceClaimRecord, createMemoryEvidenceRepository } from "@repo/evidence/testing"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -18,7 +28,7 @@ import type {
   ChatResponse,
   ChatStreamResponse,
 } from "./schemas.js"
-import type { ChatsApiService } from "./service.js"
+import { createChatsApiService, type ChatsApiService } from "./service.js"
 
 const validActor = {
   actorType: "api_key",
@@ -27,6 +37,18 @@ const validActor = {
   environment: "test",
   organizationId: "org_123",
   permissions: {
+    organization: ["read", "write"],
+  },
+} satisfies ApiActorContext
+
+const linkedResourceActor = {
+  ...validActor,
+  permissions: {
+    chat: ["create", "read", "write"],
+    chat_message: ["create", "read"],
+    chat_message_attachment: ["create"],
+    evidence_citation: ["read"],
+    evidence_claim: ["read"],
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
@@ -341,6 +363,84 @@ describe("chat routes", () => {
     })
   })
 
+  it("rejects a sibling-workspace evidence link through the HTTP boundary", async () => {
+    const repository = createMemoryChatRepository()
+    const auditRepository = createMemoryAuditEventRepository()
+    const evidence = createEvidenceService({
+      getRepository: () =>
+        createMemoryEvidenceRepository({
+          claims: [
+            buildEvidenceClaimRecord({
+              id: "eclaim_sibling",
+              organizationId: "org_123",
+              workspaceId: "workspace_456",
+            }),
+          ],
+          workspaceLinks: [
+            { id: "workspace_123", organizationId: "org_123" },
+            { id: "workspace_456", organizationId: "org_123" },
+          ],
+        }),
+    })
+    const chat = createChatService({
+      audit: createAuditService({
+        createId: createIdSequence(["audit_1", "audit_2"]),
+        getRepository: () => auditRepository,
+        now: () => chatTestDate,
+      }),
+      createAttachmentId: () => "chatatt_unexpected",
+      createChatId: () => "chat_123",
+      createMessageId: () => "chatmsg_123",
+      getRepository: () => repository,
+      linkedResources: createOwnerPackageChatLinkedResourceValidator({ evidence }),
+      now: () => chatTestDate,
+    })
+    const service = createChatsApiService({ chat })
+    const createdChat = await Effect.runPromise(
+      service.createChatEffect(linkedResourceActor, {
+        ownerUserId: "user_123",
+        title: "Workspace evidence review",
+        workspaceId: "workspace_123",
+      })
+    )
+    const message = await Effect.runPromise(
+      service.postMessageEffect(linkedResourceActor, {
+        chatId: createdChat.id,
+        values: {
+          parts: [{ text: "Review this evidence.", type: "text" }],
+          role: "user",
+          source: "human",
+          workspaceId: "workspace_123",
+        },
+      })
+    )
+    const app = createTestChatApp({
+      service,
+      verifyApiKey: async () => linkedResourceActor,
+    })
+
+    const response = await app.request(`/${createdChat.id}/attachments`, {
+      body: JSON.stringify({
+        chatMessageId: message.id,
+        resourceId: "eclaim_sibling",
+        resourceType: "evidence_claim",
+        workspaceId: "workspace_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "CHAT_LINKED_RESOURCE_NOT_FOUND",
+      error: "Linked chat resource evidence_claim was not found.",
+    })
+    expect(response.status).toBe(404)
+    expect(repository.listAttachments()).toEqual([])
+  })
+
   it("maps chat service errors to JSON responses", async () => {
     const service = createChatsServiceStub({
       getChatEffect: vi.fn<ChatsApiService["getChatEffect"]>(() =>
@@ -627,5 +727,19 @@ function buildStreamResponse(): ChatStreamResponse {
     status: "streaming",
     updatedAt: "2026-05-21T00:00:00.000Z",
     workspaceId: "workspace_123",
+  }
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  const remaining = [...values]
+
+  return () => {
+    const value = remaining.shift()
+
+    if (!value) {
+      throw new Error("No ids remain in test id sequence.")
+    }
+
+    return value
   }
 }

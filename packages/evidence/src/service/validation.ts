@@ -190,6 +190,29 @@ export const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
   )
 })
 
+export const requireExpectedWorkspaceEffect = Effect.fn(
+  "evidence.service.requireExpectedWorkspace"
+)(function* (input: {
+  readonly actualWorkspaceId: string | null
+  readonly expectedWorkspaceId: string | null | undefined
+  readonly resourceId: string
+  readonly resourceType: "evidence_citation" | "evidence_claim"
+}) {
+  if (
+    input.expectedWorkspaceId === undefined ||
+    input.actualWorkspaceId === input.expectedWorkspaceId
+  ) {
+    return
+  }
+
+  return yield* Effect.fail(
+    new EvidenceNotFoundError({
+      resourceId: input.resourceId,
+      resourceType: input.resourceType,
+    })
+  )
+})
+
 export const requireAiGenerationOwnedByOrganizationEffect = Effect.fn(
   "evidence.service.requireAiGenerationOwnedByOrganization"
 )(function* (

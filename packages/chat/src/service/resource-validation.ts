@@ -213,6 +213,7 @@ function validateEvidenceClaimEffect(
     .getClaimBundleEffect({
       authorization: input.authorization,
       evidenceClaimId: input.resourceId,
+      expectedWorkspaceId: input.workspaceId,
       organizationId: input.organizationId,
     })
     .pipe(
@@ -229,6 +230,7 @@ function validateEvidenceCitationEffect(
     .getCitationEffect({
       authorization: input.authorization,
       evidenceCitationId: input.resourceId,
+      expectedWorkspaceId: input.workspaceId,
       organizationId: input.organizationId,
     })
     .pipe(
