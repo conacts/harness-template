@@ -110,6 +110,10 @@ the storage package constants when adding lifecycle states or providers.
 `storage_object.upload_attempted_at` is the conservative durable marker written
 before a provider upload; a pending row with that timestamp must use the
 Storage-owned repair path instead of byte-free reservation deletion.
+Migration `0013_supreme_exodus` also stamps pre-marker pending rows at migration
+time. Their earlier provider outcome is unknowable, so the timestamp is an
+ambiguity sentinel that requires repair rather than proof of the actual upload
+time.
 
 `document`, `document_version`, `document_parse_run`, `document_chunk`, and
 `document_source_span` are the template-level artifact workflow tables.

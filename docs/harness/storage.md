@@ -87,6 +87,10 @@ attempts.
 whose deterministic provider key may contain bytes. Storage records it before
 calling the provider. A non-null value is deliberately conservative: it means
 the provider mutation may have happened, not that availability was proven.
+The introducing migration stamps every pre-marker `pending` row at migration
+time because those rows cannot prove that the old upload path never reached the
+provider. That legacy value is an ambiguity marker, not a reconstructed upload
+timestamp, and routes the row through provider deletion before tombstoning.
 
 Lifecycle metadata updates must include the expected current status at the
 repository layer. Service prechecks are not enough: concurrent `available`,
