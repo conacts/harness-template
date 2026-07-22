@@ -4,6 +4,7 @@ import {
   type CreateMarkdownExportToolInput,
   type CreateMarkdownExportToolOutput,
 } from "@repo/exports"
+import { createApiExportSourceResourceValidator } from "@repo/api"
 import { createStorageService, type StorageBlobService } from "@repo/storage"
 import { executeToolEffect, type ToolExecutionContext } from "@repo/tools"
 import { Effect } from "effect"
@@ -19,7 +20,12 @@ export async function executeMarkdownExportToolStep(
   const storage = createStorageService({
     getBlobService: () => createJourneyStorageBlobService(),
   })
-  const tool = createMarkdownExportToolDefinition(createExportsService({ storage }))
+  const tool = createMarkdownExportToolDefinition(
+    createExportsService({
+      sourceResources: createApiExportSourceResourceValidator(),
+      storage,
+    })
+  )
 
   return Effect.runPromise(
     executeToolEffect(tool, {

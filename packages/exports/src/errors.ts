@@ -29,6 +29,42 @@ export class ExportNotFoundError extends Schema.TaggedErrorClass<ExportNotFoundE
   }
 }
 
+export class ExportSourceResourceNotFoundError extends Schema.TaggedErrorClass<ExportSourceResourceNotFoundError>()(
+  "ExportSourceResourceNotFoundError",
+  {
+    message: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: { readonly resourceType: string }) {
+    super({
+      ...args,
+      message: `Export source resource ${args.resourceType} was not found.`,
+    })
+  }
+}
+
+export class ExportSourceResourceValidationError extends Schema.TaggedErrorClass<ExportSourceResourceValidationError>()(
+  "ExportSourceResourceValidationError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    operation: Schema.String,
+    resourceType: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly operation: string
+    readonly resourceType: string
+  }) {
+    super({
+      ...args,
+      message: `Export source resource validation failed for ${args.resourceType}.`,
+    })
+  }
+}
+
 export class ExportInvalidStateError extends Schema.TaggedErrorClass<ExportInvalidStateError>()(
   "ExportInvalidStateError",
   {
@@ -128,3 +164,5 @@ export type ExportsServiceError =
   | ExportRepositoryError
   | ExportRenderError
   | ExportStorageError
+  | ExportSourceResourceNotFoundError
+  | ExportSourceResourceValidationError

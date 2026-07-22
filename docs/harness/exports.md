@@ -121,6 +121,24 @@ Repository calls are implementation details. API adapters, product packages,
 workflows, and journeys should call the service unless they are testing
 repository behavior directly.
 
+### Source-resource ownership
+
+`createExportEffect` authorizes `exports.create`, then validates a recognized
+source resource before opening the export/audit transaction. The structural
+validator in `packages/exports` recognizes `evidence_claim`, `document`,
+`agent_run`, and `agent_artifact`; application composition in
+`packages/api/src/modules/exports/source-resources.ts` supplies narrow readers
+from the owning packages. Missing resources, other-organization resources, and
+workspace mismatches share the non-disclosing
+`ExportSourceResourceNotFoundError`. Reader or composition failures use
+`ExportSourceResourceValidationError` and fail closed.
+
+Other source-resource types remain descriptive lineage. The validator must not
+dispatch them to an owner reader until this contract names their owner and adds
+matching denial proof. A rejected recognized source must create no export row,
+audit event, rendered bytes, or storage object; the API route and registered
+export tool use the same service boundary.
+
 ## Storage Integration
 
 Completed exports must reference a managed storage object. The storage object is
@@ -200,7 +218,8 @@ Repositories stay boring and must not decide transaction policy.
 
 `POST /exports` is the primary v1 path. It accepts generic JSON or Markdown
 input, derives the access actor from the API key context, delegates to
-`renderAndStoreExportEffect`, and returns the completed artifact row.
+`renderAndStoreExportEffect`, verifies recognized source resources through the
+composed owner readers, and returns the completed artifact row.
 
 The complete and fail routes are internal harness/testing rails for explicit
 lifecycle transitions. Do not expand them into broad export administration
@@ -224,7 +243,10 @@ Root `pnpm actions:check` reverse-checks the `Exports` OpenAPI tag, so export
 API operations must stay represented in the action manifest.
 
 `packages/journeys/src/journeys/exports.e2e.test.ts` proves the first no-UI
-path:
+path and rejects a substituted foreign Evidence claim before export side
+effects. `packages/journeys/src/journeys/agent-export.e2e.test.ts` proves the
+registered tool accepts its owning run and rejects a substituted foreign Agent
+run through the same validator.
 
 ```text
 create org/workspace
@@ -254,8 +276,11 @@ Exports tests should cover:
 - vocabulary drift tests for format and status constants;
 - API route tests for create, get, list, complete, fail, authorization, and
   error mapping;
+- recognized source-resource owner dispatch, fail-closed composition,
+  organization/workspace mismatch denial, and no-side-effect ordering;
 - action manifest coverage for every public export API operation;
-- journey coverage for the first storage-backed Markdown export path.
+- journey coverage for the storage-backed Markdown export path and foreign
+  source substitution through both API and tool entry points.
 
 ## Future Work
 

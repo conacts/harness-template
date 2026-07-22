@@ -32,6 +32,10 @@ export function toExportsApiError(error: ExportsApiServiceError): ApiError {
       return new ApiError(500, "EXPORT_REPOSITORY_FAILED", error.message)
     case "ExportStorageError":
       return new ApiError(502, "EXPORT_STORAGE_FAILED", error.message)
+    case "ExportSourceResourceNotFoundError":
+      return new ApiError(404, "EXPORT_SOURCE_RESOURCE_NOT_FOUND", error.message)
+    case "ExportSourceResourceValidationError":
+      return new ApiError(500, "EXPORT_SOURCE_RESOURCE_VALIDATION_FAILED", error.message)
     case "ExportsOrganizationForbiddenError":
       return new ApiError(403, "EXPORTS_ORGANIZATION_FORBIDDEN", error.message)
   }

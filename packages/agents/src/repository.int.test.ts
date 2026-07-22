@@ -304,6 +304,18 @@ describe("Drizzle agents repository", () => {
         organizationId: otherOrganization.id,
       })
     )
+    const fetchedArtifact = await Effect.runPromise(
+      repository.findAgentArtifactByIdEffect({
+        agentArtifactId: artifact.id,
+        organizationId: primaryOrganization.id,
+      })
+    )
+    const wrongOrganizationArtifact = await Effect.runPromise(
+      repository.findAgentArtifactByIdEffect({
+        agentArtifactId: artifact.id,
+        organizationId: otherOrganization.id,
+      })
+    )
     const visibleRuns = await Effect.runPromise(
       repository.listAgentRunsEffect({
         limit: 10,
@@ -370,6 +382,9 @@ describe("Drizzle agents repository", () => {
     expect(completedRun?.updatedAt).toBeInstanceOf(Date)
     expect(wrongOrganizationProfile).toBeNull()
     expect(wrongOrganizationRun).toBeNull()
+    expect(fetchedArtifact?.id).toBe(artifact.id)
+    expect(fetchedArtifact?.workspaceId).toBe(primaryWorkspace.id)
+    expect(wrongOrganizationArtifact).toBeNull()
     expect(visibleRuns.map((record) => record.id)).toEqual([run.id])
     expect(completedRuns.map((record) => record.id)).toEqual([run.id])
     expect(fetchedPermissionSnapshot?.id).toBe(permissionSnapshot.id)

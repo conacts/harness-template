@@ -1,7 +1,11 @@
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
-import { createExportsService, createMemoryExportsRepository } from "@repo/exports"
+import {
+  createExportSourceResourceValidator,
+  createExportsService,
+  createMemoryExportsRepository,
+} from "@repo/exports"
 import { createFakeExportStorageService } from "@repo/exports/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
@@ -35,6 +39,7 @@ describe("createExportsApiService", () => {
         createId: () => "export_1",
         getRepository: () => exportsRepository,
         now: () => new Date("2026-05-23T00:00:00.000Z"),
+        sourceResources: createTestExportSourceResourceValidator(),
         storage: createFakeExportStorageService(),
       })
       const service = createExportsApiService({
@@ -92,6 +97,7 @@ describe("createExportsApiService", () => {
       const service = createExportsApiService({
         exports: createExportsService({
           getRepository: () => createMemoryExportsRepository(),
+          sourceResources: createTestExportSourceResourceValidator(),
           storage: createFakeExportStorageService(),
         }),
       })
@@ -132,6 +138,7 @@ describe("createExportsApiService", () => {
           audit,
           createId: () => "export_denied",
           getRepository: () => exportsRepository,
+          sourceResources: createTestExportSourceResourceValidator(),
           storage: createFakeExportStorageService(),
         }),
       })
@@ -187,6 +194,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({
         exports: exportsService,
@@ -252,6 +260,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({
         exports: exportsService,
@@ -303,6 +312,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({
         exports: exportsService,
@@ -370,6 +380,16 @@ function createPendingExportEffect(exportsService: ReturnType<typeof createExpor
       type: "evidence_claim",
     },
     title: "Evidence Packet",
+  })
+}
+
+function createTestExportSourceResourceValidator() {
+  return createExportSourceResourceValidator({
+    evidenceClaim: (input) =>
+      Effect.succeed({
+        organizationId: input.organizationId,
+        workspaceId: input.workspaceId,
+      }),
   })
 }
 

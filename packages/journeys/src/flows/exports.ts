@@ -46,6 +46,46 @@ export type ExpectMarkdownExportAccessDeniedFlow = (
   input: CreateMarkdownExportFlowInput
 ) => Effect.Effect<ExpectMarkdownExportAccessDeniedFlowResult, JourneyError>
 
+export type ExpectMarkdownExportForeignSourceDeniedFlowInput = {
+  readonly scenario: OrganizationAdminWorkspaceJourney
+  readonly sourceResource: {
+    readonly id: string
+    readonly type: "evidence_claim"
+  }
+}
+
+export const expectMarkdownExportForeignSourceDeniedFlow = Effect.fn(
+  "journeys.flows.expectMarkdownExportForeignSourceDenied"
+)(function* (input: ExpectMarkdownExportForeignSourceDeniedFlowInput) {
+  const denied = yield* expectJourneyApiFailureEffect(
+    yield* expectRejectedJourneyStepEffect("reject markdown export with foreign source", () =>
+      createExportStep(input.scenario.api, {
+        format: "markdown",
+        input: {
+          body: "## Foreign Export\n\nThis request must not render or store bytes.",
+          title: "Foreign Export",
+        },
+        organizationId: input.scenario.organizationId,
+        sourceResource: input.sourceResource,
+        title: "Foreign Export",
+        workspaceId: input.scenario.workspaceId,
+      })
+    ),
+    {
+      code: "EXPORT_SOURCE_RESOURCE_NOT_FOUND",
+      error: "Export source resource evidence_claim was not found.",
+      label: "foreign export source denial response",
+      status: 404,
+    }
+  )
+  const mutationState = yield* runJourneyStepEffect(
+    "read foreign source export mutation state",
+    () => getExportMutationStateStep({ organizationId: input.scenario.organizationId })
+  )
+
+  return { denial: denied, mutationState }
+})
+
 export const createMarkdownExportFlow: CreateMarkdownExportFlow = Effect.fn(
   "journeys.flows.createMarkdownExport"
 )(function* (input: CreateMarkdownExportFlowInput) {

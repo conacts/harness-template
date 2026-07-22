@@ -1316,6 +1316,9 @@ importers:
 
   packages/journeys:
     dependencies:
+      '@repo/api':
+        specifier: workspace:*
+        version: link:../api
       '@repo/api-client':
         specifier: workspace:*
         version: link:../api-client

@@ -7,6 +7,7 @@ describe("API agent service", () => {
     vi.doUnmock("@repo/exports")
     vi.doUnmock("@repo/tools")
     vi.doUnmock("@repo/tools/testing")
+    vi.doUnmock("./export-service.js")
     vi.resetModules()
   })
 
@@ -155,8 +156,10 @@ function mockProductToolModules() {
   const createToolsService = vi.fn<(input: unknown) => typeof toolsService>(() => toolsService)
 
   vi.doMock("@repo/exports", () => ({
-    createExportsService,
     createRegisteredMarkdownExportTool,
+  }))
+  vi.doMock("./export-service.js", () => ({
+    createApiExportsCoreService: createExportsService,
   }))
   vi.doMock("@repo/tools", () => ({
     createToolsService,

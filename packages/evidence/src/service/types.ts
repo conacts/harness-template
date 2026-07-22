@@ -35,6 +35,17 @@ export type EvidenceClaimBundle = {
   readonly supportStatus: EvidenceClaimSupportStatus
 }
 
+export type EvidenceClaimLinkTarget = {
+  readonly id: string
+  readonly organizationId: string
+  readonly workspaceId: string | null
+}
+
+export type GetEvidenceClaimLinkTargetInput = {
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+}
+
 export type CreateEvidenceClaimInput = {
   readonly authorization: EvidenceAccessAuthorizationInput
   readonly aiGenerationId?: string | null
@@ -111,6 +122,9 @@ export type EvidenceService = {
   readonly getClaimEffect: (
     input: GetEvidenceClaimInput
   ) => EvidenceServiceEffect<EvidenceClaimRecord>
+  readonly getClaimLinkTargetEffect: (
+    input: GetEvidenceClaimLinkTargetInput
+  ) => EvidenceServiceEffect<EvidenceClaimLinkTarget | null>
   readonly getClaimBundleEffect: (
     input: GetEvidenceClaimInput
   ) => EvidenceServiceEffect<EvidenceClaimBundle>

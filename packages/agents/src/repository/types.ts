@@ -252,6 +252,10 @@ export type AgentsRepository = {
     readonly approvalRequestId: string
     readonly organizationId: string
   }) => Effect.Effect<AgentApprovalRequestRecord | null, AgentsRepositoryError>
+  readonly findAgentArtifactByIdEffect: (input: {
+    readonly agentArtifactId: string
+    readonly organizationId: string
+  }) => Effect.Effect<AgentArtifactRecord | null, AgentsRepositoryError>
   readonly findAgentProfileByIdEffect: (input: {
     readonly agentProfileId: string
     readonly organizationId: string

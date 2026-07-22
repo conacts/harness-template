@@ -2,10 +2,15 @@ import { Effect } from "effect"
 
 import {
   createMarkdownExportFlow,
+  createEvidenceSupportFlow,
   expectAuditActionsFlow,
   expectMarkdownExportAccessDeniedFlow,
+  expectMarkdownExportForeignSourceDeniedFlow,
 } from "../flows/index.js"
-import { withOrganizationAdminWorkspaceJourneyEffect } from "../scenario.js"
+import {
+  createOrganizationAdminWorkspaceJourney,
+  withOrganizationAdminWorkspaceJourneyEffect,
+} from "../scenario.js"
 import { describe, expect, test } from "../test.js"
 
 describe("exports API journey", () => {
@@ -94,5 +99,35 @@ describe("exports API journey", () => {
       exportArtifactIds: [],
       exportStorageObjectIds: [],
     })
+  })
+
+  test("denies a substituted foreign evidence claim before export side effects", async ({
+    scenario,
+  }) => {
+    const foreignScenario = await createOrganizationAdminWorkspaceJourney()
+
+    try {
+      const foreignEvidence = await Effect.runPromise(
+        createEvidenceSupportFlow({ scenario: foreignScenario })
+      )
+      const result = await Effect.runPromise(
+        expectMarkdownExportForeignSourceDeniedFlow({
+          scenario,
+          sourceResource: { id: foreignEvidence.claim.id, type: "evidence_claim" },
+        })
+      )
+
+      expect(result.denial).toEqual({
+        code: "EXPORT_SOURCE_RESOURCE_NOT_FOUND",
+        status: 404,
+      })
+      expect(result.mutationState).toEqual({
+        auditActions: [],
+        exportArtifactIds: [],
+        exportStorageObjectIds: [],
+      })
+    } finally {
+      await foreignScenario.cleanup()
+    }
   })
 })

@@ -215,6 +215,24 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows[0] ?? null
   })
+  const findAgentArtifactByIdEffect = Effect.fn("agents.repository.findArtifact")(
+    function* (input: { readonly agentArtifactId: string; readonly organizationId: string }) {
+      const rows = yield* queryEffect("findAgentArtifactById", () =>
+        database
+          .select()
+          .from(agentArtifact)
+          .where(
+            and(
+              eq(agentArtifact.id, input.agentArtifactId),
+              eq(agentArtifact.organizationId, input.organizationId)
+            )
+          )
+          .limit(1)
+      )
+
+      return rows[0] ?? null
+    }
+  )
   const findAgentRunByIdEffect = Effect.fn("agents.repository.findRun")(function* (input: {
     readonly agentRunId: string
     readonly organizationId: string
@@ -495,6 +513,7 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     createAgentRunStepEffect,
     createAgentToolInvocationEffect,
     findAgentApprovalRequestByIdEffect,
+    findAgentArtifactByIdEffect,
     findLatestAgentApprovalRequestByToolInvocationIdEffect,
     findAgentPermissionSnapshotByRunIdEffect,
     findAgentProfileByIdEffect,

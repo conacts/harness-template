@@ -1,9 +1,4 @@
-import {
-  createApiApp,
-  createConnectorsApiService,
-  createDocumentsApiService,
-  createExportsApiService,
-} from "@repo/api"
+import { createApiApp, createConnectorsApiService, createDocumentsApiService } from "@repo/api"
 import { hasEnabledCronJobs } from "@repo/cron"
 import { isVercelRuntime } from "@repo/deployment/vercel"
 import {
@@ -14,6 +9,7 @@ import {
 import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 
 import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
+import { createApiExportsService } from "./export-service.js"
 import { env } from "./env.js"
 
 const workflows = await createApiWorkflowStarter()
@@ -38,9 +34,7 @@ const app = createApiApp({
   documentsService: localStorageService
     ? createDocumentsApiService({ storage: localStorageService })
     : undefined,
-  exportsService: localStorageService
-    ? createExportsApiService({ storage: localStorageService })
-    : undefined,
+  exportsService: createApiExportsService({ storage: localStorageService }),
   workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
   workflows,
 })
