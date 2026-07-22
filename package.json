@@ -63,6 +63,7 @@
     "signoff:ci": "pnpm --silent harness signoff ci",
     "signoff:setup": "pnpm --silent harness signoff setup",
     "signoff:status": "pnpm --silent harness signoff status",
+    "storage:repair": "pnpm harness exec -- pnpm --dir packages/storage repair",
     "rename:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-project-rename.ts",
     "registry:check": "pnpm registry:validate && pnpm --dir packages/harness exec tsx ../../scripts/check-registry.ts",
     "registry:sync": "pnpm --dir packages/harness exec tsx ../../scripts/sync-registry-manifests.ts",

@@ -757,6 +757,8 @@ function createMemoryStorageService(
           provider: input.provider ?? "vercel_blob",
           purpose: input.purpose,
           status: "pending",
+          uploadAttemptedAt: null,
+          uploadSettledAt: null,
           updatedAt: now(),
           visibility: input.visibility ?? "private",
         } satisfies StorageObjectRecord

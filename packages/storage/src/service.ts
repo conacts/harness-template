@@ -23,6 +23,7 @@ import {
   type StorageObjectOwner,
   type StorageObjectProvider,
   type StorageObjectPurpose,
+  type StorageObjectStatus,
   type StorageObjectVisibility,
 } from "./objects.js"
 import { assertStorageProviderObjectKeyEffect } from "./providers/index.js"
@@ -30,6 +31,9 @@ import type { StorageObjectRecord, StorageObjectRepository } from "./repository.
 import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
 export type StorageServiceEffect<T> = Effect.Effect<T, StorageBlobError | StorageObjectError>
+
+const STORAGE_UPLOAD_OPERATION_TIMEOUT_MS = 14 * 60 * 1000
+export const STORAGE_UPLOAD_SETTLEMENT_LEASE_MS = 15 * 60 * 1000
 
 export type ReserveStorageObjectInput = {
   readonly bucket?: string
@@ -60,6 +64,16 @@ export type UploadReservedStorageObjectInput = {
 export type UploadReservedStorageObjectResult = {
   readonly storageObject: StorageObjectRecord
   readonly upload: StorageProviderUploadResult
+}
+
+export type RepairStorageObjectResult = {
+  readonly disposition:
+    | "abandoned_unattempted_reservation"
+    | "already_deleted"
+    | "deleted_possible_bytes"
+    | "repair_pending_upload_settlement"
+  readonly providerDeleteAttempted: boolean
+  readonly storageObject: StorageObjectRecord
 }
 
 export type ReadStorageObjectTextInput = {
@@ -114,6 +128,15 @@ export type StorageService = {
   ) => StorageServiceEffect<UploadReservedStorageObjectResult>
 }
 
+export type StorageRepairService = StorageService & {
+  readonly repairStorageObjectEffect: (input: {
+    readonly abortSignal?: AbortSignal
+    readonly owner: StorageObjectOwner
+    readonly storageObjectId: string
+    readonly token?: BlobReadWriteToken
+  }) => StorageServiceEffect<RepairStorageObjectResult>
+}
+
 export type CreateStorageServiceOptions = {
   readonly createId?: () => string
   readonly getBlobService?: () => Promise<StorageBlobService> | StorageBlobService
@@ -121,7 +144,9 @@ export type CreateStorageServiceOptions = {
   readonly now?: () => Date
 }
 
-export function createStorageService(options: CreateStorageServiceOptions = {}): StorageService {
+export function createStorageService(
+  options: CreateStorageServiceOptions = {}
+): StorageRepairService {
   const createId = options.createId ?? createStorageObjectId
   const getBlobService = options.getBlobService
   const getRepository = options.getRepository
@@ -259,6 +284,10 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     const repository = yield* resolveRepositoryEffect()
     const existingRecord = yield* getStorageObjectEffect(input)
 
+    if (existingRecord.status === "failed") {
+      return existingRecord
+    }
+
     yield* assertStorageObjectTransitionEffect({
       nextStatus: "failed",
       storageObject: existingRecord,
@@ -312,6 +341,135 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       return deletedRecord
     }
   )
+  const markStorageObjectUploadAttemptedEffect = Effect.fn("storage.service.markUploadAttempted")(
+    function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
+      const repository = yield* resolveRepositoryEffect()
+      const existingRecord = yield* getStorageObjectEffect(input)
+
+      if (existingRecord.status !== "pending") {
+        return yield* Effect.fail(
+          new StorageObjectInputError({
+            field: "status",
+            message: `Cannot upload storage object ${existingRecord.id} from ${existingRecord.status} state.`,
+          })
+        )
+      }
+
+      if (existingRecord.uploadAttemptedAt !== null) {
+        return yield* Effect.fail(
+          new StorageObjectInputError({
+            field: "uploadAttemptedAt",
+            message: `Storage object ${existingRecord.id} already has a possible provider upload and must be repaired before another upload.`,
+          })
+        )
+      }
+
+      const record = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
+        expectedStatus: "pending",
+        expectedUploadAttemptedAt: null,
+        status: "pending",
+        uploadAttemptedAt: now(),
+      })
+
+      if (record) {
+        return record
+      }
+
+      const currentRecord = yield* getStorageObjectEffect(input)
+
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: currentRecord.uploadAttemptedAt === null ? "status" : "uploadAttemptedAt",
+          message: `Storage object ${currentRecord.id} changed before its upload attempt could be recorded.`,
+        })
+      )
+    }
+  )
+  const markStorageObjectUploadSettledEffect = Effect.fn("storage.service.markUploadSettled")(
+    function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
+      const repository = yield* resolveRepositoryEffect()
+      const existingRecord = yield* getStorageObjectEffect(input)
+
+      if (existingRecord.uploadSettledAt !== null) {
+        return existingRecord
+      }
+
+      const settledAt = now()
+      const record = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
+        expectedStatus: existingRecord.status,
+        expectedUploadSettledAt: null,
+        status: existingRecord.status as StorageObjectStatus,
+        uploadSettledAt: settledAt,
+      })
+
+      if (record) {
+        return record
+      }
+
+      const currentRecord = yield* getStorageObjectEffect(input)
+
+      if (currentRecord.uploadSettledAt !== null) {
+        return currentRecord
+      }
+
+      const retriedRecord = yield* repository.updateStorageObjectStatusEffect({
+        ...createStorageObjectScope(input),
+        expectedStatus: currentRecord.status,
+        expectedUploadSettledAt: null,
+        status: currentRecord.status as StorageObjectStatus,
+        uploadSettledAt: settledAt,
+      })
+
+      if (retriedRecord) {
+        return retriedRecord
+      }
+
+      const finalRecord = yield* getStorageObjectEffect(input)
+
+      if (finalRecord.uploadSettledAt !== null) {
+        return finalRecord
+      }
+
+      return yield* Effect.fail(
+        new StorageObjectInputError({
+          field: "status",
+          message: `Storage object ${finalRecord.id} changed before its provider upload settlement could be recorded.`,
+        })
+      )
+    }
+  )
+  const settleSuccessfulStorageObjectUploadEffect = Effect.fn(
+    "storage.service.settleSuccessfulUpload"
+  )(function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
+    return yield* markStorageObjectUploadSettledEffect(input).pipe(
+      Effect.catchTag("StorageObjectRepositoryError", (error) =>
+        markStorageObjectUploadSettledEffect(input).pipe(
+          Effect.catchTag("StorageObjectRepositoryError", () => Effect.void),
+          Effect.andThen(markStorageObjectFailedEffect(input)),
+          Effect.andThen(Effect.fail(error))
+        )
+      )
+    )
+  })
+  const settleFailedStorageObjectUploadEffect = Effect.fn("storage.service.settleFailedUpload")(
+    function* (
+      input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string },
+      error: StorageBlobError
+    ) {
+      yield* markStorageObjectUploadSettledEffect(input).pipe(
+        Effect.catchTag("StorageObjectRepositoryError", () =>
+          markStorageObjectUploadSettledEffect(input).pipe(
+            Effect.catchTag("StorageObjectRepositoryError", () => Effect.void)
+          )
+        )
+      )
+      yield* markStorageObjectFailedEffect(input)
+
+      return yield* Effect.fail(error)
+    }
+  )
   const uploadReservedStorageObjectEffect = Effect.fn("storage.service.uploadReserved")(function* (
     input: UploadReservedStorageObjectInput
   ) {
@@ -329,26 +487,29 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       expectedChecksumSha256: input.checksumSha256 ?? storageObject.checksumSha256,
     })
     const blobService = yield* resolveBlobServiceEffect()
+    const attemptedStorageObject = yield* markStorageObjectUploadAttemptedEffect(input)
+    const uploadAbortSignal = createUploadSettlementAbortSignal({
+      abortSignal: input.abortSignal,
+    })
 
     const upload = yield* blobService
       .uploadStorageObjectBlobEffect({
-        abortSignal: input.abortSignal,
+        abortSignal: uploadAbortSignal,
         access: input.access,
         body: input.body,
         cacheControlMaxAge: input.cacheControlMaxAge,
-        contentType: storageObject.contentType,
-        maximumSizeInBytes: storageObject.byteSize,
+        contentType: attemptedStorageObject.contentType,
+        maximumSizeInBytes: attemptedStorageObject.byteSize,
         multipart: input.multipart,
-        objectKey: storageObject.objectKey,
+        objectKey: attemptedStorageObject.objectKey,
         token: input.token,
       })
       .pipe(
-        Effect.tapError(() =>
-          markStorageObjectFailedEffect({
-            owner: input.owner,
-            storageObjectId: input.storageObjectId,
-          })
-        )
+        Effect.matchEffect({
+          onFailure: (error) => settleFailedStorageObjectUploadEffect(input, error),
+          onSuccess: (result) =>
+            settleSuccessfulStorageObjectUploadEffect(input).pipe(Effect.as(result)),
+        })
       )
 
     const availableObject = yield* markStorageObjectAvailableEffect({
@@ -361,9 +522,10 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
           Effect.gen(function* () {
             yield* blobService.deleteStorageObjectBlobEffect({
               abortSignal: input.abortSignal,
-              objectKey: storageObject.objectKey,
+              objectKey: attemptedStorageObject.objectKey,
               token: input.token,
             })
+            yield* markStorageObjectDeletedEffect(input)
 
             return yield* Effect.fail(error)
           }),
@@ -371,7 +533,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
           Effect.gen(function* () {
             yield* blobService.deleteStorageObjectBlobEffect({
               abortSignal: input.abortSignal,
-              objectKey: storageObject.objectKey,
+              objectKey: attemptedStorageObject.objectKey,
               token: input.token,
             })
 
@@ -415,38 +577,109 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
       storageObject,
     } satisfies ReadStorageObjectTextResult
   })
-  const deleteStorageObjectEffect = Effect.fn("storage.service.delete")(function* (input: {
-    readonly abortSignal?: AbortSignal
-    readonly owner: StorageObjectOwner
-    readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
-  }) {
-    const storageObject = yield* getStorageObjectEffect(input)
+  const deleteStorageObjectWithEvidenceEffect = Effect.fn("storage.service.deleteWithEvidence")(
+    function* (input: {
+      readonly abortSignal?: AbortSignal
+      readonly owner: StorageObjectOwner
+      readonly storageObjectId: string
+      readonly token?: BlobReadWriteToken
+    }) {
+      let storageObject = yield* getStorageObjectEffect(input)
+      let claimedUnsettledUpload = false
 
-    yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
+      yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
 
-    if (storageObject.status === "pending") {
-      const repository = yield* resolveRepositoryEffect()
-      const pendingDeletedRecord = yield* repository.updateStorageObjectStatusEffect({
-        ...createStorageObjectScope(input),
-        availableAt: null,
-        deletedAt: now(),
-        expectedStatus: "pending",
-        status: "deleted",
-      })
-
-      if (pendingDeletedRecord) {
-        return pendingDeletedRecord
+      if (storageObject.status === "deleted") {
+        return {
+          disposition: "already_deleted",
+          providerDeleteAttempted: false,
+          storageObject,
+        } satisfies RepairStorageObjectResult
       }
 
-      const currentRecord = yield* getStorageObjectEffect(input)
+      if (storageObject.status === "pending" && storageObject.uploadAttemptedAt === null) {
+        const repository = yield* resolveRepositoryEffect()
+        const pendingDeletedRecord = yield* repository.updateStorageObjectStatusEffect({
+          ...createStorageObjectScope(input),
+          availableAt: null,
+          deletedAt: now(),
+          expectedStatus: "pending",
+          expectedUploadAttemptedAt: null,
+          status: "deleted",
+        })
 
-      if (currentRecord.status === "deleted") {
-        return currentRecord
+        if (pendingDeletedRecord) {
+          return {
+            disposition: "abandoned_unattempted_reservation",
+            providerDeleteAttempted: false,
+            storageObject: pendingDeletedRecord,
+          } satisfies RepairStorageObjectResult
+        }
+
+        storageObject = yield* getStorageObjectEffect(input)
+
+        if (storageObject.status === "deleted") {
+          return {
+            disposition: "already_deleted",
+            providerDeleteAttempted: false,
+            storageObject,
+          } satisfies RepairStorageObjectResult
+        }
       }
-    }
 
-    if (storageObject.status !== "deleted") {
+      if (storageObject.status === "pending") {
+        const repository = yield* resolveRepositoryEffect()
+        const claimedRepairRecord = yield* repository.updateStorageObjectStatusEffect({
+          ...createStorageObjectScope(input),
+          availableAt: null,
+          deletedAt: null,
+          expectedStatus: "pending",
+          status: "failed",
+        })
+
+        claimedUnsettledUpload =
+          claimedRepairRecord !== null &&
+          isUploadSettlementLeaseActive({
+            now: now(),
+            storageObject: claimedRepairRecord,
+          })
+        storageObject = claimedRepairRecord ?? (yield* getStorageObjectEffect(input))
+
+        if (storageObject.status === "deleted") {
+          return {
+            disposition: "already_deleted",
+            providerDeleteAttempted: false,
+            storageObject,
+          } satisfies RepairStorageObjectResult
+        }
+
+        if (storageObject.status === "pending") {
+          return yield* Effect.fail(
+            new StorageObjectInputError({
+              field: "status",
+              message: `Cannot claim storage object ${storageObject.id} for repair from pending state.`,
+            })
+          )
+        }
+      }
+
+      if (
+        !claimedUnsettledUpload &&
+        storageObject.status === "failed" &&
+        storageObject.uploadAttemptedAt !== null &&
+        storageObject.uploadSettledAt === null &&
+        isUploadSettlementLeaseActive({
+          now: now(),
+          storageObject,
+        })
+      ) {
+        return {
+          disposition: "repair_pending_upload_settlement",
+          providerDeleteAttempted: false,
+          storageObject,
+        } satisfies RepairStorageObjectResult
+      }
+
       const blobService = yield* resolveBlobServiceEffect()
 
       yield* blobService.deleteStorageObjectBlobEffect({
@@ -454,9 +687,41 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
         objectKey: storageObject.objectKey,
         token: input.token,
       })
-    }
 
-    return yield* markStorageObjectDeletedEffect(input)
+      if (claimedUnsettledUpload) {
+        return {
+          disposition: "repair_pending_upload_settlement",
+          providerDeleteAttempted: true,
+          storageObject,
+        } satisfies RepairStorageObjectResult
+      }
+
+      const deletedStorageObject = yield* markStorageObjectDeletedEffect(input)
+
+      return {
+        disposition: "deleted_possible_bytes",
+        providerDeleteAttempted: true,
+        storageObject: deletedStorageObject,
+      } satisfies RepairStorageObjectResult
+    }
+  )
+  const deleteStorageObjectEffect = Effect.fn("storage.service.delete")(function* (input: {
+    readonly abortSignal?: AbortSignal
+    readonly owner: StorageObjectOwner
+    readonly storageObjectId: string
+    readonly token?: BlobReadWriteToken
+  }) {
+    const result = yield* deleteStorageObjectWithEvidenceEffect(input)
+
+    return result.storageObject
+  })
+  const repairStorageObjectEffect = Effect.fn("storage.service.repair")(function* (input: {
+    readonly abortSignal?: AbortSignal
+    readonly owner: StorageObjectOwner
+    readonly storageObjectId: string
+    readonly token?: BlobReadWriteToken
+  }) {
+    return yield* deleteStorageObjectWithEvidenceEffect(input)
   })
 
   return {
@@ -467,6 +732,7 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
     markStorageObjectDeletedEffect,
     markStorageObjectFailedEffect,
     readStorageObjectTextEffect,
+    repairStorageObjectEffect,
     reserveStorageObjectEffect,
     uploadReservedStorageObjectEffect,
   }
@@ -474,6 +740,29 @@ export function createStorageService(options: CreateStorageServiceOptions = {}):
 
 export function createStorageObjectId(): string {
   return `obj_${crypto.randomUUID()}`
+}
+
+function createUploadSettlementAbortSignal(input: {
+  readonly abortSignal?: AbortSignal
+}): AbortSignal {
+  const operationTimeout = AbortSignal.timeout(STORAGE_UPLOAD_OPERATION_TIMEOUT_MS)
+
+  return input.abortSignal
+    ? AbortSignal.any([input.abortSignal, operationTimeout])
+    : operationTimeout
+}
+
+function isUploadSettlementLeaseActive(input: {
+  readonly now: Date
+  readonly storageObject: StorageObjectRecord
+}): boolean {
+  const { uploadAttemptedAt, uploadSettledAt } = input.storageObject
+
+  if (uploadAttemptedAt === null || uploadSettledAt !== null) {
+    return false
+  }
+
+  return input.now.getTime() <= uploadAttemptedAt.getTime() + STORAGE_UPLOAD_SETTLEMENT_LEASE_MS
 }
 
 const assertStorageObjectContentEffect = Effect.fn("storage.service.assertContent")(function* (

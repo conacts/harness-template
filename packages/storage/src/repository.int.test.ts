@@ -78,6 +78,8 @@ describe("Drizzle storage object repository", () => {
         storageObjectId: primaryStorageObject.id,
       })
       const availableAt = new Date("2026-05-20T00:00:00.000Z")
+      const uploadAttemptedAt = new Date("2026-05-19T00:00:00.000Z")
+      const uploadSettledAt = new Date("2026-05-19T00:01:00.000Z")
       const updated = yield* repository.updateStorageObjectStatusEffect({
         availableAt,
         checksumSha256: "checksum",
@@ -88,6 +90,8 @@ describe("Drizzle storage object repository", () => {
         ownerType: "organization",
         status: "available",
         storageObjectId: primaryStorageObject.id,
+        uploadAttemptedAt,
+        uploadSettledAt,
       })
       const updatedByOtherOwner = yield* repository.updateStorageObjectStatusEffect({
         deletedAt: new Date("2026-05-21T00:00:00.000Z"),
@@ -117,8 +121,76 @@ describe("Drizzle storage object repository", () => {
       assert.strictEqual(updated?.status, "available")
       assert.strictEqual(updated?.checksumSha256, "checksum")
       assert.deepStrictEqual(updated?.availableAt, availableAt)
+      assert.deepStrictEqual(updated?.uploadAttemptedAt, uploadAttemptedAt)
+      assert.deepStrictEqual(updated?.uploadSettledAt, uploadSettledAt)
       assert.strictEqual(updatedByOtherOwner, null)
       assert.strictEqual(rejectedByExpectedStatus, null)
+    }).pipe(
+      Effect.ensuring(
+        Effect.promise(async () => {
+          await cleanupTestDatabaseResources(dbClient.pool, {
+            organizationIds: createdOrganizationIds,
+            storageObjectIds: createdStorageObjectIds,
+          })
+
+          createdOrganizationIds.length = 0
+          createdStorageObjectIds.length = 0
+        })
+      )
+    )
+  )
+
+  it.effect("atomically claims an upload attempt only once", () =>
+    Effect.gen(function* () {
+      const runId = crypto.randomUUID().slice(0, 8)
+      const testOrganization = buildOrganization({
+        id: `org_storage_claim_${runId}`,
+        slug: `storage-claim-${runId}`,
+      })
+      const storageObjectInput = createStorageObjectInput(testOrganization.id, {
+        id: `obj_storage_claim_${runId}`,
+        objectKey: `orgs/${testOrganization.id}/uploads/obj_storage_claim_${runId}`,
+      })
+      const attemptTimes = [
+        new Date("2026-05-19T00:00:00.000Z"),
+        new Date("2026-05-19T00:00:01.000Z"),
+      ]
+
+      createdOrganizationIds.push(testOrganization.id)
+      createdStorageObjectIds.push(storageObjectInput.id)
+
+      yield* Effect.tryPromise(() => dbClient.db.insert(organization).values(testOrganization))
+      yield* repository.createStorageObjectEffect(storageObjectInput)
+
+      const claims = yield* Effect.all(
+        attemptTimes.map((uploadAttemptedAt) =>
+          repository.updateStorageObjectStatusEffect({
+            expectedStatus: "pending",
+            expectedUploadAttemptedAt: null,
+            organizationId: testOrganization.id,
+            ownerId: testOrganization.id,
+            ownerType: "organization",
+            status: "pending",
+            storageObjectId: storageObjectInput.id,
+            uploadAttemptedAt,
+          })
+        ),
+        { concurrency: "unbounded" }
+      )
+      const successfulClaims = claims.filter((claim) => claim !== null)
+      const claimedRecord = yield* repository.findStorageObjectByIdEffect({
+        organizationId: testOrganization.id,
+        ownerId: testOrganization.id,
+        ownerType: "organization",
+        storageObjectId: storageObjectInput.id,
+      })
+
+      assert.strictEqual(successfulClaims.length, 1)
+      assert.strictEqual(claims.filter((claim) => claim === null).length, 1)
+      assert.deepStrictEqual(
+        claimedRecord?.uploadAttemptedAt,
+        successfulClaims[0]?.uploadAttemptedAt
+      )
     }).pipe(
       Effect.ensuring(
         Effect.promise(async () => {

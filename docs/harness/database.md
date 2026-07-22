@@ -107,6 +107,22 @@ Storage metadata has database-level checks for owner/provider/status/visibility
 and purpose values, non-empty object keys and content types, non-negative byte
 sizes, and organization-owner consistency. Keep those constraints aligned with
 the storage package constants when adding lifecycle states or providers.
+`storage_object.upload_attempted_at` is the conservative durable marker written
+before a provider upload; a pending row with that timestamp must use the
+Storage-owned repair path instead of byte-free reservation deletion. It also
+anchors the bounded upload-settlement lease: repair keeps an unsettled row
+nonterminal while the lease is live and may delete-and-tombstone it after the
+provider deadline plus settlement grace expires.
+`storage_object.upload_settled_at` is written immediately after the provider
+upload resolves or rejects. Repair may delete and tombstone possible bytes only
+when that timestamp proves an in-flight uploader cannot write after deletion;
+otherwise the row remains discoverable for a later settled repair.
+Migration `0014_blushing_frightful_four` stamps pre-settlement attempted rows at
+migration time because they predate the new settlement field.
+Migration `0013_supreme_exodus` also stamps pre-marker pending rows at migration
+time. Their earlier provider outcome is unknowable, so the timestamp is an
+ambiguity sentinel that requires repair rather than proof of the actual upload
+time.
 
 `document`, `document_version`, `document_parse_run`, `document_chunk`, and
 `document_source_span` are the template-level artifact workflow tables.
