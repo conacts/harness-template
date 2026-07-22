@@ -1,4 +1,4 @@
-import { and, eq, type InferSelectModel } from "drizzle-orm"
+import { and, eq, isNull, type InferSelectModel } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { aiGeneration, workspace } from "@repo/db/schema"
@@ -66,7 +66,16 @@ export type AiWorkspaceOrganizationLinkInput = {
   readonly organizationId: string
 }
 
+export type AiGenerationScopeInput = {
+  readonly generationId: string
+  readonly organizationId: string
+  readonly workspaceId: string | null
+}
+
 export type AiGenerationRepository = {
+  readonly aiGenerationBelongsToScopeEffect: (
+    input: AiGenerationScopeInput
+  ) => Effect.Effect<boolean, AiRepositoryError>
   readonly aiWorkspaceBelongsToOrganizationEffect: (
     input: AiWorkspaceOrganizationLinkInput
   ) => Effect.Effect<boolean, AiRepositoryError>
@@ -82,6 +91,34 @@ export type AiGenerationRepository = {
 }
 
 export function createDrizzleAiGenerationRepository(database: AiDatabase): AiGenerationRepository {
+  const aiGenerationBelongsToScopeEffect = Effect.fn("ai.repository.generationBelongsToScope")(
+    function* (input: AiGenerationScopeInput) {
+      const rows = yield* Effect.tryPromise({
+        try: () =>
+          database
+            .select({ id: aiGeneration.id })
+            .from(aiGeneration)
+            .where(
+              and(
+                eq(aiGeneration.id, input.generationId),
+                eq(aiGeneration.organizationId, input.organizationId),
+                input.workspaceId === null
+                  ? isNull(aiGeneration.workspaceId)
+                  : eq(aiGeneration.workspaceId, input.workspaceId)
+              )
+            )
+            .limit(1),
+        catch: (cause) =>
+          new AiRepositoryError({
+            cause,
+            operation: "generationBelongsToScope",
+          }),
+      })
+
+      return rows.length > 0
+    }
+  )
+
   const aiWorkspaceBelongsToOrganizationEffect = Effect.fn(
     "ai.repository.workspaceBelongsToOrganization"
   )(function* (input: AiWorkspaceOrganizationLinkInput) {
@@ -183,6 +220,7 @@ export function createDrizzleAiGenerationRepository(database: AiDatabase): AiGen
   })
 
   return {
+    aiGenerationBelongsToScopeEffect,
     aiWorkspaceBelongsToOrganizationEffect,
     completeGenerationEffect,
     createGenerationEffect,

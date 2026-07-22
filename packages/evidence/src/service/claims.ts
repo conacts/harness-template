@@ -29,7 +29,7 @@ import {
   normalizeCreateClaimInputEffect,
   normalizeLimitEffect,
   normalizeOptionalTextEffect,
-  requireAiGenerationOwnedByOrganizationEffect,
+  requireAiGenerationOwnedByScopeEffect,
   requireWorkspaceOwnedByOrganizationEffect,
   normalizeSourceResourceEffect,
   normalizeSupportStatusEffect,
@@ -69,17 +69,18 @@ export function createEvidenceClaimOperations(
       workspaceId: recordInput.workspaceId ?? null,
     })
 
+    yield* requireWorkspaceOwnedByOrganizationEffect(repository, {
+      organizationId: recordInput.organizationId,
+      workspaceId: recordInput.workspaceId ?? null,
+    })
+    yield* requireAiGenerationOwnedByScopeEffect(dependencies.generationReader, {
+      aiGenerationId: recordInput.aiGenerationId ?? null,
+      organizationId: recordInput.organizationId,
+      workspaceId: recordInput.workspaceId ?? null,
+    })
+
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
-        yield* requireWorkspaceOwnedByOrganizationEffect(repository, {
-          organizationId: recordInput.organizationId,
-          workspaceId: recordInput.workspaceId ?? null,
-        })
-        yield* requireAiGenerationOwnedByOrganizationEffect(repository, {
-          aiGenerationId: recordInput.aiGenerationId ?? null,
-          organizationId: recordInput.organizationId,
-        })
-
         const claim = yield* repository.createEvidenceClaimEffect(recordInput)
 
         yield* recordEvidenceClaimCreatedAuditEffect(auditService, {

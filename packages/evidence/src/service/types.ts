@@ -27,6 +27,14 @@ export type EvidenceAccessAuthorizationInput = {
   readonly permissionGrants?: readonly AccessPermissionGrant[]
 }
 
+export type EvidenceAiGenerationReader = {
+  readonly validateGenerationScopeEffect: (input: {
+    readonly generationId: string
+    readonly organizationId: string
+    readonly workspaceId: string | null
+  }) => Effect.Effect<void, { readonly _tag: string }>
+}
+
 export type EvidenceClaimBundle = {
   readonly citationCount: number
   readonly citations: readonly EvidenceCitationRecord[]
@@ -148,6 +156,7 @@ export type CreateEvidenceServiceOptions = {
   readonly audit?: AuditService
   readonly createCitationId?: () => string
   readonly createClaimId?: () => string
+  readonly generationReader?: EvidenceAiGenerationReader
   readonly getRepository?: () => EvidenceRepository | Promise<EvidenceRepository>
   readonly now?: () => Date
   readonly packageName?: string

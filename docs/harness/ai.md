@@ -220,6 +220,17 @@ failure marks the generation row as failed. The method name is the package's
 semantic structured-generation API; live mode implements it through AI SDK v7
 `generateText({ output: Output.object({ schema }) })`.
 
+`createAiGenerationReader` is the AI-owned resource-reader boundary for
+durable links created by other packages. Its `validateGenerationScopeEffect`
+method accepts a generation id, organization id, and exact nullable workspace
+id. The repository projects only generation identity and requires all three
+scope values to match; organization-only and workspace-scoped generations are
+not interchangeable. Missing, foreign-organization, sibling-workspace, and
+mixed-nullability inputs all return the same `AiGenerationNotFoundError` so
+consumers cannot learn foreign generation details. Consumer packages inject
+this reader through structural ports rather than importing the AI repository or
+querying `ai_generations` directly.
+
 ## API Visibility
 
 `packages/api` exposes the smallest internal AI path needed for agent-visible

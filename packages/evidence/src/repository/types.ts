@@ -119,9 +119,6 @@ export type EvidenceRepository = {
   readonly createEvidenceClaimEffect: (
     input: CreateEvidenceClaimRecordInput
   ) => Effect.Effect<EvidenceClaimRecord, EvidenceRepositoryError>
-  readonly evidenceAiGenerationBelongsToOrganizationEffect: (
-    input: EvidenceOrganizationLinkRecordInput
-  ) => Effect.Effect<boolean, EvidenceRepositoryError>
   readonly evidenceWorkspaceBelongsToOrganizationEffect: (
     input: EvidenceOrganizationLinkRecordInput
   ) => Effect.Effect<boolean, EvidenceRepositoryError>

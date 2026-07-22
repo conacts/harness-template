@@ -22,7 +22,7 @@ import {
   normalizeLimitEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
-  requireAiGenerationOwnedByOrganizationEffect,
+  requireAiGenerationOwnedByScopeEffect,
   requireExpectedWorkspaceEffect,
 } from "./validation.js"
 
@@ -32,50 +32,52 @@ export function createEvidenceCitationOperations(
   const attachCitationEffect = Effect.fn("evidence.service.attachCitation")(function* (
     input: AttachEvidenceCitationInput
   ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const organizationId = yield* normalizeRequiredTextEffect(
+      "organizationId",
+      input.organizationId
+    )
+
+    const accessDecision = yield* requireAttachCitationAccessEffect({
+      authorization: input.authorization,
+      organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({ organizationId }),
+      workspaceId: null,
+    })
+    const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
+
+    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+      evidenceClaimId: input.evidenceClaimId,
+      organizationId: input.organizationId,
+      workspaceId: effectiveWorkspaceId,
+    })
+
+    yield* requireAttachCitationAccessEffect({
+      authorization: input.authorization,
+      organizationId: claim.organizationId,
+      repository,
+      resource: evidenceCitationScopeAccessResource({
+        organizationId: claim.organizationId,
+        workspaceId: claim.workspaceId,
+      }),
+      workspaceId: claim.workspaceId ?? null,
+    })
+
+    const recordInput = yield* normalizeAttachCitationInputEffect({
+      claim,
+      createCitationId: dependencies.createCitationId,
+      input,
+      now: dependencies.now,
+    })
+    yield* requireAiGenerationOwnedByScopeEffect(dependencies.generationReader, {
+      aiGenerationId: recordInput.aiGenerationId ?? null,
+      organizationId: recordInput.organizationId,
+      workspaceId: recordInput.workspaceId ?? null,
+    })
+
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
-        const organizationId = yield* normalizeRequiredTextEffect(
-          "organizationId",
-          input.organizationId
-        )
-
-        const accessDecision = yield* requireAttachCitationAccessEffect({
-          authorization: input.authorization,
-          organizationId,
-          repository,
-          resource: evidenceCitationScopeAccessResource({ organizationId }),
-          workspaceId: null,
-        })
-        const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
-
-        const claim = yield* getEvidenceClaimRecordEffect(repository, {
-          evidenceClaimId: input.evidenceClaimId,
-          organizationId: input.organizationId,
-          workspaceId: effectiveWorkspaceId,
-        })
-
-        yield* requireAttachCitationAccessEffect({
-          authorization: input.authorization,
-          organizationId: claim.organizationId,
-          repository,
-          resource: evidenceCitationScopeAccessResource({
-            organizationId: claim.organizationId,
-            workspaceId: claim.workspaceId,
-          }),
-          workspaceId: claim.workspaceId ?? null,
-        })
-
-        const recordInput = yield* normalizeAttachCitationInputEffect({
-          claim,
-          createCitationId: dependencies.createCitationId,
-          input,
-          now: dependencies.now,
-        })
-        yield* requireAiGenerationOwnedByOrganizationEffect(repository, {
-          aiGenerationId: recordInput.aiGenerationId ?? null,
-          organizationId: recordInput.organizationId,
-        })
-
         const source = yield* repository.getEvidenceCitationSourceEffect({
           documentChunkId: recordInput.documentChunkId,
           documentId: recordInput.documentId,
