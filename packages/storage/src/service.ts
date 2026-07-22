@@ -437,6 +437,18 @@ export function createStorageService(
       )
     }
   )
+  const settleSuccessfulStorageObjectUploadEffect = Effect.fn(
+    "storage.service.settleSuccessfulUpload"
+  )(function* (input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string }) {
+    return yield* markStorageObjectUploadSettledEffect(input).pipe(
+      Effect.catchTag("StorageObjectRepositoryError", (error) =>
+        markStorageObjectUploadSettledEffect(input).pipe(
+          Effect.andThen(markStorageObjectFailedEffect(input)),
+          Effect.andThen(Effect.fail(error))
+        )
+      )
+    )
+  })
   const uploadReservedStorageObjectEffect = Effect.fn("storage.service.uploadReserved")(function* (
     input: UploadReservedStorageObjectInput
   ) {
@@ -476,7 +488,7 @@ export function createStorageService(
               Effect.andThen(Effect.fail(error))
             ),
           onSuccess: (result) =>
-            markStorageObjectUploadSettledEffect(input).pipe(Effect.as(result)),
+            settleSuccessfulStorageObjectUploadEffect(input).pipe(Effect.as(result)),
         })
       )
 
