@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import {
   auditEvent,
+  aiGeneration,
   document,
   documentChunk,
   documentParseRun,
@@ -13,12 +14,17 @@ import {
   evidenceClaim,
   organization,
 } from "@repo/db/schema"
-import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import {
+  buildAiGeneration,
+  buildOrganization,
+  cleanupTestDatabaseResources,
+} from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { evidenceAuditActions } from "./audit/index.js"
 import { EvidenceAuditRecordError } from "./errors.js"
 import { createEvidenceService, type EvidenceAccessAuthorizationInput } from "./service.js"
+import type { EvidenceAiGenerationReader } from "./service/types.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -42,6 +48,78 @@ afterEach(async () => {
 })
 
 describe("evidence service transaction integration", () => {
+  it("runs AI owner reads before default claim and citation transactions", async () => {
+    const organizationRecord = await createTestOrganization("generation_reader_order")
+    const citationSource = await createTestCitationSource(
+      organizationRecord.id,
+      "generation_reader_order"
+    )
+    const claimGenerationIds = Array.from(
+      { length: 5 },
+      (_, index) => `aigen_claim_order_${index}_${organizationRecord.id}`
+    )
+    const citationGenerationIds = Array.from(
+      { length: 5 },
+      (_, index) => `aigen_citation_order_${index}_${organizationRecord.id}`
+    )
+
+    await dbClient.db.insert(aiGeneration).values(
+      [...claimGenerationIds, ...citationGenerationIds].map((id) =>
+        buildAiGeneration({
+          id,
+          organizationId: organizationRecord.id,
+          workspaceId: null,
+        })
+      )
+    )
+
+    const claimService = createAuthorizedEvidenceService({
+      createClaimId: createIdSequence(
+        claimGenerationIds.map((_, index) => `eclaim_generation_order_${index}`)
+      ),
+      generationReader: createRootPoolBarrierGenerationReader(claimGenerationIds.length),
+    })
+    const claims = await Effect.runPromise(
+      Effect.all(
+        claimGenerationIds.map((aiGenerationId, index) =>
+          claimService.createClaimEffect({
+            aiGenerationId,
+            claimText: `Concurrent claim ${index}.`,
+            organizationId: organizationRecord.id,
+          })
+        ),
+        { concurrency: "unbounded" }
+      )
+    )
+
+    const citationService = createAuthorizedEvidenceService({
+      createCitationId: createIdSequence(
+        citationGenerationIds.map((_, index) => `ecite_generation_order_${index}`)
+      ),
+      generationReader: createRootPoolBarrierGenerationReader(citationGenerationIds.length),
+    })
+    const citations = await Effect.runPromise(
+      Effect.all(
+        citationGenerationIds.map((aiGenerationId, index) =>
+          citationService.attachCitationEffect({
+            aiGenerationId,
+            documentChunkId: citationSource.documentChunkId,
+            documentId: citationSource.documentId,
+            documentSourceSpanId: citationSource.documentSourceSpanId,
+            documentVersionId: citationSource.documentVersionId,
+            evidenceClaimId: claims[index]!.id,
+            organizationId: organizationRecord.id,
+            relation: "supports",
+          })
+        ),
+        { concurrency: "unbounded" }
+      )
+    )
+
+    expect(claims).toHaveLength(5)
+    expect(citations).toHaveLength(5)
+  })
+
   it("commits claim creation and required audit writes together", async () => {
     const organizationRecord = await createTestOrganization("claim_commit")
     const service = createAuthorizedEvidenceService({
@@ -436,5 +514,42 @@ function createEvidenceAuthorization(organizationId: string): EvidenceAccessAuth
       { permissions: ["create", "read", "update"], resource: "evidence_claim" },
       { permissions: ["create", "read"], resource: "evidence_citation" },
     ],
+  }
+}
+
+function createRootPoolBarrierGenerationReader(expectedCalls: number): EvidenceAiGenerationReader {
+  let callCount = 0
+  let releaseBarrier!: () => void
+  const allCallsStarted = new Promise<void>((resolve) => {
+    releaseBarrier = resolve
+  })
+
+  return {
+    validateGenerationScopeEffect: () =>
+      Effect.promise(async () => {
+        callCount += 1
+
+        if (callCount === expectedCalls) {
+          releaseBarrier()
+        }
+
+        await allCallsStarted
+        await dbClient.pool.query("select 1")
+      }),
+  }
+}
+
+function createIdSequence(values: readonly string[]): () => string {
+  let index = 0
+
+  return () => {
+    const value = values[index]
+    index += 1
+
+    if (!value) {
+      throw new Error("Test id sequence exhausted.")
+    }
+
+    return value
   }
 }
