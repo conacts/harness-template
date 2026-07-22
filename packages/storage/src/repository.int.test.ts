@@ -79,6 +79,7 @@ describe("Drizzle storage object repository", () => {
       })
       const availableAt = new Date("2026-05-20T00:00:00.000Z")
       const uploadAttemptedAt = new Date("2026-05-19T00:00:00.000Z")
+      const uploadSettledAt = new Date("2026-05-19T00:01:00.000Z")
       const updated = yield* repository.updateStorageObjectStatusEffect({
         availableAt,
         checksumSha256: "checksum",
@@ -90,6 +91,7 @@ describe("Drizzle storage object repository", () => {
         status: "available",
         storageObjectId: primaryStorageObject.id,
         uploadAttemptedAt,
+        uploadSettledAt,
       })
       const updatedByOtherOwner = yield* repository.updateStorageObjectStatusEffect({
         deletedAt: new Date("2026-05-21T00:00:00.000Z"),
@@ -120,6 +122,7 @@ describe("Drizzle storage object repository", () => {
       assert.strictEqual(updated?.checksumSha256, "checksum")
       assert.deepStrictEqual(updated?.availableAt, availableAt)
       assert.deepStrictEqual(updated?.uploadAttemptedAt, uploadAttemptedAt)
+      assert.deepStrictEqual(updated?.uploadSettledAt, uploadSettledAt)
       assert.strictEqual(updatedByOtherOwner, null)
       assert.strictEqual(rejectedByExpectedStatus, null)
     }).pipe(

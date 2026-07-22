@@ -166,6 +166,7 @@ function createStorageObjectRecord(
     purpose: "export",
     status: "pending",
     uploadAttemptedAt: null,
+    uploadSettledAt: null,
     updatedAt: now,
     visibility: "private",
     ...overrides,

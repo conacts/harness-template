@@ -87,6 +87,12 @@ attempts.
 whose deterministic provider key may contain bytes. Storage records it before
 calling the provider. A non-null value is deliberately conservative: it means
 the provider mutation may have happened, not that availability was proven.
+`upload_settled_at` is recorded immediately after the provider upload resolves
+or rejects. A null value on an upload-attempted row means an uploader may still
+write bytes, so repair must keep the row discoverable and must not tombstone it.
+The introducing settlement migration stamps every pre-settlement attempted row
+at migration time because those rows predate this in-flight protocol and no
+runtime had yet used the new settlement field.
 The introducing migration stamps every pre-marker `pending` row at migration
 time because those rows cannot prove that the old upload path never reached the
 provider. That legacy value is an ambiguity marker, not a reconstructed upload
@@ -110,10 +116,11 @@ with full audit history.
   provider object-key validation used by byte operations.
 - `uploadReservedStorageObjectEffect` loads the reserved row by owner scope,
   persists `upload_attempted_at`, uploads bytes to the reserved key, and marks
-  the row `available` after the provider write succeeds. The upload body must
-  have a known byte length and checksum before the provider call; the service
-  verifies byte size and any supplied reserved checksum before recording the
-  attempt. A second upload is rejected while possible bytes require repair.
+  `upload_settled_at` when that provider operation finishes before marking the
+  row `available` after a successful write. The upload body must have a known
+  byte length and checksum before the provider call; the service verifies byte
+  size and any supplied reserved checksum before recording the attempt. A
+  second upload is rejected while possible bytes require repair.
 - `markStorageObjectAvailableEffect` is available for non-Blob flows that have
   already made bytes durable and need to complete the metadata transition.
 - `markStorageObjectFailedEffect` marks a `pending` object `failed` when upload
@@ -122,12 +129,13 @@ with full audit history.
   without a provider call. For an upload-attempted `pending` row it first
   claims repair by moving the row to `failed`, then deletes the deterministic
   provider key. The first repair keeps that claimed row discoverable until the
-  uploader settles: successful uploader cleanup tombstones it, while failed
-  cleanup leaves `failed` state for a later delete-and-tombstone retry.
-  `available`, settled `failed`, and `quarantined` rows follow the normal
-  delete-then-tombstone path. This ordering keeps a concurrent upload from
-  becoming available or leaving bytes behind an undiscoverable tombstone after
-  repair claimed it.
+  uploader records `upload_settled_at`: a repeated repair before settlement
+  returns without another provider call or tombstone. Successful uploader
+  cleanup tombstones the row, while failed cleanup leaves settled `failed`
+  state for a later delete-and-tombstone retry. `available`, settled `failed`,
+  and `quarantined` rows follow the normal delete-then-tombstone path. This
+  ordering keeps a concurrent upload from becoming available or leaving bytes
+  behind an undiscoverable tombstone after repair claimed it.
 - `repairStorageObjectEffect` exposes the same idempotent path with typed,
   secret-free disposition evidence for operators. It reports whether the
   reservation was abandoned without a provider call, a possible in-flight
@@ -157,15 +165,15 @@ The current reconciliation contract is:
 | Operation | Provider outcome | Metadata outcome | Authoritative observation | Retry or repair owner |
 | --- | --- | --- | --- | --- |
 | Upload validation | not called | remains `pending` | no provider write was attempted | caller fixes input or explicitly marks the abandoned reservation `failed` |
-| Upload | reported failure | `pending -> failed` succeeds | provider outcome can still be ambiguous after a transport failure; metadata records that the upload did not complete normally | caller stops; a product flow that must prove byte absence owns provider verification or durable cleanup |
+| Upload | reported failure | `upload_settled_at` is recorded and `pending -> failed` succeeds | provider outcome can still be ambiguous after a transport failure, but no uploader can write later; metadata records that the upload did not complete normally | caller stops; a product flow that must prove byte absence owns provider verification or durable cleanup |
 | Upload | reported failure | `pending -> failed` fails or loses a status race | the surfaced metadata error and a fresh owner-scoped row read are authoritative; the original provider error may be superseded and byte presence remains ambiguous | caller preserves the storage object id, rereads metadata, and escalates provider verification or durable cleanup to the owning product flow; blind upload retry is unsafe |
 | Upload | succeeds | `pending -> available` succeeds | row and deterministic object key agree | none |
 | Upload | succeeds | availability transition loses to a concurrent delete | service synchronously deletes the deterministic key and returns the lifecycle error | storage owns the foreground cleanup; a cleanup failure is returned and requires operator or durable product compensation |
 | Upload attempt record | repository write fails | remains never-attempted `pending` | provider has not been called | caller may retry after the repository is healthy |
-| Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` with `upload_attempted_at` | caller preserves the storage object id and runs delete-and-tombstone repair; blind upload retry is rejected because overwrite is disabled |
+| Upload | succeeds | repository availability transition fails after `upload_settled_at` is recorded | bytes may exist while the row remains `pending`, but no uploader can write later | caller preserves the storage object id and runs delete-and-tombstone repair; blind upload retry is rejected because overwrite is disabled |
 | Delete a proven byte-free reservation | not called | `pending -> deleted` succeeds | tombstone is authoritative only when no provider upload was attempted | caller must not use this shortcut for a reservation with an ambiguous upload outcome |
-| Repair races an in-flight upload | deterministic delete succeeds | `pending -> failed` succeeds and remains repairable | the first delete may have preceded the provider upload; metadata remains discoverable until uploader cleanup settles | wait for the upload result; successful uploader cleanup tombstones the row, while failed cleanup requires the same idempotent repair again |
-| Repair an upload-attempted reservation | deterministic delete succeeds | first pass keeps `pending -> failed`; a retry after upload settlement completes `failed -> deleted` | the first pass cannot mistake a pre-upload delete for final cleanup; the settled retry makes provider key and tombstone agree | retry `repair_pending_upload_settlement` only after the upload result is known; repeating the completed repair returns the tombstone |
+| Repair races an in-flight upload | deterministic delete succeeds | `pending -> failed` succeeds while `upload_settled_at` remains null | the first delete may have preceded the provider upload; repeated repair does not call the provider or tombstone before settlement | wait for the upload result; successful uploader cleanup tombstones the row, while failed cleanup leaves a settled retryable row |
+| Repair an upload-attempted reservation | deterministic delete succeeds | a settled row completes `pending` or `failed -> deleted` | non-null `upload_settled_at` proves the provider upload cannot write after deletion; the provider key and tombstone agree | retry `repair_pending_upload_settlement` only after the upload result is known; repeating the completed repair returns the tombstone |
 | Repair an upload-attempted reservation | deterministic delete fails | remains `failed` | possible bytes remain discoverable and ordinary pending deletion cannot skip the provider | retry the same repair after provider recovery |
 | Delete an object that may have bytes | reported failure | unchanged | the prior row remains authoritative; byte presence is unknown | retry only when the provider delete contract is idempotent, otherwise verify provider state or use durable product compensation |
 | Delete an object that may have bytes | succeeds | `available`, `failed`, or `quarantined` -> `deleted` succeeds | tombstone and provider agree | none |

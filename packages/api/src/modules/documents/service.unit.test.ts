@@ -758,6 +758,7 @@ function createMemoryStorageService(
           purpose: input.purpose,
           status: "pending",
           uploadAttemptedAt: null,
+          uploadSettledAt: null,
           updatedAt: now(),
           visibility: input.visibility ?? "private",
         } satisfies StorageObjectRecord

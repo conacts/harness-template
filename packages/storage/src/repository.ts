@@ -53,8 +53,10 @@ export type UpdateStorageObjectStatusInput = StorageObjectScopeInput & {
   readonly deletedAt?: Date | null
   readonly expectedStatus?: StorageObjectRecord["status"]
   readonly expectedUploadAttemptedAt?: Date | null
+  readonly expectedUploadSettledAt?: Date | null
   readonly status: StorageObjectStatus
   readonly uploadAttemptedAt?: Date | null
+  readonly uploadSettledAt?: Date | null
 }
 
 export type StorageObjectRepository = {
@@ -149,6 +151,7 @@ export function createDrizzleStorageObjectRepository(
             deletedAt: input.deletedAt,
             status: input.status,
             uploadAttemptedAt: input.uploadAttemptedAt,
+            uploadSettledAt: input.uploadSettledAt,
           })
           .where(storageObjectUpdateWhere(input))
           .returning()
@@ -221,6 +224,12 @@ function storageObjectUpdateWhere(input: UpdateStorageObjectStatusInput) {
     conditions.push(isNull(storageObject.uploadAttemptedAt))
   } else if (input.expectedUploadAttemptedAt) {
     conditions.push(eq(storageObject.uploadAttemptedAt, input.expectedUploadAttemptedAt))
+  }
+
+  if (input.expectedUploadSettledAt === null) {
+    conditions.push(isNull(storageObject.uploadSettledAt))
+  } else if (input.expectedUploadSettledAt) {
+    conditions.push(eq(storageObject.uploadSettledAt, input.expectedUploadSettledAt))
   }
 
   return and(...conditions)

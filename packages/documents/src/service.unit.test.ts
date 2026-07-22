@@ -1611,6 +1611,7 @@ function createStorageObjectRecord(input: {
     purpose: "document",
     status: input.status,
     uploadAttemptedAt: null,
+    uploadSettledAt: null,
     updatedAt: documentsTestDate,
     visibility: "organization",
   }

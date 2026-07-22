@@ -68,6 +68,7 @@ describe("createStorageService", () => {
         purpose: "document",
         status: "pending",
         uploadAttemptedAt: null,
+        uploadSettledAt: null,
         updatedAt: stableDate,
         visibility: "organization",
       })
@@ -508,7 +509,7 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("keeps a raced upload attempt repairable until a later delete", () =>
+  it.effect("keeps a raced unsettled upload repairable across repeated deletes", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
       const repository = racePendingDeleteWithUploadAttempt(memoryRepository)
@@ -546,10 +547,11 @@ describe("createStorageService", () => {
         storageObjectId: "obj_1",
       })
 
-      assert.strictEqual(blobService.deleteCalls.length, 2)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
       assert.strictEqual(repairableRecord.status, "failed")
-      assert.strictEqual(deletedRecord.status, "deleted")
-      assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
+      assert.strictEqual(deletedRecord.status, "failed")
+      assert.strictEqual(deletedRecord.deletedAt, null)
+      assert.strictEqual(deletedRecord.uploadSettledAt, null)
     })
   )
 
@@ -708,14 +710,15 @@ describe("createStorageService", () => {
         storageObjectId: "obj_1",
       })
 
-      assert.strictEqual(result.disposition, "repair_pending_upload_settlement")
+      assert.strictEqual(result.disposition, "deleted_possible_bytes")
       assert.strictEqual(result.providerDeleteAttempted, true)
-      assert.strictEqual(result.storageObject.status, "failed")
-      assert.strictEqual(repeated.disposition, "deleted_possible_bytes")
-      assert.strictEqual(repeated.providerDeleteAttempted, true)
+      assert.strictEqual(result.storageObject.status, "deleted")
+      assert.deepStrictEqual(result.storageObject.uploadSettledAt, stableDate)
+      assert.strictEqual(repeated.disposition, "already_deleted")
+      assert.strictEqual(repeated.providerDeleteAttempted, false)
       assert.strictEqual(completed.disposition, "already_deleted")
       assert.strictEqual(completed.providerDeleteAttempted, false)
-      assert.strictEqual(blobService.deleteCalls.length, 2)
+      assert.strictEqual(blobService.deleteCalls.length, 1)
     })
   )
 
@@ -820,6 +823,20 @@ describe("createStorageService", () => {
     assert.strictEqual(claimedRepair.disposition, "repair_pending_upload_settlement")
     assert.strictEqual(claimedRepair.providerDeleteAttempted, true)
     assert.strictEqual(claimedRepair.storageObject.status, "failed")
+    assert.strictEqual(claimedRepair.storageObject.uploadSettledAt, null)
+
+    const repeatedWhileInFlight = await Effect.runPromise(
+      service.repairStorageObjectEffect({ owner, storageObjectId: "obj_1" })
+    )
+    const stillRepairableRecord = await Effect.runPromise(
+      service.getStorageObjectEffect({ owner, storageObjectId: "obj_1" })
+    )
+
+    assert.strictEqual(repeatedWhileInFlight.disposition, "repair_pending_upload_settlement")
+    assert.strictEqual(repeatedWhileInFlight.providerDeleteAttempted, false)
+    assert.strictEqual(stillRepairableRecord.status, "failed")
+    assert.strictEqual(stillRepairableRecord.uploadSettledAt, null)
+    assert.strictEqual(blobService.deleteCalls.length, 1)
 
     blobService.releaseUpload()
 
@@ -831,6 +848,7 @@ describe("createStorageService", () => {
     assert.instanceOf(uploadError, StorageBlobProviderError)
     assert.strictEqual(repairableRecord.status, "failed")
     assert.deepStrictEqual(repairableRecord.uploadAttemptedAt, stableDate)
+    assert.deepStrictEqual(repairableRecord.uploadSettledAt, stableDate)
     assert.strictEqual(blobService.deleteCalls.length, 2)
 
     const completedRepair = await Effect.runPromise(
@@ -1672,6 +1690,13 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
           return null
         }
 
+        if (
+          input.expectedUploadSettledAt !== undefined &&
+          record.uploadSettledAt?.getTime() !== input.expectedUploadSettledAt?.getTime()
+        ) {
+          return null
+        }
+
         const updated = updateStorageObjectRecord(record, input)
 
         records.set(record.id, updated)
@@ -1824,6 +1849,7 @@ function createStorageObjectRecord(input: CreateStorageObjectRecordInput): Stora
     purpose: input.purpose,
     status: input.status ?? "pending",
     uploadAttemptedAt: null,
+    uploadSettledAt: null,
     updatedAt: stableDate,
     visibility: input.visibility ?? "private",
   }
@@ -1842,6 +1868,8 @@ function updateStorageObjectRecord(
     status: input.status,
     uploadAttemptedAt:
       input.uploadAttemptedAt === undefined ? record.uploadAttemptedAt : input.uploadAttemptedAt,
+    uploadSettledAt:
+      input.uploadSettledAt === undefined ? record.uploadSettledAt : input.uploadSettledAt,
     updatedAt: stableDate,
   }
 }

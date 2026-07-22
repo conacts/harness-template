@@ -324,6 +324,7 @@ export function createMemoryStorageService(options: { readonly createId: () => s
           purpose: input.purpose,
           status: "pending",
           uploadAttemptedAt: null,
+          uploadSettledAt: null,
           updatedAt: connectorsTestDate,
           visibility: input.visibility ?? "organization",
         } satisfies StorageObjectRecord

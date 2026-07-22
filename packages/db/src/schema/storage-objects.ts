@@ -46,6 +46,7 @@ export const storageObject = pgTable(
     visibility: text("visibility").notNull().default("private"),
     purpose: text("purpose").notNull(),
     uploadAttemptedAt: timestamp("upload_attempted_at", { withTimezone: true }),
+    uploadSettledAt: timestamp("upload_settled_at", { withTimezone: true }),
     availableAt: timestamp("available_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
