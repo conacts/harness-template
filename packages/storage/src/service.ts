@@ -32,6 +32,9 @@ import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
 export type StorageServiceEffect<T> = Effect.Effect<T, StorageBlobError | StorageObjectError>
 
+const STORAGE_UPLOAD_OPERATION_TIMEOUT_MS = 14 * 60 * 1000
+export const STORAGE_UPLOAD_SETTLEMENT_LEASE_MS = 15 * 60 * 1000
+
 export type ReserveStorageObjectInput = {
   readonly bucket?: string
   readonly byteSize: number
@@ -443,6 +446,7 @@ export function createStorageService(
     return yield* markStorageObjectUploadSettledEffect(input).pipe(
       Effect.catchTag("StorageObjectRepositoryError", (error) =>
         markStorageObjectUploadSettledEffect(input).pipe(
+          Effect.catchTag("StorageObjectRepositoryError", () => Effect.void),
           Effect.andThen(markStorageObjectFailedEffect(input)),
           Effect.andThen(Effect.fail(error))
         )
@@ -456,7 +460,9 @@ export function createStorageService(
     ) {
       yield* markStorageObjectUploadSettledEffect(input).pipe(
         Effect.catchTag("StorageObjectRepositoryError", () =>
-          markStorageObjectUploadSettledEffect(input)
+          markStorageObjectUploadSettledEffect(input).pipe(
+            Effect.catchTag("StorageObjectRepositoryError", () => Effect.void)
+          )
         )
       )
       yield* markStorageObjectFailedEffect(input)
@@ -482,10 +488,13 @@ export function createStorageService(
     })
     const blobService = yield* resolveBlobServiceEffect()
     const attemptedStorageObject = yield* markStorageObjectUploadAttemptedEffect(input)
+    const uploadAbortSignal = createUploadSettlementAbortSignal({
+      abortSignal: input.abortSignal,
+    })
 
     const upload = yield* blobService
       .uploadStorageObjectBlobEffect({
-        abortSignal: input.abortSignal,
+        abortSignal: uploadAbortSignal,
         access: input.access,
         body: input.body,
         cacheControlMaxAge: input.cacheControlMaxAge,
@@ -629,7 +638,11 @@ export function createStorageService(
         })
 
         claimedUnsettledUpload =
-          claimedRepairRecord !== null && claimedRepairRecord.uploadSettledAt === null
+          claimedRepairRecord !== null &&
+          isUploadSettlementLeaseActive({
+            now: now(),
+            storageObject: claimedRepairRecord,
+          })
         storageObject = claimedRepairRecord ?? (yield* getStorageObjectEffect(input))
 
         if (storageObject.status === "deleted") {
@@ -654,7 +667,11 @@ export function createStorageService(
         !claimedUnsettledUpload &&
         storageObject.status === "failed" &&
         storageObject.uploadAttemptedAt !== null &&
-        storageObject.uploadSettledAt === null
+        storageObject.uploadSettledAt === null &&
+        isUploadSettlementLeaseActive({
+          now: now(),
+          storageObject,
+        })
       ) {
         return {
           disposition: "repair_pending_upload_settlement",
@@ -723,6 +740,29 @@ export function createStorageService(
 
 export function createStorageObjectId(): string {
   return `obj_${crypto.randomUUID()}`
+}
+
+function createUploadSettlementAbortSignal(input: {
+  readonly abortSignal?: AbortSignal
+}): AbortSignal {
+  const operationTimeout = AbortSignal.timeout(STORAGE_UPLOAD_OPERATION_TIMEOUT_MS)
+
+  return input.abortSignal
+    ? AbortSignal.any([input.abortSignal, operationTimeout])
+    : operationTimeout
+}
+
+function isUploadSettlementLeaseActive(input: {
+  readonly now: Date
+  readonly storageObject: StorageObjectRecord
+}): boolean {
+  const { uploadAttemptedAt, uploadSettledAt } = input.storageObject
+
+  if (uploadAttemptedAt === null || uploadSettledAt !== null) {
+    return false
+  }
+
+  return input.now.getTime() <= uploadAttemptedAt.getTime() + STORAGE_UPLOAD_SETTLEMENT_LEASE_MS
 }
 
 const assertStorageObjectContentEffect = Effect.fn("storage.service.assertContent")(function* (

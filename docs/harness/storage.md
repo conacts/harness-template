@@ -89,7 +89,13 @@ calling the provider. A non-null value is deliberately conservative: it means
 the provider mutation may have happened, not that availability was proven.
 `upload_settled_at` is recorded immediately after the provider upload resolves
 or rejects. A null value on an upload-attempted row means an uploader may still
-write bytes, so repair must keep the row discoverable and must not tombstone it.
+write bytes during the 15-minute settlement lease derived from
+`upload_attempted_at`, so repair must keep the row discoverable and must not
+tombstone it during that lease. Storage gives the provider operation a
+14-minute abort deadline, leaving a one-minute settlement grace period. After
+the durable lease expires, repair may conservatively delete the deterministic
+key and tombstone metadata even when both inline settlement writes failed or
+the uploader crashed before recording settlement.
 The introducing settlement migration stamps every pre-settlement attempted row
 at migration time because those rows predate this in-flight protocol and no
 runtime had yet used the new settlement field.
@@ -132,13 +138,16 @@ with full audit history.
   uploader records `upload_settled_at`: a repeated repair before settlement
   returns without another provider call or tombstone. Successful uploader
   cleanup tombstones the row, while failed cleanup leaves settled `failed`
-  state for a later delete-and-tombstone retry. A `failed` row with no upload
-  marker also follows the normal delete-then-tombstone path instead of waiting
-  for settlement; provider deletion is conservative because legacy failed rows
-  cannot prove that bytes are absent. `available`, settled `failed`, and
-  `quarantined` rows follow the same normal path. This ordering keeps a
-  concurrent upload from becoming available or leaving bytes behind an
-  undiscoverable tombstone after repair claimed it.
+  state for a later delete-and-tombstone retry. An attempted-but-unsettled
+  `failed` row remains nonterminal while its settlement lease is live; after
+  lease expiry, delete-and-tombstone repair is terminal and repeatable. A
+  `failed` row with no upload marker also follows the normal
+  delete-then-tombstone path instead of waiting for settlement; provider
+  deletion is conservative because legacy failed rows cannot prove that bytes
+  are absent. `available`, settled `failed`, and `quarantined` rows follow the
+  same normal path. This ordering keeps a concurrent upload from becoming
+  available or leaving bytes behind an undiscoverable tombstone after repair
+  claimed it.
 - `repairStorageObjectEffect` exposes the same idempotent path with typed,
   secret-free disposition evidence for operators. It reports whether the
   reservation was abandoned without a provider call, a possible in-flight
@@ -170,14 +179,17 @@ The current reconciliation contract is:
 | Upload validation | not called | remains `pending` | no provider write was attempted | caller fixes input or explicitly marks the abandoned reservation `failed` |
 | Upload | reported failure | `upload_settled_at` is recorded and `pending -> failed` succeeds | provider outcome can still be ambiguous after a transport failure, but no uploader can write later; metadata records that the upload did not complete normally | caller stops; a product flow that must prove byte absence owns provider verification or durable cleanup |
 | Upload | reported failure | first settlement write fails, then fallback settlement plus `pending -> failed` succeeds | no uploader can write later, the row remains repairable, and the original provider failure is preserved | caller preserves the storage object id and runs delete-and-tombstone repair when byte absence must be proven |
+| Upload | reported failure | both inline settlement writes fail, then `pending -> failed` succeeds | the original provider failure is preserved; the attempted/unsettled row remains discoverable and is treated as potentially in flight until its settlement lease expires | caller preserves the storage object id; repair waits during the lease, then deletes the deterministic key and tombstones metadata |
 | Upload | reported failure | `pending -> failed` fails or loses a status race | the surfaced metadata error and a fresh owner-scoped row read are authoritative; the original provider error may be superseded and byte presence remains ambiguous | caller preserves the storage object id, rereads metadata, and escalates provider verification or durable cleanup to the owning product flow; blind upload retry is unsafe |
 | Upload | succeeds | `pending -> available` succeeds | row and deterministic object key agree | none |
 | Upload | succeeds | availability transition loses to a concurrent delete | service synchronously deletes the deterministic key and returns the lifecycle error | storage owns the foreground cleanup; a cleanup failure is returned and requires operator or durable product compensation |
 | Upload attempt record | repository write fails | remains never-attempted `pending` | provider has not been called | caller may retry after the repository is healthy |
 | Upload | succeeds | first settlement write fails, then fallback settlement plus `pending -> failed` succeeds | bytes may exist, but `upload_settled_at` proves no uploader can write later and `failed` keeps the row repairable | caller preserves the storage object id and runs delete-and-tombstone repair; the upload still returns the original repository failure |
+| Upload | succeeds | both inline settlement writes fail, then `pending -> failed` succeeds | bytes may exist and settlement is not durable, so the failed row remains discoverable until the provider-operation deadline plus settlement grace expires | caller preserves the storage object id; repair waits during the lease, then deletes the deterministic key and tombstones metadata; the upload returns the first settlement repository failure |
 | Upload | succeeds | repository availability transition fails after `upload_settled_at` is recorded | bytes may exist while the row remains `pending`, but no uploader can write later | caller preserves the storage object id and runs delete-and-tombstone repair; blind upload retry is rejected because overwrite is disabled |
 | Delete a proven byte-free reservation | not called | `pending -> deleted` succeeds | tombstone is authoritative only when no provider upload was attempted | caller must not use this shortcut for a reservation with an ambiguous upload outcome |
 | Repair races an in-flight upload | deterministic delete succeeds | `pending -> failed` succeeds while `upload_settled_at` remains null | the first delete may have preceded the provider upload; repeated repair does not call the provider or tombstone before settlement | wait for the upload result; successful uploader cleanup tombstones the row, while failed cleanup leaves a settled retryable row |
+| Repair after an unsettled upload lease expires | deterministic delete succeeds | `pending` or `failed` -> `deleted` succeeds | the provider operation's abort deadline and settlement grace have elapsed, so no live uploader may write after deletion | repeat returns the existing tombstone; a wrong owner receives not-found without provider or metadata side effects |
 | Repair an upload-attempted reservation | deterministic delete succeeds | a settled row completes `pending` or `failed -> deleted` | non-null `upload_settled_at` proves the provider upload cannot write after deletion; the provider key and tombstone agree | retry `repair_pending_upload_settlement` only after the upload result is known; repeating the completed repair returns the tombstone |
 | Repair an upload-attempted reservation | deterministic delete fails | remains `failed` | possible bytes remain discoverable and ordinary pending deletion cannot skip the provider | retry the same repair after provider recovery |
 | Delete an object that may have bytes | reported failure | unchanged | the prior row remains authoritative; byte presence is unknown | retry only when the provider delete contract is idempotent, otherwise verify provider state or use durable product compensation |
@@ -193,8 +205,9 @@ failure. Those product workflows must not move their compensation state into
 the storage primitive.
 
 There is no silent best-effort upload or delete path in the high-level storage
-effects. The surfaced failure remains typed, but a failed attempt to record an
-upload failure can supersede the original provider error as classified above.
+effects. The surfaced failure remains typed. Provider-failure settlement keeps
+the original provider error when the failed transition can still be recorded;
+a repository failure may supersede it only when that transition also fails.
 If a product correctness requirement cannot tolerate operator repair, its
 owning package must persist a deterministic compensation record before treating
 the workflow as recoverable. Classification alone is not permission to add a
@@ -217,9 +230,11 @@ Use `--owner-type user --owner-id user_123` for a user-owned object and
 `--owner-type system` for a system object; either may include
 `--organization-id` when the row is organization-scoped. The command delegates
 to `repairStorageObjectEffect`. It does not scan, schedule, or choose product
-compensation. Documents, Connectors, and Exports must preserve the storage
-object id from a surfaced upload failure so an operator can make this bounded
-repair.
+compensation. `repair_pending_upload_settlement` remains retryable while the
+15-minute settlement lease is live; a retry after expiry performs terminal
+delete-and-tombstone repair. Documents, Connectors, and Exports must preserve
+the storage object id from a surfaced upload failure so an operator can make
+this bounded repair.
 
 ## Blob Writes
 

@@ -25,7 +25,7 @@ import type {
   StorageObjectRepository,
   UpdateStorageObjectStatusInput,
 } from "./repository.js"
-import { createStorageService } from "./service.js"
+import { createStorageService, STORAGE_UPLOAD_SETTLEMENT_LEASE_MS } from "./service.js"
 
 describe("createStorageService", () => {
   it.effect("reserves pending storage object metadata", () =>
@@ -79,6 +79,7 @@ describe("createStorageService", () => {
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
       const blobService = createMemoryStorageBlobService()
+      const abortController = new AbortController()
       const service = createStorageService({
         createId: () => "obj_1",
         getBlobService: () => blobService.service,
@@ -98,6 +99,7 @@ describe("createStorageService", () => {
       })
 
       const result = yield* service.uploadReservedStorageObjectEffect({
+        abortSignal: abortController.signal,
         body: "hello",
         checksumSha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
         owner: {
@@ -109,6 +111,10 @@ describe("createStorageService", () => {
       const uploadCall = getOnlyUploadCall(blobService.uploadCalls)
 
       assert.strictEqual(uploadCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.ok(uploadCall.abortSignal)
+      assert.notStrictEqual(uploadCall.abortSignal, abortController.signal)
+      abortController.abort()
+      assert.isTrue(uploadCall.abortSignal.aborted)
       assert.strictEqual(uploadCall.body, "hello")
       assert.strictEqual(uploadCall.contentType, "text/plain")
       assert.strictEqual(uploadCall.maximumSizeInBytes, 5)
@@ -344,19 +350,20 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("keeps provider-failure settlement write failures terminally repairable", () =>
+  it.effect("repairs provider failures after both inline settlement writes fail", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
-      const repository = failFirstStorageObjectUploadSettlementUpdate(memoryRepository)
+      const repository = failStorageObjectUploadSettlementUpdates(memoryRepository, 2)
       const uploadCause = new Error("blob unavailable")
       const blobService = createMemoryStorageBlobService({
         uploadError: uploadCause,
       })
+      let currentTime = stableDate
       const service = createStorageService({
         createId: () => "obj_1",
         getBlobService: () => blobService.service,
         getRepository: () => repository,
-        now: () => stableDate,
+        now: () => currentTime,
       })
       const owner = {
         organizationId: "org_1",
@@ -381,6 +388,26 @@ describe("createStorageService", () => {
         owner,
         storageObjectId: "obj_1",
       })
+      const inLeaseRepair = yield* service.repairStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+      const deleteCallsBeforeDeniedRepair = blobService.deleteCalls.length
+      const deniedRepairError = yield* Effect.flip(
+        service.repairStorageObjectEffect({
+          owner: {
+            organizationId: "org_2",
+            type: "organization",
+          },
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(deniedRepairError, StorageObjectNotFoundError)
+      assert.strictEqual(blobService.deleteCalls.length, deleteCallsBeforeDeniedRepair)
+
+      currentTime = afterUploadSettlementLease(stableDate)
+
       const repaired = yield* service.repairStorageObjectEffect({
         owner,
         storageObjectId: "obj_1",
@@ -395,7 +422,9 @@ describe("createStorageService", () => {
       assert.strictEqual(error.cause, uploadCause)
       assert.strictEqual(repairableRecord.status, "failed")
       assert.deepStrictEqual(repairableRecord.uploadAttemptedAt, stableDate)
-      assert.deepStrictEqual(repairableRecord.uploadSettledAt, stableDate)
+      assert.strictEqual(repairableRecord.uploadSettledAt, null)
+      assert.strictEqual(inLeaseRepair.disposition, "repair_pending_upload_settlement")
+      assert.strictEqual(inLeaseRepair.providerDeleteAttempted, false)
       assert.strictEqual(repaired.disposition, "deleted_possible_bytes")
       assert.strictEqual(repaired.storageObject.status, "deleted")
       assert.strictEqual(repeated.disposition, "already_deleted")
@@ -771,16 +800,17 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("keeps provider-success settlement write failures terminally repairable", () =>
+  it.effect("repairs successful uploads after both inline settlement writes fail", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
-      const repository = failFirstStorageObjectUploadSettlementUpdate(memoryRepository)
+      const repository = failStorageObjectUploadSettlementUpdates(memoryRepository, 2)
       const blobService = createMemoryStorageBlobService()
+      let currentTime = stableDate
       const service = createStorageService({
         createId: () => "obj_1",
         getBlobService: () => blobService.service,
         getRepository: () => repository,
-        now: () => stableDate,
+        now: () => currentTime,
       })
       const owner = {
         organizationId: "org_1",
@@ -805,6 +835,13 @@ describe("createStorageService", () => {
         owner,
         storageObjectId: "obj_1",
       })
+      const inLeaseRepair = yield* service.repairStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+
+      currentTime = afterUploadSettlementLease(stableDate)
+
       const repaired = yield* service.repairStorageObjectEffect({
         owner,
         storageObjectId: "obj_1",
@@ -819,7 +856,9 @@ describe("createStorageService", () => {
       assert.strictEqual(blobService.uploadCalls.length, 1)
       assert.strictEqual(repairableRecord.status, "failed")
       assert.deepStrictEqual(repairableRecord.uploadAttemptedAt, stableDate)
-      assert.deepStrictEqual(repairableRecord.uploadSettledAt, stableDate)
+      assert.strictEqual(repairableRecord.uploadSettledAt, null)
+      assert.strictEqual(inLeaseRepair.disposition, "repair_pending_upload_settlement")
+      assert.strictEqual(inLeaseRepair.providerDeleteAttempted, false)
       assert.strictEqual(repaired.disposition, "deleted_possible_bytes")
       assert.strictEqual(repaired.storageObject.status, "deleted")
       assert.strictEqual(repeated.disposition, "already_deleted")
@@ -1796,6 +1835,10 @@ describe("createStorageService", () => {
 
 const stableDate = new Date("2026-05-20T00:00:00.000Z")
 
+function afterUploadSettlementLease(startedAt: Date): Date {
+  return new Date(startedAt.getTime() + STORAGE_UPLOAD_SETTLEMENT_LEASE_MS + 1)
+}
+
 function createTestChecksum(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex")
 }
@@ -1986,20 +2029,21 @@ function failStorageObjectStatusUpdate(
   }
 }
 
-function failFirstStorageObjectUploadSettlementUpdate(
-  repository: StorageObjectRepository
+function failStorageObjectUploadSettlementUpdates(
+  repository: StorageObjectRepository,
+  failureCount: number
 ): StorageObjectRepository {
-  let failed = false
+  let remainingFailures = failureCount
 
   return {
     ...repository,
     updateStorageObjectStatusEffect: (input) => {
       if (
-        !failed &&
+        remainingFailures > 0 &&
         input.expectedUploadSettledAt === null &&
         input.uploadSettledAt !== undefined
       ) {
-        failed = true
+        remainingFailures -= 1
 
         return Effect.fail(
           new StorageObjectRepositoryError({

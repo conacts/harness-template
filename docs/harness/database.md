@@ -109,7 +109,10 @@ sizes, and organization-owner consistency. Keep those constraints aligned with
 the storage package constants when adding lifecycle states or providers.
 `storage_object.upload_attempted_at` is the conservative durable marker written
 before a provider upload; a pending row with that timestamp must use the
-Storage-owned repair path instead of byte-free reservation deletion.
+Storage-owned repair path instead of byte-free reservation deletion. It also
+anchors the bounded upload-settlement lease: repair keeps an unsettled row
+nonterminal while the lease is live and may delete-and-tombstone it after the
+provider deadline plus settlement grace expires.
 `storage_object.upload_settled_at` is written immediately after the provider
 upload resolves or rejects. Repair may delete and tombstone possible bytes only
 when that timestamp proves an in-flight uploader cannot write after deletion;
