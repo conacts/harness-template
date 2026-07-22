@@ -709,6 +709,15 @@ describe("api app", () => {
         ApiKeyAuth: [],
       },
     ])
+    expect(Object.keys(exportsPath.post.responses).sort()).toEqual([
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "500",
+      "502",
+    ])
     expect(document.paths["/exports/{exportId}"].get.security).toEqual([
       {
         ApiKeyAuth: [],

@@ -275,6 +275,8 @@
           "EXPORT_RENDER_FAILED",
           "EXPORT_REPOSITORY_FAILED",
           "EXPORT_STORAGE_FAILED",
+          "EXPORT_SOURCE_RESOURCE_NOT_FOUND",
+          "EXPORT_SOURCE_RESOURCE_VALIDATION_FAILED",
           "EXPORT_VALIDATION_FAILED",
           "EXPORTS_ORGANIZATION_FORBIDDEN",
           "HTTP_ERROR",
@@ -8463,6 +8465,16 @@
           },
           "403": {
             "description": "The API key cannot access the requested organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested export source resource does not exist for the current organization or workspace.",
             "content": {
               "application/json": {
                 "schema": {

@@ -74,6 +74,39 @@ describe("evidence service transaction integration", () => {
     })
   })
 
+  it("reads a narrow claim link target only in its owning organization", async () => {
+    const organizationRecord = await createTestOrganization("claim_link_target")
+    const otherOrganization = await createTestOrganization("claim_link_target_other")
+    const service = createAuthorizedEvidenceService({
+      createClaimId: () => `eclaim_link_target_${organizationRecord.id}`,
+    })
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const target = await Effect.runPromise(
+      service.getClaimLinkTargetEffect({
+        evidenceClaimId: claim.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    const foreignTarget = await Effect.runPromise(
+      service.getClaimLinkTargetEffect({
+        evidenceClaimId: claim.id,
+        organizationId: otherOrganization.id,
+      })
+    )
+
+    expect(target).toEqual({
+      id: claim.id,
+      organizationId: organizationRecord.id,
+      workspaceId: null,
+    })
+    expect(foreignTarget).toBeNull()
+  })
+
   it("rolls back claim creation when required audit recording fails", async () => {
     const organizationRecord = await createTestOrganization("claim_rollback")
     const claimId = `eclaim_claim_rollback_${organizationRecord.id}`

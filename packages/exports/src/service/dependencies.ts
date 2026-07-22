@@ -12,6 +12,10 @@ import {
   type RunExportsLifecycleTransactionEffect,
 } from "./transactions/index.js"
 import type { CreateExportsServiceOptions, ExportsHealth, ExportsService } from "./types.js"
+import {
+  createExportSourceResourceValidator,
+  type ExportSourceResourceValidator,
+} from "./source-resources.js"
 
 export type ExportsServiceDependencies = {
   readonly auditService: AuditService
@@ -21,6 +25,7 @@ export type ExportsServiceDependencies = {
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<ExportsRepository, ExportRepositoryError>
   readonly runLifecycleTransactionEffect: RunExportsLifecycleTransactionEffect
+  readonly sourceResources: ExportSourceResourceValidator
   readonly storageService: StorageService
 }
 
@@ -58,6 +63,7 @@ export function createExportsServiceDependencies(
       resolveRepositoryEffect,
       useDefaultTransaction: !options.audit && !getRepository,
     }),
+    sourceResources: options.sourceResources ?? createExportSourceResourceValidator(),
     storageService: options.storage ?? createStorageService(),
   }
 }

@@ -57,6 +57,10 @@ const exportNotFoundResponse = jsonResponse(
   "The requested export artifact does not exist for the current organization.",
   errorResponseSchema
 )
+const exportSourceResourceNotFoundResponse = jsonResponse(
+  "The requested export source resource does not exist for the current organization or workspace.",
+  errorResponseSchema
+)
 const exportConflictResponse = jsonResponse(
   "The export operation conflicts with the current export state.",
   errorResponseSchema
@@ -89,6 +93,7 @@ const createExportRoute = createRoute({
     400: invalidBodyResponse,
     401: missingApiKeyResponse,
     403: exportForbiddenResponse,
+    404: exportSourceResourceNotFoundResponse,
     502: exportStorageFailureResponse,
     500: exportUnexpectedFailureResponse,
   },

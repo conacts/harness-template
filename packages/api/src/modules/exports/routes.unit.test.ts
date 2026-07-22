@@ -1,7 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext } from "@repo/auth"
-import { ExportNotFoundError } from "@repo/exports"
+import { ExportNotFoundError, ExportSourceResourceNotFoundError } from "@repo/exports"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -338,6 +338,35 @@ describe("export routes", () => {
     await expect(response.json()).resolves.toEqual({
       code: "EXPORT_NOT_FOUND",
       error: "Export artifact export_missing was not found.",
+    })
+    expect(response.status).toBe(404)
+  })
+
+  it("maps hidden source ownership failures to the stable API response", async () => {
+    const service = createExportsServiceStub({
+      createExportEffect: vi.fn<ExportsApiService["createExportEffect"]>(() =>
+        Effect.fail(new ExportSourceResourceNotFoundError({ resourceType: "evidence_claim" }))
+      ),
+    })
+    const app = createTestExportsApp({ service, verifyApiKey: async () => organizationWriteActor })
+    const response = await app.request("/", {
+      body: JSON.stringify({
+        format: "json",
+        input: { ok: true },
+        organizationId: "org_123",
+        sourceResource: { id: "eclaim_foreign", type: "evidence_claim" },
+        title: "Foreign Evidence Packet",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "EXPORT_SOURCE_RESOURCE_NOT_FOUND",
+      error: "Export source resource evidence_claim was not found.",
     })
     expect(response.status).toBe(404)
   })

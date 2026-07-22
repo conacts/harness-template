@@ -11,11 +11,15 @@ import {
   ExportInputError,
   ExportNotFoundError,
   ExportRenderError,
+  ExportSourceResourceNotFoundError,
   ExportStorageError,
 } from "./errors.js"
 import { createMarkdownExportRenderer, type ExportRenderer } from "./renderers/index.js"
 import { createExportsService } from "./service.js"
-import type { ExportAccessAuthorizationInput } from "./service/index.js"
+import {
+  createExportSourceResourceValidator,
+  type ExportAccessAuthorizationInput,
+} from "./service/index.js"
 import { createMemoryExportsRepository, type ExportsRepository } from "./repository.js"
 import { createFakeExportStorageService } from "./testing/index.js"
 
@@ -603,6 +607,66 @@ describe("createExportsService", () => {
       })
 
       expect(error).toBeInstanceOf(AccessDeniedError)
+      assert.strictEqual(renderCalled, false)
+      assert.deepStrictEqual(records, [])
+      assert.deepStrictEqual(auditEvents, [])
+      assert.deepStrictEqual(storageObjects, [])
+    })
+  )
+
+  it.effect("rejects foreign source resources before rendering, storage, or lifecycle writes", () =>
+    Effect.gen(function* () {
+      const audit = createTestAuditService()
+      const repository = createMemoryExportsRepository()
+      const storage = createFakeExportStorageService()
+      let renderCalled = false
+      const service = createExportsService({
+        audit,
+        createId: () => "export_artifact_foreign_source",
+        getRepository: () => repository,
+        sourceResources: createExportSourceResourceValidator({
+          evidenceClaim: () => Effect.succeed(null),
+        }),
+        storage,
+      })
+      const error = yield* Effect.flip(
+        service.renderAndStoreExportEffect({
+          authorization: createExportAuthorization(),
+          organizationId: "org_1",
+          renderer: {
+            format: "markdown",
+            renderEffect: () =>
+              Effect.sync(() => {
+                renderCalled = true
+
+                return {
+                  body: "should not render",
+                  byteSize: 17,
+                  checksumSha256: "sha256:should-not-render",
+                  fileExtension: "md",
+                  format: "markdown",
+                  mimeType: "text/markdown",
+                }
+              }),
+          },
+          rendererInput: undefined,
+          sourceResource: {
+            id: "eclaim_foreign",
+            type: "evidence_claim",
+          },
+          title: "Foreign Evidence Packet",
+        })
+      )
+      const records = yield* repository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({ organizationId: "org_1" })
+      const storageObjects = yield* storage.listStorageObjectsEffect({
+        owner: { organizationId: "org_1", type: "organization" },
+      })
+
+      expect(error).toBeInstanceOf(ExportSourceResourceNotFoundError)
       assert.strictEqual(renderCalled, false)
       assert.deepStrictEqual(records, [])
       assert.deepStrictEqual(auditEvents, [])

@@ -1,4 +1,8 @@
 export { createExportsService } from "./factory.js"
+export {
+  createExportSourceResourceValidator,
+  resolvableExportSourceResourceTypes,
+} from "./source-resources.js"
 export type {
   CompleteExportInput,
   CreateExportInput,
@@ -13,3 +17,11 @@ export type {
   ListExportsInput,
   RenderAndStoreExportInput,
 } from "./types.js"
+export type {
+  CreateExportSourceResourceValidatorOptions,
+  ExportSourceResourceReader,
+  ExportSourceResourceReaderInput,
+  ExportSourceResourceTarget,
+  ExportSourceResourceValidationInput,
+  ExportSourceResourceValidator,
+} from "./source-resources.js"

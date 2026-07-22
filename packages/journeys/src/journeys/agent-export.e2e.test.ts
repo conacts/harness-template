@@ -1,7 +1,11 @@
 import { exportToolSurfaceIds } from "@repo/exports"
 import { Effect } from "effect"
 
-import { createAgentMarkdownExportToolFlow, expectAuditActionsFlow } from "../flows/index.js"
+import {
+  createAgentMarkdownExportToolFlow,
+  expectAgentMarkdownExportForeignSourceDeniedFlow,
+  expectAuditActionsFlow,
+} from "../flows/index.js"
 import type { JourneyHttpError } from "../errors.js"
 import { createOrganizationAdminWorkspaceJourney } from "../scenario.js"
 import { createAgentProfileStep, startAgentRunStep } from "../steps/index.js"
@@ -112,6 +116,41 @@ describe("agent export tool journey", () => {
         body: expect.stringContaining('"code":"AGENT_ARTIFACT_LINK_NOT_FOUND"'),
         status: 404,
       } satisfies Partial<JourneyHttpError>)
+    } finally {
+      await foreignScenario.cleanup()
+    }
+  })
+
+  test("denies a substituted foreign agent run before export side effects", async ({
+    scenario,
+  }) => {
+    const foreignScenario = await createOrganizationAdminWorkspaceJourney()
+
+    try {
+      const foreignProfile = await createAgentProfileStep(foreignScenario.api, {
+        defaultModelProfile: "fast",
+        name: "Foreign Export Source Agent",
+        slug: `foreign-export-source-${foreignScenario.organizationId.slice(-8)}`,
+      })
+      const foreignRun = await startAgentRunStep(foreignScenario.api, {
+        agentProfileId: foreignProfile.id,
+        objective: "Provide a foreign source resource for denial proof.",
+        origin: "api",
+        workspaceId: foreignScenario.workspaceId,
+      })
+      const result = await Effect.runPromise(
+        expectAgentMarkdownExportForeignSourceDeniedFlow({
+          foreignAgentRunId: foreignRun.id,
+          scenario,
+        })
+      )
+
+      expect(result.denialTag).toBe("ExportSourceResourceNotFoundError")
+      expect(result.mutationState).toEqual({
+        auditActions: [],
+        exportArtifactIds: [],
+        exportStorageObjectIds: [],
+      })
     } finally {
       await foreignScenario.cleanup()
     }

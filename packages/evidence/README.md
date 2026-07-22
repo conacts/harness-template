@@ -48,6 +48,9 @@ wrappers when downstream providers, audit, queues, or repositories fail.
 - Claim bundles are read models for downstream exports, evals, and agents. They
   return the claim, citations, source-resource metadata, support status, and
   citation count without changing state.
+- `getClaimLinkTargetEffect` is the narrow owner reader for cross-package link
+  validation. It returns only claim identity plus organization/workspace scope
+  and hides claims outside the requested organization.
 - On the default DB-backed path, claim creation, citation attachment, and
   support-status updates run in one short database transaction with their
   required audit event. If required audit cannot be recorded, the matching

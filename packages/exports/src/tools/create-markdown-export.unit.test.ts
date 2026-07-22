@@ -7,7 +7,7 @@ import { Effect } from "effect"
 
 import { exportAuditActions } from "../audit/index.js"
 import { createMemoryExportsRepository } from "../repository/index.js"
-import { createExportsService } from "../service/index.js"
+import { createExportSourceResourceValidator, createExportsService } from "../service/index.js"
 import { createFakeExportStorageService } from "../testing/index.js"
 import {
   createMarkdownExportToolDefinition,
@@ -190,6 +190,46 @@ describe("createMarkdownExportToolDefinition", () => {
       assert.strictEqual(error._tag, "AccessDeniedError")
       assert.deepStrictEqual(exports, [])
       assert.deepStrictEqual(auditEvents, [])
+    })
+  )
+
+  it.effect("rejects foreign owner resources through the tool boundary without writes", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository()
+      const repository = createMemoryExportsRepository()
+      const storage = createFakeExportStorageService()
+      const audit = createAuditService({ getRepository: () => auditRepository })
+      const service = createExportsService({
+        audit,
+        getRepository: () => repository,
+        sourceResources: createExportSourceResourceValidator({
+          evidenceClaim: () => Effect.succeed(null),
+        }),
+        storage,
+      })
+      const tool = createMarkdownExportToolDefinition(service)
+      const error = yield* Effect.flip(
+        executeToolEffect(tool, {
+          context: toolContext,
+          input: {
+            ...markdownToolInput,
+            sourceResource: { id: "eclaim_foreign", type: "evidence_claim" },
+          },
+        })
+      )
+      const records = yield* repository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* audit.listAuditEventsEffect({ organizationId: "org_1" })
+      const storageObjects = yield* storage.listStorageObjectsEffect({
+        owner: { organizationId: "org_1", type: "organization" },
+      })
+
+      assert.strictEqual(error._tag, "ExportSourceResourceNotFoundError")
+      assert.deepStrictEqual(records, [])
+      assert.deepStrictEqual(auditEvents, [])
+      assert.deepStrictEqual(storageObjects, [])
     })
   )
 

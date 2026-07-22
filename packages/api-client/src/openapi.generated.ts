@@ -1303,6 +1303,8 @@ export interface components {
       | "EXPORT_RENDER_FAILED"
       | "EXPORT_REPOSITORY_FAILED"
       | "EXPORT_STORAGE_FAILED"
+      | "EXPORT_SOURCE_RESOURCE_NOT_FOUND"
+      | "EXPORT_SOURCE_RESOURCE_VALIDATION_FAILED"
       | "EXPORT_VALIDATION_FAILED"
       | "EXPORTS_ORGANIZATION_FORBIDDEN"
       | "HTTP_ERROR"
@@ -6040,6 +6042,15 @@ export interface operations {
       }
       /** @description The API key cannot access the requested organization. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The requested export source resource does not exist for the current organization or workspace. */
+      404: {
         headers: {
           [name: string]: unknown
         }

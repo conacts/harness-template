@@ -19,7 +19,12 @@ export { createConnectorsApiService, createConnectorsRoutes } from "./modules/co
 export { createCronRoutes, createCronService } from "./modules/cron/index.js"
 export { createDocumentsApiService, createDocumentRoutes } from "./modules/documents/index.js"
 export { createEvidenceApiService, createEvidenceRoutes } from "./modules/evidence/index.js"
-export { createExportsApiService, createExportRoutes } from "./modules/exports/index.js"
+export {
+  createApiExportSourceResourceValidator,
+  createExportsApiService,
+  createExportRoutes,
+} from "./modules/exports/index.js"
+export type { ApiExportSourceResourceOwnerServices } from "./modules/exports/index.js"
 export {
   createPaymentRoutes,
   createPaymentWebhookRoutes,

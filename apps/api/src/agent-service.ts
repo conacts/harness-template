@@ -53,9 +53,12 @@ async function createApiToolsService(
 }
 
 async function createExportTools(): Promise<readonly RegisteredTool[]> {
-  const { createExportsService, createRegisteredMarkdownExportTool } = await import("@repo/exports")
+  const [{ createRegisteredMarkdownExportTool }, exportsService] = await Promise.all([
+    import("@repo/exports"),
+    import("./export-service.js"),
+  ])
 
-  return [createRegisteredMarkdownExportTool(createExportsService())]
+  return [createRegisteredMarkdownExportTool(exportsService.createApiExportsCoreService())]
 }
 
 async function createHarnessDevTools(): Promise<readonly RegisteredTool[]> {

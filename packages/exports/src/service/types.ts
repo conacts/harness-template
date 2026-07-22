@@ -12,6 +12,7 @@ import type {
   ExportArtifactRecord,
   ExportsRepository,
 } from "../repository/index.js"
+import type { ExportSourceResourceValidator } from "./source-resources.js"
 
 export type ExportsHealth = {
   readonly ok: true
@@ -105,5 +106,6 @@ export type CreateExportsServiceOptions = {
   readonly getRepository?: () => ExportsRepository | Promise<ExportsRepository>
   readonly now?: () => Date
   readonly packageName?: string
+  readonly sourceResources?: ExportSourceResourceValidator
   readonly storage?: StorageService
 }

@@ -2,6 +2,8 @@ export * from "./artifact-links.js"
 export { createAgentsService } from "./factory.js"
 export type {
   AgentsHealth,
+  AgentResourceLinkTarget,
+  AgentResourceLinkTargetInput,
   AgentsService,
   AgentsServiceEffect,
   CancelAgentRunInput,

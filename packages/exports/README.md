@@ -78,6 +78,14 @@ access actor is separate from the audit actor; callers must pass authorization
 facts derived from their authenticated API key, user, agent run, workflow, or
 system context rather than reusing lossy audit identity.
 
+After action authorization and before export/audit persistence,
+`createExportEffect` validates recognized source types through the injected
+`ExportSourceResourceValidator`. `evidence_claim`, `document`, `agent_run`, and
+`agent_artifact` are owner-resolved; missing, foreign-organization, and
+workspace-mismatched targets return the same non-disclosing not-found error.
+Known types fail closed without a configured owner reader. Other types remain
+opaque descriptive lineage and are not dispatched.
+
 The default service uses the Drizzle repository and lifecycle transaction runner.
 Create, complete, and fail transitions commit the export row and required audit
 event together.
@@ -172,7 +180,9 @@ dispatcher without downgrading the original completion failure.
 The API adapter must stay thin. It validates transport input, checks
 organization access from the API key actor, delegates to `packages/exports`, and
 serializes JSON responses. It must not own renderers, storage provider behavior,
-or export persistence.
+or export persistence. `packages/api/src/modules/exports/source-resources.ts`
+composes narrow Evidence, Documents, and Agents owner readers for both HTTP and
+registered-tool service construction.
 
 ## Actions And Journey
 
@@ -190,7 +200,9 @@ drift into hidden product behavior.
 
 `packages/journeys` includes `exports.markdown`, an API-live proof path that
 creates document/evidence source state, renders a Markdown export, verifies the
-export row, verifies the linked storage object, and checks audit events.
+export row, verifies the linked storage object, and checks audit events. Export
+and agent-export journeys also substitute foreign Evidence and Agent source IDs
+and prove no export, export audit, or export storage state is created.
 
 ## Proof Path
 

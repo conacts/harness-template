@@ -1,7 +1,7 @@
 import { exportToolSurfaceIds, exportToolSurfaceNames } from "@repo/exports"
 import { Effect } from "effect"
 
-import type { JourneyError } from "../errors.js"
+import { JourneyAssertionError, JourneySetupError, type JourneyError } from "../errors.js"
 import type { OrganizationAdminWorkspaceJourney } from "../scenario.js"
 import {
   completeAgentRunStep,
@@ -9,6 +9,7 @@ import {
   executeMarkdownExportToolStep,
   getExportStep,
   getStorageObjectStep,
+  getExportMutationStateStep,
   listAgentRunsStep,
   recordAgentArtifactStep,
   recordAgentStepStep,
@@ -21,8 +22,10 @@ import {
   type AgentRunStepJourneyStep,
   type AgentToolInvocationJourneyStep,
   type ExportArtifactJourneyStep,
+  type ExportMutationStateJourneyStep,
   type StorageObjectJourneyStep,
 } from "../steps/index.js"
+import { expectRejectedJourneyStepEffect } from "./api-failure.js"
 import { runJourneyStepEffect } from "./effect.js"
 
 export type CreateAgentMarkdownExportToolFlowInput = {
@@ -45,6 +48,16 @@ export type CreateAgentMarkdownExportToolFlowResult = {
 export type CreateAgentMarkdownExportToolFlow = (
   input: CreateAgentMarkdownExportToolFlowInput
 ) => Effect.Effect<CreateAgentMarkdownExportToolFlowResult, JourneyError>
+
+export type ExpectAgentMarkdownExportForeignSourceDeniedFlowInput = {
+  readonly foreignAgentRunId: string
+  readonly scenario: OrganizationAdminWorkspaceJourney
+}
+
+export type ExpectAgentMarkdownExportForeignSourceDeniedFlowResult = {
+  readonly denialTag: "ExportSourceResourceNotFoundError"
+  readonly mutationState: ExportMutationStateJourneyStep
+}
 
 const exportToolCallId = "journey_export_tool_1"
 
@@ -225,3 +238,86 @@ export const createAgentMarkdownExportToolFlow: CreateAgentMarkdownExportToolFlo
     toolResultStep,
   }
 })
+
+export const expectAgentMarkdownExportForeignSourceDeniedFlow = Effect.fn(
+  "journeys.flows.expectAgentMarkdownExportForeignSourceDenied"
+)(function* (input: ExpectAgentMarkdownExportForeignSourceDeniedFlowInput) {
+  const profile = yield* runJourneyStepEffect("create foreign-source export agent profile", () =>
+    createAgentProfileStep(input.scenario.api, {
+      defaultModelProfile: "fast",
+      name: "Foreign Source Export Agent",
+      slug: `foreign-source-export-${input.scenario.organizationId.slice(-8)}`,
+    })
+  )
+  const run = yield* runJourneyStepEffect("start foreign-source export agent run", () =>
+    startAgentRunStep(input.scenario.api, {
+      agentProfileId: profile.id,
+      allowedToolIds: [exportToolSurfaceIds.createMarkdownExport],
+      objective: "Attempt to export a caller-supplied foreign agent run.",
+      origin: "api",
+      permissions: ["export_artifact:create"],
+      workspaceId: input.scenario.workspaceId,
+    })
+  )
+  const denied = yield* expectRejectedJourneyStepEffect(
+    "reject markdown export tool with foreign agent run",
+    () =>
+      executeMarkdownExportToolStep({
+        context: {
+          actor: { id: run.id, type: "agent" },
+          agentRunId: run.id,
+          authorization: {
+            actor: {
+              agentProfileId: profile.id,
+              agentRunId: run.id,
+              organizationId: input.scenario.organizationId,
+              type: "agent",
+              workspaceId: input.scenario.workspaceId,
+            },
+            allowedActionIds: ["exports.create"],
+            permissionGrants: [{ permissions: ["create"], resource: "export_artifact" }],
+          },
+          chatId: null,
+          correlationId: `journey-${run.id}`,
+          idempotencyKey: null,
+          messageId: null,
+          organizationId: input.scenario.organizationId,
+          requestId: null,
+          workspaceId: input.scenario.workspaceId,
+          workflowRunId: null,
+        },
+        input: {
+          body: "## Foreign Agent Run\n\nThis request must not create export state.",
+          sourceResource: { id: input.foreignAgentRunId, type: "agent_run" },
+          title: "Foreign Agent Run Export",
+        },
+      })
+  )
+
+  if (
+    !(denied instanceof JourneySetupError) ||
+    !isTaggedError(denied.cause, "ExportSourceResourceNotFoundError")
+  ) {
+    return yield* Effect.fail(
+      new JourneyAssertionError({
+        actual: denied,
+        expectation: "ExportSourceResourceNotFoundError",
+        label: "foreign agent export source denial",
+      })
+    )
+  }
+
+  const mutationState = yield* runJourneyStepEffect(
+    "read foreign agent source export mutation state",
+    () => getExportMutationStateStep({ organizationId: input.scenario.organizationId })
+  )
+
+  return {
+    denialTag: "ExportSourceResourceNotFoundError",
+    mutationState,
+  }
+})
+
+function isTaggedError(value: unknown, tag: string): value is { readonly _tag: string } {
+  return typeof value === "object" && value !== null && "_tag" in value && value._tag === tag
+}

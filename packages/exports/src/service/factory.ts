@@ -80,6 +80,16 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       workspaceId,
     })
 
+    yield* dependencies.sourceResources.validateEffect({
+      authorization: input.authorization,
+      organizationId,
+      sourceResource: {
+        id: sourceResourceId,
+        type: sourceResourceType,
+      },
+      workspaceId,
+    })
+
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         yield* requireWorkspaceOwnedByOrganizationEffect(repository, {

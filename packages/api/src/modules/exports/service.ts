@@ -8,6 +8,7 @@ import {
   listExportsEffect,
 } from "./service/operations.js"
 import type { CreateExportsApiServiceOptions, ExportsApiService } from "./service/types.js"
+import { createApiExportSourceResourceValidator } from "./source-resources.js"
 
 export type {
   CreateExportsApiServiceOptions,
@@ -18,7 +19,12 @@ export type {
 export function createExportsApiService(
   options: CreateExportsApiServiceOptions = {}
 ): ExportsApiService {
-  const exportsService = options.exports ?? createExportsService({ storage: options.storage })
+  const exportsService =
+    options.exports ??
+    createExportsService({
+      sourceResources: createApiExportSourceResourceValidator(options.sourceResourceOwners),
+      storage: options.storage,
+    })
 
   return {
     completeExportEffect: (actor, input) => completeExportEffect(exportsService, actor, input),

@@ -177,6 +177,18 @@ export type CancelAgentRunInput = {
 
 export type AgentsServiceEffect<T> = Effect.Effect<T, AgentsServiceError>
 
+export type AgentResourceLinkTargetInput = {
+  readonly organizationId: string
+  readonly resourceId: string
+  readonly resourceType: "agent_artifact" | "agent_run"
+}
+
+export type AgentResourceLinkTarget = {
+  readonly id: string
+  readonly organizationId: string
+  readonly workspaceId: string | null
+}
+
 export type AgentsService = {
   readonly cancelAgentRunEffect: (
     context: AgentOrganizationContext,
@@ -199,6 +211,9 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input: { readonly agentRunId: string }
   ) => AgentsServiceEffect<AgentRunRecord>
+  readonly getAgentResourceLinkTargetEffect: (
+    input: AgentResourceLinkTargetInput
+  ) => AgentsServiceEffect<AgentResourceLinkTarget | null>
   readonly listAgentRunsEffect: (
     context: AgentOrganizationContext,
     input?: ListAgentRunsInput

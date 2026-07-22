@@ -13,9 +13,16 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { AccessDeniedError } from "@repo/access"
 
 import { exportAuditActions } from "./audit/index.js"
-import { ExportAuditRecordError, ExportInputError } from "./errors.js"
+import {
+  ExportAuditRecordError,
+  ExportInputError,
+  ExportSourceResourceNotFoundError,
+} from "./errors.js"
 import { createExportsService } from "./service.js"
-import type { ExportAccessAuthorizationInput } from "./service/index.js"
+import {
+  createExportSourceResourceValidator,
+  type ExportAccessAuthorizationInput,
+} from "./service/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -176,6 +183,47 @@ describe("Exports service transactions", () => {
 
     expect(error.reasonCode).toBe("workspace_out_of_scope")
     expect(error.safeSummary).toBe("Workspace is outside the requested organization.")
+    expect(rows).toHaveLength(0)
+    expect(auditRows).toHaveLength(0)
+  })
+
+  it("rejects unresolved owner resources before export and audit persistence", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const exportArtifactId = `export_artifact_source_missing_${runId}`
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      sourceResources: createExportSourceResourceValidator({
+        evidenceClaim: () => Effect.succeed(null),
+      }),
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
+          format: "markdown",
+          organizationId: setup.organizationId,
+          sourceResource: {
+            id: `eclaim_foreign_${runId}`,
+            type: "evidence_claim",
+          },
+          title: "Foreign Evidence Packet",
+          workspaceId: setup.workspaceId,
+        })
+      )
+    )
+    const rows = await dbClient.db
+      .select()
+      .from(exportArtifact)
+      .where(eq(exportArtifact.id, exportArtifactId))
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.created,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(error).toBeInstanceOf(ExportSourceResourceNotFoundError)
     expect(rows).toHaveLength(0)
     expect(auditRows).toHaveLength(0)
   })

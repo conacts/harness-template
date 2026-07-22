@@ -71,6 +71,9 @@ approval/tool transitions are recorded as durable state changes.
   resolvable artifact links. The default is fail-closed for declared resource
   types; application composition supplies Documents, Storage, and Exports
   readers, while unknown types remain descriptive.
+- `src/service/resource-links.ts` exposes the narrow organization/workspace
+  target reader used by export composition for Agent runs and artifacts; it
+  does not expose run or artifact payload data.
 - `src/service/tool-policy.ts` owns registered tool descriptor enforcement,
   permissions, approval policy, hashing, and error sanitization.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and

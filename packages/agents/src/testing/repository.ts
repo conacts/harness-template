@@ -126,6 +126,8 @@ export function createMemoryAgentsRepository(
       Effect.sync(() =>
         findByOrganization(approvalRequests, input.approvalRequestId, input.organizationId)
       ),
+    findAgentArtifactByIdEffect: (input) =>
+      Effect.sync(() => findByOrganization(artifacts, input.agentArtifactId, input.organizationId)),
     findAgentPermissionSnapshotByRunIdEffect: (input) =>
       Effect.sync(
         () =>
