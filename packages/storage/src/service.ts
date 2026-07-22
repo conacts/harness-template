@@ -67,6 +67,7 @@ export type RepairStorageObjectResult = {
     | "abandoned_unattempted_reservation"
     | "already_deleted"
     | "deleted_possible_bytes"
+    | "repair_pending_upload_settlement"
   readonly providerDeleteAttempted: boolean
   readonly storageObject: StorageObjectRecord
 }
@@ -434,6 +435,7 @@ export function createStorageService(
               objectKey: attemptedStorageObject.objectKey,
               token: input.token,
             })
+            yield* markStorageObjectDeletedEffect(input)
 
             return yield* Effect.fail(error)
           }),
@@ -493,6 +495,7 @@ export function createStorageService(
       readonly token?: BlobReadWriteToken
     }) {
       let storageObject = yield* getStorageObjectEffect(input)
+      let claimedPendingUpload = false
 
       yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
 
@@ -544,6 +547,7 @@ export function createStorageService(
           status: "failed",
         })
 
+        claimedPendingUpload = claimedRepairRecord !== null
         storageObject = claimedRepairRecord ?? (yield* getStorageObjectEffect(input))
 
         if (storageObject.status === "deleted") {
@@ -571,6 +575,14 @@ export function createStorageService(
         objectKey: storageObject.objectKey,
         token: input.token,
       })
+
+      if (claimedPendingUpload) {
+        return {
+          disposition: "repair_pending_upload_settlement",
+          providerDeleteAttempted: true,
+          storageObject,
+        } satisfies RepairStorageObjectResult
+      }
 
       const deletedStorageObject = yield* markStorageObjectDeletedEffect(input)
 

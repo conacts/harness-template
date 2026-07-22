@@ -117,13 +117,18 @@ with full audit history.
 - `deleteStorageObjectEffect` marks never-attempted `pending` rows `deleted`
   without a provider call. For an upload-attempted `pending` row it first
   claims repair by moving the row to `failed`, then deletes the deterministic
-  provider key and tombstones metadata. `available`, `failed`, and
-  `quarantined` rows follow the same delete-then-tombstone path. This ordering
-  keeps a concurrent upload from becoming available after repair claimed it.
+  provider key. The first repair keeps that claimed row discoverable until the
+  uploader settles: successful uploader cleanup tombstones it, while failed
+  cleanup leaves `failed` state for a later delete-and-tombstone retry.
+  `available`, settled `failed`, and `quarantined` rows follow the normal
+  delete-then-tombstone path. This ordering keeps a concurrent upload from
+  becoming available or leaving bytes behind an undiscoverable tombstone after
+  repair claimed it.
 - `repairStorageObjectEffect` exposes the same idempotent path with typed,
   secret-free disposition evidence for operators. It reports whether the
-  reservation was abandoned without a provider call, possible bytes were
-  deleted, or the object was already tombstoned.
+  reservation was abandoned without a provider call, a possible in-flight
+  upload remains repairable after the first delete, possible bytes were deleted
+  and tombstoned on a settled retry, or the object was already tombstoned.
 - `markStorageObjectDeletedEffect` marks metadata deleted when the caller has a
   documented reason to handle byte deletion elsewhere.
 - `readStorageObjectTextEffect` loads an `available` row by owner scope, reads
@@ -155,7 +160,8 @@ The current reconciliation contract is:
 | Upload attempt record | repository write fails | remains never-attempted `pending` | provider has not been called | caller may retry after the repository is healthy |
 | Upload | succeeds | repository transition fails | bytes may exist while the row remains `pending` with `upload_attempted_at` | caller preserves the storage object id and runs delete-and-tombstone repair; blind upload retry is rejected because overwrite is disabled |
 | Delete a proven byte-free reservation | not called | `pending -> deleted` succeeds | tombstone is authoritative only when no provider upload was attempted | caller must not use this shortcut for a reservation with an ambiguous upload outcome |
-| Repair an upload-attempted reservation | deterministic delete succeeds | `pending -> failed -> deleted` succeeds | provider key and tombstone agree | none; repeating repair returns the existing tombstone |
+| Repair races an in-flight upload | deterministic delete succeeds | `pending -> failed` succeeds and remains repairable | the first delete may have preceded the provider upload; metadata remains discoverable until uploader cleanup settles | wait for the upload result; successful uploader cleanup tombstones the row, while failed cleanup requires the same idempotent repair again |
+| Repair an upload-attempted reservation | deterministic delete succeeds | first pass keeps `pending -> failed`; a retry after upload settlement completes `failed -> deleted` | the first pass cannot mistake a pre-upload delete for final cleanup; the settled retry makes provider key and tombstone agree | retry `repair_pending_upload_settlement` only after the upload result is known; repeating the completed repair returns the tombstone |
 | Repair an upload-attempted reservation | deterministic delete fails | remains `failed` | possible bytes remain discoverable and ordinary pending deletion cannot skip the provider | retry the same repair after provider recovery |
 | Delete an object that may have bytes | reported failure | unchanged | the prior row remains authoritative; byte presence is unknown | retry only when the provider delete contract is idempotent, otherwise verify provider state or use durable product compensation |
 | Delete an object that may have bytes | succeeds | `available`, `failed`, or `quarantined` -> `deleted` succeeds | tombstone and provider agree | none |

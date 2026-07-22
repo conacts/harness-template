@@ -508,7 +508,7 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("deletes provider bytes when a byte-free delete loses to an upload attempt", () =>
+  it.effect("keeps a raced upload attempt repairable until a later delete", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
       const repository = racePendingDeleteWithUploadAttempt(memoryRepository)
@@ -531,6 +531,13 @@ describe("createStorageService", () => {
         purpose: "document",
       })
 
+      const repairableRecord = yield* service.deleteStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
       const deletedRecord = yield* service.deleteStorageObjectEffect({
         owner: {
           organizationId: "org_1",
@@ -538,9 +545,9 @@ describe("createStorageService", () => {
         },
         storageObjectId: "obj_1",
       })
-      const deleteCall = getOnlyDeleteCall(blobService.deleteCalls)
 
-      assert.strictEqual(deleteCall.objectKey, "orgs/org_1/documents/obj_1/notes.txt")
+      assert.strictEqual(blobService.deleteCalls.length, 2)
+      assert.strictEqual(repairableRecord.status, "failed")
       assert.strictEqual(deletedRecord.status, "deleted")
       assert.deepStrictEqual(deletedRecord.deletedAt, stableDate)
     })
@@ -693,13 +700,22 @@ describe("createStorageService", () => {
         },
         storageObjectId: "obj_1",
       })
+      const completed = yield* service.repairStorageObjectEffect({
+        owner: {
+          organizationId: "org_1",
+          type: "organization",
+        },
+        storageObjectId: "obj_1",
+      })
 
-      assert.strictEqual(result.disposition, "deleted_possible_bytes")
+      assert.strictEqual(result.disposition, "repair_pending_upload_settlement")
       assert.strictEqual(result.providerDeleteAttempted, true)
-      assert.strictEqual(result.storageObject.status, "deleted")
-      assert.strictEqual(repeated.disposition, "already_deleted")
-      assert.strictEqual(repeated.providerDeleteAttempted, false)
-      assert.strictEqual(blobService.deleteCalls.length, 1)
+      assert.strictEqual(result.storageObject.status, "failed")
+      assert.strictEqual(repeated.disposition, "deleted_possible_bytes")
+      assert.strictEqual(repeated.providerDeleteAttempted, true)
+      assert.strictEqual(completed.disposition, "already_deleted")
+      assert.strictEqual(completed.providerDeleteAttempted, false)
+      assert.strictEqual(blobService.deleteCalls.length, 2)
     })
   )
 
@@ -760,6 +776,71 @@ describe("createStorageService", () => {
       assert.strictEqual(blobService.deleteCalls.length, 1)
     })
   )
+
+  it("keeps an in-flight upload repairable until uploader cleanup settles", async () => {
+    const repository = createMemoryStorageObjectRepository()
+    const blobService = createInFlightUploadRepairBlobService()
+    const service = createStorageService({
+      createId: () => "obj_1",
+      getBlobService: () => blobService.service,
+      getRepository: () => repository,
+      now: () => stableDate,
+    })
+    const owner = {
+      organizationId: "org_1",
+      type: "organization",
+    } as const
+
+    await Effect.runPromise(
+      service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner,
+        purpose: "document",
+      })
+    )
+
+    const uploadResult = Effect.runPromise(
+      service.uploadReservedStorageObjectEffect({
+        body: "hello",
+        owner,
+        storageObjectId: "obj_1",
+      })
+    ).then(
+      () => null,
+      (error: unknown) => error
+    )
+
+    await blobService.uploadStarted
+
+    const claimedRepair = await Effect.runPromise(
+      service.repairStorageObjectEffect({ owner, storageObjectId: "obj_1" })
+    )
+
+    assert.strictEqual(claimedRepair.disposition, "repair_pending_upload_settlement")
+    assert.strictEqual(claimedRepair.providerDeleteAttempted, true)
+    assert.strictEqual(claimedRepair.storageObject.status, "failed")
+
+    blobService.releaseUpload()
+
+    const uploadError = await uploadResult
+    const repairableRecord = await Effect.runPromise(
+      service.getStorageObjectEffect({ owner, storageObjectId: "obj_1" })
+    )
+
+    assert.instanceOf(uploadError, StorageBlobProviderError)
+    assert.strictEqual(repairableRecord.status, "failed")
+    assert.deepStrictEqual(repairableRecord.uploadAttemptedAt, stableDate)
+    assert.strictEqual(blobService.deleteCalls.length, 2)
+
+    const completedRepair = await Effect.runPromise(
+      service.repairStorageObjectEffect({ owner, storageObjectId: "obj_1" })
+    )
+
+    assert.strictEqual(completedRepair.disposition, "deleted_possible_bytes")
+    assert.strictEqual(completedRepair.storageObject.status, "deleted")
+    assert.strictEqual(blobService.deleteCalls.length, 3)
+  })
 
   it.effect("does not call the provider when upload-attempt persistence fails", () =>
     Effect.gen(function* () {
@@ -1856,6 +1937,59 @@ function createMemoryStorageBlobService(
       uploadStorageObjectEffect: uploadEffect,
     },
     uploadCalls,
+  }
+}
+
+function createInFlightUploadRepairBlobService(): {
+  readonly deleteCalls: DeleteCall[]
+  readonly releaseUpload: () => void
+  readonly service: StorageBlobService
+  readonly uploadStarted: Promise<void>
+} {
+  const deleteCalls: DeleteCall[] = []
+  let releaseUpload: () => void = () => undefined
+  let reportUploadStarted: () => void = () => undefined
+  const uploadReleased = new Promise<void>((resolve) => {
+    releaseUpload = resolve
+  })
+  const uploadStarted = new Promise<void>((resolve) => {
+    reportUploadStarted = resolve
+  })
+  const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
+    deleteCalls.push(input)
+
+    if (deleteCalls.length === 2) {
+      return Effect.fail(
+        new StorageBlobProviderError({
+          cause: new Error("uploader cleanup unavailable"),
+          objectKey: input.objectKey,
+          operation: "deleteStorageObjectBlob",
+        })
+      )
+    }
+
+    return Effect.void
+  }
+  const uploadEffect = (input: UploadStorageObjectBlobInput) =>
+    Effect.promise(async () => {
+      reportUploadStarted()
+      await uploadReleased
+
+      return createStorageUploadResult(input.objectKey, input.contentType)
+    })
+
+  return {
+    deleteCalls,
+    releaseUpload,
+    service: {
+      deleteStorageObjectBlobEffect: deleteEffect,
+      deleteStorageObjectEffect: deleteEffect,
+      readStorageObjectBlobTextEffect: () => Effect.die("read is not used in this test"),
+      readStorageObjectTextEffect: () => Effect.die("read is not used in this test"),
+      uploadStorageObjectBlobEffect: uploadEffect,
+      uploadStorageObjectEffect: uploadEffect,
+    },
+    uploadStarted,
   }
 }
 
