@@ -176,6 +176,31 @@ describe("organization access settings loader", () => {
     ).resolves.toBeNull()
   })
 
+  it.each(["accepted", "rejected", "canceled"] as const)(
+    "does not resolve a %s invitation for cancellation",
+    async (status) => {
+      const reference = createOrganizationInvitationReference(invitationId)
+
+      await expect(
+        resolveOrganizationInvitationId("session=redacted", organizationId, reference, {
+          apiUrl: "https://api.example.test",
+          fetch: async () =>
+            Response.json([
+              {
+                createdAt: "2030-01-01T00:00:00.000Z",
+                email: "invitee@example.test",
+                expiresAt: "2030-01-03T00:00:00.000Z",
+                id: invitationId,
+                organizationId,
+                role: "member",
+                status,
+              },
+            ]),
+        })
+      ).resolves.toBeNull()
+    }
+  )
+
   it.each([
     [403, "authorization"],
     [500, "failure"],

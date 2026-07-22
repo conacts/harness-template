@@ -210,6 +210,7 @@ export async function resolveOrganizationInvitationId(
     invitations.data.find(
       (invitation) =>
         invitation.organizationId === organizationId &&
+        invitation.status === "pending" &&
         createOrganizationInvitationReference(invitation.id) === reference
     )?.id ?? null
   )
