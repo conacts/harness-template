@@ -81,7 +81,10 @@ operation. Invitation delivery validates tenant, inviter, invitee, role,
 pending status, and future expiration before constructing a fixed
 `/accept-invitation?id=...` URL on the trusted application origin. A delivery
 failure rejects the Better Auth operation instead of being reported as email
-success.
+success. The auth boundary also records an organization-scoped failed
+`organization.invitation.sent` audit event using a one-way invitation
+reference; the event contains no recipient, acceptance URL, rendered content,
+or raw invitation id.
 
 ## Verification
 

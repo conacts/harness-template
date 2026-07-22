@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import Page from "./page"
 
-const { loadApplicationContext, loadOrganizationApiKeys } = vi.hoisted(() => ({
-  loadApplicationContext: vi.fn(),
-  loadOrganizationApiKeys: vi.fn(),
-}))
+const { loadApplicationContext, loadOrganizationAccessSettings, loadOrganizationApiKeys } =
+  vi.hoisted(() => ({
+    loadApplicationContext: vi.fn(),
+    loadOrganizationAccessSettings: vi.fn(),
+    loadOrganizationApiKeys: vi.fn(),
+  }))
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "better-auth.session_token=redacted" }),
@@ -15,6 +17,9 @@ vi.mock("next/headers", () => ({
 vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
 vi.mock("@/components/api-key-settings", () => ({ ApiKeySettings: () => null }))
 vi.mock("@/components/application-status-card", () => ({ ApplicationStatusCard: () => null }))
+vi.mock("@/components/organization-access-settings", () => ({
+  OrganizationAccessSettings: () => null,
+}))
 vi.mock("@/components/organization-selection", () => ({ OrganizationSelection: () => null }))
 vi.mock("@/components/settings-forms", () => ({ SettingsForms: () => null }))
 vi.mock("@/env", () => ({
@@ -22,6 +27,7 @@ vi.mock("@/env", () => ({
 }))
 vi.mock("@/lib/application-context", () => ({ loadApplicationContext }))
 vi.mock("@/lib/api-keys", () => ({ loadOrganizationApiKeys }))
+vi.mock("@/lib/organization-access-settings.server", () => ({ loadOrganizationAccessSettings }))
 
 const organizations = [
   { id: "org_alpha", logo: null, name: "Alpha", slug: "alpha" },
@@ -30,7 +36,12 @@ const organizations = [
 
 beforeEach(() => {
   loadApplicationContext.mockReset()
+  loadOrganizationAccessSettings.mockReset()
   loadOrganizationApiKeys.mockReset()
+  loadOrganizationAccessSettings.mockResolvedValue({
+    data: { invitations: [], members: [], totalMembers: 0 },
+    status: "ready",
+  })
   loadOrganizationApiKeys.mockResolvedValue({ apiKeys: [], status: "ready" })
 })
 
@@ -76,7 +87,7 @@ function authenticatedContext(
 function getApiKeySettings(page: ReactElement<{ readonly children: ReactNode }>): ReactElement {
   const grid = page.props.children as ReactElement<{ readonly children: ReactNode }>
   const children = grid.props.children as readonly ReactElement[]
-  const apiKeySettings = children[1]
+  const apiKeySettings = children[2]
   if (!apiKeySettings) throw new Error("Expected API key settings in the settings page")
   return apiKeySettings
 }

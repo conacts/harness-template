@@ -15,14 +15,29 @@ import { env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import {
   createOrganizationAuditHooks,
+  createOrganizationLifecycleAuditHook,
   organizationAccessControl,
   organizationRoles,
+  recordOrganizationInvitationDeliveryFailure,
 } from "./organization/index.js"
 import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
-const organizationInvitationEmailSender = createOrganizationInvitationEmailSender({
+const sendOrganizationInvitationEmail = createOrganizationInvitationEmailSender({
   appUrl: env.NEXT_PUBLIC_APP_URL,
 })
+
+const organizationInvitationEmailSender: typeof sendOrganizationInvitationEmail = async (data) => {
+  try {
+    await sendOrganizationInvitationEmail(data)
+  } catch (cause) {
+    await recordOrganizationInvitationDeliveryFailure({
+      actorId: data.inviter.user.id,
+      invitationId: data.id,
+      organizationId: data.organization.id,
+    })
+    throw cause
+  }
+}
 
 const betterAuthOptions = {
   advanced: {
@@ -48,6 +63,9 @@ const betterAuthOptions = {
   }),
   experimental: {
     joins: true,
+  },
+  hooks: {
+    after: createOrganizationLifecycleAuditHook(),
   },
   plugins: [
     organization({

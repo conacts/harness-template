@@ -610,6 +610,30 @@ describe("Better Auth organization invitation email", () => {
     )
 
     expect(membership.rows).toEqual([{ role: "member" }])
+    await expect(
+      dbClient.pool.query<{
+        action: string
+        actor_id: string
+        outcome: string
+        resource_id: string
+        resource_type: string
+      }>(
+        `select "action", "actor_id", "outcome", "resource_id", "resource_type"
+         from "audit_event"
+         where "organization_id" = $1 and "action" = $2`,
+        [testOrganization.id, "organization.invitation.accepted"]
+      )
+    ).resolves.toMatchObject({
+      rows: [
+        {
+          action: "organization.invitation.accepted",
+          actor_id: invitedUser.userId,
+          outcome: "success",
+          resource_id: expect.stringMatching(/^[a-f0-9]{64}$/),
+          resource_type: "organization-invitation",
+        },
+      ],
+    })
   })
 })
 
@@ -824,6 +848,168 @@ describe("Better Auth application settings", () => {
   })
 })
 
+describe("Better Auth organization access settings", () => {
+  it("persists member and invitation lifecycles with allow and deny audit history", async () => {
+    const admin = await createAdminOrganizationFixture({
+      emailPrefix: "access-admin",
+      name: "Access Admin",
+      slugPrefix: "access-admin",
+    })
+    const targetUser = await userBuilder()
+      .id(`user_${crypto.randomUUID()}`)
+      .email(`access-member-${crypto.randomUUID()}@example.test`)
+      .name("Access Member")
+      .insert(dbClient.db)
+    const targetMember = await memberBuilder()
+      .id(`member_${crypto.randomUUID()}`)
+      .forUser(targetUser)
+      .forOrganization(admin.testOrganization)
+      .role("member")
+      .insert(dbClient.db)
+    createdUserIds.push(targetUser.id)
+
+    const adminHeaders = await createActiveOrganizationSession(
+      admin.testUser.id,
+      admin.testOrganization.id
+    )
+    const memberHeaders = await createActiveOrganizationSession(
+      targetUser.id,
+      admin.testOrganization.id
+    )
+    const recipientEmail = `access-invitee-${crypto.randomUUID()}@example.test`
+
+    const deniedInvite = await requestOrganizationMutation(
+      "/api/auth/organization/invite-member",
+      {
+        email: `denied-${crypto.randomUUID()}@example.test`,
+        organizationId: admin.testOrganization.id,
+        role: "member",
+      },
+      memberHeaders
+    )
+    const deniedRoleUpdate = await requestOrganizationMutation(
+      "/api/auth/organization/update-member-role",
+      {
+        memberId: targetMember.id,
+        organizationId: admin.testOrganization.id,
+        role: "admin",
+      },
+      memberHeaders
+    )
+
+    expect(deniedInvite.status).toBe(403)
+    expect(deniedRoleUpdate.status).toBe(403)
+
+    const inviteResponse = await requestOrganizationMutation(
+      "/api/auth/organization/invite-member",
+      {
+        email: recipientEmail,
+        organizationId: admin.testOrganization.id,
+        role: "member",
+      },
+      adminHeaders
+    )
+    expect(inviteResponse.status).toBe(200)
+    const invitation = (await inviteResponse.json()) as { id: string; status: string }
+    expect(invitation.status).toBe("pending")
+    expect(emailTesting.listLocalCapturedEmails()).toHaveLength(1)
+
+    const updateResponse = await requestOrganizationMutation(
+      "/api/auth/organization/update-member-role",
+      {
+        memberId: targetMember.id,
+        organizationId: admin.testOrganization.id,
+        role: "admin",
+      },
+      adminHeaders
+    )
+    const cancelResponse = await requestOrganizationMutation(
+      "/api/auth/organization/cancel-invitation",
+      { invitationId: invitation.id },
+      adminHeaders
+    )
+    const removeResponse = await requestOrganizationMutation(
+      "/api/auth/organization/remove-member",
+      {
+        memberIdOrEmail: targetMember.id,
+        organizationId: admin.testOrganization.id,
+      },
+      adminHeaders
+    )
+
+    expect(updateResponse.status).toBe(200)
+    expect(cancelResponse.status).toBe(200)
+    expect(removeResponse.status).toBe(200)
+    await expect(
+      dbClient.pool.query(`select "id" from "member" where "id" = $1`, [targetMember.id])
+    ).resolves.toMatchObject({ rows: [] })
+    await expect(
+      dbClient.pool.query<{ status: string }>(`select "status" from "invitation" where "id" = $1`, [
+        invitation.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ status: "canceled" }] })
+
+    const events = await dbClient.pool.query<{
+      action: string
+      actor_id: string
+      metadata_json: unknown
+      outcome: string
+      resource_id: string
+      resource_type: string
+    }>(
+      `select "action", "actor_id", "metadata_json", "outcome", "resource_id", "resource_type"
+       from "audit_event"
+       where "organization_id" = $1
+       order by "created_at" asc`,
+      [admin.testOrganization.id]
+    )
+
+    expect(events.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: "organization.invitation.sent",
+          actor_id: targetUser.id,
+          outcome: "denied",
+          resource_id: admin.testOrganization.id,
+          resource_type: "organization",
+        }),
+        expect.objectContaining({
+          action: "organization.member.role.updated",
+          actor_id: targetUser.id,
+          outcome: "denied",
+        }),
+        expect.objectContaining({
+          action: "organization.invitation.sent",
+          actor_id: admin.testUser.id,
+          outcome: "success",
+          resource_type: "organization-invitation",
+        }),
+        expect.objectContaining({
+          action: "organization.member.role.updated",
+          actor_id: admin.testUser.id,
+          outcome: "success",
+          resource_id: targetMember.id,
+        }),
+        expect.objectContaining({
+          action: "organization.invitation.canceled",
+          actor_id: admin.testUser.id,
+          outcome: "success",
+          resource_type: "organization-invitation",
+        }),
+        expect.objectContaining({
+          action: "organization.member.removed",
+          actor_id: admin.testUser.id,
+          outcome: "success",
+          resource_id: targetMember.id,
+        }),
+      ])
+    )
+    expect(events.rows.every((event) => event.metadata_json === null)).toBe(true)
+    expect(JSON.stringify(events.rows)).not.toContain(invitation.id)
+    expect(JSON.stringify(events.rows)).not.toContain(recipientEmail)
+  })
+})
+
 async function createAdminOrganizationFixture(options: {
   emailPrefix: string
   name: string
@@ -985,6 +1171,24 @@ function requestOrganizationUpdate(organizationId: string, name: string, session
   return authServer.auth.handler(
     new Request(new URL("/api/auth/organization/update", process.env.BETTER_AUTH_URL!), {
       body: JSON.stringify({ data: { name }, organizationId }),
+      headers,
+      method: "POST",
+    })
+  )
+}
+
+function requestOrganizationMutation(
+  pathname: string,
+  body: Record<string, unknown>,
+  sessionHeaders: Headers
+) {
+  const headers = new Headers(sessionHeaders)
+  headers.set("content-type", "application/json")
+  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+
+  return authServer.auth.handler(
+    new Request(new URL(pathname, process.env.BETTER_AUTH_URL!), {
+      body: JSON.stringify(body),
       headers,
       method: "POST",
     })

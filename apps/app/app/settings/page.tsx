@@ -4,9 +4,11 @@ import { AppFrame } from "@/components/app-frame"
 import { ApiKeySettings } from "@/components/api-key-settings"
 import { ApplicationStatusCard } from "@/components/application-status-card"
 import { OrganizationSelection } from "@/components/organization-selection"
+import { OrganizationAccessSettings } from "@/components/organization-access-settings"
 import { SettingsForms } from "@/components/settings-forms"
 import { env } from "@/env"
 import { loadApplicationContext } from "@/lib/application-context"
+import { loadOrganizationAccessSettings } from "@/lib/organization-access-settings.server"
 import { loadOrganizationApiKeys } from "@/lib/api-keys"
 
 export default async function SettingsPage(): Promise<React.JSX.Element> {
@@ -33,9 +35,19 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
     ...context,
     activeOrganization: context.activeOrganization,
   }
-  const apiKeyState = await loadOrganizationApiKeys(cookie, {
-    apiUrl: env.NEXT_PUBLIC_API_URL,
-  })
+  const invitationPermissions = context.actor.permissions.invitation ?? []
+  const memberPermissions = context.actor.permissions.member ?? []
+  const canInvite = invitationPermissions.includes("create")
+  const canCancelInvitations = invitationPermissions.includes("cancel")
+  const [organizationAccessState, apiKeyState] = await Promise.all([
+    loadOrganizationAccessSettings(cookie, context.activeOrganization.id, {
+      apiUrl: env.NEXT_PUBLIC_API_URL,
+      includeInvitations: canInvite || canCancelInvitations,
+    }),
+    loadOrganizationApiKeys(cookie, {
+      apiUrl: env.NEXT_PUBLIC_API_URL,
+    }),
+  ])
 
   return (
     <AppFrame activeNavigation="settings" context={activeContext} pageName="Settings">
@@ -50,6 +62,19 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
             user: context.user,
           }}
           key={context.activeOrganization.id}
+        />
+        <OrganizationAccessSettings
+          actor={{
+            role: context.actor.membership.role,
+            userId: context.actor.userId,
+          }}
+          canCancelInvitations={canCancelInvitations}
+          canInvite={canInvite}
+          canRemoveMembers={memberPermissions.includes("delete")}
+          canUpdateMembers={memberPermissions.includes("update")}
+          key={`access-${context.activeOrganization.id}`}
+          organizationId={context.activeOrganization.id}
+          state={organizationAccessState}
         />
         <ApiKeySettings
           canCreate={context.actor.permissions.apiKey?.includes("create") ?? false}

@@ -4,4 +4,10 @@ export {
   organizationRoles,
   resolveOrganizationRolePermissions,
 } from "./access-control.js"
-export { createOrganizationAuditHooks, OrganizationAuditBoundaryError } from "./audit.js"
+export {
+  createOrganizationAuditHooks,
+  createOrganizationInvitationReference,
+  createOrganizationLifecycleAuditHook,
+  OrganizationAuditBoundaryError,
+  recordOrganizationInvitationDeliveryFailure,
+} from "./audit.js"

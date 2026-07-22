@@ -32,6 +32,14 @@
       "types": "./src/env.ts",
       "default": "./src/env.ts"
     },
+    "./invitation-reference": {
+      "production": {
+        "types": "./dist/src/invitation-reference.d.ts",
+        "default": "./dist/src/invitation-reference.js"
+      },
+      "types": "./src/invitation-reference.ts",
+      "default": "./src/invitation-reference.ts"
+    },
     "./api-key-policy": {
       "production": {
         "types": "./dist/src/api-key/policy.d.ts",

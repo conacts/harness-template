@@ -49,7 +49,7 @@ afterEach(async () => {
 })
 
 describe("application settings", () => {
-  it("persists settings and API-key lifecycle changes while denying member mutations", async () => {
+  it("persists settings, organization access, and API-key lifecycle changes", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
     const organization = await organizationBuilder()
@@ -121,6 +121,15 @@ describe("application settings", () => {
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
         "Persisted Settings Organization"
       )
+      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.fill("Email address", `invitee-${suffix}@example.test`)
+      await adminBrowser.select("#invitation-role", "member")
+      await adminBrowser.clickButton("Send invitation")
+      await adminBrowser.waitForText("Invitation sent.")
+      await adminBrowser.waitForText(`invitee-${suffix}@example.test`)
+      await adminBrowser.reload()
+      await adminBrowser.waitForText(`invitee-${suffix}@example.test`)
+      await adminBrowser.waitForText("Pending")
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
       await adminBrowser.fill("Key name", "Settings browser key")
       await adminBrowser.clickButton("Create API key")
@@ -146,8 +155,11 @@ describe("application settings", () => {
       await memberBrowser.waitForText(
         "Your member role can view this profile but cannot update it."
       )
+      await memberBrowser.waitForText("Your member role can view members but cannot change access.")
+      await memberBrowser.waitForText("Your member role cannot create or manage invitations.")
       await expect(memberBrowser.isDisabled("#organization-name")).resolves.toBe(true)
       await expect(memberBrowser.isButtonDisabled("Save organization")).resolves.toBe(true)
+      await expect(memberBrowser.hasText(`invitee-${suffix}@example.test`)).resolves.toBe(false)
       await memberBrowser.waitForText(
         "Your member role can view API key metadata but cannot create, update, or revoke keys."
       )
@@ -168,21 +180,59 @@ describe("application settings", () => {
         })
       ).resolves.toBe(403)
       await expect(memberBrowser.hasFrameworkError()).resolves.toBe(false)
+
+      const deniedInvitation = await postAppAuthMutation(
+        env,
+        "/auth/organization-settings",
+        memberCookie,
+        {
+          action: "invite",
+          email: `denied-${suffix}@example.test`,
+          organizationId: organization.id,
+          role: "member",
+        }
+      )
+      expect(deniedInvitation.status).toBe(403)
+
+      const deniedOrganizationUpdate = await postAppAuthMutation(
+        env,
+        "/api/auth/organization/update",
+        memberCookie,
+        {
+          data: { name: "Denied Settings Organization" },
+          organizationId: organization.id,
+        }
+      )
+      expect(deniedOrganizationUpdate.status).toBe(403)
+
+      await adminBrowser.clickButton(`Cancel invitation for invitee-${suffix}@example.test`)
+      await adminBrowser.waitForText("Invitation canceled.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Canceled")
+      await expect(
+        adminBrowser.isControlDisabled(
+          `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
+        )
+      ).resolves.toBe(true)
+
+      await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
+      await adminBrowser.clickButton("Update role for Settings E2E Member")
+      await adminBrowser.waitForText("Member role updated.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Settings E2E Member")
+      await expect(
+        adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
+      ).resolves.toBe("admin")
+
+      await adminBrowser.clickButton("Remove Settings E2E Member")
+      await adminBrowser.waitForText("Member removed.")
+      await adminBrowser.reload()
+      await adminBrowser.waitForText("Settings")
+      await expect(adminBrowser.hasText("Settings E2E Member")).resolves.toBe(false)
+      await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
     }
-
-    const deniedResponse = await postAppAuthMutation(
-      env,
-      "/api/auth/organization/update",
-      memberCookie,
-      {
-        data: { name: "Denied Settings Organization" },
-        organizationId: organization.id,
-      }
-    )
-
-    expect([403, 404]).toContain(deniedResponse.status)
     await expect(
       dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
         organization.id,
@@ -194,12 +244,35 @@ describe("application settings", () => {
         [organization.id]
       )
     ).resolves.toMatchObject({
-      rows: [
-        { action: "organization.profile.updated", actor_id: admin.id },
+      rows: expect.arrayContaining([
+        {
+          action: "organization.profile.updated",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.invitation.sent",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.invitation.sent",
+          actor_id: member.id,
+        },
+        {
+          action: "organization.invitation.canceled",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.member.role.updated",
+          actor_id: admin.id,
+        },
+        {
+          action: "organization.member.removed",
+          actor_id: admin.id,
+        },
         { action: "api_key.created", actor_id: admin.id },
         { action: "api_key.updated", actor_id: admin.id },
         { action: "api_key.revoked", actor_id: admin.id },
-      ],
+      ]),
     })
     await expect(
       dbClient.pool.query<{ enabled: boolean; name: string }>(
@@ -209,7 +282,16 @@ describe("application settings", () => {
     ).resolves.toMatchObject({
       rows: [{ enabled: false, name: "Updated settings browser key" }],
     })
-  })
+    await expect(
+      dbClient.pool.query<{ status: string }>(
+        `select "status" from "invitation" where "organization_id" = $1 and "email" = $2`,
+        [organization.id, `invitee-${suffix}@example.test`]
+      )
+    ).resolves.toMatchObject({ rows: [{ status: "canceled" }] })
+    await expect(
+      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
+    ).resolves.toMatchObject({ rows: [] })
+  }, 90_000)
 })
 
 function readSettingsE2eEnv() {
@@ -272,6 +354,11 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         "eval",
         `Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === ${JSON.stringify(name)} && button.disabled)`,
       ]),
+    isControlDisabled: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLButtonElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
+      ]),
     isDisabled: (selector: string) =>
       run([
         "eval",
@@ -295,7 +382,13 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         "eval",
         `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
       ]),
+    readSelectValue: (selector: string) =>
+      run([
+        "eval",
+        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLSelectElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
+      ]),
     reload: () => run(["reload"]),
+    select: (selector: string, value: string) => run(["select", selector, value]),
     setCookie: async (cookieHeader: string) => {
       const cookie = readCookie(cookieHeader)
       await run([
