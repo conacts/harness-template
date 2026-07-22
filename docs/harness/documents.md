@@ -194,8 +194,9 @@ unless they are testing repository behavior directly.
 
 `getDocumentEffect` is also the Documents-owned resource reader for authorized
 cross-package validators. Connector materialization uses it with the effective
-organization before Storage work; missing and foreign identifiers intentionally
-produce the same `DocumentsNotFoundError` without exposing a foreign record.
+organization before provider fetch, connector artifact persistence/audit, or
+Storage work; missing and foreign identifiers intentionally produce the same
+`DocumentsNotFoundError` without exposing a foreign record.
 
 The exported service is exhaustively described by
 `documentServiceAccessClassifications`. Public lifecycle methods name the

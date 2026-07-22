@@ -8,6 +8,7 @@ import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { ConnectorsMaterializationError } from "../errors.js"
+import { createMockConnectorProviderDefinition } from "../providers/index.js"
 import {
   connectorsTestDate,
   createConnection,
@@ -199,10 +200,12 @@ describe("connectors service materialization", () => {
     })
   })
 
-  it("rejects missing and foreign document targets before storage or version side effects", async () => {
+  it("rejects missing and foreign document targets before provider, artifact, storage, or version side effects", async () => {
     const storage = createMemoryStorageService({
       createId: createSequenceIdFactory("obj_test"),
     })
+    const provider = createMockConnectorProviderDefinition()
+    const fetchArtifactEffect = vi.fn(provider.fetchArtifactEffect)
     const documentsRepository = createMemoryDocumentsRepository()
     const auditService = createAuditService({
       getRepository: () => createMemoryAuditEventRepository(),
@@ -235,6 +238,7 @@ describe("connectors service materialization", () => {
     const { service } = createTestConnectorsService({
       audit: auditService,
       documents: observedDocuments,
+      providers: [{ ...provider, fetchArtifactEffect }],
       storage: observedStorage,
     })
     const connection = await createConnection(service, { status: "active" })
@@ -290,6 +294,11 @@ describe("connectors service materialization", () => {
         },
       })
     )
+    const connectorArtifacts = await Effect.runPromise(
+      service.listExternalArtifactsEffect({
+        organizationId: connection.organizationId,
+      })
+    )
     const auditEvents = await Effect.runPromise(
       auditService.listAuditEventsEffect({
         limit: 100,
@@ -297,10 +306,13 @@ describe("connectors service materialization", () => {
       })
     )
 
+    expect(fetchArtifactEffect).not.toHaveBeenCalled()
+    expect(connectorArtifacts).toEqual([])
     expect(reserveStorageObjectEffect).not.toHaveBeenCalled()
     expect(uploadReservedStorageObjectEffect).not.toHaveBeenCalled()
     expect(createStorageBackedDocumentVersionEffect).not.toHaveBeenCalled()
     expect(storageObjects).toEqual([])
+    expect(auditEvents.map((event) => event.action)).not.toContain("connector.artifact.fetched")
     expect(auditEvents.map((event) => event.action)).not.toContain("document.version.created")
   })
 
