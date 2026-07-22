@@ -61,8 +61,19 @@ const asyncInventory = /^## Async Side-Effect Inventory\n(?<section>[\s\S]*?)^##
 if (!asyncInventory) {
   failures.push("docs/harness/queues.md is missing the Async Side-Effect Inventory.")
 } else {
+  const aiRow = /^\| AI \(`packages\/ai`\) \|.*$/m.exec(asyncInventory)?.[0]
   const authRow = /^\| Auth \(`packages\/auth`\) \|.*$/m.exec(asyncInventory)?.[0]
   const emailRow = /^\| Email \(`packages\/email`\) \|.*$/m.exec(asyncInventory)?.[0]
+
+  if (
+    !aiRow?.includes("maxRetries") ||
+    !aiRow.includes("SDK-internal retries") ||
+    !aiRow.includes("does not automatically replay or create another generation")
+  ) {
+    failures.push(
+      "Async Side-Effect Inventory must distinguish AI SDK retries from package-owned generation replay."
+    )
+  }
 
   if (
     !asyncInventory.includes("`required non-atomic audit`") ||
