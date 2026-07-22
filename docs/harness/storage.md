@@ -91,7 +91,9 @@ the provider mutation may have happened, not that availability was proven.
 Lifecycle metadata updates must include the expected current status at the
 repository layer. Service prechecks are not enough: concurrent `available`,
 `failed`, and `deleted` transitions must not overwrite each other after both
-callers have passed an earlier state check.
+callers have passed an earlier state check. Claiming the first provider upload
+must also require `upload_attempted_at is null` in the repository update so
+only one concurrent caller can reach provider I/O.
 
 The database stores lifecycle metadata in `storage_object`. Future audit events
 should record who transitioned an object and why; do not overload the object row

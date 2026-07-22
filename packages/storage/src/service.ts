@@ -362,6 +362,7 @@ export function createStorageService(
       const record = yield* repository.updateStorageObjectStatusEffect({
         ...createStorageObjectScope(input),
         expectedStatus: "pending",
+        expectedUploadAttemptedAt: null,
         status: "pending",
         uploadAttemptedAt: now(),
       })

@@ -121,6 +121,56 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("allows only one concurrent upload to claim a pending reservation", () =>
+    Effect.gen(function* () {
+      const memoryRepository = createMemoryStorageObjectRepository()
+      const repository = synchronizeInitialUploadReads(memoryRepository)
+      const blobService = createMemoryStorageBlobService()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => blobService.service,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+      const input = {
+        body: "hello",
+        owner: {
+          organizationId: "org_1",
+          type: "organization" as const,
+        },
+        storageObjectId: "obj_1",
+      }
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner: input.owner,
+        purpose: "document",
+      })
+
+      const outcomes = yield* Effect.all(
+        [
+          service.uploadReservedStorageObjectEffect(input),
+          service.uploadReservedStorageObjectEffect(input),
+        ].map((effect) => effect.pipe(Effect.catch((error) => Effect.succeed(error)))),
+        { concurrency: "unbounded" }
+      )
+      const errors = outcomes.filter(
+        (outcome): outcome is StorageObjectInputError => outcome instanceof StorageObjectInputError
+      )
+      const record = yield* service.getStorageObjectEffect({
+        owner: input.owner,
+        storageObjectId: input.storageObjectId,
+      })
+
+      assert.strictEqual(errors.length, 1)
+      assert.strictEqual(errors[0]?.field, "uploadAttemptedAt")
+      assert.strictEqual(blobService.uploadCalls.length, 1)
+      assert.strictEqual(record.status, "available")
+      assert.deepStrictEqual(record.uploadAttemptedAt, stableDate)
+    })
+  )
+
   it.effect("uploads ArrayBufferView bodies by snapshotting the viewed bytes", () =>
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
@@ -1534,11 +1584,55 @@ function createMemoryStorageObjectRepository(): StorageObjectRepository {
           return null
         }
 
+        if (
+          input.expectedUploadAttemptedAt !== undefined &&
+          record.uploadAttemptedAt?.getTime() !== input.expectedUploadAttemptedAt?.getTime()
+        ) {
+          return null
+        }
+
         const updated = updateStorageObjectRecord(record, input)
 
         records.set(record.id, updated)
 
         return updated
+      }),
+  }
+}
+
+function synchronizeInitialUploadReads(
+  repository: StorageObjectRepository
+): StorageObjectRepository {
+  let findCount = 0
+  let releaseFirstPair: () => void = () => undefined
+  let releaseSecondPair: () => void = () => undefined
+  const firstPair = new Promise<void>((resolve) => {
+    releaseFirstPair = resolve
+  })
+  const secondPair = new Promise<void>((resolve) => {
+    releaseSecondPair = resolve
+  })
+
+  return {
+    ...repository,
+    findStorageObjectByIdEffect: (input) =>
+      Effect.gen(function* () {
+        const record = yield* repository.findStorageObjectByIdEffect(input)
+        findCount += 1
+
+        if (findCount === 2) {
+          releaseFirstPair()
+        } else if (findCount === 4) {
+          releaseSecondPair()
+        }
+
+        if (findCount <= 2) {
+          yield* Effect.promise(() => firstPair)
+        } else if (findCount <= 4) {
+          yield* Effect.promise(() => secondPair)
+        }
+
+        return record
       }),
   }
 }

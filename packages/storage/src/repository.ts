@@ -52,6 +52,7 @@ export type UpdateStorageObjectStatusInput = StorageObjectScopeInput & {
   readonly checksumSha256?: string | null
   readonly deletedAt?: Date | null
   readonly expectedStatus?: StorageObjectRecord["status"]
+  readonly expectedUploadAttemptedAt?: Date | null
   readonly status: StorageObjectStatus
   readonly uploadAttemptedAt?: Date | null
 }
@@ -214,6 +215,12 @@ function storageObjectUpdateWhere(input: UpdateStorageObjectStatusInput) {
 
   if (input.expectedStatus) {
     conditions.push(eq(storageObject.status, input.expectedStatus))
+  }
+
+  if (input.expectedUploadAttemptedAt === null) {
+    conditions.push(isNull(storageObject.uploadAttemptedAt))
+  } else if (input.expectedUploadAttemptedAt) {
+    conditions.push(eq(storageObject.uploadAttemptedAt, input.expectedUploadAttemptedAt))
   }
 
   return and(...conditions)
