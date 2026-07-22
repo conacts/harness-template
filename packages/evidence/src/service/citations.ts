@@ -20,8 +20,10 @@ import {
   maxCitationListLimit,
   normalizeAttachCitationInputEffect,
   normalizeLimitEffect,
+  normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
   requireAiGenerationOwnedByOrganizationEffect,
+  requireExpectedWorkspaceEffect,
 } from "./validation.js"
 
 export function createEvidenceCitationOperations(
@@ -185,6 +187,10 @@ export function createEvidenceCitationOperations(
       "evidenceCitationId",
       input.evidenceCitationId
     )
+    const expectedWorkspaceId =
+      input.expectedWorkspaceId === undefined
+        ? undefined
+        : yield* normalizeOptionalTextEffect("expectedWorkspaceId", input.expectedWorkspaceId)
 
     const accessDecision = yield* requireListCitationsAccessEffect({
       authorization: input.authorization,
@@ -196,7 +202,7 @@ export function createEvidenceCitationOperations(
     const citation = yield* repository.getEvidenceCitationEffect({
       evidenceCitationId,
       organizationId,
-      workspaceId: accessDecision.workspaceId ?? undefined,
+      workspaceId: accessDecision.workspaceId ?? expectedWorkspaceId ?? undefined,
     })
 
     if (!citation) {
@@ -207,6 +213,13 @@ export function createEvidenceCitationOperations(
         })
       )
     }
+
+    yield* requireExpectedWorkspaceEffect({
+      actualWorkspaceId: citation.workspaceId,
+      expectedWorkspaceId,
+      resourceId: citation.id,
+      resourceType: "evidence_citation",
+    })
 
     yield* requireListCitationsAccessEffect({
       authorization: input.authorization,

@@ -326,25 +326,47 @@ describe("createChatService", () => {
     })
   )
 
-  it.effect("denies sibling-workspace evidence resources through evidence access", () =>
+  it.effect("binds evidence resources to the chat's exact optional workspace", () =>
     Effect.gen(function* () {
-      const { service } = createTestChatServiceWithOwnerResources({
+      const { auditRepository, repository, service } = createTestChatServiceWithOwnerResources({
         evidence: createEvidenceService({
           getRepository: () =>
             createMemoryEvidenceRepository({
               citations: [
                 buildEvidenceCitationRecord({
-                  evidenceClaimId: "eclaim_1",
+                  evidenceClaimId: "eclaim_workspace_1",
+                  id: "ecite_workspace_1",
+                  organizationId: "org_1",
+                  workspaceId: "workspace_1",
+                }),
+                buildEvidenceCitationRecord({
+                  evidenceClaimId: "eclaim_workspace_2",
                   id: "ecite_sibling",
                   organizationId: "org_1",
                   workspaceId: "workspace_2",
                 }),
+                buildEvidenceCitationRecord({
+                  evidenceClaimId: "eclaim_organization",
+                  id: "ecite_organization",
+                  organizationId: "org_1",
+                  workspaceId: null,
+                }),
               ],
               claims: [
                 buildEvidenceClaimRecord({
-                  id: "eclaim_1",
+                  id: "eclaim_workspace_1",
+                  organizationId: "org_1",
+                  workspaceId: "workspace_1",
+                }),
+                buildEvidenceClaimRecord({
+                  id: "eclaim_workspace_2",
                   organizationId: "org_1",
                   workspaceId: "workspace_2",
+                }),
+                buildEvidenceClaimRecord({
+                  id: "eclaim_organization",
+                  organizationId: "org_1",
+                  workspaceId: null,
                 }),
               ],
               workspaceLinks: [
@@ -360,7 +382,6 @@ describe("createChatService", () => {
             { permissions: ["read"], resource: "evidence_claim" },
             { permissions: ["read"], resource: "evidence_citation" },
           ],
-          workspaceId: "workspace_1",
         }),
         workspaceId: "workspace_1",
       })
@@ -377,11 +398,25 @@ describe("createChatService", () => {
         workspaceId: "workspace_1",
       })
 
+      const sameWorkspaceClaim = yield* service.attachChatMessageResourceEffect(context, {
+        chatId: chat.id,
+        chatMessageId: message.id,
+        resourceId: "eclaim_workspace_1",
+        resourceType: "evidence_claim",
+        workspaceId: "workspace_1",
+      })
+      const sameWorkspaceCitation = yield* service.recordChatMessageCitationEffect(context, {
+        chatId: chat.id,
+        chatMessageId: message.id,
+        resourceId: "ecite_workspace_1",
+        resourceType: "evidence_citation",
+        workspaceId: "workspace_1",
+      })
       const claimError = yield* Effect.flip(
         service.attachChatMessageResourceEffect(context, {
           chatId: chat.id,
           chatMessageId: message.id,
-          resourceId: "eclaim_1",
+          resourceId: "eclaim_workspace_2",
           resourceType: "evidence_claim",
           workspaceId: "workspace_1",
         })
@@ -395,11 +430,91 @@ describe("createChatService", () => {
           workspaceId: "workspace_1",
         })
       )
+      const organizationEvidenceError = yield* Effect.flip(
+        service.attachChatMessageResourceEffect(context, {
+          chatId: chat.id,
+          chatMessageId: message.id,
+          resourceId: "eclaim_organization",
+          resourceType: "evidence_claim",
+          workspaceId: "workspace_1",
+        })
+      )
+      const organizationContext = createTestContext({
+        authorization: context.authorization,
+        workspaceId: null,
+      })
+      const organizationChat = yield* service.createChatEffect(organizationContext, {
+        ownerUserId: "user_1",
+        title: "Organization evidence review",
+      })
+      const organizationMessage = yield* service.postChatMessageEffect(organizationContext, {
+        chatId: organizationChat.id,
+        parts: [{ text: "Review organization evidence.", type: "text" }],
+        role: "user",
+        source: "human",
+      })
+      const organizationClaim = yield* service.attachChatMessageResourceEffect(
+        organizationContext,
+        {
+          chatId: organizationChat.id,
+          chatMessageId: organizationMessage.id,
+          resourceId: "eclaim_organization",
+          resourceType: "evidence_claim",
+        }
+      )
+      const organizationCitation = yield* service.recordChatMessageCitationEffect(
+        organizationContext,
+        {
+          chatId: organizationChat.id,
+          chatMessageId: organizationMessage.id,
+          resourceId: "ecite_organization",
+          resourceType: "evidence_citation",
+        }
+      )
+      const workspaceEvidenceError = yield* Effect.flip(
+        service.recordChatMessageCitationEffect(organizationContext, {
+          chatId: organizationChat.id,
+          chatMessageId: organizationMessage.id,
+          resourceId: "ecite_workspace_1",
+          resourceType: "evidence_citation",
+        })
+      )
+      const workspaceAttachments = yield* repository.listChatMessageAttachmentsEffect({
+        chatId: chat.id,
+        organizationId: "org_1",
+      })
+      const workspaceCitations = yield* repository.listChatMessageCitationsEffect({
+        chatId: chat.id,
+        organizationId: "org_1",
+      })
+      const auditEvents = yield* auditRepository.listAuditEventsEffect({
+        limit: 20,
+        organizationId: "org_1",
+      })
 
+      assert.strictEqual(sameWorkspaceClaim.resourceId, "eclaim_workspace_1")
+      assert.strictEqual(sameWorkspaceCitation.resourceId, "ecite_workspace_1")
+      assert.strictEqual(organizationClaim.resourceId, "eclaim_organization")
+      assert.strictEqual(organizationCitation.resourceId, "ecite_organization")
       assert.ok(claimError instanceof ChatLinkedResourceNotFoundError)
       assert.strictEqual(claimError.resourceType, "evidence_claim")
       assert.ok(citationError instanceof ChatLinkedResourceNotFoundError)
       assert.strictEqual(citationError.resourceType, "evidence_citation")
+      assert.ok(organizationEvidenceError instanceof ChatLinkedResourceNotFoundError)
+      assert.ok(workspaceEvidenceError instanceof ChatLinkedResourceNotFoundError)
+      assert.deepStrictEqual(
+        workspaceAttachments.map((attachment) => attachment.resourceId),
+        ["eclaim_workspace_1"]
+      )
+      assert.deepStrictEqual(
+        workspaceCitations.map((citation) => citation.resourceId),
+        ["ecite_workspace_1"]
+      )
+      assert.strictEqual(
+        auditEvents.filter((event) => event.action === chatAuditActions.messageCitationRecorded)
+          .length,
+        2
+      )
     })
   )
 

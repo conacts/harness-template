@@ -14,6 +14,8 @@ import {
 } from "./errors.js"
 import { createEvidenceService } from "./service.js"
 import {
+  buildEvidenceCitationRecord,
+  buildEvidenceClaimRecord,
   createEvidenceAuthorization,
   createEvidenceCitationSourceRecord,
   createMemoryEvidenceRepository,
@@ -411,6 +413,108 @@ describe("createEvidenceService", () => {
     })
   )
 
+  it.effect("requires exact optional workspace scope for owner reads", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository({
+        citations: [
+          buildEvidenceCitationRecord({
+            evidenceClaimId: "eclaim_workspace",
+            id: "ecite_workspace",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildEvidenceCitationRecord({
+            evidenceClaimId: "eclaim_organization",
+            id: "ecite_organization",
+            organizationId: "org_1",
+            workspaceId: null,
+          }),
+        ],
+        claims: [
+          buildEvidenceClaimRecord({
+            id: "eclaim_workspace",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildEvidenceClaimRecord({
+            id: "eclaim_organization",
+            organizationId: "org_1",
+            workspaceId: null,
+          }),
+        ],
+        workspaceLinks: [
+          { id: "workspace_1", organizationId: "org_1" },
+          { id: "workspace_2", organizationId: "org_1" },
+        ],
+      })
+      const service = createAuthorizedEvidenceService({
+        getRepository: () => repository,
+      })
+
+      const workspaceClaim = yield* service.getClaimEffect({
+        evidenceClaimId: "eclaim_workspace",
+        expectedWorkspaceId: " workspace_1 ",
+        organizationId: "org_1",
+      })
+      const workspaceCitation = yield* service.getCitationEffect({
+        evidenceCitationId: "ecite_workspace",
+        expectedWorkspaceId: "workspace_1",
+        organizationId: "org_1",
+      })
+      const organizationClaim = yield* service.getClaimBundleEffect({
+        evidenceClaimId: "eclaim_organization",
+        expectedWorkspaceId: null,
+        organizationId: "org_1",
+      })
+      const organizationCitation = yield* service.getCitationEffect({
+        evidenceCitationId: "ecite_organization",
+        expectedWorkspaceId: null,
+        organizationId: "org_1",
+      })
+      const siblingClaimError = yield* Effect.flip(
+        service.getClaimEffect({
+          evidenceClaimId: "eclaim_workspace",
+          expectedWorkspaceId: "workspace_2",
+          organizationId: "org_1",
+        })
+      )
+      const siblingCitationError = yield* Effect.flip(
+        service.getCitationEffect({
+          evidenceCitationId: "ecite_workspace",
+          expectedWorkspaceId: "workspace_2",
+          organizationId: "org_1",
+        })
+      )
+      const organizationToWorkspaceError = yield* Effect.flip(
+        service.getClaimEffect({
+          evidenceClaimId: "eclaim_organization",
+          expectedWorkspaceId: "workspace_1",
+          organizationId: "org_1",
+        })
+      )
+      const workspaceToOrganizationError = yield* Effect.flip(
+        service.getCitationEffect({
+          evidenceCitationId: "ecite_workspace",
+          expectedWorkspaceId: null,
+          organizationId: "org_1",
+        })
+      )
+
+      assert.strictEqual(workspaceClaim.id, "eclaim_workspace")
+      assert.strictEqual(workspaceCitation.id, "ecite_workspace")
+      assert.strictEqual(organizationClaim.claim.id, "eclaim_organization")
+      assert.strictEqual(organizationCitation.id, "ecite_organization")
+      for (const error of [
+        siblingClaimError,
+        siblingCitationError,
+        organizationToWorkspaceError,
+        workspaceToOrganizationError,
+      ]) {
+        assert.ok(error instanceof EvidenceNotFoundError)
+      }
+    })
+  )
+
   it.effect("preserves confidence score when support status changes without confidence input", () =>
     Effect.gen(function* () {
       const audit = createTestAuditService()
@@ -709,6 +813,13 @@ function createAuthorizedEvidenceService(...args: Parameters<typeof createEviden
       }),
     getClaimEffect: (input: Omit<Parameters<typeof service.getClaimEffect>[0], "authorization">) =>
       service.getClaimEffect({
+        ...input,
+        authorization: createEvidenceAuthorization(input.organizationId),
+      }),
+    getCitationEffect: (
+      input: Omit<Parameters<typeof service.getCitationEffect>[0], "authorization">
+    ) =>
+      service.getCitationEffect({
         ...input,
         authorization: createEvidenceAuthorization(input.organizationId),
       }),

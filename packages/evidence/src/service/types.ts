@@ -51,6 +51,7 @@ export type CreateEvidenceClaimInput = {
 export type GetEvidenceClaimInput = {
   readonly authorization: EvidenceAccessAuthorizationInput
   readonly evidenceClaimId: string
+  readonly expectedWorkspaceId?: string | null
   readonly organizationId: string
 }
 
@@ -87,6 +88,7 @@ export type ListEvidenceCitationsInput = {
 export type GetEvidenceCitationInput = {
   readonly authorization: EvidenceAccessAuthorizationInput
   readonly evidenceCitationId: string
+  readonly expectedWorkspaceId?: string | null
   readonly organizationId: string
 }
 
