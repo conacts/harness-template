@@ -20,7 +20,7 @@ import type {
   AgentRunStepRecord,
   AgentToolInvocationRecord,
 } from "../../repository/index.js"
-import { createAgentsService } from "../../service/index.js"
+import { createAgentArtifactLinkValidator, createAgentsService } from "../../service/index.js"
 import type { AgentsService } from "../../service/index.js"
 import { createMemoryAgentsRepository, type MemoryAgentsRepository } from "../repository.js"
 import type { AgentScenarioCleanupHint, AgentScenarioResourceReference } from "../types.js"
@@ -107,6 +107,16 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
     ],
   })
   const service = createAgentsService({
+    artifactLinks: createAgentArtifactLinkValidator({
+      exportArtifact: (input) =>
+        Effect.succeed(
+          input.resourceId === artifactResourceId
+            ? { organizationId, workspaceId: workspaceId ?? null }
+            : null
+        ),
+      storageObject: (input) =>
+        Effect.succeed(input.resourceId === artifactStorageObjectId ? { organizationId } : null),
+    }),
     audit: auditService,
     createApprovalRequestId: () => "agent_approval_agents_scenario",
     createArtifactId: () => "agent_artifact_agents_scenario",

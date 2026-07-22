@@ -18,9 +18,14 @@ import {
   createAgentsLifecycleTransactionRunner,
   type RunAgentsLifecycleTransactionEffect,
 } from "./transactions/index.js"
+import {
+  createAgentArtifactLinkValidator,
+  type AgentArtifactLinkValidator,
+} from "./artifact-links.js"
 import type { AgentsHealth, AgentsService, CreateAgentsServiceOptions } from "./types.js"
 
 export type AgentsServiceDependencies = {
+  readonly artifactLinks: AgentArtifactLinkValidator
   readonly auditService: AuditService
   readonly createApprovalRequestId: () => string
   readonly createArtifactId: () => string
@@ -57,6 +62,7 @@ export function createAgentsServiceDependencies(
   })
 
   return {
+    artifactLinks: options.artifactLinks ?? createAgentArtifactLinkValidator(),
     auditService,
     createApprovalRequestId: options.createApprovalRequestId ?? createAgentApprovalRequestId,
     createArtifactId: options.createArtifactId ?? createAgentArtifactId,

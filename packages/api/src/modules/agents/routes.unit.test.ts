@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
-import { AgentsStateError } from "@repo/agents"
+import { AgentsArtifactLinkNotFoundError, AgentsStateError } from "@repo/agents"
 import type { ApiActorContext } from "@repo/auth"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -311,6 +311,36 @@ describe("agent routes", () => {
       error: "Cannot complete agent_run agent_run_123 while status is completed.",
     })
     expect(response.status).toBe(409)
+  })
+
+  it("maps hidden artifact link failures to the stable public error", async () => {
+    const service = createAgentsServiceStub({
+      recordArtifactEffect: vi.fn<AgentsApiService["recordArtifactEffect"]>(() =>
+        Effect.fail(new AgentsArtifactLinkNotFoundError({ resourceType: "export_artifact" }))
+      ),
+    })
+    const app = createTestAgentApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/runs/agent_run_123/artifacts", {
+      body: JSON.stringify({
+        artifactType: "markdown_export",
+        resourceId: "export_foreign",
+        resourceType: "export_artifact",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "AGENT_ARTIFACT_LINK_NOT_FOUND",
+      error: "Agent artifact linked resource was not found or is unavailable.",
+    })
+    expect(response.status).toBe(404)
   })
 
   it("maps package access denials to JSON responses", async () => {

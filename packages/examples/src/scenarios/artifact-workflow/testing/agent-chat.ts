@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import type { AccessPermissionGrant } from "@repo/access"
 import {
   createAgentsService,
+  createAgentArtifactLinkValidator,
   type AgentOrganizationContext,
   type AgentArtifactRecord,
   type AgentPermissionSnapshotRecord,
@@ -73,6 +74,23 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     ],
   })
   const agentsService = createAgentsService({
+    artifactLinks: createAgentArtifactLinkValidator({
+      exportArtifact: (link) =>
+        Effect.succeed(
+          link.resourceId === input.exportResult.exportArtifact.id
+            ? {
+                organizationId: input.exportResult.exportArtifact.organizationId,
+                workspaceId: input.exportResult.exportArtifact.workspaceId,
+              }
+            : null
+        ),
+      storageObject: (link) =>
+        Effect.succeed(
+          link.resourceId === input.exportResult.exportStorageObject.id
+            ? { organizationId: input.organizationId }
+            : null
+        ),
+    }),
     createArtifactId: createSequenceIdFactory(`agent_artifact_examples_int_${input.runId}`),
     createPermissionSnapshotId: createSequenceIdFactory(`agent_perm_examples_int_${input.runId}`),
     createProfileId: createSequenceIdFactory(`agent_profile_examples_int_${input.runId}`),

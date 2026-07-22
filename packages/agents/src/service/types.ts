@@ -22,6 +22,7 @@ import type {
   AgentsRepository,
   AgentToolInvocationRecord,
 } from "../repository/index.js"
+import type { AgentArtifactLinkValidator } from "./artifact-links.js"
 
 export type AgentsHealth = {
   readonly ok: true
@@ -244,6 +245,7 @@ export type AgentsService = {
 }
 
 export type CreateAgentsServiceOptions = {
+  readonly artifactLinks?: AgentArtifactLinkValidator
   readonly audit?: AuditService
   readonly createApprovalRequestId?: () => string
   readonly createArtifactId?: () => string

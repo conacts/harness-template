@@ -19,9 +19,10 @@ import type { AccessPermissionGrant } from "@repo/access"
 
 import type { AgentOrganizationContext } from "./agents.js"
 import { agentAuditActions } from "./audit/index.js"
-import { AgentsAuditRecordError } from "./errors.js"
+import { AgentsArtifactLinkNotFoundError, AgentsAuditRecordError } from "./errors.js"
 import { createDrizzleAgentsRepository } from "./repository/index.js"
 import { createAgentsService, type CreateAgentsServiceOptions } from "./service/index.js"
+import { createAgentArtifactLinkValidator } from "./service/artifact-links.js"
 
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -285,6 +286,41 @@ describe("agents service transaction integration", () => {
     })
 
     expect(error).toBeInstanceOf(AgentsAuditRecordError)
+    expect(persistedArtifact).toBeNull()
+    expect(auditEvents).toEqual([])
+  })
+
+  it("writes no artifact or audit event when owner link validation is denied", async () => {
+    const context = await createTestContext("artifact_link_denied")
+    const setupService = createDbBackedTestService()
+    const started = await Effect.runPromise(startWeatherRunEffect(setupService, context))
+    const service = createDbBackedTestService({
+      artifactLinks: createAgentArtifactLinkValidator({
+        exportArtifact: () => Effect.succeed(null),
+      }),
+      createArtifactId: () => "agent_artifact_link_denied",
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.recordAgentArtifactEffect(context, {
+          agentRunId: started.run.id,
+          artifactType: "markdown_export",
+          resourceId: "export_foreign",
+          resourceType: "export_artifact",
+        })
+      )
+    )
+    const persistedArtifact = await getAgentArtifact(
+      "agent_artifact_link_denied",
+      context.organizationId
+    )
+    const auditEvents = await listAuditEventsByAction({
+      action: agentAuditActions.artifactRecorded,
+      organizationId: context.organizationId,
+    })
+
+    expect(error).toBeInstanceOf(AgentsArtifactLinkNotFoundError)
     expect(persistedArtifact).toBeNull()
     expect(auditEvents).toEqual([])
   })
