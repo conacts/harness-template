@@ -131,18 +131,6 @@ describe("Drizzle evidence repository", () => {
         organizationId: otherOrganization.id,
       })
     )
-    const aiGenerationMatches = await Effect.runPromise(
-      repository.evidenceAiGenerationBelongsToOrganizationEffect({
-        id: primaryAiGeneration.id,
-        organizationId: primaryOrganization.id,
-      })
-    )
-    const aiGenerationMismatch = await Effect.runPromise(
-      repository.evidenceAiGenerationBelongsToOrganizationEffect({
-        id: primaryAiGeneration.id,
-        organizationId: otherOrganization.id,
-      })
-    )
     const claim = await Effect.runPromise(
       repository.createEvidenceClaimEffect({
         aiGenerationId: primaryAiGeneration.id,
@@ -279,8 +267,6 @@ describe("Drizzle evidence repository", () => {
 
     expect(workspaceMatches).toBe(true)
     expect(workspaceMismatch).toBe(false)
-    expect(aiGenerationMatches).toBe(true)
-    expect(aiGenerationMismatch).toBe(false)
     expect(source?.documentSourceSpanId).toBe(sourceSpanId)
     expect(claim.workspaceId).toBe(primaryWorkspace.id)
     expect(claim.aiGenerationId).toBe(primaryAiGeneration.id)

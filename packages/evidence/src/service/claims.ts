@@ -29,7 +29,7 @@ import {
   normalizeCreateClaimInputEffect,
   normalizeLimitEffect,
   normalizeOptionalTextEffect,
-  requireAiGenerationOwnedByOrganizationEffect,
+  requireAiGenerationOwnedByScopeEffect,
   requireWorkspaceOwnedByOrganizationEffect,
   normalizeSourceResourceEffect,
   normalizeSupportStatusEffect,
@@ -75,9 +75,10 @@ export function createEvidenceClaimOperations(
           organizationId: recordInput.organizationId,
           workspaceId: recordInput.workspaceId ?? null,
         })
-        yield* requireAiGenerationOwnedByOrganizationEffect(repository, {
+        yield* requireAiGenerationOwnedByScopeEffect(dependencies.generationReader, {
           aiGenerationId: recordInput.aiGenerationId ?? null,
           organizationId: recordInput.organizationId,
+          workspaceId: recordInput.workspaceId ?? null,
         })
 
         const claim = yield* repository.createEvidenceClaimEffect(recordInput)

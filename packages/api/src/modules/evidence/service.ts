@@ -1,4 +1,5 @@
 import type { AuditActor } from "@repo/audit"
+import { createAiGenerationReader } from "@repo/ai"
 import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
 import {
   createEvidenceService,
@@ -80,7 +81,11 @@ export type CreateEvidenceApiServiceOptions = {
 export function createEvidenceApiService(
   options: CreateEvidenceApiServiceOptions = {}
 ): EvidenceApiService {
-  const evidence = options.evidence ?? createEvidenceService()
+  const evidence =
+    options.evidence ??
+    createEvidenceService({
+      generationReader: createAiGenerationReader(),
+    })
 
   return {
     attachCitationEffect: (actor, input) => attachCitationEffect(evidence, actor, input),

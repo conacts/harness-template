@@ -32,6 +32,15 @@ export function createMemoryAiGenerationRepository(
   )
 
   return {
+    aiGenerationBelongsToScopeEffect: (input) =>
+      Effect.sync(() => {
+        const generation = generations.get(input.generationId)
+
+        return (
+          generation?.organizationId === input.organizationId &&
+          generation.workspaceId === input.workspaceId
+        )
+      }),
     aiWorkspaceBelongsToOrganizationEffect: (input) =>
       Effect.sync(() => workspaceLinks.has(createWorkspaceLinkKey(input))),
     completeGenerationEffect: (input) =>

@@ -11,12 +11,18 @@ import {
   createEvidenceLifecycleTransactionRunner,
   type RunEvidenceLifecycleTransactionEffect,
 } from "./transactions/index.js"
-import type { CreateEvidenceServiceOptions, EvidenceHealth, EvidenceService } from "./types.js"
+import type {
+  CreateEvidenceServiceOptions,
+  EvidenceAiGenerationReader,
+  EvidenceHealth,
+  EvidenceService,
+} from "./types.js"
 
 export type EvidenceServiceDependencies = {
   readonly auditService: AuditService
   readonly createCitationId: () => string
   readonly createClaimId: () => string
+  readonly generationReader: EvidenceAiGenerationReader
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<EvidenceRepository, EvidenceRepositoryError>
@@ -48,6 +54,7 @@ export function createEvidenceServiceDependencies(
     auditService,
     createCitationId: options.createCitationId ?? createEvidenceCitationId,
     createClaimId: options.createClaimId ?? createEvidenceClaimId,
+    generationReader: options.generationReader ?? createMissingAiGenerationReader(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/evidence",
     resolveRepositoryEffect,
@@ -56,6 +63,15 @@ export function createEvidenceServiceDependencies(
       resolveRepositoryEffect,
       useDefaultTransaction: !options.audit && !getRepository,
     }),
+  }
+}
+
+function createMissingAiGenerationReader(): EvidenceAiGenerationReader {
+  return {
+    validateGenerationScopeEffect: () =>
+      Effect.fail({
+        _tag: "EvidenceAiGenerationReaderMissingError",
+      }),
   }
 }
 

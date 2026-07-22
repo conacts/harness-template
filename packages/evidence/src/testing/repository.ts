@@ -18,7 +18,6 @@ import { EvidenceCitationConflictError } from "../errors.js"
 import { evidenceTestDate } from "./types.js"
 
 export type CreateMemoryEvidenceRepositoryOptions = {
-  readonly aiGenerationLinks?: readonly EvidenceOrganizationLinkRecordInput[]
   readonly citations?: readonly EvidenceCitationRecord[]
   readonly claims?: readonly EvidenceClaimRecord[]
   readonly now?: () => Date
@@ -42,10 +41,6 @@ export function createMemoryEvidenceRepository(
   const workspaceLinks = new Set(
     (options.workspaceLinks ?? []).map((record) => createOrganizationLinkKey(record))
   )
-  const aiGenerationLinks = new Set(
-    (options.aiGenerationLinks ?? []).map((record) => createOrganizationLinkKey(record))
-  )
-
   return {
     createEvidenceCitationEffect: (input) =>
       Effect.gen(function* () {
@@ -81,8 +76,6 @@ export function createMemoryEvidenceRepository(
 
         return record
       }),
-    evidenceAiGenerationBelongsToOrganizationEffect: (input) =>
-      Effect.sync(() => aiGenerationLinks.has(createOrganizationLinkKey(input))),
     evidenceWorkspaceBelongsToOrganizationEffect: (input) =>
       Effect.sync(() => workspaceLinks.has(createOrganizationLinkKey(input))),
     getEvidenceCitationSourceEffect: (input) =>

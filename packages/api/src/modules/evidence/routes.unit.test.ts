@@ -1,11 +1,21 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { createAiGenerationReader } from "@repo/ai"
+import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
 import {
+  createEvidenceService,
   EvidenceClaimUnchangedError,
   EvidenceCitationConflictError,
   EvidenceNotFoundError,
 } from "@repo/evidence"
-import { buildEvidenceCitationRecord, buildEvidenceClaimRecord } from "@repo/evidence/testing"
+import {
+  buildEvidenceCitationRecord,
+  buildEvidenceClaimRecord,
+  createMemoryEvidenceRepository,
+  evidenceTestDate,
+} from "@repo/evidence/testing"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -18,7 +28,7 @@ import type {
   EvidenceClaimBundleResponse,
   EvidenceClaimResponse,
 } from "./schemas.js"
-import type { EvidenceApiService } from "./service.js"
+import { createEvidenceApiService, type EvidenceApiService } from "./service.js"
 
 const validActor = {
   actorType: "api_key",
@@ -68,6 +78,83 @@ describe("evidence routes", () => {
       },
       workspaceId: "workspace_123",
     })
+  })
+
+  it("rejects a sibling-workspace AI generation after transport authorization", async () => {
+    const aiRepository = createMemoryAiGenerationRepository()
+    await Effect.runPromise(
+      aiRepository.createGenerationEffect({
+        id: "aigen_sibling",
+        mode: "fake",
+        model: "fake-model",
+        modelProfile: "default",
+        operationKind: "generate_text",
+        organizationId: "org_123",
+        provider: "fake",
+        workspaceId: "workspace_sibling",
+      })
+    )
+    const evidenceRepository = createMemoryEvidenceRepository({
+      workspaceLinks: [{ id: "workspace_123", organizationId: "org_123" }],
+    })
+    const auditRepository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      getRepository: () => auditRepository,
+      now: () => evidenceTestDate,
+    })
+    const evidence = createEvidenceService({
+      audit,
+      createClaimId: () => "eclaim_denied",
+      generationReader: createAiGenerationReader({ getRepository: () => aiRepository }),
+      getRepository: () => evidenceRepository,
+      now: () => evidenceTestDate,
+    })
+    const service = createEvidenceApiService({ evidence })
+    const actor = {
+      ...validActor,
+      permissions: {
+        evidence_claim: ["create"],
+        organization: ["read", "write"],
+      },
+    } satisfies ApiActorContext
+    const app = createTestEvidenceApp({
+      service,
+      verifyApiKey: async () => actor,
+    })
+    const response = await app.request("/claims", {
+      body: JSON.stringify({
+        aiGenerationId: "aigen_sibling",
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const claims = await Effect.runPromise(
+      evidenceRepository.listEvidenceClaimsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+    )
+    const auditEvents = await Effect.runPromise(
+      audit.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+    )
+
+    await expect(response.json()).resolves.toEqual({
+      code: "EVIDENCE_VALIDATION_FAILED",
+      error:
+        "Evidence aiGenerationId must reference an AI generation in the evidence organization and workspace scope.",
+    })
+    expect(response.status).toBe(400)
+    expect(claims).toEqual([])
+    expect(auditEvents).toEqual([])
   })
 
   it("lists, reads, and bundles evidence claims through the service", async () => {

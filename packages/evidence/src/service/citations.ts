@@ -22,7 +22,7 @@ import {
   normalizeLimitEffect,
   normalizeOptionalTextEffect,
   normalizeRequiredTextEffect,
-  requireAiGenerationOwnedByOrganizationEffect,
+  requireAiGenerationOwnedByScopeEffect,
   requireExpectedWorkspaceEffect,
 } from "./validation.js"
 
@@ -71,9 +71,10 @@ export function createEvidenceCitationOperations(
           input,
           now: dependencies.now,
         })
-        yield* requireAiGenerationOwnedByOrganizationEffect(repository, {
+        yield* requireAiGenerationOwnedByScopeEffect(dependencies.generationReader, {
           aiGenerationId: recordInput.aiGenerationId ?? null,
           organizationId: recordInput.organizationId,
+          workspaceId: recordInput.workspaceId ?? null,
         })
 
         const source = yield* repository.getEvidenceCitationSourceEffect({

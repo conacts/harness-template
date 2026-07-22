@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { EvidenceInputError, EvidenceNotFoundError } from "../errors.js"
+import { EvidenceInputError, EvidenceNotFoundError, EvidenceRepositoryError } from "../errors.js"
 import { evidenceCitationRelations, evidenceClaimSupportStatuses } from "../evidence.js"
 import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
 import type {
@@ -14,6 +14,7 @@ import type {
 import type {
   AttachEvidenceCitationInput,
   CreateEvidenceClaimInput,
+  EvidenceAiGenerationReader,
   EvidenceSourceResourceInput,
   UpdateEvidenceClaimSupportStatusInput,
 } from "./types.js"
@@ -213,35 +214,42 @@ export const requireExpectedWorkspaceEffect = Effect.fn(
   )
 })
 
-export const requireAiGenerationOwnedByOrganizationEffect = Effect.fn(
-  "evidence.service.requireAiGenerationOwnedByOrganization"
+export const requireAiGenerationOwnedByScopeEffect = Effect.fn(
+  "evidence.service.requireAiGenerationOwnedByScope"
 )(function* (
-  repository: EvidenceRepository,
+  generationReader: EvidenceAiGenerationReader,
   input: {
     readonly aiGenerationId: string | null
     readonly organizationId: string
+    readonly workspaceId: string | null
   }
 ) {
   if (!input.aiGenerationId) {
     return
   }
 
-  const belongsToOrganization = yield* repository.evidenceAiGenerationBelongsToOrganizationEffect({
-    id: input.aiGenerationId,
-    organizationId: input.organizationId,
-  })
-
-  if (belongsToOrganization) {
-    return
-  }
-
-  return yield* Effect.fail(
-    new EvidenceInputError({
-      field: "aiGenerationId",
-      message:
-        "Evidence aiGenerationId must reference an AI generation owned by the evidence organization.",
+  yield* generationReader
+    .validateGenerationScopeEffect({
+      generationId: input.aiGenerationId,
+      organizationId: input.organizationId,
+      workspaceId: input.workspaceId,
     })
-  )
+    .pipe(
+      Effect.mapError((error) => {
+        if (error._tag === "AiGenerationNotFoundError") {
+          return new EvidenceInputError({
+            field: "aiGenerationId",
+            message:
+              "Evidence aiGenerationId must reference an AI generation in the evidence organization and workspace scope.",
+          })
+        }
+
+        return new EvidenceRepositoryError({
+          cause: error,
+          operation: "validateAiGenerationScope",
+        })
+      })
+    )
 })
 
 export const normalizeSourceResourceEffect = Effect.fn("evidence.service.normalizeSourceResource")(

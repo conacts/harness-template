@@ -3,7 +3,12 @@ import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import { auditEvent, aiGeneration, organization, workspace } from "@repo/db/schema"
-import { buildOrganization, buildWorkspace, cleanupTestDatabaseResources } from "@repo/db/testing"
+import {
+  buildAiGeneration,
+  buildOrganization,
+  buildWorkspace,
+  cleanupTestDatabaseResources,
+} from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import {
@@ -17,6 +22,7 @@ import {
   AiInputError,
   AiProviderError,
 } from "./errors.js"
+import { createAiGenerationReader } from "./generation-reader.js"
 import { createFakeAiProvider } from "./providers/fake.js"
 import { createDrizzleAiGenerationRepository } from "./repository.js"
 import { createAiService } from "./service.js"
@@ -45,6 +51,76 @@ afterEach(async () => {
 })
 
 describe("AI service transaction integration", () => {
+  it("validates generation ownership through exact nullable workspace scope", async () => {
+    const organizationRecord = await createTestOrganization("generation_reader")
+    const otherOrganizationRecord = await createTestOrganization("generation_reader_other")
+    const workspaceRecord = buildWorkspace({
+      id: `workspace_ai_reader_${crypto.randomUUID().slice(0, 8)}`,
+      organizationId: organizationRecord.id,
+    })
+    const siblingWorkspaceRecord = buildWorkspace({
+      id: `workspace_ai_reader_sibling_${crypto.randomUUID().slice(0, 8)}`,
+      organizationId: organizationRecord.id,
+    })
+    const workspaceGeneration = buildAiGeneration({
+      id: `aigen_reader_workspace_${crypto.randomUUID().slice(0, 8)}`,
+      organizationId: organizationRecord.id,
+      workspaceId: workspaceRecord.id,
+    })
+    const organizationGeneration = buildAiGeneration({
+      id: `aigen_reader_org_${crypto.randomUUID().slice(0, 8)}`,
+      organizationId: organizationRecord.id,
+      workspaceId: null,
+    })
+    await dbClient.db.insert(workspace).values([workspaceRecord, siblingWorkspaceRecord])
+    await dbClient.db.insert(aiGeneration).values([workspaceGeneration, organizationGeneration])
+    const reader = createAiGenerationReader()
+
+    await Effect.runPromise(
+      reader.validateGenerationScopeEffect({
+        generationId: workspaceGeneration.id,
+        organizationId: organizationRecord.id,
+        workspaceId: workspaceRecord.id,
+      })
+    )
+    await Effect.runPromise(
+      reader.validateGenerationScopeEffect({
+        generationId: organizationGeneration.id,
+        organizationId: organizationRecord.id,
+        workspaceId: null,
+      })
+    )
+
+    for (const input of [
+      {
+        generationId: workspaceGeneration.id,
+        organizationId: otherOrganizationRecord.id,
+        workspaceId: workspaceRecord.id,
+      },
+      {
+        generationId: workspaceGeneration.id,
+        organizationId: organizationRecord.id,
+        workspaceId: siblingWorkspaceRecord.id,
+      },
+      {
+        generationId: workspaceGeneration.id,
+        organizationId: organizationRecord.id,
+        workspaceId: null,
+      },
+      {
+        generationId: organizationGeneration.id,
+        organizationId: organizationRecord.id,
+        workspaceId: workspaceRecord.id,
+      },
+    ]) {
+      const error = await Effect.runPromise(
+        Effect.flip(reader.validateGenerationScopeEffect(input))
+      )
+
+      expect(error).toBeInstanceOf(AiGenerationNotFoundError)
+    }
+  })
+
   it("commits successful generation start, completion, and audit together", async () => {
     const organizationRecord = await createTestOrganization("success")
     const generationId = `ai_gen_tx_success_${crypto.randomUUID().slice(0, 8)}`

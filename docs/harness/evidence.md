@@ -101,10 +101,21 @@ claim. It should store:
 - optional AI generation id when the citation was model-suggested;
 - timestamps.
 
-The service must validate tenant consistency across claim, document, chunk, and
-source-span references. Database-level composite constraints can follow once the
-first repository shape proves stable, but service writes must already reject
-cross-organization links.
+The service must validate tenant consistency across claim, document, chunk,
+source-span, and AI-generation references. Database-level composite constraints
+can follow once the first repository shape proves stable, but service writes
+must already reject cross-organization links.
+
+Caller-supplied `aiGenerationId` values are owner-verified through an injected
+AI generation reader before claim or citation rows and their required audit
+events are written. Claim creation passes the normalized claim organization and
+workspace. Citation attachment passes the persisted claim organization and
+workspace, never a caller-selected citation workspace. The optional workspace
+must match exactly: organization-only generations link only to
+organization-only Evidence records, and workspace-scoped generations link only
+inside the same workspace. The default Evidence HTTP composition wires the
+AI-owned reader; `packages/evidence` owns only the structural port and never
+imports the AI repository or table.
 
 ## Flow
 
@@ -138,6 +149,11 @@ The first service surface should be small:
 Repository calls are implementation details. API routes, workflows, journeys,
 and product packages should call the evidence service unless they are testing
 repository behavior directly.
+
+Custom Evidence service composition that accepts non-null `aiGenerationId`
+values must provide the structural generation-reader port. The port fails
+closed when absent. This keeps memory tests and non-AI Evidence reads lightweight
+without restoring a consumer-owned AI query.
 
 Claim bundles are the first read model for downstream packages. They return the
 claim, all citations for that claim, the source-resource pointer, support

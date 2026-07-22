@@ -3,7 +3,6 @@ import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import {
-  aiGeneration,
   documentChunk,
   documentSourceSpan,
   evidenceCitation,
@@ -135,31 +134,6 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
         new EvidenceRepositoryError({
           cause,
           operation: "evidenceWorkspaceBelongsToOrganization",
-        }),
-    })
-
-    return rows.length > 0
-  })
-
-  const evidenceAiGenerationBelongsToOrganizationEffect = Effect.fn(
-    "evidence.repository.aiGenerationBelongsToOrganization"
-  )(function* (input: { readonly id: string; readonly organizationId: string }) {
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        database
-          .select({ id: aiGeneration.id })
-          .from(aiGeneration)
-          .where(
-            and(
-              eq(aiGeneration.id, input.id),
-              eq(aiGeneration.organizationId, input.organizationId)
-            )
-          )
-          .limit(1),
-      catch: (cause) =>
-        new EvidenceRepositoryError({
-          cause,
-          operation: "evidenceAiGenerationBelongsToOrganization",
         }),
     })
 
@@ -352,7 +326,6 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
   return {
     createEvidenceCitationEffect,
     createEvidenceClaimEffect,
-    evidenceAiGenerationBelongsToOrganizationEffect,
     evidenceWorkspaceBelongsToOrganizationEffect,
     getEvidenceCitationBySourceEffect,
     getEvidenceCitationEffect,
