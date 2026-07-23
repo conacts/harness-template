@@ -4,7 +4,7 @@ import { cleanupTestDatabaseResources } from "./cleanup.js"
 import { assertTestDatabaseReady, TestDatabaseNotReadyError } from "./readiness.js"
 
 describe("database cleanup helpers", () => {
-  it("accepts a database with every table required by shared cleanup", async () => {
+  it("accepts a database with every table required by DB-backed suites", async () => {
     const calls: Array<{
       sql: string
       values: unknown[]
@@ -23,6 +23,11 @@ describe("database cleanup helpers", () => {
     expect(calls[0]?.values).toEqual([
       expect.arrayContaining([
         "audit_event",
+        "connector_connection",
+        "connector_external_artifact",
+        "connector_external_resource",
+        "connector_sync_cursor",
+        "connector_sync_job",
         "export_storage_cleanup_request",
         "organization",
         "user",
@@ -30,21 +35,18 @@ describe("database cleanup helpers", () => {
     ])
   })
 
-  it("fails before cleanup with the standard setup command when tables are missing", async () => {
+  it("fails before cleanup with the standard setup command when a Connector table is missing", async () => {
     const error = await assertTestDatabaseReady({
       async query() {
         return {
-          rows: [
-            { table_name: "export_storage_cleanup_request" },
-            { table_name: "storage_object" },
-          ],
+          rows: [{ table_name: "connector_connection" }],
         }
       },
     }).catch((cause: unknown) => cause)
 
     expect(error).toBeInstanceOf(TestDatabaseNotReadyError)
     expect(error).toMatchObject({
-      missingTables: ["export_storage_cleanup_request", "storage_object"],
+      missingTables: ["connector_connection"],
       name: "TestDatabaseNotReadyError",
     })
     expect((error as Error).message).toContain("Run `pnpm db:setup`")
