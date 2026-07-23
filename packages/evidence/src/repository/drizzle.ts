@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import { evidenceCitation, evidenceClaim, workspace } from "@repo/db/schema"
-import { createDocumentsCitationSourceReader } from "@repo/documents"
+import { createDocumentsCitationSourceReader } from "@repo/documents/citation-source"
 
 import { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type {

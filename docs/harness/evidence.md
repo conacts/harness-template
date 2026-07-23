@@ -107,12 +107,14 @@ can follow once the first repository shape proves stable, but service writes
 must already reject cross-organization links.
 
 Caller-supplied document citation keys are owner-verified through the
-Documents-owned transaction-capable citation-source reader. The default
-Evidence repository supplies its current query executor to that reader and
-receives only organization/document/version/chunk/optional-span keys. Evidence
-does not import or query Documents-owned chunk/source-span tables and never
-loads document content, hashes, token counts, parse-run data, offsets, page
-metadata, span kinds, or document lifecycle state for citation validation.
+Documents-owned transaction-capable reader exported from
+`@repo/documents/citation-source`. The default Evidence repository supplies its
+current query executor to that reader and receives only
+organization/document/version/chunk/optional-span keys. Evidence does not
+import the Documents root barrel or query Documents-owned chunk/source-span
+tables, and it never loads document content, hashes, token counts, parse-run
+data, offsets, page metadata, span kinds, or document lifecycle state for
+citation validation.
 
 Caller-supplied `aiGenerationId` values are owner-verified through an injected
 AI generation reader before claim or citation rows and their required audit

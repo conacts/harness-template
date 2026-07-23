@@ -3,7 +3,10 @@ import type { Effect } from "effect"
 
 import { evidenceCitation, evidenceClaim } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
-import type { DocumentCitationSourceInput, DocumentCitationSourceRecord } from "@repo/documents"
+import type {
+  DocumentCitationSourceInput,
+  DocumentCitationSourceRecord,
+} from "@repo/documents/citation-source"
 
 import type { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"

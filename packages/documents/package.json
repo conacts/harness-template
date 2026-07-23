@@ -32,6 +32,14 @@
       "types": "./src/actions.ts",
       "default": "./src/actions.ts"
     },
+    "./citation-source": {
+      "production": {
+        "types": "./dist/citation-source.d.ts",
+        "default": "./dist/citation-source.js"
+      },
+      "types": "./src/citation-source.ts",
+      "default": "./src/citation-source.ts"
+    },
     "./testing": {
       "production": {
         "types": "./dist/testing/index.d.ts",
