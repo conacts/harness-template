@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, or } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, lt, or } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { billingCheckoutSession, billingCustomer, billingSubscription } from "@repo/db/schema"
@@ -164,11 +164,14 @@ export function createDrizzlePaymentsRepository(
             and(
               eq(billingCheckoutSession.organizationId, input.organizationId),
               eq(billingCheckoutSession.provider, input.provider),
-              eq(billingCheckoutSession.status, "pending"),
-              eq(billingCheckoutSession.pendingHostedClaimAuthoritative, true)
+              eq(billingCheckoutSession.status, "pending")
             )
           )
-          .orderBy(desc(billingCheckoutSession.createdAt), desc(billingCheckoutSession.id))
+          .orderBy(
+            asc(billingCheckoutSession.pendingHostedClaimAuthoritative),
+            desc(billingCheckoutSession.createdAt),
+            desc(billingCheckoutSession.id)
+          )
           .limit(1),
       catch: (cause) =>
         new PaymentsRepositoryError({

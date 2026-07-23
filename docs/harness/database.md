@@ -189,7 +189,9 @@ moving Stripe work into a database transaction. Migration `0015_cool_backlash`
 preserves every pending hosted intent left by the pre-constraint race. It
 deterministically marks only the newest row authoritative and leaves older
 ambiguous rows pending, provider-addressable, and available for webhook
-reconciliation; the index then prevents another authoritative claim.
+reconciliation. Payments reads those preserved rows as new-checkout blockers
+ahead of the authoritative claim, while the index excludes them and prevents a
+second authoritative claim.
 
 Tables with an `updated_at` column are maintained by the database through the
 shared `set_updated_at` trigger function. Do not set `updatedAt` manually in

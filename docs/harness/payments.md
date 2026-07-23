@@ -204,9 +204,12 @@ Migration from the pre-constraint schema preserves duplicate pending hosted
 intents because any one of them may already name or represent a payable Stripe
 Session. The newest row by creation time and id becomes the authoritative claim;
 older duplicates remain pending and individually addressable for webhook
-reconciliation, but are excluded from new-request selection and the partial
-unique constraint. The migration does not delete them, clear provider identity,
-or force a terminal lifecycle status without provider evidence.
+reconciliation and remain visible to the new-request gate ahead of the
+authoritative claim. They are excluded only from the partial unique constraint
+and cannot be resumed for provider entry. Any preserved pending row therefore
+blocks a new Checkout until provider-backed evidence makes it terminal. The
+migration does not delete them, clear provider identity, or force a terminal
+lifecycle status without provider evidence.
 
 Provider entry is a separate atomic claim on the authoritative intent.
 `provider_attempt_started_at` prevents overlapping requests from both entering

@@ -259,7 +259,7 @@ describe("Drizzle payments repository", () => {
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsRepositoryError)
   })
 
-  it("selects the authoritative pending hosted intent when a preserved duplicate is newer", async () => {
+  it("selects a preserved pending hosted intent before the authoritative claim", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const testOrganization = buildOrganization({
       id: `org_payments_repo_authority_${runId}`,
@@ -320,8 +320,8 @@ describe("Drizzle payments repository", () => {
       })
     )
 
-    expect(pendingCheckout?.id).toBe(authoritativeId)
-    expect(pendingCheckout?.pendingHostedClaimAuthoritative).toBe(true)
+    expect(pendingCheckout?.id).toBe(preservedDuplicateId)
+    expect(pendingCheckout?.pendingHostedClaimAuthoritative).toBe(false)
   })
 })
 

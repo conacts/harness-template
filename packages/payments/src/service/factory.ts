@@ -277,6 +277,17 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       }
     )
 
+    if (pendingCheckoutSession && !pendingCheckoutSession.pendingHostedClaimAuthoritative) {
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "create hosted checkout session",
+          resourceId: pendingCheckoutSession.id,
+          resourceType: "checkout_session",
+          status: pendingCheckoutSession.status,
+        })
+      )
+    }
+
     const requestedAt = now()
     const resumableCheckout = resolveResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
     const resumableCheckoutIntent = resumableCheckout?.checkoutSession ?? null
