@@ -1,4 +1,5 @@
 export { cleanupTestDatabaseResources } from "./cleanup.js"
+export { assertTestDatabaseReady, TestDatabaseNotReadyError } from "./readiness.js"
 export {
   AiGenerationBuilder,
   ChatBuilder,

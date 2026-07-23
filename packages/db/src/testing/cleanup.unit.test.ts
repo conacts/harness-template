@@ -1,8 +1,55 @@
 import { describe, expect, it } from "vitest"
 
 import { cleanupTestDatabaseResources } from "./cleanup.js"
+import { assertTestDatabaseReady, TestDatabaseNotReadyError } from "./readiness.js"
 
 describe("database cleanup helpers", () => {
+  it("accepts a database with every table required by shared cleanup", async () => {
+    const calls: Array<{
+      sql: string
+      values: unknown[]
+    }> = []
+
+    await assertTestDatabaseReady({
+      async query(sql, values) {
+        calls.push({ sql, values })
+
+        return { rows: [] }
+      },
+    })
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.sql).toContain("to_regclass")
+    expect(calls[0]?.values).toEqual([
+      expect.arrayContaining([
+        "audit_event",
+        "export_storage_cleanup_request",
+        "organization",
+        "user",
+      ]),
+    ])
+  })
+
+  it("fails before cleanup with the standard setup command when tables are missing", async () => {
+    const error = await assertTestDatabaseReady({
+      async query() {
+        return {
+          rows: [
+            { table_name: "export_storage_cleanup_request" },
+            { table_name: "storage_object" },
+          ],
+        }
+      },
+    }).catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(TestDatabaseNotReadyError)
+    expect(error).toMatchObject({
+      missingTables: ["export_storage_cleanup_request", "storage_object"],
+      name: "TestDatabaseNotReadyError",
+    })
+    expect((error as Error).message).toContain("Run `pnpm db:setup`")
+  })
+
   it("deletes test resources in dependency order using unique ids", async () => {
     const calls: Array<{
       sql: string
