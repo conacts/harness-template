@@ -385,6 +385,49 @@ describe("PaymentsService", () => {
     ])
   })
 
+  it("starts the provider-attempt lease from a fresh pre-provider timestamp", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const providerAttemptedAt = new Date(hostedCheckoutRequestedAt.getTime() + 16 * 60 * 1_000)
+    const now = vi
+      .fn<() => Date>()
+      .mockReturnValueOnce(hostedCheckoutRequestedAt)
+      .mockReturnValueOnce(providerAttemptedAt)
+    const claimProviderAttempt = vi.spyOn(repository, "claimCheckoutSessionProviderAttemptEffect")
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_delayed_provider",
+      createCustomerId: () => "billing_customer_delayed_provider",
+      getRepository: () => repository,
+      now,
+      stripe,
+    })
+
+    const result = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(now).toHaveBeenCalledTimes(2)
+    expect(claimProviderAttempt).toHaveBeenCalledWith({
+      attemptedAt: providerAttemptedAt,
+      checkoutSessionId: "billing_checkout_delayed_provider",
+      organizationId: "org_123",
+      retryBefore: new Date(providerAttemptedAt.getTime() - 15 * 60 * 1_000),
+    })
+    expect(result.checkoutSession.expiresAt).toEqual(hostedCheckoutExpiresAt)
+    expect(claimProviderAttempt.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
+    )
+  })
+
   it("records the hosted checkout intent before creating and attaching the Stripe session", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()

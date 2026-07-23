@@ -354,11 +354,14 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
                 )
           )
         )
+    const providerAttemptedAt = now()
     const claimedProviderAttempt = yield* repository.claimCheckoutSessionProviderAttemptEffect({
-      attemptedAt: requestedAt,
+      attemptedAt: providerAttemptedAt,
       checkoutSessionId: checkoutIntent.id,
       organizationId,
-      retryBefore: new Date(requestedAt.getTime() - stripeCheckoutSessionProviderAttemptLeaseMs),
+      retryBefore: new Date(
+        providerAttemptedAt.getTime() - stripeCheckoutSessionProviderAttemptLeaseMs
+      ),
     })
 
     if (!claimedProviderAttempt) {
@@ -406,7 +409,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       Effect.catch((error) =>
         repository
           .releaseCheckoutSessionProviderAttemptEffect({
-            attemptedAt: requestedAt,
+            attemptedAt: providerAttemptedAt,
             checkoutSessionId: checkoutIntent.id,
             errorSummary: checkoutProviderAttemptRetryableSummary,
             organizationId,
