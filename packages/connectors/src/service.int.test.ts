@@ -13,7 +13,11 @@ import {
   documentVersion,
   organization,
 } from "@repo/db/schema"
-import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import {
+  assertTestDatabaseReady,
+  buildOrganization,
+  cleanupTestDatabaseResources,
+} from "@repo/db/testing"
 import { createStorageService, type StorageBlobService } from "@repo/storage"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
@@ -36,7 +40,7 @@ beforeAll(async () => {
   loadResolvedHarnessEnv()
   dbClient = await import("@repo/db/client")
 
-  await dbClient.pool.query("select 1")
+  await assertTestDatabaseReady(dbClient.pool)
 })
 
 afterEach(async () => {

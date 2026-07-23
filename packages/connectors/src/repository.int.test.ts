@@ -1,7 +1,11 @@
 import { afterEach, beforeAll, describe, it } from "vitest"
 
 import { organization } from "@repo/db/schema"
-import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import {
+  assertTestDatabaseReady,
+  buildOrganization,
+  cleanupTestDatabaseResources,
+} from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { createDrizzleConnectorsRepository } from "./repository/index.js"
@@ -17,7 +21,7 @@ beforeAll(async () => {
   loadResolvedHarnessEnv()
   dbClient = await import("@repo/db/client")
 
-  await dbClient.pool.query("select 1")
+  await assertTestDatabaseReady(dbClient.pool)
 })
 
 afterEach(async () => {
