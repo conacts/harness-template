@@ -21,17 +21,52 @@ describe("database cleanup helpers", () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]?.sql).toContain("to_regclass")
     expect(calls[0]?.values).toEqual([
-      expect.arrayContaining([
+      [
+        "account",
+        "agent_approval_request",
+        "agent_artifact",
+        "agent_permission_snapshot",
+        "agent_profile",
+        "agent_run",
+        "agent_run_step",
+        "agent_tool_invocation",
+        "ai_generations",
+        "apikey",
         "audit_event",
+        "billing_checkout_session",
+        "billing_customer",
+        "billing_subscription",
+        "chat",
+        "chat_message",
+        "chat_message_attachment",
+        "chat_message_citation",
+        "chat_participant",
+        "chat_stream",
         "connector_connection",
         "connector_external_artifact",
         "connector_external_resource",
         "connector_sync_cursor",
         "connector_sync_job",
+        "document",
+        "document_chunk",
+        "document_parse_run",
+        "document_source_span",
+        "document_version",
+        "evidence_citation",
+        "evidence_claim",
+        "export_artifact",
         "export_storage_cleanup_request",
+        "invitation",
+        "member",
         "organization",
+        "rate_limit",
+        "session",
+        "storage_object",
         "user",
-      ]),
+        "verification",
+        "workspace",
+        "workspace_outbox_event",
+      ],
     ])
   })
 
@@ -47,6 +82,27 @@ describe("database cleanup helpers", () => {
     expect(error).toBeInstanceOf(TestDatabaseNotReadyError)
     expect(error).toMatchObject({
       missingTables: ["connector_connection"],
+      name: "TestDatabaseNotReadyError",
+    })
+    expect((error as Error).message).toContain("Run `pnpm db:setup`")
+  })
+
+  it("reports every missing current-schema table before DB-backed test work begins", async () => {
+    const error = await assertTestDatabaseReady({
+      async query() {
+        return {
+          rows: [
+            { table_name: "rate_limit" },
+            { table_name: "verification" },
+            { table_name: "workspace_outbox_event" },
+          ],
+        }
+      },
+    }).catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(TestDatabaseNotReadyError)
+    expect(error).toMatchObject({
+      missingTables: ["rate_limit", "verification", "workspace_outbox_event"],
       name: "TestDatabaseNotReadyError",
     })
     expect((error as Error).message).toContain("Run `pnpm db:setup`")

@@ -6,7 +6,7 @@ type MissingTableRow = {
   table_name: string
 }
 
-const cleanupTestDatabaseTableNames = [
+const currentTestDatabaseSchemaTableNames = [
   "account",
   "agent_approval_request",
   "agent_artifact",
@@ -44,13 +44,16 @@ const cleanupTestDatabaseTableNames = [
   "invitation",
   "member",
   "organization",
+  "rate_limit",
   "session",
   "storage_object",
   "user",
+  "verification",
   "workspace",
+  "workspace_outbox_event",
 ] as const
 
-const missingCleanupTablesQuery = [
+const missingCurrentSchemaTablesQuery = [
   'select "required_table"."table_name"',
   'from unnest($1::text[]) as "required_table"("table_name")',
   'where to_regclass(\'public.\' || quote_ident("required_table"."table_name")) is null',
@@ -73,8 +76,8 @@ export class TestDatabaseNotReadyError extends Error {
 }
 
 export async function assertTestDatabaseReady(database: Queryable): Promise<void> {
-  const result = await database.query(missingCleanupTablesQuery, [
-    [...cleanupTestDatabaseTableNames],
+  const result = await database.query(missingCurrentSchemaTablesQuery, [
+    [...currentTestDatabaseSchemaTableNames],
   ])
   const missingTables = readMissingTables(result)
 
