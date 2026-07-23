@@ -172,7 +172,12 @@ describe("connectors API journey", () => {
                         documentId: foreignDocument.id,
                         organizationId: scenario.organizationId,
                       },
-                    })
+                    }),
+                  {
+                    onUnexpectedSuccess: (actual) => {
+                      scenario.trackStorageObjectId(actual.storageObject.id)
+                    },
+                  }
                 ),
                 {
                   code: "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
