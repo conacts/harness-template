@@ -18,6 +18,8 @@ export type AccessAuthorizationReaderInput = {
   readonly permissionGrants?: readonly AccessPermissionGrant[]
 }
 
+export type AccessPermissionSet = Readonly<Record<string, readonly string[]>>
+
 export type CreateAuthorizationAccessReadersInput = {
   readonly actionMetadata: AccessActionMetadataReader
   readonly authorization: AccessAuthorizationReaderInput
@@ -120,4 +122,17 @@ export function normalizeAccessPermissionGrants(
     permissions: [...new Set(grant.permissions)].sort(),
     resource: grant.resource,
   }))
+}
+
+export function createAccessPermissionGrants(
+  permissions: AccessPermissionSet
+): readonly AccessPermissionGrant[] {
+  return [
+    ...normalizeAccessPermissionGrants(
+      Object.entries(permissions).map(([resource, actions]) => ({
+        permissions: actions,
+        resource,
+      }))
+    ),
+  ].sort((left, right) => left.resource.localeCompare(right.resource))
 }

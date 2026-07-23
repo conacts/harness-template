@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { AuditActor } from "@repo/audit"
-import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import type { ApiActorContext } from "@repo/auth"
 import {
   createDocumentsService,
   createPlainTextDocumentParser,
@@ -30,6 +30,7 @@ import {
 } from "@repo/storage"
 import { Effect } from "effect"
 
+import { createApiKeyAccessAuthorization } from "../../access-authorization.js"
 import {
   DocumentOrganizationForbiddenError,
   DocumentStorageObjectNotFoundError,
@@ -608,27 +609,7 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
 }
 
 function createAccessAuthorization(actor: ApiActorContext): DocumentsAccessAuthorizationInput {
-  return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants: createAccessPermissionGrants(actor.permissions),
-  }
-}
-
-function createAccessPermissionGrants(
-  permissions: ApiPermissionSet
-): DocumentsAccessAuthorizationInput["permissionGrants"] {
-  return Object.entries(permissions)
-    .map(([resource, actions]) => ({
-      permissions: [...new Set(actions)].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
+  return createApiKeyAccessAuthorization(actor)
 }
 
 function getTextByteSize(contentText: string): number {
