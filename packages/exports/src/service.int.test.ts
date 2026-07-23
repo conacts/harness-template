@@ -467,6 +467,93 @@ describe("Exports service transactions", () => {
     expect(rows[0]?.storageObjectId).toBeNull()
     expect(auditRows).toHaveLength(0)
   })
+
+  it("rejects every remaining ineligible export storage object before export or audit commits", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const wrongPurposeStorageObjectId = await createExportStorageObject({
+      id: `obj_exports_service_storage_${runId}_purpose`,
+      organizationId: setup.organizationId,
+      purpose: "document",
+      runId,
+    })
+    const byteSizeMismatchStorageObjectId = await createExportStorageObject({
+      byteSize: 2048,
+      id: `obj_exports_service_storage_${runId}_size`,
+      organizationId: setup.organizationId,
+      runId,
+    })
+    const checksumMismatchStorageObjectId = await createExportStorageObject({
+      checksumSha256: "sha256:other-export",
+      id: `obj_exports_service_storage_${runId}_checksum`,
+      organizationId: setup.organizationId,
+      runId,
+    })
+    const exportArtifactId = `export_artifact_service_storage_matrix_${runId}`
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    createdExportArtifactIds.push(exportArtifactId)
+
+    await Effect.runPromise(
+      service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
+        format: "markdown",
+        organizationId: setup.organizationId,
+        sourceResource: {
+          id: "claim_service_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+        workspaceId: setup.workspaceId,
+      })
+    )
+
+    const ineligibleStorageObjectIds = [
+      `obj_exports_service_storage_${runId}_missing`,
+      wrongPurposeStorageObjectId,
+      byteSizeMismatchStorageObjectId,
+      checksumMismatchStorageObjectId,
+    ]
+
+    for (const storageObjectId of ineligibleStorageObjectIds) {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          service.completeExportEffect({
+            authorization: createExportAuthorization(setup.organizationId),
+            byteSize: 1024,
+            checksumSha256: "sha256:service-export",
+            exportArtifactId,
+            organizationId: setup.organizationId,
+            storageObjectId,
+          })
+        )
+      )
+
+      expect(error).toBeInstanceOf(ExportInputError)
+      if (!(error instanceof ExportInputError)) {
+        throw new Error("Expected storage validation failure to be an input error.")
+      }
+
+      expect(error.field).toBe("storageObjectId")
+    }
+
+    const rows = await dbClient.db
+      .select()
+      .from(exportArtifact)
+      .where(eq(exportArtifact.id, exportArtifactId))
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.completed,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(rows[0]?.status).toBe("pending")
+    expect(rows[0]?.storageObjectId).toBeNull()
+    expect(auditRows).toHaveLength(0)
+  })
 })
 
 async function createExportTestScope(

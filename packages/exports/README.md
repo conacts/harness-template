@@ -90,6 +90,14 @@ The default service uses the Drizzle repository and lifecycle transaction runner
 Create, complete, and fail transitions commit the export row and required audit
 event together.
 
+Completion uses the Storage-owned
+`createExportCompletionStorageObjectEligibilityPredicate` inside the guarded
+Export update. Storage owns organization, availability, export-purpose,
+byte-size, and checksum eligibility; Exports owns the single
+`pending -> completed` mutation and required audit event. The predicate accepts
+the active transaction executor and performs no provider IO, so validation does
+not create a check-then-write race.
+
 ## Transaction Matrix
 
 Keep each row focused on one authoritative product state transition.
@@ -98,7 +106,7 @@ Keep each row focused on one authoritative product state transition.
 | --- | --- | --- | --- | --- | --- |
 | Create export artifact | `createExportEffect` | transactional | `export_artifact`, `audit_event` | none | unit + integration |
 | Render and store export | `renderAndStoreExportEffect` | orchestration | create/complete/fail rows through lifecycle transactions | rendering, storage reserve, storage upload | unit |
-| Complete export artifact | `completeExportEffect` | transactional | `export_artifact`, `audit_event` | rendering and storage upload already completed | unit + integration |
+| Complete export artifact | `completeExportEffect` | transactional | owner-predicate-guarded `export_artifact`, `audit_event` | rendering and storage upload already completed; the Storage predicate performs no provider call | unit + integration |
 | Fail export artifact | `failExportEffect` | transactional | `export_artifact`, `audit_event` | failed render/storage/provider work already happened | unit |
 | Request uploaded storage cleanup | `renderAndStoreExportEffect` completion-failure compensation | fail-loud/non-atomic | `export_storage_cleanup_request` | storage byte delete dispatch happens after the cleanup request is persisted | unit + integration |
 | Read export artifact | `getExportEffect` | read-only | none | none | unit |

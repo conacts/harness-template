@@ -1,13 +1,9 @@
-import { and, asc, desc, eq, exists, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 
-import {
-  exportArtifact,
-  exportStorageCleanupRequest,
-  storageObject,
-  workspace,
-} from "@repo/db/schema"
+import { exportArtifact, exportStorageCleanupRequest, workspace } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
+import { createExportCompletionStorageObjectEligibilityPredicate } from "@repo/storage"
 
 import { ExportRepositoryError } from "../errors.js"
 import type {
@@ -86,21 +82,12 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
               eq(exportArtifact.id, input.exportArtifactId),
               eq(exportArtifact.organizationId, input.organizationId),
               eq(exportArtifact.status, "pending"),
-              exists(
-                database
-                  .select({ id: storageObject.id })
-                  .from(storageObject)
-                  .where(
-                    and(
-                      eq(storageObject.id, input.storageObjectId),
-                      eq(storageObject.organizationId, input.organizationId),
-                      eq(storageObject.status, "available"),
-                      eq(storageObject.purpose, "export"),
-                      eq(storageObject.byteSize, input.byteSize),
-                      eq(storageObject.checksumSha256, input.checksumSha256)
-                    )
-                  )
-              )
+              createExportCompletionStorageObjectEligibilityPredicate(database, {
+                byteSize: input.byteSize,
+                checksumSha256: input.checksumSha256,
+                organizationId: input.organizationId,
+                storageObjectId: input.storageObjectId,
+              })
             )
           )
           .returning(),
