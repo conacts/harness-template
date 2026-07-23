@@ -1,4 +1,5 @@
-import { createAgentsService } from "@repo/agents"
+import { createAgentExecutionLinkValidator, createAgentsService } from "@repo/agents"
+import { createAiGenerationReader } from "@repo/ai"
 
 import {
   cancelRunEffect,
@@ -26,7 +27,13 @@ export type {
 export function createAgentsApiService(
   options: CreateAgentsApiServiceOptions = {}
 ): AgentsApiService {
-  const agents = options.agents ?? createAgentsService()
+  const agents =
+    options.agents ??
+    createAgentsService({
+      executionLinks: createAgentExecutionLinkValidator({
+        aiGenerations: createAiGenerationReader(),
+      }),
+    })
 
   return {
     cancelRunEffect: (actor, input) => cancelRunEffect(agents, actor, input),

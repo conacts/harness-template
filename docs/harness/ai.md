@@ -229,7 +229,12 @@ not interchangeable. Missing, foreign-organization, sibling-workspace, and
 mixed-nullability inputs all return the same `AiGenerationNotFoundError` so
 consumers cannot learn foreign generation details. Consumer packages inject
 this reader through structural ports rather than importing the AI repository or
-querying `ai_generations` directly.
+querying `ai_generations` directly. The API composition supplies this reader to
+Evidence claims/citations, Chat messages/streams, and Agent steps/tool
+invocations. Those consumers first authorize and resolve their enclosing
+resource, then pass its organization and exact nullable workspace to the
+reader before starting the lifecycle transaction that writes the link and
+audit event. Missing composition fails closed.
 
 ## API Visibility
 

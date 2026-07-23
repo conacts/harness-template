@@ -53,6 +53,21 @@ export function createStreamOperations(
     )
     const streamId = yield* normalizeRequiredTextEffect("streamId", dependencies.createStreamId())
 
+    const repository = yield* dependencies.resolveRepositoryEffect()
+    const chat = yield* getChatRecordEffect(repository, {
+      chatId: input.chatId,
+      organizationId: normalizedContext.organizationId,
+    })
+    yield* ensureChatInContextEffect(normalizedContext, chat)
+    yield* ensureChatActiveEffect(chat, "start stream on")
+    const workspaceId = yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat)
+    yield* dependencies.executionLinks.validateEffect({
+      agentRunId,
+      aiGenerationId,
+      organizationId: chat.organizationId,
+      workspaceId,
+    })
+
     const stream = yield* dependencies.runLifecycleTransactionEffect(
       ({ auditService, repository }) =>
         Effect.gen(function* () {

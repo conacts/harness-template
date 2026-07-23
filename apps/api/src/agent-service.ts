@@ -8,17 +8,26 @@ export type CreateApiAgentsServiceOptions = {
 export async function createApiAgentsService(
   options: CreateApiAgentsServiceOptions = {}
 ): Promise<AgentsApiService> {
-  const [{ createAgentsService }, { createAgentsApiService }, tools, artifactLinks] =
-    await Promise.all([
-      import("@repo/agents"),
-      import("@repo/api"),
-      createApiToolsService(options),
-      createApiAgentArtifactLinkValidator(),
-    ])
+  const [
+    { createAgentExecutionLinkValidator, createAgentsService },
+    { createAiGenerationReader },
+    { createAgentsApiService },
+    tools,
+    artifactLinks,
+  ] = await Promise.all([
+    import("@repo/agents"),
+    import("@repo/ai"),
+    import("@repo/api"),
+    createApiToolsService(options),
+    createApiAgentArtifactLinkValidator(),
+  ])
 
   return createAgentsApiService({
     agents: createAgentsService({
       artifactLinks,
+      executionLinks: createAgentExecutionLinkValidator({
+        aiGenerations: createAiGenerationReader(),
+      }),
       tools,
     }),
   })

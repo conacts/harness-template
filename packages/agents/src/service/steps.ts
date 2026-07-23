@@ -56,6 +56,31 @@ export function createAgentStepOperations(
     const timestamps = yield* normalizeStepTimestampsEffect(input, dependencies.now)
     const stepId = dependencies.createStepId()
 
+    if (input.aiGenerationId) {
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const run = yield* getNonTerminalRunRecordEffect(
+        repository,
+        context,
+        input.agentRunId,
+        "record step"
+      )
+      yield* requireAgentActionAccessEffect({
+        actionId: "agents.run.step.record",
+        context,
+        repository,
+        resource: agentRunStepAccessResource({
+          organizationId: run.organizationId,
+          workspaceId: run.workspaceId,
+        }),
+        workspaceId: run.workspaceId,
+      })
+      yield* dependencies.executionLinks.validateAiGenerationEffect({
+        aiGenerationId: input.aiGenerationId,
+        organizationId: run.organizationId,
+        workspaceId: run.workspaceId,
+      })
+    }
+
     const step = yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const run = yield* getNonTerminalRunRecordEffect(

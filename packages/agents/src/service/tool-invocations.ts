@@ -63,6 +63,11 @@ export function createAgentToolInvocationOperations(
       yield* assertNonEmptyStringEffect(input.toolId, "toolId")
 
       const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
+      yield* validateToolInvocationExecutionLinkEffect(dependencies, {
+        context,
+        descriptor,
+        input,
+      })
 
       return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
         recordAgentToolInvocationWithRepositoriesEffect(dependencies, {
@@ -81,6 +86,37 @@ export function createAgentToolInvocationOperations(
     recordAgentToolInvocationEffect,
   }
 }
+
+export const validateToolInvocationExecutionLinkEffect = Effect.fn(
+  "agents.service.validateToolInvocationExecutionLink"
+)(function* (
+  dependencies: AgentsServiceDependencies,
+  input: {
+    readonly context: AgentOrganizationContext
+    readonly descriptor: ToolDescriptor
+    readonly input: Pick<
+      RecordAgentToolInvocationInput,
+      "agentRunId" | "aiGenerationId" | "toolCallId" | "toolName"
+    >
+  }
+) {
+  if (!input.input.aiGenerationId) {
+    return
+  }
+
+  const repository = yield* dependencies.resolveRepositoryEffect()
+  const policy = yield* resolveToolInvocationPolicyEffect({
+    context: input.context,
+    descriptor: input.descriptor,
+    input: input.input,
+    repository,
+  })
+  yield* dependencies.executionLinks.validateAiGenerationEffect({
+    aiGenerationId: input.input.aiGenerationId,
+    organizationId: policy.run.organizationId,
+    workspaceId: policy.run.workspaceId,
+  })
+})
 
 export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   "agents.service.recordToolInvocationWithRepositories"

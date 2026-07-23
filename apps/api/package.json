@@ -24,6 +24,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
     "@repo/agents": "workspace:*",
+    "@repo/ai": "workspace:*",
     "@repo/api": "workspace:*",
     "@repo/cron": "workspace:*",
     "@repo/deployment": "workspace:*",

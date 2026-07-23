@@ -76,6 +76,13 @@ service logic that verifies ownership through the parent run before every
 operation. Prefer explicit organization ids on durable child rows because they
 simplify cleanup, audits, and debugging.
 
+Any caller-supplied `aiGenerationId` on a run step or tool invocation must be
+verified by the AI-owned generation reader against the authorized run's
+organization and exact nullable workspace before the lifecycle transaction.
+This includes tool invocations created while requesting approval. Missing,
+foreign, sibling-workspace, and mixed-null targets are indistinguishable to the
+caller, and rejection must create no Agent row or audit event.
+
 ## agent_profile
 
 Reusable agent template.

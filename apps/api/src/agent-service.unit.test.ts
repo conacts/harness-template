@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 describe("API agent service", () => {
   afterEach(() => {
     vi.doUnmock("@repo/agents")
+    vi.doUnmock("@repo/ai")
     vi.doUnmock("@repo/api")
     vi.doUnmock("@repo/exports")
     vi.doUnmock("@repo/tools")
@@ -47,7 +48,7 @@ describe("API agent service", () => {
     ).toBe(false)
   })
 
-  it("keeps the harness dev tool registry lazy while registering product tools", async () => {
+  it("wires AI generation validation into the prebuilt agents service", async () => {
     vi.resetModules()
     const modules = mockAgentServiceModules()
     const tools = mockProductToolModules()
@@ -63,8 +64,13 @@ describe("API agent service", () => {
       packageName: "apps/api",
       tools: [tools.exportTool],
     })
+    expect(modules.createAiGenerationReader).toHaveBeenCalledTimes(1)
+    expect(modules.createAgentExecutionLinkValidator).toHaveBeenCalledWith({
+      aiGenerations: modules.aiGenerationReader,
+    })
     expect(modules.createAgentsService).toHaveBeenCalledWith({
       artifactLinks: modules.artifactLinks,
+      executionLinks: modules.executionLinks,
       tools: tools.toolsService,
     })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
@@ -90,6 +96,7 @@ describe("API agent service", () => {
     })
     expect(modules.createAgentsService).toHaveBeenCalledWith({
       artifactLinks: modules.artifactLinks,
+      executionLinks: modules.executionLinks,
       tools: tools.toolsService,
     })
     expect(modules.createAgentsApiService).toHaveBeenCalledTimes(1)
@@ -98,6 +105,7 @@ describe("API agent service", () => {
 
 type MockAgentsServiceOptions = {
   readonly artifactLinks?: unknown
+  readonly executionLinks?: unknown
   readonly tools?: unknown
 }
 
@@ -107,7 +115,13 @@ type MockAgentsApiServiceOptions = {
 
 function mockAgentServiceModules() {
   const artifactLinks = { kind: "artifact-links" }
+  const aiGenerationReader = { kind: "ai-generation-reader" }
+  const executionLinks = { kind: "execution-links" }
   const createApiAgentArtifactLinkValidator = vi.fn<() => typeof artifactLinks>(() => artifactLinks)
+  const createAiGenerationReader = vi.fn<() => typeof aiGenerationReader>(() => aiGenerationReader)
+  const createAgentExecutionLinkValidator = vi.fn<
+    (options: { readonly aiGenerations: unknown }) => typeof executionLinks
+  >(() => executionLinks)
   const createAgentsService = vi.fn<
     (options?: MockAgentsServiceOptions) => {
       readonly kind: string
@@ -128,7 +142,11 @@ function mockAgentServiceModules() {
   }))
 
   vi.doMock("@repo/agents", () => ({
+    createAgentExecutionLinkValidator,
     createAgentsService,
+  }))
+  vi.doMock("@repo/ai", () => ({
+    createAiGenerationReader,
   }))
   vi.doMock("@repo/api", () => ({
     createAgentsApiService,
@@ -139,9 +157,13 @@ function mockAgentServiceModules() {
 
   return {
     artifactLinks,
+    aiGenerationReader,
     createApiAgentArtifactLinkValidator,
+    createAgentExecutionLinkValidator,
+    createAiGenerationReader,
     createAgentsApiService,
     createAgentsService,
+    executionLinks,
   }
 }
 

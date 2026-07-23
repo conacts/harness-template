@@ -21,6 +21,7 @@ import type {
 } from "../chat.js"
 import type { ChatServiceError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
+import type { ChatExecutionLinkValidator } from "./execution-links.js"
 import type { ChatLinkedResourceValidator } from "./resource-validation.js"
 
 export type ChatHealth = {
@@ -196,6 +197,7 @@ export type CreateChatServiceOptions = {
   readonly createMessageId?: () => string
   readonly createParticipantId?: () => string
   readonly createStreamId?: () => string
+  readonly executionLinks?: ChatExecutionLinkValidator
   readonly getRepository?: () => Promise<ChatRepository> | ChatRepository
   readonly linkedResources?: ChatLinkedResourceValidator
   readonly now?: () => Date

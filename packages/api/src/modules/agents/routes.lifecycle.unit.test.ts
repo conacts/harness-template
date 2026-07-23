@@ -1,6 +1,12 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
-import { createAgentsService } from "@repo/agents"
+import {
+  createAgentExecutionLinkValidator,
+  createAgentsService,
+  type AgentExecutionLinkValidator,
+} from "@repo/agents"
 import { createMemoryAgentsRepository } from "@repo/agents/testing"
+import { createAiGenerationReader } from "@repo/ai"
+import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
@@ -41,6 +47,73 @@ const validActor = {
 } satisfies ApiActorContext
 
 describe("agent API lifecycle", () => {
+  it("rejects a sibling-workspace AI generation through the HTTP boundary", async () => {
+    const aiRepository = createMemoryAiGenerationRepository()
+    await Effect.runPromise(
+      aiRepository.createGenerationEffect({
+        id: "aigen_sibling",
+        mode: "fake",
+        model: "fake-model",
+        modelProfile: "default",
+        operationKind: "generate_text",
+        organizationId: "org_123",
+        provider: "fake",
+        workspaceId: "workspace_sibling",
+      })
+    )
+    const harness = createLifecycleHarness(
+      createAgentExecutionLinkValidator({
+        aiGenerations: createAiGenerationReader({ getRepository: () => aiRepository }),
+      })
+    )
+    const app = createTestAgentApp(harness.service)
+    const started = startAgentRunResponseSchema.parse(
+      await postJson(
+        app,
+        "/runs",
+        {
+          allowedToolIds: ["weather.lookup"],
+          modelProfile: "fast",
+          objective: "Reject a sibling-workspace generation.",
+          origin: "api",
+          permissions: ["weather:read"],
+          workspaceId: "workspace_123",
+        },
+        201
+      )
+    )
+
+    const response = await app.request(`/runs/${started.run.id}/steps`, {
+      body: JSON.stringify({
+        aiGenerationId: "aigen_sibling",
+        kind: "model_call",
+        sequence: 0,
+        status: "completed",
+        title: "Not persisted",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const auditEvents = await Effect.runPromise(
+      harness.audit.listAuditEventsEffect({
+        limit: 20,
+        organizationId: validActor.organizationId,
+      })
+    )
+
+    await expect(response.json()).resolves.toEqual({
+      code: "AGENT_VALIDATION_FAILED",
+      error:
+        "Agent aiGenerationId must reference an AI generation in the run organization and exact workspace scope.",
+    })
+    expect(response.status).toBe(400)
+    expect(harness.repository.listSteps()).toEqual([])
+    expect(auditEvents.map((event) => event.action)).toEqual(["agent.run.started"])
+  })
+
   it("supports a closed-loop run lifecycle through real services", async () => {
     const harness = createLifecycleHarness()
     const app = createTestAgentApp(harness.service)
@@ -213,7 +286,7 @@ describe("agent API lifecycle", () => {
 
 type TestAgentApp = ReturnType<typeof createTestAgentApp>
 
-function createLifecycleHarness() {
+function createLifecycleHarness(executionLinks?: AgentExecutionLinkValidator) {
   const agentsRepository = createMemoryAgentsRepository({
     now: () => testDate,
   })
@@ -234,6 +307,7 @@ function createLifecycleHarness() {
     createRunId: createSequenceIdFactory("agent_run"),
     createStepId: createSequenceIdFactory("agent_step"),
     createToolInvocationId: createSequenceIdFactory("agent_tool"),
+    executionLinks,
     getRepository: () => agentsRepository,
     now: () => testDate,
     tools: createWeatherToolsService(),
@@ -241,6 +315,7 @@ function createLifecycleHarness() {
 
   return {
     audit,
+    repository: agentsRepository,
     service: createAgentsApiService({ agents }),
   }
 }

@@ -1,10 +1,13 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { createAiGenerationReader } from "@repo/ai"
+import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
 import {
   ChatInvalidStateError,
   ChatNotFoundError,
+  createChatExecutionLinkValidator,
   createChatService,
   createOwnerPackageChatLinkedResourceValidator,
 } from "@repo/chat"
@@ -439,6 +442,108 @@ describe("chat routes", () => {
     })
     expect(response.status).toBe(404)
     expect(repository.listAttachments()).toEqual([])
+  })
+
+  it("rejects a sibling-workspace execution link through the HTTP boundary", async () => {
+    const aiRepository = createMemoryAiGenerationRepository()
+    await Effect.runPromise(
+      aiRepository.createGenerationEffect({
+        id: "aigen_sibling",
+        mode: "fake",
+        model: "fake-model",
+        modelProfile: "default",
+        operationKind: "generate_text",
+        organizationId: "org_123",
+        provider: "fake",
+        workspaceId: "workspace_456",
+      })
+    )
+    const repository = createMemoryChatRepository()
+    const auditRepository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      createId: createIdSequence(["audit_1", "audit_2"]),
+      getRepository: () => auditRepository,
+      now: () => chatTestDate,
+    })
+    const chat = createChatService({
+      audit,
+      createChatId: () => "chat_123",
+      createMessageId: () => "chatmsg_unexpected",
+      executionLinks: createChatExecutionLinkValidator({
+        agentRuns: {
+          getAgentRunTargetEffect: () =>
+            Effect.succeed({
+              organizationId: "org_123",
+              workspaceId: "workspace_456",
+            }),
+        },
+        aiGenerations: createAiGenerationReader({ getRepository: () => aiRepository }),
+      }),
+      getRepository: () => repository,
+      now: () => chatTestDate,
+    })
+    const service = createChatsApiService({ chat })
+    const createdChat = await Effect.runPromise(
+      service.createChatEffect(linkedResourceActor, {
+        ownerUserId: "user_123",
+        title: "Workspace execution review",
+        workspaceId: "workspace_123",
+      })
+    )
+    const app = createTestChatApp({
+      service,
+      verifyApiKey: async () => linkedResourceActor,
+    })
+
+    const generationResponse = await app.request(`/${createdChat.id}/messages`, {
+      body: JSON.stringify({
+        aiGenerationId: "aigen_sibling",
+        parts: [{ text: "Not persisted.", type: "text" }],
+        role: "assistant",
+        source: "ai",
+        workspaceId: "workspace_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const runResponse = await app.request(`/${createdChat.id}/messages`, {
+      body: JSON.stringify({
+        agentRunId: "agrun_sibling",
+        parts: [{ text: "Also not persisted.", type: "text" }],
+        role: "assistant",
+        source: "agent",
+        workspaceId: "workspace_123",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const auditEvents = await Effect.runPromise(
+      audit.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_123",
+      })
+    )
+
+    await expect(generationResponse.json()).resolves.toEqual({
+      code: "CHAT_VALIDATION_FAILED",
+      error:
+        "Chat aiGenerationId must reference a record in the chat organization and exact workspace scope.",
+    })
+    await expect(runResponse.json()).resolves.toEqual({
+      code: "CHAT_VALIDATION_FAILED",
+      error:
+        "Chat agentRunId must reference a record in the chat organization and exact workspace scope.",
+    })
+    expect(generationResponse.status).toBe(400)
+    expect(runResponse.status).toBe(400)
+    expect(repository.listMessages()).toEqual([])
+    expect(auditEvents.map((event) => event.action)).toEqual(["chat.created"])
   })
 
   it("maps chat service errors to JSON responses", async () => {

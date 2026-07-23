@@ -1,4 +1,6 @@
-import { createChatService } from "@repo/chat"
+import { createAgentsService } from "@repo/agents"
+import { createAiGenerationReader } from "@repo/ai"
+import { createChatExecutionLinkValidator, createChatService } from "@repo/chat"
 
 import {
   addParticipantEffect,
@@ -24,7 +26,22 @@ export type {
 } from "./service/types.js"
 
 export function createChatsApiService(options: CreateChatsApiServiceOptions = {}): ChatsApiService {
-  const chatService = options.chat ?? createChatService()
+  const agentRuns = createAgentsService()
+  const chatService =
+    options.chat ??
+    createChatService({
+      executionLinks: createChatExecutionLinkValidator({
+        agentRuns: {
+          getAgentRunTargetEffect: (input) =>
+            agentRuns.getAgentResourceLinkTargetEffect({
+              organizationId: input.organizationId,
+              resourceId: input.agentRunId,
+              resourceType: "agent_run",
+            }),
+        },
+        aiGenerations: createAiGenerationReader(),
+      }),
+    })
 
   return {
     addParticipantEffect: (actor, input) => addParticipantEffect(chatService, actor, input),

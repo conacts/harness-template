@@ -2,6 +2,7 @@ export * from "./access.js"
 export * from "./chat.js"
 export * from "./errors.js"
 export {
+  createChatExecutionLinkValidator,
   createChatService,
   createOwnerPackageChatLinkedResourceValidator,
 } from "./service/index.js"
@@ -11,6 +12,7 @@ export type {
   AttachChatMessageResourceInput,
   CancelChatStreamInput,
   ChatHealth,
+  ChatExecutionLinkValidator,
   ChatLinkedResourceValidator,
   ChatOrganizationContext,
   ChatService,

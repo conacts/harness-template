@@ -58,6 +58,9 @@ importers:
       '@repo/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@repo/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@repo/api':
         specifier: workspace:*
         version: link:../../packages/api

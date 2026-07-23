@@ -23,6 +23,7 @@ import type {
   AgentToolInvocationRecord,
 } from "../repository/index.js"
 import type { AgentArtifactLinkValidator } from "./artifact-links.js"
+import type { AgentExecutionLinkValidator } from "./execution-links.js"
 
 export type AgentsHealth = {
   readonly ok: true
@@ -269,6 +270,7 @@ export type CreateAgentsServiceOptions = {
   readonly createRunId?: () => string
   readonly createStepId?: () => string
   readonly createToolInvocationId?: () => string
+  readonly executionLinks?: AgentExecutionLinkValidator
   readonly getRepository?: () => Promise<AgentsRepository> | AgentsRepository
   readonly now?: () => Date
   readonly packageName?: string

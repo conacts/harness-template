@@ -150,6 +150,13 @@ It should not own:
 The chat package is not a generic comments system. It is specifically for AI
 user chats and agent-visible transcripts.
 
+Caller-supplied `aiGenerationId` and `agentRunId` values are owner-verified
+through structural ports before a message or stream transaction. Application
+composition supplies the AI generation and Agent run readers; Chat must not
+import their repositories. Both readers receive the resolved Chat organization,
+and workspace equality is exact, including `null`, so organization-only and
+workspace-scoped records cannot be mixed.
+
 `packages/chat` uses Vercel Chat SDK 4.34, whose peer contract supports AI SDK
 v7. Keep its direct `ai` dependency aligned with `@repo/ai`, `@repo/agents`,
 and `@repo/tools`. Do not import raw `ai` or `@ai-sdk/*` types into the durable
@@ -186,6 +193,13 @@ It should not own:
 Agents should invoke registered tools. The template should not allow an agent
 run to call random package services without a durable tool id, policy, and
 audit trail.
+
+Caller-supplied AI generation links on steps and tool invocations, including
+approval-created invocations, are validated through an Agents-owned structural
+port backed by the AI generation reader. Validation uses the authorized run's
+organization and exact nullable workspace before any lifecycle write or audit.
+Agents must not query the AI generation repository directly, and a missing
+reader must fail closed.
 
 `packages/agents` owns the AI SDK v7 runtime boundary. Translate durable chat
 transcripts into v7 model messages here or in another runtime adapter, not by
