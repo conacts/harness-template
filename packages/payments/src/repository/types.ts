@@ -78,6 +78,25 @@ export type CreateCheckoutSessionRecordInput = {
   readonly successUrl: string
 }
 
+export type ClaimPendingCheckoutSessionRecordResult = {
+  readonly checkoutSession: BillingCheckoutSessionRecord
+  readonly created: boolean
+}
+
+export type ClaimCheckoutSessionProviderAttemptRecordInput = {
+  readonly attemptedAt: Date
+  readonly checkoutSessionId: string
+  readonly organizationId: string
+  readonly retryBefore: Date
+}
+
+export type ReleaseCheckoutSessionProviderAttemptRecordInput = {
+  readonly attemptedAt: Date
+  readonly checkoutSessionId: string
+  readonly errorSummary: string
+  readonly organizationId: string
+}
+
 export type MarkCheckoutSessionCompletedRecordInput = {
   readonly checkoutSessionId: string
   readonly completedAt: Date
@@ -117,6 +136,9 @@ export type PaymentsRepository = {
   readonly createCheckoutSessionRecordEffect: (
     input: CreateCheckoutSessionRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord, PaymentsRepositoryError>
+  readonly claimPendingCheckoutSessionRecordEffect: (
+    input: CreateCheckoutSessionRecordInput
+  ) => Effect.Effect<ClaimPendingCheckoutSessionRecordResult, PaymentsRepositoryError>
   readonly findBillingCustomerByOrganizationEffect: (
     input: FindBillingCustomerByOrganizationRecordInput
   ) => Effect.Effect<BillingCustomerRecord | null, PaymentsRepositoryError>
@@ -140,6 +162,12 @@ export type PaymentsRepository = {
   ) => Effect.Effect<BillingSubscriptionRecord | null, PaymentsRepositoryError>
   readonly markCheckoutSessionCompletedEffect: (
     input: MarkCheckoutSessionCompletedRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly claimCheckoutSessionProviderAttemptEffect: (
+    input: ClaimCheckoutSessionProviderAttemptRecordInput
+  ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
+  readonly releaseCheckoutSessionProviderAttemptEffect: (
+    input: ReleaseCheckoutSessionProviderAttemptRecordInput
   ) => Effect.Effect<BillingCheckoutSessionRecord | null, PaymentsRepositoryError>
   readonly attachCheckoutSessionProviderEffect: (
     input: AttachCheckoutSessionProviderRecordInput

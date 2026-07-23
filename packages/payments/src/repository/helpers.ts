@@ -5,7 +5,9 @@ import { billingCheckoutSession, billingSubscription } from "@repo/db/schema"
 import { PaymentsRepositoryError } from "../errors.js"
 import type {
   AttachCheckoutSessionProviderRecordInput,
+  ClaimCheckoutSessionProviderAttemptRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
+  ReleaseCheckoutSessionProviderAttemptRecordInput,
   UpsertSubscriptionSnapshotRecordInput,
 } from "./types.js"
 
@@ -13,6 +15,8 @@ export function createAttachedCheckoutSessionProviderValues(
   input: AttachCheckoutSessionProviderRecordInput
 ) {
   const values: Partial<typeof billingCheckoutSession.$inferInsert> = {
+    errorSummary: null,
+    providerAttemptStartedAt: null,
     providerCheckoutSessionId: input.providerCheckoutSessionId,
   }
 
@@ -21,6 +25,24 @@ export function createAttachedCheckoutSessionProviderValues(
   }
 
   return values
+}
+
+export function createClaimedCheckoutSessionProviderAttemptValues(
+  input: ClaimCheckoutSessionProviderAttemptRecordInput
+) {
+  return {
+    errorSummary: null,
+    providerAttemptStartedAt: input.attemptedAt,
+  } satisfies Partial<typeof billingCheckoutSession.$inferInsert>
+}
+
+export function createReleasedCheckoutSessionProviderAttemptValues(
+  input: ReleaseCheckoutSessionProviderAttemptRecordInput
+) {
+  return {
+    errorSummary: input.errorSummary,
+    providerAttemptStartedAt: null,
+  } satisfies Partial<typeof billingCheckoutSession.$inferInsert>
 }
 
 export function createCompletedCheckoutSessionValues(

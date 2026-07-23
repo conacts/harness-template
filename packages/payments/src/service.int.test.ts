@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { createAuditService, createDrizzleAuditEventRepository } from "@repo/audit"
 import {
   auditEvent,
   billingCheckoutSession,
@@ -10,10 +11,15 @@ import {
   organization,
 } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
+import { runDatabaseTransactionEffect } from "@repo/db/transaction"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
-import { paymentsAuditActions } from "./audit/index.js"
-import { PaymentsAuditRecordError, PaymentsLinkMismatchError } from "./errors.js"
+import { paymentsAuditActions, recordBillingCheckoutStartedAuditEffect } from "./audit/index.js"
+import {
+  PaymentsAuditRecordError,
+  PaymentsLinkMismatchError,
+  PaymentsStateError,
+} from "./errors.js"
 import type { StripeBillingProvider } from "./providers/stripe/index.js"
 import { createDrizzlePaymentsRepository } from "./repository.js"
 import { createPaymentsService, type PaymentsAccessAuthorizationInput } from "./service.js"
@@ -171,6 +177,132 @@ describe("payments service transaction integration", () => {
     expect(persistedCheckoutSession).toBeNull()
     expect(auditEvents).toEqual([])
     expect(createCheckoutSessionEffect).not.toHaveBeenCalled()
+  })
+
+  it("atomically claims one audited hosted intent across concurrent transactions", async () => {
+    const organizationRecord = await createTestOrganization("hosted_checkout_concurrent")
+    const customer = await createBillingCustomerFixture(organizationRecord.id)
+    const runId = crypto.randomUUID().slice(0, 8)
+
+    const claimIntent = (suffix: string) =>
+      Effect.runPromise(
+        runDatabaseTransactionEffect((transaction) => {
+          const repository = createDrizzlePaymentsRepository(transaction)
+          const audit = createAuditService({
+            getRepository: () => createDrizzleAuditEventRepository(transaction),
+          })
+
+          return Effect.gen(function* () {
+            const claim = yield* repository.claimPendingCheckoutSessionRecordEffect({
+              billingCustomerId: customer.id,
+              cancelUrl: "https://example.com/cancel",
+              expiresAt: new Date("2026-07-24T06:00:00.000Z"),
+              id: `billing_checkout_concurrent_${suffix}_${runId}`,
+              idempotencyKey: `checkout_concurrent_${suffix}_${runId}`,
+              metadataJson: {
+                checkoutUrlRequested: true,
+                providerPriceId: "price_test_fixed_monthly",
+              },
+              mode: "subscription",
+              organizationId: organizationRecord.id,
+              provider: "stripe",
+              successUrl: "https://example.com/success",
+            })
+
+            if (claim.created) {
+              yield* recordBillingCheckoutStartedAuditEffect(audit, {
+                checkoutSession: claim.checkoutSession,
+              })
+            }
+
+            return claim
+          })
+        })
+      )
+
+    const claims = await Promise.all([claimIntent("a"), claimIntent("b")])
+    const pendingRows = await dbClient.db
+      .select()
+      .from(billingCheckoutSession)
+      .where(
+        and(
+          eq(billingCheckoutSession.organizationId, organizationRecord.id),
+          eq(billingCheckoutSession.status, "pending")
+        )
+      )
+    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+
+    expect(claims.filter((claim) => claim.created)).toHaveLength(1)
+    expect(new Set(claims.map((claim) => claim.checkoutSession.id))).toEqual(
+      new Set([pendingRows[0]?.id])
+    )
+    expect(pendingRows).toHaveLength(1)
+    expect(auditEvents.map((event) => event.action)).toEqual([paymentsAuditActions.checkoutStarted])
+  })
+
+  it("serializes concurrent provider entry for the authoritative intent", async () => {
+    const organizationRecord = await createTestOrganization("hosted_checkout_provider_claim")
+    await createBillingCustomerFixture(organizationRecord.id)
+    const checkoutSessionId = `billing_checkout_provider_claim_${crypto.randomUUID().slice(0, 8)}`
+    let releaseProvider!: () => void
+    let reportProviderStarted!: () => void
+    const providerRelease = new Promise<void>((resolve) => {
+      releaseProvider = resolve
+    })
+    const providerStarted = new Promise<void>((resolve) => {
+      reportProviderStarted = resolve
+    })
+    const createCheckoutSessionEffect = vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(
+      () =>
+        Effect.promise(async () => {
+          reportProviderStarted()
+          await providerRelease
+
+          return {
+            expiresAt: new Date("2026-07-24T06:00:00.000Z"),
+            providerCheckoutSessionId: "cs_provider_claim",
+            providerSubscriptionId: null,
+            url: "https://checkout.stripe.com/cs_provider_claim",
+          }
+        })
+    )
+    const stripe = {
+      constructWebhookEventEffect: () => Effect.die("webhook should not run"),
+      createCheckoutSessionEffect,
+      createCustomerEffect: () => Effect.die("customer creation should not run"),
+      getFixedMonthlyPriceId: () => "price_test_fixed_monthly",
+      retrieveSubscriptionEffect: () => Effect.die("subscription retrieval should not run"),
+    } satisfies StripeBillingProvider
+    const service = createPaymentsService({
+      createCheckoutSessionId: () => checkoutSessionId,
+      now: () => new Date("2026-07-23T07:00:00.000Z"),
+      stripe,
+    })
+    const input = {
+      authorization: createPaymentsAuthorization(organizationRecord.id),
+      cancelUrl: "https://example.com/cancel",
+      organizationId: organizationRecord.id,
+      successUrl: "https://example.com/success",
+    } as const
+
+    const winnerPromise = Effect.runPromise(service.createHostedCheckoutSessionEffect(input))
+    await providerStarted
+    const loserError = await Effect.runPromise(
+      Effect.flip(service.createHostedCheckoutSessionEffect(input))
+    )
+    releaseProvider()
+    const winner = await winnerPromise
+    const persistedCheckout = await getBillingCheckoutSession(
+      checkoutSessionId,
+      organizationRecord.id
+    )
+    const auditEvents = await listBillingAuditEvents(checkoutSessionId, organizationRecord.id)
+
+    expect(loserError).toBeInstanceOf(PaymentsStateError)
+    expect(winner.checkoutSession.providerCheckoutSessionId).toBe("cs_provider_claim")
+    expect(persistedCheckout?.providerAttemptStartedAt).toBeNull()
+    expect(createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
+    expect(auditEvents.map((event) => event.action)).toEqual([paymentsAuditActions.checkoutStarted])
   })
 
   it("rejects checkout session creation for another organization's customer", async () => {

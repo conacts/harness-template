@@ -75,6 +75,7 @@ export function buildBillingCheckoutSessionRecord(
     mode: input.mode,
     organizationId: input.organizationId,
     provider: input.provider,
+    providerAttemptStartedAt: null,
     providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
     status: input.status ?? "pending",
     successUrl: input.successUrl,

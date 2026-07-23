@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, isNull, lt, or } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { billingCheckoutSession, billingCustomer, billingSubscription } from "@repo/db/schema"
@@ -7,13 +7,17 @@ import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 import { PaymentsRepositoryError } from "../errors.js"
 import {
   createAttachedCheckoutSessionProviderValues,
+  createClaimedCheckoutSessionProviderAttemptValues,
   createCompletedCheckoutSessionValues,
+  createReleasedCheckoutSessionProviderAttemptValues,
   createSubscriptionSnapshotValues,
   createSubscriptionSnapshotUpdateValues,
   requireSingleRecord,
 } from "./helpers.js"
 import type {
   AttachCheckoutSessionProviderRecordInput,
+  ClaimCheckoutSessionProviderAttemptRecordInput,
+  ClaimPendingCheckoutSessionRecordResult,
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   FindBillingCheckoutSessionByIdRecordInput,
@@ -25,6 +29,7 @@ import type {
   FindPendingCheckoutSessionByOrganizationRecordInput,
   MarkCheckoutSessionCompletedRecordInput,
   PaymentsRepository,
+  ReleaseCheckoutSessionProviderAttemptRecordInput,
   UpsertSubscriptionSnapshotRecordInput,
 } from "./types.js"
 
@@ -243,6 +248,49 @@ export function createDrizzlePaymentsRepository(
     }
   )
 
+  const claimPendingCheckoutSessionRecordEffect = Effect.fn(
+    "payments.repository.claimPendingCheckoutSession"
+  )(function* (input: CreateCheckoutSessionRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database.insert(billingCheckoutSession).values(input).onConflictDoNothing().returning(),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "claimPendingCheckoutSessionRecord",
+        }),
+    })
+    const createdCheckoutSession = rows[0]
+
+    if (createdCheckoutSession) {
+      return {
+        checkoutSession: createdCheckoutSession,
+        created: true,
+      } satisfies ClaimPendingCheckoutSessionRecordResult
+    }
+
+    const checkoutSession = yield* findPendingCheckoutSessionByOrganizationEffect({
+      organizationId: input.organizationId,
+      provider: input.provider,
+    })
+
+    if (!checkoutSession) {
+      return yield* Effect.fail(
+        new PaymentsRepositoryError({
+          cause: new Error(
+            "Checkout intent claim conflicted without an authoritative pending session."
+          ),
+          operation: "claimPendingCheckoutSessionRecord",
+        })
+      )
+    }
+
+    return {
+      checkoutSession,
+      created: false,
+    } satisfies ClaimPendingCheckoutSessionRecordResult
+  })
+
   const markCheckoutSessionCompletedEffect = Effect.fn(
     "payments.repository.markCheckoutSessionCompleted"
   )(function* (input: MarkCheckoutSessionCompletedRecordInput) {
@@ -324,8 +372,69 @@ export function createDrizzlePaymentsRepository(
     }
   )
 
+  const claimCheckoutSessionProviderAttemptEffect = Effect.fn(
+    "payments.repository.claimCheckoutSessionProviderAttempt"
+  )(function* (input: ClaimCheckoutSessionProviderAttemptRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(billingCheckoutSession)
+          .set(createClaimedCheckoutSessionProviderAttemptValues(input))
+          .where(
+            and(
+              eq(billingCheckoutSession.id, input.checkoutSessionId),
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.status, "pending"),
+              isNull(billingCheckoutSession.providerCheckoutSessionId),
+              or(
+                isNull(billingCheckoutSession.providerAttemptStartedAt),
+                lt(billingCheckoutSession.providerAttemptStartedAt, input.retryBefore)
+              )
+            )
+          )
+          .returning(),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "claimCheckoutSessionProviderAttempt",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
+  const releaseCheckoutSessionProviderAttemptEffect = Effect.fn(
+    "payments.repository.releaseCheckoutSessionProviderAttempt"
+  )(function* (input: ReleaseCheckoutSessionProviderAttemptRecordInput) {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .update(billingCheckoutSession)
+          .set(createReleasedCheckoutSessionProviderAttemptValues(input))
+          .where(
+            and(
+              eq(billingCheckoutSession.id, input.checkoutSessionId),
+              eq(billingCheckoutSession.organizationId, input.organizationId),
+              eq(billingCheckoutSession.status, "pending"),
+              eq(billingCheckoutSession.providerAttemptStartedAt, input.attemptedAt),
+              isNull(billingCheckoutSession.providerCheckoutSessionId)
+            )
+          )
+          .returning(),
+      catch: (cause) =>
+        new PaymentsRepositoryError({
+          cause,
+          operation: "releaseCheckoutSessionProviderAttempt",
+        }),
+    })
+
+    return rows[0] ?? null
+  })
+
   return {
     attachCheckoutSessionProviderEffect,
+    claimCheckoutSessionProviderAttemptEffect,
+    claimPendingCheckoutSessionRecordEffect,
     createBillingCustomerRecordEffect,
     createCheckoutSessionRecordEffect,
     findBillingCustomerByIdEffect,
@@ -336,6 +445,7 @@ export function createDrizzlePaymentsRepository(
     findCheckoutSessionByIdEffect,
     findPendingCheckoutSessionByOrganizationEffect,
     markCheckoutSessionCompletedEffect,
+    releaseCheckoutSessionProviderAttemptEffect,
     upsertSubscriptionSnapshotEffect,
   }
 }

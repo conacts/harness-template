@@ -1,0 +1,2 @@
+ALTER TABLE "billing_checkout_session" ADD COLUMN "provider_attempt_started_at" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "billing_checkout_session_pending_hosted_organization_provider_unique" ON "billing_checkout_session" USING btree ("organization_id","provider") WHERE "billing_checkout_session"."status" = 'pending' and "billing_checkout_session"."metadata_json" ->> 'checkoutUrlRequested' = 'true';

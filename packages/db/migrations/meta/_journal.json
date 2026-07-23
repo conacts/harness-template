@@ -106,6 +106,13 @@
       "when": 1784742312031,
       "tag": "0014_blushing_frightful_four",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1784791263260,
+      "tag": "0015_cool_blacklash",
+      "breakpoints": true
     }
   ]
 }

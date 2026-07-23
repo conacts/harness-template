@@ -193,6 +193,23 @@ keeps the complete retry window inside
 Stripe's documented minimum 24-hour idempotency retention while making the
 provider Session's terminal boundary durable locally.
 
+Pending hosted intents are claimed atomically per organization and provider.
+The database's partial unique constraint makes one audited intent
+authoritative even when multiple requests complete their initial pending read
+at the same time. A losing request returns the stable pending-state conflict
+before provider I/O; it does not create another audit event or invent a second
+Stripe idempotency key.
+
+Provider entry is a separate atomic claim on the authoritative intent.
+`provider_attempt_started_at` prevents overlapping requests from both entering
+`stripe.checkout.sessions.create`, while keeping that Stripe call outside the
+intent transaction. A returned provider or attachment failure releases the
+claim and records only a safe retry summary, so a compatible retry reuses the
+same Price, URLs, expiration, and idempotency key. An interrupted process leaves
+the attempt claimed conservatively; a compatible request may reclaim it after
+the 15-minute attempt lease. Stripe's unchanged idempotency key protects that
+crash-recovery call from creating another provider Session.
+
 If Stripe succeeds but its response or the safe session-id attachment is lost,
 a matching retry resumes the providerless intent with the exact same Price,
 parameters, and key only while its persisted expiration remains more than
