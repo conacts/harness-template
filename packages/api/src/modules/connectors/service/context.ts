@@ -4,6 +4,7 @@ import { ConnectorsInputError, type ConnectorAccessAuthorizationInput } from "@r
 import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
 import { Effect } from "effect"
 
+import { createApiKeyAccessAuthorization } from "../../../access-authorization.js"
 import { ConnectorsOrganizationForbiddenError } from "../errors.js"
 import type { CreateConnectorConnectionRequest } from "../schemas.js"
 
@@ -44,31 +45,11 @@ export function createAuditActor(actor: ApiActorContext): AuditActor {
 export function createDocumentAccessAuthorization(
   actor: ApiActorContext
 ): DocumentsAccessAuthorizationInput {
-  return createApiKeyActionAuthorization(actor)
+  return createApiKeyAccessAuthorization(actor)
 }
 
 export function createConnectorAccessAuthorization(
   actor: ApiActorContext
 ): ConnectorAccessAuthorizationInput {
-  return createApiKeyActionAuthorization(actor)
-}
-
-function createApiKeyActionAuthorization(
-  actor: ApiActorContext
-): DocumentsAccessAuthorizationInput & ConnectorAccessAuthorizationInput {
-  return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants: Object.entries(actor.permissions)
-      .map(([resource, actions]) => ({
-        permissions: [...new Set(actions)].sort(),
-        resource,
-      }))
-      .sort((left, right) => left.resource.localeCompare(right.resource)),
-  }
+  return createApiKeyAccessAuthorization(actor)
 }
