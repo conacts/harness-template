@@ -85,6 +85,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@repo/harness": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",

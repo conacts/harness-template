@@ -242,7 +242,7 @@ describe("PaymentsService", () => {
       const repository = createMemoryPaymentsRepository()
       const audit = createMemoryAuditService()
       const stripe = createStripeBillingProviderStub()
-      const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+      const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
       const service = createPaymentsService({
         audit,
         createCheckoutSessionId: () => `billing_checkout_blocked_${status}`,
@@ -280,7 +280,7 @@ describe("PaymentsService", () => {
       })
       expect(stripe.createCustomerEffect).not.toHaveBeenCalled()
       expect(stripe.createCheckoutSessionEffect).not.toHaveBeenCalled()
-      expect(createCheckoutRecord).not.toHaveBeenCalled()
+      expect(claimCheckoutRecord).not.toHaveBeenCalled()
       expect(audit.events).toEqual([])
     }
   )
@@ -317,11 +317,122 @@ describe("PaymentsService", () => {
     expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
   })
 
+  it("allows only one concurrent hosted checkout request to reach Stripe", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_concurrent",
+        organizationId: "org_123",
+        provider: "stripe",
+        providerCustomerId: "cus_concurrent",
+      })
+    )
+    let releaseProvider!: () => void
+    let reportProviderStarted!: () => void
+    const providerRelease = new Promise<void>((resolve) => {
+      releaseProvider = resolve
+    })
+    const providerStarted = new Promise<void>((resolve) => {
+      reportProviderStarted = resolve
+    })
+    const createCheckoutSessionEffect = vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(
+      () =>
+        Effect.promise(async () => {
+          reportProviderStarted()
+          await providerRelease
+
+          return {
+            expiresAt: hostedCheckoutExpiresAt,
+            providerCheckoutSessionId: "cs_concurrent",
+            providerSubscriptionId: null,
+            url: "https://checkout.stripe.com/cs_concurrent",
+          }
+        })
+    )
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_concurrent",
+      getRepository: () => repository,
+      now: () => hostedCheckoutRequestedAt,
+      stripe: createStripeBillingProviderStub({ createCheckoutSessionEffect }),
+    })
+    const input = {
+      authorization: createPaymentsAuthorization("org_123", [
+        { permissions: ["create"], resource: "billing_checkout_session" },
+      ]),
+      cancelUrl: "https://example.com/cancel",
+      organizationId: "org_123",
+      successUrl: "https://example.com/success",
+    } as const
+
+    const winnerPromise = Effect.runPromise(service.createHostedCheckoutSessionEffect(input))
+    await providerStarted
+    const loserExit = await Effect.runPromiseExit(service.createHostedCheckoutSessionEffect(input))
+    releaseProvider()
+    const winner = await winnerPromise
+
+    expect(findFailedError(loserExit)).toMatchObject({
+      action: "create hosted checkout session",
+      resourceId: "billing_checkout_concurrent",
+      resourceType: "checkout_session",
+      status: "pending",
+    })
+    expect(winner.checkoutSession.id).toBe("billing_checkout_concurrent")
+    expect(createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
+    expect(audit.events.map((event) => event.action)).toEqual([
+      paymentsAuditActions.checkoutStarted,
+    ])
+  })
+
+  it("starts the provider-attempt lease from a fresh pre-provider timestamp", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const audit = createMemoryAuditService()
+    const stripe = createStripeBillingProviderStub()
+    const providerAttemptedAt = new Date(hostedCheckoutRequestedAt.getTime() + 16 * 60 * 1_000)
+    const now = vi
+      .fn<() => Date>()
+      .mockReturnValueOnce(hostedCheckoutRequestedAt)
+      .mockReturnValueOnce(providerAttemptedAt)
+    const claimProviderAttempt = vi.spyOn(repository, "claimCheckoutSessionProviderAttemptEffect")
+    const service = createPaymentsService({
+      audit,
+      createCheckoutSessionId: () => "billing_checkout_delayed_provider",
+      createCustomerId: () => "billing_customer_delayed_provider",
+      getRepository: () => repository,
+      now,
+      stripe,
+    })
+
+    const result = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization: createPaymentsAuthorization("org_123", [
+          { permissions: ["create"], resource: "billing_checkout_session" },
+        ]),
+        cancelUrl: "https://example.com/cancel",
+        organizationId: "org_123",
+        successUrl: "https://example.com/success",
+      })
+    )
+
+    expect(now).toHaveBeenCalledTimes(2)
+    expect(claimProviderAttempt).toHaveBeenCalledWith({
+      attemptedAt: providerAttemptedAt,
+      checkoutSessionId: "billing_checkout_delayed_provider",
+      organizationId: "org_123",
+      retryBefore: new Date(providerAttemptedAt.getTime() - 15 * 60 * 1_000),
+    })
+    expect(result.checkoutSession.expiresAt).toEqual(hostedCheckoutExpiresAt)
+    expect(claimProviderAttempt.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
+    )
+  })
+
   it("records the hosted checkout intent before creating and attaching the Stripe session", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const stripe = createStripeBillingProviderStub()
-    const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+    const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
     const attachCheckoutProvider = vi.spyOn(repository, "attachCheckoutSessionProviderEffect")
     const service = createPaymentsService({
       audit,
@@ -343,7 +454,7 @@ describe("PaymentsService", () => {
     )
 
     expect(stripe.createCheckoutSessionEffect).toHaveBeenCalledTimes(1)
-    expect(createCheckoutRecord).toHaveBeenCalledWith(
+    expect(claimCheckoutRecord).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "billing_checkout_ordered",
         idempotencyKey: "harness:billing.checkout_session.create:org_123:billing_checkout_ordered",
@@ -356,7 +467,7 @@ describe("PaymentsService", () => {
       organizationId: "org_123",
       providerCheckoutSessionId: "cs_test_123",
     })
-    expect(createCheckoutRecord.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+    expect(claimCheckoutRecord.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
       vi.mocked(stripe.createCheckoutSessionEffect).mock.invocationCallOrder[0] ?? 0
     )
     expect(
@@ -442,7 +553,7 @@ describe("PaymentsService", () => {
   it("keeps the audited checkout intent recoverable when Stripe session creation fails", async () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
-    const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+    const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
     const stripe = createStripeBillingProviderStub({
       createCheckoutSessionEffect: vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
         Effect.fail(
@@ -480,7 +591,7 @@ describe("PaymentsService", () => {
     )
 
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsProviderError)
-    expect(createCheckoutRecord).toHaveBeenCalledTimes(1)
+    expect(claimCheckoutRecord).toHaveBeenCalledTimes(1)
     expect(persistedCheckout).toMatchObject({
       id: "billing_checkout_provider_failed",
       expiresAt: hostedCheckoutExpiresAt,
@@ -612,7 +723,7 @@ describe("PaymentsService", () => {
     const memoryRepository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     let fixedPriceId: "price_original" | "price_reconfigured" = "price_original"
-    const getFixedMonthlyPriceId = vi.fn(() => fixedPriceId)
+    const getFixedMonthlyPriceId = vi.fn<() => typeof fixedPriceId>(() => fixedPriceId)
     const stripe = createStripeBillingProviderStub({ getFixedMonthlyPriceId })
     const createCheckoutSessionId = vi
       .fn<() => string>()
@@ -638,7 +749,7 @@ describe("PaymentsService", () => {
         return memoryRepository.attachCheckoutSessionProviderEffect(input)
       }),
     } satisfies PaymentsRepository
-    const createCheckoutRecord = vi.spyOn(repository, "createCheckoutSessionRecordEffect")
+    const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
     const service = createPaymentsService({
       audit,
       createCheckoutSessionId,
@@ -669,7 +780,7 @@ describe("PaymentsService", () => {
 
     expect(findFailedError(firstExit)).toBeInstanceOf(PaymentsRepositoryError)
     expect(createCheckoutSessionId).toHaveBeenCalledTimes(1)
-    expect(createCheckoutRecord).toHaveBeenCalledTimes(1)
+    expect(claimCheckoutRecord).toHaveBeenCalledTimes(1)
     expect(getFixedMonthlyPriceId).toHaveBeenCalledTimes(1)
     expect(providerCalls).toHaveLength(2)
     expect(providerCalls[1]?.[0]).toEqual(providerCalls[0]?.[0])
@@ -1718,7 +1829,9 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
         metadataJson: input.metadataJson ?? null,
         mode: input.mode,
         organizationId: input.organizationId,
+        pendingHostedClaimAuthoritative: true,
         provider: input.provider,
+        providerAttemptStartedAt: null,
         providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
         status: input.status ?? "pending",
         successUrl: input.successUrl,
@@ -1728,6 +1841,79 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
       checkoutSessions.push(record)
 
       return Effect.succeed(record)
+    },
+    claimPendingCheckoutSessionRecordEffect: (input) => {
+      const existing = checkoutSessions.find(
+        (checkoutSession) =>
+          checkoutSession.organizationId === input.organizationId &&
+          checkoutSession.provider === input.provider &&
+          checkoutSession.status === "pending" &&
+          checkoutSession.pendingHostedClaimAuthoritative &&
+          checkoutSession.metadataJson?.checkoutUrlRequested === true
+      )
+
+      if (existing) {
+        return Effect.succeed({
+          checkoutSession: existing,
+          created: false,
+        })
+      }
+
+      const now = new Date()
+      const checkoutSession = {
+        billingCustomerId: input.billingCustomerId,
+        cancelUrl: input.cancelUrl,
+        completedAt: null,
+        createdAt: now,
+        errorSummary: null,
+        expiresAt: input.expiresAt ?? null,
+        id: input.id,
+        idempotencyKey: input.idempotencyKey ?? null,
+        metadataJson: input.metadataJson ?? null,
+        mode: input.mode,
+        organizationId: input.organizationId,
+        pendingHostedClaimAuthoritative: true,
+        provider: input.provider,
+        providerAttemptStartedAt: null,
+        providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
+        status: input.status ?? "pending",
+        successUrl: input.successUrl,
+        updatedAt: now,
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions.push(checkoutSession)
+
+      return Effect.succeed({
+        checkoutSession,
+        created: true,
+      })
+    },
+    claimCheckoutSessionProviderAttemptEffect: (input) => {
+      const index = checkoutSessions.findIndex(
+        (checkoutSession) =>
+          checkoutSession.id === input.checkoutSessionId &&
+          checkoutSession.organizationId === input.organizationId &&
+          checkoutSession.status === "pending" &&
+          !checkoutSession.providerCheckoutSessionId &&
+          (!checkoutSession.providerAttemptStartedAt ||
+            checkoutSession.providerAttemptStartedAt < input.retryBefore)
+      )
+      const existing = checkoutSessions[index]
+
+      if (!existing) {
+        return Effect.succeed(null)
+      }
+
+      const updated = {
+        ...existing,
+        errorSummary: null,
+        providerAttemptStartedAt: input.attemptedAt,
+        updatedAt: new Date(),
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions[index] = updated
+
+      return Effect.succeed(updated)
     },
     attachCheckoutSessionProviderEffect: (input) => {
       const index = checkoutSessions.findIndex(
@@ -1744,7 +1930,9 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
 
       const updated = {
         ...existing,
+        errorSummary: null,
         expiresAt: input.expiresAt !== undefined ? input.expiresAt : existing.expiresAt,
+        providerAttemptStartedAt: null,
         providerCheckoutSessionId: input.providerCheckoutSessionId,
         updatedAt: new Date(),
       } satisfies BillingCheckoutSessionRecord
@@ -1828,10 +2016,37 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
         completedAt: input.completedAt,
         errorSummary: null,
         metadataJson: input.metadataJson ?? existing.metadataJson,
+        providerAttemptStartedAt: null,
         providerCheckoutSessionId:
           input.providerCheckoutSessionId ?? existing.providerCheckoutSessionId,
         status: "completed",
         updatedAt: input.completedAt,
+      } satisfies BillingCheckoutSessionRecord
+
+      checkoutSessions[index] = updated
+
+      return Effect.succeed(updated)
+    },
+    releaseCheckoutSessionProviderAttemptEffect: (input) => {
+      const index = checkoutSessions.findIndex(
+        (checkoutSession) =>
+          checkoutSession.id === input.checkoutSessionId &&
+          checkoutSession.organizationId === input.organizationId &&
+          checkoutSession.status === "pending" &&
+          checkoutSession.providerAttemptStartedAt?.getTime() === input.attemptedAt.getTime() &&
+          !checkoutSession.providerCheckoutSessionId
+      )
+      const existing = checkoutSessions[index]
+
+      if (!existing) {
+        return Effect.succeed(null)
+      }
+
+      const updated = {
+        ...existing,
+        errorSummary: input.errorSummary,
+        providerAttemptStartedAt: null,
+        updatedAt: new Date(),
       } satisfies BillingCheckoutSessionRecord
 
       checkoutSessions[index] = updated

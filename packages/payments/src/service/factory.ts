@@ -74,7 +74,10 @@ import { createHandledWebhookResult, createUnhandledWebhookResult } from "./webh
 
 const stripeCheckoutSessionLifetimeMs = 23 * 60 * 60 * 1_000
 const stripeCheckoutSessionMinimumCreationHorizonMs = 30 * 60 * 1_000
+const stripeCheckoutSessionProviderAttemptLeaseMs = 15 * 60 * 1_000
 const checkoutIntentProviderPriceIdMetadataKey = "providerPriceId"
+const checkoutProviderAttemptRetryableSummary =
+  "Hosted Checkout provider attempt requires idempotent retry."
 
 export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
   const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
@@ -191,6 +194,49 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     } satisfies BillingStatus
   })
 
+  const prepareCheckoutSessionRecordEffect = Effect.fn("payments.service.prepareCheckoutSession")(
+    function* (input: CreateCheckoutSessionRecordInput) {
+      const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
+        "billingCheckoutSessionId",
+        input.id ?? createCheckoutSessionId()
+      )
+      const organizationId = yield* normalizeRequiredTextEffect(
+        "organizationId",
+        input.organizationId
+      )
+      yield* requirePaymentsActionAccessEffect({
+        actionId: "payments.checkout_session.create",
+        authorization: input.authorization,
+        organizationId,
+      })
+      const billingCustomerId = yield* normalizeRequiredTextEffect(
+        "billingCustomerId",
+        input.billingCustomerId
+      )
+      const provider = input.provider ?? "stripe"
+
+      return {
+        billingCustomerId,
+        cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
+        expiresAt: input.expiresAt,
+        id: billingCheckoutSessionId,
+        idempotencyKey:
+          normalizeOptionalText(input.idempotencyKey) ??
+          createStripeCheckoutSessionIdempotencyKey({
+            billingCheckoutSessionId,
+            organizationId,
+          }),
+        metadataJson: input.metadataJson,
+        mode: input.mode,
+        organizationId,
+        provider,
+        providerCheckoutSessionId: normalizeOptionalText(input.providerCheckoutSessionId),
+        status: "pending",
+        successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
+      } satisfies CreateCheckoutSessionRepositoryRecordInput
+    }
+  )
+
   const createHostedCheckoutSessionEffect = Effect.fn(
     "payments.service.createHostedCheckoutSession"
   )(function* (input: CreateHostedCheckoutSessionInput) {
@@ -230,6 +276,17 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         provider: "stripe",
       }
     )
+
+    if (pendingCheckoutSession && !pendingCheckoutSession.pendingHostedClaimAuthoritative) {
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "create hosted checkout session",
+          resourceId: pendingCheckoutSession.id,
+          resourceType: "checkout_session",
+          status: pendingCheckoutSession.status,
+        })
+      )
+    }
 
     const requestedAt = now()
     const resumableCheckout = resolveResumableCheckoutIntent(pendingCheckoutSession, requestedAt)
@@ -276,102 +333,115 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     const expiresAt =
       resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
     const priceId = resumableCheckout?.priceId ?? stripeProvider.getFixedMonthlyPriceId()
-    const checkoutIntent =
-      resumableCheckoutIntent ??
-      (yield* createCheckoutSessionRecordEffect({
-        actor: input.actor,
-        authorization: input.authorization,
-        billingCustomerId: customer.id,
-        cancelUrl,
-        context: input.context,
-        expiresAt,
-        id: billingCheckoutSessionId,
-        idempotencyKey,
-        metadataJson: {
-          checkoutUrlRequested: true,
-          [checkoutIntentProviderPriceIdMetadataKey]: priceId,
-        },
-        mode: "subscription",
-        organizationId,
-        successUrl,
-      }))
-    const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
-      billingCheckoutSessionId,
-      billingCustomerId: customer.id,
-      cancelUrl: checkoutIntent.cancelUrl,
-      expiresAt,
-      idempotencyKey,
-      organizationId,
-      priceId,
-      providerCustomerId: customer.providerCustomerId,
-      successUrl: checkoutIntent.successUrl,
-    })
-    const attachedCheckoutSession = yield* repository.attachCheckoutSessionProviderEffect({
+    const checkoutIntent = resumableCheckoutIntent
+      ? resumableCheckoutIntent
+      : yield* claimHostedCheckoutSessionRecordEffect({
+          actor: input.actor,
+          authorization: input.authorization,
+          billingCustomerId: customer.id,
+          cancelUrl,
+          context: input.context,
+          expiresAt,
+          id: billingCheckoutSessionId,
+          idempotencyKey,
+          metadataJson: {
+            checkoutUrlRequested: true,
+            [checkoutIntentProviderPriceIdMetadataKey]: priceId,
+          },
+          mode: "subscription",
+          organizationId,
+          successUrl,
+        }).pipe(
+          Effect.flatMap((claim) =>
+            claim.created
+              ? Effect.succeed(claim.checkoutSession)
+              : Effect.fail(
+                  new PaymentsStateError({
+                    action: "create hosted checkout session",
+                    resourceId: claim.checkoutSession.id,
+                    resourceType: "checkout_session",
+                    status: claim.checkoutSession.status,
+                  })
+                )
+          )
+        )
+    const providerAttemptedAt = now()
+    const claimedProviderAttempt = yield* repository.claimCheckoutSessionProviderAttemptEffect({
+      attemptedAt: providerAttemptedAt,
       checkoutSessionId: checkoutIntent.id,
-      expiresAt: providerCheckoutSession.expiresAt,
       organizationId,
-      providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
+      retryBefore: new Date(
+        providerAttemptedAt.getTime() - stripeCheckoutSessionProviderAttemptLeaseMs
+      ),
     })
-    const checkoutSession =
-      attachedCheckoutSession ??
-      (yield* resolveAttachedCheckoutSessionEffect({
+
+    if (!claimedProviderAttempt) {
+      return yield* Effect.fail(
+        new PaymentsStateError({
+          action: "create hosted checkout session",
+          resourceId: checkoutIntent.id,
+          resourceType: "checkout_session",
+          status: checkoutIntent.status,
+        })
+      )
+    }
+
+    const providerResult = yield* Effect.gen(function* () {
+      const providerCheckoutSession = yield* stripeProvider.createCheckoutSessionEffect({
+        billingCheckoutSessionId: checkoutIntent.id,
+        billingCustomerId: checkoutIntent.billingCustomerId,
+        cancelUrl: checkoutIntent.cancelUrl,
+        expiresAt,
+        idempotencyKey,
+        organizationId,
+        priceId,
+        providerCustomerId: customer.providerCustomerId,
+        successUrl: checkoutIntent.successUrl,
+      })
+      const attachedCheckoutSession = yield* repository.attachCheckoutSessionProviderEffect({
         checkoutSessionId: checkoutIntent.id,
+        expiresAt: providerCheckoutSession.expiresAt,
         organizationId,
         providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
-      }))
+      })
+      const checkoutSession =
+        attachedCheckoutSession ??
+        (yield* resolveAttachedCheckoutSessionEffect({
+          checkoutSessionId: checkoutIntent.id,
+          organizationId,
+          providerCheckoutSessionId: providerCheckoutSession.providerCheckoutSessionId,
+        }))
 
-    return {
-      checkoutSession,
-      provider: providerCheckoutSession,
-    } satisfies HostedCheckoutSessionResult
+      return {
+        checkoutSession,
+        provider: providerCheckoutSession,
+      } satisfies HostedCheckoutSessionResult
+    }).pipe(
+      Effect.catch((error) =>
+        repository
+          .releaseCheckoutSessionProviderAttemptEffect({
+            attemptedAt: providerAttemptedAt,
+            checkoutSessionId: checkoutIntent.id,
+            errorSummary: checkoutProviderAttemptRetryableSummary,
+            organizationId,
+          })
+          .pipe(Effect.flatMap(() => Effect.fail(error)))
+      )
+    )
+
+    return providerResult
   })
 
   const createCheckoutSessionRecordEffect = Effect.fn("payments.service.createCheckoutSession")(
     function* (input: CreateCheckoutSessionRecordInput) {
-      const billingCheckoutSessionId = yield* normalizeRequiredTextEffect(
-        "billingCheckoutSessionId",
-        input.id ?? createCheckoutSessionId()
-      )
-      const organizationId = yield* normalizeRequiredTextEffect(
-        "organizationId",
-        input.organizationId
-      )
-      yield* requirePaymentsActionAccessEffect({
-        actionId: "payments.checkout_session.create",
-        authorization: input.authorization,
-        organizationId,
-      })
-      const billingCustomerId = yield* normalizeRequiredTextEffect(
-        "billingCustomerId",
-        input.billingCustomerId
-      )
-      const provider = input.provider ?? "stripe"
-      const createRecordInput = {
-        billingCustomerId,
-        cancelUrl: yield* normalizeRequiredUrlEffect("cancelUrl", input.cancelUrl),
-        expiresAt: input.expiresAt,
-        id: billingCheckoutSessionId,
-        idempotencyKey:
-          normalizeOptionalText(input.idempotencyKey) ??
-          createStripeCheckoutSessionIdempotencyKey({
-            billingCheckoutSessionId,
-            organizationId,
-          }),
-        metadataJson: input.metadataJson,
-        mode: input.mode,
-        organizationId,
-        provider,
-        providerCheckoutSessionId: normalizeOptionalText(input.providerCheckoutSessionId),
-        status: "pending",
-        successUrl: yield* normalizeRequiredUrlEffect("successUrl", input.successUrl),
-      } satisfies CreateCheckoutSessionRepositoryRecordInput
+      const createRecordInput = yield* prepareCheckoutSessionRecordEffect(input)
 
       const checkoutSession = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {
           yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
-            billingCustomerId,
-            expectedOrganizationId: organizationId,
-            expectedProvider: provider,
+            billingCustomerId: createRecordInput.billingCustomerId,
+            expectedOrganizationId: createRecordInput.organizationId,
+            expectedProvider: createRecordInput.provider,
           })
 
           const record = yield* repository.createCheckoutSessionRecordEffect(createRecordInput)
@@ -389,6 +459,34 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       return checkoutSession
     }
   )
+
+  const claimHostedCheckoutSessionRecordEffect = Effect.fn(
+    "payments.service.claimHostedCheckoutSession"
+  )(function* (input: CreateCheckoutSessionRecordInput) {
+    const createRecordInput = yield* prepareCheckoutSessionRecordEffect(input)
+
+    return yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
+      Effect.gen(function* () {
+        yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
+          billingCustomerId: createRecordInput.billingCustomerId,
+          expectedOrganizationId: createRecordInput.organizationId,
+          expectedProvider: createRecordInput.provider,
+        })
+
+        const claim = yield* repository.claimPendingCheckoutSessionRecordEffect(createRecordInput)
+
+        if (claim.created) {
+          yield* recordBillingCheckoutStartedAuditEffect(auditService, {
+            actor: input.actor,
+            checkoutSession: claim.checkoutSession,
+            context: input.context,
+          })
+        }
+
+        return claim
+      })
+    )
+  })
 
   const markCheckoutSessionCompletedEffect = Effect.fn(
     "payments.service.markCheckoutSessionCompleted"

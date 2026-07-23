@@ -1,7 +1,7 @@
 import { Cause, Effect, Exit } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { organization } from "@repo/db/schema"
+import { billingCheckoutSession, organization } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
@@ -257,6 +257,71 @@ describe("Drizzle payments repository", () => {
 
     expect(Exit.isFailure(exit)).toBe(true)
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsRepositoryError)
+  })
+
+  it("selects a preserved pending hosted intent before the authoritative claim", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_payments_repo_authority_${runId}`,
+      slug: `payments-repo-authority-${runId}`,
+    })
+
+    createdOrganizationIds.push(testOrganization.id)
+
+    await dbClient.db.insert(organization).values(testOrganization)
+
+    const customer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: `billing_customer_authority_${runId}`,
+        organizationId: testOrganization.id,
+        provider: "stripe",
+        providerCustomerId: `cus_authority_${runId}`,
+      })
+    )
+    const authoritativeId = `billing_checkout_authority_${runId}`
+    const preservedDuplicateId = `billing_checkout_preserved_${runId}`
+
+    createdBillingCustomerIds.push(customer.id)
+    createdBillingCheckoutSessionIds.push(authoritativeId, preservedDuplicateId)
+
+    await dbClient.db.insert(billingCheckoutSession).values([
+      {
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        createdAt: new Date("2026-07-23T08:00:00.000Z"),
+        id: authoritativeId,
+        idempotencyKey: `checkout:authoritative:${runId}`,
+        metadataJson: { checkoutUrlRequested: true },
+        mode: "subscription",
+        organizationId: testOrganization.id,
+        provider: "stripe",
+        successUrl: "https://example.com/success",
+      },
+      {
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.com/cancel",
+        createdAt: new Date("2026-07-23T08:01:00.000Z"),
+        id: preservedDuplicateId,
+        idempotencyKey: `checkout:preserved:${runId}`,
+        metadataJson: { checkoutUrlRequested: true },
+        mode: "subscription",
+        organizationId: testOrganization.id,
+        pendingHostedClaimAuthoritative: false,
+        provider: "stripe",
+        providerCheckoutSessionId: `cs_preserved_${runId}`,
+        successUrl: "https://example.com/success",
+      },
+    ])
+
+    const pendingCheckout = await Effect.runPromise(
+      repository.findPendingCheckoutSessionByOrganizationEffect({
+        organizationId: testOrganization.id,
+        provider: "stripe",
+      })
+    )
+
+    expect(pendingCheckout?.id).toBe(preservedDuplicateId)
+    expect(pendingCheckout?.pendingHostedClaimAuthoritative).toBe(false)
   })
 })
 
