@@ -48,6 +48,11 @@ export {
   type StorageRuntimeEnv,
 } from "./env.js"
 export {
+  createExportCompletionStorageObjectEligibilityPredicate,
+  type ExportCompletionStorageObjectEligibilityInput,
+  type StorageObjectEligibilityDatabase,
+} from "./export-completion.js"
+export {
   createStorageObjectKey,
   normalizeStorageObjectOwner,
   sanitizeStorageFilename,

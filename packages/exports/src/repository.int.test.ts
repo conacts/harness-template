@@ -451,6 +451,17 @@ describe("Drizzle exports repository", () => {
         updatedAt: new Date("2026-01-01T00:02:00.000Z"),
       })
     )
+    const missingStorageCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 1024,
+        checksumSha256: "sha256:primary-export",
+        completedAt: new Date("2026-01-01T00:02:15.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: `obj_exports_transition_${runId}_missing`,
+        updatedAt: new Date("2026-01-01T00:02:15.000Z"),
+      })
+    )
     const pendingStorageCompletion = await Effect.runPromise(
       repository.completeExportArtifactEffect({
         byteSize: 1024,
@@ -471,6 +482,17 @@ describe("Drizzle exports repository", () => {
         organizationId: primaryOrganization.id,
         storageObjectId: documentStorageObject.id,
         updatedAt: new Date("2026-01-01T00:02:45.000Z"),
+      })
+    )
+    const byteSizeMismatchCompletion = await Effect.runPromise(
+      repository.completeExportArtifactEffect({
+        byteSize: 2048,
+        checksumSha256: "sha256:primary-export",
+        completedAt: new Date("2026-01-01T00:02:47.000Z"),
+        exportArtifactId: exportInput.id,
+        organizationId: primaryOrganization.id,
+        storageObjectId: primaryStorageObject.id,
+        updatedAt: new Date("2026-01-01T00:02:47.000Z"),
       })
     )
     const checksumMismatchCompletion = await Effect.runPromise(
@@ -519,8 +541,10 @@ describe("Drizzle exports repository", () => {
     )
 
     expect(crossOrgCompletion).toBeNull()
+    expect(missingStorageCompletion).toBeNull()
     expect(pendingStorageCompletion).toBeNull()
     expect(documentStorageCompletion).toBeNull()
+    expect(byteSizeMismatchCompletion).toBeNull()
     expect(checksumMismatchCompletion).toBeNull()
     expect(pendingAfterCrossOrgStorage?.status).toBe("pending")
     expect(pendingAfterCrossOrgStorage?.storageObjectId).toBeNull()

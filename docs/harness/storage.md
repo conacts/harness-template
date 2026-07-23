@@ -12,6 +12,22 @@ Application domains should not write directly to Blob for ordinary product
 files. They should reserve or look up a storage object, then attach that object
 to their own domain record.
 
+### Transaction-capable product eligibility
+
+Storage owns mutable object-lifecycle eligibility even when another package
+owns the product transition that links an object. The public
+`createExportCompletionStorageObjectEligibilityPredicate` boundary requires the
+same organization, `available` status, `export` purpose, byte size, and checksum.
+It accepts a structural select executor so Exports can embed the Storage-owned
+predicate in its guarded `pending -> completed` update on both the root database
+and transaction executors.
+
+This boundary is a database predicate, not a provider operation or a standalone
+service precheck. Exports still owns its lifecycle mutation and required audit
+write; Storage owns only the reusable object-eligibility semantics. Keeping the
+predicate inside the guarded update avoids a check-then-write race and does not
+hold a transaction open across Blob or Files SDK calls.
+
 ## Boundary
 
 Storage owns byte location, ownership, lifecycle, and provider metadata.

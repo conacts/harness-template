@@ -331,6 +331,10 @@ describe("createExportsService", () => {
       })
 
       expect(error).toBeInstanceOf(ExportStorageError)
+      if (!(error instanceof ExportStorageError)) {
+        throw new Error("Expected storage upload failure to be an export storage error.")
+      }
+
       assert.strictEqual(error.storageObjectId, "obj_export_1")
       assert.strictEqual(failed.status, "failed")
       assert.strictEqual(failed.errorCode, "ExportStorageError")
