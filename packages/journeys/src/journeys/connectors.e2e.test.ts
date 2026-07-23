@@ -3,8 +3,20 @@ import { Effect } from "effect"
 import {
   createConnectorMaterializationEvidenceFlow,
   expectAuditActionsFlow,
+  expectJourneyApiFailureEffect,
+  expectRejectedJourneyStepEffect,
 } from "../flows/index.js"
 import { withOrganizationAdminWorkspaceJourneyEffect } from "../scenario.js"
+import {
+  checkConnectorConnectionHealthStep,
+  createConnectorConnectionStep,
+  createDocumentStep,
+  getConnectorMaterializationMutationStateStep,
+  listConnectorExternalResourcesStep,
+  materializeConnectorArtifactStep,
+  startConnectorSyncStep,
+} from "../steps/index.js"
+import { JourneyAssertionError } from "../errors.js"
 import { describe, expect, test } from "../test.js"
 import { connectorJourneyPermissions } from "./connectors-permissions.js"
 
@@ -87,5 +99,114 @@ describe("connectors API journey", () => {
         "workspace.created",
       ])
     )
+  })
+
+  test("denies a substituted foreign document before materialization side effects", async () => {
+    const result = await Effect.runPromise(
+      withOrganizationAdminWorkspaceJourneyEffect(
+        { permissions: connectorJourneyPermissions },
+        (scenario) =>
+          withOrganizationAdminWorkspaceJourneyEffect({}, (foreignScenario) =>
+            Effect.gen(function* () {
+              const foreignDocument = yield* Effect.promise(() =>
+                createDocumentStep(foreignScenario.api, {
+                  organizationId: foreignScenario.organizationId,
+                  title: "Foreign connector target",
+                })
+              )
+              const createdConnection = yield* Effect.promise(() =>
+                createConnectorConnectionStep(scenario.api, {
+                  credentialRef: {
+                    id: "mock_fixture",
+                    type: "test_fixture",
+                  },
+                  displayName: "Mock denial drive",
+                  organizationId: scenario.organizationId,
+                  providerId: "mock",
+                })
+              )
+              const connection = yield* Effect.promise(() =>
+                checkConnectorConnectionHealthStep(scenario.api, {
+                  connectionId: createdConnection.id,
+                  values: {
+                    organizationId: scenario.organizationId,
+                  },
+                })
+              )
+              yield* Effect.promise(() =>
+                startConnectorSyncStep(scenario.api, {
+                  connectionId: connection.id,
+                  values: {
+                    mode: "full",
+                    organizationId: scenario.organizationId,
+                  },
+                })
+              )
+              const resources = yield* Effect.promise(() =>
+                listConnectorExternalResourcesStep(scenario.api, {
+                  connectionId: connection.id,
+                  organizationId: scenario.organizationId,
+                })
+              )
+              const resource = resources.resources.find(
+                (candidate) => candidate.providerResourceId === "mock_file_security_policy"
+              )
+
+              if (!resource) {
+                return yield* Effect.fail(
+                  new JourneyAssertionError({
+                    actual: resources.resources.map((candidate) => candidate.providerResourceId),
+                    expectation: "mock_file_security_policy",
+                    label: "foreign target denial connector resource",
+                  })
+                )
+              }
+
+              const denial = yield* expectJourneyApiFailureEffect(
+                yield* expectRejectedJourneyStepEffect(
+                  "reject connector materialization with foreign document",
+                  () =>
+                    materializeConnectorArtifactStep(scenario.api, {
+                      externalResourceId: resource.id,
+                      values: {
+                        documentId: foreignDocument.id,
+                        organizationId: scenario.organizationId,
+                      },
+                    }),
+                  {
+                    onUnexpectedSuccess: (actual) => {
+                      scenario.trackStorageObjectId(actual.storageObject.id)
+                    },
+                  }
+                ),
+                {
+                  code: "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
+                  error: "Documents document was not found.",
+                  label: "foreign connector materialization target denial response",
+                  status: 404,
+                }
+              )
+              const mutationState = yield* Effect.promise(() =>
+                getConnectorMaterializationMutationStateStep({
+                  organizationId: scenario.organizationId,
+                })
+              )
+
+              return { denial, mutationState }
+            })
+          )
+      )
+    )
+
+    expect(result.denial).toEqual({
+      code: "CONNECTOR_MATERIALIZATION_TARGET_NOT_FOUND",
+      status: 404,
+    })
+    expect(result.mutationState).toEqual({
+      auditActions: [],
+      connectorArtifactIds: [],
+      documentVersionIds: [],
+      storageObjectIds: [],
+    })
   })
 })

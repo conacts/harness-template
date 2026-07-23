@@ -61,6 +61,13 @@ export type ConnectorFetchedArtifactJourneyStep = {
   readonly status: string
 }
 
+export type ConnectorMaterializationMutationStateJourneyStep = {
+  readonly auditActions: string[]
+  readonly connectorArtifactIds: string[]
+  readonly documentVersionIds: string[]
+  readonly storageObjectIds: string[]
+}
+
 export async function createConnectorConnectionStep(
   api: JourneyApiClient,
   input: CreateConnectorConnectionRequest
@@ -147,6 +154,37 @@ export async function fetchConnectorArtifactStep(
   )
 
   return Effect.runPromise(parseConnectorFetchedArtifactEffect(response))
+}
+
+export async function getConnectorMaterializationMutationStateStep(input: {
+  readonly organizationId: string
+}): Promise<ConnectorMaterializationMutationStateJourneyStep> {
+  const { pool } = await import("@repo/db/client")
+  const [artifacts, storageObjects, documentVersions, auditEvents] = await Promise.all([
+    pool.query<{ id: string }>(
+      'select "id" from "connector_external_artifact" where "organization_id" = $1 order by "created_at" asc, "id" asc',
+      [input.organizationId]
+    ),
+    pool.query<{ id: string }>(
+      'select "id" from "storage_object" where "organization_id" = $1 order by "created_at" asc, "id" asc',
+      [input.organizationId]
+    ),
+    pool.query<{ id: string }>(
+      'select "id" from "document_version" where "organization_id" = $1 order by "created_at" asc, "id" asc',
+      [input.organizationId]
+    ),
+    pool.query<{ action: string }>(
+      'select "action" from "audit_event" where "organization_id" = $1 and ("action" = $2 or "action" = $3) order by "created_at" asc, "id" asc',
+      [input.organizationId, "connector.artifact.fetched", "document.version.created"]
+    ),
+  ])
+
+  return {
+    auditActions: auditEvents.rows.map((row) => row.action),
+    connectorArtifactIds: artifacts.rows.map((row) => row.id),
+    documentVersionIds: documentVersions.rows.map((row) => row.id),
+    storageObjectIds: storageObjects.rows.map((row) => row.id),
+  }
 }
 
 function parseConnectorConnectionEffect(
