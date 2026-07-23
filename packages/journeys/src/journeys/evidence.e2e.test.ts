@@ -1,6 +1,11 @@
 import { Effect } from "effect"
 
-import { createEvidenceSupportFlow, expectAuditActionsFlow } from "../flows/index.js"
+import {
+  createEvidenceSupportFlow,
+  expectAuditActionsFlow,
+  expectEvidenceForeignCitationSourceDeniedFlow,
+} from "../flows/index.js"
+import { createOrganizationAdminWorkspaceJourney } from "../scenario.js"
 import { describe, expect, test } from "../test.js"
 
 describe("evidence API journey", () => {
@@ -75,5 +80,39 @@ describe("evidence API journey", () => {
         "workspace.created",
       ])
     )
+  })
+
+  test("denies a substituted foreign citation source before citation side effects", async ({
+    scenario,
+  }) => {
+    const foreignScenario = await createOrganizationAdminWorkspaceJourney()
+
+    try {
+      const foreignEvidence = await Effect.runPromise(
+        createEvidenceSupportFlow({ scenario: foreignScenario })
+      )
+      const result = await Effect.runPromise(
+        expectEvidenceForeignCitationSourceDeniedFlow({
+          foreignSource: {
+            documentChunkId: foreignEvidence.chunk.id,
+            documentId: foreignEvidence.document.id,
+            documentSourceSpanId: foreignEvidence.sourceSpan.id,
+            documentVersionId: foreignEvidence.version.id,
+          },
+          scenario,
+        })
+      )
+
+      expect(result.denial).toEqual({
+        code: "EVIDENCE_RESOURCE_NOT_FOUND",
+        status: 404,
+      })
+      expect(result.mutationState).toEqual({
+        auditActions: [],
+        citationIds: [],
+      })
+    } finally {
+      await foreignScenario.cleanup()
+    }
   })
 })

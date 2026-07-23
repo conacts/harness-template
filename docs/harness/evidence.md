@@ -268,7 +268,9 @@ Evidence tests should cover:
   no-UI path: create a document, parse text into chunks/source spans, create an
   evidence claim, attach a citation, reject duplicate citations, update support
   status, reject no-op support updates, read the claim bundle, and verify audit
-  events.
+  events. The same journey submits a foreign-organization document/chunk/span
+  tuple through an otherwise-authorized API caller and proves opaque rejection
+  before citation or attach-audit writes.
 
 ## Implementation DX Notes
 
