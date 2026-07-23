@@ -2,18 +2,12 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
-import {
-  documentChunk,
-  documentSourceSpan,
-  evidenceCitation,
-  evidenceClaim,
-  workspace,
-} from "@repo/db/schema"
+import { evidenceCitation, evidenceClaim, workspace } from "@repo/db/schema"
+import { createDocumentsCitationSourceReader } from "@repo/documents"
 
 import { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type {
   EvidenceCitationWriteError,
-  EvidenceCitationSourceRecord,
   EvidenceDatabase,
   EvidenceRepository,
   ListEvidenceClaimRecordsInput,
@@ -30,6 +24,8 @@ import type {
 } from "./types.js"
 
 export function createDrizzleEvidenceRepository(database: EvidenceDatabase): EvidenceRepository {
+  const documentsCitationSourceReader = createDocumentsCitationSourceReader(database)
+
   const createEvidenceClaimEffect = Effect.fn("evidence.repository.createClaim")(function* (
     input: CreateEvidenceClaimRecordInput
   ) {
@@ -249,77 +245,15 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
 
   const getEvidenceCitationSourceEffect = Effect.fn("evidence.repository.getCitationSource")(
     function* (input: GetEvidenceCitationSourceRecordInput) {
-      const chunks = yield* Effect.tryPromise({
-        try: () =>
-          database
-            .select()
-            .from(documentChunk)
-            .where(
-              and(
-                eq(documentChunk.id, input.documentChunkId),
-                eq(documentChunk.documentId, input.documentId),
-                eq(documentChunk.documentVersionId, input.documentVersionId),
-                eq(documentChunk.organizationId, input.organizationId)
-              )
-            )
-            .limit(1),
-        catch: (cause) =>
-          new EvidenceRepositoryError({
-            cause,
-            operation: "getEvidenceCitationSource.chunk",
-          }),
-      })
-      const chunk = chunks[0]
-
-      if (!chunk) {
-        return null
-      }
-
-      if (!input.documentSourceSpanId) {
-        return {
-          documentChunkId: chunk.id,
-          documentId: chunk.documentId,
-          documentSourceSpanId: null,
-          documentVersionId: chunk.documentVersionId,
-          organizationId: chunk.organizationId,
-        } satisfies EvidenceCitationSourceRecord
-      }
-
-      const documentSourceSpanId = input.documentSourceSpanId
-      const spans = yield* Effect.tryPromise({
-        try: () =>
-          database
-            .select()
-            .from(documentSourceSpan)
-            .where(
-              and(
-                eq(documentSourceSpan.id, documentSourceSpanId),
-                eq(documentSourceSpan.documentChunkId, chunk.id),
-                eq(documentSourceSpan.documentId, chunk.documentId),
-                eq(documentSourceSpan.documentVersionId, chunk.documentVersionId),
-                eq(documentSourceSpan.organizationId, chunk.organizationId)
-              )
-            )
-            .limit(1),
-        catch: (cause) =>
-          new EvidenceRepositoryError({
-            cause,
-            operation: "getEvidenceCitationSource.sourceSpan",
-          }),
-      })
-      const span = spans[0]
-
-      if (!span) {
-        return null
-      }
-
-      return {
-        documentChunkId: chunk.id,
-        documentId: chunk.documentId,
-        documentSourceSpanId: span.id,
-        documentVersionId: chunk.documentVersionId,
-        organizationId: chunk.organizationId,
-      } satisfies EvidenceCitationSourceRecord
+      return yield* documentsCitationSourceReader.getDocumentCitationSourceEffect(input).pipe(
+        Effect.mapError(
+          (cause) =>
+            new EvidenceRepositoryError({
+              cause,
+              operation: "getEvidenceCitationSource",
+            })
+        )
+      )
     }
   )
 

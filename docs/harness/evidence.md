@@ -106,6 +106,14 @@ source-span, and AI-generation references. Database-level composite constraints
 can follow once the first repository shape proves stable, but service writes
 must already reject cross-organization links.
 
+Caller-supplied document citation keys are owner-verified through the
+Documents-owned transaction-capable citation-source reader. The default
+Evidence repository supplies its current query executor to that reader and
+receives only organization/document/version/chunk/optional-span keys. Evidence
+does not import or query Documents-owned chunk/source-span tables and never
+loads document content, hashes, token counts, parse-run data, offsets, page
+metadata, span kinds, or document lifecycle state for citation validation.
+
 Caller-supplied `aiGenerationId` values are owner-verified through an injected
 AI generation reader before claim or citation rows and their required audit
 events are written. Claim creation passes the normalized claim organization and
@@ -194,6 +202,10 @@ event. On the default DB-backed path:
   transaction.
 
 If the required audit insert fails, the evidence row change rolls back.
+The Documents citation-source reader uses the same transaction executor for the
+relationship check, so a missing, foreign, wrong-document, wrong-version,
+wrong-chunk, or wrong-span source fails before both the citation and audit
+write while Documents retains ownership of the projection semantics.
 
 That reference is intentionally narrow:
 
@@ -244,7 +256,9 @@ Evidence tests should cover:
 - required audit writes and fail-loud audit behavior;
 - DB-backed transaction guardrails for claim creation, citation attachment, and
   support-status commit/audit rollback;
-- tenant mismatch rejection for cross-organization citations;
+- exact Documents citation-source allow plus missing, cross-organization,
+  wrong-document, wrong-version, wrong-chunk, and wrong-span rejection before
+  citation or audit writes;
 - duplicate citation rejection and no-op support update rejection;
 - repository integration tests for DB-backed persistence and constraints;
 - vocabulary drift tests to keep package constants aligned with DB checks;

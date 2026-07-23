@@ -3,6 +3,7 @@ import type { Effect } from "effect"
 
 import { evidenceCitation, evidenceClaim } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
+import type { DocumentCitationSourceInput, DocumentCitationSourceRecord } from "@repo/documents"
 
 import type { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
 import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../evidence.js"
@@ -10,13 +11,7 @@ import type { EvidenceCitationRelation, EvidenceClaimSupportStatus } from "../ev
 export type EvidenceClaimRecord = InferSelectModel<typeof evidenceClaim>
 export type EvidenceCitationRecord = InferSelectModel<typeof evidenceCitation>
 
-export type EvidenceCitationSourceRecord = {
-  readonly documentChunkId: string
-  readonly documentId: string
-  readonly documentSourceSpanId: string | null
-  readonly documentVersionId: string
-  readonly organizationId: string
-}
+export type EvidenceCitationSourceRecord = DocumentCitationSourceRecord
 
 export type EvidenceOrganizationLinkRecordInput = {
   readonly id: string
@@ -94,13 +89,7 @@ export type GetEvidenceCitationRecordInput = {
   readonly workspaceId?: string
 }
 
-export type GetEvidenceCitationSourceRecordInput = {
-  readonly documentChunkId: string
-  readonly documentId: string
-  readonly documentSourceSpanId?: string | null
-  readonly documentVersionId: string
-  readonly organizationId: string
-}
+export type GetEvidenceCitationSourceRecordInput = DocumentCitationSourceInput
 
 export type GetEvidenceCitationBySourceRecordInput = {
   readonly documentChunkId: string

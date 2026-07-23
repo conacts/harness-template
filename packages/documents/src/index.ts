@@ -1,4 +1,5 @@
 export * from "./audit/index.js"
+export * from "./citation-source.js"
 export * from "./documents.js"
 export * from "./errors.js"
 export * from "./parser.js"
