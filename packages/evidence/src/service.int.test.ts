@@ -22,7 +22,7 @@ import {
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { evidenceAuditActions } from "./audit/index.js"
-import { EvidenceAuditRecordError } from "./errors.js"
+import { EvidenceAuditRecordError, EvidenceNotFoundError } from "./errors.js"
 import { createEvidenceService, type EvidenceAccessAuthorizationInput } from "./service.js"
 import type { EvidenceAiGenerationReader } from "./service/types.js"
 
@@ -257,6 +257,93 @@ describe("evidence service transaction integration", () => {
       resourceId: citation.id,
       resourceType: "evidence_citation",
     })
+  })
+
+  it("rejects mismatched Documents citation-source keys before citation or audit writes", async () => {
+    const organizationRecord = await createTestOrganization("citation_source_mismatch")
+    const otherOrganization = await createTestOrganization("citation_source_mismatch_other")
+    const citationSource = await createTestCitationSource(
+      organizationRecord.id,
+      "citation_source_mismatch"
+    )
+    const siblingSource = await createTestCitationSource(
+      organizationRecord.id,
+      "citation_source_mismatch_sibling"
+    )
+    const otherOrganizationSource = await createTestCitationSource(
+      otherOrganization.id,
+      "citation_source_mismatch_other"
+    )
+    const service = createAuthorizedEvidenceService({
+      createCitationId: () => `ecite_citation_source_mismatch_${organizationRecord.id}`,
+    })
+    const claim = await Effect.runPromise(
+      service.createClaimEffect({
+        claimText: "Vendor encrypts customer data at rest.",
+        organizationId: organizationRecord.id,
+      })
+    )
+    const baseInput = {
+      context: {
+        requestId: "request_evidence_citation_source_mismatch",
+      },
+      documentChunkId: citationSource.documentChunkId,
+      documentId: citationSource.documentId,
+      documentSourceSpanId: citationSource.documentSourceSpanId,
+      documentVersionId: citationSource.documentVersionId,
+      evidenceClaimId: claim.id,
+      organizationId: organizationRecord.id,
+      relation: "supports" as const,
+    }
+    const mismatches = [
+      { documentChunkId: "docchunk_missing" },
+      { documentId: "doc_missing" },
+      { documentVersionId: "docver_missing" },
+      { documentSourceSpanId: "docspan_missing" },
+      { documentSourceSpanId: siblingSource.documentSourceSpanId },
+      {
+        documentChunkId: otherOrganizationSource.documentChunkId,
+        documentId: otherOrganizationSource.documentId,
+        documentSourceSpanId: otherOrganizationSource.documentSourceSpanId,
+        documentVersionId: otherOrganizationSource.documentVersionId,
+      },
+    ]
+    const errors = []
+
+    for (const mismatch of mismatches) {
+      errors.push(
+        await Effect.runPromise(
+          Effect.flip(
+            service.attachCitationEffect({
+              ...baseInput,
+              ...mismatch,
+            })
+          )
+        )
+      )
+    }
+
+    const persistedCitations = await dbClient.db
+      .select()
+      .from(evidenceCitation)
+      .where(eq(evidenceCitation.evidenceClaimId, claim.id))
+    const citationAuditEvents = await dbClient.db
+      .select()
+      .from(auditEvent)
+      .where(
+        and(
+          eq(auditEvent.organizationId, organizationRecord.id),
+          eq(auditEvent.action, evidenceAuditActions.citationAttached)
+        )
+      )
+
+    expect(errors).toHaveLength(mismatches.length)
+    for (const error of errors) {
+      expect(error).toBeInstanceOf(EvidenceNotFoundError)
+      expect(error._tag).toBe("EvidenceNotFoundError")
+    }
+    expect(persistedCitations).toEqual([])
+    expect(citationAuditEvents).toEqual([])
   })
 
   it("rolls back citation attachment when required audit recording fails", async () => {

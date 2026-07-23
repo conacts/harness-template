@@ -198,6 +198,16 @@ organization before provider fetch, connector artifact persistence/audit, or
 Storage work; missing and foreign identifiers intentionally produce the same
 `DocumentsNotFoundError` without exposing a foreign record.
 
+`createDocumentsCitationSourceReader` is published through the narrow
+`@repo/documents/citation-source` entrypoint. It accepts a structural query
+executor, projects only organization, document, version, chunk, and optional
+source-span keys, and requires the complete parent chain. Evidence supplies its
+lifecycle transaction executor so validation and citation/audit persistence
+share the same short transaction without moving Documents queries or target
+content into Evidence. The reader does not expose chunk text, hashes, token
+counts, parse-run data, offsets, page metadata, span kinds, or document
+lifecycle state.
+
 The exported service is exhaustively described by
 `documentServiceAccessClassifications`. Public lifecycle methods name the
 document actions whose authorization they enforce. Raw document, version,
@@ -413,6 +423,11 @@ Documents tests should cover three layers:
 Use memory repositories from `@repo/documents/testing` for fast service tests.
 Use Drizzle repository integration tests only when validating actual database
 queries or migration-backed behavior.
+
+The citation-source reader has focused query-shape proof that its projection
+contains stable relationship keys only. Its DB-backed integration proof covers
+the exact relationship, a chunk-only citation, missing and foreign targets,
+and wrong document, version, chunk, and source-span parentage.
 
 Transaction-aware parse lifecycle tests should prove:
 

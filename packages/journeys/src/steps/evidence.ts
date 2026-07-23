@@ -56,6 +56,11 @@ export type EvidenceCitationListJourneyStep = {
   readonly total: number
 }
 
+export type EvidenceCitationMutationStateJourneyStep = {
+  readonly auditActions: string[]
+  readonly citationIds: string[]
+}
+
 export type EvidenceClaimBundleJourneyStep = {
   readonly citationCount: number
   readonly citations: EvidenceCitationJourneyStep[]
@@ -165,6 +170,28 @@ export async function updateEvidenceSupportStatusStep(
   )
 
   return Effect.runPromise(parseEvidenceClaimEffect(claim, "updateEvidenceSupportStatus response"))
+}
+
+export async function getEvidenceCitationMutationStateStep(input: {
+  readonly evidenceClaimId: string
+  readonly organizationId: string
+}): Promise<EvidenceCitationMutationStateJourneyStep> {
+  const { pool } = await import("@repo/db/client")
+  const [citations, auditEvents] = await Promise.all([
+    pool.query<{ id: string }>(
+      'select "id" from "evidence_citation" where "organization_id" = $1 and "evidence_claim_id" = $2 order by "created_at" asc, "id" asc',
+      [input.organizationId, input.evidenceClaimId]
+    ),
+    pool.query<{ action: string }>(
+      'select "action" from "audit_event" where "organization_id" = $1 and "action" = $2 order by "created_at" asc, "id" asc',
+      [input.organizationId, "evidence.citation.attached"]
+    ),
+  ])
+
+  return {
+    auditActions: auditEvents.rows.map((row) => row.action),
+    citationIds: citations.rows.map((row) => row.id),
+  }
 }
 
 function parseEvidenceClaimListEffect(

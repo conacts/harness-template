@@ -55,6 +55,16 @@ describe("evidence import boundaries", () => {
 
     expect(offenders).toEqual([])
   })
+
+  it("keeps the root Documents barrel out of evidence source", () => {
+    const offenders = collectBoundaryCheckedFiles(evidenceSourceDirectory)
+      .filter((file) =>
+        collectImportSpecifiers(readFileSync(file, "utf8")).includes("@repo/documents")
+      )
+      .map((file) => relative(evidenceSourceDirectory, file))
+
+    expect(offenders).toEqual([])
+  })
 })
 
 const forbiddenRuntimeModules = [
@@ -63,6 +73,7 @@ const forbiddenRuntimeModules = [
   "@repo/ai",
   "@repo/agents",
   "@repo/chat",
+  "@repo/documents",
   "@repo/email",
   "@repo/payments",
   "@repo/storage",

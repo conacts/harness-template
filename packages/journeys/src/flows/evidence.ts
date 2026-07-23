@@ -8,6 +8,7 @@ import {
   createDocumentStep,
   createEvidenceClaimStep,
   createTextDocumentVersionStep,
+  getEvidenceCitationMutationStateStep,
   getEvidenceClaimBundleStep,
   listDocumentVersionChunksStep,
   listEvidenceCitationsStep,
@@ -21,6 +22,7 @@ import {
   type DocumentVersionJourneyStep,
   type EvidenceCitationJourneyStep,
   type EvidenceCitationListJourneyStep,
+  type EvidenceCitationMutationStateJourneyStep,
   type EvidenceClaimBundleJourneyStep,
   type EvidenceClaimJourneyStep,
   type EvidenceClaimListJourneyStep,
@@ -58,8 +60,59 @@ export type CreateEvidenceSupportFlow = (
   input: CreateEvidenceSupportFlowInput
 ) => Effect.Effect<CreateEvidenceSupportFlowResult, JourneyError>
 
+export type ExpectEvidenceForeignCitationSourceDeniedFlowInput = {
+  readonly foreignSource: AttachEvidenceCitationRequest["source"]
+  readonly scenario: OrganizationAdminWorkspaceJourney
+}
+
+export type ExpectEvidenceForeignCitationSourceDeniedFlowResult = {
+  readonly denial: ExpectedJourneyApiFailure
+  readonly mutationState: EvidenceCitationMutationStateJourneyStep
+}
+
 const evidenceFixtureText =
   "Customer data is encrypted at rest. Encryption keys are rotated regularly."
+
+export const expectEvidenceForeignCitationSourceDeniedFlow = Effect.fn(
+  "journeys.flows.expectEvidenceForeignCitationSourceDenied"
+)(function* (input: ExpectEvidenceForeignCitationSourceDeniedFlowInput) {
+  const claim = yield* runJourneyStepEffect("create foreign-source denial evidence claim", () =>
+    createEvidenceClaimStep(input.scenario.api, {
+      claimKey: "journey.foreign_citation_source_denial",
+      claimText: "A foreign citation source must not be attached.",
+      organizationId: input.scenario.organizationId,
+      workspaceId: input.scenario.workspaceId,
+    })
+  )
+  const denial = yield* expectJourneyApiFailureEffect(
+    yield* expectRejectedJourneyStepEffect("reject foreign evidence citation source", () =>
+      attachEvidenceCitationStep(input.scenario.api, {
+        evidenceClaimId: claim.id,
+        values: {
+          organizationId: input.scenario.organizationId,
+          quoteHash: "sha256:journey-foreign-evidence-quote",
+          relation: "supports",
+          source: input.foreignSource,
+        },
+      })
+    ),
+    {
+      code: "EVIDENCE_RESOURCE_NOT_FOUND",
+      label: "foreign evidence citation source denial response",
+      status: 404,
+    }
+  )
+  const mutationState = yield* runJourneyStepEffect(
+    "read foreign evidence citation source mutation state",
+    () =>
+      getEvidenceCitationMutationStateStep({
+        evidenceClaimId: claim.id,
+        organizationId: input.scenario.organizationId,
+      })
+  )
+
+  return { denial, mutationState }
+})
 
 export const createEvidenceSupportFlow: CreateEvidenceSupportFlow = Effect.fn(
   "journeys.flows.createEvidenceSupport"
