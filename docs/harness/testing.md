@@ -31,10 +31,10 @@ Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
-DB-backed suites that use shared cleanup should call
-`assertTestDatabaseReady` from `@repo/db/testing` before fixtures or cleanup.
-The preflight reports missing current-schema tables and points agents to
-`pnpm db:setup`; it does not provision databases or suppress cleanup failures.
+The Connector integration suites call `assertTestDatabaseReady` from
+`@repo/db/testing` before fixtures or shared cleanup. The preflight reports
+missing current-schema tables and points agents to `pnpm db:setup`; it does not
+provision databases or suppress cleanup failures.
 
 ## Feature Verification Contract
 
