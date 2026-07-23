@@ -164,10 +164,11 @@ export function createDrizzlePaymentsRepository(
             and(
               eq(billingCheckoutSession.organizationId, input.organizationId),
               eq(billingCheckoutSession.provider, input.provider),
-              eq(billingCheckoutSession.status, "pending")
+              eq(billingCheckoutSession.status, "pending"),
+              eq(billingCheckoutSession.pendingHostedClaimAuthoritative, true)
             )
           )
-          .orderBy(desc(billingCheckoutSession.createdAt))
+          .orderBy(desc(billingCheckoutSession.createdAt), desc(billingCheckoutSession.id))
           .limit(1),
       catch: (cause) =>
         new PaymentsRepositoryError({

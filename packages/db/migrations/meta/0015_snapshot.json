@@ -3263,6 +3263,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pending_hosted_claim_authoritative": {
+          "name": "pending_hosted_claim_authoritative",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "mode": {
           "name": "mode",
           "type": "text",
@@ -3429,7 +3436,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"billing_checkout_session\".\"status\" = 'pending' and \"billing_checkout_session\".\"metadata_json\" ->> 'checkoutUrlRequested' = 'true'",
+          "where": "\"billing_checkout_session\".\"status\" = 'pending' and \"billing_checkout_session\".\"pending_hosted_claim_authoritative\" = true and \"billing_checkout_session\".\"metadata_json\" ->> 'checkoutUrlRequested' = 'true'",
           "concurrently": false,
           "method": "btree",
           "with": {}

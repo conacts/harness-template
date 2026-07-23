@@ -105,6 +105,9 @@ export const billingCheckoutSession = pgTable(
     provider: text("provider").$type<BillingProvider>().notNull().default("stripe"),
     providerCheckoutSessionId: text("provider_checkout_session_id"),
     providerAttemptStartedAt: timestamp("provider_attempt_started_at", { withTimezone: true }),
+    pendingHostedClaimAuthoritative: boolean("pending_hosted_claim_authoritative")
+      .notNull()
+      .default(true),
     mode: text("mode").$type<BillingCheckoutSessionMode>().notNull(),
     status: text("status").$type<BillingCheckoutSessionStatus>().notNull().default("pending"),
     successUrl: text("success_url").notNull(),
@@ -169,7 +172,7 @@ export const billingCheckoutSession = pgTable(
     uniqueIndex("billing_checkout_session_pending_hosted_organization_provider_unique")
       .on(table.organizationId, table.provider)
       .where(
-        sql`${table.status} = 'pending' and ${table.metadataJson} ->> 'checkoutUrlRequested' = 'true'`
+        sql`${table.status} = 'pending' and ${table.pendingHostedClaimAuthoritative} = true and ${table.metadataJson} ->> 'checkoutUrlRequested' = 'true'`
       ),
   ]
 )

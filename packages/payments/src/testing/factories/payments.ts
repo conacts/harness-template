@@ -74,6 +74,7 @@ export function buildBillingCheckoutSessionRecord(
     metadataJson: input.metadataJson ?? null,
     mode: input.mode,
     organizationId: input.organizationId,
+    pendingHostedClaimAuthoritative: true,
     provider: input.provider,
     providerAttemptStartedAt: null,
     providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,

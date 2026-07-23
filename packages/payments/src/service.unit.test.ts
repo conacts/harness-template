@@ -1829,6 +1829,7 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
         metadataJson: input.metadataJson ?? null,
         mode: input.mode,
         organizationId: input.organizationId,
+        pendingHostedClaimAuthoritative: true,
         provider: input.provider,
         providerAttemptStartedAt: null,
         providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
@@ -1847,6 +1848,7 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           checkoutSession.organizationId === input.organizationId &&
           checkoutSession.provider === input.provider &&
           checkoutSession.status === "pending" &&
+          checkoutSession.pendingHostedClaimAuthoritative &&
           checkoutSession.metadataJson?.checkoutUrlRequested === true
       )
 
@@ -1870,6 +1872,7 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
         metadataJson: input.metadataJson ?? null,
         mode: input.mode,
         organizationId: input.organizationId,
+        pendingHostedClaimAuthoritative: true,
         provider: input.provider,
         providerAttemptStartedAt: null,
         providerCheckoutSessionId: input.providerCheckoutSessionId ?? null,
