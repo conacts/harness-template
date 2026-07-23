@@ -16,6 +16,10 @@ import {
   type ChatLinkedResourceValidator,
 } from "./resource-validation.js"
 import {
+  createChatExecutionLinkValidator,
+  type ChatExecutionLinkValidator,
+} from "./execution-links.js"
+import {
   createChatLifecycleTransactionRunner,
   type RunChatLifecycleTransactionEffect,
 } from "./transactions/index.js"
@@ -29,6 +33,7 @@ export type ChatServiceDependencies = {
   readonly createMessageId: () => string
   readonly createParticipantId: () => string
   readonly createStreamId: () => string
+  readonly executionLinks: ChatExecutionLinkValidator
   readonly linkedResources: ChatLinkedResourceValidator
   readonly now: () => Date
   readonly packageName: string
@@ -64,6 +69,7 @@ export function createChatServiceDependencies(
     createMessageId: options.createMessageId ?? createChatMessageId,
     createParticipantId: options.createParticipantId ?? createChatParticipantId,
     createStreamId: options.createStreamId ?? createChatStreamId,
+    executionLinks: options.executionLinks ?? createChatExecutionLinkValidator(),
     linkedResources: options.linkedResources ?? createOwnerPackageChatLinkedResourceValidator(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",

@@ -27,7 +27,10 @@ import {
 } from "./records.js"
 import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
 import { approvalResolutionToolStatusValues, updateRunStatusOrNotFoundEffect } from "./status.js"
-import { recordAgentToolInvocationWithRepositoriesEffect } from "./tool-invocations.js"
+import {
+  recordAgentToolInvocationWithRepositoriesEffect,
+  validateToolInvocationExecutionLinkEffect,
+} from "./tool-invocations.js"
 import { getToolDescriptorEffect } from "./tool-policy.js"
 import type {
   AgentsService,
@@ -69,6 +72,11 @@ export function createAgentApprovalOperations(
     yield* assertNonEmptyStringEffect(input.toolCallId, "toolCallId")
 
     const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
+    yield* validateToolInvocationExecutionLinkEffect(dependencies, {
+      context,
+      descriptor,
+      input,
+    })
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {

@@ -22,6 +22,10 @@ import {
   createAgentArtifactLinkValidator,
   type AgentArtifactLinkValidator,
 } from "./artifact-links.js"
+import {
+  createAgentExecutionLinkValidator,
+  type AgentExecutionLinkValidator,
+} from "./execution-links.js"
 import type { AgentsHealth, AgentsService, CreateAgentsServiceOptions } from "./types.js"
 
 export type AgentsServiceDependencies = {
@@ -34,6 +38,7 @@ export type AgentsServiceDependencies = {
   readonly createRunId: () => string
   readonly createStepId: () => string
   readonly createToolInvocationId: () => string
+  readonly executionLinks: AgentExecutionLinkValidator
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<AgentsRepository, AgentsRepositoryError>
@@ -72,6 +77,7 @@ export function createAgentsServiceDependencies(
     createRunId: options.createRunId ?? createAgentRunId,
     createStepId: options.createStepId ?? createAgentRunStepId,
     createToolInvocationId: options.createToolInvocationId ?? createAgentToolInvocationId,
+    executionLinks: options.executionLinks ?? createAgentExecutionLinkValidator(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/agents",
     resolveRepositoryEffect,

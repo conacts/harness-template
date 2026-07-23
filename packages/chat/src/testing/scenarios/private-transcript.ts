@@ -66,6 +66,9 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
     createMessageId: createSequentialIdFactory("chatmsg_chat_scenario"),
     createParticipantId: createSequentialIdFactory("chatpart_chat_scenario"),
     createStreamId: () => "chatstream_chat_scenario",
+    executionLinks: {
+      validateEffect: () => Effect.void,
+    },
     getRepository: () => repository,
     now: () => chatTestDate,
   })

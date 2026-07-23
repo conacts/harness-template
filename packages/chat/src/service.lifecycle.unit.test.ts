@@ -16,12 +16,62 @@ import type { ChatAccessAuthorizationInput } from "./access.js"
 import type { ChatActor } from "./chat.js"
 import {
   createChatService,
+  type ChatExecutionLinkValidator,
   type ChatLinkedResourceValidator,
   type ChatOrganizationContext,
 } from "./service/index.js"
 import { chatTestDate, createMemoryChatRepository } from "./testing/index.js"
 
 describe("chat service lifecycle package tests", () => {
+  it.effect("rejects execution links before message, stream, or audit writes", () =>
+    Effect.gen(function* () {
+      const { auditRepository, repository, service } = createTestChatService({
+        validateEffect: (input) =>
+          Effect.fail(
+            new ChatInputError({
+              field: input.aiGenerationId ? "aiGenerationId" : "agentRunId",
+              message: "Execution link is outside the chat scope.",
+            })
+          ),
+      })
+      const context = createTestContext()
+      const chat = yield* service.createChatEffect(context, {
+        ownerUserId: "user_1",
+        title: "Execution link validation",
+      })
+      const messageError = yield* Effect.flip(
+        service.postChatMessageEffect(context, {
+          aiGenerationId: "aigen_foreign",
+          chatId: chat.id,
+          parts: [{ text: "Not persisted.", type: "text" }],
+          role: "assistant",
+          source: "ai",
+        })
+      )
+      const streamError = yield* Effect.flip(
+        service.startChatStreamEffect(context, {
+          agentRunId: "agrun_sibling_workspace",
+          chatId: chat.id,
+        })
+      )
+      const auditEvents = yield* auditRepository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: context.organizationId,
+      })
+
+      assert.ok(messageError instanceof ChatInputError)
+      assert.strictEqual(messageError.field, "aiGenerationId")
+      assert.ok(streamError instanceof ChatInputError)
+      assert.strictEqual(streamError.field, "agentRunId")
+      assert.deepStrictEqual(repository.listMessages(), [])
+      assert.deepStrictEqual(repository.listStreams(), [])
+      assert.deepStrictEqual(
+        auditEvents.map((event) => event.action),
+        [chatAuditActions.chatCreated]
+      )
+    })
+  )
+
   it.effect("creates, lists, fetches, and archives chats", () =>
     Effect.gen(function* () {
       const { auditRepository, service } = createTestChatService()
@@ -930,7 +980,11 @@ function expectInvalidState(effect: Effect.Effect<unknown, ChatServiceError>) {
   )
 }
 
-function createTestChatService() {
+function createTestChatService(
+  executionLinks: ChatExecutionLinkValidator = {
+    validateEffect: () => Effect.void,
+  }
+) {
   const repository = createMemoryChatRepository()
   const auditRepository = createMemoryAuditEventRepository({
     now: () => chatTestDate,
@@ -948,6 +1002,7 @@ function createTestChatService() {
     createMessageId: createSequenceId("chatmsg_test"),
     createParticipantId: createSequenceId("chatpart_test"),
     createStreamId: createSequenceId("chatstream_test"),
+    executionLinks,
     getRepository: () => repository,
     linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,

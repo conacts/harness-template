@@ -677,6 +677,9 @@ function createTestChatService() {
     createMessageId: createSequenceId("chatmsg_test"),
     createParticipantId: createSequenceId("chatpart_test"),
     createStreamId: createSequenceId("chatstream_test"),
+    executionLinks: {
+      validateEffect: () => Effect.void,
+    },
     getRepository: () => repository,
     linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,

@@ -7,8 +7,8 @@ import type { AccessPermissionGrant } from "@repo/access"
 import { createToolsService, type RegisteredTool } from "@repo/tools"
 
 import type { AgentOrganizationContext } from "./agents.js"
-import { AgentsStateError } from "./errors.js"
-import { createAgentsService } from "./service.js"
+import { AgentsInputError, AgentsStateError } from "./errors.js"
+import { createAgentsService, type AgentExecutionLinkValidator } from "./service.js"
 import { createMemoryAgentsRepository } from "./testing/repository.js"
 
 const testDate = new Date("2026-01-01T00:00:00.000Z")
@@ -34,6 +34,81 @@ const testContext = {
 } satisfies AgentOrganizationContext
 
 describe("agents service lifecycle", () => {
+  it.effect("rejects AI execution links before step, tool, approval, or audit writes", () =>
+    Effect.gen(function* () {
+      const auditRepository = createMemoryAuditEventRepository({
+        now: () => testDate,
+      })
+      const audit = createAuditService({
+        createId: createSequenceIdFactory("audit"),
+        getRepository: () => auditRepository,
+        now: () => testDate,
+      })
+      const executionLinks: AgentExecutionLinkValidator = {
+        validateAiGenerationEffect: () =>
+          Effect.fail(
+            new AgentsInputError({
+              field: "aiGenerationId",
+              message: "AI generation is outside the run scope.",
+            })
+          ),
+      }
+      const { repository, service } = createTestService({}, audit, executionLinks)
+      const run = yield* service.startAgentRunEffect(testContext, {
+        allowedToolIds: ["billing.charge", "weather.lookup"],
+        modelProfile: "fast",
+        objective: "Reject foreign execution links.",
+        origin: "chat",
+        permissions: ["billing:charge", "weather:read"],
+      })
+      const before = yield* auditRepository.listAuditEventsEffect({
+        limit: 20,
+        organizationId: testContext.organizationId,
+      })
+      const stepError = yield* Effect.flip(
+        service.recordAgentStepEffect(testContext, {
+          agentRunId: run.run.id,
+          aiGenerationId: "aigen_foreign",
+          kind: "model_call",
+          sequence: 0,
+          status: "completed",
+          title: "Foreign generation",
+        })
+      )
+      const toolError = yield* Effect.flip(
+        service.recordAgentToolInvocationEffect(testContext, {
+          agentRunId: run.run.id,
+          aiGenerationId: "aigen_foreign",
+          status: "completed",
+          toolId: "weather.lookup",
+          toolName: "weather_lookup",
+        })
+      )
+      const approvalError = yield* Effect.flip(
+        service.requestAgentToolApprovalEffect(testContext, {
+          agentRunId: run.run.id,
+          aiGenerationId: "aigen_foreign",
+          reason: "Foreign generation",
+          toolCallId: "tool_call_foreign",
+          toolId: "billing.charge",
+          toolName: "billing_charge",
+        })
+      )
+      const after = yield* auditRepository.listAuditEventsEffect({
+        limit: 20,
+        organizationId: testContext.organizationId,
+      })
+
+      assert.instanceOf(stepError, AgentsInputError)
+      assert.instanceOf(toolError, AgentsInputError)
+      assert.instanceOf(approvalError, AgentsInputError)
+      assert.deepStrictEqual(repository.listSteps(), [])
+      assert.deepStrictEqual(repository.listToolInvocations(), [])
+      assert.deepStrictEqual(repository.listApprovalRequests(), [])
+      assert.deepStrictEqual(after, before)
+    })
+  )
+
   it.effect("records an approved tool run from profile creation through completion", () =>
     Effect.gen(function* () {
       const { audit, repository, service } = createTestService()
@@ -233,7 +308,10 @@ type TestServiceOptions = Parameters<typeof createMemoryAgentsRepository>[0]
 
 function createTestService(
   options: TestServiceOptions = {},
-  audit: AuditService = createTestAuditService()
+  audit: AuditService = createTestAuditService(),
+  executionLinks: AgentExecutionLinkValidator = {
+    validateAiGenerationEffect: () => Effect.void,
+  }
 ) {
   const repository = createMemoryAgentsRepository({
     now: () => testDate,
@@ -248,6 +326,7 @@ function createTestService(
     createStepId: createSequenceIdFactory("agent_step"),
     createToolInvocationId: createSequenceIdFactory("agent_tool"),
     audit,
+    executionLinks,
     getRepository: () => repository,
     now: () => testDate,
     tools: createToolsService({ tools: createTestTools() }),

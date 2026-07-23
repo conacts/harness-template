@@ -1,4 +1,13 @@
 export { createChatService } from "./factory.js"
+export { createChatExecutionLinkValidator } from "./execution-links.js"
+export type {
+  ChatAgentRunReader,
+  ChatAgentRunTarget,
+  ChatAiGenerationReader,
+  ChatExecutionLinkValidationInput,
+  ChatExecutionLinkValidator,
+  CreateChatExecutionLinkValidatorOptions,
+} from "./execution-links.js"
 export { createOwnerPackageChatLinkedResourceValidator } from "./resource-validation.js"
 export type {
   ChatLinkedResourceValidationInput,

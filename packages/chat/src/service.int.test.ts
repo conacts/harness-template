@@ -213,6 +213,9 @@ describe("chat service transaction integration", () => {
     const service = createChatService({
       createCitationId: () => `chatcite_service_tx_${crypto.randomUUID().slice(0, 8)}`,
       createMessageId: () => `chatmsg_service_tx_${crypto.randomUUID().slice(0, 8)}`,
+      executionLinks: {
+        validateEffect: () => Effect.void,
+      },
     })
     const responseMessage = await Effect.runPromise(
       service.postChatMessageEffect(context, {
@@ -301,6 +304,9 @@ describe("chat service transaction integration", () => {
     const service = createChatService({
       createMessageId: () => `chatmsg_service_tx_${crypto.randomUUID().slice(0, 8)}`,
       createStreamId: () => `chatstream_service_tx_${crypto.randomUUID().slice(0, 8)}`,
+      executionLinks: {
+        validateEffect: () => Effect.void,
+      },
     })
     const stream = await Effect.runPromise(
       service.startChatStreamEffect(context, {

@@ -1,4 +1,5 @@
 export * from "./artifact-links.js"
+export * from "./execution-links.js"
 export { createAgentsService } from "./factory.js"
 export type {
   AgentsHealth,
