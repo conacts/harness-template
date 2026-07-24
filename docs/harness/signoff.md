@@ -70,6 +70,23 @@ pnpm signoff:status
 There is no force or skip-check path. A later commit does not inherit the prior
 status; push it and run `pnpm signoff:ci` again.
 
+### Detached Worktrees
+
+Exact-head signoff requires a named branch whose configured push target resolves
+to the pushed commit. A detached responder may commit and fast-forward-push a
+bounded fix to an existing PR head branch, but it cannot sign that commit while
+detached.
+
+Prefer resuming the clean worktree that already owns the PR branch. Fetch and
+fast-forward that worktree to the verified remote head, then run
+`pnpm signoff:ci` there. If the current worktree must take ownership, first
+prove the other worktree is clean and idle, release the branch there, attach
+the current worktree to the PR head branch, and verify `HEAD` and `@{push}`
+resolve to the same SHA before signoff. Do not mutate a dirty or active sibling
+worktree. When neither path is safe, report a pushed partial rather than
+claiming readiness. The full resume and publication procedure lives in
+[`durable-handoffs.md`](../automation/durable-handoffs.md).
+
 Run targeted checks before signoff when the change owns broader risk. Signoff
 records the canonical `ci:pr` result, while the PR and Linear issue record
 additional DB, journey, provider, browser, deployment, or security proof.
