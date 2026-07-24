@@ -35,6 +35,7 @@ const app = createApiApp({
     ? createDocumentsApiService({ storage: localStorageService })
     : undefined,
   exportsService: createApiExportsService({ storage: localStorageService }),
+  requireSharedIngressRateLimitStore: isDeploymentRuntime || env.NODE_ENV === "production",
   workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
   workflows,
 })

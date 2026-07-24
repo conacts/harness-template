@@ -154,12 +154,7 @@ function getIngressIdentity(c: Pick<Context, "req">, routeClass: IngressRouteCla
   if (routeClass === "cron") return "vercel-cron"
   if (routeClass === "internal") return "internal-route"
 
-  if (routeClass === "api_key") {
-    const apiKey = c.req.header("x-api-key")
-    if (apiKey) return `api-key:${apiKey}`
-  }
-
-  if (routeClass === "api_key" || routeClass === "session") {
+  if (routeClass === "session") {
     const session = getSessionCookie(c.req.header("cookie"))
     if (session) return `session:${session}`
   }

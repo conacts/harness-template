@@ -76,6 +76,8 @@ export type CreateApiAppOptions = {
   evidenceService?: EvidenceApiService
   exportsService?: ExportsApiService
   ingressRateLimit?: IngressRateLimitOptions
+  /** Hosted runtimes must inject an atomic store instead of using local memory. */
+  requireSharedIngressRateLimitStore?: boolean
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   organizationApiKeyManager?: OrganizationApiKeyManager
@@ -121,6 +123,12 @@ async function defaultResolveApplicationSessionContext(
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
+  if (options.requireSharedIngressRateLimitStore && !options.ingressRateLimit) {
+    throw new Error(
+      "Ingress rate limiting requires a shared IngressRateLimitStore in this runtime."
+    )
+  }
+
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
   const resolveApplicationSessionContext =
