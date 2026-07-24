@@ -110,6 +110,14 @@ This distinction prevents thin provider, configuration, example, and transport
 workspaces from looking incomplete merely because a durable-package surface is
 not appropriate for them.
 
+Intentional CLI absence is also consumed by action reporting. A classified
+workspace that declares `cli` absent must carry an `allow-cli-absence`
+exception with the reason. `pnpm invariants:report` exposes the classification,
+reason, and `valid-absence` status; `pnpm actions:check` derives the package
+owner and rejects a registered command or public action CLI surface that
+contradicts the declaration. `packages/payments` is the first checked example:
+it remains an optional API-first capability rather than a kernel CLI contract.
+
 ## Enforcement Policy
 
 HAR-52 promotes only explicit contract contradictions to hard failures:

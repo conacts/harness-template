@@ -46,6 +46,7 @@ describe("action surface coverage", () => {
         checkedRequiredCliCommandCount: 0,
         checkedRequiredJourneyCount: 0,
         checkedSurfaceReferenceCount: 7,
+        intentionalCliAbsences: [],
         journeyRequirementCount: 1,
         requiredApiOperationCount: 0,
         requiredCliCommandCount: 0,
@@ -80,6 +81,7 @@ describe("action surface coverage", () => {
         checkedRequiredCliCommandCount: 0,
         checkedRequiredJourneyCount: 0,
         checkedSurfaceReferenceCount: 0,
+        intentionalCliAbsences: [],
         journeyRequirementCount: 1,
         requiredApiOperationCount: 0,
         requiredCliCommandCount: 0,
@@ -226,6 +228,93 @@ describe("action surface coverage", () => {
 
       assert.strictEqual(summary.checkedRequiredCliCommandCount, 1)
       assert.strictEqual(summary.requiredCliCommandCount, 1)
+    })
+  )
+
+  it.effect("checks an intentional CLI absence for a public action owner", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "payments.status.get",
+        kind: "query",
+        owner: "@repo/payments",
+        surfaces: [{ operationId: "getBillingStatus", type: "api" }],
+      })
+      const absence = {
+        owner: "@repo/payments",
+        reason: "Payments remains an optional API-first capability.",
+      }
+      const summary = yield* checkActionCoverageEffect({
+        actions: [action],
+        catalog: {
+          intentionalCliAbsences: [absence],
+        },
+      })
+
+      assert.deepStrictEqual(summary.intentionalCliAbsences, [absence])
+    })
+  )
+
+  it.effect("rejects CLI commands that contradict an intentional absence", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "payments.status.get",
+        kind: "query",
+        owner: "@repo/payments",
+        surfaces: [{ operationId: "getBillingStatus", type: "api" }],
+      })
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            intentionalCliAbsences: [
+              {
+                owner: "@repo/payments",
+                reason: "Payments remains an optional API-first capability.",
+              },
+            ],
+            requiredCliCommandsByOwner: [
+              {
+                commands: ["payments status"],
+                owner: "@repo/payments",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/payments")
+      assert.strictEqual(error.referenceType, "intentional cli absence")
+      assert.match(error.message, /registered CLI commands contradict/)
+    })
+  )
+
+  it.effect("rejects action CLI surfaces that contradict an intentional absence", () =>
+    Effect.gen(function* () {
+      const action = defineAction({
+        id: "payments.status.get",
+        kind: "query",
+        owner: "@repo/payments",
+        surfaces: ["cli"],
+      })
+      const error = yield* Effect.flip(
+        checkActionCoverageEffect({
+          actions: [action],
+          catalog: {
+            intentionalCliAbsences: [
+              {
+                owner: "@repo/payments",
+                reason: "Payments remains an optional API-first capability.",
+              },
+            ],
+          },
+        })
+      )
+
+      assert.instanceOf(error, ActionRequiredCoverageError)
+      assert.strictEqual(error.owner, "@repo/payments")
+      assert.strictEqual(error.referenceType, "intentional cli absence")
+      assert.match(error.message, /public action CLI surfaces contradict/)
     })
   )
 

@@ -302,6 +302,8 @@ data:
 - journey ids for package-level durable flows;
 - required product CLI command coverage for agents, chats, connectors,
   documents, evidence, exports, and workspaces;
+- classification-backed intentional CLI absence for Payments, including the
+  checked owner and rationale;
 - required journey coverage for dashboard, connectors, documents, and exports;
 - agent AI SDK `WorkflowAgent` surface ids from `@repo/agents`;
 - concrete tool descriptors for stable product-owned tools such as
@@ -332,6 +334,14 @@ not product-owned action surfaces:
   examples; they are not product capabilities.
 - `pnpm harness ...` is the separate harness command surface and is not part of
   the application Commander registry.
+
+An optional capability may deliberately have no product CLI surface. Record
+that non-derivable intent with `cli` in the workspace's
+`intentionallyAbsentSurfaces` plus an `allow-cli-absence` exception and reason
+in `repository.classification.json`. The root action catalog derives the package
+owner from that workspace, prints the reason, and fails if the owner later
+acquires a registered CLI command or public action CLI surface without removing
+the opt-out. Payments is the first checked intentional absence.
 
 To add another package to reverse-required API coverage:
 

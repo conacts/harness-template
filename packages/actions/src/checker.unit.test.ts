@@ -86,6 +86,7 @@ describe("action manifest checker", () => {
           checkedRequiredCliCommandCount: 0,
           checkedRequiredJourneyCount: 0,
           checkedSurfaceReferenceCount: 1,
+          intentionalCliAbsences: [],
           journeyRequirementCount: 1,
           requiredApiOperationCount: 0,
           requiredCliCommandCount: 0,
@@ -149,6 +150,7 @@ describe("action manifest checker", () => {
             checkedRequiredCliCommandCount: 0,
             checkedRequiredJourneyCount: 0,
             checkedSurfaceReferenceCount: 1,
+            intentionalCliAbsences: [],
             journeyRequirementCount: 1,
             requiredApiOperationCount: 0,
             requiredCliCommandCount: 0,
@@ -165,6 +167,7 @@ describe("action manifest checker", () => {
           "Journey coverage: 1/1 checked; 0 unchecked.",
           "Required API coverage: 0/0 checked.",
           "Required CLI coverage: 0/0 checked.",
+          "Intentional CLI absences: 0 checked.",
           "Required journey coverage: 0/0 checked.",
           "",
         ].join("\n")
