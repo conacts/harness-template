@@ -1308,6 +1308,7 @@ export interface components {
       | "EXPORT_VALIDATION_FAILED"
       | "EXPORTS_ORGANIZATION_FORBIDDEN"
       | "HTTP_ERROR"
+      | "INGRESS_RATE_LIMIT_UNAVAILABLE"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
       | "ORGANIZATION_API_KEY_AUDIT_FAILED"
@@ -4110,13 +4111,13 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API process is running but a dependency is unavailable. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ReadinessResponse"]
+          "application/json": components["schemas"]["ErrorResponse"]
         }
       }
     }
@@ -4150,6 +4151,15 @@ export interface operations {
           "RateLimit-Reset"?: number
           /** @description Seconds to wait before retrying the request. */
           "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
           [name: string]: unknown
         }
         content: {
@@ -4196,6 +4206,15 @@ export interface operations {
           "RateLimit-Reset"?: number
           /** @description Seconds to wait before retrying the request. */
           "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
           [name: string]: unknown
         }
         content: {
@@ -4269,6 +4288,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getApplicationSessionContext: {
@@ -4333,6 +4361,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listOrganizationApiKeys: {
@@ -4390,6 +4427,15 @@ export interface operations {
       }
       /** @description API key settings are unavailable. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4474,7 +4520,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may exist but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4571,7 +4617,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may be updated but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4655,7 +4701,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may be revoked but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4723,6 +4769,15 @@ export interface operations {
       }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4816,6 +4871,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getWorkspace: {
@@ -4891,6 +4955,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   deleteWorkspace: {
@@ -4959,6 +5032,15 @@ export interface operations {
       }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5063,6 +5145,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   createDocument: {
@@ -5133,6 +5224,15 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5228,6 +5328,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   reserveTextDocumentUpload: {
@@ -5309,6 +5418,15 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5404,6 +5522,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   finalizeUploadedTextDocumentVersion: {
@@ -5485,6 +5612,15 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5589,6 +5725,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   parseUploadedTextDocumentVersion: {
@@ -5679,6 +5824,15 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5783,6 +5937,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listDocumentVersionChunks: {
@@ -5854,6 +6017,15 @@ export interface operations {
       }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5946,6 +6118,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   createEvidenceClaim: {
@@ -6016,6 +6197,15 @@ export interface operations {
       }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6100,6 +6290,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getEvidenceClaimBundle: {
@@ -6170,6 +6369,15 @@ export interface operations {
       }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6248,6 +6456,15 @@ export interface operations {
       }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6352,6 +6569,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   updateEvidenceSupportStatus: {
@@ -6449,6 +6675,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listExports: {
@@ -6519,6 +6754,15 @@ export interface operations {
       }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6621,6 +6865,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getExport: {
@@ -6691,6 +6944,15 @@ export interface operations {
       }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6795,6 +7057,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   failExport: {
@@ -6892,6 +7163,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   createAgentProfile: {
@@ -6962,6 +7242,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7045,6 +7334,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7147,6 +7445,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getAgentRun: {
@@ -7215,6 +7522,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7299,6 +7615,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7403,6 +7728,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   cancelAgentRun: {
@@ -7493,6 +7827,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7597,6 +7940,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   recordAgentToolInvocation: {
@@ -7687,6 +8039,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7791,6 +8152,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   requestAgentApproval: {
@@ -7881,6 +8251,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7985,6 +8364,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   resolveAgentApproval: {
@@ -8075,6 +8463,15 @@ export interface operations {
       }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8177,6 +8574,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listChats: {
@@ -8249,6 +8655,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8333,6 +8748,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getChat: {
@@ -8401,6 +8825,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8485,6 +8918,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8589,6 +9031,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listChatMessages: {
@@ -8657,6 +9108,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8761,6 +9221,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   attachChatResource: {
@@ -8851,6 +9320,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8955,6 +9433,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   startChatStream: {
@@ -9045,6 +9532,15 @@ export interface operations {
       }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9150,6 +9646,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   failChatStream: {
@@ -9248,6 +9753,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   cancelChatStream: {
@@ -9333,6 +9847,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listConnectorConnections: {
@@ -9404,6 +9927,15 @@ export interface operations {
       }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9497,6 +10029,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getConnectorConnection: {
@@ -9567,6 +10108,15 @@ export interface operations {
       }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9680,6 +10230,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   startConnectorSync: {
@@ -9786,6 +10345,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   listConnectorExternalResources: {
@@ -9858,6 +10426,15 @@ export interface operations {
       }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9971,6 +10548,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   materializeConnectorArtifact: {
@@ -10077,6 +10663,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   createBillingCheckoutSession: {
@@ -10172,6 +10767,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getBillingStatus: {
@@ -10247,6 +10851,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   syncStripeWebhook: {
@@ -10303,6 +10916,15 @@ export interface operations {
       }
       /** @description The payments operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -10367,6 +10989,15 @@ export interface operations {
       }
       /** @description Dashboard data could not be read. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }

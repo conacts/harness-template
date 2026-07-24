@@ -243,7 +243,7 @@ describe("api app", () => {
     expect(JSON.stringify(drainEvents[0]?.event)).not.toContain("Database password")
   })
 
-  it("logs rate-limit denials and store failures at the Hono app boundary", async () => {
+  it("logs rate-limit denials and sanitized store failures at the Hono app boundary", async () => {
     const denialEvents: DrainContext[] = []
     const deniedApp = createApiTestApp({
       ingressRateLimit: {
@@ -305,18 +305,17 @@ describe("api app", () => {
     })
 
     await expect(failedResponse.json()).resolves.toEqual({
-      code: "INTERNAL_SERVER_ERROR",
-      error: "Internal server error",
+      code: "INGRESS_RATE_LIMIT_UNAVAILABLE",
+      error: "Request rate limiting is temporarily unavailable.",
     })
-    expect(failedResponse.status).toBe(500)
+    expect(failedResponse.status).toBe(503)
     expect(failureEvents).toHaveLength(1)
     expect(failureEvents[0]?.event).toMatchObject({
       api: {
         path: "/ready",
         requestId: "req_limiter_failed",
       },
-      apiErrorCode: "INTERNAL_SERVER_ERROR",
-      status: 500,
+      status: 503,
     })
     expect(JSON.stringify(failureEvents[0]?.event)).not.toContain("PostgreSQL password")
   })
@@ -666,6 +665,9 @@ describe("api app", () => {
         },
       },
     })
+    expect(document.paths["/ready"].get.responses["503"]).toMatchObject({
+      description: "The shared ingress rate-limit store is temporarily unavailable.",
+    })
     const operationsMissingIngressResponse: string[] = []
 
     for (const [pathname, pathItem] of Object.entries(document.paths)) {
@@ -676,7 +678,7 @@ describe("api app", () => {
 
         const responses = (operation as { responses: Record<string, unknown> }).responses
 
-        if (pathname !== "/health" && !responses["429"]) {
+        if (pathname !== "/health" && (!responses["429"] || !responses["503"])) {
           operationsMissingIngressResponse.push(pathname)
         }
       }
@@ -721,6 +723,7 @@ describe("api app", () => {
       "409",
       "429",
       "500",
+      "503",
     ])
     expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
       {
@@ -731,7 +734,7 @@ describe("api app", () => {
       },
     ])
     expect(Object.keys(document.paths["/workspaces/{workspaceId}"].patch.responses).sort()).toEqual(
-      ["200", "400", "401", "403", "404", "409", "429", "500"]
+      ["200", "400", "401", "403", "404", "409", "429", "500", "503"]
     )
     const documentsPath = document.paths["/documents"] ?? document.paths["/documents/"]
 
@@ -770,7 +773,7 @@ describe("api app", () => {
     ])
     expect(
       Object.keys(document.paths["/payments/checkout-sessions"].post.responses).sort()
-    ).toEqual(["201", "400", "401", "403", "404", "409", "429", "500"])
+    ).toEqual(["201", "400", "401", "403", "404", "409", "429", "500", "503"])
     expect(document.paths["/payments/status"].get.security).toEqual([
       {
         ApiKeyAuth: [],
@@ -811,6 +814,7 @@ describe("api app", () => {
       "400",
       "429",
       "500",
+      "503",
     ])
     const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
 
@@ -834,6 +838,7 @@ describe("api app", () => {
       "429",
       "500",
       "502",
+      "503",
     ])
     expect(document.paths["/exports/{exportId}"].get.security).toEqual([
       {

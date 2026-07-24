@@ -2,7 +2,7 @@ import { isIP } from "node:net"
 
 import type { Context, MiddlewareHandler } from "hono"
 
-import { createApiErrorBody } from "../errors.js"
+import { ApiError, createApiErrorBody } from "../errors.js"
 
 /**
  * The ingress policy is intentionally separate from the backing provider. A
@@ -52,7 +52,7 @@ export type IngressRateLimitOptions = {
 
 type IngressRateLimitDatabaseRow = {
   readonly count: number
-  readonly windowStartedAt: number | string
+  readonly windowExpiresAt: number | string
 }
 
 type IngressRateLimitQuery = (
@@ -143,12 +143,22 @@ export function createIngressRateLimitMiddleware(
     }
 
     const now = clock()
-    const result = await options.store.consume({
-      key: await createIngressRateLimitKey(c, policy.routeClass),
-      limit: policy.max,
-      now,
-      windowMs: policy.windowMs,
-    })
+    let result: IngressRateLimitResult
+
+    try {
+      result = await options.store.consume({
+        key: await createIngressRateLimitKey(c, policy.routeClass),
+        limit: policy.max,
+        now,
+        windowMs: policy.windowMs,
+      })
+    } catch {
+      throw new ApiError(
+        503,
+        "INGRESS_RATE_LIMIT_UNAVAILABLE",
+        "Request rate limiting is temporarily unavailable."
+      )
+    }
 
     if (!result.allowed) {
       const response = c.json(
@@ -217,6 +227,13 @@ export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
 
   return {
     async consume({ key, limit, now, windowMs }) {
+      for (const [storedKey, window] of windows) {
+        if (storedKey !== key && window.resetAt <= now) {
+          windows.delete(storedKey)
+          break
+        }
+      }
+
       const current = windows.get(key)
       const window =
         !current || current.resetAt <= now ? { count: 0, resetAt: now + windowMs } : current
@@ -233,9 +250,11 @@ export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
 }
 
 /**
- * Uses one atomic PostgreSQL upsert per request so all API instances share the
- * same fixed-window counters. The dedicated table keeps ingress policy
- * independent from Better Auth's rate-limit persistence.
+ * Uses one atomic PostgreSQL statement per request so all API instances share
+ * fixed-window counters. Each consume also reclaims one expired bucket through
+ * the expiry index, bounding stale-row growth without a separate scheduler.
+ * The dedicated table keeps ingress policy independent from Better Auth's
+ * rate-limit persistence.
  */
 export async function createPostgresIngressRateLimitStore(options?: {
   readonly query?: IngressRateLimitQuery
@@ -246,29 +265,52 @@ export async function createPostgresIngressRateLimitStore(options?: {
     async consume({ key, limit, now, windowMs }) {
       const result = await query(
         `
-          insert into "ingress_rate_limit" ("key", "count", "window_started_at")
-          values ($1, 1, $2)
+          with "stale_bucket" as (
+            select "key"
+            from "ingress_rate_limit"
+            where "window_expires_at" <= $2
+              and "key" <> $1
+            order by "window_expires_at"
+            limit 1
+          ),
+          "deleted_stale_bucket" as (
+            delete from "ingress_rate_limit"
+            using "stale_bucket"
+            where "ingress_rate_limit"."key" = "stale_bucket"."key"
+          )
+          insert into "ingress_rate_limit" (
+            "key",
+            "count",
+            "window_started_at",
+            "window_expires_at"
+          )
+          values ($1, 1, $2, $2 + $3)
           on conflict ("key") do update set
             "count" = case
-              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then 1
+              when "ingress_rate_limit"."window_expires_at" <= $2 then 1
               else "ingress_rate_limit"."count" + 1
             end,
             "window_started_at" = case
-              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then $2
+              when "ingress_rate_limit"."window_expires_at" <= $2 then $2
               else "ingress_rate_limit"."window_started_at"
+            end,
+            "window_expires_at" = case
+              when "ingress_rate_limit"."window_expires_at" <= $2 then $2 + $3
+              else "ingress_rate_limit"."window_expires_at"
             end
-          returning "count", "window_started_at" as "windowStartedAt"
+          returning "count", "window_expires_at" as "windowExpiresAt"
         `,
         [key, now, windowMs]
       )
       const row = result.rows[0]
-      const windowStartedAt = Number(row?.windowStartedAt)
+      const windowExpiresAt = Number(row?.windowExpiresAt)
 
       if (
         !row ||
         !Number.isSafeInteger(row.count) ||
         row.count < 1 ||
-        !Number.isSafeInteger(windowStartedAt)
+        !Number.isSafeInteger(windowExpiresAt) ||
+        windowExpiresAt <= now
       ) {
         throw new Error("Ingress rate-limit store did not return a valid counter row.")
       }
@@ -276,7 +318,7 @@ export async function createPostgresIngressRateLimitStore(options?: {
       return {
         allowed: row.count <= limit,
         remaining: Math.max(0, limit - row.count),
-        resetAt: windowStartedAt + windowMs,
+        resetAt: windowExpiresAt,
       }
     },
   }

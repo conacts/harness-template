@@ -240,14 +240,14 @@ describe("ingress rate-limit enforcement", () => {
     expect(validIp.status).toBe(200)
   })
 
-  it("maps an atomic PostgreSQL counter row to the shared store result", async () => {
+  it("maps an atomic PostgreSQL counter row and requests bounded stale cleanup", async () => {
     const query = vi.fn<
       (
         text: string,
         values: readonly unknown[]
-      ) => Promise<{ rows: Array<{ count: number; windowStartedAt: string }> }>
+      ) => Promise<{ rows: Array<{ count: number; windowExpiresAt: string }> }>
     >(async () => ({
-      rows: [{ count: 2, windowStartedAt: "1000" }],
+      rows: [{ count: 2, windowExpiresAt: "2000" }],
     }))
     const store = await createPostgresIngressRateLimitStore({ query })
 
@@ -263,17 +263,18 @@ describe("ingress rate-limit enforcement", () => {
       remaining: 0,
       resetAt: 2_000,
     })
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('on conflict ("key") do update'), [
-      "ingress:public:digest",
-      1_500,
-      1_000,
-    ])
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /where "window_expires_at" <= \$2[\s\S]*limit 1[\s\S]*on conflict \("key"\) do update/
+      ),
+      ["ingress:public:digest", 1_500, 1_000]
+    )
   })
 
   it("rejects invalid rows returned by a shared store query", async () => {
     const store = await createPostgresIngressRateLimitStore({
       query: async () => ({
-        rows: [{ count: 0, windowStartedAt: "1000" }],
+        rows: [{ count: 0, windowExpiresAt: "2000" }],
       }),
     })
 

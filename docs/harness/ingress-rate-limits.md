@@ -43,12 +43,20 @@ response and the recovery headers to every application-limited operation.
 
 Request logging wraps the limiter so denied requests and shared-store failures
 remain visible without logging credentials or raw provider data. Store failures
-fail closed through the normal JSON `500` boundary. `/health` is the deliberate
-exception: process liveness never calls the external store. `/ready` remains
-limited and dependency-aware.
+fail closed as a sanitized `503 INGRESS_RATE_LIMIT_UNAVAILABLE` response.
+`/health` is the deliberate exception: process liveness never calls the
+external store. `/ready` remains limited and dependency-aware.
+
+Each persistent bucket stores its explicit window expiry. The PostgreSQL store
+uses the indexed expiry column to reclaim one stale bucket in the same statement
+as every consume, excluding the bucket currently being updated. This bounded,
+traffic-driven cleanup keeps deletion work predictable while ensuring ongoing
+unique-client traffic cannot leave expired rows accumulating without bound.
+Keep the expiry index and cleanup step together when changing the store.
 
 `apps/api` fails startup in production/deployment mode unless its caller injects
 an atomic shared store. Its normal production composition injects the PostgreSQL
 store; it must never silently use the in-memory test store in a multi-instance
-runtime. Apply the migration that creates `ingress_rate_limit` before routing
-traffic to a deployment containing this middleware.
+runtime. Apply the migrations that create `ingress_rate_limit` and its indexed
+expiry column before routing traffic to a deployment containing this
+middleware.

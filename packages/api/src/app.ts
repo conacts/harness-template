@@ -357,6 +357,16 @@ function addIngressRateLimitResponses(document: ApiOpenApiDocument): ApiOpenApiD
             },
           },
         }
+        operation.responses["503"] = {
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+          description: "The shared ingress rate-limit store is temporarily unavailable.",
+        }
       }
     }
   }

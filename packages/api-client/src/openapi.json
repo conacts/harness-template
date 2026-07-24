@@ -280,6 +280,7 @@
           "EXPORT_VALIDATION_FAILED",
           "EXPORTS_ORGANIZATION_FORBIDDEN",
           "HTTP_ERROR",
+          "INGRESS_RATE_LIMIT_UNAVAILABLE",
           "INTERNAL_SERVER_ERROR",
           "NOT_FOUND",
           "ORGANIZATION_API_KEY_AUDIT_FAILED",
@@ -5965,14 +5966,14 @@
             }
           },
           "503": {
-            "description": "The API process is running but a dependency is unavailable.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6032,6 +6033,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6106,6 +6117,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6214,6 +6235,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6308,6 +6339,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6402,6 +6443,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -6515,14 +6566,14 @@
             }
           },
           "503": {
-            "description": "The key may exist but required audit history failed.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6659,14 +6710,14 @@
             }
           },
           "503": {
-            "description": "The key may be updated but required audit history failed.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6784,14 +6835,14 @@
             }
           },
           "503": {
-            "description": "The key may be revoked but required audit history failed.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -6901,6 +6952,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -7026,6 +7087,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -7145,6 +7216,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -7292,6 +7373,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -7409,6 +7500,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -7523,6 +7624,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -7659,6 +7770,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -7795,6 +7916,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -7931,6 +8062,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8067,6 +8208,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8213,6 +8364,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8359,6 +8520,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8505,6 +8676,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8643,6 +8824,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -8757,6 +8948,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -8929,6 +9130,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -9055,6 +9266,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -9181,6 +9402,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -9327,6 +9558,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -9463,6 +9704,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -9609,6 +9860,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -9743,6 +10004,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -9879,6 +10150,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10005,6 +10286,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10151,6 +10442,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10297,6 +10598,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10411,6 +10722,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10545,6 +10866,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -10688,6 +11019,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10804,6 +11145,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -10930,6 +11281,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11076,6 +11437,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11222,6 +11593,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11368,6 +11749,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11514,6 +11905,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11660,6 +12061,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11806,6 +12217,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -11952,6 +12373,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12098,6 +12529,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12232,6 +12673,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12346,6 +12797,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -12502,6 +12963,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12618,6 +13089,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12744,6 +13225,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -12890,6 +13381,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13036,6 +13537,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -13150,6 +13661,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13296,6 +13817,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13442,6 +13973,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13588,6 +14129,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13744,6 +14295,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -13900,6 +14461,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14036,6 +14607,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14160,6 +14741,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       },
@@ -14306,6 +14897,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14432,6 +15033,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14588,6 +15199,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14744,6 +15365,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -14902,6 +15533,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15058,6 +15699,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15214,6 +15865,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15348,6 +16009,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15467,6 +16138,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15574,6 +16255,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
@@ -15671,6 +16362,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The shared ingress rate-limit store is temporarily unavailable."
           }
         }
       }
