@@ -206,18 +206,18 @@ describe("application settings", () => {
       )
       expect(deniedOrganizationUpdate.status).toBe(403)
 
-      await adminBrowser.clickButton(`Cancel invitation for invitee-${suffix}@example.test`)
+      const cancelInvitationSelector = `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
+      await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(false)
+      await adminBrowser.clickButtonByAriaLabel(
+        `Cancel invitation for invitee-${suffix}@example.test`
+      )
       await adminBrowser.waitForText("Invitation canceled.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Canceled")
-      await expect(
-        adminBrowser.isControlDisabled(
-          `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
-        )
-      ).resolves.toBe(true)
+      await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(true)
 
       await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
-      await adminBrowser.clickButton("Update role for Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Update role for Settings E2E Member")
       await adminBrowser.waitForText("Member role updated.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings E2E Member")
@@ -225,7 +225,7 @@ describe("application settings", () => {
         adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
       ).resolves.toBe("admin")
 
-      await adminBrowser.clickButton("Remove Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Remove Settings E2E Member")
       await adminBrowser.waitForText("Member removed.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings")
@@ -479,6 +479,17 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
   return {
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickButtonByAriaLabel: async (name: string) => {
+      const focused = await run([
+        "eval",
+        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === ${JSON.stringify(name)}); if (!(button instanceof HTMLButtonElement) || button.disabled) return false; button.focus(); return document.activeElement === button; })()`,
+      ])
+      if (focused !== true) {
+        throw new Error(`Could not focus enabled button with aria-label ${name}.`)
+      }
+      await run(["press", "Enter"])
+      await run(["wait", "100"])
+    },
     clickButtonByText: async (name: string) => {
       const clicked = await run([
         "eval",
