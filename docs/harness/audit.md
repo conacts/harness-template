@@ -152,6 +152,27 @@ The current reference implementations are:
 Their integration tests prove both the commit case and rollback when required
 audit recording fails.
 
+## Action Audit Proof Inventory
+
+Action manifests can attach source paths and test evidence to individual audit
+expectations. `pnpm actions:audit:report -- --pretty` joins that metadata across
+the root action manifest and reports `rollback-proven`, `unit-only`,
+`missing-proof`, or `exception` for every expectation.
+
+The inventory is advisory: missing proof remains visible but does not weaken or
+replace the fail-loud audit and transaction contracts in this document. A
+`rollback-proven` entry means the owner declares a repository integration test
+path for required-audit rollback; it does not let checker code infer transaction
+quality from naming alone. `unit-only` records narrower audit observation,
+`missing-proof` makes the gap explicit, and `exception` requires a durable
+source-owned reason.
+
+Evidence paths are repository-relative and validated against tracked source.
+Stale paths or contradictory proof metadata fail report generation so the
+inventory cannot claim evidence that no longer exists. Reviewers still inspect
+the referenced service, recorder, and test behavior when audit correctness is
+load-bearing.
+
 The standard transaction boundary should:
 
 - live in the package that owns the durable behavior, not in `apps/*`;

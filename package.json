@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "actions:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-actions.ts",
+    "actions:audit:report": "pnpm --dir packages/harness exec tsx ../../scripts/report-action-audit-proof.ts",
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "ci:pr": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm file-lines:check && pnpm lint && pnpm actions:check && pnpm openapi:check && pnpm codex:worktree-setup:test && pnpm test:unit",
     "architecture:check": "node scripts/check-architecture-contract.mjs && pnpm --silent invariants:check",

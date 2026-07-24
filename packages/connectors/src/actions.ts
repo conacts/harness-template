@@ -3,6 +3,11 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 import { connectorAuditActions } from "./audit/actions.js"
 
 const documentVersionCreatedAuditAction = "document.version.created"
+const connectorAuditRecorderPath = "packages/connectors/src/audit/recorders.ts"
+const connectorIntegrationTestPath = "packages/connectors/src/service.int.test.ts"
+const connectorArtifactUnitTestPath = "packages/connectors/src/service/artifacts.unit.test.ts"
+const connectorConnectionUnitTestPath = "packages/connectors/src/service/connections.unit.test.ts"
+const connectorSyncUnitTestPath = "packages/connectors/src/service/sync-jobs.unit.test.ts"
 
 const connectorJourneyRequirement = {
   journeyId: "connectors.mock-materialization-evidence",
@@ -11,7 +16,17 @@ const connectorJourneyRequirement = {
 
 export const connectorActionManifest = [
   defineAction({
-    auditExpectations: [{ action: connectorAuditActions.connectionCreated, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: connectorAuditActions.connectionCreated,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/connections.ts"],
+          tests: [{ kind: "rollback", path: connectorIntegrationTestPath }],
+        },
+      },
+    ],
     id: "connectors.connection.create",
     journeyRequirements: [connectorJourneyRequirement],
     kind: "mutation",
@@ -44,7 +59,15 @@ export const connectorActionManifest = [
   }),
   defineAction({
     auditExpectations: [
-      { action: connectorAuditActions.connectionHealthChecked, outcomes: ["success", "failure"] },
+      {
+        action: connectorAuditActions.connectionHealthChecked,
+        outcomes: ["success", "failure"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/connections.ts"],
+          tests: [{ kind: "unit", path: connectorConnectionUnitTestPath }],
+        },
+      },
     ],
     id: "connectors.connection.health_check",
     kind: "mutation",
@@ -57,9 +80,36 @@ export const connectorActionManifest = [
   }),
   defineAction({
     auditExpectations: [
-      { action: connectorAuditActions.syncStarted, outcomes: ["success"] },
-      { action: connectorAuditActions.syncCompleted, outcomes: ["success"] },
-      { action: connectorAuditActions.syncFailed, outcomes: ["failure"] },
+      {
+        action: connectorAuditActions.syncStarted,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/sync-jobs.ts"],
+          tests: [],
+        },
+      },
+      {
+        action: connectorAuditActions.syncCompleted,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/sync-jobs.ts"],
+          tests: [
+            { kind: "rollback", path: connectorIntegrationTestPath },
+            { kind: "unit", path: connectorSyncUnitTestPath },
+          ],
+        },
+      },
+      {
+        action: connectorAuditActions.syncFailed,
+        outcomes: ["failure"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/sync-jobs.ts"],
+          tests: [],
+        },
+      },
     ],
     id: "connectors.sync.start",
     journeyRequirements: [connectorJourneyRequirement],
@@ -87,7 +137,15 @@ export const connectorActionManifest = [
   }),
   defineAction({
     auditExpectations: [
-      { action: connectorAuditActions.artifactFetched, outcomes: ["success", "failure"] },
+      {
+        action: connectorAuditActions.artifactFetched,
+        outcomes: ["success", "failure"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: ["packages/connectors/src/service/artifacts.ts"],
+          tests: [{ kind: "unit", path: connectorArtifactUnitTestPath }],
+        },
+      },
     ],
     id: "connectors.artifact.fetch",
     journeyRequirements: [connectorJourneyRequirement],
@@ -101,8 +159,32 @@ export const connectorActionManifest = [
   }),
   defineAction({
     auditExpectations: [
-      { action: connectorAuditActions.artifactFetched, outcomes: ["success", "failure"] },
-      { action: documentVersionCreatedAuditAction, outcomes: ["success"] },
+      {
+        action: connectorAuditActions.artifactFetched,
+        outcomes: ["success", "failure"],
+        proof: {
+          auditRecorderPaths: [connectorAuditRecorderPath],
+          servicePaths: [
+            "packages/connectors/src/service/artifacts.ts",
+            "packages/connectors/src/service/materialization.ts",
+          ],
+          tests: [{ kind: "unit", path: connectorArtifactUnitTestPath }],
+        },
+      },
+      {
+        action: documentVersionCreatedAuditAction,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: ["packages/documents/src/audit/recorders.ts"],
+          exceptionReason:
+            "Connector materialization delegates document-version creation and its audit event to @repo/documents; the connector transaction cannot prove cross-package rollback for that delegated lifecycle.",
+          servicePaths: [
+            "packages/connectors/src/service/materialization.ts",
+            "packages/documents/src/service/versions.ts",
+          ],
+          tests: [],
+        },
+      },
     ],
     id: "connectors.artifact.materialize",
     journeyRequirements: [connectorJourneyRequirement],

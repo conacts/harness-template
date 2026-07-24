@@ -56,6 +56,29 @@ export class ActionCoverageError extends Schema.TaggedErrorClass<ActionCoverageE
   }
 }
 
+export class ActionAuditProofError extends Schema.TaggedErrorClass<ActionAuditProofError>()(
+  "ActionAuditProofError",
+  {
+    actionId: Schema.String,
+    auditAction: Schema.String,
+    filePath: Schema.String,
+    message: Schema.String,
+    reason: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly actionId: string
+    readonly auditAction: string
+    readonly filePath: string
+    readonly reason: string
+  }) {
+    super({
+      ...args,
+      message: `Action audit proof failed for ${args.actionId} (${args.auditAction}): ${args.reason} (${args.filePath}).`,
+    })
+  }
+}
+
 export class ActionRequiredCoverageError extends Schema.TaggedErrorClass<ActionRequiredCoverageError>()(
   "ActionRequiredCoverageError",
   {
@@ -95,6 +118,7 @@ export class ActionNotFoundError extends Schema.TaggedErrorClass<ActionNotFoundE
 }
 
 export type ActionsError =
+  | ActionAuditProofError
   | ActionCoverageError
   | ActionDefinitionError
   | ActionNotFoundError

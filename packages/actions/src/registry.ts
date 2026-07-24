@@ -4,6 +4,7 @@ import { ActionDefinitionError, ActionNotFoundError } from "./errors.js"
 import type { ActionDefinition } from "./action.js"
 import {
   actionAuditOutcomes,
+  actionAuditProofTestKinds,
   actionJourneyModes,
   actionKinds,
   actionSurfaces,
@@ -22,6 +23,8 @@ export const actionOwnerPattern = /^(@repo|apps)\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
 
 const actionAuditEventPattern = actionIdPattern
 
+const actionAuditProofPathPattern = /^(apps|packages)\/[A-Za-z0-9._/-]+$/
+
 const actionJourneyIdPattern = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/
 
 const actionMetadataSegmentPattern = /^[a-z][a-z0-9]*(?:[-_:][a-z0-9]+)*$/
@@ -35,6 +38,8 @@ const actionOperationIdPattern = /^[A-Za-z][A-Za-z0-9_]*$/
 const actionSdkMethodPattern = /^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/
 
 const actionAuditOutcomeSet = new Set<string>(actionAuditOutcomes)
+
+const actionAuditProofTestKindSet = new Set<string>(actionAuditProofTestKinds)
 
 const actionJourneyModeSet = new Set<string>(actionJourneyModes)
 
@@ -574,8 +579,117 @@ const validateAuditExpectationEffect = Effect.fn("actions.registry.validateAudit
         }
       }
     }
+
+    if (expectation.proof !== undefined) {
+      yield* validateAuditProofEffect(actionId, expectation)
+    }
   }
 )
+
+const validateAuditProofEffect = Effect.fn("actions.registry.validateAuditProof")(function* (
+  actionId: string,
+  expectation: ActionDefinition["auditExpectations"][number]
+) {
+  const proof = expectation.proof
+
+  if (proof === undefined) {
+    return
+  }
+
+  if (proof.auditRecorderPaths.length === 0 || proof.servicePaths.length === 0) {
+    return yield* Effect.fail(
+      new ActionDefinitionError({
+        actionId,
+        reason: `Audit proof for ${expectation.action} must declare at least one service path and one audit recorder path.`,
+      })
+    )
+  }
+
+  yield* validateUniqueValuesEffect({
+    actionId,
+    label: `Audit recorder paths for ${expectation.action}`,
+    values: proof.auditRecorderPaths,
+  })
+  yield* validateUniqueValuesEffect({
+    actionId,
+    label: `Audit service paths for ${expectation.action}`,
+    values: proof.servicePaths,
+  })
+  yield* validateUniqueValuesEffect({
+    actionId,
+    label: `Audit test paths for ${expectation.action}`,
+    values: proof.tests.map((test) => test.path),
+  })
+
+  for (const filePath of [
+    ...proof.auditRecorderPaths,
+    ...proof.servicePaths,
+    ...proof.tests.map((test) => test.path),
+  ]) {
+    if (!isValidAuditProofPath(filePath)) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId,
+          reason: `Audit proof path ${filePath} for ${expectation.action} must be a normalized repository-relative app or package path.`,
+        })
+      )
+    }
+  }
+
+  if (proof.exceptionReason !== undefined) {
+    if (proof.exceptionReason.trim().length === 0) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId,
+          reason: `Audit proof exception for ${expectation.action} must have a non-empty reason.`,
+        })
+      )
+    }
+
+    if (proof.tests.length > 0) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId,
+          reason: `Audit proof for ${expectation.action} cannot declare both test evidence and an exception.`,
+        })
+      )
+    }
+
+    return
+  }
+
+  for (const test of proof.tests) {
+    if (!actionAuditProofTestKindSet.has(test.kind)) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId,
+          reason: `Audit proof test kind ${test.kind} for ${expectation.action} is invalid.`,
+        })
+      )
+    }
+
+    const expectedSegment = test.kind === "rollback" ? ".int.test." : ".unit.test."
+    const expectedLabel = test.kind === "rollback" ? "integration test" : "unit test"
+
+    if (!test.path.includes(expectedSegment)) {
+      return yield* Effect.fail(
+        new ActionDefinitionError({
+          actionId,
+          reason: `Audit ${test.kind} proof for ${expectation.action} must reference a ${expectedLabel} file.`,
+        })
+      )
+    }
+  }
+})
+
+function isValidAuditProofPath(filePath: string): boolean {
+  return (
+    actionAuditProofPathPattern.test(filePath) &&
+    !filePath.includes("..") &&
+    !filePath.includes("//") &&
+    !filePath.endsWith("/")
+  )
+}
 
 const validateJourneyRequirementEffect = Effect.fn("actions.registry.validateJourneyRequirement")(
   function* (actionId: string, requirement: ActionDefinition["journeyRequirements"][number]) {
