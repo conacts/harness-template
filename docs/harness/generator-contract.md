@@ -370,6 +370,7 @@ Use this for durable or scheduled workflow modules under `packages/workflows`.
 
 Owns:
 
+- module-local starter status and closure guidance;
 - workflow module schema;
 - workflow step starter;
 - workflow tests;
@@ -383,6 +384,10 @@ Does not own:
 
 Scaling rule: workflow steps should call package services for product behavior.
 Add module-local adapters only when workflow-specific IO exists.
+The generated README classifies the module as `workflow starter scaffolding`
+inside the already classified `@repo/workflows` workspace. It intentionally
+declares action, audit, dependency, and journey rails absent until a named
+product operation owns those responsibilities.
 
 ### `pnpm gen tool`
 
@@ -570,6 +575,11 @@ should prove:
 - product domains get package, API, journey, action, audit, and docs rails;
 - product domains do not get DB schema, tools, scenarios, transactions,
   examples, or seed/materializer code by default;
+- tool output keeps action-catalog and journey closure explicit and manual while
+  generating the checklist, direct execution test, and AI SDK adapter test;
+- workflow modules declare starter-scaffolding status and do not generate
+  action, audit, dependency, or journey rails before a product operation owns
+  them;
 - generated READMEs state status, decision checklist, intentionally absent
   folders, and scaling rules;
 - generated output remains Knip-visible where tests or package entrypoints are

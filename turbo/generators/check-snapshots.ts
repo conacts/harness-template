@@ -14,6 +14,8 @@ import {
   toPascalCase,
   toTitleCase,
 } from "./src/kernel.js"
+import { createToolTemplateAnswers } from "./src/generators/tool.js"
+import { createWorkflowModuleTemplateAnswers } from "./src/generators/workflow-module.js"
 
 type Snapshot = {
   readonly generators: readonly GeneratorSnapshot[]
@@ -309,6 +311,7 @@ function checkGeneratorOutputContracts(): number {
         {
           path: "packages/contract-product/README.md",
           snippets: [
+            "Package status: `app-owned domain`",
             "This creates product rails, not final durable implementation",
             "builder -> factory -> scenario -> example -> future seed/materializer",
             "Which stable action id, `contractProductActionIds.createRecord` or",
@@ -382,6 +385,14 @@ function checkGeneratorOutputContracts(): number {
             "type JourneyApiClientOptions",
           ],
         },
+        {
+          path: "packages/journeys/src/journeys/contract-product.e2e.test.ts",
+          snippets: [
+            'describe("contract-product API journey"',
+            "createContractProductRecord",
+            "listContractProductRecords",
+          ],
+        },
       ],
       requiredPaths: [
         "docs/products/contract-product/blueprint.md",
@@ -396,6 +407,94 @@ function checkGeneratorOutputContracts(): number {
         "packages/contract-product/src/testing/factories/contract-product.ts",
         "packages/journeys/src/journeys/contract-product.e2e.test.ts",
         "packages/journeys/src/steps/contract-product.ts",
+      ],
+    },
+    {
+      answers: {
+        description: "Parse a document through the owning package service.",
+        fileName: "",
+        needsApproval: "true",
+        packageName: "documents",
+        toolId: "documents.parse",
+      },
+      forbiddenPaths: [
+        "packages/documents/src/actions.ts",
+        "packages/journeys/src/journeys/documents-parse.e2e.test.ts",
+      ],
+      generatorName: "tool",
+      name: "tool emits explicit manual closure rails",
+      requiredContent: [
+        {
+          path: "packages/documents/src/tools/parse.ts",
+          snippets: [
+            "Tool closure checklist:",
+            "Link this tool from the owning product action",
+            "Add coverage catalog metadata once the descriptor is stable.",
+            "Add an agent/tool journey before exposing the tool broadly.",
+            'id: "documents.parse"',
+            'toolName: "documents_parse"',
+            'resource: "documents"',
+            "needsApproval: true",
+          ],
+        },
+        {
+          path: "packages/documents/src/tools/parse.unit.test.ts",
+          snippets: [
+            "exposes a stable tool descriptor",
+            "validates input and output during direct Effect execution",
+            "adapts to an executable AI SDK tool",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "packages/documents/src/tools/parse.ts",
+        "packages/documents/src/tools/parse.unit.test.ts",
+      ],
+    },
+    {
+      answers: { name: "contract-operation-workflow" },
+      forbiddenPaths: [
+        "packages/workflows/src/modules/contract-operation-workflow/actions.ts",
+        "packages/workflows/src/modules/contract-operation-workflow/audit",
+        "packages/workflows/src/modules/contract-operation-workflow/dependencies.ts",
+        "packages/journeys/src/journeys/contract-operation-workflow.e2e.test.ts",
+      ],
+      generatorName: "workflow-module",
+      name: "workflow module declares starter closure status",
+      requiredContent: [
+        {
+          path: "packages/workflows/src/modules/contract-operation-workflow/README.md",
+          snippets: [
+            "Module status: `workflow starter scaffolding`",
+            "This module lives inside the already classified `@repo/workflows` workspace",
+            "No product action, audit event, or journey is generated",
+            "When the workflow starts or coordinates a named product capability",
+          ],
+        },
+        {
+          path: "packages/workflows/src/modules/contract-operation-workflow/service.ts",
+          snippets: [
+            "createContractOperationWorkflowStarter",
+            "startContractOperationEffect",
+            "WorkflowRuntime",
+          ],
+        },
+        {
+          path: "packages/workflows/src/modules/contract-operation-workflow/workflow.ts",
+          snippets: [
+            '"use workflow"',
+            '"use step"',
+            "collectContractOperationWorkflowContextEffect",
+          ],
+        },
+      ],
+      requiredPaths: [
+        "packages/workflows/src/modules/contract-operation-workflow/README.md",
+        "packages/workflows/src/modules/contract-operation-workflow/schemas.ts",
+        "packages/workflows/src/modules/contract-operation-workflow/service.ts",
+        "packages/workflows/src/modules/contract-operation-workflow/service.unit.test.ts",
+        "packages/workflows/src/modules/contract-operation-workflow/workflow.ts",
+        "packages/workflows/src/modules/contract-operation-workflow/workflow.unit.test.ts",
       ],
     },
   ]
@@ -510,6 +609,16 @@ function prepareAnswers(
   generatorName: string,
   inputAnswers: Record<string, string>
 ): Record<string, string | boolean> {
+  if (generatorName === "tool") {
+    return createToolTemplateAnswers({
+      description: inputAnswers.description,
+      fileName: inputAnswers.fileName,
+      needsApproval: inputAnswers.needsApproval,
+      packageName: inputAnswers.packageName ?? "",
+      toolId: inputAnswers.toolId ?? "",
+    })
+  }
+
   const name = normalizeDashedName(inputAnswers.name ?? "", [
     "@repo/",
     "packages/",
@@ -543,6 +652,10 @@ function prepareAnswers(
       pascalName: toPascalCase(name),
       titleName: toTitleCase(name),
     }
+  }
+
+  if (generatorName === "workflow-module") {
+    return createWorkflowModuleTemplateAnswers(inputAnswers.name ?? "")
   }
 
   return {
@@ -590,6 +703,12 @@ function renderTemplateString(template: string, answers: Record<string, string |
         answers[key] ? truthyContent : (falsyContent ?? "")
     )
   }
+
+  output = output.replace(/{{{\s*([A-Za-z0-9_]+)\s*}}}/g, (_match, key: string) => {
+    const value = answers[key]
+
+    return typeof value === "string" ? value : String(value ?? "")
+  })
 
   return output.replace(/{{\s*([A-Za-z0-9_]+)\s*}}/g, (_match, key: string) => {
     const value = answers[key]
