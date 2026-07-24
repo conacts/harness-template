@@ -41,6 +41,16 @@ export type IngressRateLimitOptions = {
   readonly store: IngressRateLimitStore
 }
 
+type IngressRateLimitDatabaseRow = {
+  readonly count: number
+  readonly windowStartedAt: number | string
+}
+
+type IngressRateLimitQuery = (
+  text: string,
+  values: readonly unknown[]
+) => Promise<{ readonly rows: readonly IngressRateLimitDatabaseRow[] }>
+
 const minute = 60_000
 
 export const ingressRateLimitPolicies: Record<IngressRouteClass, IngressRateLimitPolicy> = {
@@ -150,24 +160,9 @@ async function createIngressRateLimitKey(
 }
 
 function getIngressIdentity(c: Pick<Context, "req">, routeClass: IngressRouteClass): string {
-  if (routeClass === "webhook") return "stripe"
-  if (routeClass === "cron") return "vercel-cron"
   if (routeClass === "internal") return "internal-route"
 
-  if (routeClass === "session") {
-    const session = getSessionCookie(c.req.header("cookie"))
-    if (session) return `session:${session}`
-  }
-
   return `ip:${getClientIp(c.req.header("x-vercel-forwarded-for"))}`
-}
-
-function getSessionCookie(cookieHeader: string | undefined): string | null {
-  if (!cookieHeader) return null
-
-  const match = cookieHeader.match(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/)
-
-  return match?.[1] ?? null
 }
 
 function getClientIp(forwardedFor: string | undefined): string {
@@ -214,4 +209,55 @@ export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
       }
     },
   }
+}
+
+/**
+ * Uses one atomic PostgreSQL upsert per request so all API instances share the
+ * same fixed-window counters. The dedicated table keeps ingress policy
+ * independent from Better Auth's rate-limit persistence.
+ */
+export async function createPostgresIngressRateLimitStore(options?: {
+  readonly query?: IngressRateLimitQuery
+}): Promise<IngressRateLimitStore> {
+  const query = options?.query ?? (await createDefaultIngressRateLimitQuery())
+
+  return {
+    async consume({ key, limit, now, windowMs }) {
+      const result = await query(
+        `
+          insert into "ingress_rate_limit" ("key", "count", "window_started_at")
+          values ($1, 1, $2)
+          on conflict ("key") do update set
+            "count" = case
+              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then 1
+              else "ingress_rate_limit"."count" + 1
+            end,
+            "window_started_at" = case
+              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then $2
+              else "ingress_rate_limit"."window_started_at"
+            end
+          returning "count", "window_started_at" as "windowStartedAt"
+        `,
+        [key, now, windowMs]
+      )
+      const row = result.rows[0]
+      const windowStartedAt = Number(row?.windowStartedAt)
+
+      if (!row || !Number.isSafeInteger(windowStartedAt)) {
+        throw new Error("Ingress rate-limit store did not return a valid counter row.")
+      }
+
+      return {
+        allowed: row.count <= limit,
+        remaining: Math.max(0, limit - row.count),
+        resetAt: windowStartedAt + windowMs,
+      }
+    },
+  }
+}
+
+async function createDefaultIngressRateLimitQuery(): Promise<IngressRateLimitQuery> {
+  const { pool } = await import("@repo/db/client")
+
+  return async (text, values) => pool.query<IngressRateLimitDatabaseRow>(text, [...values])
 }

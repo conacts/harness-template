@@ -5,6 +5,7 @@ export {
   classifyIngressRoute,
   createIngressRateLimitMiddleware,
   createMemoryIngressRateLimitStore,
+  createPostgresIngressRateLimitStore,
   ingressRateLimitPolicies,
 } from "./middleware/ingress-rate-limit.js"
 export {

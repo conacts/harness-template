@@ -5,6 +5,7 @@ import {
   classifyIngressRoute,
   createIngressRateLimitMiddleware,
   createMemoryIngressRateLimitStore,
+  createPostgresIngressRateLimitStore,
   type IngressRateLimitStore,
 } from "./ingress-rate-limit.js"
 import { createApiApp } from "../app.js"
@@ -22,7 +23,7 @@ describe("ingress route policy", () => {
 
 describe("ingress rate-limit enforcement", () => {
   it("leaves Better Auth rate-limit behavior untouched", async () => {
-    const consume = vi.fn()
+    const consume = vi.fn<IngressRateLimitStore["consume"]>()
     const app = new Hono()
     app.use("*", createIngressRateLimitMiddleware({ store: { consume } }))
     app.post("/api/auth/sign-in/email", (c) => c.json({ ok: true }))
@@ -46,7 +47,7 @@ describe("ingress rate-limit enforcement", () => {
 
   it("allows, limits before a side effect, and recovers after the window", async () => {
     let now = 1_000
-    const sideEffect = vi.fn()
+    const sideEffect = vi.fn<() => void>()
     const app = new Hono()
     app.use(
       "*",
@@ -110,5 +111,115 @@ describe("ingress rate-limit enforcement", () => {
     )
     expect(consume.mock.calls[0]?.[0]?.key).toMatch(/^ingress:api_key:[a-f0-9]{64}$/)
     expect(consume.mock.calls[1]?.[0]?.key).toBe(consume.mock.calls[0]?.[0]?.key)
+  })
+
+  it("does not let unverified session cookies create separate ingress buckets", async () => {
+    const app = new Hono()
+    app.use(
+      "*",
+      createIngressRateLimitMiddleware({
+        policies: {
+          session: { enforcement: "enforce", max: 1, routeClass: "session", windowMs: 1_000 },
+        },
+        store: createMemoryIngressRateLimitStore(),
+      })
+    )
+    app.get("/identity", (c) => c.json({ ok: true }))
+
+    const first = await app.request("http://api.test/identity", {
+      headers: {
+        cookie: "better-auth.session_token=unverified_one",
+        "x-vercel-forwarded-for": "198.51.100.10",
+      },
+    })
+    const rotatedCookie = await app.request("http://api.test/identity", {
+      headers: {
+        cookie: "better-auth.session_token=unverified_two",
+        "x-vercel-forwarded-for": "198.51.100.10",
+      },
+    })
+    const otherClient = await app.request("http://api.test/identity", {
+      headers: {
+        cookie: "better-auth.session_token=unverified_two",
+        "x-vercel-forwarded-for": "198.51.100.11",
+      },
+    })
+
+    expect(first.status).toBe(200)
+    expect(rotatedCookie.status).toBe(429)
+    expect(otherClient.status).toBe(200)
+  })
+
+  it.each([
+    { path: "/webhooks/stripe", routeClass: "webhook" as const },
+    { path: "/api/cron/organization-digest", routeClass: "cron" as const },
+  ])(
+    "does not let unauthenticated traffic consume the global $routeClass caller quota",
+    async ({ path, routeClass }) => {
+      const sideEffect = vi.fn<() => void>()
+      const app = new Hono()
+      app.use(
+        "*",
+        createIngressRateLimitMiddleware({
+          policies: {
+            [routeClass]: { enforcement: "enforce", max: 1, routeClass, windowMs: 1_000 },
+          },
+          store: createMemoryIngressRateLimitStore(),
+        })
+      )
+      app.post(path, (c) => {
+        sideEffect()
+        return c.json({ ok: true })
+      })
+
+      const attacker = { "x-vercel-forwarded-for": "198.51.100.20" }
+      const trustedCaller = { "x-vercel-forwarded-for": "198.51.100.21" }
+
+      expect(
+        (await app.request(`http://api.test${path}`, { headers: attacker, method: "POST" })).status
+      ).toBe(200)
+      expect(
+        (await app.request(`http://api.test${path}`, { headers: attacker, method: "POST" })).status
+      ).toBe(429)
+      expect(
+        (
+          await app.request(`http://api.test${path}`, {
+            headers: trustedCaller,
+            method: "POST",
+          })
+        ).status
+      ).toBe(200)
+      expect(sideEffect).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  it("maps an atomic PostgreSQL counter row to the shared store result", async () => {
+    const query = vi.fn<
+      (
+        text: string,
+        values: readonly unknown[]
+      ) => Promise<{ rows: Array<{ count: number; windowStartedAt: string }> }>
+    >(async () => ({
+      rows: [{ count: 2, windowStartedAt: "1000" }],
+    }))
+    const store = await createPostgresIngressRateLimitStore({ query })
+
+    await expect(
+      store.consume({
+        key: "ingress:public:digest",
+        limit: 1,
+        now: 1_500,
+        windowMs: 1_000,
+      })
+    ).resolves.toEqual({
+      allowed: false,
+      remaining: 0,
+      resetAt: 2_000,
+    })
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('on conflict ("key") do update'), [
+      "ingress:public:digest",
+      1_500,
+      1_000,
+    ])
   })
 })
