@@ -1,23 +1,70 @@
-# Durable Automation Handoffs
+# Durable Implementation Handoffs
 
-This document defines when unattended implementation work becomes durable and
-what an automation may do when a blocker appears. Read it with
-[`autonomous-development.md`](./autonomous-development.md) and the selected
-role document.
+This document defines when implementation work becomes durable. It applies to
+interactive Codex tasks as well as unattended builders and responders.
+Automation roles also read it with
+[`autonomous-development.md`](./autonomous-development.md) and the selected role
+document.
 
 ## Core Rule
 
-A coherent, bounded fix should not exist only in an automation workspace after
-its focused checks pass. The builder or responder must commit and push that fix
-to its already-owned remote branch immediately, before broad signoff, browser
-proof, provider checks, or unrelated follow-up work.
+A coherent, bounded change should not exist only in a worktree after its focused
+checks pass. Unless the user explicitly requests review-only, local-only,
+patch-only, no commit, or no push, authorization to change tracked files
+includes authorization to commit and push the validated change to its owned
+remote branch.
+
+Commit and push immediately after focused checks, before broad signoff, browser
+proof, provider checks, or unrelated follow-up work. A task that leaves
+validated tracked changes only in its worktree is still in progress, not
+complete.
 
 Pushing a commit makes work recoverable; it does not make the work complete.
-Only a successful exact-head `signoff/ci` plus the role-specific handoff may
-claim readiness for review.
+Only a successful exact-head `signoff/ci` plus the applicable handoff may claim
+readiness for review.
 
 Never push secrets, runtime state, ambiguous unrelated edits, or a fix whose
 focused checks fail. Never force-push merely to preserve work.
+
+## Task Classification And Opt-Outs
+
+Classify the task before editing:
+
+- Review, diagnosis, explanation, and status reporting are read-only. They do
+  not authorize edits, commits, pushes, comments, or PR-state changes.
+- Build, implement, fix, address feedback, and requested code changes are
+  implementation work. Durable publication is the default completion behavior.
+- `local-only`, `patch-only`, `do not commit`, and `do not push` are explicit
+  publication opt-outs. Record the opt-out in the final handoff and do not imply
+  that the work is durable remotely.
+
+If a reviewer is later asked to implement its findings, route the work to a
+separate responder when the workflow supports it. If the same interactive task
+implements the change, it has changed roles and must not present its own
+post-change assessment as independent review. The resulting exact head still
+requires an independent reviewer.
+
+## Existing Pull Request Branches
+
+An implementation task for an existing PR owns that PR's head branch unless the
+user explicitly requests a replacement branch or replacement PR. Before
+editing, record the PR head branch and source SHA. Before pushing:
+
+1. fetch the PR head branch;
+2. verify its remote SHA still equals the recorded source SHA or the last SHA
+   this task pushed;
+3. stop on divergence instead of overwriting another writer;
+4. push the new commit normally to the PR head branch without force; and
+5. read the remote branch back and require its SHA to equal local `HEAD`.
+
+A detached worktree is acceptable when another worktree already has the PR
+branch checked out. Commit in the detached worktree and use an explicit
+fast-forward push from `HEAD` to the recorded PR head branch. Publishing an
+unlinked side branch does not update the PR and does not satisfy the handoff.
+
+For work without an existing PR, use the deterministic issue branch or another
+explicitly owned branch, push it with upstream tracking, and preserve that
+branch identity through PR creation.
 
 ## Blocked Before Work: No-op
 
@@ -89,7 +136,7 @@ an honest failure comment instead.
 
 ## Normal Publication Order
 
-For implementation roles, use this order:
+For every implementation task, use this order:
 
 ```text
 focused checks -> commit -> push -> broad checks/signoff -> ready handoff
@@ -98,11 +145,24 @@ focused checks -> commit -> push -> broad checks/signoff -> ready handoff
 Do not hold a validated commit locally while running a long broad gate. Every
 later source change repeats the sequence and requires a new exact-head signoff.
 
+Before claiming successful completion, require and report:
+
+- the published branch;
+- local commit SHA;
+- verified matching remote SHA;
+- a clean tracked worktree;
+- focused checks run before publication; and
+- exact-head `signoff/ci` when claiming review readiness.
+
+If broad checks expose a new source defect, fix it and repeat commit, push, and
+exact-head signoff. If broad checks are blocked after a coherent focused fix was
+published, report a published partial rather than reverting to local-only work.
+
 ## Prompt And Repository Wiring
 
 Repository Markdown is the editable source for automation behavior. Scheduled
-prompts and external automation configuration should contain only enough
-bootstrap instruction to:
+prompts, spawned Codex tasks, and external automation configuration should
+contain only enough bootstrap instruction to:
 
 1. check out the repository;
 2. read root `AGENTS.md`;
@@ -113,6 +173,11 @@ bootstrap instruction to:
 Do not copy the full state machine or handoff prose into an external prompt.
 That would create a second policy source that cannot be reviewed and changed
 through the repository's normal GitHub workflow.
+
+Do not add `do not commit` or `do not push` to an implementation prompt unless
+local-only output is intentional. A review prompt may and should remain
+explicitly read-only. When accepted review findings move to implementation,
+dispatch a responder prompt so this publication contract becomes active.
 
 GitHub comments are the durable coordination events emitted by these
 repository-owned rules. They are evidence and handoff state, not a substitute
