@@ -228,6 +228,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.route(
     "/payments",
     createPaymentRoutes({
+      resolveSessionActor,
       service: options.paymentsService,
       verifyApiKey,
     })

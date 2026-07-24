@@ -262,7 +262,10 @@ service must also enforce the payments action permissions from
 methods:
 
 - `payments.checkout_session.create` requires `billing_checkout_session:create`;
-- `payments.status.get` requires `billing_status:read`.
+- `payments.status.get` requires `billing_status:read` for API keys. The
+  browser-session adapter grants that narrow read only after it verifies the
+  user's active-organization `organization:read` permission; it still reads no
+  other organization's billing state.
 
 `payments.webhook.stripe.sync` is a provider-facing system action for
 `POST /webhooks/stripe`. It is gated by Stripe signature verification rather

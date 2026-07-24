@@ -1,4 +1,4 @@
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, UserActorContext } from "@repo/auth"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
@@ -23,6 +23,14 @@ const actor = {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
+
+const sessionActor = {
+  actorType: "user",
+  membership: { id: "membership_123", role: "member" },
+  organizationId: "org_123",
+  permissions: { organization: ["read"] },
+  userId: "user_123",
+} satisfies UserActorContext
 
 describe("PaymentsApiService", () => {
   it("creates checkout-session records with API actor audit context", async () => {
@@ -111,6 +119,30 @@ describe("PaymentsApiService", () => {
             permissions: ["read", "write"],
             resource: "organization",
           },
+        ],
+      },
+      organizationId: "org_123",
+    })
+  })
+
+  it("limits browser-session billing reads to the active organization", async () => {
+    const payments = createPaymentsServiceStub()
+    const service = createPaymentsApiService({ payments })
+
+    await Effect.runPromise(
+      service.getBillingStatusEffect(sessionActor, { organizationId: "org_123" })
+    )
+
+    expect(payments.getBillingStatusEffect).toHaveBeenCalledWith({
+      authorization: {
+        actor: {
+          organizationId: "org_123",
+          type: "user",
+          userId: "user_123",
+        },
+        permissionGrants: [
+          { permissions: ["read"], resource: "organization" },
+          { permissions: ["read"], resource: "billing_status" },
         ],
       },
       organizationId: "org_123",

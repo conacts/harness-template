@@ -1,12 +1,13 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, UserActorContext } from "@repo/auth"
 import { PaymentsStateError } from "@repo/payments"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
+import { ApiError } from "../../errors.js"
 
 import { PaymentsOrganizationForbiddenError } from "./errors.js"
 import { createPaymentRoutes, createPaymentWebhookRoutes } from "./routes.js"
@@ -27,6 +28,14 @@ const validActor = {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
+
+const validSessionActor = {
+  actorType: "user",
+  membership: { id: "membership_123", role: "member" },
+  organizationId: "org_123",
+  permissions: { organization: ["read"] },
+  userId: "user_123",
+} satisfies UserActorContext
 
 describe("payments routes", () => {
   it("creates billing checkout-session records through the service", async () => {
@@ -73,6 +82,58 @@ describe("payments routes", () => {
     expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validActor, {
       organizationId: "org_123",
     })
+  })
+
+  it("gets active-organization billing status through a browser session", async () => {
+    const service = createPaymentsServiceStub()
+    const resolveSessionActor = vi.fn(async () => validSessionActor)
+    const app = createTestPaymentsApp({
+      resolveSessionActor,
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/status?organizationId=org_123", {
+      headers: { cookie: "better-auth.session_token=redacted" },
+    })
+
+    expect(response.status).toBe(200)
+    expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validSessionActor, {
+      organizationId: "org_123",
+    })
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: "org_123",
+      permissions: { organization: ["read"] },
+    })
+  })
+
+  it("rejects a browser-session request for another organization before calling payments", async () => {
+    const service = createPaymentsServiceStub()
+    const resolveSessionActor = vi.fn(async ({ organizationId }: { organizationId?: string }) => {
+      if (organizationId !== validSessionActor.organizationId) {
+        throw new ApiError(403, "SESSION_ORGANIZATION_MISMATCH", "Organization mismatch.")
+      }
+
+      return validSessionActor
+    })
+    const app = createTestPaymentsApp({
+      resolveSessionActor,
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/status?organizationId=org_other", {
+      headers: { cookie: "better-auth.session_token=redacted" },
+    })
+
+    expect(response.status).toBe(403)
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: "org_other",
+      permissions: { organization: ["read"] },
+    })
+    expect(service.getBillingStatusEffect).not.toHaveBeenCalled()
   })
 
   it("rejects checkout creation without write permissions", async () => {
@@ -296,11 +357,24 @@ describe("payments routes", () => {
   })
 })
 
-function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {
+function createTestPaymentsApp(
+  options: Omit<Parameters<typeof createPaymentRoutes>[0], "resolveSessionActor"> &
+    Partial<Pick<Parameters<typeof createPaymentRoutes>[0], "resolveSessionActor">>
+) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
-  app.route("/", createPaymentRoutes(options))
+  app.route(
+    "/",
+    createPaymentRoutes({
+      ...options,
+      resolveSessionActor:
+        options.resolveSessionActor ??
+        (async () => {
+          throw new Error("Unexpected browser-session resolution.")
+        }),
+    })
+  )
 
   return app
 }

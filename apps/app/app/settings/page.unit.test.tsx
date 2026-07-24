@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import Page from "./page"
 
-const { loadApplicationContext, loadOrganizationAccessSettings, loadOrganizationApiKeys } =
-  vi.hoisted(() => ({
-    loadApplicationContext: vi.fn(),
-    loadOrganizationAccessSettings: vi.fn(),
-    loadOrganizationApiKeys: vi.fn(),
-  }))
+const {
+  loadApplicationContext,
+  loadBillingSettings,
+  loadOrganizationAccessSettings,
+  loadOrganizationApiKeys,
+} = vi.hoisted(() => ({
+  loadApplicationContext: vi.fn(),
+  loadBillingSettings: vi.fn(),
+  loadOrganizationAccessSettings: vi.fn(),
+  loadOrganizationApiKeys: vi.fn(),
+}))
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "better-auth.session_token=redacted" }),
@@ -17,6 +22,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
 vi.mock("@/components/api-key-settings", () => ({ ApiKeySettings: () => null }))
 vi.mock("@/components/application-status-card", () => ({ ApplicationStatusCard: () => null }))
+vi.mock("@/components/billing-settings", () => ({ BillingSettings: () => null }))
 vi.mock("@/components/organization-access-settings", () => ({
   OrganizationAccessSettings: () => null,
 }))
@@ -27,6 +33,7 @@ vi.mock("@/env", () => ({
 }))
 vi.mock("@/lib/application-context", () => ({ loadApplicationContext }))
 vi.mock("@/lib/api-keys", () => ({ loadOrganizationApiKeys }))
+vi.mock("@/lib/billing-settings", () => ({ loadBillingSettings }))
 vi.mock("@/lib/organization-access-settings.server", () => ({ loadOrganizationAccessSettings }))
 
 const organizations = [
@@ -36,12 +43,14 @@ const organizations = [
 
 beforeEach(() => {
   loadApplicationContext.mockReset()
+  loadBillingSettings.mockReset()
   loadOrganizationAccessSettings.mockReset()
   loadOrganizationApiKeys.mockReset()
   loadOrganizationAccessSettings.mockResolvedValue({
     data: { invitations: [], members: [], totalMembers: 0 },
     status: "ready",
   })
+  loadBillingSettings.mockResolvedValue({ status: "no-subscription" })
   loadOrganizationApiKeys.mockResolvedValue({ apiKeys: [], status: "ready" })
 })
 
@@ -87,7 +96,7 @@ function authenticatedContext(
 function getApiKeySettings(page: ReactElement<{ readonly children: ReactNode }>): ReactElement {
   const grid = page.props.children as ReactElement<{ readonly children: ReactNode }>
   const children = grid.props.children as readonly ReactElement[]
-  const apiKeySettings = children[2]
+  const apiKeySettings = children[3]
   if (!apiKeySettings) throw new Error("Expected API key settings in the settings page")
   return apiKeySettings
 }

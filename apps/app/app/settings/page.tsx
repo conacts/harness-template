@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { AppFrame } from "@/components/app-frame"
 import { ApiKeySettings } from "@/components/api-key-settings"
 import { ApplicationStatusCard } from "@/components/application-status-card"
+import { BillingSettings } from "@/components/billing-settings"
 import { OrganizationSelection } from "@/components/organization-selection"
 import { OrganizationAccessSettings } from "@/components/organization-access-settings"
 import { SettingsForms } from "@/components/settings-forms"
@@ -10,6 +11,7 @@ import { env } from "@/env"
 import { loadApplicationContext } from "@/lib/application-context"
 import { loadOrganizationAccessSettings } from "@/lib/organization-access-settings.server"
 import { loadOrganizationApiKeys } from "@/lib/api-keys"
+import { loadBillingSettings } from "@/lib/billing-settings"
 
 export default async function SettingsPage(): Promise<React.JSX.Element> {
   const cookie = (await headers()).get("cookie") ?? ""
@@ -39,7 +41,10 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
   const memberPermissions = context.actor.permissions.member ?? []
   const canInvite = invitationPermissions.includes("create")
   const canCancelInvitations = invitationPermissions.includes("cancel")
-  const [organizationAccessState, apiKeyState] = await Promise.all([
+  const [billingState, organizationAccessState, apiKeyState] = await Promise.all([
+    loadBillingSettings(cookie, context.activeOrganization.id, {
+      apiUrl: env.NEXT_PUBLIC_API_URL,
+    }),
     loadOrganizationAccessSettings(cookie, context.activeOrganization.id, {
       apiUrl: env.NEXT_PUBLIC_API_URL,
       includeInvitations: canInvite || canCancelInvitations,
@@ -63,6 +68,7 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
           }}
           key={context.activeOrganization.id}
         />
+        <BillingSettings key={`billing-${context.activeOrganization.id}`} state={billingState} />
         <OrganizationAccessSettings
           actor={{
             role: context.actor.membership.role,

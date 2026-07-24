@@ -12517,6 +12517,9 @@
         "security": [
           {
             "ApiKeyAuth": []
+          },
+          {
+            "BrowserSessionAuth": []
           }
         ],
         "summary": "Get organization billing status.",
@@ -12555,7 +12558,7 @@
             }
           },
           "401": {
-            "description": "The request is missing a valid API key.",
+            "description": "A valid API key or browser session is required.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12565,7 +12568,7 @@
             }
           },
           "403": {
-            "description": "The API key cannot access the requested organization.",
+            "description": "The actor cannot access billing status for the requested organization.",
             "content": {
               "application/json": {
                 "schema": {
